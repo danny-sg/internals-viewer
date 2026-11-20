@@ -15,11 +15,7 @@ public sealed partial class TraceTimelineControl
     private const byte CallHighlightAlpha = 56;
 
     private static readonly CallHighlight[] CallHighlights =
-    [
-        new("CSQLSource::Transform", "Compilation", SKColors.LightGreen),
-        new("CQuery::CreateExecPlan", "Setup", SKColors.LightSkyBlue),
-        new(TraceTimeline.ShutdownSymbol, "Shutdown", SKColors.LightCoral)
-    ];
+        [.. TraceStageDefinition.Highlights.Select(d => new CallHighlight(d.Function, d.Name, SKColor.Parse(d.Colour)))];
 
     private readonly HashSet<string> _hiddenHighlightRegions = [];
 

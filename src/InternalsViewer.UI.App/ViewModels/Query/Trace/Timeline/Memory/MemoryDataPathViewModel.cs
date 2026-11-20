@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.Plans.Text;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.Events.Operators;
@@ -87,14 +88,14 @@ public sealed class MemoryDataPathViewModel : MemoryStructureViewModel
 
     private const int MaximumDepth = 32;
 
-    private static readonly string RecordOffsetName = ColumnBindingText.GetFieldName(ColumnBindingField.RecordOffset);
+    private static readonly string RecordOffsetName = ColumnBindingField.RecordOffset.GetDescription();
 
     private static readonly HashSet<string> OffsetFieldNames =
     [
         RecordOffsetName,
-        ColumnBindingText.GetFieldName(ColumnBindingField.StatusOffset),
-        ColumnBindingText.GetFieldName(ColumnBindingField.LengthOffset),
-        ColumnBindingText.GetFieldName(ColumnBindingField.ValueOffset)
+        ColumnBindingField.StatusOffset.GetDescription(),
+        ColumnBindingField.LengthOffset.GetDescription(),
+        ColumnBindingField.ValueOffset.GetDescription()
     ];
 
     private static readonly Color ReferenceColour = Color.FromArgb(255, 0xDD, 0xDD, 0xDD);
@@ -130,7 +131,7 @@ public sealed class MemoryDataPathViewModel : MemoryStructureViewModel
     private IReadOnlyList<MemoryField> BindingFields
         => field ??= [.. Layout.ColumnBinding.Fields
                                .Where(f => !f.IsInfrequent)
-                               .Select(f => new MemoryField(ColumnBindingText.GetFieldName(f.Field), f.Offset, f.Length))];
+                               .Select(f => new MemoryField(f.Field.GetDescription(), f.Offset, f.Length))];
 
     private HexImage? Loaded { get; set; }
 
@@ -1131,7 +1132,7 @@ public sealed class MemoryDataPathViewModel : MemoryStructureViewModel
 
         var offset = (int)(link.Source + (ulong)link.SourceOffset - address);
 
-        var name = link.Field?.Name ?? PlanOutputLinkText.GetName(link.Type);
+        var name = link.Field?.Name ?? link.Type.GetDescription();
 
         if (index >= 0)
         {
@@ -1153,7 +1154,7 @@ public sealed class MemoryDataPathViewModel : MemoryStructureViewModel
             { Type: PlanOutputLinkType.OutputValues } => OutputName,
             { Type: PlanOutputLinkType.InputValues, Field: { } field } => GetSide(field) ?? field.Name,
             { Type: PlanOutputLinkType.Executor or PlanOutputLinkType.Executors, Field: { } field } => field.Name,
-            _ => PlanOutputLinkText.GetObjectName(link.ClassName) ?? PlanOutputLinkText.GetName(link.Type)
+            _ => PlanOutputLinkText.GetObjectName(link.ClassName) ?? link.Type.GetDescription()
         };
 
         return History.IteratorTargets.TryGetValue(link.Address, out var target) ? $"{name} › {target.Label}" : name;

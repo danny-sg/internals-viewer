@@ -1,49 +1,50 @@
 ﻿using System.Data;
+using InternalsViewer.Internals.Engine.Database.Enums;
 
 namespace InternalsViewer.Internals.Helpers;
 
 public static class SqlTypeHelpers
 {
-    private static readonly Dictionary<byte, SqlDbType> Types = new()
+    private static readonly Dictionary<SqlType, SqlDbType> Types = new()
     {
-        { 34, SqlDbType.Image },
-        { 35, SqlDbType.Text },
-        { 36, SqlDbType.UniqueIdentifier },
-        { 40, SqlDbType.Date },
-        { 41, SqlDbType.Time },
-        { 42, SqlDbType.DateTime2 },
-        { 43, SqlDbType.DateTimeOffset },
-        { 48, SqlDbType.TinyInt },
-        { 52, SqlDbType.SmallInt },
-        { 56, SqlDbType.Int },
-        { 58, SqlDbType.SmallDateTime },
-        { 59, SqlDbType.Real },
-        { 60, SqlDbType.Money },
-        { 61, SqlDbType.DateTime },
-        { 62, SqlDbType.Float },
-        { 98, SqlDbType.Variant },
-        { 99, SqlDbType.NText },
-        { 104, SqlDbType.Bit },
-        { 106, SqlDbType.Decimal },
-        { 108, SqlDbType.Decimal },
-        { 122, SqlDbType.SmallMoney },
-        { 127, SqlDbType.BigInt },
-        { 165, SqlDbType.VarBinary },
-        { 167, SqlDbType.VarChar },
-        { 173, SqlDbType.Binary },
-        { 175, SqlDbType.Char },
-        { 189, SqlDbType.Timestamp },
-        { 231, SqlDbType.NVarChar },
-        { 239, SqlDbType.NChar },
-        { 241, SqlDbType.Xml }
+        { SqlType.Image, SqlDbType.Image },
+        { SqlType.Text, SqlDbType.Text },
+        { SqlType.UniqueIdentifier, SqlDbType.UniqueIdentifier },
+        { SqlType.Date, SqlDbType.Date },
+        { SqlType.Time, SqlDbType.Time },
+        { SqlType.DateTime2, SqlDbType.DateTime2 },
+        { SqlType.DateTimeOffset, SqlDbType.DateTimeOffset },
+        { SqlType.TinyInt, SqlDbType.TinyInt },
+        { SqlType.SmallInt, SqlDbType.SmallInt },
+        { SqlType.Int, SqlDbType.Int },
+        { SqlType.SmallDateTime, SqlDbType.SmallDateTime },
+        { SqlType.Real, SqlDbType.Real },
+        { SqlType.Money, SqlDbType.Money },
+        { SqlType.DateTime, SqlDbType.DateTime },
+        { SqlType.Float, SqlDbType.Float },
+        { SqlType.SqlVariant, SqlDbType.Variant },
+        { SqlType.NText, SqlDbType.NText },
+        { SqlType.Bit, SqlDbType.Bit },
+        { SqlType.Decimal, SqlDbType.Decimal },
+        { SqlType.Numeric, SqlDbType.Decimal },
+        { SqlType.SmallMoney, SqlDbType.SmallMoney },
+        { SqlType.BigInt, SqlDbType.BigInt },
+        { SqlType.VarBinary, SqlDbType.VarBinary },
+        { SqlType.VarChar, SqlDbType.VarChar },
+        { SqlType.Binary, SqlDbType.Binary },
+        { SqlType.Char, SqlDbType.Char },
+        { SqlType.Timestamp, SqlDbType.Timestamp },
+        { SqlType.NVarChar, SqlDbType.NVarChar },
+        { SqlType.NChar, SqlDbType.NChar },
+        { SqlType.Xml, SqlDbType.Xml }
     };
 
     public static SqlDbType ToSqlType(byte type)
     {
-        return Types[type];
+        return Types[(SqlType)type];
     }
 
-    public static bool TryGetSqlType(byte type, out SqlDbType sqlType) => Types.TryGetValue(type, out sqlType);
+    public static bool TryGetSqlType(byte type, out SqlDbType sqlType) => Types.TryGetValue((SqlType)type, out sqlType);
 
     public static bool IsVariableLength(SqlDbType type)
     {

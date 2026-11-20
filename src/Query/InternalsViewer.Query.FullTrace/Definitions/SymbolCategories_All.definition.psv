@@ -1,4 +1,20 @@
-﻿# Symbol -> SymbolCategory mappings: what a call-stack frame IS, for colouring and for hiding infrastructure.
+﻿Version|All
+#
+# PURPOSE
+# What each engine function is, for colouring frames and hiding infrastructure in call trees and the timeline.
+#
+# FORMAT
+# Module|Class|Function|Category, where Category is a SymbolCategory enum name. The notes below give the matching rules.
+#
+# HOW TO UPDATE
+# - Add the most specific line that covers the function. CategoryRuleTableTests covers the matching.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+# Symbol -> SymbolCategory mappings: what a call-stack frame IS, for colouring and for hiding infrastructure.
 #
 # Pipe-delimited: Module|Class|Function|Category. Lines starting with # and blank lines are ignored.
 #   - Matching per field: "CQScan" = exact (case-insensitive), "CQScan*" = starts-with, "*Scan" = ends-with,

@@ -1,18 +1,15 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
+using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Enums;
 
 namespace InternalsViewer.Query.FullTrace;
 
 internal static class QueryExecutionCropper
 {
-    private const string Module = "sqllang";
+    private static string? Function { get; } = TraceStageDefinition.Find(TraceStageRole.Query)?.Function;
 
-    private const string Function = "CXStmtQuery::ErsqExecuteQuery";
-
-    public static bool IsQueryExecution(CallTreeNode node)
-        => node.Frame is { } frame
-           && string.Equals(frame.Module.Name, Module, StringComparison.OrdinalIgnoreCase)
-           && node.Symbol == Function;
+    public static bool IsQueryExecution(CallTreeNode node) => node.Frame is not null && node.Symbol == Function;
 
     public static IReadOnlyList<CallTreeNode> GetRoots(CallTree tree)
     {

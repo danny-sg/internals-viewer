@@ -258,7 +258,7 @@ public sealed class AllocationTools(McpDocumentResolver documents)
         var parts = new List<string>
         {
             status.IsAllocated ? "allocated" : "not allocated",
-            $"{SpaceFreeText(status.PageSpaceFree)} full"
+            $"{status.PageSpaceFree.GetDescription()} full"
         };
 
         if (status.IsIam)
@@ -278,17 +278,6 @@ public sealed class AllocationTools(McpDocumentResolver documents)
 
         return $"PFS: {string.Join(", ", parts)} (0x{status.Value:X2})";
     }
-
-    private static string SpaceFreeText(SpaceFree spaceFree)
-        => spaceFree switch
-        {
-            SpaceFree.Empty => "0%",
-            SpaceFree.FiftyPercent => "50%",
-            SpaceFree.EightyPercent => "80%",
-            SpaceFree.NinetyFivePercent => "95%",
-            SpaceFree.OneHundredPercent => "100%",
-            _ => "unknown"
-        };
 
     private static string MapLine(IReadOnlyDictionary<int, AllocationChain> maps,
                                   short fileId,

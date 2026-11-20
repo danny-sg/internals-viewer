@@ -20,6 +20,7 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Expressions;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 
@@ -234,7 +235,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var references = TraceValueBindingReader.Read(Store, MemoryHistory.Layout.ColumnReference.InterfaceOffset, constructions);
 
-        return [.. stages.Where(s => s.Name == TraceStage.CompilationName)
+        return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
                          .Select(s => TraceCompileTree.Build(MemoryHistory, s, stages, constructions, GetObjectClass, references))];
     }
 

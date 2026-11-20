@@ -48,11 +48,12 @@ internal sealed class DeclaredTypeMap
         return types.Count == 0 ? Empty : new DeclaredTypeMap(types);
     }
 
-    private static bool HasTargets(EngineLayout layout, string type) => layout.GetFields(type).Exists(f => f.Target is not null);
+    private static bool HasTargets(EngineLayout layout, string type)
+        => layout.GetFields(type).Exists(f => f is { Target: not null, IsArray: false });
 
     private static IEnumerable<(int Block, string Type)> GetTargets(MemoryHistoryStore store, int block, string type)
     {
-        var fields = store.Layout.GetFields(type).FindAll(f => f.Target is not null);
+        var fields = store.Layout.GetFields(type).FindAll(f => f is { Target: not null, IsArray: false });
 
         var address = store.Blocks[block].Address;
 

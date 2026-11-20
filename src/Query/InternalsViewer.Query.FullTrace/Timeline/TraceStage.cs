@@ -1,36 +1,27 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
+using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Timeline.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed record TraceStage(string Name, CallTreeNode Node, uint ThreadId, TraceSpan Span, int Depth)
 {
-    public const string ParseName = "Parse";
+    public string Type { get; init; } = string.Empty;
 
-    public const string CompilationName = "Compilation";
+    public TraceStageRole Role { get; init; }
 
-    public const string ExecutionSetupName = "Execution Setup";
+    public bool IsUnit => Role != TraceStageRole.None;
 
-    private const string SearchSymbol = "CMemo::PerformOptimizationStage";
+    public static string CompilationType { get; } = TraceCompileDefinition.Default.StageType;
 
-    private const int SearchLevelSlot = 1;
+    public static IReadOnlyList<TraceStage> Build(TraceTimeline timeline, TraceStore store, string? type = null)
+        => Build(timeline, store, TraceStageDefinition.GetGroup(type ?? CompilationType));
 
-    private static readonly Dictionary<string, string> Names = new()
+    internal static IReadOnlyList<TraceStage> Build(TraceTimeline timeline,
+                                                    TraceStore store,
+                                                    IReadOnlyDictionary<string, TraceStageDefinition> definitions)
     {
-        ["CSQLSource::FParse"] = ParseName,
-        ["CSQLSource::FCompile"] = CompilationName,
-        ["CProchdr::FNormalizeStep"] = "Algebrization",
-        ["PqoBuild"] = "Plan Build",
-        ["COptContext::PqteOptimizeWrapper"] = "Optimization",
-        ["COptContext::PexprSimplify"] = "Simplification",
-        ["COptContext::PexprSearchPlan"] = "Plan Search",
-        [SearchSymbol] = "Search",
-        ["CXteBuilder::Prepare"] = "Plan Objects",
-        ["CQuery::CreateExecPlan"] = ExecutionSetupName
-    };
-
-    public static IReadOnlyList<TraceStage> Build(TraceTimeline timeline, TraceStore store)
-    {
-        var calls = timeline.GetSpans(n => Names.ContainsKey(n.Symbol))
+        var calls = timeline.GetSpans(n => definitions.ContainsKey(n.Symbol))
                             .OrderBy(c => c.ThreadId)
                             .ThenBy(c => c.Span.From.Position)
                             .ThenByDescending(c => c.Span.To.Position);
@@ -51,7 +42,13 @@ public sealed record TraceStage(string Name, CallTreeNode Node, uint ThreadId, T
                 open.Pop();
             }
 
-            var stage = new TraceStage(GetName(store, node, span), node, threadId, span, open.Count);
+            var definition = definitions[node.Symbol];
+
+            var stage = new TraceStage(GetName(store, definition, node, span), node, threadId, span, open.Count)
+            {
+                Type = definition.Type,
+                Role = definition.Role
+            };
 
             stages.Add(stage);
 
@@ -61,12 +58,8 @@ public sealed record TraceStage(string Name, CallTreeNode Node, uint ThreadId, T
         return stages;
     }
 
-    private static string GetName(TraceStore store, CallTreeNode node, TraceSpan span)
-    {
-        var symbol = node.Symbol;
-
-        return symbol == SearchSymbol && store.GetCall(node, span.CallIndex) is { } call
-            ? $"{Names[symbol]} {(uint)call.GetSlot(SearchLevelSlot)}"
-            : Names[symbol];
-    }
+    private static string GetName(TraceStore store, TraceStageDefinition definition, CallTreeNode node, TraceSpan span)
+        => definition.LevelSlot is { } slot && store.GetCall(node, span.CallIndex) is { } call
+            ? $"{definition.Name} {(uint)call.GetSlot(slot)}"
+            : definition.Name;
 }

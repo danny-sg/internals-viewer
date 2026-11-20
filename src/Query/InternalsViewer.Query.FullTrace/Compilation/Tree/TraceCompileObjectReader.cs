@@ -147,7 +147,7 @@ internal static class TraceCompileObjectReader
                     continue;
                 }
 
-                var to = instance.LastUse.Next;
+                var to = type == TraceCompileNodeType.BoundValue ? item.ToPosition : instance.LastUse.Next;
 
                 if (at + 1 < list.Count && list[at + 1].FromPosition < to)
                 {

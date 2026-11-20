@@ -8,7 +8,7 @@ namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed partial class TraceTimeline
 {
-    public const string ShutdownSymbol = "CXStmtQuery::ShutdownNormal";
+    public static string ShutdownSymbol { get; } = TraceStageDefinition.Find(Enums.TraceStageRole.Shutdown)?.Function ?? string.Empty;
 
     internal TraceTimeline(IReadOnlyList<TraceTimelineThread> threads, TraceNodeMap nodes, TraceScale scale)
     {

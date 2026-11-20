@@ -9,37 +9,9 @@ namespace InternalsViewer.Query.FullTrace.Compilation;
 
 public static class TraceCompilationReader
 {
-    private const string GrammarPrefix = "SqlSemantics::DoSemantics__";
-
-    private const string RuleSeparator = "__";
-
     private const string MemberSeparator = "::";
 
-    private const string TokenSymbol = "CLexer::LGetToken";
-
-    private const string TokenKindSymbol = "CLexer::GetTokenType";
-
-    private const string TokenOffsetSymbol = "CParser::Event_GettingTokenType";
-
-    private const string TextSymbol = "CSql::Init";
-
-    private const int OffsetSlot = 1;
-
-    private const int OffsetLead = sizeof(char);
-
-    private const int AllocationDepth = 4;
-
-    private static readonly HashSet<string> BindMethods = ["Bind", "BindTree", "BindScalarTree", "BindSelf", "BindTop", "BindTopArgs"];
-
-    private static readonly HashSet<string> BindWrappers = ["COptExpr", "CScaOpArg", "COpArg"];
-
-    private static readonly (string Name, string Symbol, int Slot, bool IsEnd)[] TreePoints =
-    [
-        ("Parse Tree", "CRelOp_Query::FAlgebrizeQuery", 1, false),
-        ("Bound Tree", "CRelOp_Query::FAlgebrizeQuery", 1, true),
-        ("Optimizer Input", "COptContext::PcxteOptimizeQuery", 1, false),
-        ("Optimizer Output", "COptExpr::PqteConvertTree", 0, false)
-    ];
+    private static TraceCompilationDefinition Definition => TraceCompilationDefinition.Default;
 
     public static TraceCompilation Read(TraceStore trace, MemoryHistoryStore store, AddressMap map)
     {
@@ -62,9 +34,9 @@ public static class TraceCompilationReader
 
     internal static (string Name, string? Detail)? GetStepName(string symbol)
     {
-        if (symbol.StartsWith(GrammarPrefix, StringComparison.Ordinal))
+        if (Definition.GrammarPrefix.Length > 0 && symbol.StartsWith(Definition.GrammarPrefix, StringComparison.Ordinal))
         {
-            var parts = symbol[GrammarPrefix.Length..].Split(RuleSeparator);
+            var parts = symbol[Definition.GrammarPrefix.Length..].Split(Definition.GrammarSeparator);
 
             return (GetTitle(parts[0]), parts.Length > 1 ? GetTitle(parts[1]) : null);
         }
@@ -80,7 +52,7 @@ public static class TraceCompilationReader
 
         var method = symbol[(separator + MemberSeparator.Length)..];
 
-        return BindMethods.Contains(method) && !BindWrappers.Contains(className) ? (className, method) : null;
+        return Definition.BindMethods.Contains(method) && !Definition.BindWrappers.Contains(className) ? (className, method) : null;
     }
 
     internal static List<TraceCompileStep> Nest(IEnumerable<TraceCompileStep> steps)
@@ -145,7 +117,7 @@ public static class TraceCompilationReader
                                                                                                          MemoryHistoryStore store,
                                                                                                          AddressMap map)
     {
-        foreach (var (name, symbol, slot, isEnd) in TreePoints)
+        foreach (var (name, symbol, slot, isEnd) in Definition.Trees)
         {
             foreach (var (threadId, span) in GetOutermostCalls(trace.Timeline, symbol))
             {
@@ -230,18 +202,18 @@ public static class TraceCompilationReader
     }
 
     private static bool IsAllocatedIn(TraceCallStore calls, int replayNodeIndex)
-        => calls.GetNode(replayNodeIndex)?.GetAncestors().Take(AllocationDepth).Any(n => n.Symbol == TextSymbol) == true;
+        => calls.GetNode(replayNodeIndex)?.GetAncestors().Take(Definition.TextDepth).Any(n => n.Symbol == Definition.TextFunction) == true;
 
     private static List<TraceToken> ReadTokens(TraceStore trace, string? text)
     {
-        var kinds = trace.Timeline.GetSpans(TokenKindSymbol).ToList();
+        var kinds = trace.Timeline.GetSpans(Definition.TokenKindFunction).ToList();
 
-        var offsets = trace.Timeline.GetSpans(TokenOffsetSymbol).ToList();
+        var offsets = trace.Timeline.GetSpans(Definition.TokenOffsetFunction).ToList();
 
-        var calls = trace.Timeline.GetSpans(TokenSymbol).OrderBy(c => c.Span.From.Position).ToList();
+        var calls = trace.Timeline.GetSpans(Definition.TokenFunction).OrderBy(c => c.Span.From.Position).ToList();
 
         var starts = calls.Select(c => FindInside(trace, offsets, c) is { } call
-                                          ? ((int)call.GetSlot(OffsetSlot) - OffsetLead) / sizeof(char)
+                                          ? ((int)call.GetSlot(Definition.TokenOffsetSlot) - Definition.TokenOffsetLead) / sizeof(char)
                                           : -1)
                           .ToList();
 

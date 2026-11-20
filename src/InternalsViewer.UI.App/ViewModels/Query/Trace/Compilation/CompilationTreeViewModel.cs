@@ -5,9 +5,9 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
@@ -24,21 +24,9 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
     private const string StageSeparator = " › ";
 
-    private const string GroupPrefix = "Group ";
-
-    private const string GroupsPrefix = "Groups ";
-
-    private const string InputPrefix = "Input ";
-
-    private const string MemoName = "Memo";
-
     private const string WasPrefix = "Was ";
 
     private const string ConstructedAtPrefix = "Constructed at ";
-
-    private const string ListSeparator = ", ";
-
-    private const string DetailSeparator = " · ";
 
     private const string ValuePrefix = "Value: ";
 
@@ -244,7 +232,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
     private static IReadOnlyList<CompilationTreeStage> GetStages(TraceCompileTree? tree)
         => tree is null
             ? new List<CompilationTreeStage>()
-            : tree.Stages.Where(s => s.Name != TraceStage.CompilationName).Select(s => new CompilationTreeStage(s.Name, s.Span.To)).ToList();
+            : tree.Stages.Where(s => s.Role != TraceStageRole.Compilation).Select(s => new CompilationTreeStage(s.Name, s.Span.To)).ToList();
 
     private static bool IsLive(TraceCompileTree tree, int stage, TracePosition at)
         => tree.Stages[stage].Span.From.Position <= at && at < tree.Stages[stage].Span.To.Position;
@@ -263,9 +251,9 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             return new CompilationTreeBox
             {
                 Node = node.Key,
-                Name = node.Name,
-                Detail = string.Empty,
-                ToolTip = string.Join(Environment.NewLine, node.Name, stage.Node.Symbol),
+                Name = node.Title,
+                Detail = node.Detail,
+                ToolTip = string.Join(Environment.NewLine, node.Title, stage.Node.Symbol),
                 IsStage = true,
                 IsActive = IsLive(tree, node.Stage, at),
                 Open = () => Navigator.ZoomToCall(stage.Node, stage.Span.CallIndex)
@@ -278,12 +266,12 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
         var wasName = previousNames.TryGetValue(node.Key, out var name) && name != node.Name ? name : null;
 
-        var title = GetTitle(node);
+        var title = node.Title;
 
         string[] lines =
         [
             title,
-            node.Type is TraceCompileNodeType.Expression or TraceCompileNodeType.GroupExpression ? GetClassText(node) : string.Empty,
+            node.ObjectClass != node.Name ? node.ObjectClass : string.Empty,
             node.Value is { } value ? ValuePrefix + value : string.Empty,
             node.ValueType is { } valueType ? TypePrefix + valueType : string.Empty,
             wasName is null ? string.Empty : WasPrefix + wasName,
@@ -295,8 +283,8 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         {
             Node = node.Key,
             Name = title,
-            Detail = GetDetail(node),
-            Badges = node.Type is TraceCompileNodeType.Group or TraceCompileNodeType.Memo ? [] : GetBadges(node.Name),
+            Detail = node.Detail,
+            Badges = GetBadges(node.Name),
             ToolTip = string.Join(Environment.NewLine, lines.Where(l => l.Length > 0)),
             IsNew = IsNew(node.FromPosition, at, previous) || wasName is not null || (isCollapsed && folding.HasNewInside(node.Key)),
             IsCollapsed = isCollapsed,
@@ -304,36 +292,6 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             Toggle = folding.HasChildren(node.Key) ? () => ToggleNode(node.Key) : null,
             Hover = block >= 0 ? h => Navigator.HighlightMemory(h ? block : null) : null
         };
-    }
-
-    private static string GetTitle(TraceCompileSnapshotNode node)
-        => node.Type switch
-        {
-            TraceCompileNodeType.Memo => MemoName,
-            TraceCompileNodeType.Group => GroupPrefix + node.GroupId,
-            _ => node.Name
-        };
-
-    private static string GetClassText(TraceCompileSnapshotNode node)
-        => node.Type == TraceCompileNodeType.Expression ? "COptExpr" : "CGroupExpr";
-
-    private static string GetDetail(TraceCompileSnapshotNode node)
-    {
-        string?[] parts = node.Type switch
-        {
-            TraceCompileNodeType.Expression => [node.Value, node.Value is null ? node.ValueType : null],
-            TraceCompileNodeType.GroupExpression when node.ChildGroups.Count > 0
-                => [GroupsPrefix + string.Join(ListSeparator, node.ChildGroups), node.Value],
-            TraceCompileNodeType.GroupExpression => [node.Value, node.Value is null ? node.ValueType : null],
-            TraceCompileNodeType.PlanObject when node.Index >= 0 => [InputPrefix + node.Index],
-            TraceCompileNodeType.LinkedObject => [node.Value ?? node.Field],
-            TraceCompileNodeType.BoundValue => [node.Value ?? node.Field],
-            TraceCompileNodeType.PlanTemplate or TraceCompileNodeType.CompiledExpression when node.Offset >= 0
-                => [(node.Field ?? $"+0x{node.Offset:X}") + (node.Index >= 0 ? $"[{node.Index}]" : string.Empty)],
-            _ => []
-        };
-
-        return string.Join(DetailSeparator, parts.Where(p => p is { Length: > 0 }));
     }
 
     private CompilationTreeBadge[] GetBadges(string className)

@@ -50,7 +50,7 @@ public static class CsIndexCommand
         return null;
     }
 
-    public static string Build(SegmentSummary segment, short databaseId, long hobtId, int printMode)
+    public static string Build(Segment.SegmentSummary segment, short databaseId, long hobtId, int printMode)
         => Format(databaseId, hobtId, segment.ColumnId, segment.RowGroupId, SegmentKind, printMode);
 
     /// <summary>

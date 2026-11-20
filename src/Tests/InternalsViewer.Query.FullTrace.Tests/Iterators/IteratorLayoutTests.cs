@@ -23,7 +23,8 @@ public class IteratorLayoutTests
     [InlineData("CQScanNLJoinTrivialNew", IteratorTargetType.Iterator, "CQScanNew")]
     [InlineData("CQScanHash", IteratorTargetType.ProfilingIterator, "CQScanNew")]
     [InlineData("CXteTop", IteratorTargetType.PlanObject, "CXteTop")]
-    [InlineData("CXteHash", IteratorTargetType.PlanObject, "CXte")]
+    [InlineData("CXteHash", IteratorTargetType.PlanObject, "CXteHash")]
+    [InlineData("CXteSort", IteratorTargetType.PlanObject, "CXte")]
     public void An_Operator_Object_Shows_Its_Class_Or_The_Root_The_Layout_Knows(string className, IteratorTargetType type, string expected)
         => Assert.Equal(expected, IteratorLayout.GetLayoutType(EngineLayout.Latest, className, type));
 

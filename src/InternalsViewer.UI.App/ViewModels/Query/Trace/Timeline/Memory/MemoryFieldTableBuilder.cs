@@ -151,9 +151,14 @@ internal static class MemoryFieldTableBuilder
             return getBytes?.Invoke(found, field.Length) ?? string.Empty;
         }
 
-        if (field.Decoder is { } decoder)
+        if (field.Format is { } format)
         {
-            return MemoryFieldDecoderLookup.GetText(layout, decoder, found);
+            return format.GetText(layout, found);
+        }
+
+        if (field.Decoder == MemoryFieldDecoder.Operand)
+        {
+            return $"{(int)(uint)found}";
         }
 
         if (field.Structure is not null)

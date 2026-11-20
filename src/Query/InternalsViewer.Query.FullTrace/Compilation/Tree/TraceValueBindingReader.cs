@@ -5,17 +5,16 @@ namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
 internal static class TraceValueBindingReader
 {
-    private const string InvokeSuffix = "::PvalInvokeSpecific";
-
-    private const int ThisSlot = 0;
-
-    public static Dictionary<ulong, ulong> Read(TraceStore store,
-                                                ulong interfaceOffset,
-                                                IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions)
+    public static Dictionary<ulong, ulong> Read(
+        TraceStore store,
+        ulong interfaceOffset,
+        IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions)
     {
+        var binding = TraceCompileDefinition.Default.Binding;
+
         var invokes = store.Timeline
-                           .GetSpans(n => n.Symbol.EndsWith(InvokeSuffix, StringComparison.Ordinal))
-                           .Select(s => (s.ThreadId, s.Span, This: GetThis(store, s.Span)))
+                           .GetSpans(n => binding.Function.Matches(n.Symbol))
+                           .Select(s => (s.ThreadId, s.Span, This: GetThis(store, s.Span, binding.ThisSlot)))
                            .Where(i => i.This > interfaceOffset)
                            .ToList();
 
@@ -39,6 +38,6 @@ internal static class TraceValueBindingReader
         return references;
     }
 
-    private static ulong GetThis(TraceStore store, TraceSpan span)
-        => store.Timeline.GetNode(span.ReplayNodeIndex) is { } node ? store.GetCall(node, span.CallIndex)?.GetSlot(ThisSlot) ?? 0 : 0;
+    private static ulong GetThis(TraceStore store, TraceSpan span, int slot)
+        => store.Timeline.GetNode(span.ReplayNodeIndex) is { } node ? store.GetCall(node, span.CallIndex)?.GetSlot(slot) ?? 0 : 0;
 }

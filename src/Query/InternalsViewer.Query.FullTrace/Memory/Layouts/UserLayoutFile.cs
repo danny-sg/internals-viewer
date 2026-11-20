@@ -1,4 +1,5 @@
 using System.Globalization;
+using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
@@ -8,8 +9,6 @@ public static class UserLayoutFile
     public const string PointerKind = EngineLayoutReader.PointerKind;
 
     public const string NumberKind = EngineLayoutReader.NumberKind;
-
-    private const string Extension = ".psv";
 
     private const string LineBreak = "\r\n";
 
@@ -26,7 +25,7 @@ public static class UserLayoutFile
         .. Enum.GetNames<MemoryFieldDecoder>()
     ];
 
-    public static string GetPath(string folder, EngineLayout layout) => Path.Combine(folder, layout.Name + Extension);
+    public static string GetPath(string folder, EngineLayout layout) => Path.Combine(folder, layout.Name + DefinitionFile.Extension);
 
     public static string GetKind(MemoryField field) => EngineLayoutReader.GetKind(field);
 
@@ -129,7 +128,7 @@ public static class UserLayoutFile
 
     private static void Apply(EngineLayout layout, string path, string line)
     {
-        if (line.Length == 0)
+        if (DefinitionFile.IsSkipped(line))
         {
             return;
         }
@@ -178,11 +177,31 @@ public static class UserLayoutFile
             : null;
     }
 
+    private static bool IsFormat(string kind)
+    {
+        if (!MemoryFieldFormat.IsFormat(kind))
+        {
+            return false;
+        }
+
+        try
+        {
+            MemoryFieldFormat.Parse(kind);
+
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     private static bool IsKnownKind(EngineLayout layout, string kind)
     {
         var structures = layout.GetStructureNames();
 
         return Kinds.Contains(kind)
+               || IsFormat(kind)
                || (kind.Length > 1 && kind[0] == EngineLayoutReader.TargetPrefix && structures.Contains(kind[1..]))
                || structures.Contains(kind);
     }

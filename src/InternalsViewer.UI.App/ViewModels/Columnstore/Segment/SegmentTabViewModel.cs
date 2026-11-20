@@ -9,12 +9,14 @@ using InternalsViewer.Internals.Columnstore.Decoding;
 using InternalsViewer.Internals.Columnstore.Segments;
 using InternalsViewer.Internals.Columnstore.Services;
 using InternalsViewer.Internals.Engine.Database;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.UI.App.Controls.Columnstore;
 using Microsoft.Extensions.Logging;
 using InternalsViewer.UI.App.Services.Diagnostics;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Columnstore;
 using InternalsViewer.UI.App.Models.Columnstore.Segment;
+using SegmentSummary = InternalsViewer.UI.App.Models.Columnstore.Segment.SegmentSummary;
 
 namespace InternalsViewer.UI.App.ViewModels.Columnstore.Segment;
 
@@ -111,7 +113,7 @@ public sealed partial class SegmentTabViewModel(ILogger<SegmentTabViewModel> log
 
             return storage == SegmentStorage.Unknown
                 ? []
-                : [SegmentBadge.Create(storage.Describe(), ColumnstoreLayout.GetStorageColour(storage))];
+                : [SegmentBadge.Create(storage.GetDescription(), ColumnstoreLayout.GetStorageColour(storage))];
         }
     }
 

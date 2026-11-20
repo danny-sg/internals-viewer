@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;
@@ -5,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;
 [Trait("Category", "Unit")]
 public sealed class UserLayoutFileTests : IDisposable
 {
-    private const string LayoutName = "SqlServer2025";
+    private const string LayoutName = "Layout_17_1";
 
     private string Folder { get; } = Path.Combine(Path.GetTempPath(), $"UserLayoutFileTests-{Guid.NewGuid():N}");
 
@@ -95,7 +96,8 @@ public sealed class UserLayoutFileTests : IDisposable
     {
         Directory.CreateDirectory(Folder);
 
-        File.WriteAllLines(Path.Combine(Folder, LayoutName + ".psv"), ["RowsetNewSS|Broken|0x10|8", "RowsetNewSS|Flags|0x78|4|Hex||"]);
+        File.WriteAllLines(Path.Combine(Folder, LayoutName + DefinitionFile.Extension),
+                           ["RowsetNewSS|Broken|0x10|8", "RowsetNewSS|Flags|0x78|4|Hex||"]);
 
         var layout = ReadLayout();
 
@@ -106,7 +108,8 @@ public sealed class UserLayoutFileTests : IDisposable
 
     [Theory]
     [InlineData("Pointer", true)]
-    [InlineData("Signed", true)]
+    [InlineData("{0:int}", true)]
+    [InlineData("{0:word}", false)]
     [InlineData("*RowsetNewSS", true)]
     [InlineData("RowContext", true)]
     [InlineData("*CMadeUpClass", false)]
@@ -123,7 +126,7 @@ public sealed class UserLayoutFileTests : IDisposable
     {
         var layout = ReadLayout();
 
-        Assert.Equal(("*CXCodeInst", "Signed", "Pointer"),
+        Assert.Equal(("*CXCodeInst", "{0:int}", "Pointer"),
                      (UserLayoutFile.GetKind(layout.GetStructure("CEsComp").Get("Instructions")),
                       UserLayoutFile.GetKind(layout.GetStructure("CXCodeInst").Get("Count")),
                       UserLayoutFile.GetKind(layout.GetStructure("RowsetNewSS").Get("Row"))));
@@ -133,7 +136,8 @@ public sealed class UserLayoutFileTests : IDisposable
     {
         var assembly = typeof(EngineLayout).Assembly;
 
-        var resource = assembly.GetManifestResourceNames().Single(n => n.EndsWith($".{LayoutName}.psv", StringComparison.Ordinal));
+        var resource = assembly.GetManifestResourceNames()
+                               .Single(n => n.EndsWith($".{LayoutName}{DefinitionFile.Extension}", StringComparison.Ordinal));
 
         using var reader = new StreamReader(assembly.GetManifestResourceStream(resource)!);
 

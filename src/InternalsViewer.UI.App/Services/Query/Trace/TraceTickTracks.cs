@@ -118,20 +118,6 @@ public static partial class TraceTickTracks
         };
     }
 
-    public static string GetSourceText(TraceTickSourceType source) => source switch
-    {
-        TraceTickSourceType.RowReturn => "GetRow Returns",
-        TraceTickSourceType.RowAccess => "Row Access",
-        TraceTickSourceType.PageHeaderAccess => "Page Header Access",
-        TraceTickSourceType.Seek => "Seek",
-        TraceTickSourceType.PageFetch => "Page Fetch",
-        TraceTickSourceType.Open => "Operator Open",
-        TraceTickSourceType.Watch => "Watch",
-        TraceTickSourceType.Evaluate => "Compute Scalar Evaluate",
-        TraceTickSourceType.Statement => "Statement Call",
-        _ => string.Empty
-    };
-
     public static string GetWatchTarget(TraceTrackRule definition) => $"{definition.Function} + 0x{definition.Offset:X}";
 
     public static string FormatWatchValue(TraceTrackRule definition, byte[] value)

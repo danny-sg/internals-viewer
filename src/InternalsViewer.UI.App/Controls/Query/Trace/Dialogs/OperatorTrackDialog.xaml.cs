@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using InternalsViewer.Internals.Converters.Decoder;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Arguments.Enums;
 using InternalsViewer.Query.FullTrace.Calls;
@@ -355,7 +356,7 @@ public sealed partial class OperatorTrackDialog
     {
         null => string.Empty,
         { Source: TraceTickSourceType.Call } => $"{definition.Module}!{definition.Function}",
-        _ => TraceTickTracks.GetSourceText(definition.Source)
+        _ => definition.Source.GetDescription()
     };
 
     private void OnTrackTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)

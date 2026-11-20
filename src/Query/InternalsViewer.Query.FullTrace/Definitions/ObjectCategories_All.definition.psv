@@ -1,4 +1,23 @@
-﻿Class|Badge|Stage
+﻿Version|All
+#
+# PURPOSE
+# The badges shown on objects in the memory view and the Compilation Tree, by class.
+#
+# FORMAT
+# Class|Badge|Stage
+#   Class  a class pattern: Name is exact, Name* starts with, *Name ends with, *Name* contains
+#   Badge  the badge text
+#   Stage  an ObjectStage enum name, which gives the badge its colour group
+#
+# HOW TO UPDATE
+# - Every matching line adds its badge, so keep patterns narrow enough not to badge unrelated classes.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+Class|Badge|Stage
 
 CLexer|Parser|ParseAndBind
 CTokenStream*|Parser|ParseAndBind

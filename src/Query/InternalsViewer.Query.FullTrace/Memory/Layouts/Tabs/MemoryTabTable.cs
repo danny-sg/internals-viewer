@@ -1,10 +1,13 @@
+using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;
 
 public sealed class MemoryTabTable(List<MemoryTab> tabs)
 {
-    private const string ResourceName = "Tabs.psv";
+    private const string TabsKind = "Tabs";
+
+    private const string Header = "Header|Type|Layout|Trailing";
 
     private const string HeaderKey = "Header";
 
@@ -25,7 +28,7 @@ public sealed class MemoryTabTable(List<MemoryTab> tabs)
 
         while (reader.ReadLine() is { } line)
         {
-            if (line.Length == 0)
+            if (DefinitionFile.IsSkipped(line) || DefinitionFile.IsVersion(line))
             {
                 continue;
             }
@@ -39,7 +42,7 @@ public sealed class MemoryTabTable(List<MemoryTab> tabs)
 
             if (columns.Length != ColumnCount || !Enum.TryParse<MemoryTabLayout>(columns[2], out var layout))
             {
-                throw new InvalidDataException($"{ResourceName} has a line that is not Header|Type|Layout|Trailing: {line}");
+                throw new InvalidDataException($"{DefinitionFile.GetFileName(TabsKind)} has a line that is not {Header}: {line}");
             }
 
             tabs.Add(new MemoryTab(columns[0], columns[1], layout, columns[3].Length == 0 ? null : columns[3]));
@@ -50,11 +53,7 @@ public sealed class MemoryTabTable(List<MemoryTab> tabs)
 
     private static MemoryTabTable ReadResource()
     {
-        var type = typeof(MemoryTabTable);
-
-        using var stream = type.Assembly.GetManifestResourceStream($"{type.Namespace}.{ResourceName}")!;
-
-        using var reader = new StreamReader(stream);
+        using var reader = DefinitionFile.Open(TabsKind);
 
         return Read(reader);
     }

@@ -1,4 +1,20 @@
-﻿# Frame -> (Iterator, PlanOperator) mappings: which plan operator a frame belongs to.
+﻿Version|All
+#
+# PURPOSE
+# Which plan operator a frame belongs to: the operator badge, and where an operator's execution starts.
+#
+# FORMAT
+# Module|Class|Function|Iterator|PlanOperator. The notes below explain both columns and how rules combine.
+#
+# HOW TO UPDATE
+# - PlanOperator must name a real showplan PhysicalOperator. CategoryRuleTableTests covers the matching.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+# Frame -> (Iterator, PlanOperator) mappings: which plan operator a frame belongs to.
 #
 # Pipe-delimited: Module|Class|Function|Iterator|PlanOperator. Lines starting with # and blank lines are ignored.
 # Matching per field is the same glob syntax as SymbolCategories.txt: "CQScan" = exact (case-insensitive),

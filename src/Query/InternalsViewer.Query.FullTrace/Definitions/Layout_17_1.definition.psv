@@ -1,4 +1,46 @@
 Version|17.0.0.0-17.*.*.*
+#
+# PURPOSE
+# Memory layouts of SQL Server engine objects for one range of SQL Server versions: where each field is, how to show it, and
+# which pointers lead to other objects. The memory view, the Full Trace readers and the Compilation Tree all read it.
+#
+# FORMAT
+# Version|<first>-<last>                        the versions this file applies to, such as 17.0.0.0-17.*.*.*
+# Base|<Class>|<Base Class>                     the class inherits the base's fields, and IsA checks follow the chain
+# Size|<Class>|<0xSize>                         the size of one object, used for arrays and packed objects
+# Value|<Class>|<Name>|<Number>                 a named constant the code reads, such as a status or a mask
+# Type|Name|Offset|Length|Kind|Count|Writers    the column header for field lines
+# <Class>|<Field>|<0xOffset>|<Length>|<Kind>|<Count>|<Writers>
+#   Kind is one of:
+#     Pointer, Number, Hex, Function        a pointer, a number, a hex number, or a pointer to code
+#     Text                                  a pointer to UTF-16 text, read until unknown memory or a control character
+#     *Class                                a pointer to an object of Class, which must be a class in this file
+#     **Class[Count Field]                  a pointer to an array of pointers to Class, its length read from Count Field
+#     **Class[]                             a pointer to an array of pointers, read until an element is not a Class
+#     Operand                               an expression operand index, shown as a link to the operand
+#     <Class>                               an embedded object of that class at the offset
+#     a format containing {offset:reader} or {offset:reader:converter}, where
+#       offset is the byte offset inside the field, and reader is byte, sbyte, short, ushort, int, uint, long or ulong
+#       converter is enum[Full.Enum.Type], flags[Full.Enum.Type], bitmap, hex, negative[Text], latch, typeinfo or sqltype
+#       [...] marks an optional part, left out when every value inside it reads 0
+#       for example: Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]
+#   Count repeats the field that many times one after another, named Field 0, Field 1 and so on. Empty means once.
+#   Writers lists the functions expected to write the field, comma separated. A trailing * matches by prefix.
+#
+# HOW TO UPDATE
+# - Measure offsets from a Full Trace of the SQL Server version the file covers. A field shown in the memory view can be
+#   named there with Configure Field, which writes a user file with the same name in the settings folder.
+# - Every layout file must declare the same Class and Field names (EngineLayoutTests). When an offset is only measured on
+#   one version, copy the line to the other files and check it on that version when a trace is available.
+# - Field names are read by code through EngineLayout.cs (structure.Get("Name")). Search for a name before renaming it.
+# - A new SQL Server version with different offsets gets a new file: copy the closest one to Layout_<major>_1, set its
+#   Version line, then correct the offsets. A replacement definition for the same version takes the next number.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
 Base|CQScanRowsetNew|CQScanNew
 Base|CQScanRowsetDynaNew|CQScanRowsetNew
 Base|CQScanTableScanNew|CQScanRowsetDynaNew
@@ -14,6 +56,11 @@ Base|CXteRowset|CXte
 Base|CXteTableScan|CXteRowset
 Base|CXteRange|CXteRowset
 Base|CXteStreamAggregate|CXte
+Base|CXteHash|CXte
+Base|CXteProject|CXte
+Base|CQteScalar|CQte
+Base|CQtePrjList|CQte
+Base|CQtePrjEl|CQte
 Base|CScaOp_Const|CScaOp
 Base|CScaOp_Identifier|CScaOp
 Base|CValRefAlg|CValRef
@@ -105,10 +152,20 @@ BatchOutputValue|Output Value|0x00|8|Pointer||CQScanBatchHelper::CQScanBatchHelp
 CQScanSortNew|Push Row Executor|0x1F0|8|Pointer||
 CQScanSortNew|Memory Usage|0x208|8|Pointer||CQScanSortNew::CQScanSortNew
 CXte|Node Id|0x0C|4|Number||
-CXte|Inputs|0x18|8|Pointer||
+CXte|Inputs|0x18|8|**CXte[]||
 CXte|Query|0x28|8|Pointer||
 CXte|Output Columns|0x30|8|Pointer||CXte::CXte
-CXteTop|Top Count Expression|0x88|8|Pointer||
+CXteTop|Top Count Expression|0x88|8|*CEsComp||
+CXteHash|Expression|0x130|8|*CEsComp||
+CXteHash|Full Expression|0x140|8|*CEsComp||
+CXteHash|Scalar|0x158|8|*CQteScalar||
+CXteHash|Workfile Group|0x168|8|*CHashWorkfilePartitionGroupCompile||
+CXteHash|Worktable Group|0x170|8|*CHashWorktablePartitionGroupCompile||
+CHashWorkfilePartitionGroupCompile|Expression|0x30|8|*CEsComp|6|
+CHashWorktablePartitionGroupCompile|Expression|0x28|8|*CEsComp|6|
+CQtePrjList|Elements|0x18|8|**CQtePrjEl[]||
+CQtePrjEl|Scalars|0x18|8|**CQteScalar[]||
+CQtePrjEl|Column|0x20|8|*CValRef||
 CXteRowset|Direct Select|0x88|1|Number||CXteRowset::EnableDirectSelect
 CXteTableScan|Rowset Id|0xB0|8|Pointer||
 CXteRange|Rowset Id|0xB0|8|Pointer||
@@ -124,18 +181,18 @@ CBndOutputs|Capacity|0x0C|4|Number||CBndOutputs::CBndOutputs
 CBndOutputs|Columns|0x10|8|Pointer||CBndOutputs::CBndOutputs
 CBndOutputs|Prefetch Columns Length|0x20|4|Number||CBitVector::Init
 CBndOutputs|Prefetch Columns Memory Object|0x28|8|Pointer||CBitVector::Init
-CBndOutputs|Prefetch Columns|0x30|4|Bitmap||CBitVector::Set
+CBndOutputs|Prefetch Columns|0x30|4|{0:uint:bitmap}||CBitVector::Set
 CBndOutputs|Column Flags Length|0x38|4|Number||CBitVector::Init
 CBndOutputs|Column Flags Memory Object|0x40|8|Pointer||CBitVector::Init
-CBndOutputs|Column Flags|0x48|4|Bitmap||CBitVector::Set
+CBndOutputs|Column Flags|0x48|4|{0:uint:bitmap}||CBitVector::Set
 OutputColumn|Column|0x00|8|Pointer||CXte::RemapOutputValrefs,CBpXte::BpCompile,CBndOutputs::Append
 CValRefComp|Interface|0x28|8|Pointer||CValComp::CValComp
-CValRefComp|Type|0x30|8|TypeInfo||
-CValRefComp|Type Details|0x40|8|TypeDetails||
+CValRefComp|Type|0x30|8|{0:ulong:typeinfo}||
+CValRefComp|Type Details|0x40|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CValRefComp|Producer|0x50|8|*CXte||CValRef*
 CValRefSS|Producer|0x30|8|*CXte||CValRefExecTable::CValRefExecTable
-CValRefSS|Type|0x38|8|TypeInfo||
-CValRefSS|Type Details|0x48|8|TypeDetails||
+CValRefSS|Type|0x38|8|{0:ulong:typeinfo}||
+CValRefSS|Type Details|0x48|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CValRefSS|Column Id|0x58|4|Number||
 CValRefJoin|Side|0x58|2|Number||
 CValRefJoin|Column|0x5C|4|Number||
@@ -146,8 +203,8 @@ CValRefRow|Producer|0x40|8|*CXte||
 CValRefBatchRedirect|Target|0x30|8|Pointer||
 CValRefBatchRedirect|Producer|0x38|8|Pointer||CValRefBatchRedirect::CValRefBatchRedirect
 CValRefBatchRedirect|Column|0x40|4|Number||
-CTypeInfo|Type|0x00|8|TypeInfo||
-CTypeInfo|Type Details|0x10|8|TypeDetails||
+CTypeInfo|Type|0x00|8|{0:ulong:typeinfo}||
+CTypeInfo|Type Details|0x10|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 Expression|Operands|0x28|8|Pointer||
 Expression|Operand Count|0x30|4|Number||
 Operand|Operand|0x00|8|Pointer||
@@ -183,15 +240,14 @@ CEsExec|Execution Context|0x48|8|Pointer||
 CEsExec|Query Execution Context|0x50|8|Pointer||
 CEsComp|Instructions|0x18|8|*CXCodeInst||
 CXCodeInst|Handler|0x00|8|Function||
-CXCodeInst|Count|0x08|4|Signed||
+CXCodeInst|Count|0x08|4|{0:int}||
 CXCodeInst|Operand|0x0C|4|Operand||
 CXCodeInst|Target|0x10|8|Pointer||
 Executor|Executor|0x00|8|Pointer||
 ExecutorValue|Value|0x00|8|Pointer||
 COptExpr|Operator|0x10|8|Pointer||COptExpr::COptExpr
 COptExpr|Child Count|0x18|4|Number||COptExpr::COptExpr
-COptExpr|Children|0x20|8|*ExpressionChild||COptExpr::COptExpr
-ExpressionChild|Child|0x00|8|Pointer||
+COptExpr|Children|0x20|8|**COptExpr[Child Count]||COptExpr::COptExpr
 CGroup|Properties|0x08|8|Pointer||
 CGroup|First Expression|0x10|8|Pointer||
 CGroup|Group Id|0x18|4|Number||
@@ -201,8 +257,8 @@ CGroupExpr|Operator|0x08|8|Pointer||
 CGroupExpr|Child Groups|0x28|8|*GroupChild||
 CGroupExpr|Cost|0x40|8|Pointer||
 GroupChild|Group Id|0x00|4|Number||
-CScaOp|Type|0x18|8|Hex||
-CScaOp|Type Details|0x28|8|Hex||
+CScaOp|Type|0x18|8|{0:ulong:typeinfo}||
+CScaOp|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CScaOp_Const|Value|0x48|8|Hex||
 CScaOp_Identifier|Column|0x48|8|*CValRef||
 CAncOp_PrjEl|Column|0x40|8|*CValRef||
@@ -326,7 +382,7 @@ BUF|Partition (bpart)|0x76|2|Number||
 BUF|Recovery Unit (bpru)|0x90|8|Pointer||
 BUF|Latch Waiters|0x98|8|Pointer||
 BUF|Latch Owner|0xA0|8|Pointer||
-BUF|Latch State|0xA8|8|Latch||
+BUF|Latch State|0xA8|8|{0:ulong:latch}||
 CBpBatch|Allocation Bitmap|0x00|8|Pointer||
 CBpBatch|Vector Array|0x08|8|Pointer||
 CBpBatch|Pure Bitmap|0x10|8|Pointer||
@@ -349,14 +405,14 @@ DeepDataPage|Capacity|0x14|2|Number||
 AccBindings|Column Count|0x62|2|Number||
 AccBindings|Memory Object|0x68|8|Pointer||
 AccBindings|Column Bindings|0x70|8|Pointer||
-ColumnBinding|Record Offset|0x00|4|RecordOffset||
+ColumnBinding|Record Offset|0x00|4|{0:int:negative[Variable ]}||
 ColumnBinding|Ordinal|0x04|2|Number||
 ColumnBinding|Column Attributes|0x18|8|Pointer||
 ColumnBinding|Value Offset|0x28|4|Number||
 ColumnBinding|Status Offset|0x30|4|Number||
 ColumnBinding|Maximum Length|0x3C|2|Number||
-ColumnBinding|Type|0x3E|1|SqlType||
-ColumnBinding|Flags|0x40|4|BindingFlags||
+ColumnBinding|Type|0x3E|1|{0:byte:sqltype}||
+ColumnBinding|Flags|0x40|4|{0:uint:flags[InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.Enums.ColumnBindingFlags]}||
 ColumnBinding|Infrequent Data|0x48|8|Pointer||
 ColumnBindingInfrequent|Length Offset|0x18|4|Number||
 AllocationPageId|Page Id|0x08|8|Number||

@@ -1,0 +1,91 @@
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
+
+namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;
+
+[Trait("Category", "Unit")]
+public class MemoryFieldFormatTests
+{
+    private const string TypeDetails = "Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]";
+
+    private const string BindingFlags = "{0:uint:flags[InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.Enums.ColumnBindingFlags]}";
+
+    [Theory]
+    [InlineData(0x0UL, "Released")]
+    [InlineData(0x1000UL, "Shared, 1 Holder")]
+    [InlineData(0x3000UL, "Shared, 3 Holders")]
+    [InlineData(0x2UL, "Exclusive")]
+    [InlineData(0xAUL, "Exclusive, Waiters")]
+    public void A_Latch_State_Is_Read_As_Its_Mode(ulong state, string expected)
+        => Assert.Equal(expected, GetText("{0:ulong:latch}", state));
+
+    [Theory]
+    [InlineData(0xFFFFFFFFUL, "-1")]
+    [InlineData(3UL, "3")]
+    public void A_Signed_Reader_Shows_Negative_Numbers(ulong value, string expected)
+        => Assert.Equal(expected, GetText("{0:int}", value));
+
+    [Theory]
+    [InlineData(56UL, "Int")]
+    [InlineData(167UL, "VarChar")]
+    [InlineData(0xFFUL, "0xFF")]
+    public void A_Type_Is_Read_As_Its_Sql_Type(ulong type, string expected)
+        => Assert.Equal(expected, GetText("{0:byte:sqltype}", type));
+
+    [Theory]
+    [InlineData(0x0UL, "None")]
+    [InlineData(0x900UL, "Length, By Reference")]
+    [InlineData(0x4000UL, "Large Object")]
+    public void Flags_Are_Read_As_Their_Names(ulong flags, string expected)
+        => Assert.Equal(expected, GetText(BindingFlags, flags));
+
+    [Theory]
+    [InlineData(0xAUL, "10")]
+    [InlineData(0xFFFFFFFEUL, "Variable 2")]
+    public void A_Negative_Value_Takes_Its_Text(ulong offset, string expected)
+        => Assert.Equal(expected, GetText("{0:int:negative[Variable ]}", offset));
+
+    [Theory]
+    [InlineData(0x0UL, "00000000")]
+    [InlineData(0x6UL, "01100000")]
+    [InlineData(0x101UL, "10000000 10000000")]
+    public void A_Bitmap_Is_Read_Lowest_Bit_First_A_Byte_At_A_Time(ulong bits, string expected)
+        => Assert.Equal(expected, GetText("{0:uint:bitmap}", bits));
+
+    [Theory]
+    [InlineData(0x3800000138UL, "int NOT NULL")]
+    [InlineData(0xA7000003A7UL, "varchar NOT NULL")]
+    public void A_Type_Info_Header_Names_The_Type_And_Its_Nullability(ulong header, string expected)
+        => Assert.Equal(expected, GetText("{0:ulong:typeinfo}", header));
+
+    [Theory]
+    [InlineData(0xA0004UL, "Maximum Length 4, Precision 10, Scale 0")]
+    [InlineData(0x3400D00800000064UL, "Maximum Length 100, Precision 0, Scale 0, Collation 872468488")]
+    public void Each_Number_Is_Read_At_Its_Byte_Offset_And_An_Optional_Part_Needs_A_Value(ulong details, string expected)
+        => Assert.Equal(expected, GetText(TypeDetails, details));
+
+    [Fact]
+    public void An_Enum_Value_Is_Read_As_Its_Name()
+        => Assert.Equal("By Reference", GetText(BindingFlags.Replace("flags", "enum", StringComparison.Ordinal), 0x800));
+
+    [Theory]
+    [InlineData("{0:int")]
+    [InlineData("{0:word}")]
+    [InlineData("{0:uint:unknown}")]
+    [InlineData("{0:uint:enum[Missing.Type]}")]
+    [InlineData("[{0:int}")]
+    public void A_Format_That_Cannot_Be_Read_Is_Refused(string format)
+        => Assert.Throws<InvalidDataException>(() => MemoryFieldFormat.Parse(format));
+
+    [Fact]
+    public void A_Value_Reference_Reads_Its_Type_With_A_Format()
+        => Assert.Equal(("{0:ulong:typeinfo}", TypeDetails),
+                        (EngineLayout.Latest.GetStructure("CValRefComp").Get("Type").Format?.Text,
+                         EngineLayout.Latest.GetStructure("CValRefComp").Get("Type Details").Format?.Text));
+
+    [Fact]
+    public void A_Field_Whose_Kind_Is_A_Format_Is_A_Number()
+        => Assert.Equal((true, null), (EngineLayout.Latest.GetStructure("BUF").Get("Latch State").IsNumber,
+                                       EngineLayout.Latest.GetStructure("BUF").Get("Latch State").Structure));
+
+    private static string GetText(string format, ulong value) => MemoryFieldFormat.Parse(format).GetText(EngineLayout.Latest, value);
+}

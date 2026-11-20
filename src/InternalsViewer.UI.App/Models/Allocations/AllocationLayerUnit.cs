@@ -1,5 +1,6 @@
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Internals.Engine.Database.Enums;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.UI.App.Helpers;
 
@@ -21,7 +22,7 @@ public sealed class AllocationLayerUnit
 
     public IndexType IndexType { get; set; }
 
-    public string IndexTypeDescription => AllocationUnitHelpers.GetIndexTypeName(IndexType);
+    public string IndexTypeDescription => IndexType.GetDescription();
 
     public PageAddress FirstPage { get; set; }
 

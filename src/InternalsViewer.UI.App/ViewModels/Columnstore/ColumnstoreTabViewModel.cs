@@ -17,6 +17,7 @@ using InternalsViewer.UI.App.Controls.Columnstore.Structure;
 using InternalsViewer.UI.App.Models.Columnstore;
 using InternalsViewer.UI.App.ViewModels.Tabs;
 using Microsoft.Extensions.Logging;
+using SegmentSummary = InternalsViewer.UI.App.Models.Columnstore.Segment.SegmentSummary;
 
 namespace InternalsViewer.UI.App.ViewModels.Columnstore;
 

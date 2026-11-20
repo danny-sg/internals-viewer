@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
@@ -952,9 +953,9 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         }
 
         return TableParts.GetHashPart(block) is { } hash
-            ? HashTablePartLabel.GetName(hash)
+            ? hash.GetDescription()
             : TableParts.GetSortPart(block) is { } sort
-                ? SortTablePartLabel.GetName(sort)
+                ? sort.GetDescription()
                 : null;
     }
 

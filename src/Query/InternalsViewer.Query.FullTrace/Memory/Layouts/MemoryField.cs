@@ -14,6 +14,10 @@ public sealed record MemoryField(string Name, int Offset, int Length, bool IsHex
 
     public string? Target { get; init; }
 
+    public bool IsArray { get; init; }
+
+    public string? CountField { get; init; }
+
     public bool IsFunction { get; init; }
 
     public bool IsBytes { get; init; }
@@ -21,6 +25,8 @@ public sealed record MemoryField(string Name, int Offset, int Length, bool IsHex
     public bool IsText { get; init; }
 
     public MemoryFieldDecoder? Decoder { get; init; }
+
+    public MemoryFieldFormat? Format { get; init; }
 
     public bool IsPointer => Length == sizeof(ulong) && !IsNumber;
 

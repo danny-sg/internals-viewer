@@ -1,4 +1,5 @@
 using System.Reflection;
+using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Symbols.Categories;
@@ -127,25 +128,23 @@ public sealed class CategoryRuleTable
     /// </summary>
     public static CategoryRuleTable Default => DefaultLazy.Value;
 
-    private const string ModulesFile = "ModuleCategories.txt";
+    private const string ModulesKind = "ModuleCategories";
 
-    private const string SymbolsFile = "SymbolCategories.txt";
+    private const string SymbolsKind = "SymbolCategories";
 
-    private const string OperatorsFile = "Operators.txt";
+    private const string OperatorsKind = "Operators";
 
-    private const string FallbacksFile = "FallbackCategories.txt";
+    private const string FallbacksKind = "FallbackCategories";
 
     private static CategoryRuleTable LoadDefault()
     {
-        var assembly = typeof(CategoryRuleTable).Assembly;
+        using var modules = DefinitionFile.Open(ModulesKind);
 
-        using var modules = OpenResource(assembly, ModulesFile);
+        using var symbols = DefinitionFile.Open(SymbolsKind);
 
-        using var symbols = OpenResource(assembly, SymbolsFile);
+        using var operators = DefinitionFile.Open(OperatorsKind);
 
-        using var operators = OpenResource(assembly, OperatorsFile);
-
-        using var fallbacks = OpenResource(assembly, FallbacksFile);
+        using var fallbacks = DefinitionFile.Open(FallbacksKind);
 
         return Load(modules, symbols, operators, fallbacks: fallbacks);
     }
@@ -175,12 +174,4 @@ public sealed class CategoryRuleTable
 
     private static bool Improves(int index, RuleScore score, int best, RuleScore bestScore)
         => best < 0 || score.IsBetterThan(bestScore) || (!bestScore.IsBetterThan(score) && index < best);
-
-    internal static StreamReader OpenResource(Assembly assembly, string fileName)
-    {
-        var name = assembly.GetManifestResourceNames()
-                           .Single(n => n.EndsWith(fileName, StringComparison.OrdinalIgnoreCase));
-
-        return new StreamReader(assembly.GetManifestResourceStream(name)!);
-    }
 }

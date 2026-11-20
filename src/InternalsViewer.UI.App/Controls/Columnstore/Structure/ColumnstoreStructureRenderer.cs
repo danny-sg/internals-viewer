@@ -7,6 +7,7 @@ using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Columnstore;
 using InternalsViewer.UI.App.Models.Columnstore.Segment;
 using SkiaSharp;
+using SegmentSummary = InternalsViewer.UI.App.Models.Columnstore.Segment.SegmentSummary;
 
 namespace InternalsViewer.UI.App.Controls.Columnstore.Structure;
 

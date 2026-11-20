@@ -1,0 +1,43 @@
+Version|All
+#
+# PURPOSE
+# The calls that mark stages of a query, in groups chosen by Type. The Compilation group is drawn on the Operators pane
+# and builds the Compilation Tree. The Query group marks the query's own phases: crop to query, the shutdown point and
+# the timeline's highlight regions.
+#
+# FORMAT
+# Type|Function|Name|Role|Level Slot|Colour
+#   Type        the group the stage belongs to. CompilationTree_All names the group the tree uses.
+#   Function    the call that spans the stage, Class::Method
+#   Name        the stage name shown in the app
+#   Role        what code uses the stage for, or empty:
+#                 Parse and Compilation bound a compile, Execution is where its values are bound, Unit is a stage
+#                 the Compilation Tree shows on its own, Query is the call crop to query keeps, Shutdown marks teardown
+#   Level Slot  an integer argument slot whose value is added to the name, such as the search level. Usually empty.
+#   Colour      a timeline highlight colour as #RRGGBB. Empty means the stage is not highlighted.
+#
+# HOW TO UPDATE
+# - Add a line per call. Stages nest by their calls, so a stage inside another needs no extra setting.
+# - A function may appear in more than one group. Within a group each function appears once.
+# - Role values are read by code, so use only the ones listed here.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+Type|Function|Name|Role|Level Slot|Colour
+Compilation|CSQLSource::FParse|Parse|Parse||
+Compilation|CSQLSource::FCompile|Compilation|Compilation||
+Compilation|CProchdr::FNormalizeStep|Algebrization|Unit||
+Compilation|PqoBuild|Plan Build|Unit||
+Compilation|COptContext::PqteOptimizeWrapper|Optimization|||
+Compilation|COptContext::PexprSimplify|Simplification|||
+Compilation|COptContext::PexprSearchPlan|Plan Search|||
+Compilation|CMemo::PerformOptimizationStage|Search||1|
+Compilation|CXteBuilder::Prepare|Plan Objects|||
+Compilation|CQuery::CreateExecPlan|Execution Setup|Execution||
+Query|CSQLSource::Transform|Compilation|||#90EE90
+Query|CQuery::CreateExecPlan|Setup|||#87CEFA
+Query|CXStmtQuery::ErsqExecuteQuery|Execution|Query||
+Query|CXStmtQuery::ShutdownNormal|Shutdown|Shutdown||#F08080

@@ -1,0 +1,69 @@
+Version|All
+#
+# PURPOSE
+# Decides what the Compilation Tree shows: which objects are nodes, where values come from, how a value is bound for
+# execution, and the text of each box. Field names refer to fields in the Layout files.
+#
+# FORMAT
+# Stages|<Type>                            the group in Stages_All the tree uses
+# Node|<Class Pattern>|<Node Type>|<Naming Field>
+#     which objects are nodes. The first line whose pattern matches the class wins, and an empty Node Type leaves the
+#     class out. Patterns: Name is exact, Name* starts with, *Name ends with. Naming Field names the field whose object
+#     gives the node its name, its value and more links, such as the operator of an expression.
+#     Node Types: Expression, Memo, Group, Group Expression, Plan Object, Plan Template, Compiled Expression, Bound Value
+# Level|<Node Type>|<Number>
+#     a linked box may only bring in a node whose level is higher than the node it hangs from, so a reference's producer
+#     is shown as a box under it rather than moving the plan object. Node types without a level are never brought in.
+# Type|<Class>|<Type Field>|<Details Field>    the fields holding the SQL type of a node's value
+# Variant|<Class>|<Field>                     a field holding the value itself, read with the node's SQL type
+# Value|<Class>|<Field>                       when a node has no value of its own, take it from the box linked by Field
+# Binding|<Function Pattern>|<This Slot>|<Reference Class>|<Field>
+#     a value is bound by a call to Function on its reference, whose this pointer is in This Slot. Field is the label
+#     of the bound value under its reference.
+# Text|<Node Type>|<Title>|<Detail>
+#     box text. {Key} is replaced, {A?B} is A or else B, and parts of the detail are separated by commas and left out
+#     when a key in them has no value. Keys: Name, Group Id, Child Groups, Index, Field, Offset, Slot, Value, Value Type.
+#     Node Types also include Stage and Linked Object here.
+#
+# HOW TO UPDATE
+# - Links between objects come from *Class and **Class[...] fields in the Layout files, not from this file.
+#   To show more of an object, declare its pointer fields there.
+# - Class rules match a class or any class it derives from through Base lines in the Layout files.
+# - Check a change on a real trace in the Compilation Tree, and run TraceCompileTreeTests.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+Stages|Compilation
+Node|*Builder||
+Node|COptExpr|Expression|Operator
+Node|CMemo|Memo|
+Node|CGroup|Group|
+Node|CGroupExpr|Group Expression|Operator
+Node|CXte*|Plan Object|
+Node|CQte*|Plan Template|
+Node|CEsComp|Compiled Expression|
+Node|CEsCompFull|Compiled Expression|
+Node|CValRef*||
+Node|CValComp||
+Node|CVal*|Bound Value|
+Level|Plan Object|1
+Level|Plan Template|2
+Level|Compiled Expression|3
+Type|CScaOp|Type|Type Details
+Variant|CScaOp_Const|Value
+Value|CScaOp_Identifier|Column
+Value|CValRef|Name
+Binding|*::PvalInvokeSpecific|0|CValRef|Bound Value
+Text|Stage|{Name}|
+Text|Expression|{Name}|{Value?Value Type}
+Text|Memo|Memo|
+Text|Group|Group {Group Id}|
+Text|Group Expression|{Name}|Groups {Child Groups},{Value?Value Type}
+Text|Plan Object|{Name}|Input {Index}
+Text|Plan Template|{Name}|{Slot}
+Text|Compiled Expression|{Name}|{Slot}
+Text|Linked Object|{Name}|{Value?Field}
+Text|Bound Value|{Name}|{Value?Field}

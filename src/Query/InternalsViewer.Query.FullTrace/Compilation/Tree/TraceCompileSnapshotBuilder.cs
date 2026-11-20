@@ -1,4 +1,4 @@
-using System.Data;
+using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
@@ -11,25 +11,15 @@ namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
 internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePosition at)
 {
-    private const int MaximumChildren = 64;
-
-    private const int MaximumInputs = 32;
+    private const int MaximumElements = 64;
 
     private const int PointerSize = sizeof(ulong);
 
     private const int GroupIdSize = sizeof(int);
 
-    private const int HelperLimit = 0x100;
-
     private const int MaximumLinkDepth = 3;
 
-    private const int LinkOrder = MaximumChildren;
-
-    private const string ReferenceField = "Reference";
-
-    private const string BoundField = "Bound Value";
-
-    private const string ReferenceClass = "CValRef";
+    private const int NamingOrder = 0x10_0000;
 
     private const ulong LinkMultiplier = 0x9E37_79B9_7F4A_7C15;
 
@@ -41,33 +31,39 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
     private const ulong MaximumAddress = 0x7FFF_FFFF_FFFF;
 
-    private const string ExpressionClass = "COptExpr";
+    private const string NameKey = "Name";
 
-    private const string ProjectionListClass = "CQtePrjList";
+    private const string GroupIdKey = "Group Id";
 
-    private const string ScalarTemplateClass = "CQteScalar";
+    private const string ChildGroupsKey = "Child Groups";
 
-    private const string ScalarPrefix = "CScaOp_";
+    private const string IndexKey = "Index";
 
-    private const string ConstantClass = "CScaOp_Const";
+    private const string FieldKey = "Field";
 
-    private const string IdentifierClass = "CScaOp_Identifier";
+    private const string OffsetKey = "Offset";
 
-    private const string ReferencePrefix = "CValRef";
+    private const string SlotKey = "Slot";
 
-    private const string AlgebrizerReferencePrefix = "CValRefAlg";
+    private const string ValueKey = "Value";
 
-    private const string NumericName = "numeric";
+    private const string ValueTypeKey = "Value Type";
+
+    private const string ListSeparator = ", ";
 
     private MemoryHistoryReader Memory { get; } = new(tree.Store, at);
 
     private EngineLayout Layout => tree.Store.Layout;
+
+    private TraceCompileDefinition Definition => tree.Definition;
 
     private Dictionary<ulong, TraceCompileTreeObject> Known { get; } = [];
 
     private Dictionary<long, Item> Items { get; } = [];
 
     private List<Edge> Edges { get; } = [];
+
+    private Queue<(ulong Address, TraceCompileNodeType Type, string ClassName)> Pending { get; } = new();
 
     public TraceCompileSnapshot Build()
     {
@@ -78,17 +74,24 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         var live = tree.Objects.Where(o => o.IsLive(at)).ToList();
 
-        AddExpressions(live.Where(o => o.Type == TraceCompileNodeType.Expression).Select(o => o.Address));
+        foreach (var item in live.Where(o => o.Type is not (TraceCompileNodeType.Memo
+                                                             or TraceCompileNodeType.Group
+                                                             or TraceCompileNodeType.BoundValue)))
+        {
+            Pending.Enqueue((item.Address, item.Type, item.ClassName));
+        }
+
+        AddPending();
 
         AddMemo(live);
 
-        AddPlan(live.Where(o => o.Type is TraceCompileNodeType.PlanObject
-                                          or TraceCompileNodeType.PlanTemplate
-                                          or TraceCompileNodeType.CompiledExpression));
-
         AddValues(live.Where(o => o.Type == TraceCompileNodeType.BoundValue));
 
+        AddPending();
+
         Link();
+
+        ResolveValues();
 
         var unit = tree.GetUnit(at);
 
@@ -97,46 +100,37 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         return new TraceCompileSnapshot(at, unit, Order());
     }
 
-    private void AddExpressions(IEnumerable<ulong> roots)
+    private void AddPending()
     {
-        var layout = Layout.OptimizerExpression;
-
-        var pending = new Queue<ulong>(roots);
-
-        while (pending.TryDequeue(out var address))
+        while (Pending.TryDequeue(out var next))
         {
-            if (Items.ContainsKey((long)address))
+            if (!Items.ContainsKey((long)next.Address))
             {
-                continue;
-            }
-
-            var operatorAddress = ReadPointer(address + (ulong)layout.OperatorField.Offset);
-
-            var operatorName = GetClassName(operatorAddress, ExpressionClass);
-
-            var item = Add(address, TraceCompileNodeType.Expression, operatorName);
-
-            Describe(item, operatorAddress, operatorName);
-
-            AddLinks(item, operatorAddress, operatorName, 0);
-
-            var children = ReadPointer(address + (ulong)layout.ChildrenField.Offset);
-
-            if (children == 0 || !Memory.TryRead(address + (ulong)layout.ChildCountField.Offset, out int count))
-            {
-                continue;
-            }
-
-            for (var index = 0; index < Math.Min(count, MaximumChildren); index++)
-            {
-                if (ReadPointer(children + (ulong)(index * PointerSize + layout.ChildField.Offset)) is > 0 and var child)
-                {
-                    Edges.Add(new Edge((long)address, (long)child, index) { Index = index });
-
-                    pending.Enqueue(child);
-                }
+                AddNode(next.Address, next.Type, next.ClassName);
             }
         }
+    }
+
+    private Item AddNode(ulong address, TraceCompileNodeType type, string className, Func<MemoryField, bool>? isSkipped = null)
+    {
+        var naming = Definition.GetNamingField(type) is { } name && FindField(className, name) is { } field
+            ? ReadPointer(address + (ulong)field.Offset)
+            : 0;
+
+        var namedClass = naming == 0 ? className : GetClassName(naming, className);
+
+        var item = Add(address, type, namedClass, className);
+
+        Describe(item, naming == 0 ? address : naming, namedClass);
+
+        AddLinks(item, address, className, 0, 0, isSkipped);
+
+        if (naming != 0)
+        {
+            AddLinks(item, naming, namedClass, 0, NamingOrder, isSkipped);
+        }
+
+        return item;
     }
 
     private void AddMemo(List<TraceCompileTreeObject> live)
@@ -169,11 +163,11 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 continue;
             }
 
-            Add(group.Address, TraceCompileNodeType.Group, group.ClassName, group).GroupId = id;
+            Add(group.Address, TraceCompileNodeType.Group, group.ClassName, group.ClassName).GroupId = id;
 
             if (!Items.ContainsKey((long)memo.Address))
             {
-                Add(memo.Address, TraceCompileNodeType.Memo, memo.ClassName, memo);
+                Add(memo.Address, TraceCompileNodeType.Memo, memo.ClassName, memo.ClassName);
             }
 
             Edges.Add(new Edge((long)memo.Address, (long)group.Address, id));
@@ -183,27 +177,22 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         foreach (var expression in live.Where(o => o.Type == TraceCompileNodeType.GroupExpression))
         {
+            if (!Items.TryGetValue((long)expression.Address, out var item))
+            {
+                continue;
+            }
+
             var id = ReadInt(expression.Address + (ulong)layout.GroupIdField.Offset);
 
             var count = ReadInt(expression.Address + (ulong)layout.ChildCountField.Offset);
 
             var children = ReadPointer(expression.Address + (ulong)layout.ChildGroupsField.Offset);
 
-            var operatorAddress = ReadPointer(expression.Address + (ulong)layout.OperatorField.Offset);
-
-            var operatorName = GetClassName(operatorAddress, expression.ClassName);
-
-            var item = Add(expression.Address, TraceCompileNodeType.GroupExpression, operatorName, expression);
-
-            Describe(item, operatorAddress, operatorName);
-
-            AddLinks(item, operatorAddress, operatorName, 0);
-
             item.GroupId = id;
 
             item.ChildGroups = children == 0
                 ? []
-                : [.. Enumerable.Range(0, Math.Clamp(count, 0, MaximumChildren))
+                : [.. Enumerable.Range(0, Math.Clamp(count, 0, MaximumElements))
                                 .Select(i => ReadInt(children + (ulong)(i * GroupIdSize + layout.ChildGroupField.Offset)))];
 
             if (memoOfGroup.TryGetValue(id, out var memo) && groups.TryGetValue((memo.Address, id), out var group))
@@ -213,88 +202,21 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         }
     }
 
-    private void AddPlan(IEnumerable<TraceCompileTreeObject> roots)
-    {
-        var inputs = Layout.PlanObject.InputsField.Offset;
-
-        var pending = new Queue<TraceCompileTreeObject>(roots);
-
-        while (pending.TryDequeue(out var item))
-        {
-            if (Items.ContainsKey((long)item.Address))
-            {
-                continue;
-            }
-
-            Add(item.Address, item.Type, item.ClassName, item);
-
-            if (item.Type == TraceCompileNodeType.PlanObject && ReadPointer(item.Address + (ulong)inputs) is > 0 and var array)
-            {
-                for (var index = 0; index < MaximumInputs; index++)
-                {
-                    if (!Known.TryGetValue(ReadPointer(array + (ulong)(index * PointerSize)), out var input)
-                        || input.Type != TraceCompileNodeType.PlanObject)
-                    {
-                        break;
-                    }
-
-                    Edges.Add(new Edge((long)item.Address, (long)input.Address, index) { Index = index });
-
-                    pending.Enqueue(input);
-                }
-            }
-
-            var fields = Layout.GetFields(item.ClassName).ToDictionary(f => f.Offset, f => f.Name);
-
-            for (var offset = 0; offset + PointerSize <= item.Size; offset += PointerSize)
-            {
-                if (item.Type == TraceCompileNodeType.PlanObject && offset == inputs)
-                {
-                    continue;
-                }
-
-                var value = ReadPointer(item.Address + (ulong)offset);
-
-                var order = MaximumInputs + offset * MaximumInputs;
-
-                if (IsPart(value, item) is { } part)
-                {
-                    Edges.Add(new Edge((long)item.Address, (long)part.Address, order)
-                    {
-                        Field = fields.GetValueOrDefault(offset),
-                        Offset = offset
-                    });
-
-                    pending.Enqueue(part);
-
-                    continue;
-                }
-
-                foreach (var (index, helped) in GetHelped(value, item))
-                {
-                    Edges.Add(new Edge((long)item.Address, (long)helped.Address, order + index)
-                    {
-                        Index = index,
-                        Field = fields.GetValueOrDefault(offset),
-                        Offset = offset,
-                        IsIndirect = true
-                    });
-
-                    pending.Enqueue(helped);
-                }
-            }
-        }
-    }
-
     private void AddValues(IEnumerable<TraceCompileTreeObject> values)
     {
+        var binding = Definition.Binding;
+
+        bool IsReference(MemoryField field) => field.Target is { } target && Layout.IsA(target, binding.ReferenceClass);
+
         foreach (var value in values)
         {
-            var item = Add(value.Address, TraceCompileNodeType.BoundValue, value.ClassName, value);
+            AddNode(value.Address, TraceCompileNodeType.BoundValue, value.ClassName, IsReference);
 
-            AddLinks(item, value.Address, value.ClassName, 1, ReferenceField);
-
-            var reference = tree.GetReference(value.Address) is > 0 and var created ? created : ReadReference(value);
+            var reference = tree.GetReference(value.Address) is > 0 and var created
+                ? created
+                : Layout.GetFields(value.ClassName).Find(IsReference) is { } field
+                    ? ReadPointer(value.Address + (ulong)field.Offset)
+                    : 0;
 
             if (reference == 0)
             {
@@ -305,115 +227,223 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
             if (!Items.ContainsKey(key))
             {
-                var className = GetClassName(reference, ReferenceClass);
+                var className = GetClassName(reference, binding.ReferenceClass);
 
-                var owner = new Item(key, TraceCompileNodeType.LinkedObject, className, reference, GetAllocated(reference), null);
+                var owner = new Item(key, TraceCompileNodeType.LinkedObject, className, className, reference, GetAllocated(reference), null);
 
                 Items[key] = owner;
 
-                AddLinks(owner, reference, Layout.IsA(className, ReferenceClass) ? className : ReferenceClass, 1);
+                Describe(owner, reference, className);
+
+                AddLinks(owner, reference, Layout.IsA(className, binding.ReferenceClass) ? className : binding.ReferenceClass, 1, 0);
             }
 
-            Edges.Add(new Edge(key, (long)value.Address, 0) { Field = BoundField });
+            Edges.Add(new Edge(key, (long)value.Address, 0) { Field = binding.Field });
         }
     }
 
-    private ulong ReadReference(TraceCompileTreeObject value)
-        => Layout.GetFields(value.ClassName).Find(f => f.Name == ReferenceField) is { } field
-            ? ReadPointer(value.Address + (ulong)field.Offset)
-            : 0;
-
-    private void AddLinks(Item item, ulong address, string className, int depth, string? skipped = null)
+    private void AddLinks(Item item, ulong address, string className, int depth, int order, Func<MemoryField, bool>? isSkipped = null)
     {
         if (address == 0)
         {
             return;
         }
 
-        foreach (var field in Layout.GetFields(className))
+        foreach (var field in GetLinkFields(className))
         {
-            if (field.Name == skipped)
-            {
-                continue;
-            }
-
-            var value = ReadPointer(address + (ulong)field.Offset);
-
-            if (value == 0)
+            if (isSkipped?.Invoke(field) == true)
             {
                 continue;
             }
 
             if (field.IsText)
             {
-                item.Value ??= WideTextReader.Read(Memory, value);
+                item.Value ??= WideTextReader.Read(Memory, ReadPointer(address + (ulong)field.Offset));
             }
-            else if (field.Target is { } target && depth < MaximumLinkDepth)
+            else if (field is { Target: not null, IsArray: true })
             {
-                AddLink(item, field, value, target, depth);
+                foreach (var (index, element) in ReadArray(address, className, field))
+                {
+                    Follow(item, field, element, index, depth, order);
+                }
+            }
+            else if (field.Target is not null && ReadPointer(address + (ulong)field.Offset) is > 0 and var target)
+            {
+                Follow(item, field, target, -1, depth, order);
             }
         }
     }
 
-    private void AddLink(Item owner, MemoryField field, ulong address, string target, int depth)
+    private void Follow(Item owner, MemoryField field, ulong address, int index, int depth, int order)
     {
-        var key = GetLinkKey(owner.Key, field.Offset, address);
+        var className = GetObjectClass(address);
+
+        var edgeOrder = order + field.Offset * MaximumElements + Math.Max(index, 0);
+
+        var nodeType = Definition.GetNodeType(className ?? field.Target) is { } found
+                       and not (TraceCompileNodeType.Memo or TraceCompileNodeType.Group)
+            ? found
+            : (TraceCompileNodeType?)null;
+
+        if (nodeType is { } type && IsOwned(owner, type))
+        {
+            Edges.Add(new Edge(owner.Key, (long)address, edgeOrder) { Index = index, Field = field.Name, Offset = field.Offset });
+
+            Pending.Enqueue((address, type, className ?? field.Target!));
+
+            return;
+        }
+
+        if (className is null || depth >= MaximumLinkDepth)
+        {
+            return;
+        }
+
+        var key = GetLinkKey(owner.Key, field.Offset * MaximumElements + Math.Max(index, 0), address);
 
         if (Items.ContainsKey(key))
         {
             return;
         }
 
-        Edges.Add(new Edge(owner.Key, key, LinkOrder + field.Offset) { Field = field.Name, Offset = field.Offset });
+        Edges.Add(new Edge(owner.Key, key, edgeOrder) { Index = index, Field = field.Name, Offset = field.Offset });
 
-        var className = GetClassName(address, target);
-
-        var linked = new Item(key, TraceCompileNodeType.LinkedObject, className, address, GetAllocated(address), null);
+        var linked = new Item(key, TraceCompileNodeType.LinkedObject, className, className, address, GetAllocated(address), null)
+        {
+            Level = owner.Level
+        };
 
         Items[key] = linked;
 
-        AddLinks(linked, address, Layout.IsA(className, target) ? className : target, depth + 1);
+        var layoutClass = Layout.IsA(className, field.Target!) ? className : field.Target!;
+
+        Describe(linked, address, layoutClass);
+
+        if (nodeType is null)
+        {
+            AddLinks(linked, address, layoutClass, depth + 1, 0);
+        }
     }
 
-    private static long GetLinkKey(long owner, int offset, ulong address)
+    private bool IsOwned(Item owner, TraceCompileNodeType type)
+        => owner.Type != TraceCompileNodeType.LinkedObject || Definition.GetLevel(type) > owner.Level;
+
+    private IEnumerable<(int Index, ulong Element)> ReadArray(ulong owner, string className, MemoryField field)
     {
-        var key = unchecked((long)(((ulong)owner * LinkMultiplier) ^ (address * LinkAddressMultiplier) ^ (ulong)offset) | long.MinValue);
+        var array = ReadPointer(owner + (ulong)field.Offset);
 
-        return key == NoParent ? key - 1 : key;
-    }
-
-    private TracePosition GetAllocated(ulong address)
-        => tree.Store.GetBlock(address, at) is >= 0 and var block && tree.Store.Blocks[block].Address == address
-            ? tree.Store.Blocks[block].FromPosition
-            : TracePosition.Unknown;
-
-    private TraceCompileTreeObject? IsPart(ulong value, TraceCompileTreeObject owner)
-        => Known.TryGetValue(value, out var part)
-           && part.Type is TraceCompileNodeType.PlanTemplate or TraceCompileNodeType.CompiledExpression
-           && GetRank(part) > GetRank(owner)
-            ? part
-            : null;
-
-    private IEnumerable<(int Index, TraceCompileTreeObject Part)> GetHelped(ulong value, TraceCompileTreeObject owner)
-    {
-        if (value == 0 || Known.ContainsKey(value))
+        if (array == 0)
         {
             yield break;
         }
 
-        var block = tree.Store.GetBlock(value, at);
+        var isCounted = field.CountField is { } countName && FindField(className, countName) is not null;
 
-        if (block < 0 || tree.Store.Blocks[block] is not { IsStack: false, Size: <= HelperLimit } helper || helper.Address != value)
-        {
-            yield break;
-        }
+        var count = isCounted
+            ? Math.Clamp(ReadInt(owner + (ulong)FindField(className, field.CountField!)!.Offset), 0, MaximumElements)
+            : GetCapacity(array);
 
-        for (var offset = 0; offset + PointerSize <= helper.Size; offset += PointerSize)
+        for (var index = 0; index < count; index++)
         {
-            if (IsPart(ReadPointer(value + (ulong)offset), owner) is { } part)
+            var element = ReadPointer(array + (ulong)(index * PointerSize));
+
+            if (element == 0 || (!isCounted && !IsElement(element, field.Target!)))
             {
-                yield return (offset / PointerSize, part);
+                if (isCounted)
+                {
+                    continue;
+                }
+
+                yield break;
             }
+
+            yield return (index, element);
+        }
+    }
+
+    private int GetCapacity(ulong array)
+        => tree.Store.GetBlock(array, at) is >= 0 and var block
+           && tree.Store.Blocks[block] is { IsStack: false } found
+           && found.Address == array
+            ? Math.Min(found.Size / PointerSize, MaximumElements)
+            : MaximumElements;
+
+    private bool IsElement(ulong address, string target)
+        => GetObjectClass(address) is { } className
+           && (Layout.IsA(className, target)
+               || Definition.GetNodeType(className) is { } type && type == Definition.GetNodeType(target));
+
+    private IEnumerable<MemoryField> GetLinkFields(string className)
+    {
+        var names = new HashSet<string>();
+
+        var offsets = new HashSet<int>();
+
+        foreach (var structure in Layout.GetClassNames(className).Select(Layout.GetStructure))
+        {
+            foreach (var field in structure.Fields.Where(f => !names.Contains(f.Name) && !offsets.Contains(f.Offset)).ToList())
+            {
+                names.Add(field.Name);
+
+                offsets.Add(field.Offset);
+
+                yield return field;
+            }
+        }
+    }
+
+    private void Describe(Item item, ulong address, string className)
+    {
+        var classes = GetRuleClasses(className);
+
+        if (Definition.GetTypeFields(classes) is not { } names
+            || FindField(className, names.Type) is not { } typeField
+            || !Memory.TryRead(address + (ulong)typeField.Offset, out ulong header))
+        {
+            return;
+        }
+
+        var details = FindField(className, names.Details) is { } detailsField
+                      && Memory.TryRead(address + (ulong)detailsField.Offset, out ulong found)
+            ? found
+            : 0;
+
+        var type = SqlTypeInfo.Create(header, details);
+
+        item.ValueType = type.ToString();
+
+        if (Definition.GetVariantField(classes) is { } variantName
+            && FindField(className, variantName) is { } variant
+            && SqlTypeHelpers.TryGetSqlType(type.TypeId, out var sqlType)
+            && VariantLocator.Read(Memory, -1, address + (ulong)variant.Offset) is { } locator)
+        {
+            item.Value ??= PlanOutputValueReader.ReadVariant(Memory, new VariantLocator(locator), sqlType);
+        }
+    }
+
+    private void ResolveValues()
+    {
+        var children = Items.Values.Where(i => i.Parent != NoParent && i.Edge is not null).ToLookup(i => i.Parent);
+
+        string? Resolve(Item item, int depth)
+        {
+            if (item.Value is not null || depth > MaximumLinkDepth)
+            {
+                return item.Value;
+            }
+
+            if (Definition.GetValueField(GetRuleClasses(item.Name)) is { } field
+                && children[item.Key].FirstOrDefault(c => c.Edge!.Field == field) is { } child)
+            {
+                item.Value = Resolve(child, depth + 1);
+            }
+
+            return item.Value;
+        }
+
+        foreach (var item in Items.Values)
+        {
+            Resolve(item, 0);
         }
     }
 
@@ -424,7 +454,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             if (!Items.TryGetValue(edge.Child, out var child)
                 || !Items.TryGetValue(edge.Parent, out var parent)
                 || edge.Parent == edge.Child
-                || (child.Edge is { } current && !IsPreferred(edge, parent, current, Items[child.Parent]))
+                || (child.Edge is not null && !IsPreferred(parent, Items[child.Parent]))
                 || IsAncestor(edge.Child, edge.Parent))
             {
                 continue;
@@ -514,7 +544,9 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         {
             var span = tree.Stages[stage].Span;
 
-            Items[stage] = new Item(stage, TraceCompileNodeType.Stage, tree.Stages[stage].Name, 0, span.From.Position, null)
+            var name = tree.Stages[stage].Name;
+
+            Items[stage] = new Item(stage, TraceCompileNodeType.Stage, name, name, 0, span.From.Position, null)
             {
                 Parent = stage == unit ? NoParent : tree.GetStageParent(stage)
             };
@@ -529,6 +561,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         void Visit(Item item)
         {
+            string? GetKey(string key) => GetText(item, key);
+
             nodes.Add(new TraceCompileSnapshotNode(item.Key, item.Parent, item.Type, item.Name, item.Address, item.FromPosition)
             {
                 Stage = item.Type == TraceCompileNodeType.Stage ? (int)item.Key : -1,
@@ -538,7 +572,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 GroupId = item.GroupId,
                 ChildGroups = item.ChildGroups,
                 ValueType = item.ValueType,
-                Value = item.Value
+                Value = item.Value,
+                ObjectClass = item.ObjectClass,
+                Title = Definition.GetTitle(item.Type, GetKey),
+                Detail = Definition.GetDetail(item.Type, GetKey)
             });
 
             var ordered = item.Type == TraceCompileNodeType.Stage
@@ -563,78 +600,51 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         return nodes;
     }
 
-    private Item Add(ulong address, TraceCompileNodeType type, string name, TraceCompileTreeObject? item = null)
+    private static string? GetText(Item item, string key) => key switch
     {
-        item ??= Known.GetValueOrDefault(address);
+        NameKey => item.Name,
+        GroupIdKey => item.GroupId >= 0 ? $"{item.GroupId}" : null,
+        ChildGroupsKey => item.ChildGroups.Count > 0 ? string.Join(ListSeparator, item.ChildGroups) : null,
+        IndexKey => item.Edge is { Index: >= 0 } edge ? $"{edge.Index}" : null,
+        FieldKey => item.Edge?.Field,
+        OffsetKey => item.Edge is { Offset: >= 0 } edge ? $"+0x{edge.Offset:X}" : null,
+        SlotKey => item.Edge is { Offset: >= 0 } edge
+            ? (edge.Field ?? $"+0x{edge.Offset:X}") + (edge.Index >= 0 ? $"[{edge.Index}]" : string.Empty)
+            : null,
+        ValueKey => item.Value,
+        ValueTypeKey => item.ValueType,
+        _ => null
+    };
 
-        var added = new Item((long)address, type, name, address, item?.FromPosition ?? TracePosition.Unknown, item);
+    private Item Add(ulong address, TraceCompileNodeType type, string name, string objectClass)
+    {
+        var item = Known.GetValueOrDefault(address);
+
+        var added = new Item((long)address, type, name, objectClass, address, item?.FromPosition ?? TracePosition.Unknown, item)
+        {
+            Level = Definition.GetLevel(type)
+        };
 
         Items[(long)address] = added;
 
         return added;
     }
 
-    private void Describe(Item item, ulong operatorAddress, string operatorName)
+    private List<string> GetRuleClasses(string className) => [className, .. Layout.GetClassNames(className).Where(c => c != className)];
+
+    private MemoryField? FindField(string className, string name) => Layout.GetFields(className).Find(f => f.Name == name);
+
+    private static long GetLinkKey(long owner, int offset, ulong address)
     {
-        if (operatorAddress == 0 || !operatorName.StartsWith(ScalarPrefix, StringComparison.Ordinal))
-        {
-            return;
-        }
+        var key = unchecked((long)(((ulong)owner * LinkMultiplier) ^ (address * LinkAddressMultiplier) ^ (ulong)offset) | long.MinValue);
 
-        var layout = Layout.ScalarOperator;
-
-        if (!Memory.TryRead(operatorAddress + (ulong)layout.TypeField.Offset, out ulong header)
-            || !Memory.TryRead(operatorAddress + (ulong)layout.TypeDetailsField.Offset, out ulong details))
-        {
-            return;
-        }
-
-        var type = SqlTypeInfo.Create(header, details);
-
-        item.ValueType = type.ToString();
-
-        item.Value = operatorName switch
-        {
-            ConstantClass => ReadConstant(operatorAddress + (ulong)layout.ValueField.Offset, type),
-            IdentifierClass => ReadColumnName(ReadPointer(operatorAddress + (ulong)layout.ColumnField.Offset)),
-            _ => null
-        };
+        return key == NoParent ? key - 1 : key;
     }
 
-    private string? ReadConstant(ulong address, SqlTypeInfo type)
-    {
-        var name = type.BaseName == NumericName ? nameof(SqlDbType.Decimal) : type.BaseName;
-
-        if (!Enum.TryParse<SqlDbType>(name, ignoreCase: true, out var sqlType)
-            || VariantLocator.Read(Memory, -1, address) is not { } locator)
-        {
-            return null;
-        }
-
-        return PlanOutputValueReader.ReadVariant(Memory, new VariantLocator(locator), sqlType);
-    }
-
-    private string? ReadColumnName(ulong column)
-    {
-        if (column == 0
-            || tree.GetClass(column, at) is not { } className
-            || !className.StartsWith(ReferencePrefix, StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var layout = Layout.ScalarOperator;
-
-        if (className.StartsWith(AlgebrizerReferencePrefix, StringComparison.Ordinal)
-            && WideTextReader.Read(Memory, ReadPointer(column + (ulong)layout.AlgebrizerColumnNameField.Offset)) is { } name)
-        {
-            return name;
-        }
-
-        var qualified = ReadPointer(column + (ulong)layout.ReferenceNameField.Offset);
-
-        return qualified == 0 ? null : WideTextReader.Read(Memory, ReadPointer(qualified + (ulong)layout.QualifiedNameField.Offset));
-    }
+    private TracePosition GetAllocated(ulong address)
+        => tree.Store.GetBlock(address, at) is >= 0 and var block && tree.Store.Blocks[block].Address == address
+            ? tree.Store.Blocks[block].FromPosition
+            : TracePosition.Unknown;
 
     private bool IsAncestor(long node, long of)
     {
@@ -655,28 +665,13 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         return false;
     }
 
-    private static bool IsPreferred(Edge edge, Item parent, Edge current, Item currentParent)
-    {
-        if (edge.IsIndirect != current.IsIndirect)
-        {
-            return current.IsIndirect;
-        }
+    private static bool IsPreferred(Item parent, Item currentParent)
+        => parent.FromPosition.IsKnown && (!currentParent.FromPosition.IsKnown || parent.FromPosition > currentParent.FromPosition);
 
-        return parent.FromPosition.IsKnown
-               && (!currentParent.FromPosition.IsKnown || parent.FromPosition > currentParent.FromPosition);
-    }
+    private string GetClassName(ulong address, string fallback) => address == 0 ? fallback : GetObjectClass(address) ?? fallback;
 
-    private static int GetRank(TraceCompileTreeObject item)
-        => item.Type switch
-        {
-            TraceCompileNodeType.PlanObject => 0,
-            TraceCompileNodeType.PlanTemplate when item.ClassName == ProjectionListClass => 1,
-            TraceCompileNodeType.PlanTemplate when item.ClassName == ScalarTemplateClass => 3,
-            TraceCompileNodeType.PlanTemplate => 2,
-            _ => 4
-        };
-
-    private string GetClassName(ulong address, string fallback) => address == 0 ? fallback : tree.GetClass(address, at) ?? fallback;
+    private string? GetObjectClass(ulong address)
+        => Known.TryGetValue(address, out var item) ? item.ClassName : tree.GetClass(address, at);
 
     private ulong ReadPointer(ulong address)
         => Memory.TryRead(address, out ulong value) && value is >= MinimumAddress and <= MaximumAddress ? value : 0;
@@ -690,13 +685,12 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         public string? Field { get; init; }
 
         public int Offset { get; init; } = -1;
-
-        public bool IsIndirect { get; init; }
     }
 
     private sealed class Item(long key,
                               TraceCompileNodeType type,
                               string name,
+                              string objectClass,
                               ulong address,
                               TracePosition fromPosition,
                               TraceCompileTreeObject? item)
@@ -707,11 +701,15 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         public string Name { get; } = name;
 
+        public string ObjectClass { get; } = objectClass;
+
         public ulong Address { get; } = address;
 
         public TracePosition FromPosition { get; } = fromPosition;
 
         public TraceCompileTreeObject? Object { get; } = item;
+
+        public int? Level { get; init; }
 
         public long Parent { get; set; } = NoParent;
 

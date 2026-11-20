@@ -25,5 +25,11 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public string? Value { get; init; }
 
+    public string ObjectClass { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string Detail { get; init; } = string.Empty;
+
     public bool IsStage => Type == TraceCompileNodeType.Stage;
 }

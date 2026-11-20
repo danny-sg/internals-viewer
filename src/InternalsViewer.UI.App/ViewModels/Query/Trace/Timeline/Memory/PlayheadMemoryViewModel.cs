@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Memory.History;
@@ -1076,7 +1077,7 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
         SortTableText = IsSortTableVisible ? $"0x{SortTableIterator:X16}" : string.Empty;
 
-        SortTablePartText = SortTablePart is { } shown ? SortTablePartLabel.GetName(shown.Type) : string.Empty;
+        SortTablePartText = SortTablePart is { } shown ? shown.Type.GetDescription() : string.Empty;
     }
 
     private static RowRecordLayout? GetHashTableLayout(MemoryHistoryViewModel history, TraceHashTable table, TracePosition position)

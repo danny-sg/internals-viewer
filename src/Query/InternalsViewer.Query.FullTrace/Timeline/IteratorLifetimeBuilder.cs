@@ -92,7 +92,7 @@ internal static class IteratorLifetimeBuilder
             }
         }
 
-        return new TraceOperatorLifetimeList(lifetimes);
+        return [with(lifetimes)];
     }
 
     private static TraceSpan[] GetOutermost(List<TraceSpan> calls) => [.. Outermost.Of(calls, c => c.From.Position, c => c.To.Position)];

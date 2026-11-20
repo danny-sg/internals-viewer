@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.FullTrace.DataPath;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
@@ -251,7 +252,7 @@ public static class DataPathGraphBuilder
         {
             if (history.GetUnexpectedWriter(link) is { } writer)
             {
-                warnings.Add($"{PlanOutputLinkText.GetName(link.Type)} +0x{link.SourceOffset:X} Written By {writer}");
+                warnings.Add($"{link.Type.GetDescription()} +0x{link.SourceOffset:X} Written By {writer}");
             }
         }
 

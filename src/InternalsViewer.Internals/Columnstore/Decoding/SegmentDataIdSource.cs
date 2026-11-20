@@ -1,9 +1,16 @@
-﻿namespace InternalsViewer.Internals.Columnstore.Decoding;
+﻿using System.ComponentModel;
+
+namespace InternalsViewer.Internals.Columnstore.Decoding;
 
 public enum SegmentValueOrigin
 {
+    [Description("Variable Length Data")]
     VariableLengthData,
+
+    [Description("RLE Run")]
     RleRun,
+
+    [Description("Bit Pack")]
     BitPack
 }
 

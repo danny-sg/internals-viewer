@@ -33,7 +33,7 @@ public sealed class AllocationTypeTableTests : IDisposable
     {
         Empty().Save(FilePath, Function, "AlphaToken");
 
-        Assert.Equal(["Function|Type", $"{Function}|AlphaToken"], File.ReadAllLines(FilePath));
+        Assert.Equal(["Version|All", "Function|Type", $"{Function}|AlphaToken"], File.ReadAllLines(FilePath));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class AllocationTypeTableTests : IDisposable
 
         table.Save(FilePath, Function, "WordToken");
 
-        Assert.Equal(["Function|Type", $"{Function}|WordToken"], File.ReadAllLines(FilePath));
+        Assert.Equal(["Version|All", "Function|Type", $"{Function}|WordToken"], File.ReadAllLines(FilePath));
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class AllocationTypeTableTests : IDisposable
 
         table.Save(FilePath, Function, string.Empty);
 
-        Assert.Equal(("Token", 1), (table.Get(Function), File.ReadAllLines(FilePath).Length));
+        Assert.Equal(("Token", 2), (table.Get(Function), File.ReadAllLines(FilePath).Length));
     }
 
     [Fact]

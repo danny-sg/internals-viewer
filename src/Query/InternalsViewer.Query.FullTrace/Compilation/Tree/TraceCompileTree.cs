@@ -1,36 +1,13 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
 public sealed class TraceCompileTree
 {
-    private const int TopLevelDepth = 1;
-
     private const int NoStage = -1;
-
-    private const string ExpressionClass = "COptExpr";
-
-    private const string MemoClass = "CMemo";
-
-    private const string GroupClass = "CGroup";
-
-    private const string GroupExpressionClass = "CGroupExpr";
-
-    private const string PlanObjectPrefix = "CXte";
-
-    private const string PlanTemplatePrefix = "CQte";
-
-    private const string BuilderSuffix = "Builder";
-
-    private const string ValuePrefix = "CVal";
-
-    private const string ReferencePrefix = "CValRef";
-
-    private const string InterfaceClass = "CValComp";
-
-    private static readonly HashSet<string> CompiledExpressionClasses = ["CEsComp", "CEsCompFull"];
 
     private TraceCompileTree(MemoryHistoryStore store,
                              Func<ulong, TracePosition, string?> getClass,
@@ -62,7 +39,6 @@ public sealed class TraceCompileTree
 
         StageParents = [.. stages.Select((s, i) => FindStage(stages, s.Span.From.Position, i))];
 
-        StageDepths = [.. stages.Select((_, i) => GetDepth(i))];
     }
 
     public uint ThreadId { get; }
@@ -81,11 +57,12 @@ public sealed class TraceCompileTree
 
     internal Func<ulong, TracePosition, string?> GetClass { get; }
 
+    internal TraceCompileDefinition Definition { get; } = TraceCompileDefinition.Default;
+
     private IReadOnlyDictionary<ulong, ulong> References { get; }
 
     private int[] StageParents { get; }
 
-    private int[] StageDepths { get; }
 
     public static TraceCompileTree Build(MemoryHistoryStore store,
                                          TraceStage compile,
@@ -126,7 +103,15 @@ public sealed class TraceCompileTree
                             .OrderBy(c => c.Point.Position)
                             .ToList();
 
-        return new TraceCompileTree(store, getClass, thread, from, to, windowStages, objects, changes, references ?? new Dictionary<ulong, ulong>());
+        return new TraceCompileTree(store,
+                                    getClass,
+                                    thread,
+                                    from,
+                                    to,
+                                    windowStages,
+                                    objects,
+                                    changes,
+                                    references ?? new Dictionary<ulong, ulong>());
     }
 
     public int GetStageParent(int stage) => StageParents[stage];
@@ -154,7 +139,7 @@ public sealed class TraceCompileTree
         return low > 0 ? Changes[low - 1] : null;
     }
 
-    public bool IsTopLevel(int stage) => StageDepths[stage] <= TopLevelDepth;
+    public bool IsUnit(int stage) => Stages[stage].IsUnit;
 
     public int GetStage(TracePosition position)
     {
@@ -177,7 +162,7 @@ public sealed class TraceCompileTree
 
         for (var index = 0; index < Stages.Count; index++)
         {
-            if (IsTopLevel(index) && Stages[index].Span.From.Position <= position && position <= Stages[index].Span.To.Position)
+            if (IsUnit(index) && Stages[index].Span.From.Position <= position && position <= Stages[index].Span.To.Position)
             {
                 found = index;
             }
@@ -190,7 +175,7 @@ public sealed class TraceCompileTree
 
         for (var index = 0; index < Stages.Count && Stages[index].Span.From.Position <= position; index++)
         {
-            if (IsTopLevel(index))
+            if (IsUnit(index))
             {
                 found = index;
             }
@@ -208,7 +193,7 @@ public sealed class TraceCompileTree
                 return true;
             }
 
-            if (IsTopLevel(current))
+            if (IsUnit(current))
             {
                 return false;
             }
@@ -244,65 +229,20 @@ public sealed class TraceCompileTree
 
     internal ulong GetReference(ulong value) => References.GetValueOrDefault(value);
 
-    internal static TraceCompileNodeType? GetNodeType(string className)
-    {
-        if (className == ExpressionClass)
-        {
-            return TraceCompileNodeType.Expression;
-        }
-
-        if (className == MemoClass)
-        {
-            return TraceCompileNodeType.Memo;
-        }
-
-        if (className == GroupClass)
-        {
-            return TraceCompileNodeType.Group;
-        }
-
-        if (className == GroupExpressionClass)
-        {
-            return TraceCompileNodeType.GroupExpression;
-        }
-
-        if (className.EndsWith(BuilderSuffix, StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        if (className.StartsWith(PlanObjectPrefix, StringComparison.Ordinal))
-        {
-            return TraceCompileNodeType.PlanObject;
-        }
-
-        if (className.StartsWith(PlanTemplatePrefix, StringComparison.Ordinal))
-        {
-            return TraceCompileNodeType.PlanTemplate;
-        }
-
-        if (className.StartsWith(ValuePrefix, StringComparison.Ordinal)
-            && !className.StartsWith(ReferencePrefix, StringComparison.Ordinal)
-            && className != InterfaceClass)
-        {
-            return TraceCompileNodeType.BoundValue;
-        }
-
-        return CompiledExpressionClasses.Contains(className) ? TraceCompileNodeType.CompiledExpression : null;
-    }
+    internal static TraceCompileNodeType? GetNodeType(string className) => TraceCompileDefinition.Default.GetNodeType(className);
 
     private static TraceStage? GetExecution(TraceStage compile, IReadOnlyList<TraceStage> stages)
     {
         var next = stages.Where(s => s.ThreadId == compile.ThreadId
                                      && s.Span.From.Position >= compile.Span.To.Position
-                                     && s.Name is TraceStage.ExecutionSetupName or TraceStage.CompilationName or TraceStage.ParseName)
+                                     && s.Role is TraceStageRole.Execution or TraceStageRole.Compilation or TraceStageRole.Parse)
                          .MinBy(s => s.Span.From.Position);
 
-        return next?.Name == TraceStage.ExecutionSetupName ? next : null;
+        return next?.Role == TraceStageRole.Execution ? next : null;
     }
 
     private static TracePosition GetStart(TraceStage compile, IReadOnlyList<TraceStage> stages)
-        => stages.Where(s => s.Name == TraceStage.ParseName
+        => stages.Where(s => s.Role == TraceStageRole.Parse
                              && s.ThreadId == compile.ThreadId
                              && s.Span.To.Position <= compile.Span.From.Position)
                  .Select(s => s.Span.From.Position)
@@ -322,17 +262,5 @@ public sealed class TraceCompileTree
         }
 
         return found;
-    }
-
-    private int GetDepth(int stage)
-    {
-        var depth = 0;
-
-        for (var parent = StageParents[stage]; parent >= 0; parent = StageParents[parent])
-        {
-            depth++;
-        }
-
-        return depth;
     }
 }

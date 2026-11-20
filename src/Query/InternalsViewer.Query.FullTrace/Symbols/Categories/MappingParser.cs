@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Symbols.Categories;
@@ -107,7 +108,7 @@ internal static class MappingParser
         {
             var trimmed = line.Trim();
 
-            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            if (DefinitionFile.IsSkipped(trimmed) || DefinitionFile.IsVersion(trimmed))
             {
                 continue;
             }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.Plans.Enums;
 using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.Query.Plans.Text;
@@ -10,18 +11,9 @@ namespace InternalsViewer.UI.App.Helpers;
 
 public static class DataPathText
 {
-    private static readonly (ColumnUseType Use, string Name)[] UseNames =
-    [
-        (ColumnUseType.BuildKey, "Build Key"),
-        (ColumnUseType.ProbeKey, "Probe Key"),
-        (ColumnUseType.Predicate, "Predicate"),
-        (ColumnUseType.Group, "Group By"),
-        (ColumnUseType.Order, "Order By")
-    ];
-
     public static Color UseColour { get; } = Color.FromArgb(255, 0x80, 0x80, 0x80);
 
-    public static string GetUses(ColumnUseType uses) => string.Join(", ", UseNames.Where(u => (uses & u.Use) != 0).Select(u => u.Name));
+    public static string GetUses(ColumnUseType uses) => string.Join(", ", (uses & ~ColumnUseType.Expression).GetFlagDescriptions());
 
     public static IEnumerable<string> GetDefinitions(PlanNode node)
         => node.DefinedValues.Select(d => $"{string.Join(", ", d.Columns.Select(c => c.Column))} = {GetText(d)}");

@@ -1,0 +1,43 @@
+Version|All
+#
+# PURPOSE
+# The category of each module, used to classify call stack frames and to tell engine code from the rest.
+#
+# FORMAT
+# Module|ModuleCategory, where ModuleCategory is a ModuleCategory enum name.
+#
+# HOW TO UPDATE
+# - Add a line per module. The notes below describe the rules in more detail.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+# Module -> ModuleCategory mappings for call-stack frame classification.
+# Pipe-delimited. Lines starting with # and blank lines are ignored. The category must match a ModuleCategory enum name.
+Module|ModuleCategory
+sqlmin|StorageEngine
+sqllang|QueryProcessor
+qds|QueryStore
+SqlDK|SqlOs
+sqlservr|SqlServerHost
+SqlTsEs|ExpressionServices
+kernel32|System
+ntdll|System
+# Loaded alongside the engine and reached by recorded calls (time travel traces) rather than by event stacks.
+KERNELBASE|System
+ucrtbase|System
+vcruntime140|System
+msvcp140|System
+combase|System
+rpcrt4|System
+sechost|System
+advapi32|System
+bcrypt|System
+bcryptprimitives|System
+ncrypt|System
+ncryptsslp|System
+schannel|System
+sspicli|System
+svl|SqlServerHost

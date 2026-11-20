@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Enums;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks;
@@ -221,7 +222,7 @@ public sealed partial class OperatorTracksViewModel : ObservableObject, IDisposa
     {
         TraceTickSourceType.Call => $"{definition.Module}!{definition.Function}",
         TraceTickSourceType.Watch => TraceTickTracks.GetWatchTarget(definition),
-        _ => TraceTickTracks.GetSourceText(definition.Source)
+        _ => definition.Source.GetDescription()
     };
 
     private ActionLinks GetActions(TraceTrackRule definition)

@@ -1,5 +1,6 @@
 ﻿using System;
 using InternalsViewer.Internals.Columnstore.Decoding;
+using InternalsViewer.Internals.Extensions;
 
 namespace InternalsViewer.UI.App.Models.Columnstore.Segment;
 
@@ -19,13 +20,7 @@ public sealed class SegmentRowDetail(SegmentRowContext context, int ordinal) : I
 
     public long DataId => Source.DataId;
 
-    public string OriginDescription => Source.Origin switch
-    {
-        SegmentValueOrigin.BitPack => "Bit Pack",
-        SegmentValueOrigin.RleRun => "RLE Run",
-        SegmentValueOrigin.VariableLengthData => "Variable Length Data",
-        _ => string.Empty
-    };
+    public string OriginDescription => Source.Origin.GetDescription();
 
     /// <summary>
     /// The bits as they were stored, which only a bit packed row holds separately from its data id

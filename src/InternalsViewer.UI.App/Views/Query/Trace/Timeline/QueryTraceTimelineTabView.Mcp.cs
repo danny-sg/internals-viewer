@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Mcp.Models.Context.Queries;
 using InternalsViewer.Mcp.Models.Context.Queries.Enums;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
@@ -304,7 +305,7 @@ public sealed partial class QueryTraceTimelineTabView : ITraceTimelineController
                [.. track.Rules.SelectMany(r => r.Conditions).Select(DescribeCondition)]);
 
     private static string GetFunctionText(TraceTrackRule rule)
-        => rule.Source == TraceTickSourceType.Call ? rule.Function : TraceTickTracks.GetSourceText(rule.Source);
+        => rule.Source == TraceTickSourceType.Call ? rule.Function : rule.Source.GetDescription();
 
     private static string DescribeCondition(TraceCallCondition condition)
     {

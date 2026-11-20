@@ -1,3 +1,6 @@
+using InternalsViewer.Internals.Extensions;
+using InternalsViewer.Query.Memory.Enums;
+
 namespace InternalsViewer.Query.FullTrace.Memory.MemoryObject;
 
 /// <summary>
@@ -5,7 +8,7 @@ namespace InternalsViewer.Query.FullTrace.Memory.MemoryObject;
 /// </summary>
 public sealed record MemoryObjectReference(ulong Address, string? Type, int PageSize)
 {
-    public string? Name => Type != null ? MemoryObjectNameLookup.GetName(Type) : null;
+    public string? Name => Type is null ? null : Enum.TryParse<MemoryObjectType>(Type, out var parsed) ? parsed.GetDescription() : Type;
 
     private ulong PageMask => ~((ulong)PageSize - 1);
 

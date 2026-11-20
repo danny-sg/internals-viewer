@@ -1,19 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Internals.Columnstore.Metadata;
+using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Internals.Columnstore.Decoding;
-using InternalsViewer.Internals.Engine.Address;
+using InternalsViewer.Internals.Columnstore.Metadata;
 using InternalsViewer.Internals.Columnstore.Metadata.Enums;
 using InternalsViewer.Internals.Columnstore.Segments;
+using InternalsViewer.Internals.Engine.Address;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Internals.Metadata.Structures;
-using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.UI.App.Controls.Columnstore;
 using SkiaSharp;
-using InternalsViewer.UI.App.Models.Columnstore.Segment;
 
-namespace InternalsViewer.UI.App.Models.Columnstore;
+namespace InternalsViewer.UI.App.Models.Columnstore.Segment;
 
 /// <summary>
 /// One column segment as the viewer presents it
@@ -49,7 +48,7 @@ public sealed partial class SegmentSummary : ObservableObject
 
     public SegmentRleType RleType => Header?.RleType ?? SegmentRleType.Unknown;
 
-    public string StorageDescription => Storage.Describe();
+    public string StorageDescription => Storage.GetDescription();
 
     /// <summary>
     /// How a stored value becomes a data id, being the half of the working the blob answers on its own
@@ -66,7 +65,7 @@ public sealed partial class SegmentSummary : ObservableObject
            + $", Value = {string.Join(" ", ValueSteps.Select(Describe))}";
 
     public string RleTypeDescription
-        => Header is null ? string.Empty : Header.RleType.ToString().SplitCamelCase();
+        => Header is null ? string.Empty : StringHelpers.SplitCamelCase(Header.RleType.ToString());
 
     public string RleDescription => Header is null
         ? string.Empty

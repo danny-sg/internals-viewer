@@ -39,7 +39,7 @@ public static class TraceExpressionReader
 
         for (var index = 0; children != 0 && index < Math.Min(count, MaximumChildren); index++)
         {
-            if (memory.TryRead(children + (ulong)(index * PointerSize + layout.ChildField.Offset), out ulong child)
+            if (memory.TryRead(children + (ulong)(index * PointerSize), out ulong child)
                 && Read(memory, getClassName, child, visited, depth + 1) is { } item)
             {
                 node.Children.Add(item);

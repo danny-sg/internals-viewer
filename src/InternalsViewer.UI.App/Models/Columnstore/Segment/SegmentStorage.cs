@@ -1,13 +1,23 @@
+using System.ComponentModel;
 using InternalsViewer.Internals.Columnstore.Segments;
 
 namespace InternalsViewer.UI.App.Models.Columnstore.Segment;
 
 public enum SegmentStorage
 {
+    [Description("")]
     Unknown,
+
+    [Description("RLE")]
     RunLength,
+
+    [Description("Bit Pack")]
     BitPack,
+
+    [Description("RLE + Bit Pack")]
     Mixed,
+
+    [Description("Variable Length Data")]
     VariableLengthData
 }
 
@@ -39,13 +49,4 @@ public static class SegmentStorageExtensions
 
         return header.RleEntryCount > 2 ? SegmentStorage.Mixed : SegmentStorage.BitPack;
     }
-
-    public static string Describe(this SegmentStorage storage) => storage switch
-    {
-        SegmentStorage.RunLength => "RLE",
-        SegmentStorage.BitPack => "Bit Pack",
-        SegmentStorage.Mixed => "RLE + Bit Pack",
-        SegmentStorage.VariableLengthData => "Variable Length Data",
-        _ => string.Empty
-    };
 }

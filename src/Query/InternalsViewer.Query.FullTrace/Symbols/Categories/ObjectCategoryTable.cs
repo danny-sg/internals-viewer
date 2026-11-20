@@ -1,10 +1,11 @@
+using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Symbols.Categories;
 
 public sealed class ObjectCategoryTable
 {
-    private const string ObjectsFile = "ObjectCategories.txt";
+    private const string ObjectsKind = "ObjectCategories";
 
     private static readonly Lazy<ObjectCategoryTable> DefaultLazy = new(LoadDefault);
 
@@ -46,7 +47,7 @@ public sealed class ObjectCategoryTable
 
     private static ObjectCategoryTable LoadDefault()
     {
-        using var reader = CategoryRuleTable.OpenResource(typeof(ObjectCategoryTable).Assembly, ObjectsFile);
+        using var reader = DefinitionFile.Open(ObjectsKind);
 
         return Load(reader);
     }

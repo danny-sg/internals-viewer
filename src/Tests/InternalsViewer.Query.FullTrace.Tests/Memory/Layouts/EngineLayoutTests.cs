@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using static InternalsViewer.Query.FullTrace.Tests.Memory.History.MemoryHistoryStoreHelper;
@@ -11,14 +12,14 @@ public class EngineLayoutTests
 
     private const ulong PlanObject = 0x1F4_0000_2000;
 
-    private const string ResourceExtension = ".psv";
+    private const string LayoutPrefix = "Layout_";
 
-    private const string VersionsFolder = ".Versions.";
+    private const string Latest = "Layout_17_1";
 
     [Theory]
-    [InlineData(16, 0, 1210, 3, "SqlServer2022")]
-    [InlineData(17, 0, 5015, 4, "SqlServer2025")]
-    [InlineData(18, 0, 100, 1, "SqlServer2025")]
+    [InlineData(16, 0, 1210, 3, "Layout_16_1")]
+    [InlineData(17, 0, 5015, 4, "Layout_17_1")]
+    [InlineData(18, 0, 100, 1, "Layout_17_1")]
     public void A_Server_Version_Uses_The_Layout_Whose_Range_Holds_It(int major, int minor, int build, int revision, string expected)
         => Assert.Equal(expected, EngineLayout.Get(new Version(major, minor, build, revision)).Name);
 
@@ -70,7 +71,7 @@ public class EngineLayoutTests
     [Fact]
     public void A_Version_Range_With_Wildcards_Covers_Every_Build_In_It()
     {
-        var text = ReadResources().Single(r => r.Name.EndsWith("SqlServer2025.psv", StringComparison.Ordinal)).Text;
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
 
         var lines = text.ReplaceLineEndings("\n").Split('\n');
 
@@ -108,7 +109,7 @@ public class EngineLayoutTests
     [Fact]
     public void A_Field_Whose_Kind_Is_Not_A_Structure_Is_Refused()
     {
-        var text = ReadResources().Single(r => r.Name.EndsWith("SqlServer2025.psv", StringComparison.Ordinal)).Text;
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
 
         var reader = new StringReader(text + "BUF|Extra|0xB8|8|Missing||\n");
 
@@ -142,7 +143,7 @@ public class EngineLayoutTests
     [Fact]
     public void A_Pointer_To_An_Unknown_Structure_Is_Refused()
     {
-        var text = ReadResources().Single(r => r.Name.EndsWith("SqlServer2025.psv", StringComparison.Ordinal)).Text;
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
 
         var reader = new StringReader(text + "BUF|Extra|0xB8|8|*Missing||\n");
 
@@ -164,7 +165,7 @@ public class EngineLayoutTests
 
         var layout = EngineLayout.Find(store, [new IteratorPlanNode(Iterator, PlanObject, 0, 0, 0)]);
 
-        Assert.Equal("SqlServer2022", layout.Name);
+        Assert.Equal("Layout_16_1", layout.Name);
     }
 
     [Fact]
@@ -173,15 +174,9 @@ public class EngineLayoutTests
 
     private static IEnumerable<(string Name, string Text)> ReadResources()
     {
-        var assembly = typeof(EngineLayout).Assembly;
-
-        foreach (var name in assembly.GetManifestResourceNames()
-                                     .Where(n => n.Contains(VersionsFolder, StringComparison.Ordinal)
-                                                 && n.EndsWith(ResourceExtension, StringComparison.Ordinal)))
+        foreach (var name in DefinitionFile.GetFileNames().Where(n => n.StartsWith(LayoutPrefix, StringComparison.Ordinal)))
         {
-            using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
-
-            yield return (name, reader.ReadToEnd());
+            yield return (name, DefinitionFile.ReadText(name));
         }
     }
 

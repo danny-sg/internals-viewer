@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
 using System.Globalization;
 using InternalsViewer.Internals.Columnstore.Metadata.Enums;
@@ -303,7 +304,7 @@ public static class ArgumentValue
                .ToDictionary(v => Convert.ToInt32(v, CultureInfo.InvariantCulture), v => EventPropertyFormatter.SplitWords(v.ToString()));
 
     private static Dictionary<int, string> GetMemoryObjectTypeNames()
-        => Enum.GetValues<MemoryObjectType>().ToDictionary(v => (int)v, MemoryObjectNameLookup.GetName);
+        => Enum.GetValues<MemoryObjectType>().ToDictionary(v => (int)v, v => v.GetDescription());
 
     private static string GetFlags(Dictionary<int, string> names, int value)
     {

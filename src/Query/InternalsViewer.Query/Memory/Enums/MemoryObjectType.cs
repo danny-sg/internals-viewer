@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 namespace InternalsViewer.Query.Memory.Enums;
 
 // ReSharper disable InconsistentNaming
@@ -20,11 +22,19 @@ public enum MemoryObjectType
     MEMOBJ_WINNTHOST = 13,
     MEMOBJ_XE_ENGINE = 14,
     MEMOBJ_SECURITYAPI = 15,
+
+    [Description("Plan Skeleton")]
     MEMOBJ_PLANSKELETON = 16,
+
     MEMOBJ_UDX = 17,
     MEMOBJ_UDXPARENT = 18,
+
+    [Description("Compiled Statement (CStmt)")]
     MEMOBJ_STATEMENT = 19,
+
+    [Description("Compiled Plan (CP)")]
     MEMOBJ_COMPILE_ADHOC = 20,
+
     MEMOBJ_COMPILE_RCS_FOR_UDF = 21,
     MEMOBJ_REPLICATION = 22,
     MEMOBJ_ASYNCHSTATS = 23,
@@ -99,7 +109,10 @@ public enum MemoryObjectType
     MEMOBJ_ASYNCHPOPULATIONPRODUCER = 92,
     MEMOBJ_METADATADB = 93,
     MEMOBJ_SPCURSORS = 94,
+
+    [Description("Cursor")]
     MEMOBJ_CURSOREXEC = 95,
+
     MEMOBJ_OPTIMIZEREXPR = 96,
     MEMOBJ_EXECCOMPILETEMP = 97,
     MEMOBJ_PERDATABASE = 98,
@@ -130,7 +143,10 @@ public enum MemoryObjectType
     MEMOBJ_SHOWPLAN = 123,
     MEMOBJ_QUERYEXECCNTXTFORPARALLELISM = 124,
     MEMOBJ_QUERYEXECCNTXTFORPARALLELISMSE = 125,
+
+    [Description("Storage Engine Query Context")]
     MEMOBJ_QUERYEXECCNTXTFORSE = 126,
+
     MEMOBJ_QUERYEXECNATIVESHUFFLESTATS = 127,
     MEMOBJ_NATIVESHUFFLE_STORAGE = 128,
     MEMOBJ_RECOVERYDPTFACTORY = 129,
@@ -144,7 +160,10 @@ public enum MemoryObjectType
     MEMOBJ_SECURITY = 137,
     MEMOBJ_SQLSAXXMLREADER = 138,
     MEMOBJ_PARSE = 139,
+
+    [Description("Internal Execution Plan (MXC)")]
     MEMOBJ_EXECUTE = 140,
+
     MEMOBJ_XPROC = 141,
     MEMOBJ_CLRPROC = 142,
     MEMOBJ_ASSEMBLYBYTES = 143,
@@ -172,7 +191,10 @@ public enum MemoryObjectType
     MEMOBJ_CACHESTOREOBJMXC = 165,
     MEMOBJ_CACHESTORESQLMXC = 166,
     MEMOBJ_CACHESTOREPHDR = 167,
+
+    [Description("Extended Procedure Cache")]
     MEMOBJ_CACHESTOREXPROC = 168,
+
     MEMOBJ_CACHESTORETEMPTABLE = 169,
     MEMOBJ_CACHESTORESXC = 170,
     MEMOBJ_CACHESTOREQNOTIFMGR = 171,
@@ -195,7 +217,10 @@ public enum MemoryObjectType
     MEMOBJ_USERSTORE_COLUMNSTORE_ATTRIBUTE = 188,
     MEMOBJ_USERSTORE_COLUMNSTORE_ATTRIBUTEFACTORY = 189,
     MEMOBJ_ENTITYVERSIONINFO = 190,
+
+    [Description("Execution Statement (XStmt)")]
     MEMOBJ_XSTMT = 191,
+
     MEMOBJ_QUERYNOTIFICATON = 192,
     MEMOBJ_INDEXSTATSMGR = 193,
     MEMOBJ_INDEXRECMGR = 194,

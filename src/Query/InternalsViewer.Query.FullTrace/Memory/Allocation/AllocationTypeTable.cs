@@ -1,10 +1,11 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
+using InternalsViewer.Query.FullTrace.Helpers;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Allocation;
 
 public sealed class AllocationTypeTable
 {
-    public const string FileName = "AllocationTypes.psv";
+    private const string AllocationTypesKind = "AllocationTypes";
 
     private const string HeaderKey = "Function";
 
@@ -20,6 +21,8 @@ public sealed class AllocationTypeTable
     {
         BuiltIn = types;
     }
+
+    public static string FileName { get; } = DefinitionFile.GetFileName(AllocationTypesKind);
 
     public static AllocationTypeTable Default { get; } = ReadResource();
 
@@ -65,7 +68,9 @@ public sealed class AllocationTypeTable
 
     public void Save(string path, string function, string type)
     {
-        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : [HeaderLine];
+        var lines = File.Exists(path)
+            ? File.ReadAllLines(path).ToList()
+            : [DefinitionFile.GetVersionLine(DefinitionFile.AllVersions), HeaderLine];
 
         var index = lines.FindIndex(l => TryRead(l, out var entry, out _) && entry?.Function == function);
 
@@ -140,7 +145,7 @@ public sealed class AllocationTypeTable
 
         error = null;
 
-        if (line.Length == 0)
+        if (DefinitionFile.IsSkipped(line) || DefinitionFile.IsVersion(line))
         {
             return true;
         }
@@ -164,11 +169,7 @@ public sealed class AllocationTypeTable
 
     private static AllocationTypeTable ReadResource()
     {
-        var type = typeof(AllocationTypeTable);
-
-        using var stream = type.Assembly.GetManifestResourceStream($"{type.Namespace}.{FileName}")!;
-
-        using var reader = new StreamReader(stream);
+        using var reader = DefinitionFile.Open(AllocationTypesKind);
 
         return Read(reader);
     }

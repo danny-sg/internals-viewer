@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Memory.History.Graph;
@@ -195,7 +196,7 @@ public sealed partial class TraceSummaryMemoryViewModel : TraceSummaryPaneViewMo
     {
         if (part is { } found)
         {
-            return HashTablePrefix + HashTablePartLabel.GetName(found.Type);
+            return HashTablePrefix + found.Type.GetDescription();
         }
 
         return history.GetOperatorName(block) ?? KnownNames.GetValueOrDefault(type) ?? type;

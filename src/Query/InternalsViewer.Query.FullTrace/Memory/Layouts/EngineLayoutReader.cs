@@ -1,4 +1,5 @@
 using System.Globalization;
+using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
@@ -25,11 +26,15 @@ internal static class EngineLayoutReader
 
     internal const char TargetPrefix = '*';
 
+    internal const string ArrayPrefix = "**";
+
+    internal const char ArrayStart = '[';
+
+    internal const char ArrayEnd = ']';
+
     internal const int FieldColumnCount = 7;
 
-    private const string VersionsFolder = "Versions";
-
-    private const string ResourceExtension = ".psv";
+    private const string LayoutKind = "Layout";
 
     private const string BaseKey = "Base";
 
@@ -55,23 +60,14 @@ internal static class EngineLayoutReader
 
     public static IReadOnlyList<EngineLayout> ReadAll()
     {
-        var assembly = typeof(EngineLayoutReader).Assembly;
-
-        var prefix = $"{typeof(EngineLayoutReader).Namespace}.{VersionsFolder}.";
-
         var layouts = new List<EngineLayout>();
 
-        foreach (var resource in assembly.GetManifestResourceNames())
+        foreach (var (name, reader) in DefinitionFile.OpenAll(LayoutKind))
         {
-            if (!resource.StartsWith(prefix, StringComparison.Ordinal)
-                || !resource.EndsWith(ResourceExtension, StringComparison.OrdinalIgnoreCase))
+            using (reader)
             {
-                continue;
+                layouts.Add(Read(name, reader));
             }
-
-            using var reader = new StreamReader(assembly.GetManifestResourceStream(resource)!);
-
-            layouts.Add(Read(resource[prefix.Length..^ResourceExtension.Length], reader));
         }
 
         return [.. layouts.OrderBy(l => l.MinimumVersion)];
@@ -85,7 +81,7 @@ internal static class EngineLayoutReader
 
         while (reader.ReadLine() is { } line)
         {
-            if (line.Length == 0)
+            if (DefinitionFile.IsSkipped(line))
             {
                 continue;
             }
@@ -164,8 +160,10 @@ internal static class EngineLayoutReader
 
     internal static string GetKind(MemoryField field)
         => field.Target is { } target
-            ? $"{TargetPrefix}{target}"
-            : field.Decoder is { } decoder
+            ? field.IsArray ? $"{ArrayPrefix}{target}{ArrayStart}{field.CountField}{ArrayEnd}" : $"{TargetPrefix}{target}"
+            : field.Format is { } format
+                ? format.Text
+                : field.Decoder is { } decoder
                 ? decoder.ToString()
                 : field.IsFunction
                     ? FunctionKind
@@ -176,6 +174,25 @@ internal static class EngineLayoutReader
                         : field.IsNumber
                             ? NumberKind
                             : field.Structure ?? PointerKind;
+
+    private static (string Target, string? CountField)? ReadArray(string name, string kind)
+    {
+        if (!kind.StartsWith(ArrayPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var start = kind.IndexOf(ArrayStart);
+
+        if (start <= ArrayPrefix.Length || kind[^1] != ArrayEnd)
+        {
+            throw new InvalidDataException($"{name} has an array kind that is not **Type[Count Field]: {kind}");
+        }
+
+        var count = kind[(start + 1)..^1];
+
+        return (kind[ArrayPrefix.Length..start], count.Length == 0 ? null : count);
+    }
 
     internal static (MemoryField Field, int Count) ReadField(string name, string[] columns)
     {
@@ -188,17 +205,27 @@ internal static class EngineLayoutReader
 
         MemoryFieldDecoder? decoder = Enum.TryParse<MemoryFieldDecoder>(kind, out var found) ? found : null;
 
-        var target = kind.Length > 1 && kind[0] == TargetPrefix ? kind[1..] : null;
+        var array = ReadArray(name, kind);
+
+        var format = MemoryFieldFormat.IsFormat(kind) ? MemoryFieldFormat.Parse(kind) : null;
+
+        var target = array?.Target ?? (kind.Length > 1 && kind[0] == TargetPrefix ? kind[1..] : null);
 
         var field = new MemoryField(columns[1], ReadNumber(columns[2]), ReadNumber(columns[3]), kind == HexKind)
         {
+            IsArray = array is not null,
+            CountField = array?.CountField,
             Writers = columns[6].Length == 0 ? [] : columns[6].Split(WriterSeparator),
-            IsNumber = kind is NumberKind or HexKind || decoder is not null,
+            IsNumber = kind is NumberKind or HexKind || decoder is not null || format is not null,
+            Format = format,
             Decoder = decoder,
             Target = target,
             IsFunction = kind == FunctionKind,
             IsText = kind == TextKind,
-            Structure = kind is PointerKind or FunctionKind or NumberKind or HexKind or TextKind || decoder is not null || target is not null
+            Structure = kind is PointerKind or FunctionKind or NumberKind or HexKind or TextKind
+                        || decoder is not null
+                        || target is not null
+                        || format is not null
                 ? null
                 : kind
         };

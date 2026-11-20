@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
 using System.Buffers.Binary;
@@ -314,7 +315,7 @@ public sealed class MemoryTools(McpDocumentResolver documents)
             var key = grouping switch
             {
                 "site" => entry.Site ?? "(no site)",
-                "memoryobject" => entry.MemoryObject is { } type ? MemoryObjectNameLookup.GetName(type) : "(no memory object)",
+                "memoryobject" => entry.MemoryObject is { } type ? type: "(no memory object)",
                 "operation" => operation,
                 _ => entry.ClassName ?? entry.Site ?? "(unlabelled)"
             };
@@ -387,7 +388,7 @@ public sealed class MemoryTools(McpDocumentResolver documents)
     }
 
     private static string? GetMemoryObjectName(AddressMapEntry entry)
-        => entry.MemoryObject is { } type ? MemoryObjectNameLookup.GetName(type) : null;
+        => entry.MemoryObject is { } type ? type : null;
 
     private static void AppendBlock(StringBuilder builder,
                                     McpDocumentScope scope,

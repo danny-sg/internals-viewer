@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using InternalsViewer.Internals.Engine.Database;
+using InternalsViewer.Internals.Extensions;
 using Microsoft.UI.Xaml.Controls;
 using IndexTypeEnum = InternalsViewer.Internals.Engine.Database.Enums.IndexType;
 using FontWeight = Windows.UI.Text.FontWeight;
@@ -55,17 +56,7 @@ public sealed partial class AllocationUnitSummaryControl : UserControl, INotifyP
         ? "Non-Clustered"
         : string.Empty;
 
-    public string ObjectIndexType => AllocationUnit?.ParentIndexType switch
-    {
-        IndexTypeEnum.Clustered => "Clustered",
-        IndexTypeEnum.Heap => "Heap",
-        IndexTypeEnum.NonClustered => "Non-Clustered",
-        IndexTypeEnum.Xml => "XML",
-        IndexTypeEnum.ClusteredColumnStore => "Clustered Columnstore",
-        IndexTypeEnum.NonClusteredColumnStore => "Non-Clustered Columnstore",
-        IndexTypeEnum.NonClusteredHash => "Heap",
-        _ => "Unknown"
-    };
+    public string ObjectIndexType => AllocationUnit?.ParentIndexType?.GetDescription() ?? "Unknown";
 
     public FontWeight ObjectNameFontWeight => IsIndex ? FontWeights.Normal : FontWeights.Bold;
 

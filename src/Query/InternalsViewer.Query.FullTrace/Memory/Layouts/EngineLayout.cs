@@ -85,19 +85,11 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public ExecValueLayout ExecValue { get; } = new(Get(structures, "CValExec"));
 
-    public OptimizerExpressionLayout OptimizerExpression { get; } =
-        new(Get(structures, "COptExpr"), Get(structures, "ExpressionChild"));
+    public OptimizerExpressionLayout OptimizerExpression { get; } = new(Get(structures, "COptExpr"));
 
     public OptimizerGroupLayout OptimizerGroup { get; } = new(Get(structures, "CGroup"));
 
     public GroupExpressionLayout GroupExpression { get; } = new(Get(structures, "CGroupExpr"), Get(structures, "GroupChild"));
-
-    public ScalarOperatorLayout ScalarOperator { get; } = new(Get(structures, "CScaOp"),
-                                                              Get(structures, "CScaOp_Const"),
-                                                              Get(structures, "CScaOp_Identifier"),
-                                                              Get(structures, "CValRefAlg"),
-                                                              Get(structures, "CValRef"),
-                                                              Get(structures, "CQNameImp"));
 
     public RowsetLayout Rowset { get; } = new(Get(structures, "RowsetNewSS"));
 
@@ -405,8 +397,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         public MemoryField NodeIdField { get; } = structure.Get("Node Id");
 
-        public MemoryField InputsField { get; } = structure.Get("Inputs");
-
         public MemoryField QueryField { get; } = structure.Get("Query");
 
         public MemoryField OutputColumnsField { get; } = structure.Get("Output Columns");
@@ -651,15 +641,13 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField EntryField { get; } = structure.Get("Entry");
     }
 
-    public sealed class OptimizerExpressionLayout(MemoryStructure structure, MemoryStructure children)
+    public sealed class OptimizerExpressionLayout(MemoryStructure structure)
     {
         public MemoryField OperatorField { get; } = structure.Get("Operator");
 
         public MemoryField ChildCountField { get; } = structure.Get("Child Count");
 
         public MemoryField ChildrenField { get; } = structure.Get("Children");
-
-        public MemoryField ChildField { get; } = children.Get("Child");
     }
 
     public sealed class OptimizerGroupLayout(MemoryStructure structure)
@@ -673,33 +661,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField ChildCountField { get; } = structure.Get("Child Count");
 
-        public MemoryField OperatorField { get; } = structure.Get("Operator");
-
         public MemoryField ChildGroupsField { get; } = structure.Get("Child Groups");
 
         public MemoryField ChildGroupField { get; } = children.Get("Group Id");
-    }
-
-    public sealed class ScalarOperatorLayout(MemoryStructure scalar,
-                                             MemoryStructure constant,
-                                             MemoryStructure identifier,
-                                             MemoryStructure algebrizerColumn,
-                                             MemoryStructure reference,
-                                             MemoryStructure name)
-    {
-        public MemoryField TypeField { get; } = scalar.Get("Type");
-
-        public MemoryField TypeDetailsField { get; } = scalar.Get("Type Details");
-
-        public MemoryField ValueField { get; } = constant.Get("Value");
-
-        public MemoryField ColumnField { get; } = identifier.Get("Column");
-
-        public MemoryField AlgebrizerColumnNameField { get; } = algebrizerColumn.Get("Name");
-
-        public MemoryField ReferenceNameField { get; } = reference.Get("Name");
-
-        public MemoryField QualifiedNameField { get; } = name.Get("Name");
     }
 
     public sealed class RowsetLayout(MemoryStructure structure)

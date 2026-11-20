@@ -5,6 +5,7 @@ using InternalsViewer.UI.App.Messages;
 using InternalsViewer.UI.App.Models.Columnstore;
 using InternalsViewer.UI.App.ViewModels.Columnstore;
 using InternalsViewer.Internals.Engine.Address;
+using SegmentSummary = InternalsViewer.UI.App.Models.Columnstore.Segment.SegmentSummary;
 
 namespace InternalsViewer.UI.App.Views.Columnstore.Tabs;
 

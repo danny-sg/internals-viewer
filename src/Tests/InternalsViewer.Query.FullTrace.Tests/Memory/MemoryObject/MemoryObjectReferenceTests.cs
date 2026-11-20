@@ -5,7 +5,7 @@ using InternalsViewer.Query.FullTrace.Tests.Memory.Layouts.Bindings;
 namespace InternalsViewer.Query.FullTrace.Tests.Memory.MemoryObject;
 
 [Trait("Category", "Unit")]
-public class MemoryObjectNameLookupTests
+public class MemoryObjectReferenceTests
 {
     [Theory]
     [InlineData("MEMOBJ_EXECUTE", "Internal Execution Plan (MXC)")]
@@ -15,6 +15,6 @@ public class MemoryObjectNameLookupTests
     [InlineData("MEMOBJ_SOSWORKER", "MEMOBJ_SOSWORKER")]
     public void Plan_Cache_Memory_Objects_Are_Named_And_Others_Keep_Their_Type(string type, string expected)
     {
-        Assert.Equal(expected, MemoryObjectNameLookup.GetName(type));
+        Assert.Equal(expected, new MemoryObjectReference(0, type, 0x2000).Name);
     }
 }

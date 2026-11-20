@@ -2,6 +2,7 @@ using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using static InternalsViewer.Query.FullTrace.Tests.Memory.History.MemoryHistoryStoreHelper;
 using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
 
@@ -60,7 +61,7 @@ public class TraceCompileTreeTests
         [OtherOperator] = "CLogOp_Project"
     };
 
-    private static readonly TraceStage Compile = Stage(TraceStage.CompilationName, 0, 100);
+    private static readonly TraceStage Compile = Stage("Compilation", 0, 100, TraceStageRole.Compilation);
 
     [Fact]
     public void An_Expression_Is_Named_By_Its_Operator()
@@ -141,7 +142,12 @@ public class TraceCompileTreeTests
         var store = Build([Block(Expression, 0xB0, 2)],
                           [(5, Expression + 0x40, [1]), (35, Expression + 0x40, [2]), (60, Expression + 0x48, [3])]);
 
-        TraceStage[] stages = [Compile, Stage("Algebrization", 10, 20, depth: 1), Stage("Plan Build", 30, 90, depth: 1)];
+        TraceStage[] stages =
+        [
+            Compile,
+            Stage("Algebrization", 10, 20, TraceStageRole.Unit, 1),
+            Stage("Plan Build", 30, 90, TraceStageRole.Unit, 1)
+        ];
 
         var tree = BuildTree(store, [Construct(Expression, "COptExpr", 3)], stages);
 
@@ -155,7 +161,12 @@ public class TraceCompileTreeTests
     {
         var store = Build([Block(Expression, 0xB0, 2)], [(5, Expression + 0x40, [1]), (60, Expression + 0x48, [3])]);
 
-        TraceStage[] stages = [Compile, Stage("Algebrization", 10, 20, depth: 1), Stage("Plan Build", 30, 90, depth: 1)];
+        TraceStage[] stages =
+        [
+            Compile,
+            Stage("Algebrization", 10, 20, TraceStageRole.Unit, 1),
+            Stage("Plan Build", 30, 90, TraceStageRole.Unit, 1)
+        ];
 
         var snapshot = BuildTree(store, [Construct(Expression, "COptExpr", 3)], stages).GetSnapshot(At(40));
 
@@ -165,7 +176,12 @@ public class TraceCompileTreeTests
     [Fact]
     public void The_End_Of_A_Stage_Still_Shows_That_Stage()
     {
-        TraceStage[] stages = [Compile, Stage("Algebrization", 10, 20, depth: 1), Stage("Plan Build", 30, 90, depth: 1)];
+        TraceStage[] stages =
+        [
+            Compile,
+            Stage("Algebrization", 10, 20, TraceStageRole.Unit, 1),
+            Stage("Plan Build", 30, 90, TraceStageRole.Unit, 1)
+        ];
 
         var tree = BuildTree(Build([], []), [], stages);
 
@@ -177,7 +193,7 @@ public class TraceCompileTreeTests
     {
         var store = Build([Block(Expression, 0xB0, 2)], [(45, Expression + 0x40, [1]), (60, Expression + 0x48, [3])]);
 
-        TraceStage[] stages = [Compile, Stage("Plan Build", 30, 90, depth: 1), Stage("Optimization", 40, 50, depth: 2)];
+        TraceStage[] stages = [Compile, Stage("Plan Build", 30, 90, TraceStageRole.Unit, 1), Stage("Optimization", 40, 50, depth: 2)];
 
         var tree = BuildTree(store, [Construct(Expression, "COptExpr", 3)], stages);
 
@@ -470,7 +486,7 @@ public class TraceCompileTreeTests
     {
         var store = Build([Block(Compiled, 0x40, 1), Block(Column, 0x50, 1)], [(150, Compiled + 0x08, [1]), (160, Compiled + 0x10, [2])]);
 
-        TraceStage[] stages = [Compile, Stage(TraceStage.ExecutionSetupName, 120, 200)];
+        TraceStage[] stages = [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)];
 
         Dictionary<ulong, string> classes = new() { [Column] = "CValRefRow" };
 
@@ -497,7 +513,7 @@ public class TraceCompileTreeTests
         var store = Build([Block(Compiled, 0x58, 1), Block(Column, 0x50, 1)],
                           [(150, Compiled + 0x40, BitConverter.GetBytes(Column)), (160, Compiled + 0x10, [2])]);
 
-        TraceStage[] stages = [Compile, Stage(TraceStage.ExecutionSetupName, 120, 200)];
+        TraceStage[] stages = [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)];
 
         Dictionary<ulong, string> classes = new() { [Column] = "CValRefWork" };
 
@@ -510,6 +526,38 @@ public class TraceCompileTreeTests
         var snapshot = tree.GetSnapshot(At(155));
 
         Assert.Equal(snapshot.Nodes.Single(n => n.Address == Column).Key, GetNode(snapshot, Compiled).Parent);
+    }
+
+    [Fact]
+    public void A_Field_A_Derived_Class_Declares_Again_Is_Followed_Once()
+    {
+        var store = Build([Block(Expression, 0xB0, 2), Block(Identifier, 0x60, 1), Block(Column, 0x80, 1), Block(Top, 0x40, 1),
+                           Block(Range, 0x40, 1)],
+                          [(2, Identifier + 0x48, BitConverter.GetBytes(Column)),
+                           (2, Column + 0x50, BitConverter.GetBytes(Top)),
+                           (2, Column + 0x58, BitConverter.GetBytes(Range)),
+                           (5, Expression + 0x10, BitConverter.GetBytes(Identifier)),
+                           (20, Expression + 0x40, [1])]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Identifier] = "CScaOp_Identifier",
+            [Column] = "CValRefCalculated",
+            [Top] = "CXteTop",
+            [Range] = "CXteRange"
+        };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile],
+                                          [Construct(Expression, "COptExpr", 3)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var snapshot = tree.GetSnapshot(At(10));
+
+        var reference = snapshot.Nodes.Single(n => n.Address == Column);
+
+        Assert.Equal([Range], snapshot.Nodes.Where(n => n.Parent == reference.Key && n.Field == "Producer").Select(n => n.Address));
     }
 
     [Fact]
@@ -566,10 +614,13 @@ public class TraceCompileTreeTests
         return TraceCompileTree.Build(store, stages[0], stages, constructions, (a, _) => Classes.GetValueOrDefault(a));
     }
 
-    private static TraceStage Stage(string name, ulong from, ulong to, int depth = 0)
+    private static TraceStage Stage(string name, ulong from, ulong to, TraceStageRole role = TraceStageRole.None, int depth = 0)
         => new(name,
                new CallTreeNode(),
                Thread,
                new TraceSpan(new TracePoint(At(from), 0), new TracePoint(At(to), 0), 0, 0, default),
-               depth);
+               depth)
+           {
+               Role = role
+           };
 }

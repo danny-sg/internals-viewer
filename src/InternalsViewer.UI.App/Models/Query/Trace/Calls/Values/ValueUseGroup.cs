@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Enums;
@@ -12,12 +13,7 @@ public sealed class ValueUseGroup(TraceValueRole role, IReadOnlyList<ValueUseRow
 {
     public TraceValueRole Role { get; } = role;
 
-    public string Title => Role switch
-    {
-        TraceValueRole.CalledOn => "Called by",
-        TraceValueRole.Returned => "Returned by",
-        _ => "Referenced by"
-    };
+    public string Title => Role.GetDescription();
 
     public IReadOnlyList<ValueUseRow> Rows { get; } = rows;
 
