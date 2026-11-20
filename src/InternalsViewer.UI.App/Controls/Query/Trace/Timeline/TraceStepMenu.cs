@@ -17,6 +17,8 @@ public sealed class TraceStepMenu : UserControl, IDisposable
 
     private const string TracksStepText = "Tracks";
 
+    private const string CompilationStepText = "Compilation";
+
     public static readonly DependencyProperty SourceProperty =
         DependencyProperty.Register(nameof(Source),
                                     typeof(ITimelineRulerSource),
@@ -67,6 +69,11 @@ public sealed class TraceStepMenu : UserControl, IDisposable
 
         menu.Items.Add(StepItem(timeline, TracksStepText, PlayheadStepMode.Tracks, null));
 
+        if (timeline.HasCompilationSteps)
+        {
+            menu.Items.Add(StepItem(timeline, CompilationStepText, PlayheadStepMode.Compilation, null));
+        }
+
         var tracks = timeline.GetStepTracks().ToList();
 
         if (tracks.Count > 0)
@@ -102,6 +109,7 @@ public sealed class TraceStepMenu : UserControl, IDisposable
             {
                 PlayheadStepMode.SameCall => SameCallStepText,
                 PlayheadStepMode.Tracks => TracksStepText,
+                PlayheadStepMode.Compilation => CompilationStepText,
                 PlayheadStepMode.Track => timeline.GetStepTrack(timeline.StepTrack)?.MenuText ?? CallStepText,
                 _ => CallStepText
             };

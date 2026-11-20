@@ -15,6 +15,7 @@ using InternalsViewer.Internals.Engine.Pages.Enums;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Compilation;
+using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.Events;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.DataPath;
@@ -26,6 +27,7 @@ using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Batches;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Expressions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Pages;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;
 using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
@@ -486,6 +488,21 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public TraceCompilation GetCompilation() => Trace?.GetCompilation() ?? TraceCompilation.Empty;
 
+    public IReadOnlyList<TraceCompileTree> GetCompileTrees() => Trace?.GetCompileTrees() ?? [];
+
+    public string? GetCreatedTypeName(int block) => Trace?.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex);
+
+    public void ClearNames()
+    {
+        PointerTargets.Clear();
+
+        PointerArrayLabels.Clear();
+
+        UnnamedBlocks.Clear();
+    }
+
+    public IReadOnlyList<TraceExecutor> GetExecutors() => Trace?.GetExecutors() ?? [];
+
     public List<ObjectBadge> GetObjectBadges(int block)
     {
         if (!ObjectBadges.TryGetValue(block, out var badges))
@@ -515,6 +532,23 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
             ? $"{target.TypeName} › {target.Label}"
             : null;
 
+    public string? GetArrayElementType(int block)
+    {
+        if (Store.Blocks[block].Size <= MemoryHistoryPointerReader.PointerSize)
+        {
+            return null;
+        }
+
+        if (Trace?.GetDeclaredType(block) is { } declared)
+        {
+            return Store.Layout.GetKnownSize(declared) == MemoryHistoryPointerReader.PointerSize ? declared : null;
+        }
+
+        return GetLastArray(block) is { } array
+            ? array.Pointers.Select(p => GetElementType(p, array.Position)).Distinct().ToList() is [{ } type] ? type : PointerLabel
+            : null;
+    }
+
     public string? GetLayoutType(int block)
     {
         if (IsBuffer(block))
@@ -524,7 +558,10 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
         var vtableClass = GetVtableLabel(Store.Blocks[block]) ?? (IsUnclassified(block) ? Trace?.GetVtableClass(block) : null);
 
-        var type = Trace?.GetDeclaredType(block) ?? Store.Layout.ResolveClass(GetMapLabel(Store.Blocks[block]), vtableClass) ?? vtableClass;
+        var type = Trace?.GetDeclaredType(block)
+                   ?? GetLayoutAllocationName(block)
+                   ?? Store.Layout.ResolveClass(GetMapLabel(Store.Blocks[block]), vtableClass)
+                   ?? vtableClass;
 
         return GetIteratorTarget(block) is { } target ? IteratorLayout.GetLayoutType(Store.Layout, type, target.Type) : type;
     }
@@ -728,6 +765,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
            ?? GetMemoryObjectPageLabel(Store.Blocks[block])
            ?? GetVtableLabel(Store.Blocks[block])
            ?? GetDeclaredLabel(block)
+           ?? GetAllocationLabel(block)
            ?? GetContentLabel(block)
            ?? GetListLabel(block)
            ?? GetAllocationTypeLabel(Store.Blocks[block])
@@ -816,6 +854,9 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         => GetListNode(block) is { } node
             ? node.ItemClass is { } itemClass ? $"{LinkedListLabel}: {TypeNameText.Shorten(itemClass)}" : LinkedListLabel
             : null;
+
+    private string? GetAllocationName(int block)
+        => Trace is { } trace && IsUnclassified(block) ? trace.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex) : null;
 
     private string? GetContentLabel(int block)
         => Trace is { } trace && IsUnclassified(block) ? trace.GetVtableClass(block) ?? trace.GetTextLabel(block) : null;
@@ -917,13 +958,15 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
                 : null;
     }
 
-    private string? GetDeclaredLabel(int block)
-    {
-        if (Trace?.GetDeclaredType(block) is not { } type)
-        {
-            return null;
-        }
+    private string? GetDeclaredLabel(int block) => Trace?.GetDeclaredType(block) is { } type ? GetSizedLabel(block, type) : null;
 
+    private string? GetAllocationLabel(int block) => GetAllocationName(block) is { } name ? GetSizedLabel(block, name) : null;
+
+    private string? GetLayoutAllocationName(int block)
+        => GetAllocationName(block) is { } name && Store.Layout.GetFields(name).Count > 0 ? name : null;
+
+    private string GetSizedLabel(int block, string type)
+    {
         var size = Store.Layout.GetKnownSize(type);
 
         var bytes = Store.Blocks[block].Size;

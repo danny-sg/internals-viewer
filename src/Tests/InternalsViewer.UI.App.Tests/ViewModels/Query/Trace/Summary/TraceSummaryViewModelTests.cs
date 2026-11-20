@@ -11,7 +11,7 @@ public class TraceSummaryViewModelTests
     {
         var summary = Create();
 
-        Assert.Equal([false, true, false], summary.Panes.Select(p => p.IsExpanded));
+        Assert.Equal([false, true, false, false], summary.Panes.Select(p => p.IsExpanded));
     }
 
     [Fact]
@@ -21,7 +21,7 @@ public class TraceSummaryViewModelTests
 
         summary.Panes[0].Toggle();
 
-        Assert.Equal([true, false, false], summary.Panes.Select(p => p.IsExpanded));
+        Assert.Equal([true, false, false, false], summary.Panes.Select(p => p.IsExpanded));
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public class TraceSummaryViewModelTests
 
         summary.Panes[1].Toggle();
 
-        Assert.Equal([false, false, false], summary.Panes.Select(p => p.IsExpanded));
+        Assert.Equal([false, false, false, false], summary.Panes.Select(p => p.IsExpanded));
     }
 
     private static TraceSummaryViewModel Create()

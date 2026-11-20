@@ -185,6 +185,15 @@ public class AddressMapTests
     }
 
     [Fact]
+    public void A_Site_Recorded_By_An_Outer_Allocator_After_The_Block_Starts_Is_The_Block_Site()
+    {
+        var map = Build(Entry(AddressMapOperation.Allocated, call: 12, OperatorNew, site: "prfchmgr.cpp:526"));
+
+        Assert.Equal((null, "prfchmgr.cpp:526"),
+                     (map.GetEntry(Address, At(10))?.Site, map.GetSite(Address, At(10), TracePosition.Unknown)));
+    }
+
+    [Fact]
     public void An_Allocation_Carries_The_Memory_Object_It_Came_From()
     {
         var map = AddressMap.Build([Entry(AddressMapOperation.Allocated, call: 10, OperatorNew),

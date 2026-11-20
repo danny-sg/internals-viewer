@@ -187,6 +187,9 @@
                                 <MenuFlyoutItem Text="Object Graph"
                                                 Command="{x:Bind ViewModel.ShowObjectGraphCommand}"
                                                 Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <MenuFlyoutItem Text="Compilation Tree"
+                                                Command="{x:Bind ViewModel.ShowCompilationTreeCommand}"
+                                                Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
                             </MenuBarItem>
 
                         </MenuBar>

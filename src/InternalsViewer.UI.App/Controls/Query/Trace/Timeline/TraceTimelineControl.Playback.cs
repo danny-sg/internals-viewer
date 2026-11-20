@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.Query.FullTrace;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.Services.Query.Trace;
@@ -20,6 +21,10 @@ public sealed partial class TraceTimelineControl
 
     private List<TraceTrackStep>? _trackSteps;
 
+    private TracePoint[]? _compilationSteps;
+
+    private (PlayheadStepMode Mode, string? Track)? _stepBeforeCompilation;
+
     public event Action<bool>? PlayStateChanged;
 
     public event Action? StepModeChanged;
@@ -31,6 +36,8 @@ public sealed partial class TraceTimelineControl
     public PlayheadStepMode StepMode { get; private set; } = PlayheadStepMode.Call;
 
     public string? StepTrack { get; private set; }
+
+    public bool HasCompilationSteps => _compilationSteps is { Length: > 0 };
 
     private bool IsTrackPlay
         => StepMode == PlayheadStepMode.Tracks || (StepMode == PlayheadStepMode.Track && GetStepTrack(StepTrack) is not null);
@@ -63,6 +70,36 @@ public sealed partial class TraceTimelineControl
         StepTrack = mode == PlayheadStepMode.Track ? track : null;
 
         StepModeChanged?.Invoke();
+    }
+
+    public void SetCompilationSteps(TracePoint[]? points)
+    {
+        if (points is { Length: > 0 })
+        {
+            var isFirst = _compilationSteps is null;
+
+            _compilationSteps = points;
+
+            if (isFirst)
+            {
+                _stepBeforeCompilation = StepMode == PlayheadStepMode.Compilation ? null : (StepMode, StepTrack);
+
+                SetStepMode(PlayheadStepMode.Compilation, null);
+            }
+
+            return;
+        }
+
+        _compilationSteps = null;
+
+        if (StepMode == PlayheadStepMode.Compilation)
+        {
+            var (mode, track) = _stepBeforeCompilation ?? (PlayheadStepMode.Call, null);
+
+            SetStepMode(mode, track);
+        }
+
+        _stepBeforeCompilation = null;
     }
 
     public IEnumerable<TraceTickTrack> GetStepTracks()

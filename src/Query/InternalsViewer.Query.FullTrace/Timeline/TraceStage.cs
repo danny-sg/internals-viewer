@@ -4,21 +4,28 @@ namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed record TraceStage(string Name, CallTreeNode Node, uint ThreadId, TraceSpan Span, int Depth)
 {
+    public const string ParseName = "Parse";
+
+    public const string CompilationName = "Compilation";
+
+    public const string ExecutionSetupName = "Execution Setup";
+
     private const string SearchSymbol = "CMemo::PerformOptimizationStage";
 
     private const int SearchLevelSlot = 1;
 
     private static readonly Dictionary<string, string> Names = new()
     {
-        ["CSQLSource::FParse"] = "Parse",
-        ["CSQLSource::FCompile"] = "Compilation",
+        ["CSQLSource::FParse"] = ParseName,
+        ["CSQLSource::FCompile"] = CompilationName,
         ["CProchdr::FNormalizeStep"] = "Algebrization",
         ["PqoBuild"] = "Plan Build",
         ["COptContext::PqteOptimizeWrapper"] = "Optimization",
         ["COptContext::PexprSimplify"] = "Simplification",
         ["COptContext::PexprSearchPlan"] = "Plan Search",
         [SearchSymbol] = "Search",
-        ["CXteBuilder::Prepare"] = "Plan Objects"
+        ["CXteBuilder::Prepare"] = "Plan Objects",
+        ["CQuery::CreateExecPlan"] = ExecutionSetupName
     };
 
     public static IReadOnlyList<TraceStage> Build(TraceTimeline timeline, TraceStore store)

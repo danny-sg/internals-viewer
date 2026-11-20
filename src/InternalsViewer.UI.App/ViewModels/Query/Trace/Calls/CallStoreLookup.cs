@@ -37,6 +37,7 @@ public sealed class CallStoreLookup(TraceCallStore store,
                                     Func<ulong, TracePosition, string?> getInterfaceName,
                                     MemoryObjectMap memoryObjects,
                                     StorageIdMap storageIds,
+                                    Func<int, string?> getAllocationName,
                                     SymbolsViewModel symbols) : ITraceSignatureSource
 {
     private const string ThisType = "this";
@@ -283,7 +284,7 @@ public sealed class CallStoreLookup(TraceCallStore store,
         => memoryHistory.GetBlock(value, position) is >= 0 and var block
            && memoryHistory.Blocks[block] is { IsStack: false } item
            && item.Address == value
-            ? AllocationTypeReader.GetLabel(Store, item.ReplayNodeIndex, item.Size)
+            ? getAllocationName(item.ReplayNodeIndex) ?? AllocationTypeReader.GetLabel(Store, item.ReplayNodeIndex, item.Size)
             : null;
 
     private string GetTargetName(MemoryHistoryPointer pointer, TracePosition position)

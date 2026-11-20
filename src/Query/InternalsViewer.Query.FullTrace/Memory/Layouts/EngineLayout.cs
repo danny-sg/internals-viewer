@@ -30,13 +30,13 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     public StreamAggregateIteratorLayout StreamAggregateIterator { get; } =
         new(Get(structures, "CQScanStreamAggregateNew"), Get(structures, "VariableTable"));
 
-    public HashIteratorLayout HashIterator { get; } = new(Get(structures, "CQScanHash"), Get(structures, "HashValueArray"));
+    public HashIteratorLayout HashIterator { get; } = new(Get(structures, "CQScanHash"), Get(structures, "HashValue"));
 
-    public BatchAdapterLayout BatchAdapter { get; } = new(Get(structures, "CQScanBatchHelper"), Get(structures, "BatchOutputValueArray"));
+    public BatchAdapterLayout BatchAdapter { get; } = new(Get(structures, "CQScanBatchHelper"), Get(structures, "BatchOutputValue"));
 
     public PlanObjectLayout PlanObject { get; } = new(Get(structures, "CXte"), Get(structures, "CXteStreamAggregate"));
 
-    public OutputListLayout OutputList { get; } = new(Get(structures, "CBndOutputs"), Get(structures, "OutputColumnArray"));
+    public OutputListLayout OutputList { get; } = new(Get(structures, "CBndOutputs"), Get(structures, "OutputColumn"));
 
     public RowBindingsLayout RowBindings { get; } = new(Get(structures, "AccBindings"), Get(structures, "ColumnBinding"));
 
@@ -51,7 +51,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public TypeInfoLayout TypeInfo { get; } = new(Get(structures, "CTypeInfo"));
 
-    public ExpressionLayout Expression { get; } = new(Get(structures, "Expression"), Get(structures, "OperandArray"));
+    public ExpressionLayout Expression { get; } = new(Get(structures, "Expression"),
+                                                      Get(structures, "Operand"),
+                                                      Get(structures, "CEsComp"));
 
     public CodeInstructionLayout CodeInstruction { get; } = new(Get(structures, "CXCodeInst"));
 
@@ -78,13 +80,24 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     public ExpressionValueLayout ExpressionValue { get; } = new(Get(structures, "CValExpr"));
 
     public ExecutorLayout Executor { get; } = new(Get(structures, "CEsExec"),
-                                                  Get(structures, "ExecutorValueArray"),
-                                                  Get(structures, "ExecutorArray"));
+                                                  Get(structures, "ExecutorValue"),
+                                                  Get(structures, "Executor"));
 
     public ExecValueLayout ExecValue { get; } = new(Get(structures, "CValExec"));
 
     public OptimizerExpressionLayout OptimizerExpression { get; } =
-        new(Get(structures, "COptExpr"), Get(structures, "ExpressionChildArray"));
+        new(Get(structures, "COptExpr"), Get(structures, "ExpressionChild"));
+
+    public OptimizerGroupLayout OptimizerGroup { get; } = new(Get(structures, "CGroup"));
+
+    public GroupExpressionLayout GroupExpression { get; } = new(Get(structures, "CGroupExpr"), Get(structures, "GroupChild"));
+
+    public ScalarOperatorLayout ScalarOperator { get; } = new(Get(structures, "CScaOp"),
+                                                              Get(structures, "CScaOp_Const"),
+                                                              Get(structures, "CScaOp_Identifier"),
+                                                              Get(structures, "CValRefAlg"),
+                                                              Get(structures, "CValRef"),
+                                                              Get(structures, "CQNameImp"));
 
     public RowsetLayout Rowset { get; } = new(Get(structures, "RowsetNewSS"));
 
@@ -122,6 +135,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     internal static IReadOnlyList<EngineLayout> All { get; } = EngineLayoutReader.ReadAll();
 
+    private Dictionary<string, MemoryStructure> Structures { get; set; } = new(structures);
+
     public static EngineLayout Get(Version? version)
     {
         if (version is null)
@@ -136,14 +151,20 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
                ?? All[0];
     }
 
-    public MemoryStructure GetStructure(string type) => Get(structures, type);
+    public MemoryStructure GetStructure(string type) => Get(Structures, type);
 
     public int GetKnownSize(string type)
-        => structures.TryGetValue(type, out var structure) && structure.Size > 0
+        => Structures.TryGetValue(type, out var structure) && structure.Size > 0
             ? structure.Size
             : GetFields(type).Select(f => f.Offset + f.Length).DefaultIfEmpty(0).Max();
 
     public bool IsA(string? className, string baseClass) => GetClassChain(className).Any(s => s.Name == baseClass);
+
+    public bool HasUserFields(string? className) => GetClassChain(className).Any(s => s.HasUserFields);
+
+    public List<string> GetClassNames(string? className) => [.. GetClassChain(className).Select(s => s.Name)];
+
+    public List<string> GetStructureNames() => [.. Structures.Keys.Order(StringComparer.Ordinal)];
 
     public string? ResolveClass(string? label, string? vtableClass)
     {
@@ -253,9 +274,21 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
             ? structure
             : throw new InvalidDataException($"The engine layout has no {type} structure");
 
+    internal void SetUserField(string type, MemoryField field, int count)
+    {
+        if (!Structures.TryGetValue(type, out var structure))
+        {
+            structure = new MemoryStructure(type);
+
+            Structures = new Dictionary<string, MemoryStructure>(Structures) { [type] = structure };
+        }
+
+        structure.SetUserField(field, count);
+    }
+
     private IEnumerable<MemoryStructure> GetClassChain(string? className)
     {
-        for (var current = className; current is not null && structures.TryGetValue(current, out var structure); current = structure.Base)
+        for (var current = className; current is not null && Structures.TryGetValue(current, out var structure); current = structure.Base)
         {
             yield return structure;
         }
@@ -371,6 +404,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     public sealed class PlanObjectLayout(MemoryStructure structure, MemoryStructure streamAggregate)
     {
         public MemoryField NodeIdField { get; } = structure.Get("Node Id");
+
+        public MemoryField InputsField { get; } = structure.Get("Inputs");
 
         public MemoryField QueryField { get; } = structure.Get("Query");
 
@@ -501,8 +536,10 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField TypeDetailsField { get; } = structure.Get("Type Details");
     }
 
-    public sealed class ExpressionLayout(MemoryStructure structure, MemoryStructure operands)
+    public sealed class ExpressionLayout(MemoryStructure structure, MemoryStructure operands, MemoryStructure program)
     {
+        public MemoryField InstructionsField { get; } = program.Get("Instructions");
+
         public MemoryField OperandsField { get; } = structure.Get("Operands");
 
         public MemoryField OperandCountField { get; } = structure.Get("Operand Count");
@@ -517,6 +554,10 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField CountField { get; } = structure.Get("Count");
 
         public MemoryField OperandField { get; } = structure.Get("Operand");
+
+        public MemoryField TargetField { get; } = structure.Get("Target");
+
+        public int Size { get; } = structure.Size;
     }
 
     public sealed class ExecutionContextLayout(MemoryStructure structure)
@@ -596,6 +637,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public sealed class ExecutorLayout(MemoryStructure structure, MemoryStructure values, MemoryStructure executors)
     {
+        public MemoryField ProgramField { get; } = structure.Get("Program");
+
         public MemoryField ValuesField { get; } = structure.Get("Input Values");
 
         public MemoryField ValueField { get; } = values.Get("Value");
@@ -617,6 +660,46 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField ChildrenField { get; } = structure.Get("Children");
 
         public MemoryField ChildField { get; } = children.Get("Child");
+    }
+
+    public sealed class OptimizerGroupLayout(MemoryStructure structure)
+    {
+        public MemoryField GroupIdField { get; } = structure.Get("Group Id");
+    }
+
+    public sealed class GroupExpressionLayout(MemoryStructure structure, MemoryStructure children)
+    {
+        public MemoryField GroupIdField { get; } = structure.Get("Group Id");
+
+        public MemoryField ChildCountField { get; } = structure.Get("Child Count");
+
+        public MemoryField OperatorField { get; } = structure.Get("Operator");
+
+        public MemoryField ChildGroupsField { get; } = structure.Get("Child Groups");
+
+        public MemoryField ChildGroupField { get; } = children.Get("Group Id");
+    }
+
+    public sealed class ScalarOperatorLayout(MemoryStructure scalar,
+                                             MemoryStructure constant,
+                                             MemoryStructure identifier,
+                                             MemoryStructure algebrizerColumn,
+                                             MemoryStructure reference,
+                                             MemoryStructure name)
+    {
+        public MemoryField TypeField { get; } = scalar.Get("Type");
+
+        public MemoryField TypeDetailsField { get; } = scalar.Get("Type Details");
+
+        public MemoryField ValueField { get; } = constant.Get("Value");
+
+        public MemoryField ColumnField { get; } = identifier.Get("Column");
+
+        public MemoryField AlgebrizerColumnNameField { get; } = algebrizerColumn.Get("Name");
+
+        public MemoryField ReferenceNameField { get; } = reference.Get("Name");
+
+        public MemoryField QualifiedNameField { get; } = name.Get("Name");
     }
 
     public sealed class RowsetLayout(MemoryStructure structure)

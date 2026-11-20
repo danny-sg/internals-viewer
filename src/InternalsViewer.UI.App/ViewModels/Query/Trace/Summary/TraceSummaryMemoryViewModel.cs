@@ -81,6 +81,8 @@ public sealed partial class TraceSummaryMemoryViewModel : TraceSummaryPaneViewMo
         return node.Entry >= 0 ? CreateNodes(loaded, loaded.Children[node.Entry], node.Key) : [];
     }
 
+    internal static string? GetKnownName(string className) => KnownNames.GetValueOrDefault(className);
+
     protected override void Build()
     {
         if (!History.IsAvailable || History.Timeline is not { } timeline || History.CallStore is not { } calls)

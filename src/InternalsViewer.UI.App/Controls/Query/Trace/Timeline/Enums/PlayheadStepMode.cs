@@ -5,5 +5,6 @@ public enum PlayheadStepMode
     Call,
     SameCall,
     Track,
-    Tracks
+    Tracks,
+    Compilation
 }

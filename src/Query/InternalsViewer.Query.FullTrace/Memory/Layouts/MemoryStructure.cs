@@ -8,9 +8,15 @@ public sealed class MemoryStructure(string name)
 
     public int Size { get; internal set; }
 
-    public IReadOnlyList<MemoryField> Fields => FieldList;
+    public IReadOnlyList<MemoryField> Fields => MergedList ?? FieldList;
+
+    public bool HasUserFields => MergedList is not null;
 
     private List<MemoryField> FieldList { get; } = [];
+
+    private List<MemoryField>? MergedList { get; set; }
+
+    private Dictionary<int, (MemoryField Field, int Count)> UserFields { get; } = [];
 
     private Dictionary<string, List<MemoryField>> Rows { get; } = [];
 
@@ -35,17 +41,34 @@ public sealed class MemoryStructure(string name)
     {
         AddTo(Rows, field.Name, field);
 
-        for (var index = 0; index < count; index++)
+        foreach (var element in GetElements(field, count))
         {
-            var element = count == 1 ? field : field with { Name = $"{field.Name} {index}", Offset = field.Offset + index * field.Length };
-
             FieldList.Add(element);
 
             AddTo(Elements, field.Name, element);
         }
     }
 
+    internal void SetUserField(MemoryField field, int count)
+    {
+        lock (UserFields)
+        {
+            UserFields[field.Offset] = (field, count);
+
+            var elements = UserFields.Values.SelectMany(u => GetElements(u.Field, u.Count)).ToList();
+
+            var offsets = elements.Select(e => e.Offset).ToHashSet();
+
+            MergedList = [.. FieldList.Where(f => !offsets.Contains(f.Offset)).Concat(elements).OrderBy(f => f.Offset)];
+        }
+    }
+
     internal void AddValue(string valueName, int value) => Values[valueName] = value;
+
+    private static IEnumerable<MemoryField> GetElements(MemoryField field, int count)
+        => count == 1
+            ? [field]
+            : Enumerable.Range(0, count).Select(i => field with { Name = $"{field.Name} {i}", Offset = field.Offset + i * field.Length });
 
     private static void AddTo(Dictionary<string, List<MemoryField>> lookup, string key, MemoryField field)
     {

@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.FullTrace.Iterators;
+using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
@@ -41,6 +42,12 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
     private const string SelfName = "this";
 
     private const string SelfSuffix = " (Self)";
+
+    private const char ElementStart = '[';
+
+    private const char ElementEnd = ']';
+
+    private const char Quote = '"';
 
     private static readonly Colour InfrastructureColour = Colour.FromArgb(0x70, 0x70, 0x70);
 
@@ -103,7 +110,10 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
         var type = history.GetLayoutType(owner.Block);
 
-        var definition = MemoryTabTable.Default.Find(history.Store.Layout, type);
+        var definition = MemoryTabTable.Default.Find(history.Store.Layout, type)
+                         ?? (type is not null && history.Store.Layout.HasUserFields(type)
+                             ? new MemoryTab(type, type, MemoryTabLayout.Column)
+                             : null);
 
         var scan = definition is null ? history.FindScan(owner.Block, owner.Position) : null;
 
@@ -208,7 +218,9 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         {
             Shape = shape;
 
-            Colours = [.. objects.Select(o => GetColours(o.Fields))];
+            var shared = GetElementColours(objects);
+
+            Colours = [.. objects.Select(o => GetColours(o.Fields, shared))];
 
             Markers = new ObservableCollection<Marker>(GetMarkers(objects, Colours, Address));
         }
@@ -251,6 +263,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         SelectRequestedTab();
     }
 
+    public LayoutObject? FindObject(ulong address) => Root?.Find(address)?.Object;
+
     public bool Select(ulong address, bool isFieldSelected)
     {
         if (!IsAvailable || address < Address || address >= Address + (ulong)Size)
@@ -271,6 +285,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
     private static IEnumerable<Marker> GetMarkers(List<LayoutObject> objects, List<List<Colour>> colours, ulong address)
     {
+        var marked = new HashSet<(int Start, int Length)>();
+
         for (var index = 0; index < objects.Count; index++)
         {
             var item = objects[index];
@@ -283,12 +299,11 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
             {
                 for (var field = 0; field < item.Fields.Count; field++)
                 {
-                    if (item.Fields[field] is { Structure: null, Length: > 0 } found)
+                    var position = start + element * item.Stride + item.Fields[field].Offset;
+
+                    if (item.Fields[field] is { Structure: null, Length: > 0 } found && marked.Add((position, found.Length)))
                     {
-                        var marker = CreateMarker(found.Name,
-                                                  start + element * item.Stride + found.Offset,
-                                                  found.Length,
-                                                  colours[index][field]);
+                        var marker = CreateMarker(found.Name, position, found.Length, colours[index][field]);
 
                         if (IsInfrastructure(found))
                         {
@@ -334,6 +349,14 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
             }
         }
 
+        if (owner.History.GetArrayElementType(owner.Block) is { } element)
+        {
+            foreach (var (slot, _) in GetSlots(owner))
+            {
+                names.TryAdd(slot, $"{element}[{(slot - Address) / PointerSize}]");
+            }
+        }
+
         return names;
     }
 
@@ -358,7 +381,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
     private static bool IsVtableName(string name) => name == VtableField || name.StartsWith(InterfacePrefix, StringComparison.Ordinal);
 
-    private static List<Colour> GetColours(List<MemoryField> fields)
+    private static List<Colour> GetColours(List<MemoryField> fields, Dictionary<string, Colour> shared)
     {
         var colours = CreateColours(fields.Count);
 
@@ -368,10 +391,58 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
             {
                 colours[index] = InfrastructureColour;
             }
+            else if (shared.TryGetValue(GetElementFieldName(fields[index].Name), out var colour))
+            {
+                colours[index] = colour;
+            }
         }
 
         return colours;
     }
+
+    private static Dictionary<string, Colour> GetElementColours(List<LayoutObject> objects)
+    {
+        var shared = new Dictionary<string, Colour>();
+
+        foreach (var item in objects.Where(o => o is { Layout: MemoryTabLayout.Column, Stride: > 0 }))
+        {
+            var names = item.Fields.Where(f => !IsInfrastructure(f)).Select(f => GetElementFieldName(f.Name)).Distinct().ToList();
+
+            var colours = CreateColours(names.Count);
+
+            for (var index = 0; index < names.Count; index++)
+            {
+                shared.TryAdd(names[index], colours[index]);
+            }
+        }
+
+        return shared;
+    }
+
+    private static string GetElementFieldName(string name)
+        => name.EndsWith(ElementEnd) && name.LastIndexOf(ElementStart) is > 0 and var start ? name[..start] : name;
+
+    private LogRecordAnnotation? GetElementOutline(LayoutObject item, MemoryField field, int start)
+    {
+        if (item is { Layout: MemoryTabLayout.Column, Stride: > 0 })
+        {
+            var element = field.Offset / item.Stride;
+
+            return CreateOutline(start + element * item.Stride, item.Stride, $"{item.Type}{ElementStart}{element}{ElementEnd}");
+        }
+
+        return Objects.Exists(o => o is { Layout: MemoryTabLayout.Column, Stride: > 0 } && o.Type == item.Type && o.Children.Contains(item))
+            ? CreateOutline(start, item.Size, item.Name)
+            : null;
+    }
+
+    private static LogRecordAnnotation CreateOutline(int offset, int length, string description) => new()
+    {
+        Offset = offset,
+        Length = length,
+        Description = description,
+        OutlineColour = Colors.Red
+    };
 
     private static QueryResultSet PutInfrastructureLast(QueryResultSet table, List<MemoryField> fields) => new()
     {
@@ -419,6 +490,18 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         return owner.History.GetPointerDetail(pointer) is { } detail
             ? owner.GetPointerCell(pointer, detail)
             : owner.GetPointerCell(pointer);
+    }
+
+    private object GetTextCell(ulong pointer)
+    {
+        if (Owner is not { } owner)
+        {
+            return string.Empty;
+        }
+
+        var text = WideTextReader.Read(new MemoryHistoryReader(owner.History.Store, owner.Position), pointer);
+
+        return text is null ? owner.GetPointerCell(pointer) : owner.GetPointerCell(pointer, $"{Quote}{text}{Quote}");
     }
 
     private string? GetSelfLabel(PlayheadMemoryViewModel owner, ulong? slot, ulong pointer)
@@ -469,7 +552,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                              Colours[index],
                              GetBytes,
                              owner.History.GetFunctionLabel,
-                             (field, slot, value) => GetOperandCell(owner, field, slot, value))
+                             (field, slot, value) => GetOperandCell(owner, field, slot, value),
+                             GetTextCell)
             : PutInfrastructureLast(CreateFieldTable(owner.History.Store.Layout,
                                                      GetPointerCell,
                                                      item.Address,
@@ -477,12 +561,23 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                                      item.Rows[0],
                                                      Colours[index],
                                                      GetBytes,
-                                                     owner.History.GetFunctionLabel),
+                                                     owner.History.GetFunctionLabel,
+                                                     GetTextCell),
                                     item.Fields);
 
         var key = string.Join(";", item.Rows.Select(r => string.Join(",", r)));
 
-        return CreateTab(item.Name, table, key, r => SelectField(index, r));
+        return CreateTab(item.Name, table, key, r => SelectField(index, r), (r, column) => ConfigureField(item, r, column));
+    }
+
+    private void ConfigureField(LayoutObject item, ResultRow<long> row, int column)
+    {
+        var field = item.Layout == MemoryTabLayout.Row ? column - 1 : (int)row.Id;
+
+        if (Owner is { } owner && field >= 0 && field < item.Fields.Count)
+        {
+            owner.ConfigureField(item, item.Fields[field]);
+        }
     }
 
     private void SelectRequested()
@@ -563,8 +658,11 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
         var field = item.Fields[(int)id];
 
-        owner.SelectedChangeSpan = null;
+        var position = start + field.Offset;
 
-        owner.SelectedMarker = Markers?.FirstOrDefault(m => m.StartPosition == start + field.Offset && m.Name == field.Name);
+        owner.SelectedChangeSpan = GetElementOutline(item, field, start);
+
+        owner.SelectedMarker = Markers?.FirstOrDefault(m => m.StartPosition == position && m.Name == field.Name)
+                               ?? Markers?.FirstOrDefault(m => m.StartPosition == position && m.Length == field.Length);
     }
 }

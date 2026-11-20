@@ -620,6 +620,10 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
                 StepToTrackStep(forward);
                 break;
 
+            case PlayheadStepMode.Compilation when _compilationSteps is { Length: > 0 } steps:
+                StepToPoint(forward, steps);
+                break;
+
             default:
                 StepTo(forward, matches: null, allRows: false);
                 break;
@@ -743,6 +747,28 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
             foreach (var row in thread.Rows)
             {
                 next = (forward ? FindStartAfter(row, matches, from, next) : FindStartBefore(row, matches, from, next)) ?? next;
+            }
+        }
+
+        if (next is { } target)
+        {
+            PlacePlayhead(target);
+        }
+    }
+
+    private void StepToPoint(bool forward, TracePoint[] points)
+    {
+        var from = _playhead ?? GetSelectedStart() ?? _viewStart;
+
+        double? next = null;
+
+        foreach (var point in points)
+        {
+            var value = TraceScale.GetValue(point, _axis);
+
+            if ((forward ? value > from : value < from) && (next is not { } best || (forward ? value < best : value > best)))
+            {
+                next = value;
             }
         }
 

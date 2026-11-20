@@ -100,6 +100,8 @@ public partial class App
 
             services.AddSingleton<TraceTickTrackStore>();
 
+            services.AddSingleton<UserLayoutStore>();
+
             services.AddTransient<MainViewModel>();
 
             services.AddTransient<MainWindow>();
@@ -131,6 +133,8 @@ public partial class App
         MainWindow.Activate();
 
         await Host.Services.GetRequiredService<SettingsViewModel>().LoadAsync();
+
+        Host.Services.GetRequiredService<UserLayoutStore>().Load();
 
         await MainWindow.InitializeAsync();
     }

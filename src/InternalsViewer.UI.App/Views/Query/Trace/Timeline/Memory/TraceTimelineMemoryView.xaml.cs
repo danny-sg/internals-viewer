@@ -1,5 +1,9 @@
 using System.ComponentModel;
+using System.Threading.Tasks;
 using InternalsViewer.UI.App.Controls.HexView;
+using InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
+using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
+using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 using Microsoft.UI.Xaml.Controls;
@@ -28,6 +32,8 @@ public sealed partial class TraceTimelineMemoryView : UserControl
         if (Subscribed is { } previous)
         {
             previous.PropertyChanged -= OnViewModelPropertyChanged;
+
+            previous.FieldConfigureRequested -= OnFieldConfigureRequested;
         }
 
         Subscribed = ViewModel;
@@ -35,6 +41,8 @@ public sealed partial class TraceTimelineMemoryView : UserControl
         if (Subscribed is { } current)
         {
             current.PropertyChanged += OnViewModelPropertyChanged;
+
+            current.FieldConfigureRequested += OnFieldConfigureRequested;
         }
 
         Bindings.Update();
@@ -79,6 +87,31 @@ public sealed partial class TraceTimelineMemoryView : UserControl
     private void OnChangeNavigationRequested(object? sender, HexChangeNavigation e) => ViewModel?.GoToChange(e.Offset, e.IsForward);
 
     private void OnOffsetClicked(object? sender, int offset) => ViewModel?.ShowAccessesAt(offset);
+
+    private void OnHexFieldConfigureRequested(object? sender, HexFieldRange range) => ViewModel?.ConfigureField(range.Offset, range.Length);
+
+    private void OnFieldConfigureRequested(object? sender, MemoryFieldRequest request) => _ = ConfigureFieldAsync(request);
+
+    private async Task ConfigureFieldAsync(MemoryFieldRequest request)
+    {
+        var store = App.GetService<UserLayoutStore>();
+
+        var dialog = new MemoryFieldDialog(request, store.GetPath(request.Layout))
+        {
+            XamlRoot = XamlRoot,
+            Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || dialog.Field is not { } field)
+        {
+            return;
+        }
+
+        if (store.Save(request.Layout, field))
+        {
+            ViewModel?.ReloadLayout();
+        }
+    }
 
     private void OnHashTableClick(object sender, RoutedEventArgs e) => ViewModel?.OpenHashTable();
 

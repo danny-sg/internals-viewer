@@ -104,6 +104,8 @@
                                 <MenuFlyoutItem Text="Select All" Click="SelectAllMenuItem_Click" />
                                 <MenuFlyoutSeparator />
                                 <MenuFlyoutItem x:Name="ClearPinsMenuItem" Text="Clear Pins" Click="ClearPinsMenuItem_Click" />
+                                <MenuFlyoutSeparator x:Name="ConfigureFieldSeparator" />
+                                <MenuFlyoutItem x:Name="ConfigureFieldMenuItem" Text="Configure Field" Click="ConfigureFieldMenuItem_Click" />
                             </MenuFlyout>
                         </RichTextBlock.ContextFlyout>
                     </RichTextBlock>

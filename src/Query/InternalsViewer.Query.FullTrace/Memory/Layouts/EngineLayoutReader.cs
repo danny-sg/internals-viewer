@@ -5,11 +5,31 @@ namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 internal static class EngineLayoutReader
 {
+    internal const string VersionKey = "Version";
+
+    internal const string HeaderLine = "Type|Name|Offset|Length|Kind|Count|Writers";
+
+    internal const string PointerKind = "Pointer";
+
+    internal const string NumberKind = "Number";
+
+    internal const string HexKind = "Hex";
+
+    internal const string FunctionKind = "Function";
+
+    internal const string TextKind = "Text";
+
+    internal const string HexPrefix = "0x";
+
+    internal const char Separator = '|';
+
+    internal const char TargetPrefix = '*';
+
+    internal const int FieldColumnCount = 7;
+
     private const string VersionsFolder = "Versions";
 
     private const string ResourceExtension = ".psv";
-
-    private const string VersionKey = "Version";
 
     private const string BaseKey = "Base";
 
@@ -19,29 +39,13 @@ internal static class EngineLayoutReader
 
     private const string HeaderKey = "Type";
 
-    private const string PointerKind = "Pointer";
-
-    private const string NumberKind = "Number";
-
-    private const string HexKind = "Hex";
-
-    private const string FunctionKind = "Function";
-
-    private const string HexPrefix = "0x";
-
     private const string Wildcard = "*";
 
-    private const char Separator = '|';
-
     private const char WriterSeparator = ',';
-
-    private const char TargetPrefix = '*';
 
     private const char RangeSeparator = '-';
 
     private const char VersionSeparator = '.';
-
-    private const int FieldColumnCount = 7;
 
     private const int KeyColumnCount = 3;
 
@@ -153,7 +157,27 @@ internal static class EngineLayoutReader
             ? columns[1]
             : throw new InvalidDataException($"{name} has a {columns[0]} line with {columns.Length} columns");
 
-    private static (MemoryField Field, int Count) ReadField(string name, string[] columns)
+    internal static bool IsFieldLine(string[] columns) => columns[0] is not (VersionKey or HeaderKey or BaseKey or SizeKey or ValueKey);
+
+    internal static string GetRangeText(EngineLayout layout)
+        => $"{GetVersionText(layout.MinimumVersion)}{RangeSeparator}{GetVersionText(layout.MaximumVersion)}";
+
+    internal static string GetKind(MemoryField field)
+        => field.Target is { } target
+            ? $"{TargetPrefix}{target}"
+            : field.Decoder is { } decoder
+                ? decoder.ToString()
+                : field.IsFunction
+                    ? FunctionKind
+                    : field.IsText
+                        ? TextKind
+                        : field.IsHex
+                        ? HexKind
+                        : field.IsNumber
+                            ? NumberKind
+                            : field.Structure ?? PointerKind;
+
+    internal static (MemoryField Field, int Count) ReadField(string name, string[] columns)
     {
         if (columns.Length != FieldColumnCount)
         {
@@ -173,7 +197,8 @@ internal static class EngineLayoutReader
             Decoder = decoder,
             Target = target,
             IsFunction = kind == FunctionKind,
-            Structure = kind is PointerKind or FunctionKind or NumberKind or HexKind || decoder is not null || target is not null
+            IsText = kind == TextKind,
+            Structure = kind is PointerKind or FunctionKind or NumberKind or HexKind or TextKind || decoder is not null || target is not null
                 ? null
                 : kind
         };
@@ -194,6 +219,11 @@ internal static class EngineLayoutReader
             ? (ReadVersion(bounds[0], 0), ReadVersion(bounds[1], int.MaxValue))
             : throw new InvalidDataException($"{name} has a version range that is not From-To: {text}");
     }
+
+    private static string GetVersionText(Version version)
+        => string.Join(VersionSeparator,
+                       new[] { version.Major, version.Minor, version.Build, version.Revision }
+                           .Select(p => p == int.MaxValue ? Wildcard : p.ToString(CultureInfo.InvariantCulture)));
 
     private static Version ReadVersion(string text, int wildcard)
     {

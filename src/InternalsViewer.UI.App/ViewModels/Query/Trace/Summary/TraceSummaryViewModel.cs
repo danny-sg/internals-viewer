@@ -13,6 +13,7 @@ public sealed class TraceSummaryViewModel
     {
         Panes = [new TraceSummaryCompilationViewModel(history, getNavigator),
                  new TraceSummaryOperatorsViewModel(history, getNavigator) { IsExpanded = true },
+                 new TraceSummaryExpressionsViewModel(history, getNavigator),
                  new TraceSummaryMemoryViewModel(history, getNavigator)];
 
         foreach (var pane in Panes)

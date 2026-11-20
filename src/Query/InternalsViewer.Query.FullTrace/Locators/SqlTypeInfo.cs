@@ -45,6 +45,8 @@ public readonly record struct SqlTypeInfo(byte TypeId, byte Flags, ushort MaxLen
 
     public bool IsNotNull => (Flags & NotNullFlag) != 0;
 
+    public string? BaseName => Names.GetValueOrDefault(TypeId);
+
     public static SqlTypeInfo Create(ulong header, ulong details)
         => new((byte)header, (byte)(header >> 8), (ushort)details, (byte)(details >> 16), (byte)(details >> 24), (uint)(details >> 32));
 

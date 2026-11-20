@@ -20,14 +20,18 @@ public static class ObjectBadgeBrush
     {
         if (!Brushes.TryGetValue((stage, index), out var brush))
         {
-            var colour = ColourHelpers.FromHex(stage.GetCategoryMetadata()?.ForegroundColor)?.ToColor() ?? Color.Gray;
-
-            brush = new SolidColorBrush(ColourHelpers.GetShade(colour, index, count, MinimumLightness, MaximumLightness, HueStep)
-                                                     .ToWindowsColor());
+            brush = new SolidColorBrush(GetColour(stage, index, count));
 
             Brushes[(stage, index)] = brush;
         }
 
         return brush;
+    }
+
+    public static Windows.UI.Color GetColour(ObjectStage stage, int index, int count)
+    {
+        var colour = ColourHelpers.FromHex(stage.GetCategoryMetadata()?.ForegroundColor)?.ToColor() ?? Color.Gray;
+
+        return ColourHelpers.GetShade(colour, index, count, MinimumLightness, MaximumLightness, HueStep).ToWindowsColor();
     }
 }

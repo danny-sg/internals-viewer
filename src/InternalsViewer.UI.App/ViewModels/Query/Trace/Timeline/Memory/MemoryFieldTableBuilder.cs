@@ -50,8 +50,12 @@ internal static class MemoryFieldTableBuilder
         ForeColour = Colors.Black
     };
 
-    public static MemoryObjectTab CreateTab(string header, QueryResultSet table, string key, Action<ResultRow<long>?>? select = null)
-        => new(header, [], select) { Table = table, ValueKey = key };
+    public static MemoryObjectTab CreateTab(string header,
+                                            QueryResultSet table,
+                                            string key,
+                                            Action<ResultRow<long>?>? select = null,
+                                            Action<ResultRow<long>, int>? configure = null)
+        => new(header, [], select) { Table = table, ValueKey = key, Configure = configure };
 
     public static QueryResultSet CreateFieldTable(EngineLayout layout,
                                                   Func<ulong?, ulong, object> getPointerCell,
@@ -60,7 +64,8 @@ internal static class MemoryFieldTableBuilder
                                                   ulong?[] values,
                                                   List<Colour> colours,
                                                   Func<ulong, int, string>? getBytes = null,
-                                                  Func<ulong, string?>? getFunction = null)
+                                                  Func<ulong, string?>? getFunction = null,
+                                                  Func<ulong, object>? getTextCell = null)
     {
         var columns = new List<ResultColumn>
         {
@@ -77,7 +82,8 @@ internal static class MemoryFieldTableBuilder
                                                                               address + (ulong)f.Offset,
                                                                               values[i],
                                                                               getBytes,
-                                                                              getFunction)])
+                                                                              getFunction,
+                                                                              getTextCell)])
         {
             Id = i
         });
@@ -91,7 +97,8 @@ internal static class MemoryFieldTableBuilder
                                                 List<Colour> colours,
                                                 Func<ulong, int, string>? getBytes = null,
                                                 Func<ulong, string?>? getFunction = null,
-                                                Func<MemoryField, ulong, ulong?, object?>? getCell = null)
+                                                Func<MemoryField, ulong, ulong?, object?>? getCell = null,
+                                                Func<ulong, object>? getTextCell = null)
     {
         var columns = new List<ResultColumn>
         {
@@ -115,7 +122,8 @@ internal static class MemoryFieldTableBuilder
                                                             item.Address + (ulong)(i * item.Stride + f.Offset),
                                                             r[j],
                                                             getBytes,
-                                                            getFunction))
+                                                            getFunction,
+                                                            getTextCell))
         ])
         {
             Id = i
@@ -130,7 +138,8 @@ internal static class MemoryFieldTableBuilder
                                       ulong? slot,
                                       ulong? value,
                                       Func<ulong, int, string>? getBytes = null,
-                                      Func<ulong, string?>? getFunction = null)
+                                      Func<ulong, string?>? getFunction = null,
+                                      Func<ulong, object>? getTextCell = null)
     {
         if (value is not { } found)
         {
@@ -160,6 +169,11 @@ internal static class MemoryFieldTableBuilder
         if (field.IsFunction)
         {
             return getFunction?.Invoke(found) ?? $"0x{found:X16}";
+        }
+
+        if (field.IsText && getTextCell is not null)
+        {
+            return getTextCell(found);
         }
 
         return field.IsPointer ? getPointerCell(slot, found) : $"{found}";

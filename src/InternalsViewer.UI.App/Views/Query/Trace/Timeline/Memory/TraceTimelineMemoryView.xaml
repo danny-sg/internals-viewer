@@ -83,7 +83,8 @@
                                 ScrollToOffset="{x:Bind ViewModel.ScrollToOffset, Mode=OneWay}"
                                 IsChangeNavigationEnabled="True"
                                 ChangeNavigationRequested="OnChangeNavigationRequested"
-                                OffsetClicked="OnOffsetClicked"/>
+                                OffsetClicked="OnOffsetClicked"
+                                FieldConfigureRequested="OnHexFieldConfigureRequested"/>
 
         <Grid x:Name="Details"
               Grid.Row="1"

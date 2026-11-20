@@ -6,6 +6,16 @@ Value Reference|CValRefComp|Column|
 Value Reference|CValRefSS|Column|
 Value Reference|CValRefBatchRedirect|Column|
 Expression|COptExpr|Column|
+Get|CRelOp_Get|Column|
+Table Metadata|CAlgTableMetadata|Column|
+Object Name|CObjName|Column|
+Table Metadata|CTableMetadata|Column|
+Index|CIndex|Column|
+Value Reference|CValRefAlg|Column|
+Value Reference|CValRefOptTable|Column|
+Value Reference|CValRefOptCalculated|Column|
+Value Reference|CValRefVirtual|Column|
+Qualified Name|CQNameImp|Column|
 Expression Executor|CEsExec|Column|
 Compiled Expression|CEsComp|Column|
 Instructions|CXCodeInst|Row|

@@ -91,6 +91,11 @@ public static class LayoutObjectReader
                                            PointerSlots pointers,
                                            IReadOnlyList<EmbeddedObject>? embedded)
     {
+        if (GetElementCount(memory.Layout, type, embedded, address, size) is > 1 and var count)
+        {
+            return ReadElements(memory, name, type, fields, address, size, count, depth, pointers, embedded!);
+        }
+
         var (withEmbedded, slots) = AddEmbedded(memory.Layout, fields, embedded, pointers, address, size);
 
         var item = new LayoutObject(name, type, address, size, MemoryTabLayout.Column, AddPointers(withEmbedded, slots, address, size));
@@ -120,6 +125,72 @@ public static class LayoutObjectReader
 
         return item;
     }
+
+    private static LayoutObject ReadElements(ITraceMemoryReader memory,
+                                             string name,
+                                             string type,
+                                             List<MemoryField> fields,
+                                             ulong address,
+                                             int size,
+                                             int count,
+                                             int depth,
+                                             PointerSlots pointers,
+                                             IReadOnlyList<EmbeddedObject> embedded)
+    {
+        var stride = memory.Layout.GetKnownSize(type);
+
+        var others = embedded.Where(e => !IsElement(e, type, address, stride)).ToList();
+
+        var elements = Enumerable.Range(0, count)
+                                 .SelectMany(i => fields.Select(f => GetElementField(f, i, stride)))
+                                 .ToList();
+
+        var (withEmbedded, slots) = AddEmbedded(memory.Layout, elements, others, pointers, address, size);
+
+        var item = new LayoutObject(name, type, address, size, MemoryTabLayout.Column, AddPointers(withEmbedded, slots, address, size))
+        {
+            Stride = stride
+        };
+
+        item.Rows.Add(ReadValues(memory, item.Fields, address));
+
+        for (var index = 0; index < count && depth < MaximumDepth; index++)
+        {
+            item.Children.Add(ReadObject(memory,
+                                         GetElementName(type, index),
+                                         type,
+                                         fields,
+                                         address + (ulong)(index * stride),
+                                         stride,
+                                         depth + 1,
+                                         slots,
+                                         others));
+        }
+
+        return item;
+    }
+
+    private static int GetElementCount(EngineLayout layout, string type, IReadOnlyList<EmbeddedObject>? embedded, ulong address, int size)
+    {
+        var stride = layout.GetKnownSize(type);
+
+        if (stride <= 0 || size <= stride || size % stride != 0 || embedded is null)
+        {
+            return 0;
+        }
+
+        return embedded.Any(e => e.Address > address && e.Address < address + (ulong)size && IsElement(e, type, address, stride))
+            ? size / stride
+            : 0;
+    }
+
+    private static bool IsElement(EmbeddedObject item, string type, ulong address, int stride)
+        => item.Type == type && item.Address >= address && (item.Address - address) % (ulong)stride == 0;
+
+    private static string GetElementName(string name, int index) => $"{name}[{index}]";
+
+    private static MemoryField GetElementField(MemoryField field, int index, int stride)
+        => field with { Name = GetElementName(field.Name, index), Offset = field.Offset + index * stride };
 
     private static (List<MemoryField> Fields, PointerSlots Pointers) AddEmbedded(EngineLayout layout,
                                                                                  List<MemoryField> fields,

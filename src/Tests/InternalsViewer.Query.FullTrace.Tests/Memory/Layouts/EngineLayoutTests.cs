@@ -23,9 +23,9 @@ public class EngineLayoutTests
         => Assert.Equal(expected, EngineLayout.Get(new Version(major, minor, build, revision)).Name);
 
     [Theory]
-    [InlineData("CValHash", "Record Offset,Slot,Accessor")]
+    [InlineData("CValHash", "Record Offset,Slot,Accessor,Reference")]
     [InlineData("CValSSTable", "Slot,Accessor")]
-    [InlineData("CValHashCachedSwitch", "Value,Cached Status,Cached Type,Cached Value,Cached Length")]
+    [InlineData("CValHashCachedSwitch", "Value,Cached Status,Cached Type,Cached Value,Cached Length,Reference")]
     [InlineData("CEsExec",
                 "Evaluate,Program,Evaluation Stack,Current Instruction,Input Values,Temporary Buffers,Execution Context,"
                 + "Query Execution Context")]
@@ -129,6 +129,14 @@ public class EngineLayoutTests
         var field = EngineLayout.Latest.GetStructure("CXCodeInst").Get("Handler");
 
         Assert.Equal((true, true, null), (field.IsFunction, field.IsPointer, field.Structure));
+    }
+
+    [Fact]
+    public void A_Field_Whose_Kind_Is_Text_Is_A_Pointer_To_Text()
+    {
+        var field = EngineLayout.Latest.GetStructure("CObjName").Get("Name");
+
+        Assert.Equal((true, true, null, "Text"), (field.IsText, field.IsPointer, field.Structure, EngineLayoutReader.GetKind(field)));
     }
 
     [Fact]

@@ -2,18 +2,22 @@ using System.Collections.Concurrent;
 using System.Data;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
+using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.Export;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Compilation;
+using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Graph;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Expressions;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks;
@@ -72,6 +76,9 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     public TraceHashTableMap HashTables => field ??= new TraceHashTableMap(this);
 
+    public AllocationNameMap AllocationNames
+        => field ??= AllocationNameMap.Build(MemoryHistory, Store.Calls, b => AddressMap.GetSite(b.Address, b.FromPosition, b.ToPosition));
+
     public IReadOnlyDictionary<int, IReadOnlyList<PlanOutputColumn>> OutputColumns
         => field ??= IteratorPlanNode.GetOutputColumns(LinkedPlanNodes);
 
@@ -92,6 +99,10 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     private MemoryListReader? ListReader { get; set; }
 
     private TraceCompilation? Compilation { get; set; }
+
+    private List<TraceCompileTree>? CompileTrees { get; set; }
+
+    private List<TraceExecutor>? Executors { get; set; }
 
     private ConcurrentDictionary<ulong, string?> ModuleLabels { get; } = new();
 
@@ -126,6 +137,10 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     public MemoryListNode? GetListNode(int block) => (ListReader ??= new MemoryListReader(MemoryHistory, AddressMap)).GetNode(block);
 
     public TraceCompilation GetCompilation() => Compilation ??= TraceCompilationReader.Read(Store, MemoryHistory, AddressMap);
+
+    public IReadOnlyList<TraceCompileTree> GetCompileTrees() => CompileTrees ??= ReadCompileTrees();
+
+    public IReadOnlyList<TraceExecutor> GetExecutors() => Executors ??= ReadExecutors();
 
     public bool IsVtable(ulong value)
         => VtableClasses.ContainsKey(value)
@@ -195,6 +210,36 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         => OutputLinks.ReadDataPath(operators, isPlanObjectIncluded);
 
     internal void BuildOutputPaths() => OutputLinks.ReadAll();
+
+    private List<TraceExecutor> ReadExecutors()
+    {
+        var paths = new MemoryHistoryCallPathResolver(MemoryHistory, Store.Timeline, Store.Calls);
+
+        return TraceExecutorReader.Read(MemoryHistory,
+                                        b => GetMapClass(b) == TraceExecutorReader.ExecutorClass,
+                                        paths.GetPath,
+                                        GetVtableClass,
+                                        a => ModuleSymbols.Find(a)?.Symbol);
+    }
+
+    private List<TraceCompileTree> ReadCompileTrees()
+    {
+        var stages = TraceStage.Build(Store.Timeline, Store);
+
+        var constructions = AddressMap.GetEntries()
+                                      .Where(e => e.Operation == AddressMapOperation.Constructed)
+                                      .Where(e => (e.VtableClassName ?? e.ClassName) is not null)
+                                      .Select(e => (e.Address, (e.VtableClassName ?? e.ClassName)!, e.Thread, e.FromPosition))
+                                      .ToList();
+
+        var references = TraceValueBindingReader.Read(Store, MemoryHistory.Layout.ColumnReference.InterfaceOffset, constructions);
+
+        return [.. stages.Where(s => s.Name == TraceStage.CompilationName)
+                         .Select(s => TraceCompileTree.Build(MemoryHistory, s, stages, constructions, GetObjectClass, references))];
+    }
+
+    private string? GetObjectClass(ulong address, TracePosition position)
+        => AddressMap.GetEntry(address, position) is { } entry ? entry.VtableClassName ?? entry.ClassName : null;
 
     private string? GetMapClass(int block)
         => MemoryHistory.Blocks[block] is { IsStack: false } item

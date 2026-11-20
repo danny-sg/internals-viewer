@@ -1,0 +1,531 @@
+using System;
+using System.Linq;
+using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using SkiaSharp;
+using Windows.Foundation;
+using Windows.System;
+using Windows.UI.Core;
+
+namespace InternalsViewer.UI.App.Controls.Query.Trace.Compilation;
+
+public sealed partial class CompilationTreeControl : UserControl, IDisposable
+{
+    private const double DragThreshold = 3;
+
+    private const double ToolTipGap = 14;
+
+    private const double ToolTipPadding = 12;
+
+    private const string ExpandText = "Expand";
+
+    private const string CollapseText = "Collapse";
+
+    private const float FocusMargin = 24;
+
+    public static readonly DependencyProperty SceneProperty =
+        DependencyProperty.Register(nameof(Scene),
+                                    typeof(CompilationTreeScene),
+                                    typeof(CompilationTreeControl),
+                                    new PropertyMetadata(null, OnSceneChanged));
+
+    public CompilationTreeScene? Scene
+    {
+        get => (CompilationTreeScene?)GetValue(SceneProperty);
+        set => SetValue(SceneProperty, value);
+    }
+
+    public CompilationTreeControl()
+    {
+        InitializeComponent();
+
+        TreeCanvas.PaintSurface += OnPaintSurface;
+        TreeCanvas.PointerPressed += OnPointerPressed;
+        TreeCanvas.PointerMoved += OnPointerMoved;
+        TreeCanvas.PointerReleased += OnPointerReleased;
+        TreeCanvas.PointerCaptureLost += OnPointerCaptureLost;
+        TreeCanvas.PointerExited += OnPointerExited;
+        TreeCanvas.PointerWheelChanged += OnPointerWheelChanged;
+        TreeCanvas.RightTapped += OnRightTapped;
+        TreeCanvas.SizeChanged += OnCanvasSizeChanged;
+
+        ActualThemeChanged += OnActualThemeChanged;
+
+        Loaded += OnLoaded;
+    }
+
+    private CompilationTreePaints Paints { get; } = new();
+
+    private CanvasViewport Viewport { get; } = new();
+
+    private bool IsThemeDirty { get; set; } = true;
+
+    private bool IsPressed { get; set; }
+
+    private bool IsPanning { get; set; }
+
+    private Point PressPoint { get; set; }
+
+    private SKPoint PressOffset { get; set; }
+
+    private CompilationTreeBox? PressBox { get; set; }
+
+    private bool IsTogglePressed { get; set; }
+
+    private CompilationTreeBox? HoveredBox { get; set; }
+
+    private Point? HoverPoint { get; set; }
+
+    private int FocusNode { get; set; } = -1;
+
+    private InputSystemCursorShape CursorShape { get; set; } = InputSystemCursorShape.Arrow;
+
+    public void Dispose()
+    {
+        TreeCanvas.PaintSurface -= OnPaintSurface;
+        TreeCanvas.PointerPressed -= OnPointerPressed;
+        TreeCanvas.PointerMoved -= OnPointerMoved;
+        TreeCanvas.PointerReleased -= OnPointerReleased;
+        TreeCanvas.PointerCaptureLost -= OnPointerCaptureLost;
+        TreeCanvas.PointerExited -= OnPointerExited;
+        TreeCanvas.PointerWheelChanged -= OnPointerWheelChanged;
+        TreeCanvas.RightTapped -= OnRightTapped;
+        TreeCanvas.SizeChanged -= OnCanvasSizeChanged;
+
+        ActualThemeChanged -= OnActualThemeChanged;
+
+        Loaded -= OnLoaded;
+
+        SetHover(null);
+
+        Paints.Dispose();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        IsThemeDirty = true;
+
+        UpdateExtent();
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        IsThemeDirty = true;
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void ApplyTheme()
+    {
+        Paints.Line = GetColour(LineProbe, Paints.Line);
+        Paints.New = GetColour(NewProbe, Paints.New);
+        Paints.Node = GetColour(NodeProbe, Paints.Node);
+        Paints.Value = GetColour(ValueProbe, Paints.Value);
+        Paints.Stage = GetColour(StageProbe, Paints.Stage);
+        Paints.Border = GetColour(BorderProbe, Paints.Border);
+        Paints.Accent = GetColour(AccentProbe, Paints.Accent);
+        Paints.Text = GetColour(TextProbe, Paints.Text);
+        Paints.SecondaryText = GetColour(SecondaryTextProbe, Paints.SecondaryText);
+        Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
+    }
+
+    private static SKColor GetColour(Border probe, SKColor fallback)
+        => probe.Background is SolidColorBrush brush
+            ? new SKColor(brush.Color.R, brush.Color.G, brush.Color.B, brush.Color.A)
+            : fallback;
+
+    private void SetScene(CompilationTreeScene? scene)
+    {
+        Trimmed.Clear();
+
+        var hovered = HoveredBox is { } box ? scene?.Boxes.FirstOrDefault(b => b.Node == box.Node) : null;
+
+        if (hovered is null)
+        {
+            SetHover(null);
+        }
+        else
+        {
+            HoveredBox = hovered;
+        }
+
+        PressBox = null;
+
+        UpdateExtent();
+
+        ShowFocus(scene);
+
+        if (HoverPoint is { } point)
+        {
+            UpdateHover(point);
+        }
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void ShowFocus(CompilationTreeScene? scene)
+    {
+        if (scene is null || scene.Focus < 0 || scene.Focus == FocusNode)
+        {
+            return;
+        }
+
+        FocusNode = scene.Focus;
+
+        if (scene.Boxes.FirstOrDefault(b => b.Node == scene.Focus) is not { } box)
+        {
+            return;
+        }
+
+        if (Viewport.SetOffset((float)box.X * Viewport.Zoom - FocusMargin, (float)box.Y * Viewport.Zoom - FocusMargin))
+        {
+            SyncScrollBars();
+        }
+    }
+
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(TreeCanvas);
+
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        IsPressed = true;
+
+        IsPanning = false;
+
+        PressPoint = point.Position;
+
+        PressOffset = new SKPoint(Viewport.OffsetX, Viewport.OffsetY);
+
+        PressBox = HitTest(point.Position);
+
+        IsTogglePressed = PressBox is not null && IsToggle(PressBox, point.Position);
+
+        HideToolTip();
+
+        TreeCanvas.CapturePointer(e.Pointer);
+
+        e.Handled = true;
+    }
+
+    private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var position = e.GetCurrentPoint(TreeCanvas).Position;
+
+        if (!IsPressed)
+        {
+            UpdateHover(position);
+
+            return;
+        }
+
+        if (!IsPanning && Distance(PressPoint, position) > DragThreshold)
+        {
+            IsPanning = true;
+
+            SetCursor(InputSystemCursorShape.SizeAll);
+        }
+
+        if (IsPanning && Viewport.SetOffset(PressOffset.X - (float)(position.X - PressPoint.X),
+                                            PressOffset.Y - (float)(position.Y - PressPoint.Y)))
+        {
+            SyncScrollBars();
+
+            TreeCanvas.Invalidate();
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!IsPressed)
+        {
+            return;
+        }
+
+        var position = e.GetCurrentPoint(TreeCanvas).Position;
+
+        if (!IsPanning && PressBox is { } box && ReferenceEquals(HitTest(position), box))
+        {
+            if (IsTogglePressed && IsToggle(box, position))
+            {
+                box.Toggle?.Invoke();
+            }
+            else
+            {
+                box.Open?.Invoke();
+            }
+        }
+
+        EndPointer();
+
+        TreeCanvas.ReleasePointerCapture(e.Pointer);
+
+        UpdateHover(e.GetCurrentPoint(TreeCanvas).Position);
+
+        e.Handled = true;
+    }
+
+    private void OnPointerCaptureLost(object sender, PointerRoutedEventArgs e) => EndPointer();
+
+    private void EndPointer()
+    {
+        IsPressed = false;
+
+        IsPanning = false;
+
+        PressBox = null;
+
+        SetCursor(InputSystemCursorShape.Arrow);
+    }
+
+    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (IsPressed)
+        {
+            return;
+        }
+
+        HoverPoint = null;
+
+        SetHover(null);
+
+        HideToolTip();
+
+        SetCursor(InputSystemCursorShape.Arrow);
+    }
+
+    private void UpdateHover(Point position)
+    {
+        HoverPoint = position;
+
+        var box = HitTest(position);
+
+        var isToggle = box is not null && IsToggle(box, position);
+
+        SetHover(box);
+
+        SetCursor(isToggle || box?.Open is not null ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
+
+        if (isToggle)
+        {
+            OpenToolTip(box!.IsCollapsed ? ExpandText : CollapseText, position);
+        }
+        else if (box is { ToolTip.Length: > 0 })
+        {
+            OpenToolTip(box.ToolTip, position);
+        }
+        else
+        {
+            HideToolTip();
+        }
+    }
+
+    private void SetHover(CompilationTreeBox? box)
+    {
+        if (ReferenceEquals(box, HoveredBox))
+        {
+            return;
+        }
+
+        HoveredBox?.Hover?.Invoke(false);
+
+        HoveredBox = box;
+
+        HoveredBox?.Hover?.Invoke(true);
+
+        TreeCanvas.Invalidate();
+    }
+
+    private CompilationTreeBox? HitTest(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        return scene.Boxes.FirstOrDefault(b => point.X >= b.X
+                                               && point.X < b.X + scene.BoxWidth
+                                               && point.Y >= b.Y
+                                               && point.Y < b.Y + scene.BoxHeight);
+    }
+
+    private bool IsToggle(CompilationTreeBox box, Point position)
+    {
+        if (box.Toggle is null || Scene is not { } scene)
+        {
+            return false;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        return point.X >= box.X + scene.BoxWidth - ToggleWidth && point.Y >= box.Y + HeaderHeight;
+    }
+
+    private void OpenToolTip(string text, Point position)
+    {
+        ToolTipText.Text = text;
+
+        ToolTipPopup.IsOpen = true;
+
+        ToolTipText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+        var width = ToolTipText.DesiredSize.Width + ToolTipPadding;
+
+        var left = position.X + ToolTipGap + width > TreeCanvas.ActualWidth
+            ? position.X - ToolTipGap - width
+            : position.X + ToolTipGap;
+
+        ToolTipPopup.HorizontalOffset = Math.Max(0, left);
+
+        ToolTipPopup.VerticalOffset = position.Y + ToolTipGap;
+    }
+
+    private void HideToolTip() => ToolTipPopup.IsOpen = false;
+
+    private void SetCursor(InputSystemCursorShape shape)
+    {
+        if (shape == CursorShape)
+        {
+            return;
+        }
+
+        CursorShape = shape;
+
+        ProtectedCursor = InputSystemCursor.Create(shape);
+    }
+
+    private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(TreeCanvas);
+
+        var delta = point.Properties.MouseWheelDelta;
+
+        HideToolTip();
+
+        var changed = point.Properties.IsHorizontalMouseWheel
+            ? Viewport.SetOffset(Viewport.OffsetX + delta, Viewport.OffsetY)
+            : IsKeyDown(VirtualKey.Control)
+                ? Viewport.ZoomAt(delta, point.Position.X, point.Position.Y, point.Timestamp)
+                : IsKeyDown(VirtualKey.Shift)
+                    ? Viewport.SetOffset(Viewport.OffsetX - delta, Viewport.OffsetY)
+                    : Viewport.SetOffset(Viewport.OffsetX, Viewport.OffsetY - delta);
+
+        if (changed)
+        {
+            SyncScrollBars();
+
+            TreeCanvas.Invalidate();
+        }
+
+        e.Handled = true;
+    }
+
+    private static bool IsKeyDown(VirtualKey key)
+        => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+
+    private void OnRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        var point = e.GetPosition(TreeCanvas);
+
+        var menu = new MenuFlyout();
+
+        menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
+
+        menu.Items.Add(MenuItems.Create("Zoom to Fit", ZoomToFit));
+
+        HideToolTip();
+
+        menu.ShowAt(TreeCanvas, point);
+
+        e.Handled = true;
+    }
+
+    private void ZoomTo(float zoom)
+    {
+        if (Viewport.ZoomTo(zoom, TreeCanvas.ActualWidth / 2, TreeCanvas.ActualHeight / 2))
+        {
+            SyncScrollBars();
+
+            TreeCanvas.Invalidate();
+        }
+    }
+
+    private void ZoomToFit()
+    {
+        if (Scene is not { } scene)
+        {
+            return;
+        }
+
+        Viewport.Fit(new SKRect(0, 0, (float)scene.Width, (float)scene.Height));
+
+        SyncScrollBars();
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void OnScrollBarScroll(object sender, ScrollEventArgs e)
+    {
+        var horizontal = ReferenceEquals(sender, HorizontalScrollBar) ? (float)e.NewValue : Viewport.OffsetX;
+
+        var vertical = ReferenceEquals(sender, VerticalScrollBar) ? (float)e.NewValue : Viewport.OffsetY;
+
+        if (Viewport.SetOffset(horizontal, vertical))
+        {
+            SyncScrollBars();
+
+            TreeCanvas.Invalidate();
+        }
+    }
+
+    private void OnCanvasSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateExtent();
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void UpdateExtent()
+    {
+        var scene = Scene;
+
+        Viewport.SetExtent((float)(scene?.Width ?? 0),
+                           (float)(scene?.Height ?? 0),
+                           (float)TreeCanvas.ActualWidth,
+                           (float)TreeCanvas.ActualHeight);
+
+        SyncScrollBars();
+    }
+
+    private void SyncScrollBars()
+    {
+        VerticalScrollBar.Maximum = Viewport.MaximumOffsetY;
+        VerticalScrollBar.ViewportSize = TreeCanvas.ActualHeight;
+        VerticalScrollBar.Visibility = Viewport.MaximumOffsetY > 0 ? Visibility.Visible : Visibility.Collapsed;
+        VerticalScrollBar.Value = Viewport.OffsetY;
+
+        HorizontalScrollBar.Maximum = Viewport.MaximumOffsetX;
+        HorizontalScrollBar.ViewportSize = TreeCanvas.ActualWidth;
+        HorizontalScrollBar.Visibility = Viewport.MaximumOffsetX > 0 ? Visibility.Visible : Visibility.Collapsed;
+        HorizontalScrollBar.Value = Viewport.OffsetX;
+    }
+
+    private static double Distance(Point a, Point b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+    private static void OnSceneChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((CompilationTreeControl)d).SetScene(e.NewValue as CompilationTreeScene);
+}

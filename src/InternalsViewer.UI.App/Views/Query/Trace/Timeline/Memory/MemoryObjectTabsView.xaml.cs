@@ -9,6 +9,8 @@ namespace InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory;
 
 public sealed partial class MemoryObjectTabsView : UserControl
 {
+    private const string ConfigureFieldText = "Configure Field";
+
     public static readonly DependencyProperty TabsProperty =
         DependencyProperty.Register(nameof(Tabs),
                                     typeof(List<MemoryObjectTab>),
@@ -42,7 +44,17 @@ public sealed partial class MemoryObjectTabsView : UserControl
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => SelectFirst();
 
-    private void OnCellMenuOpening(object? sender, ResultCellMenuEventArgs e) => MenuItems.AddCopy(e.Menu, e.Cell);
+    private void OnCellMenuOpening(object? sender, ResultCellMenuEventArgs e)
+    {
+        MenuItems.AddCopy(e.Menu, e.Cell);
+
+        if (sender is FrameworkElement { DataContext: MemoryObjectTab { Configure: { } configure } })
+        {
+            e.Menu.Items.Add(new MenuFlyoutSeparator());
+
+            e.Menu.Items.Add(MenuItems.Create(ConfigureFieldText, () => configure(e.Row, e.Ordinal)));
+        }
+    }
 
     private void SelectFirst()
     {

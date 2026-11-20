@@ -900,6 +900,9 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
     }
 
     [RelayCommand]
+    private void ShowCompilationTree() => TraceTimelineTab.OpenCompilationTree();
+
+    [RelayCommand]
     private void ShowTraceSummary() => Layout.ShowTraceSummary();
 
     [RelayCommand]
@@ -2632,7 +2635,8 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
                             result.BufferPool,
                             b => result.GetVtableClass(b) ?? result.GetTextLabel(b),
                             result.GetModuleLabel,
-                            result.GetInterfaceName);
+                            result.GetInterfaceName,
+                            n => result.AllocationNames.GetName(n));
 
         TraceStore = result.Store;
 

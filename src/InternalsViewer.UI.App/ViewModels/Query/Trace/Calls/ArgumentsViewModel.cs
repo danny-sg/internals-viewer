@@ -95,7 +95,8 @@ public sealed partial class ArgumentsViewModel(ILogger logger, SymbolsViewModel 
                           TraceBufferPool? bufferPool = null,
                           Func<int, string?>? getContentLabel = null,
                           Func<ulong, string?>? getModuleLabel = null,
-                          Func<ulong, TracePosition, string?>? getInterfaceName = null)
+                          Func<ulong, TracePosition, string?>? getInterfaceName = null,
+                          Func<int, string?>? getAllocationName = null)
     {
         Cancel();
 
@@ -113,6 +114,7 @@ public sealed partial class ArgumentsViewModel(ILogger logger, SymbolsViewModel 
                                 getInterfaceName ?? ((_, _) => null),
                                 memoryObjects ?? MemoryObjectMap.Empty,
                                 storageIds ?? StorageIdMap.Empty,
+                                getAllocationName ?? (_ => null),
                                 symbols);
 
         Shown = null;

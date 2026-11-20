@@ -104,6 +104,8 @@ public sealed partial class MemoryDetailsViewModel : ObservableObject
 
     public TraceCallLink? InitialisedLink { get; private set; }
 
+    public string? InitialisedFunction { get; private set; }
+
     public TraceCallLink? DestroyedLink { get; private set; }
 
     public void Load(PlayheadMemoryViewModel owner)
@@ -144,6 +146,8 @@ public sealed partial class MemoryDetailsViewModel : ObservableObject
         };
 
         InitialisedBy = allocatingCall?.Symbol ?? UnknownFunction;
+
+        InitialisedFunction = allocatingCall?.Symbol is { Length: > 0 } symbol ? symbol : null;
 
         var writes = store.GetWrites(owner.Block);
 
@@ -189,6 +193,8 @@ public sealed partial class MemoryDetailsViewModel : ObservableObject
         InstancesText = string.Empty;
 
         InitialisedBy = string.Empty;
+
+        InitialisedFunction = null;
 
         UpdateCount = string.Empty;
 

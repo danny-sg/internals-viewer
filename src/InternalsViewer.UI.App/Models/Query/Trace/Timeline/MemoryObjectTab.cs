@@ -30,6 +30,8 @@ public sealed partial class MemoryObjectTab(string header,
 
     public bool HasTable => Tabs.Count == 0 && Graph is null;
 
+    public Action<ResultRow<long>, int>? Configure { get; set; }
+
     public ResultRow<long>? SelectedRow
     {
         get;

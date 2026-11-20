@@ -207,11 +207,20 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
 
         var known = new bool[block.Size];
 
+        var from = Owner.History.WindowStart;
+
+        var to = Owner.History.WindowEnd;
+
         for (var index = 0; index < writes.Count; index++)
         {
             var write = writes[index];
 
             store.Apply(write, image, known);
+
+            if (write.Position < from || write.Position > to)
+            {
+                continue;
+            }
 
             var label = Owner.History.GetWriterLabel(write.ReplayNodeIndex);
 

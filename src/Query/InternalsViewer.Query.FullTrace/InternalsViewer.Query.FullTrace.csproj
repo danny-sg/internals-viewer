@@ -25,6 +25,7 @@
         <EmbeddedResource Include="Timeline\Tracks\PredefinedTracks.json" />
         <EmbeddedResource Include="Memory\Layouts\Versions\*.psv" />
         <EmbeddedResource Include="Memory\Layouts\Tabs\Tabs.psv" />
+        <EmbeddedResource Include="Memory\Allocation\AllocationTypes.psv" />
     </ItemGroup>
 
     <ItemGroup>

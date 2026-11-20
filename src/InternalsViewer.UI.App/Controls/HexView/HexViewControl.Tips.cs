@@ -25,6 +25,8 @@ public sealed partial class HexViewControl
         set => SetValue(WatchesProperty, value);
     }
 
+    public event EventHandler<HexFieldRange>? FieldConfigureRequested;
+
     private Dictionary<HexTipViewModel, Popup> TipPopups { get; } = [];
 
     private void HexRichTextBlock_SelectionChanged(object sender, RoutedEventArgs e)
@@ -45,6 +47,22 @@ public sealed partial class HexViewControl
         CopyMenuItem.IsEnabled = HexRichTextBlock.SelectedText.Length > 0;
 
         ClearPinsMenuItem.IsEnabled = ViewModel.HasPins;
+
+        var isConfigurable = FieldConfigureRequested is not null;
+
+        ConfigureFieldSeparator.Visibility = isConfigurable ? Visibility.Visible : Visibility.Collapsed;
+
+        ConfigureFieldMenuItem.Visibility = isConfigurable ? Visibility.Visible : Visibility.Collapsed;
+
+        ConfigureFieldMenuItem.IsEnabled = GetSelectedRange() is not null;
+    }
+
+    private void ConfigureFieldMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSelectedRange() is { } range)
+        {
+            FieldConfigureRequested?.Invoke(this, range);
+        }
     }
 
     private void CopyMenuItem_Click(object sender, RoutedEventArgs e) => HexRichTextBlock.CopySelectionToClipboard();
@@ -111,13 +129,23 @@ public sealed partial class HexViewControl
 
     private void SelectTip()
     {
-        if (HexRichTextBlock.SelectionStart is not { } selectionStart
-            || HexRichTextBlock.SelectionEnd is not { } selectionEnd
-            || selectionStart.Offset == selectionEnd.Offset)
+        if (GetSelectedRange() is not { } range)
         {
             ViewModel.Dismiss();
 
             return;
+        }
+
+        ViewModel.Select(BaseAddress + range.Offset, BaseAddress + range.Offset + range.Length - 1);
+    }
+
+    private HexFieldRange? GetSelectedRange()
+    {
+        if (HexRichTextBlock.SelectionStart is not { } selectionStart
+            || HexRichTextBlock.SelectionEnd is not { } selectionEnd
+            || selectionStart.Offset == selectionEnd.Offset)
+        {
+            return null;
         }
 
         var data = Data ?? [];
@@ -126,14 +154,7 @@ public sealed partial class HexViewControl
 
         var end = Math.Min(HexLayout.FromRunPosition(selectionEnd.Offset, HexLayout.CharactersPerLine) - 1, data.Length - 1);
 
-        if (start < 0 || start > end)
-        {
-            ViewModel.Dismiss();
-
-            return;
-        }
-
-        ViewModel.Select(BaseAddress + start, BaseAddress + end);
+        return start < 0 || start > end ? null : new HexFieldRange(start, end - start + 1);
     }
 
     private void RefreshTips()

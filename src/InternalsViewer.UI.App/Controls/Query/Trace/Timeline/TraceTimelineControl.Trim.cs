@@ -40,6 +40,13 @@ public sealed partial class TraceTimelineControl
         }
     }
 
+    public void TrimBetween(TracePosition start, TracePosition end)
+    {
+        SetTrim(start, end);
+
+        TrimChanged?.Invoke(_trimStart, _trimEnd);
+    }
+
     private double ClampToTrim(double value) => Math.Clamp(value, TrimFrom, Math.Max(TrimFrom, TrimTo));
 
     private void DragTrimTo(double value)

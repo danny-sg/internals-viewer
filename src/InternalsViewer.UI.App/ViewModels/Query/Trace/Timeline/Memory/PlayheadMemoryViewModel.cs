@@ -9,11 +9,13 @@ using CommunityToolkit.Mvvm.Messaging;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Pages;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Sorts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Sorts.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 using InternalsViewer.UI.App.Helpers;
@@ -142,6 +144,8 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
     public event EventHandler<MemoryRequest>? MemoryRequested;
 
     public event EventHandler? Opened;
+
+    public event EventHandler<MemoryFieldRequest>? FieldConfigureRequested;
 
     public MemoryHistoryViewModel History { get; }
 
@@ -691,6 +695,77 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
                                          (byte)(colour.B + (255 - colour.B) / 2));
     }
 
+    public void ConfigureField(int offset, int length)
+    {
+        if (!IsOpen || offset < 0 || length <= 0)
+        {
+            return;
+        }
+
+        var layout = History.Store.Layout;
+
+        var address = History.Store.Blocks[Block].Address + (ulong)offset;
+
+        if (Generated.FindObject(address) is { Type.Length: > 0 } item)
+        {
+            RequestField(item.Type, (int)(address - item.Address), length, item.Fields);
+
+            return;
+        }
+
+        var type = History.GetLayoutType(Block) ?? History.GetCreatedTypeName(Block) ?? string.Empty;
+
+        RequestField(type, offset, length, layout.GetFields(type));
+    }
+
+    public void ConfigureField(LayoutObject item, MemoryField field) => RequestField(item.Type, field.Offset, field.Length, [field]);
+
+    public void ReloadLayout()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        Generated.Load(this);
+
+        SelectedTab = GeneratedTab;
+
+        RefreshGenerated();
+    }
+
+    public void ReloadNames()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        History.ClearNames();
+
+        ObjectName = History.GetObjectName(Block);
+
+        OnPropertyChanged(nameof(Title));
+
+        Details.Load(this);
+
+        Generated.Load(this);
+
+        RefreshGenerated();
+    }
+
+    public void RefreshScope()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        Writes.Load();
+
+        Reads.Load();
+    }
+
     public void ShowAccessesAt(int offset)
     {
         if (!IsOpen || offset < 0 || offset >= History.Store.Blocks[Block].Size)
@@ -799,6 +874,23 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
     }
 
     public Windows.UI.Color GetCategoryColour(int replayNodeIndex) => History.GetCategoryColour(replayNodeIndex);
+
+    private void RequestField(string type, int offset, int length, IReadOnlyList<MemoryField> fields)
+    {
+        var layout = History.Store.Layout;
+
+        var existing = fields.FirstOrDefault(f => f.Offset == offset);
+
+        var kind = existing is not null
+            ? UserLayoutFile.GetKind(existing)
+            : length == sizeof(ulong) ? UserLayoutFile.PointerKind : UserLayoutFile.NumberKind;
+
+        IReadOnlyList<string> types = layout.GetClassNames(type) is { Count: > 0 } chain ? chain : [type];
+
+        var name = existing?.Name ?? string.Empty;
+
+        FieldConfigureRequested?.Invoke(this, new MemoryFieldRequest(layout, type, types, offset, length, name, kind, 1));
+    }
 
     partial void OnSelectedTabChanged(int value)
     {

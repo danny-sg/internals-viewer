@@ -1,6 +1,9 @@
+using System.Threading.Tasks;
 using InternalsViewer.Query.FullTrace;
+using InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
+using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -9,6 +12,8 @@ namespace InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory;
 
 public sealed partial class MemoryDetailsPanelView : UserControl
 {
+    private const string SetTypeNameText = "Set Type Name";
+
     public MemoryDetailsPanelView()
     {
         InitializeComponent();
@@ -86,7 +91,39 @@ public sealed partial class MemoryDetailsPanelView : UserControl
 
         TraceLinkMenu.AddSearch(menu, navigator, details.InitialisedBy);
 
+        if (details.InitialisedFunction is { } function && ViewModel is { } viewModel)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+
+            menu.Items.Add(MenuItems.Create(SetTypeNameText, () => _ = SetTypeNameAsync(viewModel, function)));
+        }
+
         TraceLinkMenu.Show(menu, sender, e);
+    }
+
+    private async Task SetTypeNameAsync(PlayheadMemoryViewModel viewModel, string function)
+    {
+        var store = App.GetService<UserLayoutStore>();
+
+        var dialog = new AllocationTypeDialog(function, viewModel.History.GetCreatedTypeName(viewModel.Block), store.AllocationTypePath)
+        {
+            XamlRoot = XamlRoot,
+            Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style
+        };
+
+        var result = await dialog.ShowAsync();
+
+        if (result == ContentDialogResult.None)
+        {
+            return;
+        }
+
+        var type = result == ContentDialogResult.Primary ? dialog.TypeName : string.Empty;
+
+        if (store.SaveAllocationType(function, type))
+        {
+            viewModel.ReloadNames();
+        }
     }
 
     private void OnDestroyedContextRequested(UIElement sender, ContextRequestedEventArgs e)

@@ -14,6 +14,32 @@ Base|CXteRowset|CXte
 Base|CXteTableScan|CXteRowset
 Base|CXteRange|CXteRowset
 Base|CXteStreamAggregate|CXte
+Base|CScaOp_Const|CScaOp
+Base|CScaOp_Identifier|CScaOp
+Base|CValRefAlg|CValRef
+Base|CValRefAlgColFixed|CValRefAlg
+Base|CValRefAlgTable|CValRefAlg
+Base|CValRefAlgCalc|CValRefAlg
+Base|CValRefAlgTableProbe|CValRefAlg
+Base|CValRefOptTable|CValRef
+Base|CValRefOptCalculated|CValRef
+Base|CValRefOptCalculatedTransient|CValRefOptCalculated
+Base|CValRefVirtual|CValRef
+Base|CValRefComp|CValRef
+Base|CValRefSS|CValRef
+Base|CValRefRow|CValRef
+Base|CValRefWork|CValRefSS
+Base|CScaOp_Intrinsic|CScaOp
+Base|CScaOp_Comp|CScaOp
+Base|CScaOp_Arithmetic|CScaOp
+Base|CScaOp_AggFunc|CScaOp
+Base|CScaOp_IIF|CScaOp
+Base|CScaOp_Case|CScaOp
+Base|CScaOp_Convert|CScaOp
+Base|CScaOp_MultAssign|CScaOp
+Base|CScaOp_InitAgg|CScaOp
+Base|CScaOp_UpdateAgg|CScaOp
+Base|CScaOp_Logical|CScaOp
 Base|CValRefOrdinal|CValRefComp
 Base|CValRefOrdinalEx|CValRefOrdinal
 Base|CValRefPrefetch|CValRefOrdinal
@@ -31,6 +57,7 @@ Size|ColumnBinding|0x50
 Size|ColumnBindingInfrequent|0x30
 Size|tagDBBINDING|0x58
 Size|COptExpr|0xB0
+Size|CGroupExpr|0xC0
 Size|CXCodeInst|0x20
 Value|CQScanNew|End Of Rows Status|0x40EC6
 Value|CQScanNew|Fake Row Status|0x4FFFF
@@ -70,11 +97,11 @@ CQScanHash|Partition Shift|0x18C|4|Number||
 CQScanHash|Workfile Resource Manager|0x1B0|8|Pointer||
 CQScanHash|Workfile Manager|0x1B8|8|Pointer||
 CQScanHash|Current Partition Group|0x210|8|Pointer||
-HashValueArray|Value|0x00|8|Pointer||CQScanHash::CreateInputAndOutput
+HashValue|Value|0x00|8|Pointer||CQScanHash::CreateInputAndOutput
 CQScanBatchHelper|Output Values|0x48|8|Pointer||CQScanBatchHelper::CQScanBatchHelper
 CQScanBatchHelper|Child|0x58|8|Pointer||CBpXte::CreateBatchIterators
 CQScanBatchHelper|Row Buffer|0x78|8|Pointer||CQScanBatchHelper::CQScanBatchHelper
-BatchOutputValueArray|Output Value|0x00|8|Pointer||CQScanBatchHelper::CQScanBatchHelper
+BatchOutputValue|Output Value|0x00|8|Pointer||CQScanBatchHelper::CQScanBatchHelper
 CQScanSortNew|Push Row Executor|0x1F0|8|Pointer||
 CQScanSortNew|Memory Usage|0x208|8|Pointer||CQScanSortNew::CQScanSortNew
 CXte|Node Id|0x0C|4|Number||
@@ -101,20 +128,21 @@ CBndOutputs|Prefetch Columns|0x30|4|Bitmap||CBitVector::Set
 CBndOutputs|Column Flags Length|0x38|4|Number||CBitVector::Init
 CBndOutputs|Column Flags Memory Object|0x40|8|Pointer||CBitVector::Init
 CBndOutputs|Column Flags|0x48|4|Bitmap||CBitVector::Set
-OutputColumnArray|Column|0x00|8|Pointer||CXte::RemapOutputValrefs,CBpXte::BpCompile,CBndOutputs::Append
+OutputColumn|Column|0x00|8|Pointer||CXte::RemapOutputValrefs,CBpXte::BpCompile,CBndOutputs::Append
 CValRefComp|Interface|0x28|8|Pointer||CValComp::CValComp
 CValRefComp|Type|0x30|8|TypeInfo||
 CValRefComp|Type Details|0x40|8|TypeDetails||
-CValRefComp|Producer|0x50|8|Pointer||CValRef*
-CValRefSS|Producer|0x30|8|Pointer||CValRefExecTable::CValRefExecTable
+CValRefComp|Producer|0x50|8|*CXte||CValRef*
+CValRefSS|Producer|0x30|8|*CXte||CValRefExecTable::CValRefExecTable
 CValRefSS|Type|0x38|8|TypeInfo||
 CValRefSS|Type Details|0x48|8|TypeDetails||
 CValRefSS|Column Id|0x58|4|Number||
 CValRefJoin|Side|0x58|2|Number||
 CValRefJoin|Column|0x5C|4|Number||
 CValRefOrdinal|Column|0x58|4|Number||
-CValRefCalculated|Producer|0x58|8|Pointer||
-CValRefCalculated|Expression|0x68|8|Pointer||
+CValRefCalculated|Producer|0x58|8|*CXte||
+CValRefCalculated|Expression|0x68|8|*CEsComp||
+CValRefRow|Producer|0x40|8|*CXte||
 CValRefBatchRedirect|Target|0x30|8|Pointer||
 CValRefBatchRedirect|Producer|0x38|8|Pointer||CValRefBatchRedirect::CValRefBatchRedirect
 CValRefBatchRedirect|Column|0x40|4|Number||
@@ -122,7 +150,7 @@ CTypeInfo|Type|0x00|8|TypeInfo||
 CTypeInfo|Type Details|0x10|8|TypeDetails||
 Expression|Operands|0x28|8|Pointer||
 Expression|Operand Count|0x30|4|Number||
-OperandArray|Operand|0x00|8|Pointer||
+Operand|Operand|0x00|8|Pointer||
 CExecContext|Query Execution Context|0x1B8|8|Pointer||CQueryScan::Init
 CQueryExecContext|Query Scan|0x20|8|Pointer||CQueryExecContext::CQueryExecContext
 CQueryScan|Query Scan Context|0x58|8|Pointer||CQueryScan::CQueryScan
@@ -133,6 +161,7 @@ RowContext|Slot|0x00|8|Pointer||RowsetNewSS::FetchNextRow,CHashWorkfilePartition
 CValHash|Record Offset|0x10|4|Number||
 CValHash|Slot|0x2C|4|Number||CValHash::CValHash
 CValHash|Accessor|0x38|8|Pointer||
+CValHash|Reference|0x40|8|*CValRef||
 CValSSTable|Slot|0x10|4|Number||CQScanRowsetNew::CreateValSSTable
 CValSSTable|Accessor|0x18|8|Pointer||
 CValHashSwitch|Reader|0x10|8|Pointer||CQScanHash::SetupPartitionInputsAndOutputs,CQScanHash::CreateInputAndOutput
@@ -142,7 +171,8 @@ CValHashCachedSwitch|Cached Status|0x20|1|Number||
 CValHashCachedSwitch|Cached Type|0x21|1|Hex||
 CValHashCachedSwitch|Cached Value|0x28|8|Pointer||
 CValHashCachedSwitch|Cached Length|0x30|8|Number||
-CValExpr|Executor|0x08|8|Pointer||
+CValHashCachedSwitch|Reference|0x50|8|*CValRef||
+CValExpr|Executor|0x08|8|*CEsExec||
 CEsExec|Evaluate|0x08|8|Pointer||
 CEsExec|Program|0x10|8|Pointer||
 CEsExec|Evaluation Stack|0x18|8|Pointer||
@@ -156,12 +186,43 @@ CXCodeInst|Handler|0x00|8|Function||
 CXCodeInst|Count|0x08|4|Signed||
 CXCodeInst|Operand|0x0C|4|Operand||
 CXCodeInst|Target|0x10|8|Pointer||
-ExecutorArray|Executor|0x00|8|Pointer||
-ExecutorValueArray|Value|0x00|8|Pointer||
+Executor|Executor|0x00|8|Pointer||
+ExecutorValue|Value|0x00|8|Pointer||
 COptExpr|Operator|0x10|8|Pointer||COptExpr::COptExpr
 COptExpr|Child Count|0x18|4|Number||COptExpr::COptExpr
-COptExpr|Children|0x20|8|Pointer||COptExpr::COptExpr
-ExpressionChildArray|Child|0x00|8|Pointer||
+COptExpr|Children|0x20|8|*ExpressionChild||COptExpr::COptExpr
+ExpressionChild|Child|0x00|8|Pointer||
+CGroup|Properties|0x08|8|Pointer||
+CGroup|First Expression|0x10|8|Pointer||
+CGroup|Group Id|0x18|4|Number||
+CGroupExpr|Group Id|0x00|4|Number||
+CGroupExpr|Child Count|0x04|4|Number||
+CGroupExpr|Operator|0x08|8|Pointer||
+CGroupExpr|Child Groups|0x28|8|*GroupChild||
+CGroupExpr|Cost|0x40|8|Pointer||
+GroupChild|Group Id|0x00|4|Number||
+CScaOp|Type|0x18|8|Hex||
+CScaOp|Type Details|0x28|8|Hex||
+CScaOp_Const|Value|0x48|8|Hex||
+CScaOp_Identifier|Column|0x48|8|*CValRef||
+CAncOp_PrjEl|Column|0x40|8|*CValRef||
+CValRef|Name|0x10|8|*CQNameImp||
+CValRefAlg|Name|0x28|8|Text||
+CValRefAlg|Optimizer Reference|0x60|8|*CValRef||
+CValRefAlgTable|Table|0x80|8|*CAlgTableMetadata||
+CValRefAlgTableProbe|Table|0x80|8|*CAlgTableMetadata||
+CValRefOptTable|Table|0x28|8|*CTableMetadata||
+CValRefVirtual|Table|0x28|8|*CTableMetadata||
+CQNameImp|Name|0x08|8|Text||
+CRelOp_Get|Table|0x28|8|*CAlgTableMetadata||
+CAlgTableMetadata|Name|0xE0|8|*CObjName||
+CObjName|Name|0x20|8|Text||
+CLogOp_Get|Table|0x18|8|*CTableMetadata||
+CLogOp_GetIdx|Table|0x18|8|*CTableMetadata||
+CPhyOp_Range|Table|0x40|8|*CTableMetadata||
+CPhyOp_TableScan|Table|0x40|8|*CTableMetadata||
+CTableMetadata|Index|0xA8|8|*CIndex||
+CIndex|Name|0x68|8|Text||
 CValExec|Entry|0x08|8|Pointer||CValRefOrdinal::PvalInvokeSpecific
 RowsetNewSS|Interface|0x70|8|Pointer||
 RowsetNewSS|Data Set Session|0xB0|8|Pointer||

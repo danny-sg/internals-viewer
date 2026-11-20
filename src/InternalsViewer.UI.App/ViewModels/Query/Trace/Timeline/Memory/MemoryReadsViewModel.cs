@@ -162,9 +162,18 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
 
         var entries = new List<(int Index, ulong Start, int Count, ResultRow<long> Row)>();
 
+        var from = Owner.History.WindowStart;
+
+        var to = Owner.History.WindowEnd;
+
         for (var index = 0; index < reads.Count; index++)
         {
             var read = reads[index];
+
+            if (read.Position < from || read.Position > to)
+            {
+                continue;
+            }
 
             var label = Owner.History.GetWriterLabel(read.ReplayNodeIndex);
 

@@ -11,6 +11,8 @@ public class LayoutObjectReaderTests
 
     private const ulong Bindings = 0x1F4_0000_8000;
 
+    private const ulong Expressions = 0x1F4_0001_0000;
+
     private const int SessionSize = 0xB90;
 
     private static readonly EngineLayout Layout = EngineLayout.Latest;
@@ -125,6 +127,35 @@ public class LayoutObjectReaderTests
     }
 
     [Fact]
+    public void A_Block_Of_Objects_Of_The_Tab_Class_Reads_As_An_Array()
+    {
+        var pool = ReadExpressions(2);
+
+        Assert.Equal(["Operator[0]", "Child Count[0]", "Children[0]", "Operator[1]", "Child Count[1]", "Children[1]"],
+                     pool.Fields.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void Each_Element_Of_An_Array_Block_Is_An_Indexed_Child()
+    {
+        var pool = ReadExpressions(2);
+
+        Assert.Equal([("COptExpr[0]", Expressions), ("COptExpr[1]", Expressions + 0xB0)], pool.Children.Select(c => (c.Name, c.Address)));
+    }
+
+    [Fact]
+    public void A_Block_That_Is_Not_A_Whole_Number_Of_Elements_Keeps_Its_Embedded_Objects()
+    {
+        var block = LayoutObjectReader.Read(new FakeTraceReplay(),
+                                            new MemoryTab("Expression", "COptExpr", MemoryTabLayout.Column),
+                                            Expressions,
+                                            0xB0 + 0x40,
+                                            embedded: [new EmbeddedObject(Expressions + 0xB0, "COptExpr", 0x40)]);
+
+        Assert.DoesNotContain(block.Fields, f => f.Name.EndsWith(']'));
+    }
+
+    [Fact]
     public void An_Object_Found_Inside_A_Block_Is_A_Byte_Field_Named_By_Its_Class()
     {
         var block = ReadBlock([], [new EmbeddedObject(Session + 0x48, "CMxcContainer", 0x20)]);
@@ -232,6 +263,15 @@ public class LayoutObjectReaderTests
 
         Assert.Equal(HeapRowField, Assert.Single(session.Fields, f => f.Offset == HeapRowField.Offset));
     }
+
+    private static LayoutObject ReadExpressions(int count)
+        => LayoutObjectReader.Read(new FakeTraceReplay(),
+                                   new MemoryTab("Expression", "COptExpr", MemoryTabLayout.Column),
+                                   Expressions,
+                                   count * 0xB0,
+                                   embedded: [.. Enumerable.Range(1, count - 1).Select(Expression)]);
+
+    private static EmbeddedObject Expression(int index) => new(Expressions + (ulong)(index * 0xB0), "COptExpr", 0xB0);
 
     private static LayoutObject ReadBlock(List<ulong> pointers, IReadOnlyList<EmbeddedObject> embedded)
         => LayoutObjectReader.Read(new FakeTraceReplay(), "Block", [], Session, 0x100, pointers, embedded);

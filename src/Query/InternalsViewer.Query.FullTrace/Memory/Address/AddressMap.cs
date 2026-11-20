@@ -65,6 +65,9 @@ public sealed partial class AddressMap
     public string? GetVtableClassName(ulong address, TracePosition from, TracePosition to)
         => GetLabelValue(address, from, to, static l => l.VtableClassName);
 
+    public string? GetSite(ulong address, TracePosition from, TracePosition to)
+        => GetLabelValue(address, from, to, static l => l.Site);
+
     public (AddressMapEntry Entry, ulong Offset)? GetContaining(ulong address, TracePosition position)
     {
         if (!position.IsKnown)
