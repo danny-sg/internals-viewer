@@ -12,6 +12,7 @@ internal static class TraceCompileObjectReader
         MemoryHistoryStore store,
         List<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
         Func<string, TraceCompileNodeType?> getType,
+        Func<TraceCompileNodeType?, bool> isExecution,
         Dictionary<int, MemoryHistoryWrite> writes)
     {
         var instances = GetInstances(constructions, getType);
@@ -26,7 +27,7 @@ internal static class TraceCompileObjectReader
 
             if (items.Exists(i => i.Type is not null))
             {
-                objects.AddRange(ReadBlock(store, group.Key, items, writes));
+                objects.AddRange(ReadBlock(store, group.Key, items, isExecution, writes));
             }
         }
 
@@ -64,6 +65,7 @@ internal static class TraceCompileObjectReader
     private static IEnumerable<TraceCompileTreeObject> ReadBlock(MemoryHistoryStore store,
                                                                  int block,
                                                                  List<Instance> instances,
+                                                                 Func<TraceCompileNodeType?, bool> isExecution,
                                                                  Dictionary<int, MemoryHistoryWrite> writes)
     {
         var item = store.Blocks[block];
@@ -147,7 +149,7 @@ internal static class TraceCompileObjectReader
                     continue;
                 }
 
-                var to = type == TraceCompileNodeType.BoundValue ? item.ToPosition : instance.LastUse.Next;
+                var to = isExecution(type) ? item.ToPosition : instance.LastUse.Next;
 
                 if (at + 1 < list.Count && list[at + 1].FromPosition < to)
                 {
@@ -178,8 +180,7 @@ internal static class TraceCompileObjectReader
 
         var end = next > start ? next : blockSize;
 
-        if (store.Layout.GetKnownSize(typed.ClassName) is > 0 and var size
-            && typed.Type is TraceCompileNodeType.Expression or TraceCompileNodeType.GroupExpression)
+        if (store.Layout.GetKnownSize(typed.ClassName) is > 0 and var size)
         {
             return Math.Min(end, start + size);
         }

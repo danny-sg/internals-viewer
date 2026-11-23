@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Linq;
 using InternalsViewer.UI.App.Controls.Query.Timeline;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
@@ -25,6 +26,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
 
     private CompilationTreeViewModel? Subscribed { get; set; }
 
+    private bool IsShowingRoots { get; set; }
+
     public void Dispose()
     {
         DataContextChanged -= OnDataContextChanged;
@@ -43,6 +46,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         ShowChange();
 
         ShowStages();
+
+        ShowRoots();
     }
 
     private void Subscribe(CompilationTreeViewModel? viewModel)
@@ -70,6 +75,38 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         {
             ShowStages();
         }
+        else if (e.PropertyName is nameof(CompilationTreeViewModel.Roots) or nameof(CompilationTreeViewModel.SelectedRoot))
+        {
+            ShowRoots();
+        }
+    }
+
+    private void ShowRoots()
+    {
+        IsShowingRoots = true;
+
+        var roots = ViewModel?.Roots ?? [];
+
+        if (!ReferenceEquals(RootBox.Tag, roots))
+        {
+            RootBox.Tag = roots;
+
+            RootBox.ItemsSource = roots.Select(r => r.Name).ToList();
+        }
+
+        RootBox.SelectedIndex = ViewModel?.SelectedRoot is { } selected ? roots.ToList().IndexOf(selected) : -1;
+
+        IsShowingRoots = false;
+    }
+
+    private void OnRootSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsShowingRoots || ViewModel is not { } viewModel || RootBox.SelectedIndex < 0 || RootBox.SelectedIndex >= viewModel.Roots.Count)
+        {
+            return;
+        }
+
+        viewModel.SelectedRoot = viewModel.Roots[RootBox.SelectedIndex];
     }
 
     private void ShowStages()
@@ -95,7 +132,7 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
             Icon = new FontIcon { Glyph = StageEndGlyph }
         };
 
-        ToolTipService.SetToolTip(button, $"Move to the End of {stage.Name}");
+        ToolTipService.SetToolTip(button, $"Show the Result of {stage.Name}");
 
         button.Click += (_, _) => viewModel.JumpTo(stage);
 

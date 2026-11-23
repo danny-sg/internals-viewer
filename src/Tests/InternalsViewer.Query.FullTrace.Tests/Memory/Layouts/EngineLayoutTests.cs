@@ -26,7 +26,7 @@ public class EngineLayoutTests
     [Theory]
     [InlineData("CValHash", "Record Offset,Slot,Accessor,Reference")]
     [InlineData("CValSSTable", "Slot,Accessor")]
-    [InlineData("CValHashCachedSwitch", "Value,Cached Status,Cached Type,Cached Value,Cached Length,Reference")]
+    [InlineData("CValHashCachedSwitch", "Virtual Table,Value,Cached Status,Cached Type,Cached Value,Cached Length,Reference")]
     [InlineData("CEsExec",
                 "Evaluate,Program,Evaluation Stack,Current Instruction,Input Values,Temporary Buffers,Execution Context,"
                 + "Query Execution Context")]
@@ -38,7 +38,7 @@ public class EngineLayoutTests
 
     [Theory]
     [InlineData("CValRefComp", "CValRefOrdinal", "CValRefOrdinal")]
-    [InlineData("CValRefComp", "CValRefPrefetch", "CValRefOrdinal")]
+    [InlineData("CValRefComp", "CValRefOrdinalEx", "CValRefOrdinal")]
     [InlineData("CValExec", "CValHashCachedSwitch", "CValHashCachedSwitch")]
     [InlineData("CValRefComp", "CValRefComp", "CValRefComp")]
     [InlineData("CValRefComp", "CValRefSS", "CValRefComp")]
@@ -106,6 +106,20 @@ public class EngineLayoutTests
                       layout.GetFieldPath("HeapDataSetSession", heapRow + 1)));
     }
 
+    [Theory]
+    [InlineData("Layout_16_1", 0x30, 0x40, 0x50)]
+    [InlineData("Layout_17_1", 0x38, 0x48, 0x58)]
+    public void A_Storage_Column_Reads_Its_Type_And_Column_Id_Through_Its_Column_Info(string name,
+                                                                                      int type,
+                                                                                      int details,
+                                                                                      int columnId)
+    {
+        var reference = EngineLayout.All.Single(l => l.Name == name).ColumnReference;
+
+        Assert.Equal((type, details, columnId),
+                     (reference.StorageTypeField.Offset, reference.StorageTypeDetailsField.Offset, reference.StorageColumnIdField.Offset));
+    }
+
     [Fact]
     public void A_Field_Whose_Kind_Is_Not_A_Structure_Is_Refused()
     {
@@ -138,6 +152,31 @@ public class EngineLayoutTests
         var field = EngineLayout.Latest.GetStructure("CObjName").Get("Name");
 
         Assert.Equal((true, true, null, "Text"), (field.IsText, field.IsPointer, field.Structure, EngineLayoutReader.GetKind(field)));
+    }
+
+    [Fact]
+    public void An_Object_Array_Reads_Its_Target_And_Count_Field()
+    {
+        var instructions = EngineLayout.Latest.GetStructure("CEsComp").Get("Instructions");
+
+        var bindings = EngineLayout.Latest.GetStructure("AccBindings").Get("Column Bindings");
+
+        Assert.Equal((true, false, "CXCodeInst", null, "*ColumnBinding[Column Count]"),
+                     (instructions.IsObjectArray,
+                      instructions.IsArray,
+                      instructions.Target,
+                      instructions.CountField,
+                      EngineLayoutReader.GetKind(bindings)));
+    }
+
+    [Fact]
+    public void An_Object_Array_Of_A_Class_Without_A_Size_Is_Refused()
+    {
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
+
+        var reader = new StringReader(text + "BUF|Extra|0xB8|8|*RowsetNewSS[]||\n");
+
+        Assert.Throws<InvalidDataException>(() => EngineLayoutReader.Read("Test", reader));
     }
 
     [Fact]

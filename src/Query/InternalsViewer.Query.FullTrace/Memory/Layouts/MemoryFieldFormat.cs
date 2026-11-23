@@ -40,6 +40,12 @@ public sealed class MemoryFieldFormat
 
     private const string SqlTypeConverter = "sqltype";
 
+    private const string NamesConverter = "names";
+
+    private const char NameSeparator = ';';
+
+    private const char NameValueSeparator = '=';
+
     private const string NoneText = "None";
 
     private const string FlagSeparator = ", ";
@@ -190,12 +196,38 @@ public sealed class MemoryFieldFormat
         var type = name is EnumConverter or FlagsConverter ? FindEnum(argument) ?? throw Refuse(text) : null;
 
         if (name is not (null or EnumConverter or FlagsConverter or BitmapConverter or HexConverter or NegativeConverter
-                         or LatchConverter or TypeInfoConverter or SqlTypeConverter))
+                         or LatchConverter or TypeInfoConverter or SqlTypeConverter or NamesConverter))
         {
             throw Refuse(text);
         }
 
-        return new Placeholder(offset, parts[1], name, argument, type);
+        var names = name == NamesConverter ? ReadNames(argument) ?? throw Refuse(text) : null;
+
+        return new Placeholder(offset, parts[1], name, argument, type) { Names = names };
+    }
+
+    private static Dictionary<long, string>? ReadNames(string? argument)
+    {
+        if (argument is null)
+        {
+            return null;
+        }
+
+        var names = new Dictionary<long, string>();
+
+        foreach (var pair in argument.Split(NameSeparator))
+        {
+            var parts = pair.Split(NameValueSeparator, 2);
+
+            if (parts.Length != 2 || !long.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            {
+                return null;
+            }
+
+            names[value] = parts[1];
+        }
+
+        return names;
     }
 
     private static Type? FindEnum(string? name)
@@ -249,6 +281,8 @@ public sealed class MemoryFieldFormat
 
     private sealed record Placeholder(int Offset, string Reader, string? Converter, string? Argument, Type? EnumType)
     {
+        public IReadOnlyDictionary<long, string>? Names { get; init; }
+
         private bool IsSigned => Reader is "sbyte" or "short" or "int" or "long";
 
         public long Read(ulong value)
@@ -288,6 +322,7 @@ public sealed class MemoryFieldFormat
                 SqlTypeConverter => SqlTypeHelpers.TryGetSqlType((byte)unsigned, out var sqlType)
                     ? $"{sqlType}"
                     : $"{HexPrefix}{unsigned:X2}",
+                NamesConverter => Names!.TryGetValue(number, out var found) ? found : $"{number}",
                 _ => IsSigned ? $"{number}" : $"{unsigned}"
             };
         }

@@ -21,21 +21,17 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKColor Text { get; set; } = SKColors.Black;
 
-    public SKColor SecondaryText { get; set; } = new(0x60, 0x60, 0x60);
-
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
 
     public SKPaint Stroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
 
-    public SKPaint CrossStroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = true };
+    public SKPaint HighlightStroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false, StrokeCap = SKStrokeCap.Square };
 
     public SKPaint TextPaint { get; } = new() { IsAntialias = true };
 
     public SKPaint Shape { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
-
-    public SKPaint Glyph { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeCap = SKStrokeCap.Round };
 
     public SKFont NameFont { get; } = CreateFont(TextTypeface);
 
@@ -57,13 +53,11 @@ internal sealed class CompilationTreePaints : IDisposable
 
         Stroke.Dispose();
 
-        CrossStroke.Dispose();
+        HighlightStroke.Dispose();
 
         TextPaint.Dispose();
 
         Shape.Dispose();
-
-        Glyph.Dispose();
 
         BadgeFont.Dispose();
 

@@ -7,10 +7,15 @@ namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
 public sealed class TraceCompileTree
 {
+    public const int AllStages = -1;
+
     private const int NoStage = -1;
 
     private TraceCompileTree(MemoryHistoryStore store,
                              Func<ulong, TracePosition, string?> getClass,
+                             Func<ulong, string?> getSymbol,
+                             TraceCompilation compilation,
+                             IReadOnlyDictionary<ulong, string> names,
                              uint threadId,
                              TracePosition fromPosition,
                              TracePosition toPosition,
@@ -24,6 +29,12 @@ public sealed class TraceCompileTree
         References = references;
 
         GetClass = getClass;
+
+        GetSymbol = getSymbol;
+
+        Compilation = compilation;
+
+        Names = names;
 
         ThreadId = threadId;
 
@@ -57,6 +68,12 @@ public sealed class TraceCompileTree
 
     internal Func<ulong, TracePosition, string?> GetClass { get; }
 
+    internal Func<ulong, string?> GetSymbol { get; }
+
+    internal TraceCompilation Compilation { get; }
+
+    private IReadOnlyDictionary<ulong, string> Names { get; }
+
     internal TraceCompileDefinition Definition { get; } = TraceCompileDefinition.Default;
 
     private IReadOnlyDictionary<ulong, ulong> References { get; }
@@ -69,7 +86,10 @@ public sealed class TraceCompileTree
                                          IReadOnlyList<TraceStage> stages,
                                          IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
                                          Func<ulong, TracePosition, string?> getClass,
-                                         IReadOnlyDictionary<ulong, ulong>? references = null)
+                                         IReadOnlyDictionary<ulong, ulong>? references = null,
+                                         Func<ulong, string?>? getSymbol = null,
+                                         TraceCompilation? compilation = null,
+                                         IReadOnlyDictionary<ulong, string>? names = null)
     {
         var thread = compile.ThreadId;
 
@@ -86,14 +106,24 @@ public sealed class TraceCompileTree
                                  .ThenByDescending(s => s.Span.To.Position)
                                  .ToList();
 
+        foreach (var (name, stageName) in TraceCompileDefinition.Default.Sections)
+        {
+            if (windowStages.FindIndex(s => s.Name == stageName) is >= 0 and var index)
+            {
+                windowStages.Insert(index, windowStages[index] with { Name = name, Role = TraceStageRole.None, IsSection = true });
+            }
+        }
+
+        var definition = TraceCompileDefinition.Default;
+
         var inWindow = constructions.Where(c => c.Thread == thread && from <= c.Position && c.Position < to)
-                                    .Where(c => c.Position >= bindFrom || GetNodeType(c.ClassName) != TraceCompileNodeType.BoundValue)
+                                    .Where(c => c.Position >= bindFrom || !definition.IsExecution(GetNodeType(c.ClassName)))
                                     .OrderBy(c => c.Position)
                                     .ToList();
 
         var writes = new Dictionary<int, MemoryHistoryWrite>();
 
-        var objects = TraceCompileObjectReader.Read(store, inWindow, GetNodeType, writes);
+        var objects = TraceCompileObjectReader.Read(store, inWindow, GetNodeType, definition.IsExecution, writes);
 
         var changes = writes.Values
                             .Where(w => from <= w.Position && w.Position < to)
@@ -105,6 +135,9 @@ public sealed class TraceCompileTree
 
         return new TraceCompileTree(store,
                                     getClass,
+                                    getSymbol ?? (_ => null),
+                                    compilation ?? TraceCompilation.Empty,
+                                    names ?? new Dictionary<ulong, string>(),
                                     thread,
                                     from,
                                     to,
@@ -147,7 +180,7 @@ public sealed class TraceCompileTree
 
         for (var index = 0; index < Stages.Count; index++)
         {
-            if (Stages[index].Span.From.Position <= position && position < Stages[index].Span.To.Position)
+            if (!Stages[index].IsSection && Stages[index].Span.From.Position <= position && position < Stages[index].Span.To.Position)
             {
                 found = index;
             }
@@ -184,22 +217,35 @@ public sealed class TraceCompileTree
         return found < 0 && Stages.Count > 0 ? 0 : found;
     }
 
-    public bool IsInUnit(int stage, int unit)
+    public bool IsWithin(int stage, int root)
     {
+        if (root == AllStages)
+        {
+            return true;
+        }
+
         for (var current = stage; current >= 0; current = GetStageParent(current))
         {
-            if (current == unit)
+            if (current == root)
             {
                 return true;
-            }
-
-            if (IsUnit(current))
-            {
-                return false;
             }
         }
 
         return false;
+    }
+
+    public TracePoint GetResultPoint(int stage)
+    {
+        for (var index = stage + 1; index < Stages.Count; index++)
+        {
+            if (GetStageParent(index) == stage)
+            {
+                return Stages[index].Span.From;
+            }
+        }
+
+        return Stages[stage].Span.To;
     }
 
     public int GetLatestStage(TracePosition position)
@@ -213,7 +259,7 @@ public sealed class TraceCompileTree
 
         for (var index = 0; index < Stages.Count && Stages[index].Span.From.Position <= position; index++)
         {
-            if (latest < 0 || Stages[index].Span.To.Position >= Stages[latest].Span.To.Position)
+            if (!Stages[index].IsSection && (latest < 0 || Stages[index].Span.To.Position >= Stages[latest].Span.To.Position))
             {
                 latest = index;
             }
@@ -225,9 +271,24 @@ public sealed class TraceCompileTree
     public TracePosition Clamp(TracePosition position)
         => position < FromPosition ? FromPosition : position > ToPosition ? ToPosition : position;
 
-    public TraceCompileSnapshot GetSnapshot(TracePosition position) => new TraceCompileSnapshotBuilder(this, Clamp(position)).Build();
+    public TracePosition Clamp(TracePosition position, int root)
+    {
+        if (root == AllStages)
+        {
+            return Clamp(position);
+        }
+
+        var span = Stages[root].Span;
+
+        return position < span.From.Position ? span.From.Position : position > span.To.Position ? span.To.Position : position;
+    }
+
+    public TraceCompileSnapshot GetSnapshot(TracePosition position, int root = AllStages)
+        => new TraceCompileSnapshotBuilder(this, Clamp(position, root), root).Build();
 
     internal ulong GetReference(ulong value) => References.GetValueOrDefault(value);
+
+    internal string? GetName(ulong address) => Names.GetValueOrDefault(address);
 
     internal static TraceCompileNodeType? GetNodeType(string className) => TraceCompileDefinition.Default.GetNodeType(className);
 
@@ -255,7 +316,7 @@ public sealed class TraceCompileTree
 
         for (var index = 0; index < before; index++)
         {
-            if (stages[index].Span.From.Position <= position && position < stages[index].Span.To.Position)
+            if (!stages[index].IsSection && stages[index].Span.From.Position <= position && position < stages[index].Span.To.Position)
             {
                 found = index;
             }

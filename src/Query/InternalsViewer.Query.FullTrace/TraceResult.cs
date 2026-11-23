@@ -166,19 +166,42 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var layout = MemoryHistory.Layout;
 
+        var code = layout.CodeInstruction;
+
         var memory = new MemoryHistoryReader(MemoryHistory, position);
 
         var program = MemoryHistory.Blocks[source].Address;
 
-        if (!memory.TryRead(instruction + (ulong)layout.CodeInstruction.HandlerField.Offset, out ulong handler)
-            || !memory.TryRead(instruction + (ulong)layout.CodeInstruction.CountField.Offset, out int count)
-            || !memory.TryRead(instruction + (ulong)layout.CodeInstruction.OperandField.Offset, out int operand)
-            || !ExpressionInstructionLookup.IsOperandAccess(count, ModuleSymbols.Find(handler)?.Symbol)
+        if (code.Size <= 0
+            || !memory.TryRead(program + (ulong)layout.Expression.InstructionsField.Offset, out ulong first)
             || !memory.TryRead(program + (ulong)layout.Expression.OperandsField.Offset, out ulong operands)
             || !memory.TryRead(program + (ulong)layout.Expression.OperandCountField.Offset, out int operandCount)
-            || operand < 0
-            || operand >= operandCount
-            || !memory.TryRead(operands + (ulong)(operand * layout.Expression.OperandField.Length), out ulong value))
+            || instruction < first
+            || (instruction - first) % (ulong)code.Size != 0)
+        {
+            return null;
+        }
+
+        var end = MemoryHistory.Blocks[block].Address + (ulong)MemoryHistory.Blocks[block].Size;
+
+        var entries = new List<(int Count, int Operand, string? Handler)>();
+
+        for (var address = first; address + (ulong)code.Size <= end; address += (ulong)code.Size)
+        {
+            memory.TryRead(address + (ulong)code.HandlerField.Offset, out ulong handler);
+
+            memory.TryRead(address + (ulong)code.CountField.Offset, out int count);
+
+            memory.TryRead(address + (ulong)code.OperandField.Offset, out int operand);
+
+            entries.Add((count, operand, handler == 0 ? null : ModuleSymbols.Find(handler)?.Symbol));
+        }
+
+        var index = (int)((instruction - first) / (ulong)code.Size);
+
+        if (index >= entries.Count
+            || ExpressionOperandMap.Map(entries, operandCount)[index] is not (>= 0 and var operandIndex)
+            || !memory.TryRead(operands + (ulong)(operandIndex * layout.Expression.OperandField.Length), out ulong value))
         {
             return null;
         }
@@ -233,10 +256,20 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                       .Select(e => (e.Address, (e.VtableClassName ?? e.ClassName)!, e.Thread, e.FromPosition))
                                       .ToList();
 
-        var references = TraceValueBindingReader.Read(Store, MemoryHistory.Layout.ColumnReference.InterfaceOffset, constructions);
+        var references = TraceValueBindingReader.Read(Store, MemoryHistory.Layout, constructions);
+
+        var names = TraceCallNameReader.Read(Store, MemoryHistory, GetObjectClass);
 
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
-                         .Select(s => TraceCompileTree.Build(MemoryHistory, s, stages, constructions, GetObjectClass, references))];
+                         .Select(s => TraceCompileTree.Build(MemoryHistory,
+                                                             s,
+                                                             stages,
+                                                             constructions,
+                                                             GetObjectClass,
+                                                             references,
+                                                             a => ModuleSymbols.Find(a)?.Symbol,
+                                                             GetCompilation(),
+                                                             names))];
     }
 
     private string? GetObjectClass(ulong address, TracePosition position)

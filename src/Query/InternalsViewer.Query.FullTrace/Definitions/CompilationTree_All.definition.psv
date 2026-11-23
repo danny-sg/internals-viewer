@@ -6,27 +6,90 @@ Version|All
 #
 # FORMAT
 # Stages|<Type>                            the group in Stages_All the tree uses
+# Link Depth|<Number>                       how many linked boxes deep a chain of links is followed from a node
 # Node|<Class Pattern>|<Node Type>|<Naming Field>
 #     which objects are nodes. The first line whose pattern matches the class wins, and an empty Node Type leaves the
 #     class out. Patterns: Name is exact, Name* starts with, *Name ends with. Naming Field names the field whose object
 #     gives the node its name, its value and more links, such as the operator of an expression.
-#     Node Types: Expression, Memo, Group, Group Expression, Plan Object, Plan Template, Compiled Expression, Bound Value
+#     Node Types: Expression, Memo, Group, Group Expression, Plan Object, Plan Template, Compiled Expression, Iterator,
+#     Bound Value
 # Level|<Node Type>|<Number>
 #     a linked box may only bring in a node whose level is higher than the node it hangs from, so a reference's producer
 #     is shown as a box under it rather than moving the plan object. Node types without a level are never brought in.
+#     When the node it points to is in the tree, the link is drawn as a connection to that box instead.
+# Parent|<Node Type>|<Field>|<Label>
+#     a node of this type hangs under the node its Field points to, labelled Label. An iterator points back to its plan
+#     object this way, so it is shown under the plan object.
+# Embed|<Class>
+#     a linked object of Class, or of a class derived from it, is shown inside the box it hangs from as a row with its
+#     name and value, rather than as a box of its own. Embedded objects can hold embedded objects. Use it for objects that
+#     read as properties of their owner, such as names and table metadata. An object reached from more than one place is
+#     shown once as a box of its own, and the other elements of its array become boxes too, so an array reads one way.
+# Show|<Stage>|<Node Type>
+#     when Stage is the part of the tree selected, only nodes of the listed types are shown, one line per type. Linked and
+#     embedded objects follow the nodes they hang from. A stage without Show lines shows every node type.
+# Root|<Stage>|<Node Type>
+#     when Stage is selected, only nodes of the listed types may hang directly from it. Anything else that nothing shown
+#     links to is left out with everything under it. A stage without Root lines allows every node type.
+# Used|<Stage>|<Node Type>
+#     when Stage is selected, a node of the listed type is shown only when the stage reads its memory, so the tree keeps
+#     what the stage uses and leaves out what was built but never run.
+# Name|<Function Pattern>|<Object Slot>|<Name Slot>
+#     a call to Function names the object in integer argument Object Slot with the name object in Name Slot. The name is the
+#     first Text field of the name object's class, read when the call returns. Use it where an object's own name memory
+#     is not recorded, such as the references the compiled plan registers.
+# Hide|<Stage>|<Class>
+#     when Stage is selected, objects of Class, or of a class derived from it, are left out with everything only they lead to.
+# Role|<Operator Class>|<Child Index>|<Label>
+#     the child of an expression whose operator is Operator Class, at Child Index of its children, plays the part Label. Use
+#     it where an operator keeps a part, such as its TOP, in a fixed child slot. The {Role} key shows it.
+# Section|<Name>|<Stage>
+#     a section called Name is listed just before Stage and covers the same calls. It holds only what its own rules add, such
+#     as the tokens, while every node still belongs to Stage. Use it to show one part of a stage on its own.
+# Tokens|<Stage>|<Title>
+#     when Stage is selected, the query's tokens are listed in a box titled Title, one row per token as it is read, and each
+#     node built while the stage runs is connected from the last token read before it.
+# Interface|<Class>|<Owner Class>|<Offset Class>|<Offset Field>|<Label>
+#     an object of Class is an interface part of an Owner Class object, found Offset Field of Offset Class bytes into it.
+#     The owner is linked from the interface box with Label, so a value provider leads to the reference it belongs to.
+# Skip|<Class>|<Field>|<Stage>
+#     the field of Class, or of a class derived from it, is not followed, so the tree shows only the links that matter.
+#     Stage is optional: with it, the field is only left out when that stage is selected.
+# Name From|<Class>|<Field>
+#     an object of Class that has no name of its own takes the name of the object its Field points to, without the tree
+#     following the field.
+# Reference|<Class>|<Field>|<Array Field>|<Condition Field>|<Condition Pattern>|<Index Of>
+#     Field of a Class object is an index into the Array Field of the object it hangs from. When Condition Field matches
+#     Condition Pattern, the element at that index hangs from the Class object instead, so an operand hangs from the
+#     instruction that loads it. Lines for the same Class are tried in order and the first that matches is used.
+#     Index Of is All, counting every element, or Remaining, counting only the elements that no All line of the other
+#     objects under the same owner points at. Field then shows the index of the element it leads to.
+# Execution|<Node Type>
+#     a node type built while the query is set up for execution. Only objects constructed inside the stage with the
+#     Execution role in Stages_All are nodes, and each stays until its memory is freed rather than until its last use.
 # Type|<Class>|<Type Field>|<Details Field>    the fields holding the SQL type of a node's value
 # Variant|<Class>|<Field>                     a field holding the value itself, read with the node's SQL type
 # Value|<Class>|<Field>                       when a node has no value of its own, take it from the box linked by Field
-# Binding|<Function Pattern>|<This Slot>|<Reference Class>|<Field>
-#     a value is bound by a call to Function on its reference, whose this pointer is in This Slot. Field is the label
-#     of the bound value under its reference.
+# Value|<Class>|<Template>                    the value is built from the class's fields, written like the Text detail
+#     A class can have several Value lines. They are tried in order, then the lines of the classes it derives from, and the
+#     first that gives a value is used. When Field is an array, the values of its elements are joined. An embedded object
+#     that gives an embedded owner its value, and has nothing else to show, is not shown again under it.
+# Binding|<Function Pattern>|<This Slot>|<This Class>|<This Field>|<Reference Class>|<Field>
+#     a value is bound by a call to Function on its reference. This Slot holds a pointer to This Field of This Class
+#     inside the reference. The value is shown under the deepest box of its reference, or under a box of its own when
+#     no other box shows the reference. Field is the label of the bound value under its reference.
 # Text|<Node Type>|<Title>|<Detail>
-#     box text. {Key} is replaced, {A?B} is A or else B, and parts of the detail are separated by commas and left out
-#     when a key in them has no value. Keys: Name, Group Id, Child Groups, Index, Field, Offset, Slot, Value, Value Type.
-#     Node Types also include Stage and Linked Object here.
+#     box text. {Key} is replaced, {A?B} is A or else B, {A?'Text'} is A or else Text, and parts of the detail are
+#     separated by commas and left out when a key in them has no value. Keys: Name, Group Id, Child Groups, Index,
+#     Field, Offset, Slot, Role, Value, Value Type.
+#     Any other key is a field of the box's class in the Layout files, or of the object that names it, such as an
+#     expression's operator: a Function field gives the function's name, a Text field its text, and other fields their value.
+#     Node Types also include Stage, Linked Object and Embedded Object here.
+# Class Text|<Class>|<Title>|<Detail>
+#     box text for a linked object of Class, in place of the Linked Object text. Keys are the same as for Text.
 #
 # HOW TO UPDATE
-# - Links between objects come from *Class and **Class[...] fields in the Layout files, not from this file.
+# - Links between objects come from *Class, *Class[...] and **Class[...] fields in the Layout files, not from this file.
 #   To show more of an object, declare its pointer fields there.
 # - Class rules match a class or any class it derives from through Base lines in the Layout files.
 # - Check a change on a real trace in the Compilation Tree, and run TraceCompileTreeTests.
@@ -37,7 +100,9 @@ Version|All
 # After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
 #
 Stages|Compilation
+Link Depth|5
 Node|*Builder||
+Node|CXStmt*|Statement|
 Node|COptExpr|Expression|Operator
 Node|CMemo|Memo|
 Node|CGroup|Group|
@@ -46,24 +111,106 @@ Node|CXte*|Plan Object|
 Node|CQte*|Plan Template|
 Node|CEsComp|Compiled Expression|
 Node|CEsCompFull|Compiled Expression|
+Node|CQScan*|Iterator|
 Node|CValRef*||
 Node|CValComp||
+Node|CValEsConst*||
+Node|CValOds*||
 Node|CVal*|Bound Value|
+Level|Statement|0
 Level|Plan Object|1
 Level|Plan Template|2
 Level|Compiled Expression|3
+Parent|Iterator|Plan Object|Iterator
+Embed|CValRef
+Embed|CXCodeInst
+Embed|ColumnBinding
+Embed|DRgCId
+Embed|CQNameImp
+Embed|CObjName
+Embed|CAlgTableMetadata
+Embed|CTableMetadata
+Embed|CIndex
+Embed|CXte
+Execution|Iterator
+Execution|Bound Value
+Section|Tokenization|Parse
+Show|Tokenization|Stage
+Tokens|Tokenization|Tokens
+Show|Parse|Expression
+Root|Parse|Expression
+Show|Algebrization|Expression
+Root|Algebrization|Expression
+Show|Plan Build|Expression
+Show|Plan Build|Memo
+Show|Plan Build|Group
+Show|Plan Build|Group Expression
+Root|Plan Build|Expression
+Root|Plan Build|Memo
+Show|Optimization|Expression
+Show|Optimization|Memo
+Show|Optimization|Group
+Show|Optimization|Group Expression
+Root|Optimization|Expression
+Root|Optimization|Memo
+Show|Simplification|Expression
+Show|Simplification|Memo
+Show|Simplification|Group
+Show|Simplification|Group Expression
+Root|Simplification|Expression
+Root|Simplification|Memo
+Show|Plan Objects|Plan Object
+Show|Plan Objects|Plan Template
+Show|Plan Objects|Compiled Expression
+Root|Plan Objects|Plan Object
+Show|Execution Setup|Statement
+Show|Execution Setup|Plan Object
+Show|Execution Setup|Compiled Expression
+Show|Execution Setup|Iterator
+Show|Execution Setup|Bound Value
+Root|Execution Setup|Statement
+Root|Execution Setup|Plan Object
+Root|Execution Setup|Compiled Expression
+Used|Execution Setup|Compiled Expression
+Hide|Execution Setup|CBndOutputs
+Interface|CValComp|CValRef|CValRefComp|Interface|Owner
+Skip|CValRefPrefetch|Producer
+Skip|CValRefPrefetch|Storage Reference|Execution Setup
+Name From|CValRefPrefetch|Storage Reference
+Name|CVRTableComp::Append|1|3
+Reference|CXCodeInst|Operand|Operands|Handler|*Xvar*|Remaining
+Reference|CXCodeInst|Operand|Operands|Count|-1|All
+Reference|CXCodeInst|Operand|Operands|Handler|ManipData|All
+Reference|CXCodeInst|Operand|Operands|Handler|SetMultData|All
 Type|CScaOp|Type|Type Details
+Type|CValEsConstXVar|Type|Type Details
 Variant|CScaOp_Const|Value
+Variant|CValEsConstXVar|Value
 Value|CScaOp_Identifier|Column
 Value|CValRef|Name
-Binding|*::PvalInvokeSpecific|0|CValRef|Bound Value
+Value|DRgCId|Columns
+Value|CAlgTableMetadata|Name
+Value|CAlgTableMetadata|Name Binding
+Value|CTableMetadata|Name
+Value|CObjName|{Schema}.{Name}
+Value|CObjName|{Name}
+Binding|*::PvalInvokeSpecific|0|CValRefComp|Interface|CValRef|Bound Value
 Text|Stage|{Name}|
-Text|Expression|{Name}|{Value?Value Type}
+Text|Statement|{Name}|
+Role|CRelOp_QuerySpec|3|Top
+Text|Expression|{Name}|{Role},{Operation?Value?Value Type}
 Text|Memo|Memo|
 Text|Group|Group {Group Id}|
-Text|Group Expression|{Name}|Groups {Child Groups},{Value?Value Type}
+Text|Group Expression|{Name}|Groups {Child Groups},{Operation?Value?Value Type}
 Text|Plan Object|{Name}|Input {Index}
 Text|Plan Template|{Name}|{Slot}
 Text|Compiled Expression|{Name}|{Slot}
+Text|Iterator|{Name}|{Field}
 Text|Linked Object|{Name}|{Value?Field}
+Text|Embedded Object|{Name}|{Value?Field}
 Text|Bound Value|{Name}|{Value?Field}
+Class Text|DRgCId|{Field}|{Value}
+Class Text|CXCodeInst|{Index}|{Handler?'End'},Operand {Operand}
+Class Text|CValEsConstXVar|{Name}|Operand {Index},{Value?Value Type}
+Class Text|CVal|{Name}|Operand {Index}
+Class Text|ColumnBinding|Column {Ordinal}|{Type},Record Offset {Record Offset}

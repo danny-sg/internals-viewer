@@ -27,7 +27,7 @@ CValRefAlg*|Algebrizer|ParseAndBind
 trRoot|Algebrizer|ParseAndBind
 trConstant|Algebrizer|ParseAndBind
 CViewRep|Algebrizer|ParseAndBind
-CRelOp_*|Query Tree|ParseAndBind
+CRelOp_*|Relational Operator|ParseAndBind
 QueryBlockBase|Query Tree|ParseAndBind
 CNS*|Name Binding|ParseAndBind
 CQName*|Name Binding|ParseAndBind
@@ -51,7 +51,8 @@ CLogOpArg|Logical Operator|Optimization
 CPhyOp_*|Physical Operator|Optimization
 CPhysOpArg|Physical Operator|Optimization
 CScaOp_*|Scalar Operator|Optimization
-CAncOp_*|Projection List|Optimization
+CAncOp_PrjList|Projection List|Optimization
+CAncOp_PrjEl|Projection Element|Optimization
 COptExpr*|Memo|Optimization
 CMemo|Memo|Optimization
 CGroup|Memo|Optimization
@@ -106,9 +107,9 @@ BatchModeHeuristics|Batch Mode|Optimization
 *Hints|Hints|Optimization
 *Feedback*|Feedback|Optimization
 
-CXte*|Compiled Plan|Compilation
+CXte*|Execution Plan|Compilation
 CCompPlan|Compiled Plan|Compilation
-CXCodeInst|Compiled Plan|Compilation
+CXCodeInst|Instruction|Compilation
 CProchdr|Compiled Plan|Compilation
 CVRTableComp|Compiled Plan|Compilation
 CQte*|Compiled Plan|Compilation
@@ -120,7 +121,7 @@ SubpmgrIteratorForDump|Seek Range|Compilation
 CXStmt*|Statement|Compilation
 CStmt*|Statement|Compilation
 CQuery|Statement|Compilation
-CEsComp*|Expression Compiler|Compilation
+CEsComp*|Expression|Compilation
 *Collection|Collections|Compilation
 CCollections|Collections|Compilation
 CKeyGroup|Collections|Compilation

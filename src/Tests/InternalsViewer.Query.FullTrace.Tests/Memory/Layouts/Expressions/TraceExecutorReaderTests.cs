@@ -56,7 +56,7 @@ public class TraceExecutorReaderTests
     }
 
     [Fact]
-    public void Instructions_Are_Read_Up_To_The_Empty_Handler_With_The_Operands_They_Load()
+    public void Instructions_Are_Read_To_The_End_Of_Their_Array_With_The_Operands_They_Load()
     {
         var executor = Read(0x68, isArray: false);
 

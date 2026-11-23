@@ -10,6 +10,8 @@ public sealed record TraceStage(string Name, CallTreeNode Node, uint ThreadId, T
 
     public TraceStageRole Role { get; init; }
 
+    public bool IsSection { get; init; }
+
     public bool IsUnit => Role != TraceStageRole.None;
 
     public static string CompilationType { get; } = TraceCompileDefinition.Default.StageType;

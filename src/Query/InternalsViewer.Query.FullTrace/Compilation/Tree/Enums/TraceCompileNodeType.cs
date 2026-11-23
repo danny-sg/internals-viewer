@@ -10,6 +10,9 @@ public enum TraceCompileNodeType
     PlanObject,
     PlanTemplate,
     CompiledExpression,
+    Iterator,
     LinkedObject,
-    BoundValue
+    EmbeddedObject,
+    BoundValue,
+    Statement
 }

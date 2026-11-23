@@ -75,9 +75,11 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private CompilationTreeBox? PressBox { get; set; }
 
-    private bool IsTogglePressed { get; set; }
+    private CompilationTreeRow? PressRow { get; set; }
 
     private CompilationTreeBox? HoveredBox { get; set; }
+
+    private CompilationTreeRow? HoveredRow { get; set; }
 
     private Point? HoverPoint { get; set; }
 
@@ -101,7 +103,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         Loaded -= OnLoaded;
 
-        SetHover(null);
+        SetHover(null, null);
 
         Paints.Dispose();
     }
@@ -132,7 +134,6 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         Paints.Border = GetColour(BorderProbe, Paints.Border);
         Paints.Accent = GetColour(AccentProbe, Paints.Accent);
         Paints.Text = GetColour(TextProbe, Paints.Text);
-        Paints.SecondaryText = GetColour(SecondaryTextProbe, Paints.SecondaryText);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
     }
 
@@ -149,14 +150,18 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         if (hovered is null)
         {
-            SetHover(null);
+            SetHover(null, null);
         }
         else
         {
             HoveredBox = hovered;
+
+            HoveredRow = null;
         }
 
         PressBox = null;
+
+        PressRow = null;
 
         UpdateExtent();
 
@@ -209,7 +214,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         PressBox = HitTest(point.Position);
 
-        IsTogglePressed = PressBox is not null && IsToggle(PressBox, point.Position);
+        PressRow = HitRow(PressBox, point.Position);
 
         HideToolTip();
 
@@ -258,9 +263,9 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         if (!IsPanning && PressBox is { } box && ReferenceEquals(HitTest(position), box))
         {
-            if (IsTogglePressed && IsToggle(box, position))
+            if (PressRow is { } row && ReferenceEquals(HitRow(box, position), row))
             {
-                box.Toggle?.Invoke();
+                row.Open?.Invoke();
             }
             else
             {
@@ -287,6 +292,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         PressBox = null;
 
+        PressRow = null;
+
         SetCursor(InputSystemCursorShape.Arrow);
     }
 
@@ -299,7 +306,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         HoverPoint = null;
 
-        SetHover(null);
+        SetHover(null, null);
 
         HideToolTip();
 
@@ -312,19 +319,19 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         var box = HitTest(position);
 
-        var isToggle = box is not null && IsToggle(box, position);
+        var row = HitRow(box, position);
 
-        SetHover(box);
+        SetHover(box, row);
 
-        SetCursor(isToggle || box?.Open is not null ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
+        var open = row is null ? box?.Open : row.Open;
 
-        if (isToggle)
+        SetCursor(open is not null ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
+
+        var toolTip = row?.ToolTip ?? box?.ToolTip;
+
+        if (toolTip is { Length: > 0 })
         {
-            OpenToolTip(box!.IsCollapsed ? ExpandText : CollapseText, position);
-        }
-        else if (box is { ToolTip.Length: > 0 })
-        {
-            OpenToolTip(box.ToolTip, position);
+            OpenToolTip(toolTip, position);
         }
         else
         {
@@ -332,18 +339,20 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         }
     }
 
-    private void SetHover(CompilationTreeBox? box)
+    private void SetHover(CompilationTreeBox? box, CompilationTreeRow? row)
     {
-        if (ReferenceEquals(box, HoveredBox))
+        if (ReferenceEquals(box, HoveredBox) && ReferenceEquals(row, HoveredRow))
         {
             return;
         }
 
-        HoveredBox?.Hover?.Invoke(false);
+        (HoveredRow is null ? HoveredBox?.Hover : HoveredRow.Hover)?.Invoke(false);
 
         HoveredBox = box;
 
-        HoveredBox?.Hover?.Invoke(true);
+        HoveredRow = row;
+
+        (HoveredRow is null ? HoveredBox?.Hover : HoveredRow.Hover)?.Invoke(true);
 
         TreeCanvas.Invalidate();
     }
@@ -358,21 +367,25 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         var point = Viewport.ToContent(position.X, position.Y);
 
         return scene.Boxes.FirstOrDefault(b => point.X >= b.X
-                                               && point.X < b.X + scene.BoxWidth
+                                               && point.X < b.X + b.Width
                                                && point.Y >= b.Y
-                                               && point.Y < b.Y + scene.BoxHeight);
+                                               && point.Y < b.Y + b.Height);
     }
 
-    private bool IsToggle(CompilationTreeBox box, Point position)
+    private CompilationTreeRow? HitRow(CompilationTreeBox? box, Point position)
     {
-        if (box.Toggle is null || Scene is not { } scene)
+        if (box is not { Rows.Count: > 0 })
         {
-            return false;
+            return null;
         }
 
         var point = Viewport.ToContent(position.X, position.Y);
 
-        return point.X >= box.X + scene.BoxWidth - ToggleWidth && point.Y >= box.Y + HeaderHeight;
+        var offset = point.Y - box.Y - CompilationTreeBox.HeaderHeight;
+
+        var index = (int)Math.Floor(offset / CompilationTreeBox.RowHeight);
+
+        return offset >= 0 && index < box.Rows.Count ? box.Rows[index] : null;
     }
 
     private void OpenToolTip(string text, Point position)
@@ -442,6 +455,13 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         var point = e.GetPosition(TreeCanvas);
 
         var menu = new MenuFlyout();
+
+        if (HitTest(point) is { Toggle: { } toggle } box)
+        {
+            menu.Items.Add(MenuItems.Create(box.IsCollapsed ? ExpandText : CollapseText, toggle));
+
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
 
         menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
 

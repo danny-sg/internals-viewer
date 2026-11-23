@@ -13,6 +13,8 @@ public class LayoutObjectReaderTests
 
     private const ulong Expressions = 0x1F4_0001_0000;
 
+    private const ulong StorageReference = 0x1F4_0002_0000;
+
     private const int SessionSize = 0xB90;
 
     private static readonly EngineLayout Layout = EngineLayout.Latest;
@@ -262,6 +264,30 @@ public class LayoutObjectReaderTests
                                   embedded: [new EmbeddedObject(Session + (ulong)HeapRowField.Offset, "HeapRowObject", 0)]);
 
         Assert.Equal(HeapRowField, Assert.Single(session.Fields, f => f.Offset == HeapRowField.Offset));
+    }
+
+    [Fact]
+    public void A_Storage_Column_Reads_Its_Column_Info_With_The_Type_And_Column_Id()
+    {
+        var columnInfo = (ulong)Layout.GetStructure("CValRefSS").Get("Column Info").Offset;
+
+        var memory = new FakeTraceReplay().Write(StorageReference + columnInfo, Convert.FromHexString("A7030000A7000000FFFFFFFFFFFFFFFF"))
+                                          .Write(StorageReference + (ulong)Layout.ColumnReference.StorageColumnIdField.Offset, 2);
+
+        var reference = LayoutObjectReader.Read(memory,
+                                                new MemoryTab("Column Reference", "CValRefSS", MemoryTabLayout.Column),
+                                                StorageReference,
+                                                Layout.GetKnownSize("CValRefSS"));
+
+        var column = Assert.Single(reference.Children);
+
+        var type = column.Fields.IndexOf(Layout.TypeInfo.TypeField);
+
+        Assert.Equal(("CColumnInfo", StorageReference + columnInfo, "varchar NOT NULL", 2UL),
+                     (column.Type,
+                      column.Address,
+                      column.Fields[type].Format?.GetText(Layout, column.Rows[0][type] ?? 0),
+                      column.Rows[0][column.Fields.FindIndex(f => f.Name == "Column Id")]));
     }
 
     private static LayoutObject ReadExpressions(int count)

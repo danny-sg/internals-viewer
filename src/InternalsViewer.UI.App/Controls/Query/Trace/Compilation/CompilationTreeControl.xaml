@@ -40,16 +40,18 @@
             <Border x:Name="BorderProbe" Width="0" Height="0" Background="{ThemeResource CompilationBorderBrush}"/>
             <Border x:Name="AccentProbe" Width="0" Height="0" Background="{ThemeResource AccentFillColorDefaultBrush}"/>
             <Border x:Name="TextProbe" Width="0" Height="0" Background="{ThemeResource TextFillColorPrimaryBrush}"/>
-            <Border x:Name="SecondaryTextProbe" Width="0" Height="0" Background="{ThemeResource TextFillColorSecondaryBrush}"/>
             <Border x:Name="HoverProbe" Width="0" Height="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
         </StackPanel>
 
-        <skiaSharp:SKXamlCanvas x:Name="TreeCanvas"
+        <skiaSharp:SKXamlCanvas Grid.Row="0" 
+                                Grid.Column="0" x:Name="TreeCanvas"
                                 IgnorePixelScaling="False"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"/>
 
-        <Canvas IsHitTestVisible="False">
+        <Canvas Grid.Row="0" 
+                Grid.Column="0" 
+                IsHitTestVisible="False">
             <Popup x:Name="ToolTipPopup" IsHitTestVisible="False">
                 <Border Background="#EB1E1E1E" CornerRadius="3" IsHitTestVisible="False">
                     <TextBlock x:Name="ToolTipText" Foreground="White" FontSize="11" Margin="6,3,6,3"/>

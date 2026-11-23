@@ -25,6 +25,8 @@ public sealed class TraceSummaryExpressionsViewModel : TraceSummaryPaneViewModel
 
     private const string OperandNoun = "Operand";
 
+    private const string EndName = "End";
+
     private const string InstructionsName = "Instructions";
 
     private const string OperandsName = "Operands";
@@ -199,7 +201,9 @@ public sealed class TraceSummaryExpressionsViewModel : TraceSummaryPaneViewModel
                                                       TraceExecutorInstruction instruction,
                                                       string key)
     {
-        var handler = history.GetFunctionLabel(instruction.Handler) ?? GetAddressText(instruction.Handler);
+        var handler = instruction.Handler == 0
+            ? EndName
+            : history.GetFunctionLabel(instruction.Handler) ?? GetAddressText(instruction.Handler);
 
         var address = instruction.OperandValue ?? instruction.Address;
 
@@ -217,7 +221,7 @@ public sealed class TraceSummaryExpressionsViewModel : TraceSummaryPaneViewModel
     {
         if (instruction.OperandValue is { } value)
         {
-            return $"{OperandNoun} {instruction.Operand} · {GetTargetText(history, value, executor.Position)}";
+            return $"{OperandNoun} {instruction.OperandIndex} · {GetTargetText(history, value, executor.Position)}";
         }
 
         return instruction.Target switch

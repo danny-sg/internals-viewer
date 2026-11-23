@@ -129,6 +129,11 @@ internal static class EngineLayoutReader
             {
                 throw new InvalidDataException($"{name} has an unknown target {missing.Target} on {structure.Name} {missing.Name}");
             }
+
+            if (structure.Fields.FirstOrDefault(f => f.IsObjectArray && structures[f.Target!].Size <= 0) is { } unsized)
+            {
+                throw new InvalidDataException($"{name} has no {SizeKey} line for {unsized.Target} on {structure.Name} {unsized.Name}");
+            }
         }
 
         return range is { } versions
@@ -160,7 +165,11 @@ internal static class EngineLayoutReader
 
     internal static string GetKind(MemoryField field)
         => field.Target is { } target
-            ? field.IsArray ? $"{ArrayPrefix}{target}{ArrayStart}{field.CountField}{ArrayEnd}" : $"{TargetPrefix}{target}"
+            ? field.IsArray
+                ? $"{ArrayPrefix}{target}{ArrayStart}{field.CountField}{ArrayEnd}"
+                : field.IsObjectArray
+                    ? $"{TargetPrefix}{target}{ArrayStart}{field.CountField}{ArrayEnd}"
+                    : $"{TargetPrefix}{target}"
             : field.Format is { } format
                 ? format.Text
                 : field.Decoder is { } decoder
@@ -175,23 +184,27 @@ internal static class EngineLayoutReader
                             ? NumberKind
                             : field.Structure ?? PointerKind;
 
-    private static (string Target, string? CountField)? ReadArray(string name, string kind)
+    private static (string Target, string? CountField, bool IsPointers)? ReadArray(string name, string kind)
     {
-        if (!kind.StartsWith(ArrayPrefix, StringComparison.Ordinal))
+        var isPointers = kind.StartsWith(ArrayPrefix, StringComparison.Ordinal);
+
+        if (!isPointers && (kind.Length < 2 || kind[0] != TargetPrefix || kind[^1] != ArrayEnd))
         {
             return null;
         }
 
+        var prefix = isPointers ? ArrayPrefix.Length : 1;
+
         var start = kind.IndexOf(ArrayStart);
 
-        if (start <= ArrayPrefix.Length || kind[^1] != ArrayEnd)
+        if (start <= prefix || kind[^1] != ArrayEnd)
         {
-            throw new InvalidDataException($"{name} has an array kind that is not **Type[Count Field]: {kind}");
+            throw new InvalidDataException($"{name} has an array kind that is not **Type[Count Field] or *Type[Count Field]: {kind}");
         }
 
         var count = kind[(start + 1)..^1];
 
-        return (kind[ArrayPrefix.Length..start], count.Length == 0 ? null : count);
+        return (kind[prefix..start], count.Length == 0 ? null : count, isPointers);
     }
 
     internal static (MemoryField Field, int Count) ReadField(string name, string[] columns)
@@ -213,7 +226,8 @@ internal static class EngineLayoutReader
 
         var field = new MemoryField(columns[1], ReadNumber(columns[2]), ReadNumber(columns[3]), kind == HexKind)
         {
-            IsArray = array is not null,
+            IsArray = array is { IsPointers: true },
+            IsObjectArray = array is { IsPointers: false },
             CountField = array?.CountField,
             Writers = columns[6].Length == 0 ? [] : columns[6].Split(WriterSeparator),
             IsNumber = kind is NumberKind or HexKind || decoder is not null || format is not null,

@@ -70,7 +70,12 @@ public class IteratorLayoutTests
     {
         var fields = IteratorLayout.GetFields(MemoryHistoryStore.Empty, "CXteTop", IteratorTargetType.PlanObject, new byte[0xB0], Targets());
 
-        Assert.Equal([("Node Id", 0x0C), ("Inputs", 0x18), ("Query", 0x28), ("Output Columns", 0x30), ("Top Count Expression", 0x88)],
+        Assert.Equal([("Virtual Table", 0x00),
+                      ("Node Id", 0x0C),
+                      ("Inputs", 0x18),
+                      ("Query", 0x28),
+                      ("Output Columns", 0x30),
+                      ("Top Count Expression", 0x88)],
                      fields.Select(f => (f.Name, f.Offset)));
     }
 

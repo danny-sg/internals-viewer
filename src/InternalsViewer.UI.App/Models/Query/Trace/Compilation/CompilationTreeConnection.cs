@@ -1,0 +1,5 @@
+using System.Collections.Generic;
+
+namespace InternalsViewer.UI.App.Models.Query.Trace.Compilation;
+
+public sealed record CompilationTreeConnection(long Source, int Row, long Target, IReadOnlyList<CompilationTreeLine> Lines);

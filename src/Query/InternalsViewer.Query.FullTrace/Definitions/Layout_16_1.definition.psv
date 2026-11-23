@@ -17,11 +17,15 @@ Version|16.0.0.0-16.*.*.*
 #     *Class                                a pointer to an object of Class, which must be a class in this file
 #     **Class[Count Field]                  a pointer to an array of pointers to Class, its length read from Count Field
 #     **Class[]                             a pointer to an array of pointers, read until an element is not a Class
+#     *Class[Count Field]                   a pointer to Class objects one after another, each the Size of Class
+#     *Class[]                              the same, read to the end of the memory block. An element that starts
+#                                           with 0 is kept once written, so the elements keep their positions
 #     Operand                               an expression operand index, shown as a link to the operand
 #     <Class>                               an embedded object of that class at the offset
 #     a format containing {offset:reader} or {offset:reader:converter}, where
 #       offset is the byte offset inside the field, and reader is byte, sbyte, short, ushort, int, uint, long or ulong
-#       converter is enum[Full.Enum.Type], flags[Full.Enum.Type], bitmap, hex, negative[Text], latch, typeinfo or sqltype
+#       converter is enum[Full.Enum.Type], flags[Full.Enum.Type], bitmap, hex, negative[Text], latch, typeinfo, sqltype or
+#       names[Value=Name;Value=Name], which shows the name given for the value, or the number when none is given
 #       [...] marks an optional part, left out when every value inside it reads 0
 #       for example: Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]
 #   Count repeats the field that many times one after another, named Field 0, Field 1 and so on. Empty means once.
@@ -58,6 +62,7 @@ Base|CXteRange|CXteRowset
 Base|CXteStreamAggregate|CXte
 Base|CXteHash|CXte
 Base|CXteProject|CXte
+Base|CXte|CQte
 Base|CQteScalar|CQte
 Base|CQtePrjList|CQte
 Base|CQtePrjEl|CQte
@@ -94,7 +99,14 @@ Base|CValRefJoin|CValRefComp
 Base|CValRefCalculated|CValRefComp
 Base|CValHashCachedSwitch|CValExec
 Base|CValExpr|CValExec
+Base|CValExec|CVal
+Base|CValComp|CVal
+Base|CValEsConstXVar|CVal
+Base|CValOdsRowRef|CVal
 Base|CEsComp|Expression
+Base|CEsCompFull|CEsComp
+Base|CColumnInfo|CTypeInfo
+Base|CXStmtSelect|CXStmtQuery
 Size|SortEntry|0x28
 Size|HashItem|0x80
 Size|BUF|0xC0
@@ -106,6 +118,8 @@ Size|tagDBBINDING|0x58
 Size|COptExpr|0xB0
 Size|CGroupExpr|0xC0
 Size|CXCodeInst|0x20
+Size|CTypeInfo|0x20
+Size|CColumnInfo|0x30
 Value|CQScanNew|End Of Rows Status|0x40EC6
 Value|CQScanNew|Fake Row Status|0x4FFFF
 Value|BUF|Latch Exclusive Flag|0x02
@@ -113,16 +127,16 @@ Value|BUF|Latch Waiters Flag|0x08
 Value|BUF|Latch Shared Shift|12
 Type|Name|Offset|Length|Kind|Count|Writers
 CQScanNew|Inputs|0x40|8|Pointer||CQScan*
-CQScanNew|Plan Object|0x48|8|Pointer||
+CQScanNew|Plan Object|0x48|8|*CXte||
 CQScanNew|Execution Context|0x50|8|Pointer||::PqsWrapQScan,CXte*,CQScan*
 CBpQScan|Plan Object|0x10|8|Pointer||
 CBpXte|Plan Object|0x10|8|Pointer||
 CQScanRowsetNew|Rowset|0x80|8|Pointer||OpenRowsetSS::OpenRowset,::CreateRowsetSort
 CQScanRowsetNew|Prefetch Manager|0xA8|8|Pointer||
 CQScanRowsetNew|Row Buffer|0xB8|8|Pointer||CPrefetchMgr::CreateBuffer,CQScanRowsetNew::CQScanRowsetNew
-CQScanRowsetNew|Row Bindings|0xC0|8|Pointer||
+CQScanRowsetNew|Row Bindings|0xC0|8|*AccBindings||
 CQScanRowsetNew|Client Row|0x1A0|8|Pointer||
-CQScanTopNew|Top Count Expression|0xC8|8|Pointer||
+CQScanTopNew|Top Count Expression|0xC8|8|*CEsExec||
 CQScanStreamAggregateNew|Aggregate Executor|0xA0|8|Pointer||
 CQScanStreamAggregateNew|Count|0xC0|0x20|Number||CXVariant::SetZero,CQScanStreamAggregateNew::GetRow
 CQScanStreamAggregateNew|Compare Executors|0xE0|8|Pointer||
@@ -152,9 +166,10 @@ BatchOutputValue|Output Value|0x00|8|Pointer||CQScanBatchHelper::CQScanBatchHelp
 CQScanSortNew|Push Row Executor|0x228|8|Pointer||
 CQScanSortNew|Memory Usage|0x240|8|Pointer||CQScanSortNew::CQScanSortNew
 CXte|Node Id|0x0C|4|Number||
-CXte|Inputs|0x18|8|**CXte[]||
+CQte|Virtual Table|0x00|8|Function||
+CXte|Inputs|0x18|8|**CQte[]||
 CXte|Query|0x28|8|Pointer||
-CXte|Output Columns|0x30|8|Pointer||CXte::CXte
+CXte|Output Columns|0x30|8|*CBndOutputs||CXte::CXte
 CXteTop|Top Count Expression|0x88|8|*CEsComp||
 CXteHash|Expression|0x130|8|*CEsComp||
 CXteHash|Full Expression|0x140|8|*CEsComp||
@@ -166,6 +181,7 @@ CHashWorktablePartitionGroupCompile|Expression|0x28|8|*CEsComp|6|
 CQtePrjList|Elements|0x18|8|**CQtePrjEl[]||
 CQtePrjEl|Scalars|0x18|8|**CQteScalar[]||
 CQtePrjEl|Column|0x20|8|*CValRef||
+CXteRowset|Rowset Columns|0x80|8|**CValRefSS[]||
 CXteRowset|Direct Select|0x88|1|Number||CXteRowset::EnableDirectSelect
 CXteTableScan|Rowset Id|0xB0|8|Pointer||
 CXteRange|Rowset Id|0xB0|8|Pointer||
@@ -178,7 +194,7 @@ CXteStreamAggregate|Count Columns|0xB0|8|Pointer||CXteStreamAggregate::Init
 CBndOutputs|Memory Object|0x00|8|Pointer||CBndOutputs::CBndOutputs
 CBndOutputs|Count|0x08|4|Number||
 CBndOutputs|Capacity|0x0C|4|Number||CBndOutputs::CBndOutputs
-CBndOutputs|Columns|0x10|8|Pointer||CBndOutputs::CBndOutputs
+CBndOutputs|Columns|0x10|8|**CValRef[Count]||CBndOutputs::CBndOutputs
 CBndOutputs|Prefetch Columns Length|0x20|4|Number||CBitVector::Init
 CBndOutputs|Prefetch Columns Memory Object|0x28|8|Pointer||CBitVector::Init
 CBndOutputs|Prefetch Columns|0x30|4|{0:uint:bitmap}||CBitVector::Set
@@ -191,12 +207,11 @@ CValRefComp|Type|0x28|8|{0:ulong:typeinfo}||
 CValRefComp|Type Details|0x38|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CValRefComp|Producer|0x48|8|*CXte||CValRef*,CVRTableComp::*
 CValRefSS|Producer|0x28|8|*CXte||CValRefSS::CValRefSS
-CValRefSS|Type|0x30|8|{0:ulong:typeinfo}||
-CValRefSS|Type Details|0x40|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
-CValRefSS|Column Id|0x50|4|Number||
+CValRefSS|Column Info|0x30|0x30|CColumnInfo||
 CValRefJoin|Side|0x50|2|Number||
 CValRefJoin|Column|0x54|4|Number||
 CValRefOrdinal|Column|0x50|4|Number||
+CValRefPrefetch|Storage Reference|0x58|8|*CValRefSS||
 CValRefCalculated|Producer|0x50|8|*CXte||
 CValRefCalculated|Expression|0x60|8|*CEsComp||
 CValRefRow|Producer|0x38|8|*CXte||
@@ -205,14 +220,15 @@ CValRefBatchRedirect|Producer|0x30|8|Pointer||CValRefBatchRedirect::CValRefBatch
 CValRefBatchRedirect|Column|0x38|4|Number||
 CTypeInfo|Type|0x00|8|{0:ulong:typeinfo}||
 CTypeInfo|Type Details|0x10|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
-Expression|Operands|0x28|8|Pointer||
+CColumnInfo|Column Id|0x20|4|Number||
+Expression|Operands|0x28|8|**CVal[Operand Count]||
 Expression|Operand Count|0x30|4|Number||
 Operand|Operand|0x00|8|Pointer||
 CExecContext|Query Execution Context|0x1A8|8|Pointer||CQueryScan::Init
 CQueryExecContext|Query Scan|0x20|8|Pointer||CQueryExecContext::CQueryExecContext
 CQueryScan|Query Scan Context|0x60|8|Pointer||CQueryScan::CQueryScan
 CQECtxt|Statement|0x28|8|Pointer||CQECtxt::Init
-CXStmtQuery|Output Executor|0xD0|8|Pointer||
+CXStmtQuery|Output Executor|0xD0|8|*CEsExec||
 CXStmtQuery|Row Context|0xD8|8|Pointer||CXStmtQuery::AllocateMembers
 RowContext|Slot|0x00|8|Pointer||RowsetNewSS::FetchNextRow,CHashWorkfilePartitionGroup::*
 CValHash|Record Offset|0x10|4|Number||
@@ -231,14 +247,14 @@ CValHashCachedSwitch|Cached Length|0x30|8|Number||
 CValHashCachedSwitch|Reference|0x50|8|*CValRef||
 CValExpr|Executor|0x08|8|*CEsExec||
 CEsExec|Evaluate|0x08|8|Pointer||
-CEsExec|Program|0x10|8|Pointer||
+CEsExec|Program|0x10|8|*CEsComp||
 CEsExec|Evaluation Stack|0x18|8|Pointer||
 CEsExec|Current Instruction|0x20|8|Pointer||
 CEsExec|Input Values|0x28|8|Pointer||
 CEsExec|Temporary Buffers|0x38|8|Pointer||
 CEsExec|Execution Context|0x48|8|Pointer||
 CEsExec|Query Execution Context|0x50|8|Pointer||
-CEsComp|Instructions|0x18|8|*CXCodeInst||
+CEsComp|Instructions|0x18|8|*CXCodeInst[]||
 CXCodeInst|Handler|0x00|8|Function||
 CXCodeInst|Count|0x08|4|{0:int}||
 CXCodeInst|Operand|0x0C|4|Operand||
@@ -260,6 +276,8 @@ GroupChild|Group Id|0x00|4|Number||
 CScaOp|Type|0x18|8|{0:ulong:typeinfo}||
 CScaOp|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CScaOp_Const|Value|0x48|8|Hex||
+CScaOp_Comp|Operation|0x40|4|{0:int:names[0=Empty;1=Lt;2=Eq;3=Le;4=Gt;5=Ne;6=Ge;8=LeftNull;16=RightNull;24=EitherNull;37=IsNot;64=BothNull;66=Is;192=BinaryIs;255=All;256=Between;512=In]}||
+CScaOp_Arithmetic|Operation|0x40|4|{0:int:names[0=Add;1=Sub;2=Mult;3=Div;4=Mod;5=Minus;6=I4Hash;7=And;8=Or;9=Xor;10=Not;11=BitAdd;12=BitCombine;13=Concat]}||
 CScaOp_Identifier|Column|0x48|8|*CValRef||
 CAncOp_PrjEl|Column|0x40|8|*CValRef||
 CValRef|Name|0x10|8|*CQNameImp||
@@ -271,14 +289,28 @@ CValRefOptTable|Table|0x28|8|*CTableMetadata||
 CValRefVirtual|Table|0x28|8|*CTableMetadata||
 CQNameImp|Name|0x08|8|Text||
 CRelOp_Get|Table|0x28|8|*CAlgTableMetadata||
-CAlgTableMetadata|Name|0xE0|8|*CObjName||
+CRelOp_GroupBy|Group By|0x28|8|*DRgCId||
+CLogOp_GbAgg|Output|0x18|8|*DRgCId||
+CLogOp_GbAgg|Group By|0x20|8|*DRgCId||
+DRgCId|Count|0x1C|4|Number||
+DRgCId|Capacity|0x20|4|Number||
+DRgCId|Columns|0x28|8|**CValRef[Count]||
+CAlgTableMetadata|Name Binding|0xE0|8|*CObjName||
+CAlgTableMetadata|Name|0xF0|8|*CObjName||
+CObjName|Database|0x10|8|Text||
+CObjName|Schema|0x18|8|Text||
 CObjName|Name|0x20|8|Text||
 CLogOp_Get|Table|0x18|8|*CTableMetadata||
 CLogOp_GetIdx|Table|0x18|8|*CTableMetadata||
 CPhyOp_Range|Table|0x40|8|*CTableMetadata||
 CPhyOp_TableScan|Table|0x40|8|*CTableMetadata||
 CTableMetadata|Index|0xA8|8|*CIndex||
+CTableMetadata|Name|0x270|8|*CObjName||
 CIndex|Name|0x68|8|Text||
+CVal|Virtual Table|0x00|8|Function||
+CValEsConstXVar|Value|0x10|0x20|XVariant||
+CValEsConstXVar|Type|0x30|8|{0:ulong:typeinfo}||
+CValEsConstXVar|Type Details|0x40|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CValExec|Entry|0x08|8|Pointer||CValRefOrdinal::PvalInvokeSpecific
 RowsetNewSS|Interface|0x70|8|Pointer||
 RowsetNewSS|Data Set Session|0xB0|8|Pointer||
@@ -404,7 +436,7 @@ DeepDataPage|Magic|0x10|4|Hex||
 DeepDataPage|Capacity|0x14|2|Number||
 AccBindings|Column Count|0x62|2|Number||
 AccBindings|Memory Object|0x68|8|Pointer||
-AccBindings|Column Bindings|0x70|8|Pointer||
+AccBindings|Column Bindings|0x70|8|*ColumnBinding[Column Count]||
 ColumnBinding|Record Offset|0x00|4|{0:int:negative[Variable ]}||
 ColumnBinding|Ordinal|0x04|2|Number||
 ColumnBinding|Column Attributes|0x18|8|Pointer||

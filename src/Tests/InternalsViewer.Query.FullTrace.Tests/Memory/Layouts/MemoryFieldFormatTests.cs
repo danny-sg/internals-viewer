@@ -25,6 +25,13 @@ public class MemoryFieldFormatTests
         => Assert.Equal(expected, GetText("{0:int}", value));
 
     [Theory]
+    [InlineData(2UL, "Eq")]
+    [InlineData(66UL, "Is")]
+    [InlineData(7UL, "7")]
+    public void A_Named_Value_Is_Read_As_Its_Name(ulong value, string expected)
+        => Assert.Equal(expected, GetText("{0:int:names[2=Eq;66=Is]}", value));
+
+    [Theory]
     [InlineData(56UL, "Int")]
     [InlineData(167UL, "VarChar")]
     [InlineData(0xFFUL, "0xFF")]

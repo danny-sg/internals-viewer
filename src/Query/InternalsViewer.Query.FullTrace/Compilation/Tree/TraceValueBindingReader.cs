@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Timeline;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
@@ -7,10 +8,12 @@ internal static class TraceValueBindingReader
 {
     public static Dictionary<ulong, ulong> Read(
         TraceStore store,
-        ulong interfaceOffset,
+        EngineLayout layout,
         IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions)
     {
         var binding = TraceCompileDefinition.Default.Binding;
+
+        var interfaceOffset = (ulong)layout.GetFields(binding.ThisClass).Find(f => f.Name == binding.ThisField)!.Offset;
 
         var invokes = store.Timeline
                            .GetSpans(n => binding.Function.Matches(n.Symbol))

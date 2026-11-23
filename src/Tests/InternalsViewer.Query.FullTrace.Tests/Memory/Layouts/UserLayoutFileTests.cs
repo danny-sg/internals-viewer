@@ -126,7 +126,7 @@ public sealed class UserLayoutFileTests : IDisposable
     {
         var layout = ReadLayout();
 
-        Assert.Equal(("*CXCodeInst", "{0:int}", "Pointer"),
+        Assert.Equal(("*CXCodeInst[]", "{0:int}", "Pointer"),
                      (UserLayoutFile.GetKind(layout.GetStructure("CEsComp").Get("Instructions")),
                       UserLayoutFile.GetKind(layout.GetStructure("CXCodeInst").Get("Count")),
                       UserLayoutFile.GetKind(layout.GetStructure("RowsetNewSS").Get("Row"))));

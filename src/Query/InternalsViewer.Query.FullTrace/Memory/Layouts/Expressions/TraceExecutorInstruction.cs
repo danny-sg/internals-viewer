@@ -6,4 +6,7 @@ public readonly record struct TraceExecutorInstruction(int Index,
                                                        int Count,
                                                        int Operand,
                                                        ulong Target,
-                                                       ulong? OperandValue);
+                                                       ulong? OperandValue)
+{
+    public int OperandIndex { get; init; } = -1;
+}

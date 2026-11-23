@@ -44,6 +44,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public ColumnReferenceLayout ColumnReference { get; } = new(Get(structures, "CValRefComp"),
                                                                 Get(structures, "CValRefSS"),
+                                                                Get(structures, "CTypeInfo"),
+                                                                Get(structures, "CColumnInfo"),
                                                                 Get(structures, "CValRefJoin"),
                                                                 Get(structures, "CValRefOrdinal"),
                                                                 Get(structures, "CValRefCalculated"),
@@ -481,6 +483,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public sealed class ColumnReferenceLayout(MemoryStructure structure,
                                               MemoryStructure storage,
+                                              MemoryStructure typeInfo,
+                                              MemoryStructure columnInfo,
                                               MemoryStructure join,
                                               MemoryStructure ordinal,
                                               MemoryStructure calculated,
@@ -496,11 +500,11 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField StorageProducerField { get; } = storage.Get("Producer");
 
-        public MemoryField StorageTypeField { get; } = storage.Get("Type");
+        public MemoryField StorageTypeField { get; } = GetEmbedded(storage.Get("Column Info"), typeInfo.Get("Type"));
 
-        public MemoryField StorageTypeDetailsField { get; } = storage.Get("Type Details");
+        public MemoryField StorageTypeDetailsField { get; } = GetEmbedded(storage.Get("Column Info"), typeInfo.Get("Type Details"));
 
-        public MemoryField StorageColumnIdField { get; } = storage.Get("Column Id");
+        public MemoryField StorageColumnIdField { get; } = GetEmbedded(storage.Get("Column Info"), columnInfo.Get("Column Id"));
 
         public MemoryField JoinSideField { get; } = join.Get("Side");
 
@@ -517,6 +521,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField RedirectProducerField { get; } = redirect.Get("Producer");
 
         public MemoryField RedirectColumnField { get; } = redirect.Get("Column");
+
+        private static MemoryField GetEmbedded(MemoryField container, MemoryField field)
+            => field with { Offset = container.Offset + field.Offset };
     }
 
     public sealed class TypeInfoLayout(MemoryStructure structure)

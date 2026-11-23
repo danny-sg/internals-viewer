@@ -24,4 +24,13 @@ public class ExpressionInstructionLookupTests
     [InlineData(1, null, false)]
     public void Loads_And_Stores_Name_An_Operand_By_Index(int count, string? handler, bool expected)
         => Assert.Equal(expected, ExpressionInstructionLookup.IsOperandAccess(count, handler));
+
+    [Theory]
+    [InlineData(-1, "GetDataFromXvar8", true)]
+    [InlineData(-1, "CValEsConstXVar::EsGetData", true)]
+    [InlineData(-1, "GetDataWithBuffer", false)]
+    [InlineData(-1, "CValSSTable::EsGetData", false)]
+    [InlineData(1, "CValEsConstXVar::EsGetData8", false)]
+    public void A_Variant_Load_Reads_A_Variant_Handler_Takes_Directly(int count, string? handler, bool expected)
+        => Assert.Equal(expected, ExpressionInstructionLookup.IsVariantLoad(count, handler));
 }

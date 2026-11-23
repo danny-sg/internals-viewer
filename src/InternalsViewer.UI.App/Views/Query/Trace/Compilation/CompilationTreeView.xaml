@@ -17,6 +17,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
@@ -37,8 +38,16 @@
                           VerticalAlignment="Center"
                           IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"/>
 
+            <ComboBox x:Name="RootBox"
+                      Grid.Column="2"
+                      MinWidth="170"
+                      Margin="0,0,8,0"
+                      VerticalAlignment="Center"
+                      ToolTipService.ToolTip="Part of the Tree to Show"
+                      SelectionChanged="OnRootSelectionChanged"/>
+
             <CommandBar x:Name="StageBar"
-                        Grid.Column="2"
+                        Grid.Column="3"
                         IsOpen="False"
                         DefaultLabelPosition="Right"
                         HorizontalAlignment="Left"
@@ -47,7 +56,7 @@
                         Background="Transparent"/>
 
             <Border x:Name="ChangeBadge"
-                    Grid.Column="3"
+                    Grid.Column="4"
                     Margin="12,0,12,0"
                     Padding="6,2,6,3"
                     VerticalAlignment="Center"

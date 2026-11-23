@@ -21,6 +21,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyList<int> ChildGroups { get; init; } = [];
 
+    public IReadOnlyList<long> Links { get; init; } = [];
+
     public string? ValueType { get; init; }
 
     public string? Value { get; init; }

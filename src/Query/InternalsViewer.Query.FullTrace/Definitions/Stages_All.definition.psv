@@ -36,7 +36,7 @@ Compilation|COptContext::PexprSimplify|Simplification|||
 Compilation|COptContext::PexprSearchPlan|Plan Search|||
 Compilation|CMemo::PerformOptimizationStage|Search||1|
 Compilation|CXteBuilder::Prepare|Plan Objects|||
-Compilation|CQuery::CreateExecPlan|Execution Setup|Execution||
+Compilation|CXStmtQuery::SetupQueryScanAndExpression|Execution Setup|Execution||
 Query|CSQLSource::Transform|Compilation|||#90EE90
 Query|CQuery::CreateExecPlan|Setup|||#87CEFA
 Query|CXStmtQuery::ErsqExecuteQuery|Execution|Query||

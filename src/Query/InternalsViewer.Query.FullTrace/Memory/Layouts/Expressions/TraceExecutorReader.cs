@@ -1,7 +1,6 @@
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Graph;
-using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts.Expressions;
 
@@ -208,11 +207,13 @@ public static class TraceExecutorReader
 
         var end = store.Blocks[block].Address + (ulong)store.Blocks[block].Size;
 
+        var entries = new List<(ulong Address, ulong Handler, int Count, int Operand, ulong Target)>();
+
         for (var address = first; address + (ulong)code.Size <= end; address += (ulong)code.Size)
         {
-            if (!memory.TryRead(address + (ulong)code.HandlerField.Offset, out ulong handler) || handler == 0)
+            if (!memory.TryRead(address + (ulong)code.HandlerField.Offset, out ulong handler))
             {
-                break;
+                continue;
             }
 
             memory.TryRead(address + (ulong)code.CountField.Offset, out int count);
@@ -221,13 +222,28 @@ public static class TraceExecutorReader
 
             memory.TryRead(address + (ulong)code.TargetField.Offset, out ulong target);
 
-            ulong? value = ExpressionInstructionLookup.IsOperandAccess(count, getSymbol(handler))
-                           && operand >= 0
-                           && operand < operands.Count
-                ? operands[operand]
-                : null;
+            entries.Add((address, handler, count, operand, target));
+        }
 
-            instructions.Add(new TraceExecutorInstruction(instructions.Count, address, handler, count, operand, target, value));
+        var indexes = ExpressionOperandMap.Map([.. entries.Select(e => (e.Count, e.Operand, e.Handler == 0 ? null : getSymbol(e.Handler)))],
+                                               operands.Count);
+
+        for (var index = 0; index < entries.Count; index++)
+        {
+            var (address, handler, count, operand, target) = entries[index];
+
+            var operandIndex = indexes[index];
+
+            instructions.Add(new TraceExecutorInstruction((int)((address - first) / (ulong)code.Size),
+                                                          address,
+                                                          handler,
+                                                          count,
+                                                          operand,
+                                                          target,
+                                                          operandIndex >= 0 ? operands[operandIndex] : null)
+            {
+                OperandIndex = operandIndex
+            });
         }
 
         return instructions;
