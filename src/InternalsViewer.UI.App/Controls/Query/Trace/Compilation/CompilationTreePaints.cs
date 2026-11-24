@@ -21,6 +21,14 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKColor Text { get; set; } = SKColors.Black;
 
+    public SKColor Heading { get; set; } = new(0x8A, 0x8A, 0x8A);
+
+    public SKColor Current { get; set; } = new(0xFF, 0xF2, 0xE3);
+
+    public SKColor Output { get; set; } = new(0x1E, 0x6B, 0x2E);
+
+    public SKColor OutputRow { get; set; } = new(0xEA, 0xF6, 0xEA);
+
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
@@ -33,11 +41,25 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKPaint Shape { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
 
+    public SKPath Path { get; } = new();
+
+    public SKPaint DottedStroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
+
+    public SKPaint ChevronStroke { get; } = new()
+    {
+        Style = SKPaintStyle.Stroke,
+        IsAntialias = true,
+        StrokeCap = SKStrokeCap.Round,
+        StrokeJoin = SKStrokeJoin.Round
+    };
+
     public SKFont NameFont { get; } = CreateFont(TextTypeface);
 
     public SKFont DetailFont { get; } = CreateFont(MonoTypeface);
 
     public SKFont BadgeFont { get; } = CreateFont(BadgeTypeface);
+
+    private float DottedThickness { get; set; }
 
     private static SKTypeface TextTypeface { get; } = SKTypeface.FromFamilyName("Segoe UI Variable Text") ?? SKTypeface.Default;
 
@@ -59,11 +81,37 @@ internal sealed class CompilationTreePaints : IDisposable
 
         Shape.Dispose();
 
+        Path.Dispose();
+
+        ChevronStroke.Dispose();
+
+        DottedStroke.PathEffect?.Dispose();
+
+        DottedStroke.Dispose();
+
         BadgeFont.Dispose();
 
         NameFont.Dispose();
 
         DetailFont.Dispose();
+    }
+
+    public void SetDotted(float thickness)
+    {
+        if (DottedThickness == thickness)
+        {
+            return;
+        }
+
+        DottedThickness = thickness;
+
+        var previous = DottedStroke.PathEffect;
+
+        DottedStroke.PathEffect = SKPathEffect.CreateDash([2 * thickness, 2 * thickness], 0);
+
+        DottedStroke.StrokeWidth = thickness;
+
+        previous?.Dispose();
     }
 
     private static SKFont CreateFont(SKTypeface typeface) => new(typeface)

@@ -42,7 +42,7 @@ public class IteratorLayoutTests
                       ("Execution Context", 0x18),
                       ("Rowset", 0x48),
                       ("Prefetch Manager", 0x70),
-                      ("Row Buffer", 0x80),
+                      ("Prefetch Buffer", 0x80),
                       ("Row Bindings", 0x88),
                       ("Client Row", 0x168)],
                      fields.Select(f => (f.Name, f.Offset)));

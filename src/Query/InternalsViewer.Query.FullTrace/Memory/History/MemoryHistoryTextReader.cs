@@ -29,10 +29,15 @@ public static class MemoryHistoryTextReader
             : null;
 
     internal static string? GetLiteralLabel(ReadOnlySpan<byte> bytes)
+        => GetLiteralText(bytes, out var isTruncated) is { } text ? Format(text, isTruncated) : null;
+
+    internal static string? GetLiteralText(ReadOnlySpan<byte> bytes, out bool isTruncated)
     {
         var width = bytes.Length > 1 && bytes[0] != 0 && bytes[1] == 0 ? sizeof(char) : 1;
 
         var text = new StringBuilder();
+
+        isTruncated = false;
 
         for (var offset = 0; offset + width <= bytes.Length && text.Length < MaximumLength; offset += width)
         {
@@ -40,13 +45,15 @@ public static class MemoryHistoryTextReader
 
             if (character == '\0')
             {
-                return text.Length == 0 ? null : Format(text.ToString(), false);
+                return text.Length == 0 ? null : text.ToString();
             }
 
             text.Append(character);
         }
 
-        return text.Length == 0 ? null : Format(text.ToString(), true);
+        isTruncated = true;
+
+        return text.Length == 0 ? null : text.ToString();
     }
 
     private static string? Read(MemoryHistoryImage image, int maximum)

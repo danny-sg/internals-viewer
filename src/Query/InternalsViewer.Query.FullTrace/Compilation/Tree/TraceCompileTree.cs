@@ -16,15 +16,19 @@ public sealed class TraceCompileTree
                              Func<ulong, string?> getSymbol,
                              TraceCompilation compilation,
                              IReadOnlyDictionary<ulong, string> names,
+                             IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)> fills,
                              uint threadId,
                              TracePosition fromPosition,
                              TracePosition toPosition,
                              List<TraceStage> stages,
                              List<TraceCompileTreeObject> objects,
                              List<TraceCompileChange> changes,
-                             IReadOnlyDictionary<ulong, ulong> references)
+                             IReadOnlyDictionary<ulong, ulong> references,
+                             TracePoint? runPoint)
     {
         Store = store;
+
+        RunPoint = runPoint;
 
         References = references;
 
@@ -35,6 +39,8 @@ public sealed class TraceCompileTree
         Compilation = compilation;
 
         Names = names;
+
+        Fills = fills;
 
         ThreadId = threadId;
 
@@ -58,6 +64,8 @@ public sealed class TraceCompileTree
 
     public TracePosition ToPosition { get; }
 
+    public TracePoint? RunPoint { get; }
+
     public IReadOnlyList<TraceStage> Stages { get; }
 
     public IReadOnlyList<TraceCompileTreeObject> Objects { get; }
@@ -71,6 +79,8 @@ public sealed class TraceCompileTree
     internal Func<ulong, string?> GetSymbol { get; }
 
     internal TraceCompilation Compilation { get; }
+
+    internal IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)> Fills { get; }
 
     private IReadOnlyDictionary<ulong, string> Names { get; }
 
@@ -89,7 +99,9 @@ public sealed class TraceCompileTree
                                          IReadOnlyDictionary<ulong, ulong>? references = null,
                                          Func<ulong, string?>? getSymbol = null,
                                          TraceCompilation? compilation = null,
-                                         IReadOnlyDictionary<ulong, string>? names = null)
+                                         IReadOnlyDictionary<ulong, string>? names = null,
+                                         Func<uint, TracePosition, TracePosition, TracePoint?>? getFirstRow = null,
+                                         IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)>? fills = null)
     {
         var thread = compile.ThreadId;
 
@@ -97,7 +109,9 @@ public sealed class TraceCompileTree
 
         var execution = GetExecution(compile, stages);
 
-        var to = execution?.Span.To.Position ?? compile.Span.To.Position;
+        var shutdown = execution is null ? null : GetShutdown(execution, stages);
+
+        var to = shutdown?.Span.From.Position ?? execution?.Span.To.Position ?? compile.Span.To.Position;
 
         var bindFrom = execution?.Span.From.Position ?? to;
 
@@ -105,6 +119,15 @@ public sealed class TraceCompileTree
                                  .OrderBy(s => s.Span.From.Position)
                                  .ThenByDescending(s => s.Span.To.Position)
                                  .ToList();
+
+        if (shutdown is not null && windowStages.FindIndex(s => s.Role == TraceStageRole.Run) is >= 0 and var run)
+        {
+            windowStages[run] = windowStages[run] with { Span = windowStages[run].Span with { To = shutdown.Span.From } };
+        }
+
+        var runPoint = windowStages.Find(s => s.Role == TraceStageRole.Run) is { } runStage
+            ? getFirstRow?.Invoke(thread, runStage.Span.From.Position, runStage.Span.To.Position)
+            : null;
 
         foreach (var (name, stageName) in TraceCompileDefinition.Default.Sections)
         {
@@ -138,13 +161,15 @@ public sealed class TraceCompileTree
                                     getSymbol ?? (_ => null),
                                     compilation ?? TraceCompilation.Empty,
                                     names ?? new Dictionary<ulong, string>(),
+                                    fills ?? [],
                                     thread,
                                     from,
                                     to,
                                     windowStages,
                                     objects,
                                     changes,
-                                    references ?? new Dictionary<ulong, ulong>());
+                                    references ?? new Dictionary<ulong, ulong>(),
+                                    runPoint);
     }
 
     public int GetStageParent(int stage) => StageParents[stage];
@@ -173,6 +198,9 @@ public sealed class TraceCompileTree
     }
 
     public bool IsUnit(int stage) => Stages[stage].IsUnit;
+
+    public TraceCompileDirection GetDirection(int root)
+        => TraceCompileDefinition.Default.GetDirection(root == AllStages ? null : Stages[root].Name);
 
     public int GetStage(TracePosition position)
     {
@@ -237,9 +265,16 @@ public sealed class TraceCompileTree
 
     public TracePoint GetResultPoint(int stage)
     {
+        if (Stages[stage].Role == TraceStageRole.Run && RunPoint is { } point)
+        {
+            return point;
+        }
+
+        var isExecution = Stages[stage].Role == TraceStageRole.Execution;
+
         for (var index = stage + 1; index < Stages.Count; index++)
         {
-            if (GetStageParent(index) == stage)
+            if (GetStageParent(index) == stage && (!isExecution || Stages[index].Role == TraceStageRole.Run))
             {
                 return Stages[index].Span.From;
             }
@@ -300,6 +335,19 @@ public sealed class TraceCompileTree
                          .MinBy(s => s.Span.From.Position);
 
         return next?.Role == TraceStageRole.Execution ? next : null;
+    }
+
+    private static TraceStage? GetShutdown(TraceStage execution, IReadOnlyList<TraceStage> stages)
+    {
+        var next = stages.Where(s => s.ThreadId == execution.ThreadId
+                                     && s.Span.From.Position >= execution.Span.To.Position
+                                     && s.Role is TraceStageRole.Shutdown
+                                                  or TraceStageRole.Execution
+                                                  or TraceStageRole.Compilation
+                                                  or TraceStageRole.Parse)
+                         .MinBy(s => s.Span.From.Position);
+
+        return next?.Role == TraceStageRole.Shutdown ? next : null;
     }
 
     private static TracePosition GetStart(TraceStage compile, IReadOnlyList<TraceStage> stages)

@@ -106,7 +106,7 @@ public class AccessorBindingLayoutTests
     {
         var header = new byte[0x110];
 
-        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(0x62), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(0x60), 2);
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(0x70), Columns);
 
         var columns = new byte[0x100];

@@ -82,15 +82,37 @@ public class ObjectCategoryTableTests
     [InlineData("CValRefRID", "Value Reference,RID")]
     [InlineData("CValRefOptTable", "Optimizer,Value Reference,Table")]
     [InlineData("CValRefAlgTable", "Algebrizer,Value Reference,Table")]
-    [InlineData("CValSSTable", "Value Provider,Storage Engine")]
-    [InlineData("CValExpr", "Value Provider,Expression")]
-    [InlineData("CValHashCachedSwitch", "Value Provider,Hash Switch,Hash Table")]
-    [InlineData("CValEsConstXVar", "Value Provider,Constant")]
+    [InlineData("CValSSTable", "Value,Storage Engine")]
+    [InlineData("CValExpr", "Value,Expression")]
+    [InlineData("CValHashCachedSwitch", "Value,Hash Switch,Hash Table")]
+    [InlineData("CValEsConstXVar", "Value,Constant")]
     [InlineData("CMEDProxyIndex", "Metadata,Proxy")]
+    [InlineData("COptExpr", "Expression Tree,Optimizer")]
+    [InlineData("CBndOutputs", "Compiled Plan")]
     public void The_Default_Table_Names_Objects_By_Class(string className, string expected)
     {
         Assert.Equal(expected.Split(','), ObjectCategoryTable.Default.GetBadges(className).Select(b => b.Name));
     }
+
+    [Theory]
+    [InlineData("CValRefAlgCalc", "Expression", ObjectStage.ParseAndBind)]
+    [InlineData("CValRefTracker", "Tracker", ObjectStage.Optimization)]
+    [InlineData("CBndOutputs", "Compiled Plan", ObjectStage.Compilation)]
+    [InlineData("CValRefSS", "Storage Engine", ObjectStage.Compilation)]
+    [InlineData("CValRefPrefetch", "Operator", ObjectStage.Compilation)]
+    [InlineData("CValComp", "Compiled", ObjectStage.Compilation)]
+    [InlineData("CValEsConstXVar", "Constant", ObjectStage.Compilation)]
+    [InlineData("CValOdsRowRef", "Row", ObjectStage.Compilation)]
+    [InlineData("CValSSTable", "Storage Engine", ObjectStage.Execution)]
+    [InlineData("CValRowHash", "Hash", ObjectStage.Execution)]
+    public void A_Badge_Takes_The_Colour_Of_The_Step_That_Constructs_The_Class(string className, string badge, ObjectStage expected)
+        => Assert.Equal(expected, ObjectCategoryTable.Default.GetBadges(className).Single(b => b.Name == badge).Stage);
+
+    [Theory]
+    [InlineData("CValRefSS", "Value Reference", ObjectStage.ValueReferences)]
+    [InlineData("CValSSTable", "Value", ObjectStage.Values)]
+    public void A_Family_Badge_Keeps_The_Family_Colour(string className, string badge, ObjectStage expected)
+        => Assert.Equal(expected, ObjectCategoryTable.Default.GetBadges(className).Single(b => b.Name == badge).Stage);
 
     private static ObjectCategoryTable Load(params string[] lines) => ObjectCategoryTable.Load(new StringReader(string.Join("\n", lines)));
 }

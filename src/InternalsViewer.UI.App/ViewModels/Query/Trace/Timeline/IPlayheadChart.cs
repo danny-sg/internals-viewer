@@ -21,7 +21,5 @@ public interface IPlayheadChart
 
     void SetCompilationSteps(TracePoint[]? points);
 
-    void TrimBetween(TracePosition start, TracePosition end);
-
     TraceViewRange? GetViewRange();
 }

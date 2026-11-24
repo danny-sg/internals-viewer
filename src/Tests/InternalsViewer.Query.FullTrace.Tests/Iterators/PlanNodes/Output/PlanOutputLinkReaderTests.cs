@@ -512,7 +512,7 @@ public class PlanOutputLinkReaderTests
 
         var memory = new FakeTraceReplay().Write(ProducerIterator + 0x80, RowBuffer)
                                           .Write(ProducerIterator + 0x88, Accessor)
-                                          .Write(Accessor + 0x62, (ushort)2)
+                                          .Write(Accessor + 0x60, (ushort)2)
                                           .Write(Accessor + 0x70, Bindings)
                                           .Write(Bindings, bindings);
 
@@ -567,7 +567,7 @@ public class PlanOutputLinkReaderTests
         var memory = JoinRoute().Write(Value + 0x10, Storage)
                                 .Write(Storage + 0x10, 1)
                                 .Write(Storage + 0x18, Accessor)
-                                .Write(Accessor + 0x62, (ushort)1)
+                                .Write(Accessor + 0x60, (ushort)1)
                                 .Write(Accessor + 0x70, Bindings)
                                 .Write(Bindings, new byte[0x50])
                                 .Write(Bindings, -1)

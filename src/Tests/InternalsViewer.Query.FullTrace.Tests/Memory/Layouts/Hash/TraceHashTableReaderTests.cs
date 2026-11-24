@@ -73,7 +73,7 @@ public class TraceHashTableReaderTests
                                                     (1, scanArray, Pointer(scanValue)),
                                                     (1, value + (ulong)Layout.HashValue.AccessorField.Offset, Pointer(accessor)),
                                                     (1, accessor, Pointer(bindings)),
-                                                    (1, bindings + 0x62, BitConverter.GetBytes((ushort)1)),
+                                                    (1, bindings + 0x60, BitConverter.GetBytes((ushort)1)),
                                                     (1, bindings + 0x70, Pointer(binding)),
                                                     (1, binding, BitConverter.GetBytes(12)),
                                                     (1, binding + 0x04, BitConverter.GetBytes((ushort)3)),

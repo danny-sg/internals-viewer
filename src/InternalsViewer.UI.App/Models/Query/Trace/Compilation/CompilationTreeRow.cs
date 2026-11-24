@@ -1,18 +1,33 @@
 using System;
+using System.Collections.Generic;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Compilation;
 
 public sealed class CompilationTreeRow
 {
+    public string Index { get; init; } = string.Empty;
+
     public required string Name { get; init; }
 
-    public required string Detail { get; init; }
+    public string Detail { get; init; } = string.Empty;
 
     public int Depth { get; init; }
+
+    public IReadOnlyList<string> Headings { get; init; } = Array.Empty<string>();
 
     public string ToolTip { get; init; } = string.Empty;
 
     public bool IsNew { get; init; }
+
+    public bool IsCurrent { get; init; }
+
+    public bool IsOutput { get; init; }
+
+    public bool IsLinked { get; set; }
+
+    public bool IsCollapsed { get; set; }
+
+    public Action? Toggle { get; set; }
 
     public Action? Open { get; init; }
 

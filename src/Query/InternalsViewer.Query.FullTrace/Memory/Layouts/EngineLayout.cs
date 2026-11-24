@@ -11,6 +11,8 @@ namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 public sealed class EngineLayout(string name, Version minimumVersion, Version maximumVersion, StructureTable structures)
 {
+    private const char TemplateStart = '<';
+
     public static EngineLayout Latest => All[^1];
 
     public string Name { get; } = name;
@@ -282,11 +284,18 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     private IEnumerable<MemoryStructure> GetClassChain(string? className)
     {
-        for (var current = className; current is not null && Structures.TryGetValue(current, out var structure); current = structure.Base)
+        for (var current = GetStructureName(className);
+             current is not null && Structures.TryGetValue(current, out var structure);
+             current = structure.Base)
         {
             yield return structure;
         }
     }
+
+    private string? GetStructureName(string? className)
+        => className is not null && !Structures.ContainsKey(className) && className.IndexOf(TemplateStart) is > 0 and var start
+            ? className[..start]
+            : className;
 
     public sealed class BaseIteratorLayout(MemoryStructure structure)
     {
@@ -313,9 +322,11 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public sealed class RowsetIteratorLayout(MemoryStructure structure)
     {
+        public string ClassName { get; } = structure.Name;
+
         public MemoryField RowsetField { get; } = structure.Get("Rowset");
 
-        public MemoryField RowBufferField { get; } = structure.Get("Row Buffer");
+        public MemoryField RowBufferField { get; } = structure.Get("Prefetch Buffer");
 
         public MemoryField RowBindingsField { get; } = structure.Get("Row Bindings");
     }
@@ -546,6 +557,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public sealed class CodeInstructionLayout(MemoryStructure structure)
     {
+        public string Name { get; } = structure.Name;
+
         public MemoryField HandlerField { get; } = structure.Get("Handler");
 
         public MemoryField CountField { get; } = structure.Get("Count");
@@ -635,6 +648,10 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     public sealed class ExecutorLayout(MemoryStructure structure, MemoryStructure values, MemoryStructure executors)
     {
         public MemoryField ProgramField { get; } = structure.Get("Program");
+
+        public MemoryField StackField { get; } = structure.Get("Evaluation Stack");
+
+        public MemoryField CurrentInstructionField { get; } = structure.Get("Current Instruction");
 
         public MemoryField ValuesField { get; } = structure.Get("Input Values");
 

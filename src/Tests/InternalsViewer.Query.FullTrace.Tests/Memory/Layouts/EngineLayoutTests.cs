@@ -24,17 +24,31 @@ public class EngineLayoutTests
         => Assert.Equal(expected, EngineLayout.Get(new Version(major, minor, build, revision)).Name);
 
     [Theory]
-    [InlineData("CValHash", "Record Offset,Slot,Accessor,Reference")]
-    [InlineData("CValSSTable", "Slot,Accessor")]
+    [InlineData("CValHash", "Virtual Table,Record Offset,Slot,Accessor,Reference")]
+    [InlineData("CValSSTable", "Virtual Table,Rowset,Slot,Accessor")]
     [InlineData("CValHashCachedSwitch", "Virtual Table,Value,Cached Status,Cached Type,Cached Value,Cached Length,Reference")]
     [InlineData("CEsExec",
                 "Evaluate,Program,Evaluation Stack,Current Instruction,Input Values,Temporary Buffers,Execution Context,"
                 + "Query Execution Context")]
     [InlineData("CEsComp", "Instructions,Operands,Operand Count")]
-    [InlineData("CQScanTopNew", "Inputs,Plan Object,Execution Context,Top Count Expression")]
+    [InlineData("CQScanTopNew", "Inputs,Plan Object,Execution Context,Rows Remaining,Top Count,Top Count Expression")]
     [InlineData("CQScanUnknown", "")]
     public void A_Class_Has_Its_Own_Fields_And_Its_Base_Classes_Fields(string className, string expected)
         => Assert.Equal(expected, string.Join(",", EngineLayout.Latest.GetFields(className).Select(f => f.Name)));
+
+    [Fact]
+    public void A_Template_Instance_Uses_The_Lines_For_Its_Template()
+        => Assert.Equal((true, "Virtual Table,Accessor,Rowset"),
+                        (EngineLayout.Latest.IsA("TCValSSInRowExprFilter<165,0,0>", "CVal"),
+                         string.Join(",", EngineLayout.Latest.GetFields("TCValSSInRowExprFilter<165,0,0>").Select(f => f.Name))));
+
+    [Theory]
+    [InlineData("HeapDataSetSession")]
+    [InlineData("IndexDataSetSession")]
+    public void A_Base_Class_Named_Only_By_Its_Derived_Classes_Is_A_Class(string className)
+        => Assert.Equal((true, "DataSetSession"),
+                        (EngineLayout.Latest.IsA(className, "DataSetSession"),
+                         EngineLayout.Latest.GetFields("RowsetNewSS").Single(f => f.Name == "Data Set Session").Target));
 
     [Theory]
     [InlineData("CValRefComp", "CValRefOrdinal", "CValRefOrdinal")]

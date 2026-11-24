@@ -141,7 +141,7 @@ internal sealed class SymbolTable
 
     public string GetClassName(int index) => ClassIds[index] < 0 ? string.Empty : Classes[ClassIds[index]];
 
-    public string GetName(int index) => GetText(index, NameField);
+    public string GetName(int index) => TemplateArgumentTable.Default.Apply(GetText(index, NameField));
 
     public string GetSignature(int index) => GetText(index, SignatureField);
 

@@ -132,6 +132,26 @@ internal static class MemoryFieldTableBuilder
         return new QueryResultSet { Columns = columns, Rows = [.. rows] };
     }
 
+    public static QueryResultSet InsertColumn(QueryResultSet table, int ordinal, string header, IReadOnlyList<string> cells)
+    {
+        var position = Math.Clamp(ordinal, 0, table.Columns.Count);
+
+        var columns = table.Columns.Select(c => c.Ordinal >= position ? c with { Ordinal = c.Ordinal + 1 } : c).ToList();
+
+        columns.Insert(position, new ResultColumn(position, header, typeof(string), true)
+        {
+            Width = IndexWidth,
+            Alignment = ResultAlignment.Right
+        });
+
+        var rows = table.Rows.Select((r, i) => new ResultRow<long>(InsertValue(r, position, i < cells.Count ? cells[i] : string.Empty))
+        {
+            Id = r.Id
+        });
+
+        return new QueryResultSet { Columns = columns, Rows = [.. rows], Source = table.Source };
+    }
+
     public static object GetValueCell(EngineLayout layout,
                                       Func<ulong?, ulong, object> getPointerCell,
                                       MemoryField field,
@@ -171,7 +191,7 @@ internal static class MemoryFieldTableBuilder
             return $"0x{found:X8}";
         }
 
-        if (field.IsFunction)
+        if (field.IsFunction || field.IsLiteral)
         {
             return getFunction?.Invoke(found) ?? $"0x{found:X16}";
         }
@@ -200,5 +220,19 @@ internal static class MemoryFieldTableBuilder
 
             Update(current[index].Tabs, next[index].Tabs, isForced);
         }
+    }
+
+    private static object?[] InsertValue(ResultRow<long> row, int ordinal, object value)
+    {
+        var values = new object?[row.FieldCount + 1];
+
+        for (var index = 0; index < row.FieldCount; index++)
+        {
+            values[index < ordinal ? index : index + 1] = row[index];
+        }
+
+        values[ordinal] = value;
+
+        return values;
     }
 }

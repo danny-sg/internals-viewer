@@ -20,6 +20,8 @@ internal static class EngineLayoutReader
 
     internal const string TextKind = "Text";
 
+    internal const string LiteralKind = "Literal";
+
     internal const string HexPrefix = "0x";
 
     internal const char Separator = '|';
@@ -99,6 +101,8 @@ internal static class EngineLayoutReader
 
                 case BaseKey:
                     GetStructure(structures, ReadKey(name, columns, KeyColumnCount)).Base = columns[2];
+
+                    GetStructure(structures, columns[2]);
                     break;
 
                 case SizeKey:
@@ -178,6 +182,8 @@ internal static class EngineLayoutReader
                     ? FunctionKind
                     : field.IsText
                         ? TextKind
+                        : field.IsLiteral
+                        ? LiteralKind
                         : field.IsHex
                         ? HexKind
                         : field.IsNumber
@@ -236,7 +242,8 @@ internal static class EngineLayoutReader
             Target = target,
             IsFunction = kind == FunctionKind,
             IsText = kind == TextKind,
-            Structure = kind is PointerKind or FunctionKind or NumberKind or HexKind or TextKind
+            IsLiteral = kind == LiteralKind,
+            Structure = kind is PointerKind or FunctionKind or NumberKind or HexKind or TextKind or LiteralKind
                         || decoder is not null
                         || target is not null
                         || format is not null

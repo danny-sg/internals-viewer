@@ -1,0 +1,117 @@
+using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
+
+namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.Compilation;
+
+public class CompilationTreeRowPlanTests
+{
+    private const TraceCompileNodeType Box = TraceCompileNodeType.LinkedObject;
+
+    private const TraceCompileNodeType Embedded = TraceCompileNodeType.EmbeddedObject;
+
+    [Fact]
+    public void Properties_Come_Before_The_Fields_And_A_Field_Leads_From_Its_Row()
+    {
+        var plan = Build(Node(1, -1, Box, "CXteTop") with { Properties = [new TraceCompileProperty("Node Id", "0")] },
+                         Node(2, 1, Box, "CBndOutputs", "Output Columns"));
+
+        Assert.Equal(("|Node Id|0|0; |Output Columns|CBndOutputs|0", 1), (Describe(plan, 1), plan.Anchors[2]));
+    }
+
+    [Fact]
+    public void A_Field_With_Several_Boxes_Shows_Multiple_And_Leads_To_Each_From_One_Row()
+    {
+        var plan = Build(Node(1, -1, Box, "CXteTop"),
+                         Node(2, 1, Box, "CXteTableScan", "Inputs", 0),
+                         Node(3, 1, Box, "CXteTableScan", "Inputs", 1));
+
+        Assert.Equal(("|Inputs|Multiple|0", 0, 0), (Describe(plan, 1), plan.Anchors[2], plan.Anchors[3]));
+    }
+
+    [Fact]
+    public void A_Link_Shows_The_Title_Of_What_It_Leads_To()
+    {
+        var plan = Build(Node(1, -1, Box, "CEsExec") with { Links = [5], LinkFields = new Dictionary<long, string> { [5] = "Program" } },
+                         Node(5, -1, Box, "CEsComp"));
+
+        Assert.Equal(("|Program|CEsComp|0", 0), (Describe(plan, 1), plan.LinkAnchors[(1, 5)]));
+    }
+
+    [Fact]
+    public void A_List_Shows_Its_Items_As_Indexed_Rows()
+    {
+        var plan = Build(Node(1, -1, Box, "CBndOutputs") with { IsList = true },
+                         Node(2, 1, Box, "CValRefSS", "Columns", 0),
+                         Node(3, 1, Box, "CValRefSS", "Columns", 1));
+
+        Assert.Equal(("0|CValRefSS||0; 1|CValRefSS||0", 0, 1), (Describe(plan, 1), plan.Anchors[2], plan.Anchors[3]));
+    }
+
+    [Fact]
+    public void A_Wrapped_Iterator_Shows_Its_Own_Fields_Beneath_Its_Row()
+    {
+        var plan = Build(Node(1, -1, Box, "CQScanProfileNew"),
+                         Node(2, 1, Embedded, "CQScanTopNew", "Iterator") with { IsNested = true },
+                         Node(3, 2, Box, "CQScanProfileNew", "Inputs", 0),
+                         Node(4, 2, Box, "CEsExec", "Top Count Expression"));
+
+        Assert.Equal(("|Iterator|CQScanTopNew|0; |Inputs|CQScanProfileNew|1; |Top Count Expression|CEsExec|1", 1, 2),
+                     (Describe(plan, 1), plan.Anchors[3], plan.Anchors[4]));
+    }
+
+    [Fact]
+    public void A_Wrapped_Iterator_Lists_Its_Properties_Before_Its_Fields()
+    {
+        var plan = Build(Node(1, -1, Box, "CQScanProfileNew"),
+                         Node(2, 1, Embedded, "CQScanTopNew", "Iterator") with
+                         {
+                             IsNested = true,
+                             Properties = [new TraceCompileProperty("Top Count", "100")]
+                         },
+                         Node(3, 2, Box, "CQScanProfileNew", "Inputs", 0));
+
+        Assert.Equal("|Iterator|CQScanTopNew|0; |Top Count|100|1; |Inputs|CQScanProfileNew|1", Describe(plan, 1));
+    }
+
+    [Fact]
+    public void A_Nested_List_Carries_Its_Headings_On_The_Row_That_Names_It()
+    {
+        var plan = Build(Node(1, -1, Box, "CEsComp"),
+                         Node(2, 1, Embedded, "GetDataFromXvar", "Instructions", 0) with { Headings = ["Handler", "Operand"] },
+                         Node(3, 1, Embedded, "End", "Instructions", 1) with { Headings = ["Handler", "Operand"] });
+
+        Assert.Equal(("|Instructions||0; 0|GetDataFromXvar||1; 1|End||1", "Handler,Operand"),
+                     (Describe(plan, 1), string.Join(",", plan.Rows[1][0].Headings)));
+    }
+
+    [Fact]
+    public void A_Wrapped_Object_Has_No_Row_And_Hangs_From_The_Header()
+    {
+        var plan = Build(Node(1, -1, Box, "CQScanProfileNew"), Node(2, 1, Box, "CQScanTopNew", "Inputs", 0) with { IsWrapped = true });
+
+        Assert.Equal((0, -1), (plan.Rows[1].Count, plan.Anchors[2]));
+    }
+
+    private static TraceCompileSnapshotNode Node(long key,
+                                                 long parent,
+                                                 TraceCompileNodeType type,
+                                                 string title,
+                                                 string? field = null,
+                                                 int index = -1)
+        => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
+
+    private static CompilationTreeRowPlan Build(params TraceCompileSnapshotNode[] nodes)
+        => CompilationTreeRowPlan.Build(nodes,
+                                        (n, depth, index, name) => new CompilationTreeRow
+                                        {
+                                            Index = index ?? string.Empty,
+                                            Name = name ?? n.Title,
+                                            Detail = name is null ? n.Detail : n.Value ?? n.Title,
+                                            Depth = depth
+                                        });
+
+    private static string Describe(CompilationTreeRowPlan plan, long box)
+        => string.Join("; ", plan.Rows[box].Select(r => $"{r.Index}|{r.Name}|{r.Detail}|{r.Depth}"));
+}

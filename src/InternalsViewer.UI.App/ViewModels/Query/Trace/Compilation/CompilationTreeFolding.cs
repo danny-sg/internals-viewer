@@ -27,7 +27,9 @@ internal sealed class CompilationTreeFolding
 
     private IReadOnlySet<long> Collapsed { get; }
 
-    public static CompilationTreeFolding Build(IReadOnlyList<CompilationTreeFoldItem> items, IReadOnlySet<long> collapsed)
+    public static CompilationTreeFolding Build(IReadOnlyList<CompilationTreeFoldItem> items,
+                                               IReadOnlySet<long> collapsed,
+                                               IReadOnlySet<long>? hidden = null)
     {
         var byNode = items.ToDictionary(i => i.Node);
 
@@ -60,7 +62,10 @@ internal sealed class CompilationTreeFolding
 
             foreach (var child in children[node])
             {
-                pending.Push(child);
+                if (hidden?.Contains(child) != true)
+                {
+                    pending.Push(child);
+                }
             }
         }
 

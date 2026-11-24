@@ -9,6 +9,8 @@ public sealed class CompilationTreeBox
 
     public const double RowHeight = 18;
 
+    public const double ChevronSpace = 12;
+
     public required long Node { get; init; }
 
     public required string Name { get; init; }

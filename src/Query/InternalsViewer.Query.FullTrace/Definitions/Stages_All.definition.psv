@@ -11,8 +11,10 @@ Version|All
 #   Function    the call that spans the stage, Class::Method
 #   Name        the stage name shown in the app
 #   Role        what code uses the stage for, or empty:
-#                 Parse and Compilation bound a compile, Execution is where its values are bound, Unit is a stage
-#                 the Compilation Tree shows on its own, Query is the call crop to query keeps, Shutdown marks teardown
+#                 Parse and Compilation bound a compile, Execution is where its values are bound, Run is the query's
+#                 own run inside Execution: the Compilation Tree shows Execution as it is when Run starts, and Run lasts
+#                 until Shutdown starts so the rows fetched after Execution returns belong to it. Unit is a stage the
+#                 Compilation Tree shows on its own, Query is the call crop to query keeps, Shutdown marks teardown
 #   Level Slot  an integer argument slot whose value is added to the name, such as the search level. Usually empty.
 #   Colour      a timeline highlight colour as #RRGGBB. Empty means the stage is not highlighted.
 #
@@ -30,6 +32,8 @@ Type|Function|Name|Role|Level Slot|Colour
 Compilation|CSQLSource::FParse|Parse|Parse||
 Compilation|CSQLSource::FCompile|Compilation|Compilation||
 Compilation|CProchdr::FNormalizeStep|Algebrization|Unit||
+Compilation|FDecodeTreeForAutoparam|Parameterization|||
+Compilation|CStmtPrepQuery::Init|Parameterized Compilation|||
 Compilation|PqoBuild|Plan Build|Unit||
 Compilation|COptContext::PqteOptimizeWrapper|Optimization|||
 Compilation|COptContext::PexprSimplify|Simplification|||
@@ -37,6 +41,9 @@ Compilation|COptContext::PexprSearchPlan|Plan Search|||
 Compilation|CMemo::PerformOptimizationStage|Search||1|
 Compilation|CXteBuilder::Prepare|Plan Objects|||
 Compilation|CXStmtQuery::SetupQueryScanAndExpression|Execution Setup|Execution||
+Compilation|CQuery::CreateExecPlan|Iterator Build|||
+Compilation|CQueryScan::StartupQuery|Query Run|Run||
+Compilation|CXStmtQuery::ShutdownNormal|Shutdown|Shutdown||
 Query|CSQLSource::Transform|Compilation|||#90EE90
 Query|CQuery::CreateExecPlan|Setup|||#87CEFA
 Query|CXStmtQuery::ErsqExecuteQuery|Execution|Query||

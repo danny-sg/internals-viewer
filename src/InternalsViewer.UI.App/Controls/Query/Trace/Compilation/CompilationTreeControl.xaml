@@ -16,6 +16,9 @@
                     <SolidColorBrush x:Key="CompilationValueBrush" Color="#FFFFFF"/>
                     <SolidColorBrush x:Key="CompilationStageBrush" Color="#EBEBEB"/>
                     <SolidColorBrush x:Key="CompilationBorderBrush" Color="#BDBDBD"/>
+                    <SolidColorBrush x:Key="CompilationCurrentBrush" Color="#FFF2E3"/>
+                    <SolidColorBrush x:Key="CompilationOutputBrush" Color="#1E6B2E"/>
+                    <SolidColorBrush x:Key="CompilationOutputRowBrush" Color="#EAF6EA"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -40,6 +43,10 @@
             <Border x:Name="BorderProbe" Width="0" Height="0" Background="{ThemeResource CompilationBorderBrush}"/>
             <Border x:Name="AccentProbe" Width="0" Height="0" Background="{ThemeResource AccentFillColorDefaultBrush}"/>
             <Border x:Name="TextProbe" Width="0" Height="0" Background="{ThemeResource TextFillColorPrimaryBrush}"/>
+            <Border x:Name="HeadingProbe" Width="0" Height="0" Background="{ThemeResource TextFillColorTertiaryBrush}"/>
+            <Border x:Name="CurrentProbe" Width="0" Height="0" Background="{ThemeResource CompilationCurrentBrush}"/>
+            <Border x:Name="OutputProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputBrush}"/>
+            <Border x:Name="OutputRowProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputRowBrush}"/>
             <Border x:Name="HoverProbe" Width="0" Height="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
         </StackPanel>
 

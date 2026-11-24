@@ -6,6 +6,7 @@ public enum TraceStageRole
     Parse,
     Compilation,
     Execution,
+    Run,
     Unit,
     Query,
     Shutdown

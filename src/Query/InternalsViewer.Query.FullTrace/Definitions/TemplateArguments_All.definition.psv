@@ -1,0 +1,33 @@
+Version|All
+#
+# PURPOSE
+# Engine templates that take SQL type ids as arguments, such as CTEsCompare<56,56> for comparing two int values. Their
+# names are shown with the type names in place of the numbers wherever a symbol is shown: CTEsCompare<Int,Int>.
+#
+# FORMAT
+# Template|Arguments
+#   Template   the template name, without its arguments
+#   Arguments  one role per argument, separated by commas:
+#                Type  the argument is a SQL type id, shown as the type's name
+#                -     the argument is something else and is left as it is
+#
+# HOW TO UPDATE
+# - Add a line only when every name using the template has been seen to pass a type at each Type position. Numbers in
+#   other templates mean other things, such as Spinlock<35,1,268435714>.
+# - A name whose argument count differs from the line is left as it is.
+# - A type passed to a template can differ from the column's own type: TCValSSInRowExprFilter<165,0,0> reads a varchar
+#   column as varbinary.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+Template|Arguments
+CTEsCompare|Type,Type
+CTEsConvert|Type,Type
+CTEsConvertToStr|Type
+CTEsArith|-,Type,Type,-,-
+CXVariantPerformCompare|Type,Type
+CXVariantPerformUnOpHash|Type,-
+TCValSSInRowExprFilter|Type,-,-

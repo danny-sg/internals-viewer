@@ -77,8 +77,6 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         Loader = new PlayheadLoader<CompilationTreeLoad>(TimeSpan.FromMilliseconds(LoadInterval), Apply, b => IsLoading = b);
     }
 
-    public event EventHandler<(TracePosition From, TracePosition To)>? ScopeRequested;
-
     public event EventHandler? ChangesChanged;
 
     public string Title => TreeTitle;
@@ -103,6 +101,8 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
     private HashSet<long> CollapsedNodes { get; } = [];
 
+    private HashSet<(long Node, int Row)> ToggledRows { get; } = [];
+
     private ConcurrentDictionary<string, CompilationTreeBadge[]> Badges { get; } = new();
 
     public void SetPlayhead(TracePosition? position)
@@ -124,17 +124,10 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                                  ShownPosition,
                                                  ShownNames,
                                                  [.. CollapsedNodes],
+                                                 [.. ToggledRows],
                                                  SelectedRoot?.Stage ?? TraceCompileTree.AllStages);
 
         Loader.Request(() => Load(request));
-    }
-
-    public void RequestScope()
-    {
-        if (ShownTree is { } tree)
-        {
-            ScopeRequested?.Invoke(this, (tree.FromPosition, tree.ToPosition));
-        }
     }
 
     public void JumpTo(CompilationTreeStage stage)
@@ -165,11 +158,23 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         Refresh();
     }
 
+    private void ToggleRow(long node, int row)
+    {
+        if (!ToggledRows.Remove((node, row)))
+        {
+            ToggledRows.Add((node, row));
+        }
+
+        Refresh();
+    }
+
     private void Apply(CompilationTreeLoad load)
     {
         if (ShownTree is not null && !ReferenceEquals(ShownTree, load.Tree))
         {
             CollapsedNodes.Clear();
+
+            ToggledRows.Clear();
         }
 
         var isNewTree = !ReferenceEquals(ShownTree, load.Tree);
@@ -201,8 +206,6 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
         if (isNewTree && load.Tree is not null)
         {
-            RequestScope();
-
             ChangesChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -234,44 +237,79 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
         var boxes = snapshot.Nodes.Where(n => !IsEmbedded(n)).ToList();
 
-        var rows = new Dictionary<long, List<CompilationTreeRow>>();
+        var plan = CompilationTreeRowPlan.Build(snapshot.Nodes, (n, depth, index, name) => CreateRow(n, depth, index, name, at, previous));
 
-        var rowIndexes = new Dictionary<long, int>();
+        var toggledRows = isSameTree ? request.ToggledRows : [];
 
-        foreach (var node in snapshot.Nodes.Where(IsEmbedded))
-        {
-            var owner = owners[node.Key].Box;
+        var folded = boxes.Where(n => n.IsFolded && plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
+                          .Select(n => (owners[n.Key].Box, plan.Anchors[n.Key]))
+                          .ToHashSet();
 
-            rows.TryAdd(owner, []);
+        var collapsedRows = folded.Concat(toggledRows).Where(r => folded.Contains(r) != toggledRows.Contains(r)).ToHashSet();
 
-            rowIndexes[node.Key] = rows[owner].Count;
-
-            rows[owner].Add(CreateRow(node, owners[node.Key].Depth, at, previous));
-        }
+        var hidden = boxes.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && collapsedRows.Contains((owners[n.Key].Box, row)))
+                          .Select(n => n.Key)
+                          .ToHashSet();
 
         var folding = CompilationTreeFolding.Build(boxes.Select(n => GetFoldItem(n, owners[n.Key].Box, at, previous)).ToList(),
-                                                   isSameTree ? request.CollapsedNodes : []);
+                                                   isSameTree ? request.CollapsedNodes : [],
+                                                   hidden);
 
         var items = new List<CompilationTreeLayoutItem>();
 
         foreach (var node in boxes.Where(n => folding.IsVisible(n.Key)))
         {
-            var nodeRows = rows.GetValueOrDefault(node.Key) ?? new List<CompilationTreeRow>();
+            var nodeRows = plan.Rows.GetValueOrDefault(node.Key) ?? new List<CompilationTreeRow>();
 
             var box = CreateBox(tree, node, at, previous, previousNames, folding, nodeRows);
 
-            items.Add(new CompilationTreeLayoutItem(box, owners[node.Key].Box, false, rowIndexes.GetValueOrDefault(node.Parent, -1)));
+            items.Add(new CompilationTreeLayoutItem(box,
+                                                    owners[node.Key].Box,
+                                                    false,
+                                                    plan.Anchors.GetValueOrDefault(node.Key, -1),
+                                                    node.IsOwned,
+                                                    node.IsWrapped));
         }
 
         var names = snapshot.Nodes.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
 
-        var links = snapshot.Nodes.Where(n => n.Links.Count > 0)
-                                  .SelectMany(n => n.Links.Select(t => GetLink(n, t, owners, rowIndexes)))
-                                  .ToList();
+        var allLinks = snapshot.Nodes.Where(n => n.Links.Count > 0)
+                                     .SelectMany(n => n.Links.Select(t => GetLink(n, t, owners, plan)))
+                                     .ToList();
 
-        var scene = CompilationTreeLayout.Build(items, snapshot.Unit, links);
+        MarkLinkedRows(boxes, owners, plan, allLinks, collapsedRows);
+
+        var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
+                            .Concat(snapshot.Nodes.SelectMany(n => n.Fills.Select(t => new CompilationTreeLink(n.Key, -1, t, true))))
+                            .ToList();
+
+        var scene = CompilationTreeLayout.Build(items, snapshot.Unit, links, tree.GetDirection(root));
 
         return new CompilationTreeLoad(tree, at, names, scene, GetStatus(tree, at), GetChange(tree, at));
+    }
+
+    private void MarkLinkedRows(List<TraceCompileSnapshotNode> boxes,
+                                Dictionary<long, (long Box, int Depth)> owners,
+                                CompilationTreeRowPlan plan,
+                                List<CompilationTreeLink> links,
+                                HashSet<(long Node, int Row)> collapsedRows)
+    {
+        var linked = boxes.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
+                          .Select(n => (owners[n.Key].Box, plan.Anchors[n.Key]))
+                          .Concat(links.Where(l => l.Row >= 0).Select(l => (l.Source, l.Row)))
+                          .ToHashSet();
+
+        foreach (var (box, row) in linked)
+        {
+            if (plan.Rows.TryGetValue(box, out var rows) && row < rows.Count)
+            {
+                rows[row].IsLinked = true;
+
+                rows[row].IsCollapsed = collapsedRows.Contains((box, row));
+
+                rows[row].Toggle = () => ToggleRow(box, row);
+            }
+        }
     }
 
     private static TraceCompileTree GetTree(IReadOnlyList<TraceCompileTree> trees, TracePosition? playhead)
@@ -310,8 +348,10 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
     private static CompilationTreeLink GetLink(TraceCompileSnapshotNode node,
                                                long target,
                                                Dictionary<long, (long Box, int Depth)> owners,
-                                               Dictionary<long, int> rowIndexes)
-        => new(IsEmbedded(node) ? owners[node.Key].Box : node.Key, rowIndexes.GetValueOrDefault(node.Key, -1), target);
+                                               CompilationTreeRowPlan plan)
+        => new(IsEmbedded(node) ? owners[node.Key].Box : node.Key,
+               plan.LinkAnchors.TryGetValue((node.Key, target), out var row) ? row : plan.EmbeddedRows.GetValueOrDefault(node.Key, -1),
+               target);
 
     private static CompilationTreeFoldItem GetFoldItem(TraceCompileSnapshotNode node,
                                                        long parent,
@@ -345,17 +385,25 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
     private static bool IsLive(TraceCompileTree tree, int stage, TracePosition at)
         => tree.Stages[stage].Span.From.Position <= at && at < tree.Stages[stage].Span.To.Position;
 
-    private CompilationTreeRow CreateRow(TraceCompileSnapshotNode node, int depth, TracePosition at, TracePosition? previous)
+    private CompilationTreeRow CreateRow(TraceCompileSnapshotNode node,
+                                         int depth,
+                                         string? index,
+                                         string? name,
+                                         TracePosition at,
+                                         TracePosition? previous)
     {
         var block = History.Store.GetBlock(node.Address, at);
 
         return new CompilationTreeRow
         {
-            Name = node.Title,
-            Detail = node.Detail,
+            Index = index ?? string.Empty,
+            Name = name ?? node.Title,
+            Detail = name is null ? node.Detail : node.Value ?? node.Title,
             Depth = depth,
             ToolTip = string.Join(Environment.NewLine, GetToolTipLines(node, null).Where(l => l.Length > 0)),
             IsNew = IsNew(node.FromPosition, at, previous),
+            IsCurrent = node.IsCurrent,
+            IsOutput = node.IsOutput,
             Open = block >= 0 ? () => ShowMemory(block, node.Address, at) : null,
             Hover = block >= 0 ? h => Navigator.HighlightMemory(h ? block : null) : null
         };
@@ -460,6 +508,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                                  TracePosition? Position,
                                                  IReadOnlyDictionary<long, string> Names,
                                                  HashSet<long> CollapsedNodes,
+                                                 HashSet<(long Node, int Row)> ToggledRows,
                                                  int Root);
 
     private sealed record CompilationTreeLoad(TraceCompileTree? Tree,

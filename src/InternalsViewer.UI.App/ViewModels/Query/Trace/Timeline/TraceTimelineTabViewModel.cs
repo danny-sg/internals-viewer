@@ -266,16 +266,12 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         {
             Query.Layout.Show(existing);
 
-            (existing.Content as CompilationTreeViewModel)?.RequestScope();
-
             return;
         }
 
         var tree = new CompilationTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory);
 
         tree.ChangesChanged += OnCompilationChangesChanged;
-
-        tree.ScopeRequested += OnCompilationScopeRequested;
 
         tree.SetPlayhead(Playhead);
 
@@ -1157,9 +1153,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private void OnCompilationChangesChanged(object? sender, EventArgs e) => ShowCompilationChanges();
 
-    private void OnCompilationScopeRequested(object? sender, (TracePosition From, TracePosition To) scope)
-        => Chart?.TrimBetween(scope.From, scope.To);
-
     private void ShowCompilationChanges()
     {
         if (CompilationDocument is { } document
@@ -1185,8 +1178,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     private void ReleaseCompilation(CompilationTreeViewModel tree)
     {
         tree.ChangesChanged -= OnCompilationChangesChanged;
-
-        tree.ScopeRequested -= OnCompilationScopeRequested;
 
         Chart?.SetCompilationSteps(null);
 

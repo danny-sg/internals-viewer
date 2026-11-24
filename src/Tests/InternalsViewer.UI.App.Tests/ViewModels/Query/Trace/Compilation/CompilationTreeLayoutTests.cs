@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation.CompilationTreeLayout;
@@ -166,7 +167,8 @@ public class CompilationTreeLayoutTests
 
         var (plain, items) = (GetItems(), GetItems());
 
-        CompilationTreeLink[] links = [.. Enumerable.Range(0, 20).Select(i => new CompilationTreeLink(i * 37 % 60, -1, (i * 53 + 11) % 60))];
+        CompilationTreeLink[] links =
+            [.. Enumerable.Range(0, 20).Select(i => new CompilationTreeLink(i * 37 % 60, -1, (i * 53 + 11) % 60))];
 
         Build(plain);
 
@@ -195,6 +197,120 @@ public class CompilationTreeLayoutTests
         var tree = scene.Connections.Where(c => c.Source != 4).SelectMany(c => c.Lines).ToList();
 
         Assert.Equal(0, link.Sum(l => tree.Count(t => IsCrossing(l, t))));
+    }
+
+    [Fact]
+    public void Children_Of_One_Row_Share_One_Line_Out_Of_It()
+    {
+        var parent = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "0", Detail = "GetData" }]
+        };
+
+        var scene = Build([new(parent, -1, false), new(Box(1), 0, false, 0), new(Box(2), 0, false, 0)]);
+
+        var right = parent.X + parent.Width;
+
+        Assert.Equal(1, scene.Lines.Count(l => l.X1 == right || l.X2 == right));
+    }
+
+    [Fact]
+    public void Left_Right_Puts_Children_In_A_Column_To_The_Right_Level_With_Their_Row()
+    {
+        var parent = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "0", Detail = "GetData" }, new CompilationTreeRow { Name = "1", Detail = "End" }]
+        };
+
+        var scene = Build([new(parent, -1, false), Item(1, 0), new(Box(2), 0, false, 1)], direction: TraceCompileDirection.LeftRight);
+
+        var (first, second) = (scene.Boxes[1], scene.Boxes[2]);
+
+        var rowMiddle = parent.Y + HeaderHeight + 1.5 * CompilationTreeBox.RowHeight;
+
+        Assert.Equal((true, first.X, parent.Y, true),
+                     (first.X > parent.X + parent.Width, second.X, first.Y, second.Y + HeaderHeight / 2 >= rowMiddle));
+    }
+
+    [Fact]
+    public void Separate_Roots_Are_Stacked_In_Left_Right()
+    {
+        var scene = Build([Item(0, -1), Item(1, -1)], direction: TraceCompileDirection.LeftRight);
+
+        Assert.Equal((Margin, true), (scene.Boxes[1].X, scene.Boxes[1].Y > scene.Boxes[0].Y + scene.Boxes[0].Height));
+    }
+
+    [Fact]
+    public void A_Link_To_The_Box_Below_Leaves_From_The_Bottom_And_Enters_At_The_Top()
+    {
+        var scene = Build([Item(0, -1), Item(1, 0), Item(2, 0)], links: [new(1, -1, 2)], direction: TraceCompileDirection.LeftRight);
+
+        var (upper, lower) = (scene.Boxes[1], scene.Boxes[2]);
+
+        var link = scene.Connections.Single(c => c.Source == 1).Lines;
+
+        Assert.Equal([(upper.Y + upper.Height, lower.Y)], link.Select(l => (l.Y1, l.Y2)));
+    }
+
+    [Fact]
+    public void Links_From_One_Row_To_Different_Boxes_Leave_By_Separate_Lines()
+    {
+        var source = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "0", Detail = "GetData" }]
+        };
+
+        CompilationTreeLink[] links = [new(0, 0, 1), new(0, 0, 2)];
+
+        var scene = Build([new(source, -1, false), Item(1, -1), Item(2, -1)], links: links);
+
+        var paths = scene.Connections.Where(c => c.Source == 0).Select(c => c.Lines).ToList();
+
+        var shared = paths[0].Sum(l => paths[1].Count(o => RunAlong(l, o)));
+
+        Assert.Equal((2, 0), (scene.Lines.Count(l => IsOnEdge(l.X1, l.Y1, source)), shared));
+    }
+
+    [Fact]
+    public void Links_Into_One_Box_Join_Before_They_Reach_It()
+    {
+        CompilationTreeLink[] links = [new(1, -1, 0), new(2, -1, 0)];
+
+        var scene = Build([Item(0, -1), Item(1, -1), Item(2, -1)], links: links);
+
+        var target = scene.Boxes[0];
+
+        Assert.Equal(1, scene.Lines.Count(l => IsOnEdge(l.X2, l.Y2, target) || IsOnEdge(l.X1, l.Y1, target)));
+    }
+
+    [Fact]
+    public void Each_Link_Keeps_Its_Whole_Path_From_Its_Box_To_The_Box_It_Reaches()
+    {
+        var source = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "0", Detail = "GetData" }]
+        };
+
+        CompilationTreeLink[] links = [new(0, 0, 1), new(0, 0, 2)];
+
+        var scene = Build([new(source, -1, false), Item(1, -1), Item(2, -1)], links: links);
+
+        var ends = scene.Connections.Select(c => (IsOnEdge(c.Lines[0].X1, c.Lines[0].Y1, source),
+                                                  IsOnEdge(c.Lines[^1].X2, c.Lines[^1].Y2, scene.Boxes[(int)c.Target])));
+
+        Assert.Equal([(true, true), (true, true)], ends);
     }
 
     [Fact]
@@ -299,8 +415,126 @@ public class CompilationTreeLayoutTests
             : Math.Abs(first.X1 - second.X1) < 1 && Shares(first.Y1, first.Y2, second.Y1, second.Y2);
     }
 
+    private static bool IsOnEdge(double x, double y, CompilationTreeBox box)
+    {
+        var (right, bottom) = (box.X + box.Width, box.Y + box.Height);
+
+        var isAcross = y >= box.Y - 0.5 && y <= bottom + 0.5;
+
+        var isAlong = x >= box.X - 0.5 && x <= right + 0.5;
+
+        return (isAcross && (Math.Abs(x - box.X) < 0.5 || Math.Abs(x - right) < 0.5))
+               || (isAlong && (Math.Abs(y - box.Y) < 0.5 || Math.Abs(y - bottom) < 0.5));
+    }
+
     private static bool Shares(double a1, double a2, double b1, double b2)
         => Math.Min(Math.Max(a1, a2), Math.Max(b1, b2)) - Math.Max(Math.Min(a1, a2), Math.Min(b1, b2)) > 1;
+
+    [Fact]
+    public void A_Wrapper_Sits_Just_Above_The_Object_It_Wraps_Centred_On_It()
+    {
+        var scene = Build([Item(0, -1), new(Box(1), 0, false, IsWrapped: true)], direction: TraceCompileDirection.LeftRight);
+
+        var (wrapper, wrapped) = (scene.Boxes[0], scene.Boxes[1]);
+
+        Assert.Equal((wrapper.Y + wrapper.Height + 6, wrapper.X + wrapper.Width / 2),
+                     (wrapped.Y, wrapped.X + wrapped.Width / 2));
+    }
+
+    [Fact]
+    public void An_Owned_Object_Sits_Below_Its_Owner_And_A_Reference_Beside_It()
+    {
+        var owner = Box(0);
+
+        var scene = Build([new(owner, -1, false), new(Box(1), 0, false, IsOwned: true), Item(2, 0)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var (parent, owned, reference) = (scene.Boxes[0], scene.Boxes[1], scene.Boxes[2]);
+
+        Assert.Equal((true, true, true, true),
+                     (owned.Y > parent.Y + parent.Height,
+                      owned.X > parent.X && owned.X < parent.X + parent.Width,
+                      reference.X > parent.X + parent.Width,
+                      reference.Y < owned.Y));
+    }
+
+    [Fact]
+    public void A_Wrapper_Takes_The_Width_Of_The_Wider_Of_It_And_What_It_Wraps()
+    {
+        var wrapper = new CompilationTreeBox { Node = 0, Name = "CQScanLightProfileNew Wrapping A Long Name", Detail = string.Empty };
+
+        var scene = Build([new(wrapper, -1, false), new(Box(1), 0, false, IsWrapped: true)], direction: TraceCompileDirection.LeftRight);
+
+        Assert.Equal((true, scene.Boxes[0].Width), (scene.Boxes[0].Width > BoxWidth, scene.Boxes[1].Width));
+    }
+
+    [Fact]
+    public void An_Owned_Object_Is_Reached_From_The_Row_That_Names_It()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanTableScanNew",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Rowset" }, new CompilationTreeRow { Name = "Prefetch Buffer" }]
+        };
+
+        var scene = Build([new(owner, -1, false), new(Box(1), 0, false, 1, IsOwned: true)], direction: TraceCompileDirection.LeftRight);
+
+        var (path, owned) = (scene.Connections.Single().Lines, scene.Boxes[1]);
+
+        Assert.Equal((owner.X, owner.Y + HeaderHeight + 1.5 * CompilationTreeBox.RowHeight, owned.X, owned.Y + HeaderHeight / 2),
+                     (path[0].X1, path[0].Y1, path[^1].X2, path[^1].Y2));
+    }
+
+    [Fact]
+    public void Owned_Objects_Named_By_One_Row_Share_One_Lane_Beside_The_Owner()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Build Input Values" }]
+        };
+
+        var scene = Build([new(owner, -1, false), new(Box(1), 0, false, 0, IsOwned: true), new(Box(2), 0, false, 0, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var lanes = scene.Connections.Select(c => c.Lines[1].X1).Distinct().ToList();
+
+        Assert.Equal((1, true), (lanes.Count, lanes[0] < owner.X));
+    }
+
+    [Fact]
+    public void A_Dotted_Link_Leaves_The_Right_Of_Its_Box_And_Is_Dotted_All_The_Way()
+    {
+        var scene = Build([Item(0, -1), Item(1, -1)], links: [new(1, -1, 0, true)]);
+
+        var (target, source) = (scene.Boxes[0], scene.Boxes[1]);
+
+        var path = scene.Connections.Single(c => c.Source == 1).Lines;
+
+        Assert.Equal((true, source.X + source.Width, true),
+                     (target.X < source.X, path[0].X1, path.All(l => l.IsDotted)));
+    }
+
+    [Fact]
+    public void The_Line_From_An_Output_Row_Is_An_Output()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "0", Detail = "GetData" },
+                    new CompilationTreeRow { Name = "1", Detail = "SetMultData", IsOutput = true }]
+        };
+
+        var scene = Build([new(owner, -1, false), new(Box(1), 0, false, 0), new(Box(2), 0, false, 1)]);
+
+        Assert.Equal([false, true], scene.Connections.OrderBy(c => c.Row).Select(c => c.IsOutput));
+    }
 
     private static CompilationTreeLayoutItem Item(int node, int parent) => new(Box(node), parent, false);
 

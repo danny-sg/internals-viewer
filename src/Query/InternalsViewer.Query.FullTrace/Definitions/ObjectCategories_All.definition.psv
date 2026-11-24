@@ -11,6 +11,13 @@
 #
 # HOW TO UPDATE
 # - Every matching line adds its badge, so keep patterns narrow enough not to badge unrelated classes.
+# - The first four stages follow the query. ParseAndBind is what parsing, algebrization and name binding construct.
+#   Optimization is what the optimizer constructs while it simplifies and searches, and the expression trees it works
+#   on, which every step adds to. Compilation is the compiled plan: the plan objects the optimizer copies out once it
+#   has a plan, and the expressions and references CXteBuilder::Prepare compiles for them. Execution is what is
+#   constructed when the plan is set up to run and while it runs.
+# - A class that belongs to a family, such as the value references, the values or the storage engine, keeps the family's
+#   badge in the family's stage and takes the stage that constructs it on its other badge.
 #
 # Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
 # File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
@@ -34,7 +41,6 @@ CQName*|Name Binding|ParseAndBind
 CSymTab|Name Binding|ParseAndBind
 CBindEnv|Name Binding|ParseAndBind
 CBinding|Name Binding|ParseAndBind
-CBndOutputs|Name Binding|ParseAndBind
 CObjName|Name Binding|ParseAndBind
 CMultiPart*|Name Binding|ParseAndBind
 IdPart|Name Binding|ParseAndBind
@@ -53,7 +59,7 @@ CPhysOpArg|Physical Operator|Optimization
 CScaOp_*|Scalar Operator|Optimization
 CAncOp_PrjList|Projection List|Optimization
 CAncOp_PrjEl|Projection Element|Optimization
-COptExpr*|Memo|Optimization
+COptExpr*|Expression Tree|Optimization
 CMemo|Memo|Optimization
 CGroup|Memo|Optimization
 CGroupExpr|Memo|Optimization
@@ -113,6 +119,7 @@ CXCodeInst|Instruction|Compilation
 CProchdr|Compiled Plan|Compilation
 CVRTableComp|Compiled Plan|Compilation
 CQte*|Compiled Plan|Compilation
+CBndOutputs|Compiled Plan|Compilation
 CReloadContext|Compiled Plan|Compilation
 CRiLeaf|Seek Range|Compilation
 CRiGroup|Seek Range|Compilation
@@ -156,46 +163,51 @@ CQryMemManager|Memory Grant|Execution
 CStoreMemEstimation*|Memory Grant|Execution
 
 CValRef*|Value Reference|ValueReferences
-CValRefSS|Storage Engine|ValueReferences
-CValRefOrdinal*|Operator|ValueReferences
-CValRefPrefetch|Operator|ValueReferences
-CValRefCalculated|Expression|ValueReferences
-CValRefAlgCalc|Expression|ValueReferences
-CValRefJoin|Join|ValueReferences
+CValRefSS|Storage Engine|Compilation
+CValRefOrdinal*|Operator|Compilation
+CValRefPrefetch|Operator|Compilation
+CValRefCalculated|Expression|Compilation
+CValRefAlgCalc|Expression|ParseAndBind
+CValRefJoin|Join|Compilation
 CValRefBatch*|Batch|ValueReferences
-CValRefComp|Compiled|ValueReferences
+CValRefComp|Compiled|Compilation
 CValRef*Table|Table|ValueReferences
-CValRefAlgChecksum|System Column|ValueReferences
-CValRefAlgGeneration|System Column|ValueReferences
-CValRefAlgLockres|System Column|ValueReferences
-CValRefAlgPhysLocator|System Column|ValueReferences
-CValRefAlgRowDump|System Column|ValueReferences
+CValRefAlgChecksum|System Column|ParseAndBind
+CValRefAlgGeneration|System Column|ParseAndBind
+CValRefAlgLockres|System Column|ParseAndBind
+CValRefAlgPhysLocator|System Column|ParseAndBind
+CValRefAlgRowDump|System Column|ParseAndBind
 CValRef*RID|RID|ValueReferences
-CValRefRow|Row|ValueReferences
+CValRefRow|Row|Compilation
 CValRefSetRange|Range|ValueReferences
-CValRefVirtual|Virtual|ValueReferences
-CValRefTracker|Tracker|ValueReferences
+CValRefVirtual|Virtual|Optimization
+CValRefTracker|Tracker|Optimization
 
-CValComp|Value Provider|Values
-CValExec|Value Provider|Values
-CValExpr|Value Provider|Values
-CValSSTable|Value Provider|Values
-CValHash*|Value Provider|Values
-CValRow*|Value Provider|Values
-CValSetRange|Value Provider|Values
-CValEs*|Value Provider|Values
-CValOds*|Value Provider|Values
-CValComp|Compiled|Values
-CValExec|Executable|Values
-CValExpr|Expression|Values
-CValSSTable|Storage Engine|Values
-CValHash|Hash|Values
-CValHash*Switch|Hash Switch|Values
-CValRowHash|Hash|Values
-CValRow|Row|Values
-CValOds*|Row|Values
+CValComp|Value|Values
+CValExec|Value|Values
+CValExpr|Value|Values
+CValSSTable|Value|Values
+CValHash*|Value|Values
+CValRow*|Value|Values
+CValSetRange|Value|Values
+CValEs*|Value|Values
+CValOds*|Value|Values
+CValConst*|Value|Values
+TCVal*|Value|Values
+CValComp|Compiled|Compilation
+CValExec|Executable|Execution
+CValExpr|Expression|Execution
+CValSSTable|Storage Engine|Execution
+CValHash|Hash|Execution
+CValHash*Switch|Hash Switch|Execution
+CValRowHash|Hash|Execution
+CValRow|Row|Execution
+CValOds*|Row|Compilation
+CValConstXVar|Variant|Execution
+TCValSS*|Storage Engine|Execution
+Prefetch Buffer|Buffer|Execution
 CValSetRange|Range|Values
-CValEsConst*|Constant|Values
+CValEsConst*|Constant|Compilation
 CValHash*|Hash Table|Execution
 CValRowHash|Hash Table|Execution
 CTypeInfo|Type Info|Values
@@ -205,6 +217,40 @@ CMapComp*|Column Mapping|Values
 MapPvr|Column Mapping|Values
 CRemap*|Column Mapping|Values
 
+Rowset*|Storage Engine|Storage
+*Rowset|Storage Engine|Storage
+SERowsetId|Storage Engine|Storage
+DatasetSession*|Storage Engine|Storage
+*DataSetSession|Storage Engine|Storage
+*UsageDescriptor|Storage Engine|Storage
+UserInfo|Storage Engine|Storage
+AccBindings*|Storage Engine|Storage
+ColumnBinding|Storage Engine|Storage
+tagDBBINDING|Storage Engine|Storage
+SEBindings|Storage Engine|Storage
+SingleColAccessor|Storage Engine|Storage
+AccessorCache|Storage Engine|Storage
+CAccessorRelease|Storage Engine|Storage
+BTree*|Storage Engine|Storage
+IndexRowScanner|Storage Engine|Storage
+IndexPageManager|Storage Engine|Storage
+KeyRangeObject|Storage Engine|Storage
+HoBt*|Storage Engine|Storage
+VisibleHoBt|Storage Engine|Storage
+CTreeHandle|Storage Engine|Storage
+AllocationCaches*|Storage Engine|Storage
+PageCache|Storage Engine|Storage
+StateInfo|Storage Engine|Storage
+Page|Storage Engine|Storage
+PageHandle|Storage Engine|Storage
+HPageHandle|Storage Engine|Storage
+PageContext|Storage Engine|Storage
+*WorkFile*|Storage Engine|Storage
+*WorkTable*|Storage Engine|Storage
+WFResourceMgr|Storage Engine|Storage
+Lob*|Storage Engine|Storage
+CBlob*|Storage Engine|Storage
+CLob*|Storage Engine|Storage
 Rowset*|Rowset|Storage
 *Rowset|Rowset|Storage
 SERowsetId|Rowset|Storage

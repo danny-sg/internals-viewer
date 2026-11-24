@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
+
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
+
+internal sealed class CompilationTreeRowPlan
+{
+    private const string MultipleText = "Multiple";
+
+    private const int HeaderRow = -1;
+
+    private CompilationTreeRowPlan(IReadOnlyList<TraceCompileSnapshotNode> nodes,
+                                   Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> createRow)
+    {
+        Children = nodes.Where(n => n.Parent != n.Key).ToLookup(n => n.Parent);
+
+        Titles = nodes.DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
+
+        CreateRow = createRow;
+    }
+
+    public Dictionary<long, List<CompilationTreeRow>> Rows { get; } = [];
+
+    public Dictionary<long, int> Anchors { get; } = [];
+
+    public Dictionary<(long Source, long Target), int> LinkAnchors { get; } = [];
+
+    public Dictionary<long, int> EmbeddedRows { get; } = [];
+
+    private ILookup<long, TraceCompileSnapshotNode> Children { get; }
+
+    private Dictionary<long, string> Titles { get; }
+
+    private Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> CreateRow { get; }
+
+    public static CompilationTreeRowPlan Build(IReadOnlyList<TraceCompileSnapshotNode> nodes,
+                                               Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> createRow)
+    {
+        var plan = new CompilationTreeRowPlan(nodes, createRow);
+
+        foreach (var box in nodes.Where(n => !IsEmbedded(n)))
+        {
+            var rows = new List<CompilationTreeRow>();
+
+            plan.Rows[box.Key] = rows;
+
+            rows.AddRange(box.Properties.Select(p => new CompilationTreeRow { Name = p.Name, Detail = p.Value }));
+
+            plan.AddFields(box, rows, 0, HeaderRow);
+        }
+
+        return plan;
+    }
+
+    private static bool IsEmbedded(TraceCompileSnapshotNode node) => node.Type == TraceCompileNodeType.EmbeddedObject;
+
+    private static string? GetIndex(TraceCompileSnapshotNode node)
+        => node.Index >= 0 ? node.Index.ToString(CultureInfo.InvariantCulture) : null;
+
+    private void AddFields(TraceCompileSnapshotNode owner, List<CompilationTreeRow> rows, int depth, int anchor)
+    {
+        var children = Children[owner.Key].ToList();
+
+        var fields = children.Select(c => c.Field)
+                             .Concat(owner.Links.Select(t => owner.LinkFields.GetValueOrDefault(t)))
+                             .Distinct()
+                             .ToList();
+
+        foreach (var field in fields)
+        {
+            var members = children.Where(c => c.Field == field).ToList();
+
+            var targets = owner.Links.Where(t => owner.LinkFields.GetValueOrDefault(t) == field).ToList();
+
+            if (field is null)
+            {
+                AddUnnamed(owner, members, targets, rows, depth, anchor);
+            }
+            else if (owner.IsList && members.Count > 0 && members.TrueForAll(m => m.Index >= 0))
+            {
+                AddItems(members.OrderBy(m => m.Index), depth, rows);
+
+                AddTargets(owner, field, [], targets, rows, depth);
+            }
+            else
+            {
+                var embedded = members.Where(IsEmbedded).ToList();
+
+                if (embedded is [{ Index: < 0 } single])
+                {
+                    AddEmbedded(single, depth, null, field, rows);
+                }
+                else if (embedded.Count > 0)
+                {
+                    rows.Add(new CompilationTreeRow { Name = field, Depth = depth, Headings = embedded[0].Headings });
+
+                    AddItems(embedded.OrderBy(m => m.Index), depth + 1, rows);
+                }
+
+                AddTargets(owner, field, [.. members.Where(m => !IsEmbedded(m))], targets, rows, depth);
+            }
+        }
+    }
+
+    private void AddUnnamed(TraceCompileSnapshotNode owner,
+                            List<TraceCompileSnapshotNode> members,
+                            List<long> targets,
+                            List<CompilationTreeRow> rows,
+                            int depth,
+                            int anchor)
+    {
+        foreach (var member in members)
+        {
+            if (IsEmbedded(member))
+            {
+                AddEmbedded(member, depth, GetIndex(member), null, rows);
+            }
+            else
+            {
+                Anchors[member.Key] = anchor;
+            }
+        }
+
+        foreach (var target in targets)
+        {
+            LinkAnchors[(owner.Key, target)] = anchor;
+        }
+    }
+
+    private void AddItems(IEnumerable<TraceCompileSnapshotNode> items, int depth, List<CompilationTreeRow> rows)
+    {
+        foreach (var item in items)
+        {
+            if (IsEmbedded(item))
+            {
+                AddEmbedded(item, depth, GetIndex(item), null, rows);
+            }
+            else
+            {
+                Anchors[item.Key] = rows.Count;
+
+                rows.Add(new CompilationTreeRow
+                {
+                    Index = GetIndex(item) ?? string.Empty,
+                    Name = item.Title,
+                    Detail = item.Detail,
+                    Depth = depth
+                });
+            }
+        }
+    }
+
+    private void AddTargets(TraceCompileSnapshotNode owner,
+                            string field,
+                            List<TraceCompileSnapshotNode> members,
+                            List<long> targets,
+                            List<CompilationTreeRow> rows,
+                            int depth)
+    {
+        foreach (var wrapped in members.Where(m => m.IsWrapped))
+        {
+            Anchors[wrapped.Key] = HeaderRow;
+        }
+
+        members = [.. members.Where(m => !m.IsWrapped)];
+
+        if (members.Count + targets.Count == 0)
+        {
+            return;
+        }
+
+        var row = rows.Count;
+
+        var detail = members.Count + targets.Count > 1
+            ? MultipleText
+            : members.FirstOrDefault()?.Title ?? Titles.GetValueOrDefault(targets[0], string.Empty);
+
+        rows.Add(new CompilationTreeRow { Name = field, Detail = detail, Depth = depth });
+
+        foreach (var member in members)
+        {
+            Anchors[member.Key] = row;
+        }
+
+        foreach (var target in targets)
+        {
+            LinkAnchors[(owner.Key, target)] = row;
+        }
+    }
+
+    private void AddEmbedded(TraceCompileSnapshotNode node, int depth, string? index, string? name, List<CompilationTreeRow> rows)
+    {
+        var row = rows.Count;
+
+        EmbeddedRows[node.Key] = row;
+
+        rows.Add(CreateRow(node, depth, index, name));
+
+        if (node.IsNested)
+        {
+            rows.AddRange(node.Properties.Select(p => new CompilationTreeRow { Name = p.Name, Detail = p.Value, Depth = depth + 1 }));
+
+            AddFields(node, rows, depth + 1, row);
+
+            return;
+        }
+
+        foreach (var child in Children[node.Key])
+        {
+            if (IsEmbedded(child))
+            {
+                AddEmbedded(child, depth + 1, null, null, rows);
+            }
+            else
+            {
+                Anchors[child.Key] = row;
+            }
+        }
+
+        foreach (var target in node.Links)
+        {
+            LinkAnchors[(node.Key, target)] = row;
+        }
+    }
+}

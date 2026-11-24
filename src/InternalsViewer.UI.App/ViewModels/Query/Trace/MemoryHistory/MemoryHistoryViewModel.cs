@@ -305,6 +305,9 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public ulong? GetInstructionOperand(ulong instruction, TracePosition position) => Trace?.GetInstructionOperand(instruction, position);
 
+    public TraceEvaluationStack? GetEvaluationStack(ulong instructions, TracePosition position)
+        => Trace?.GetEvaluationStack(instructions, position);
+
     public string? GetUntrackedLabel(ulong address, TracePosition position)
     {
         if (Trace is not { } trace || Store.GetBlock(address, position) >= 0)

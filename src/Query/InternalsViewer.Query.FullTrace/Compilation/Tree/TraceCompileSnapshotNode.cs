@@ -23,6 +23,28 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyList<long> Links { get; init; } = [];
 
+    public IReadOnlyList<long> Fills { get; init; } = [];
+
+    public IReadOnlyDictionary<long, string> LinkFields { get; init; } = new Dictionary<long, string>();
+
+    public IReadOnlyList<TraceCompileProperty> Properties { get; init; } = [];
+
+    public bool IsList { get; init; }
+
+    public bool IsNested { get; init; }
+
+    public IReadOnlyList<string> Headings { get; init; } = [];
+
+    public bool IsCurrent { get; init; }
+
+    public bool IsOwned { get; init; }
+
+    public bool IsWrapped { get; init; }
+
+    public bool IsFolded { get; init; }
+
+    public bool IsOutput { get; init; }
+
     public string? ValueType { get; init; }
 
     public string? Value { get; init; }

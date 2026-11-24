@@ -32,8 +32,9 @@ Version|All
 #     when Stage is selected, only nodes of the listed types may hang directly from it. Anything else that nothing shown
 #     links to is left out with everything under it. A stage without Root lines allows every node type.
 # Used|<Stage>|<Node Type>
-#     when Stage is selected, a node of the listed type is shown only when the stage reads its memory, so the tree keeps
-#     what the stage uses and leaves out what was built but never run.
+#     when Stage is selected, a node of the listed type that hangs from nothing is shown only when the stage reads its
+#     memory, so the tree keeps what the stage uses and leaves out what was built but never run. A node that hangs from
+#     another is shown whenever what it hangs from is.
 # Name|<Function Pattern>|<Object Slot>|<Name Slot>
 #     a call to Function names the object in integer argument Object Slot with the name object in Name Slot. The name is the
 #     first Text field of the name object's class, read when the call returns. Use it where an object's own name memory
@@ -49,15 +50,46 @@ Version|All
 # Tokens|<Stage>|<Title>
 #     when Stage is selected, the query's tokens are listed in a box titled Title, one row per token as it is read, and each
 #     node built while the stage runs is connected from the last token read before it.
+# Property|<Class>|<Field>|<Replaces>
+#     a box for an object of Class, or of a class derived from it, lists Field and its value as a row, above the rows for
+#     the fields it links from. Use it for a value worth reading on the box itself, such as a plan object's Node Id.
+#     Replaces is optional: it names a field whose result Field holds, such as an iterator's count worked out from an
+#     expression. Once Field is written after Replaces was last set, Field is listed in its place: that field is not
+#     followed, and what it leads to is not shown on its own. Until then the field is followed and Field is not listed.
+# List|<Class>
+#     a box for an object of Class holds a list: each element is a row with its index, and an element shown as a box of
+#     its own is connected from its row. Without it a field that leads to several boxes is one row connected to them all.
+# Nest|<Class>|<Field>|<Label>
+#     the object a <Class> object reaches through Field is drawn as a row labelled Label inside the <Class> box, and what
+#     it leads to is connected from that row. Use it for a wrapper, such as a profiling iterator around the operator's
+#     own iterator.
+# Direction|<Stage>|<Direction>
+#     when Stage is selected, the tree is laid out in Direction. Top Down puts the boxes that hang from a box's title in a
+#     row below it and the boxes that hang from its rows beside it. Left Right puts every box that hangs from a box in a
+#     column to its right, each level with the row it hangs from. A stage without a Direction line is laid out Top Down.
+#     Directions: Top Down, Left Right
 # Interface|<Class>|<Owner Class>|<Offset Class>|<Offset Field>|<Label>
 #     an object of Class is an interface part of an Owner Class object, found Offset Field of Offset Class bytes into it.
 #     The owner is linked from the interface box with Label, so a value provider leads to the reference it belongs to.
+# Run Values|<Class>|<Program Field>|<Values Field>|<Operands Field>
+#     an object of Class runs the program its Program Field points to with the values in its Values Field. Those values
+#     take the place of the program's Operands Field, so each instruction leads to the value it reads at run time rather
+#     than to the reference it was compiled from.
+# Link|<Class>|<Field>
+#     the field of Class is not followed. When it points into an object shown as a box, such as a slot of an iterator's
+#     prefetch buffer, it is drawn as a link to that box, and the slot's value becomes the object's value.
+# First Row|<Function Pattern>
+#     a call that returns a row. The Run stage is shown where the first of these calls nearest the top of the plan
+#     returns, so its view holds the query's first row. A stage without such a call is shown where it ends.
 # Skip|<Class>|<Field>|<Stage>
 #     the field of Class, or of a class derived from it, is not followed, so the tree shows only the links that matter.
 #     Stage is optional: with it, the field is only left out when that stage is selected.
 # Name From|<Class>|<Field>
 #     an object of Class that has no name of its own takes the name of the object its Field points to, without the tree
 #     following the field.
+# Owner Name|<Class>|<Field Path>
+#     an object of Class with no value of its own takes the value of the object reached from the object that holds it
+#     through Field Path, fields separated by dots, such as a rowset named by the table alias of its scan's plan object.
 # Reference|<Class>|<Field>|<Array Field>|<Condition Field>|<Condition Pattern>|<Index Of>
 #     Field of a Class object is an index into the Array Field of the object it hangs from. When Condition Field matches
 #     Condition Pattern, the element at that index hangs from the Class object instead, so an operand hangs from the
@@ -77,7 +109,12 @@ Version|All
 # Binding|<Function Pattern>|<This Slot>|<This Class>|<This Field>|<Reference Class>|<Field>
 #     a value is bound by a call to Function on its reference. This Slot holds a pointer to This Field of This Class
 #     inside the reference. The value is shown under the deepest box of its reference, or under a box of its own when
-#     no other box shows the reference. Field is the label of the bound value under its reference.
+#     no other box shows the reference. Field is the label of the bound value under its reference. When a stage does not
+#     show that box, the value moves under a box that points at it.
+# Fill|<Function Pattern>|<Object Slot>|<Target Slot>
+#     a call to Function asks the object in Object Slot to write into the memory in Target Slot, such as a scan asking
+#     its rowset to fetch the next row into the scan's prefetch buffer. Slots count the call's arguments from 0. Once the
+#     first such call has run, a dotted line leads from the right of the object's box to the box for that memory.
 # Text|<Node Type>|<Title>|<Detail>
 #     box text. {Key} is replaced, {A?B} is A or else B, {A?'Text'} is A or else Text, and parts of the detail are
 #     separated by commas and left out when a key in them has no value. Keys: Name, Group Id, Child Groups, Index,
@@ -86,7 +123,28 @@ Version|All
 #     expression's operator: a Function field gives the function's name, a Text field its text, and other fields their value.
 #     Node Types also include Stage, Linked Object and Embedded Object here.
 # Class Text|<Class>|<Title>|<Detail>
-#     box text for a linked object of Class, in place of the Linked Object text. Keys are the same as for Text.
+#     box text for a linked object of Class, in place of the Linked Object text. Keys are the same as for Text, and
+#     {!Key} keeps its part only when Key has no value, so a part can stand in for a value that is not known.
+# Own|<Class>|<Field>
+#     the object a Class object reaches through Field belongs to it, such as the prefetch buffer of a scan or the program
+#     of an executor. It is drawn below its owner rather than beside it, with its line leaving the row for Field. An
+#     object reached but not owned, such as the rowset a scan reads, stays beside it.
+# Fold|<Class>|<Field>
+#     the row for Field of a Class object starts collapsed: what it leads to is hidden until its chevron is clicked.
+# Output|<Class>|<Field>|<Pattern>
+#     a Class object whose Field matches Pattern writes its result to what it leads to, such as the instruction that sets
+#     the row sent to the client. Its row and the line from it are drawn as an output, and when what it writes to has no
+#     value it shows that object's name.
+# Wrapper|<Class>|<Field>
+#     a Class object wraps the object it reaches through Field, such as a profiling iterator around the operator's own
+#     iterator. It is drawn just above the object it wraps at the same width, joined by a short line, and shows only
+#     its header.
+# Current|<Class>|<Field>
+#     Field of a Class object points at the list element it is working on, such as the instruction an executor is running.
+#     That element's row is highlighted, and the object lists Field with the element's index.
+# Headings|<Class>|<Title Heading>|<Detail Heading>
+#     a list of Class objects nested in a box is drawn as a table: each item's index is the table's first column, and the
+#     row naming the list carries these headings over the items' title and detail.
 #
 # HOW TO UPDATE
 # - Links between objects come from *Class, *Class[...] and **Class[...] fields in the Layout files, not from this file.
@@ -100,7 +158,7 @@ Version|All
 # After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
 #
 Stages|Compilation
-Link Depth|5
+Link Depth|6
 Node|*Builder||
 Node|CXStmt*|Statement|
 Node|COptExpr|Expression|Operator
@@ -108,7 +166,9 @@ Node|CMemo|Memo|
 Node|CGroup|Group|
 Node|CGroupExpr|Group Expression|Operator
 Node|CXte*|Plan Object|
+Node|CNonSargPred|Plan Template|
 Node|CQte*|Plan Template|
+Node|CQueryScan|Iterator|
 Node|CEsComp|Compiled Expression|
 Node|CEsCompFull|Compiled Expression|
 Node|CQScan*|Iterator|
@@ -116,11 +176,16 @@ Node|CValRef*||
 Node|CValComp||
 Node|CValEsConst*||
 Node|CValOds*||
+Node|CValConst*||
+Node|CValHashSwitch||
+Node|CValSSTable||
 Node|CVal*|Bound Value|
 Level|Statement|0
 Level|Plan Object|1
 Level|Plan Template|2
+Level|Iterator|2
 Level|Compiled Expression|3
+Level|Bound Value|4
 Parent|Iterator|Plan Object|Iterator
 Embed|CValRef
 Embed|CXCodeInst
@@ -132,6 +197,7 @@ Embed|CAlgTableMetadata
 Embed|CTableMetadata
 Embed|CIndex
 Embed|CXte
+Embed|CStmtSelect
 Execution|Iterator
 Execution|Bound Value
 Section|Tokenization|Parse
@@ -141,6 +207,8 @@ Show|Parse|Expression
 Root|Parse|Expression
 Show|Algebrization|Expression
 Root|Algebrization|Expression
+Show|Parameterization|Expression
+Root|Parameterization|Expression
 Show|Plan Build|Expression
 Show|Plan Build|Memo
 Show|Plan Build|Group
@@ -160,23 +228,53 @@ Show|Simplification|Group Expression
 Root|Simplification|Expression
 Root|Simplification|Memo
 Show|Plan Objects|Plan Object
+Show|Plan Objects|Expression
 Show|Plan Objects|Plan Template
 Show|Plan Objects|Compiled Expression
 Root|Plan Objects|Plan Object
+Direction|Plan Objects|Left Right
 Show|Execution Setup|Statement
-Show|Execution Setup|Plan Object
 Show|Execution Setup|Compiled Expression
 Show|Execution Setup|Iterator
 Show|Execution Setup|Bound Value
 Root|Execution Setup|Statement
-Root|Execution Setup|Plan Object
+Root|Execution Setup|Iterator
 Root|Execution Setup|Compiled Expression
 Used|Execution Setup|Compiled Expression
 Hide|Execution Setup|CBndOutputs
+Direction|Execution Setup|Left Right
+Show|Iterator Build|Statement
+Show|Iterator Build|Compiled Expression
+Show|Iterator Build|Iterator
+Show|Iterator Build|Bound Value
+Root|Iterator Build|Statement
+Root|Iterator Build|Iterator
+Root|Iterator Build|Compiled Expression
+Used|Iterator Build|Compiled Expression
+Hide|Iterator Build|CBndOutputs
+Direction|Iterator Build|Left Right
+Show|Query Run|Statement
+Show|Query Run|Compiled Expression
+Show|Query Run|Iterator
+Show|Query Run|Bound Value
+Root|Query Run|Statement
+Root|Query Run|Iterator
+Root|Query Run|Compiled Expression
+Used|Query Run|Compiled Expression
+Hide|Query Run|CBndOutputs
+Direction|Query Run|Left Right
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
 Skip|CValRefPrefetch|Producer
-Skip|CValRefPrefetch|Storage Reference|Execution Setup
+Skip|RowsetNewSS|Data Set Session
+Skip|CXStmtSelect|Statement|Execution Setup
+Skip|CXStmtSelect|Statement|Query Run
+Run Values|CEsExec|Program|Input Values|Operands
+Link|CValConstXVar|Value
+Link|CValSSInRow|Rowset
+Link|CValSSTable|Rowset
+First Row|CQScan*::GetRow
 Name From|CValRefPrefetch|Storage Reference
+Owner Name|RowsetNewSS|Plan Object.Table Alias
 Name|CVRTableComp::Append|1|3
 Reference|CXCodeInst|Operand|Operands|Handler|*Xvar*|Remaining
 Reference|CXCodeInst|Operand|Operands|Count|-1|All
@@ -190,11 +288,41 @@ Value|CScaOp_Identifier|Column
 Value|CValRef|Name
 Value|DRgCId|Columns
 Value|CAlgTableMetadata|Name
+Value|CTableAlias|{Table},{Index}
 Value|CAlgTableMetadata|Name Binding
+Property|CXte|Node Id
+Property|CQScanTopNew|Top Count|Top Count Expression
+Property|CQScanTopNew|Rows Remaining
+List|CQtePrjList
+List|CAncOp_PrjList
+List|CAncOp_ExprList
+List|CAncOp_ScalarExprList
+List|CRelOp_FromList
+List|CBndOutputs
+List|Prefetch Buffer
+Wrapper|CQScanProfileNew|Inputs
+Wrapper|CQScanLightProfileNew|Inputs
+Own|CXStmtQuery|Output Executor
+Own|CEsExec|Program
+Own|CQScanRowsetNew|Prefetch Buffer
+Own|CQScanRowsetNew|Row Bindings
+Own|CQScanTopNew|Top Count Expression
+Own|CValSSInRow|Accessor
+Own|SingleColAccessor|Bindings
+Own|CQScanHash|Build Input Values
+Own|CQScanRangeNew|Range Enumerator
+Own|CRangeEnumeratorSingle|Executor
+Own|CQScanHash|Probe Input Values
+Fold|CQScanRowsetNew|Row Bindings
 Value|CTableMetadata|Name
+Value|CIndex|Name
+Value|CIndex|Table
+Value|CScaOp_Intrinsic|Function
+Value|CXCodeInst|Operands
 Value|CObjName|{Schema}.{Name}
 Value|CObjName|{Name}
 Binding|*::PvalInvokeSpecific|0|CValRefComp|Interface|CValRef|Bound Value
+Fill|RowsetNewSS::FetchNextRow|0|5
 Text|Stage|{Name}|
 Text|Statement|{Name}|
 Role|CRelOp_QuerySpec|3|Top
@@ -210,7 +338,12 @@ Text|Linked Object|{Name}|{Value?Field}
 Text|Embedded Object|{Name}|{Value?Field}
 Text|Bound Value|{Name}|{Value?Field}
 Class Text|DRgCId|{Field}|{Value}
-Class Text|CXCodeInst|{Index}|{Handler?'End'},Operand {Operand}
-Class Text|CValEsConstXVar|{Name}|Operand {Index},{Value?Value Type}
-Class Text|CVal|{Name}|Operand {Index}
-Class Text|ColumnBinding|Column {Ordinal}|{Type},Record Offset {Record Offset}
+Class Text|CXCodeInst|{Handler?'End'}|{Value},{!Value}Operand {Operand}
+Class Text|CValEsConstXVar|{Name}|{Value},{!Value}Operand {Index},{!Value}{Value Type}
+Class Text|CVal|{Name}|{Value},{!Value}Operand {Index}
+Class Text|Prefetch Buffer Slot|{Name}|{Value}
+Class Text|ColumnBinding|{Type}|{Record Offset}
+Headings|CXCodeInst|Handler|Operand
+Current|CEsExec|Current Instruction
+Output|CXCodeInst|Handler|SetMultData
+Headings|ColumnBinding|Type|Offset

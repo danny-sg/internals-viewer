@@ -209,6 +209,45 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         return value;
     }
 
+    public TraceEvaluationStack? GetEvaluationStack(ulong instructions, TracePosition position)
+    {
+        var block = MemoryHistory.GetBlock(instructions, position);
+
+        if (block < 0 || DeclaredTypes.GetSource(block) is not { } source)
+        {
+            return null;
+        }
+
+        var program = MemoryHistory.Blocks[source].Address;
+
+        var layout = MemoryHistory.Layout.Executor;
+
+        var memory = new MemoryHistoryReader(MemoryHistory, position);
+
+        foreach (var executor in GetExecutors())
+        {
+            if (executor.Program != program
+                || !MemoryHistory.IsLive(executor.Block, position)
+                || !memory.TryRead(executor.Address + (ulong)layout.StackField.Offset, out ulong stack)
+                || stack == 0)
+            {
+                continue;
+            }
+
+            memory.TryRead(executor.Address + (ulong)layout.CurrentInstructionField.Offset, out ulong current);
+
+            var index = GetInstructionIndex(executor.Instructions, current);
+
+            var slotCount = ExpressionStackMap.GetSlotCount(ExpressionStackMap.Map(executor.Instructions),
+                                                            index,
+                                                            ExpressionStackMap.GetLoadCount(executor.Instructions));
+
+            return new TraceEvaluationStack(executor.Address, stack, index, slotCount);
+        }
+
+        return null;
+    }
+
     public bool IsExpressionInstruction(ulong value)
         => ModuleSymbols.Find(value) is { Offset: 0, Module: var module }
            && ModuleSymbols.GetSignature(value) is { } signature
@@ -246,6 +285,19 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                         a => ModuleSymbols.Find(a)?.Symbol);
     }
 
+    private static int GetInstructionIndex(IReadOnlyList<TraceExecutorInstruction> instructions, ulong address)
+    {
+        foreach (var instruction in instructions)
+        {
+            if (address != 0 && instruction.Address == address)
+            {
+                return instruction.Index;
+            }
+        }
+
+        return -1;
+    }
+
     private List<TraceCompileTree> ReadCompileTrees()
     {
         var stages = TraceStage.Build(Store.Timeline, Store);
@@ -260,6 +312,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var names = TraceCallNameReader.Read(Store, MemoryHistory, GetObjectClass);
 
+        var fills = TraceCallFillReader.Read(Store);
+
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
                          .Select(s => TraceCompileTree.Build(MemoryHistory,
                                                              s,
@@ -267,18 +321,46 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              constructions,
                                                              GetObjectClass,
                                                              references,
-                                                             a => ModuleSymbols.Find(a)?.Symbol,
+                                                             GetSymbolText,
                                                              GetCompilation(),
-                                                             names))];
+                                                             names,
+                                                             GetFirstRow,
+                                                             fills))];
+    }
+
+    private TracePoint? GetFirstRow(uint thread, TracePosition from, TracePosition to)
+    {
+        var definition = TraceCompileDefinition.Default;
+
+        var timeline = Store.Timeline;
+
+        var rows = timeline.GetSpans(n => definition.IsRowCall(n.Symbol))
+                           .Where(s => s.ThreadId == thread && from <= s.Span.From.Position && s.Span.To.Position <= to)
+                           .Select(s => (s.Span, Depth: timeline.GetNode(s.Span.ReplayNodeIndex)?.GetAncestors().Count() ?? int.MaxValue))
+                           .ToList();
+
+        return rows.Count == 0 ? null : rows.OrderBy(r => r.Depth).ThenBy(r => r.Span.From.Position).First().Span.To;
     }
 
     private string? GetObjectClass(ulong address, TracePosition position)
-        => AddressMap.GetEntry(address, position) is { } entry ? entry.VtableClassName ?? entry.ClassName : null;
+        => (AddressMap.GetEntry(address, position) is { } entry ? entry.VtableClassName ?? entry.ClassName : null)
+           ?? GetVtableClass(address, position);
+
+    private string? GetVtableClass(ulong address, TracePosition position)
+        => new MemoryHistoryReader(MemoryHistory, position).TryRead(address, out ulong vtable) && vtable != 0
+            ? VtableClasses.GetValueOrDefault(vtable)
+              ?? (ModuleSymbols.Find(vtable) is { Offset: 0, Symbol: { } symbol } ? VtableResolver.GetClassName(symbol) : null)
+            : null;
 
     private string? GetMapClass(int block)
         => MemoryHistory.Blocks[block] is { IsStack: false } item
             ? AddressMap.GetVtableClassName(item.Address, item.FromPosition, item.ToPosition)
               ?? AddressMap.GetClassName(item.Address, item.FromPosition, item.ToPosition)
+            : null;
+
+    private string? GetSymbolText(ulong address)
+        => ModuleSymbols.Find(address) is { } found
+            ? (found.IsString ? ReadLiteralText(address) : null) ?? found.Symbol
             : null;
 
     private string? ReadLiteral(ulong address)
@@ -295,6 +377,22 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         var count = images.Read(address, bytes, isReadOnly: true);
 
         return count == 0 ? null : MemoryHistoryTextReader.GetLiteralLabel(bytes[..count]);
+    }
+
+    private string? ReadLiteralText(ulong address)
+    {
+        if (ModuleImages.Count == 0)
+        {
+            return null;
+        }
+
+        using var images = new ImageText(ModuleImages);
+
+        Span<byte> bytes = stackalloc byte[LiteralBytes];
+
+        var count = images.Read(address, bytes, isReadOnly: true);
+
+        return count == 0 ? null : MemoryHistoryTextReader.GetLiteralText(bytes[..count], out _);
     }
 
     private Dictionary<CallTreeNode, int[]> GetCallActivity(TraceTimeline window)

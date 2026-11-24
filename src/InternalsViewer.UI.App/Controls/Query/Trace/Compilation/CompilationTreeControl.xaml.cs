@@ -22,6 +22,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private const double ToolTipPadding = 12;
 
+    private const double ChevronMargin = 8;
+
     private const string ExpandText = "Expand";
 
     private const string CollapseText = "Collapse";
@@ -134,6 +136,10 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         Paints.Border = GetColour(BorderProbe, Paints.Border);
         Paints.Accent = GetColour(AccentProbe, Paints.Accent);
         Paints.Text = GetColour(TextProbe, Paints.Text);
+        Paints.Heading = GetColour(HeadingProbe, Paints.Heading);
+        Paints.Current = GetColour(CurrentProbe, Paints.Current);
+        Paints.Output = GetColour(OutputProbe, Paints.Output);
+        Paints.OutputRow = GetColour(OutputRowProbe, Paints.OutputRow);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
     }
 
@@ -265,7 +271,14 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         {
             if (PressRow is { } row && ReferenceEquals(HitRow(box, position), row))
             {
-                row.Open?.Invoke();
+                if (row.Toggle is { } toggle && IsOnChevron(box, position))
+                {
+                    toggle();
+                }
+                else
+                {
+                    row.Open?.Invoke();
+                }
             }
             else
             {
@@ -371,6 +384,9 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
                                                && point.Y >= b.Y
                                                && point.Y < b.Y + b.Height);
     }
+
+    private bool IsOnChevron(CompilationTreeBox box, Point position)
+        => Viewport.ToContent(position.X, position.Y).X >= box.X + box.Width - CompilationTreeBox.ChevronSpace - ChevronMargin;
 
     private CompilationTreeRow? HitRow(CompilationTreeBox? box, Point position)
     {

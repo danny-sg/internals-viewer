@@ -65,12 +65,26 @@ public static class LayoutObjectReader
     public static LayoutObject ReadArray(ITraceMemoryReader memory, string name, string type, ulong address, int count)
         => ReadArray(memory, name, type, address, count, count * memory.Layout.GetStructure(type).Size);
 
+    public static LayoutObject ReadArray(ITraceMemoryReader memory,
+                                         string name,
+                                         List<MemoryField> fields,
+                                         ulong address,
+                                         int count,
+                                         int stride)
+        => ReadArray(memory, name, name, fields, address, count, count * stride, stride);
+
     private static LayoutObject ReadArray(ITraceMemoryReader memory, string name, string type, ulong address, int count, int size)
+        => ReadArray(memory, name, type, memory.Layout.GetFields(type), address, count, size, memory.Layout.GetStructure(type).Size);
+
+    private static LayoutObject ReadArray(ITraceMemoryReader memory,
+                                          string name,
+                                          string type,
+                                          List<MemoryField> fields,
+                                          ulong address,
+                                          int count,
+                                          int size,
+                                          int stride)
     {
-        var fields = memory.Layout.GetFields(type);
-
-        var stride = memory.Layout.GetStructure(type).Size;
-
         var array = new LayoutObject(name, type, address, size, MemoryTabLayout.Row, fields) { Stride = stride };
 
         for (var index = 0; index < Math.Min(count, MaximumRows); index++)

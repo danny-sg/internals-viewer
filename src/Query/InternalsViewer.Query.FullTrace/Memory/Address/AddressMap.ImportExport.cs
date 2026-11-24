@@ -1,5 +1,6 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
+using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Address;
 
@@ -92,7 +93,7 @@ public sealed partial class AddressMap
 
         for (var index = 0; index < names.Length; index++)
         {
-            names[index] = reader.ReadString();
+            names[index] = TemplateArgumentTable.Default.Apply(reader.ReadString());
         }
 
         var entries = new AddressEntry[reader.ReadInt32()];

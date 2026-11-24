@@ -22,6 +22,7 @@ public static class UserLayoutFile
         EngineLayoutReader.NumberKind,
         EngineLayoutReader.HexKind,
         EngineLayoutReader.FunctionKind,
+        EngineLayoutReader.LiteralKind,
         .. Enum.GetNames<MemoryFieldDecoder>()
     ];
 

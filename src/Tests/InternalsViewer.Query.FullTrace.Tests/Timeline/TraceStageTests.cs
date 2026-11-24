@@ -2,6 +2,7 @@ using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Replay.Native;
 using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
 using static InternalsViewer.Query.FullTrace.Tests.TraceCallRowHelper;
 
@@ -67,6 +68,25 @@ public class TraceStageTests
         Assert.Equal(["Search"], stages.Select(s => s.Name));
     }
 
+    [Fact]
+    public void Execution_Setup_Holds_The_Iterator_Build_And_Then_The_Query_Run()
+    {
+        var stages = BuildStages([Span(6, 0, 100, 7), Span(7, 5, 40, 7), Span(8, 50, 95, 7)]);
+
+        Assert.Equal([("Execution Setup", 0, TraceStageRole.Execution), ("Iterator Build", 1, TraceStageRole.None),
+                      ("Query Run", 1, TraceStageRole.Run)],
+                     stages.Select(s => (s.Name, s.Depth, s.Role)));
+    }
+
+    [Fact]
+    public void Simple_Parameterization_Is_Checked_In_Algebrization_And_Compiled_Again_When_It_Succeeds()
+    {
+        var stages = BuildStages([Span(0, 0, 100, 7), Span(1, 10, 30, 7), Span(9, 15, 20, 7), Span(10, 40, 90, 7)]);
+
+        Assert.Equal([("Compilation", 0), ("Algebrization", 1), ("Parameterization", 2), ("Parameterized Compilation", 1)],
+                     stages.Select(s => (s.Name, s.Depth)));
+    }
+
     private static IReadOnlyList<TraceStage> BuildStages(CallSpan[] spans, TraceCallStore? calls = null)
     {
         var tree = new CallTree();
@@ -83,6 +103,16 @@ public class TraceStageTests
 
         var search = tree.AddCall(optimize, Frame("sqllang", "CMemo", "PerformOptimizationStage", SearchAddress), 2);
 
+        var setup = tree.AddCall(tree.Root, Frame("sqllang", "CXStmtQuery", "SetupQueryScanAndExpression", 0x70), 1);
+
+        var plan = tree.AddCall(setup, Frame("sqlmin", "CQuery", "CreateExecPlan", 0x80), 1);
+
+        var run = tree.AddCall(setup, Frame("sqlmin", "CQueryScan", "StartupQuery", 0x90), 1);
+
+        var decode = tree.AddCall(normalize, Frame("sqllang", string.Empty, "FDecodeTreeForAutoparam", 0xA0), 1);
+
+        var prepare = tree.AddCall(compile, Frame("sqllang", "CStmtPrepQuery", "Init", 0xB0), 1);
+
         var builder = new ReplaySpans();
 
         builder.Add(spans);
@@ -92,7 +122,13 @@ public class TraceStageTests
                                       new(0, 0x30, 0, 1),
                                       new(2, 0x40, 0, 1),
                                       new(-1, 0x50, 0, 1),
-                                      new(3, SearchAddress, 0, 2)], [compile, normalize, build, optimize, scan, search]);
+                                      new(3, SearchAddress, 0, 2),
+                                      new(-1, 0x70, 0, 1),
+                                      new(6, 0x80, 0, 1),
+                                      new(6, 0x90, 0, 1),
+                                      new(1, 0xA0, 0, 1),
+                                      new(0, 0xB0, 0, 1)],
+                                     [compile, normalize, build, optimize, scan, search, setup, plan, run, decode, prepare]);
 
         return TraceStage.Build(timeline, new TraceStore(calls ?? new ReplayCallLog().Build(), timeline));
     }

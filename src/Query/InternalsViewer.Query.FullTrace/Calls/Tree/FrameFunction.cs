@@ -30,6 +30,8 @@ public sealed class FrameFunction
 
     internal static FrameFunction Parse(string module, string name)
     {
+        name = TemplateArgumentTable.Default.Apply(name);
+
         var separator = SymbolHelper.FindClassMethodSeparator(name);
 
         var className = separator >= 0

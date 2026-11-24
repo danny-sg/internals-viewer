@@ -10,6 +10,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Expressions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs.Enums;
 using InternalsViewer.Query.Results;
@@ -26,6 +27,10 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 {
     private const string RowBufferHeader = "Row Buffer";
+
+    private const string DepthHeader = "Depth";
+
+    private const string EvaluationStackHeader = "Evaluation Stack";
 
     private const string VtableField = "Vtable";
 
@@ -230,6 +235,11 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         Objects = objects;
 
         var tabs = objects.Select((o, i) => CreateObjectTab(owner, o, i)).ToList();
+
+        if (objects.Find(o => IsInstructionArray(owner, o)) is { } instructions)
+        {
+            tabs.Add(CreateStackTab(owner, instructions, memory));
+        }
 
         if (Target is { } target)
         {
@@ -565,9 +575,62 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                                      GetTextCell),
                                     item.Fields);
 
+        if (IsInstructionArray(owner, item))
+        {
+            table = InsertDepthColumn(owner.History.Store.Layout.CodeInstruction, item, table);
+        }
+
         var key = string.Join(";", item.Rows.Select(r => string.Join(",", r)));
 
         return CreateTab(item.Name, table, key, r => SelectField(index, r), (r, column) => ConfigureField(item, r, column));
+    }
+
+    private static bool IsInstructionArray(PlayheadMemoryViewModel owner, LayoutObject item)
+    {
+        var layout = owner.History.Store.Layout;
+
+        return item.Layout == MemoryTabLayout.Row && layout.IsA(item.Type, layout.CodeInstruction.Name);
+    }
+
+    private static QueryResultSet InsertDepthColumn(EngineLayout.CodeInstructionLayout code, LayoutObject item, QueryResultSet table)
+    {
+        var depths = ExpressionStackMap.Map(code, item);
+
+        var count = item.Fields.FindIndex(f => f.Offset == code.CountField.Offset);
+
+        return InsertColumn(table,
+                            count < 0 ? table.Columns.Count : count + 2,
+                            DepthHeader,
+                            [.. depths.Select(d => d.IsKnown ? $"{d.After}" : string.Empty)]);
+    }
+
+    private MemoryObjectTab CreateStackTab(PlayheadMemoryViewModel owner, LayoutObject instructions, MemoryHistoryReader memory)
+    {
+        var layout = owner.History.Store.Layout;
+
+        var entry = layout.RowBuffer;
+
+        var stack = owner.History.GetEvaluationStack(instructions.Address, owner.Position);
+
+        var slots = LayoutObjectReader.ReadArray(memory,
+                                                 EvaluationStackHeader,
+                                                 [.. entry.EntryFields],
+                                                 stack?.Address ?? 0,
+                                                 stack?.SlotCount ?? 0,
+                                                 entry.EntryField.Length);
+
+        var table = CreateRowTable(layout,
+                                   GetPointerCell,
+                                   slots,
+                                   CreateColours(slots.Fields.Count),
+                                   GetBytes,
+                                   owner.History.GetFunctionLabel,
+                                   null,
+                                   GetTextCell);
+
+        var key = string.Join(";", slots.Rows.Select(r => string.Join(",", r)));
+
+        return CreateTab(EvaluationStackHeader, table, key);
     }
 
     private void ConfigureField(LayoutObject item, ResultRow<long> row, int column)
