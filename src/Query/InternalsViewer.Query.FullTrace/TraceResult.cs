@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data;
+using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
@@ -209,43 +210,33 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         return value;
     }
 
-    public TraceEvaluationStack? GetEvaluationStack(ulong instructions, TracePosition position)
+    public TraceEvaluationStack? GetEvaluationStack(ulong executor, TracePosition position)
     {
-        var block = MemoryHistory.GetBlock(instructions, position);
+        var block = MemoryHistory.GetBlock(executor, position);
 
-        if (block < 0 || DeclaredTypes.GetSource(block) is not { } source)
+        if (block < 0 || GetExecutors().FirstOrDefault(e => e.Block == block && e.Address == executor) is not { } found)
         {
             return null;
         }
-
-        var program = MemoryHistory.Blocks[source].Address;
 
         var layout = MemoryHistory.Layout.Executor;
 
         var memory = new MemoryHistoryReader(MemoryHistory, position);
 
-        foreach (var executor in GetExecutors())
+        if (!memory.TryRead(executor + (ulong)layout.StackField.Offset, out ulong stack) || stack == 0)
         {
-            if (executor.Program != program
-                || !MemoryHistory.IsLive(executor.Block, position)
-                || !memory.TryRead(executor.Address + (ulong)layout.StackField.Offset, out ulong stack)
-                || stack == 0)
-            {
-                continue;
-            }
-
-            memory.TryRead(executor.Address + (ulong)layout.CurrentInstructionField.Offset, out ulong current);
-
-            var index = GetInstructionIndex(executor.Instructions, current);
-
-            var slotCount = ExpressionStackMap.GetSlotCount(ExpressionStackMap.Map(executor.Instructions),
-                                                            index,
-                                                            ExpressionStackMap.GetLoadCount(executor.Instructions));
-
-            return new TraceEvaluationStack(executor.Address, stack, index, slotCount);
+            return null;
         }
 
-        return null;
+        memory.TryRead(executor + (ulong)layout.CurrentInstructionField.Offset, out ulong current);
+
+        var index = GetInstructionIndex(found.Instructions, current);
+
+        var slotCount = ExpressionStackMap.GetSlotCount(ExpressionStackMap.Map(found.Instructions),
+                                                        index,
+                                                        ExpressionStackMap.GetLoadCount(found.Instructions));
+
+        return new TraceEvaluationStack(stack, slotCount);
     }
 
     public bool IsExpressionInstruction(ulong value)
@@ -314,6 +305,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var fills = TraceCallFillReader.Read(Store);
 
+        var boundValues = TraceValueBindingReader.ReadValues(Store, MemoryHistory.Layout);
+
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
                          .Select(s => TraceCompileTree.Build(MemoryHistory,
                                                              s,
@@ -325,8 +318,16 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              GetCompilation(),
                                                              names,
                                                              GetFirstRow,
-                                                             fills))];
+                                                             fills,
+                                                             boundValues,
+                                                             GetRecordText))];
     }
+
+    private string? GetRecordText(ulong address, TracePosition position)
+        => BufferPool.GetFrameReference(address, position) is { } reference
+           && BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
+            ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
+            : null;
 
     private TracePoint? GetFirstRow(uint thread, TracePosition from, TracePosition to)
     {

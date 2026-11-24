@@ -129,7 +129,6 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
     private void ApplyTheme()
     {
         Paints.Line = GetColour(LineProbe, Paints.Line);
-        Paints.New = GetColour(NewProbe, Paints.New);
         Paints.Node = GetColour(NodeProbe, Paints.Node);
         Paints.Value = GetColour(ValueProbe, Paints.Value);
         Paints.Stage = GetColour(StageProbe, Paints.Stage);
@@ -140,6 +139,13 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         Paints.Current = GetColour(CurrentProbe, Paints.Current);
         Paints.Output = GetColour(OutputProbe, Paints.Output);
         Paints.OutputRow = GetColour(OutputRowProbe, Paints.OutputRow);
+        Paints.Panel = GetColour(PanelProbe, Paints.Panel);
+
+        Paints.Container = GetColour(ContainerProbe, Paints.Container);
+
+        Paints.ContainerBorder = GetColour(ContainerBorderProbe, Paints.ContainerBorder);
+
+        Paints.ContainerHeader = GetColour(ContainerHeaderProbe, Paints.ContainerHeader);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
     }
 

@@ -53,6 +53,15 @@ public class PlanOutputValueReaderTests
     }
 
     [Fact]
+    public void An_Empty_Variant_Reads_As_Empty()
+    {
+        var variant = new VariantLocator(VariantLocator.Create(1, VariantStatus.Empty, 0, 0));
+
+        Assert.Equal(("Empty", "Empty"),
+                     (PlanOutputValueReader.ReadVariant(new FakeTraceReplay(), variant, SqlDbType.VarChar), variant.ToString()));
+    }
+
+    [Fact]
     public void A_Fixed_Variant_Result_Is_Read_Inline()
     {
         var variant = new VariantLocator(VariantLocator.Create(1, VariantStatus.Value, 42, 0));

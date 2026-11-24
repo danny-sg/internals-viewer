@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using InternalsViewer.UI.App.Controls.Query.Plan;
 using SkiaSharp;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Compilation;
@@ -6,8 +8,6 @@ namespace InternalsViewer.UI.App.Controls.Query.Trace.Compilation;
 internal sealed class CompilationTreePaints : IDisposable
 {
     public SKColor Line { get; set; } = new(0xA6, 0xA6, 0xA6);
-
-    public SKColor New { get; set; } = new(0xC2, 0x5E, 0x00);
 
     public SKColor Node { get; set; } = new(0xF3, 0xF3, 0xF3);
 
@@ -28,6 +28,14 @@ internal sealed class CompilationTreePaints : IDisposable
     public SKColor Output { get; set; } = new(0x1E, 0x6B, 0x2E);
 
     public SKColor OutputRow { get; set; } = new(0xEA, 0xF6, 0xEA);
+
+    public SKColor Panel { get; set; } = new(0xF3, 0xFA, 0xF3);
+
+    public SKColor Container { get; set; } = new(0xF7, 0xF7, 0xF7);
+
+    public SKColor ContainerBorder { get; set; } = new(0xCF, 0xCF, 0xCF);
+
+    public SKColor ContainerHeader { get; set; } = new(0xEB, 0xEB, 0xEB);
 
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
@@ -55,19 +63,37 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKFont NameFont { get; } = CreateFont(TextTypeface);
 
-    public SKFont DetailFont { get; } = CreateFont(MonoTypeface);
+    public SKFont DetailFont { get; } = CreateFont(TextTypeface);
 
     public SKFont BadgeFont { get; } = CreateFont(BadgeTypeface);
+
+    public SKFont OperatorFont { get; } = CreateFont(OperatorTypeface);
+
+    private Dictionary<string, SKPicture?> Icons { get; } = [];
 
     private float DottedThickness { get; set; }
 
     private static SKTypeface TextTypeface { get; } = SKTypeface.FromFamilyName("Segoe UI Variable Text") ?? SKTypeface.Default;
 
-    private static SKTypeface MonoTypeface { get; } = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
+    private static SKTypeface OperatorTypeface { get; } =
+        SKTypeface.FromFamilyName("Segoe UI Variable Text", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
+        ?? SKTypeface.Default;
 
     private static SKTypeface BadgeTypeface { get; } =
         SKTypeface.FromFamilyName("Segoe UI Variable Text", SKFontStyleWeight.SemiBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
         ?? SKTypeface.Default;
+
+    public SKPicture? GetIcon(string name)
+    {
+        if (!Icons.TryGetValue(name, out var icon))
+        {
+            icon = PlanIconPicture.Load(PlanIconResolver.GetPath(name));
+
+            Icons[name] = icon;
+        }
+
+        return icon;
+    }
 
     public void Dispose()
     {
@@ -90,6 +116,15 @@ internal sealed class CompilationTreePaints : IDisposable
         DottedStroke.Dispose();
 
         BadgeFont.Dispose();
+
+        OperatorFont.Dispose();
+
+        foreach (var icon in Icons.Values)
+        {
+            icon?.Dispose();
+        }
+
+        Icons.Clear();
 
         NameFont.Dispose();
 

@@ -1,0 +1,448 @@
+using System.Globalization;
+using InternalsViewer.Internals.Extensions;
+using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
+using InternalsViewer.Query.FullTrace.LayoutInference.Evidence;
+using InternalsViewer.Query.FullTrace.LayoutInference.Known;
+
+namespace InternalsViewer.Query.FullTrace.LayoutInference.Inference;
+
+internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEvidence evidence)
+{
+    private const double Agreement = 0.9;
+
+    private const double Dominance = 0.8;
+
+    private const int MinimumFamilyLength = 4;
+
+    private const int ConfidentInstances = 3;
+
+    private const char TemplateStart = '<';
+
+    private const int PointerSize = sizeof(ulong);
+
+    private const string Separator = ", ";
+
+    private const string VirtualTableName = "Virtual Table";
+
+    private const string InterfaceName = "Interface";
+
+    private const string ListName = "List";
+
+    private const string TextName = "Text";
+
+    private const string FunctionName = "Function";
+
+    private const string BlockName = "Block";
+
+    private const string LinkName = "Link";
+
+    private const string SelfName = "Self";
+
+    private const string OwnerName = "Owner";
+
+    private const string AddressName = "Address";
+
+    private const string SlotName = "Slot";
+
+    private const string ScopeSeparator = "::";
+
+    private const char DestructorMark = '~';
+
+    private const string NumberName = "Number";
+
+    private const string ConstantName = "Constant";
+
+    private const int MaximumMatchSamples = 3;
+
+    public static string GetStructureName(string className)
+        => className.IndexOf(TemplateStart) is > 0 and var start ? className[..start] : className;
+
+    private Dictionary<string, List<string>> Chains { get; } = new(StringComparer.Ordinal);
+
+    private Dictionary<string, string> KnownTypes => field ??= GetKnownTypes();
+
+    public List<InferredField> Infer() => [.. evidence.Classes.Values.SelectMany(InferClass)];
+
+    public List<MatchedField> InferMatches() => [.. evidence.Classes.Values.SelectMany(InferClassMatches)];
+
+    public List<InferredBase> InferBases()
+        => [.. evidence.Classes.Values.SelectMany(GetBases)
+                                      .GroupBy(b => (b.ClassName, b.BaseName))
+                                      .Select(g => g.MaxBy(b => b.InstanceCount)!)
+                                      .OrderBy(b => b.ClassName, StringComparer.Ordinal)];
+
+    public List<string> GetChain(ClassEvidence item)
+    {
+        if (!Chains.TryGetValue(item.ClassName, out var chain))
+        {
+            chain = item.Slots.TryGetValue(0, out var slot) && slot.Chains.Count > 0
+                ? [.. slot.Chains.MaxBy(c => c.Value).Key.Split(EvidenceCollector.ChainSeparator)]
+                : [];
+
+            Chains[item.ClassName] = chain;
+        }
+
+        return chain;
+    }
+
+    private IEnumerable<InferredBase> GetBases(ClassEvidence item)
+    {
+        var chain = GetChain(item);
+
+        for (var index = 1; index < chain.Count; index++)
+        {
+            yield return new InferredBase(chain[index], chain[index - 1], chain[..index], item.InstanceCount);
+        }
+    }
+
+    private List<InferredField> InferClass(ClassEvidence item)
+    {
+        var fields = item.Slots.Values.Select(s => InferSlot(item, s)).OfType<InferredField>().ToList();
+
+        var repeated = fields.GroupBy(f => f.Name).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList());
+
+        return [.. fields.Select(f => repeated.TryGetValue(f.Name, out var group) ? WithOrdinal(f, group.IndexOf(f) + 1) : f)];
+    }
+
+    private IEnumerable<MatchedField> InferClassMatches(ClassEvidence item)
+    {
+        var chain = GetChain(item);
+
+        var offsets = item.Matches.Values
+                          .GroupBy(m => (m.Offset, m.Name))
+                          .Select(g => g.MinBy(m => m.Size)!)
+                          .GroupBy(m => m.Offset)
+                          .Select(g => GetOffsetMatches([.. g]))
+                          .ToList();
+
+        foreach (var group in offsets.GroupBy(o => o.Primary.Name))
+        {
+            var ordered = group.OrderBy(o => o.Primary.ChangedCount > 0).ThenBy(o => o.Primary.Offset).ToList();
+
+            for (var index = 0; index < ordered.Count; index++)
+            {
+                yield return GetMatchedField(item, ordered[index], index, chain);
+            }
+        }
+    }
+
+    private static OffsetMatches GetOffsetMatches(List<MatchEvidence> matches)
+    {
+        var primary = matches.OrderByDescending(m => m.InstanceCount)
+                             .ThenBy(m => m.ChangedCount > 0)
+                             .ThenBy(m => m.Name, StringComparer.Ordinal)
+                             .First();
+
+        var others = matches.Where(m => m != primary).OrderBy(m => m.Name, StringComparer.Ordinal).ToList();
+
+        var ambiguous = others.Where(m => m.Values.Overlaps(primary.Values)).ToList();
+
+        return new OffsetMatches(primary, ambiguous, [.. others.Except(ambiguous)]);
+    }
+
+    private MatchedField GetMatchedField(ClassEvidence item, OffsetMatches matches, int index, List<string> chain)
+    {
+        var primary = matches.Primary;
+
+        var name = index == 0 ? primary.Name : $"{primary.Name} {(index + 1).ToString(CultureInfo.InvariantCulture)}";
+
+        var confidence = index == 0 && matches.Ambiguous.Count == 0 ? InferenceConfidence.High : InferenceConfidence.Medium;
+
+        var declaredIn = item.Slots.TryGetValue(primary.Offset / PointerSize * PointerSize, out var slot)
+            ? GetDeclaringClass(slot, chain)
+            : null;
+
+        var held = matches.Supporting.Prepend(primary).ToList();
+
+        var writers = held.SelectMany(m => m.Writers)
+                          .GroupBy(w => w.Key)
+                          .OrderByDescending(g => g.Sum(w => w.Value))
+                          .Select(g => g.Key)
+                          .ToList();
+
+        var size = primary.NarrowedCount > 0 ? KnownValueMatcher.NarrowSize : primary.Size;
+
+        return new MatchedField(item.ClassName,
+                                primary.Offset,
+                                size,
+                                primary.Kind,
+                                name,
+                                confidence,
+                                held.Sum(m => m.InstanceCount),
+                                [.. held.SelectMany(m => m.Values).Distinct()],
+                                [.. held.SelectMany(m => m.Sources).Distinct()],
+                                writers,
+                                GetMatchEvidence(matches),
+                                declaredIn);
+    }
+
+    private static string GetMatchEvidence(OffsetMatches matches)
+    {
+        var primary = matches.Primary;
+
+        var values = string.Join(Separator, primary.Values.Take(MaximumMatchSamples));
+
+        var sources = string.Join(Separator, primary.Sources.Take(MaximumMatchSamples));
+
+        var later = primary switch
+        {
+            { Kind: KnownValueKind.Text } => string.Empty,
+            { ChangedCount: 0 } => $", {ConstantName}",
+            _ => $", Then {string.Join(Separator, primary.LaterValues.Select(v => GetValueText(primary.Kind, v)))}"
+        };
+
+        var upper = primary.UpperValues.Count > 0
+            ? $", Next 4 Bytes Then {string.Join(Separator, primary.UpperValues.Select(v => v.ToString(CultureInfo.InvariantCulture)))}"
+            : string.Empty;
+
+        var supporting = matches.Supporting.Count > 0
+            ? $", Also Holds {string.Join(Separator, matches.Supporting.Select(m => $"{m.Values.First()} As {m.Name}"))}"
+            : string.Empty;
+
+        var ambiguous = matches.Ambiguous.Count > 0
+            ? $", Also Matches {string.Join(Separator, matches.Ambiguous.Select(m => m.Name))}"
+            : string.Empty;
+
+        return $"Holds {values} From {sources}{later}{upper}{supporting}{ambiguous}";
+    }
+
+    private static string GetValueText(KnownValueKind kind, ulong value)
+        => kind == KnownValueKind.Page ? KnownValue.GetPageText(value) : value.ToString(CultureInfo.InvariantCulture);
+
+    private static InferredField WithOrdinal(InferredField field, int ordinal)
+        => field with
+        {
+            Name = $"{field.Name} {ordinal.ToString(CultureInfo.InvariantCulture)}",
+            Confidence = field.Confidence == InferenceConfidence.High ? InferenceConfidence.Medium : field.Confidence
+        };
+
+    private InferredField? InferSlot(ClassEvidence item, SlotEvidence slot)
+    {
+        var observed = slot.Kinds.Where(k => k.Key != ValueKind.Null).ToList();
+
+        if (observed.Count == 0)
+        {
+            return null;
+        }
+
+        var total = observed.Sum(k => k.Value);
+
+        var (kind, count) = observed.MaxBy(k => k.Value);
+
+        var share = (double)count / total;
+
+        var target = kind switch
+        {
+            ValueKind.Object or ValueKind.VirtualTable => GetCommonClass(slot.Targets),
+            ValueKind.List => GetCommonClass(slot.Elements),
+            _ => null
+        };
+
+        var chain = GetChain(item);
+
+        var face = slot.Interfaces.Count > 0 ? slot.Interfaces.MaxBy(i => i.Value).Key : null;
+
+        if (kind == ValueKind.VirtualTable && slot.Offset > 0 && face is null && target is not null && !chain.Contains(target))
+        {
+            kind = ValueKind.Embedded;
+        }
+
+        var actor = GetActor(slot);
+
+        var name = face is not null && kind == ValueKind.Object && slot.TargetOffsets.Any(o => o > 0)
+            ? GetInterfaceName(GetName(kind, target, slot), face)
+            : kind is ValueKind.Number or ValueKind.Address or ValueKind.Block or ValueKind.Code
+                ? GetSlotName(item, slot, chain, actor) ?? GetName(kind, target, slot, face)
+                : kind == ValueKind.Self && actor is not null
+                    ? actor.Value.Type
+                    : GetName(kind, target, slot, face);
+
+        var confidence = share < Agreement
+            ? InferenceConfidence.Low
+            : slot.InstanceCount >= ConfidentInstances && kind is not (ValueKind.Number or ValueKind.Block or ValueKind.Address)
+                ? InferenceConfidence.High
+                : InferenceConfidence.Medium;
+
+        var writers = slot.Writers.OrderByDescending(w => w.Value).Select(w => w.Key).ToList();
+
+        return new InferredField(item.ClassName,
+                                 slot.Offset,
+                                 kind,
+                                 target,
+                                 name,
+                                 confidence,
+                                 slot.InstanceCount,
+                                 writers,
+                                 GetEvidence(kind, slot, observed) + GetActorEvidence(actor),
+                                 face,
+                                 GetDeclaringClass(slot, chain));
+    }
+
+    private static string? GetDeclaringClass(SlotEvidence slot, List<string> chain)
+    {
+        if (slot.FirstWriters.Count == 0)
+        {
+            return null;
+        }
+
+        var parts = slot.FirstWriters.MaxBy(w => w.Value).Key.Split(ScopeSeparator);
+
+        return parts.Length >= 2 && GetStructureName(parts[^2]) == GetStructureName(parts[^1]) && chain.Contains(parts[^2])
+            ? parts[^2]
+            : null;
+    }
+
+    private string GetInterfaceName(string name, string face)
+    {
+        var words = definition.GetDisplayName(face);
+
+        return words.StartsWith(name, StringComparison.Ordinal) ? words : $"{name} {words}";
+    }
+
+    private Dictionary<string, string> GetKnownTypes()
+        => evidence.Classes.Keys
+                   .Concat(evidence.Layout.GetStructureNames())
+                   .Select(GetStructureName)
+                   .Distinct()
+                   .GroupBy(c => definition.GetDisplayName(c).Replace(" ", string.Empty, StringComparison.Ordinal))
+                   .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+    private (string Function, string Type)? GetActor(SlotEvidence slot)
+        => slot.Writers.OrderByDescending(w => w.Value)
+                       .Select(w => w.Key)
+                       .Where(w => !IsLifetimeFunction(w))
+                       .Select(w => definition.GetActedType(w) is { Length: > 0 } type ? (w, type) : ((string, string)?)null)
+                       .FirstOrDefault(a => a is not null);
+
+    private string? GetSlotName(ClassEvidence item, SlotEvidence slot, List<string> chain, (string Function, string Type)? actor)
+    {
+        var writers = slot.Writers.OrderByDescending(w => w.Value)
+                                  .Select(w => w.Key.Split(ScopeSeparator))
+                                  .Where(p => p.Length >= 2)
+                                  .ToList();
+
+        var owner = (writers.FirstOrDefault(p => !IsLifetimeFunction(string.Join(ScopeSeparator, p))) ?? writers.FirstOrDefault())?[^2];
+
+        var isForeign = owner is not null
+                        && !chain.Contains(owner)
+                        && GetStructureName(owner) != GetStructureName(item.ClassName);
+
+        return isForeign || actor is null
+            ? owner is null ? null : $"{definition.GetDisplayName(owner)} {SlotName}"
+            : actor.Value.Type;
+    }
+
+    private string GetActorEvidence((string Function, string Type)? actor)
+    {
+        if (actor is not { } found)
+        {
+            return string.Empty;
+        }
+
+        var hint = KnownTypes.GetValueOrDefault(found.Type.Replace(" ", string.Empty, StringComparison.Ordinal));
+
+        return hint is null ? $" Named From {found.Function}" : $" Named From {found.Function}, Type Hint {hint}";
+    }
+
+    private static bool IsLifetimeFunction(string function)
+    {
+        var parts = function.Split(ScopeSeparator);
+
+        return parts.Length >= 2
+               && GetStructureName(parts[^1]).TrimStart(DestructorMark) == GetStructureName(parts[^2]);
+    }
+
+    private string GetName(ValueKind kind, string? target, SlotEvidence slot, string? face = null) => kind switch
+    {
+        ValueKind.VirtualTable when slot.Offset == 0 => VirtualTableName,
+        ValueKind.VirtualTable => face is null ? InterfaceName : $"{definition.GetDisplayName(face)} {InterfaceName}",
+        ValueKind.Embedded when target is not null => definition.GetName(GetClassChain(target)) ?? definition.GetDisplayName(target),
+        ValueKind.Object when target is not null => definition.GetName(GetClassChain(target)) ?? definition.GetDisplayName(target),
+        ValueKind.List when target is not null
+            => definition.GetListName(GetClassChain(target)) ?? $"{definition.GetDisplayName(target)} {ListName}",
+        ValueKind.List => ListName,
+        ValueKind.Text => TextName,
+        ValueKind.Code => FunctionName,
+        ValueKind.Number => NumberName,
+        ValueKind.Self when slot.TargetOffsets.All(o => o == slot.Offset || o == slot.Offset - PointerSize) => LinkName,
+        ValueKind.Self => SelfName,
+        ValueKind.Owner => OwnerName,
+        ValueKind.Address => AddressName,
+        _ => BlockName
+    };
+
+    private IEnumerable<string> GetClassChain(string className)
+        => new[] { className, GetStructureName(className) }.Concat(evidence.Layout.GetClassNames(GetStructureName(className)))
+                                                         .Distinct();
+
+    private string? GetCommonClass(Dictionary<string, int> counts)
+    {
+        if (counts.Count <= 1)
+        {
+            return counts.Keys.FirstOrDefault();
+        }
+
+        var structures = counts.Keys.Select(GetStructureName).ToList();
+
+        var layout = evidence.Layout;
+
+        if (layout.GetClassNames(structures[0]).FirstOrDefault(c => structures.TrueForAll(s => layout.IsA(s, c))) is { } shared)
+        {
+            return shared;
+        }
+
+        var (top, count) = counts.MaxBy(c => c.Value);
+
+        if ((double)count / counts.Values.Sum() >= Dominance)
+        {
+            return top;
+        }
+
+        return GetFamily(structures);
+    }
+
+    private string? GetFamily(List<string> structures)
+    {
+        var prefix = structures.Aggregate((a, b) => a[..a.Zip(b).TakeWhile(p => p.First == p.Second).Count()]);
+
+        for (var length = prefix.Length; length >= MinimumFamilyLength; length--)
+        {
+            if (evidence.Layout.GetClassNames(prefix[..length]).Count > 0)
+            {
+                return prefix[..length];
+            }
+        }
+
+        return null;
+    }
+
+    private static string GetEvidence(ValueKind kind, SlotEvidence slot, List<KeyValuePair<ValueKind, int>> observed)
+    {
+        var detail = kind switch
+        {
+            ValueKind.Object or ValueKind.VirtualTable or ValueKind.Embedded => Describe(slot.Targets)
+                                                          + (slot.TargetOffsets.Any(o => o != 0)
+                                                              ? $" Into {string.Join(Separator, slot.TargetOffsets.Select(Hex))}"
+                                                              : string.Empty),
+            ValueKind.List => Describe(slot.Elements),
+            ValueKind.Text => string.Join(Separator, slot.Texts.Select(t => $"'{t}'")),
+            ValueKind.Number or ValueKind.Address => string.Join(Separator, slot.Numbers.Select(n => $"0x{n:X}")),
+            ValueKind.Self or ValueKind.Owner => $"Into {string.Join(Separator, slot.TargetOffsets.Select(Hex))}",
+            ValueKind.Block when slot.Followed.Count > 0
+                => $"{string.Join(Separator, slot.Sites)} -> {string.Join(Separator, slot.Followed)}",
+            ValueKind.Block => string.Join(Separator, slot.Sites),
+            _ => string.Empty
+        };
+
+        return observed.Count > 1
+            ? $"{detail} ({string.Join(Separator, observed.Select(k => $"{k.Key.GetDescription()} {k.Value}"))})"
+            : detail;
+    }
+
+    private static string Describe(Dictionary<string, int> counts)
+        => string.Join(Separator, counts.OrderByDescending(c => c.Value).Select(c => counts.Count > 1 ? $"{c.Key} {c.Value}" : c.Key));
+
+    private static string Hex(int value) => $"+0x{value:X}";
+
+    private sealed record OffsetMatches(MatchEvidence Primary, List<MatchEvidence> Ambiguous, List<MatchEvidence> Supporting);
+}

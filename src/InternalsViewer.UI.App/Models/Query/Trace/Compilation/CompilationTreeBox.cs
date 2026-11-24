@@ -7,9 +7,19 @@ public sealed class CompilationTreeBox
 {
     public const double HeaderHeight = 22;
 
-    public const double RowHeight = 18;
+    public const double RowHeight = 20;
 
     public const double ChevronSpace = 12;
+
+    public const double IconSize = 16;
+
+    public const double OperatorHeight = 28;
+
+    public const double IconGap = 6;
+
+    public const double ExtraColumnWidth = 56;
+
+    public const double ExpressionIconSize = 12;
 
     public required long Node { get; init; }
 
@@ -19,11 +29,21 @@ public sealed class CompilationTreeBox
 
     public string ToolTip { get; init; } = string.Empty;
 
+    public string? Operator { get; init; }
+
+    public string? OperatorIcon { get; init; }
+
     public double X { get; set; }
 
     public double Y { get; set; }
 
     public double Width { get; set; }
+
+    public long? Panel { get; init; }
+
+    public long? Container { get; init; }
+
+    public string? Align { get; init; }
 
     public double Height { get; set; }
 

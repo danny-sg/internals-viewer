@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <Platforms>x64</Platforms>
+        <PlatformTarget>x64</PlatformTarget>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\InternalsViewer.Query.FullTrace\InternalsViewer.Query.FullTrace.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="Definitions\*.psv" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="ProbeScripts\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

@@ -24,6 +24,7 @@ public sealed class TraceCompileTree
                              List<TraceCompileTreeObject> objects,
                              List<TraceCompileChange> changes,
                              IReadOnlyDictionary<ulong, ulong> references,
+                             IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)> boundValues,
                              TracePoint? runPoint)
     {
         Store = store;
@@ -31,6 +32,8 @@ public sealed class TraceCompileTree
         RunPoint = runPoint;
 
         References = references;
+
+        BoundValues = boundValues;
 
         GetClass = getClass;
 
@@ -82,11 +85,18 @@ public sealed class TraceCompileTree
 
     internal IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)> Fills { get; }
 
+    internal Func<ulong, TracePosition, string?> GetRecord { get; private init; } = (_, _) => null;
+
     private IReadOnlyDictionary<ulong, string> Names { get; }
 
     internal TraceCompileDefinition Definition { get; } = TraceCompileDefinition.Default;
 
     private IReadOnlyDictionary<ulong, ulong> References { get; }
+
+    private IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)> BoundValues { get; }
+
+    private Dictionary<ulong, ulong> BoundReferences
+        => field ??= BoundValues.GroupBy(b => b.Value.Value).ToDictionary(g => g.Key, g => g.MinBy(b => b.Value.Position).Key);
 
     private int[] StageParents { get; }
 
@@ -101,7 +111,9 @@ public sealed class TraceCompileTree
                                          TraceCompilation? compilation = null,
                                          IReadOnlyDictionary<ulong, string>? names = null,
                                          Func<uint, TracePosition, TracePosition, TracePoint?>? getFirstRow = null,
-                                         IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)>? fills = null)
+                                         IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)>? fills = null,
+                                         IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
+                                         Func<ulong, TracePosition, string?>? getRecord = null)
     {
         var thread = compile.ThreadId;
 
@@ -169,7 +181,11 @@ public sealed class TraceCompileTree
                                     objects,
                                     changes,
                                     references ?? new Dictionary<ulong, ulong>(),
-                                    runPoint);
+                                    boundValues ?? new Dictionary<ulong, (ulong Value, TracePosition Position)>(),
+                                    runPoint)
+        {
+            GetRecord = getRecord ?? ((_, _) => null)
+        };
     }
 
     public int GetStageParent(int stage) => StageParents[stage];
@@ -322,6 +338,16 @@ public sealed class TraceCompileTree
         => new TraceCompileSnapshotBuilder(this, Clamp(position, root), root).Build();
 
     internal ulong GetReference(ulong value) => References.GetValueOrDefault(value);
+
+    internal ulong GetBoundValue(ulong reference, TracePosition at)
+        => BoundValues.TryGetValue(reference, out var bound)
+           && Store.GetBlock(bound.Value, bound.Position) is >= 0 and var block
+           && Store.GetBlock(bound.Value, at) == block
+            ? bound.Value
+            : 0;
+
+    internal ulong GetBoundReference(ulong value, TracePosition at)
+        => BoundReferences.TryGetValue(value, out var reference) && GetBoundValue(reference, at) == value ? reference : 0;
 
     internal string? GetName(ulong address) => Names.GetValueOrDefault(address);
 

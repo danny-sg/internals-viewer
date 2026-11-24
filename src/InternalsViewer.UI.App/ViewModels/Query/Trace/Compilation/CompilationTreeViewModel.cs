@@ -6,9 +6,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Iterators.Enums;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.Plans.Model;
+using InternalsViewer.UI.App.Controls.Query.Plan;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
@@ -130,11 +133,14 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         Loader.Request(() => Load(request));
     }
 
-    public void JumpTo(CompilationTreeStage stage)
+    public void SelectRoot(CompilationTreeRoot root)
     {
-        SelectedRoot = Roots.FirstOrDefault(r => r.Stage == stage.Stage) ?? SelectedRoot;
+        SelectedRoot = root;
 
-        Navigator.MovePlayhead(stage.Point);
+        if (Stages.FirstOrDefault(s => s.Stage == root.Stage) is { } stage)
+        {
+            Navigator.MovePlayhead(stage.Point);
+        }
     }
 
     public void Close()
@@ -201,7 +207,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
             Roots = GetRoots(Stages);
 
-            SelectedRoot = Roots.Count > 0 ? Roots[0] : null;
+            SelectedRoot = GetDefaultRoot(load.Tree, Roots);
         }
 
         if (isNewTree && load.Tree is not null)
@@ -368,6 +374,10 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                   .Select(s => new CompilationTreeStage(s.Stage.Name, tree.GetResultPoint(s.Index), s.Index))
                   .ToList();
 
+    private static CompilationTreeRoot? GetDefaultRoot(TraceCompileTree? tree, IReadOnlyList<CompilationTreeRoot> roots)
+        => roots.FirstOrDefault(r => tree is not null && r.Stage >= 0 && tree.Stages[r.Stage].Role == TraceStageRole.Run)
+           ?? roots.FirstOrDefault();
+
     private static IReadOnlyList<CompilationTreeRoot> GetRoots(IReadOnlyList<CompilationTreeStage> stages)
     {
         var roots = new List<CompilationTreeRoot>();
@@ -399,6 +409,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             Index = index ?? string.Empty,
             Name = name ?? node.Title,
             Detail = name is null ? node.Detail : node.Value ?? node.Title,
+            Extra = node.Stack ?? string.Empty,
             Depth = depth,
             ToolTip = string.Join(Environment.NewLine, GetToolTipLines(node, null).Where(l => l.Length > 0)),
             IsNew = IsNew(node.FromPosition, at, previous),
@@ -408,6 +419,12 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             Hover = block >= 0 ? h => Navigator.HighlightMemory(h ? block : null) : null
         };
     }
+
+    private PlanNode? GetProfiledOperator(ulong address)
+        => History.GetIteratorBlock(address) is >= 0 and var block
+           && History.GetIteratorTarget(block) is { Type: IteratorTargetType.ProfilingIterator }
+            ? History.GetPlanNode(address)
+            : null;
 
     private CompilationTreeBox CreateBox(TraceCompileTree tree,
                                          TraceCompileSnapshotNode node,
@@ -444,12 +461,19 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                     || rows.Any(r => r.IsNew)
                     || (isCollapsed && folding.HasNewInside(node.Key));
 
+        var plan = rows.Count == 0 ? GetProfiledOperator(node.Address) : null;
+
         return new CompilationTreeBox
         {
             Node = node.Key,
             Name = node.Title,
             Detail = node.Detail,
+            Operator = plan?.PhysicalOperator,
+            OperatorIcon = plan is null ? null : PlanIconResolver.GetAssetName(plan),
             Rows = rows,
+            Panel = node.PanelRoot,
+            Container = node.Container ?? (plan is null ? null : node.Key),
+            Align = node.Align,
             Badges = GetBadges(node.Name),
             ToolTip = string.Join(Environment.NewLine, GetToolTipLines(node, wasName).Where(l => l.Length > 0)),
             IsNew = isNew,

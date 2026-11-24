@@ -35,8 +35,23 @@ public class TraceCompileDefinitionTests
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsWrapper([className], "Inputs"));
 
     [Theory]
+    [InlineData("CQScanProfileNew", true)]
+    [InlineData("CQScanLightProfileNew", true)]
+    [InlineData("CQScanTopNew", false)]
+    public void A_Profiling_Iterator_Starts_An_Operator_Container(string className, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainer([className]));
+
+    [Theory]
+    [InlineData("CQScanProfileNew", "Inputs", true)]
+    [InlineData("CQScanLightProfileNew", "Inputs", true)]
     [InlineData("CQScanRowsetNew", "Prefetch Buffer", true)]
-    [InlineData("CEsExec", "Program", true)]
+    [InlineData("CQScanRowsetNew", "Row Bindings", false)]
+    public void An_Operator_Container_Holds_The_Iterator_And_Its_Prefetch_Buffer(string className, string field, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainerField([className], field));
+
+    [Theory]
+    [InlineData("CQScanRowsetNew", "Prefetch Buffer", true)]
+    [InlineData("CXStmtQuery", "Output Executor", true)]
     [InlineData("CQScanRowsetNew", "Rowset", false)]
     public void An_Object_Owns_What_It_Builds_But_Not_What_It_Reads(string className, string field, bool expected)
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsOwned([className], field));
@@ -55,6 +70,36 @@ public class TraceCompileDefinitionTests
                            r => r.Function.Matches("RowsetNewSS::FetchNextRow") && (r.ObjectSlot, r.TargetSlot) == (0, 5));
 
     [Fact]
+    public void A_Direct_Select_Scan_Owns_Its_Client_Row_And_Copies_Its_Buffer_Into_It()
+        => Assert.True(TraceCompileDefinition.Default.IsOwned(["CQScanRowsetNew"], "Client Row")
+                       && TraceCompileDefinition.Default.Fills.Any(r => r.Function.Matches("CValOdsRow::SetDataX")
+                                                                        && (r.ObjectSlot, r.TargetSlot) == (2, 0)));
+
+    [Fact]
+    public void The_Output_Format_Lists_The_Columns_Its_Source_Fills()
+        => Assert.True(TraceCompileDefinition.Default.IsOwned(["CFmtTds"], "Column Metadata")
+                       && TraceCompileDefinition.Default.Fills.Any(r => r.Function.Matches("CColMetaData::CCols")
+                                                                        && (r.ObjectSlot, r.TargetSlot) == (1, 0)));
+
+    [Fact]
+    public void An_Output_Column_Reads_Its_Value_From_A_Variant_Array()
+        => Assert.Equal(new TraceCompileDefinition.FillValuesRule("Type Id", 0x20),
+                        TraceCompileDefinition.Default.GetFillValues(["COneColMD"]));
+
+    [Theory]
+    [InlineData("3", "SetMultData (3)")]
+    [InlineData("-1", "SetMultData")]
+    [InlineData("0", "SetMultData")]
+    [InlineData(null, "SetMultData")]
+    public void An_Optional_Part_Shows_Only_A_Positive_Count(string? count, string expected)
+        => Assert.Equal(expected,
+                        TraceCompileDefinition.Format("{Handler}[ ({Count})]", k => k == "Handler" ? "SetMultData" : count));
+
+    [Fact]
+    public void The_Row_Sent_To_The_Client_Hangs_From_The_Stage()
+        => Assert.True(TraceCompileDefinition.Default.IsDetached(["CColMetaDataCached"]));
+
+    [Fact]
     public void A_Rowset_Is_Named_Through_Its_Scans_Plan_Object()
         => Assert.Equal(["Plan Object", "Table Alias"], TraceCompileDefinition.Default.GetOwnerName(["RowsetNewSS"]));
 
@@ -62,12 +107,27 @@ public class TraceCompileDefinitionTests
     [InlineData("Iterator Build", false)]
     [InlineData("Query Run", true)]
     public void The_Statement_Leads_To_Its_Output_Program_Until_The_Output_Executor_Does(string stage, bool expected)
-        => Assert.Equal(expected, TraceCompileDefinition.Default.IsSkipped(stage, ["CXStmtSelect"], "Statement"));
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsSkipped(stage, ["CStmtSelect"], "Output Program"));
 
     [Fact]
     public void A_Seek_Owns_The_Executor_That_Works_Out_Its_Range()
         => Assert.True(TraceCompileDefinition.Default.IsOwned(["CQScanRangeNew"], "Range Enumerator")
                        && TraceCompileDefinition.Default.IsOwned(["CRangeEnumeratorSingle"], "Executor"));
+
+    [Theory]
+    [InlineData("CXStmtSelect", "Output Executor")]
+    [InlineData("CStmtSelect", "Output Program")]
+    public void A_Statement_Output_Is_A_Panel_That_Ends_At_The_Operands(string className, string field)
+        => Assert.Equal(("Output", "Operands"),
+                        TraceCompileDefinition.Default.GetPanel([className], field) is { } panel ? (panel.Name, panel.EndField) : default);
+
+    [Fact]
+    public void Rowsets_Line_Up_In_The_Storage_Engine_Column()
+        => Assert.Equal("Storage Engine", TraceCompileDefinition.Default.GetAlign(["RowsetNewSS"]));
+
+    [Fact]
+    public void An_Executor_Is_A_Hat_Over_The_Program_It_Runs()
+        => Assert.True(TraceCompileDefinition.Default.IsWrapper(["CEsExec"], "Program"));
 
     [Fact]
     public void A_Scan_Row_Bindings_Start_Folded()
@@ -139,12 +199,33 @@ public class TraceCompileDefinitionTests
                         }));
 
     [Fact]
-    public void An_Instruction_List_Is_A_Table_With_Handler_And_Operand_Columns()
-        => Assert.Equal("Handler,Operand", string.Join(",", TraceCompileDefinition.Default.GetHeadings(["CXCodeInst"])));
+    public void An_Instruction_List_Is_A_Table_With_Handler_Operand_And_Stack_Columns()
+        => Assert.Equal(("Handler,Operand,Stack", "Count"),
+                        (string.Join(",", TraceCompileDefinition.Default.GetHeadings(["CXCodeInst"])),
+                         TraceCompileDefinition.Default.GetStackField(["CXCodeInst"])));
 
     [Fact]
     public void An_Executor_Marks_The_Instruction_It_Is_Running()
         => Assert.Equal("Current Instruction", TraceCompileDefinition.Default.GetCurrentField(["CEsExec"]));
+
+    [Fact]
+    public void An_In_Row_Value_Is_Named_By_Its_Reference_And_Lists_The_Record_It_Read()
+    {
+        var definition = TraceCompileDefinition.Default;
+
+        Assert.Equal((true, "Record", false),
+                     (definition.IsReferenceValue(["CValSSInRow"]),
+                      definition.GetRead(["CValSSInRow"]),
+                      definition.IsReferenceValue(["CValHash"])));
+    }
+
+    [Theory]
+    [InlineData("BlContainsStrStr", "String,Pattern,Escape")]
+    [InlineData("StrLikeRangeStartStr", "Pattern,Escape")]
+    [InlineData("GetData", null)]
+    [InlineData(null, null)]
+    public void A_Handler_Names_The_Arguments_It_Takes(string? handler, string? expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.GetArguments(handler) is { } names ? string.Join(",", names) : null);
 
     [Fact]
     public void Parameterization_Shows_The_Expression_Tree()

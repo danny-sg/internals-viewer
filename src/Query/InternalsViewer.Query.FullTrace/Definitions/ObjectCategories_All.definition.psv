@@ -188,6 +188,7 @@ CValExec|Value|Values
 CValExpr|Value|Values
 CValSSTable|Value|Values
 CValHash*|Value|Values
+CColMetaDataCached|Value|Values
 CValRow*|Value|Values
 CValSetRange|Value|Values
 CValEs*|Value|Values
@@ -287,7 +288,7 @@ CBlob*|LOB|Storage
 CLob*|LOB|Storage
 
 CMED*|Metadata|Metadata
-*Metadata*|Metadata|Metadata
+*Metadata|Metadata|Metadata
 CIdxInfo|Metadata|Metadata
 CIndex|Metadata|Metadata
 MDPartition|Metadata|Metadata

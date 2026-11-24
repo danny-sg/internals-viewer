@@ -77,7 +77,8 @@ Version|All
 #     than to the reference it was compiled from.
 # Link|<Class>|<Field>
 #     the field of Class is not followed. When it points into an object shown as a box, such as a slot of an iterator's
-#     prefetch buffer, it is drawn as a link to that box, and the slot's value becomes the object's value.
+#     prefetch buffer, it is drawn as a link to that box, and the slot's value becomes the object's value. A field that
+#     points at a reference with no box of its own leads to the value bound to the reference.
 # First Row|<Function Pattern>
 #     a call that returns a row. The Run stage is shown where the first of these calls nearest the top of the plan
 #     returns, so its view holds the query's first row. A stage without such a call is shown where it ends.
@@ -110,11 +111,16 @@ Version|All
 #     a value is bound by a call to Function on its reference. This Slot holds a pointer to This Field of This Class
 #     inside the reference. The value is shown under the deepest box of its reference, or under a box of its own when
 #     no other box shows the reference. Field is the label of the bound value under its reference. When a stage does not
-#     show that box, the value moves under a box that points at it.
+#     show that box, the value moves under a box that points at it. A reference also leads to the object its call returns
+#     once that object exists, even before the call, so an output column leads to the value it will read.
 # Fill|<Function Pattern>|<Object Slot>|<Target Slot>
 #     a call to Function asks the object in Object Slot to write into the memory in Target Slot, such as a scan asking
 #     its rowset to fetch the next row into the scan's prefetch buffer. Slots count the call's arguments from 0. Once the
 #     first such call has run, a dotted line leads from the right of the object's box to the box for that memory.
+# Fill Values|<Element Class>|<Type Field>|<Stride>
+#     a list of Element Class objects that a Fill writes into takes its values from the memory in the fill's object slot,
+#     read at the latest such call. Element n reads the value at that address plus n times Stride, with the SQL type in
+#     its Type Field. Without this rule, a fill from one list into another copies the values by position.
 # Text|<Node Type>|<Title>|<Detail>
 #     box text. {Key} is replaced, {A?B} is A or else B, {A?'Text'} is A or else Text, and parts of the detail are
 #     separated by commas and left out when a key in them has no value. Keys: Name, Group Id, Child Groups, Index,
@@ -122,6 +128,16 @@ Version|All
 #     Any other key is a field of the box's class in the Layout files, or of the object that names it, such as an
 #     expression's operator: a Function field gives the function's name, a Text field its text, and other fields their value.
 #     Node Types also include Stage, Linked Object and Embedded Object here.
+#     [Text] is left out when a key in it has no value or a number of 0 or less, without leaving out the part around it.
+# Container|<Class>
+#     an object of Class starts a container, such as a plan operator's profiling iterator. The container is drawn round
+#     its members with 6 pixels of padding, and lines that do not lead to one of its members route around it.
+# Container Field|<Class>|<Field>
+#     the object Field of a Class object leads to joins the container that Class object is in, such as the iterator a
+#     profiling iterator wraps and the iterator's prefetch buffer.
+# Detach|<Class>
+#     a box of Class hangs directly from the stage rather than from the object that leads to it, which links to it
+#     instead, such as the row sent to the client.
 # Class Text|<Class>|<Title>|<Detail>
 #     box text for a linked object of Class, in place of the Linked Object text. Keys are the same as for Text, and
 #     {!Key} keeps its part only when Key has no value, so a part can stand in for a value that is not known.
@@ -135,16 +151,36 @@ Version|All
 #     a Class object whose Field matches Pattern writes its result to what it leads to, such as the instruction that sets
 #     the row sent to the client. Its row and the line from it are drawn as an output, and when what it writes to has no
 #     value it shows that object's name.
+# Panel|<Class>|<Field>|<Name>|<End Field>
+#     the box a Class object leads to through Field, and everything below it, is drawn on a shaded panel named Name. The
+#     panel stops at the boxes reached through End Field, which are on it without what they lead to, such as a
+#     statement's output program and its operands.
+# Align|<Class>|<Name>
+#     boxes of Class line up in one column named Name in Left Right stages, right of every other box, such as the
+#     rowsets, the interface into the storage engine.
 # Wrapper|<Class>|<Field>
 #     a Class object wraps the object it reaches through Field, such as a profiling iterator around the operator's own
-#     iterator. It is drawn just above the object it wraps at the same width, joined by a short line, and shows only
-#     its header.
+#     iterator, or an executor around the program it runs. It is drawn just above the object it wraps at the same width,
+#     joined by a short line, with no detail line.
 # Current|<Class>|<Field>
 #     Field of a Class object points at the list element it is working on, such as the instruction an executor is running.
 #     That element's row is highlighted, and the object lists Field with the element's index.
-# Headings|<Class>|<Title Heading>|<Detail Heading>
+# Stack|<Class>|<Field>
+#     Field holds how many values an object of Class pops off the expression stack, a negative number pushing that many.
+#     Its rows show Push or Pop with the number in a third column, headed by the third heading of Headings.
+# Headings|<Class>|<Title Heading>|<Detail Heading>|<Third Heading>
 #     a list of Class objects nested in a box is drawn as a table: each item's index is the table's first column, and the
 #     row naming the list carries these headings over the items' title and detail.
+# Reference Value|<Class>
+#     a bound value of Class with no value of its own takes the value of the reference it was bound for, so a value read
+#     straight from a row is named by its column.
+# Arguments|<Function Pattern>|<Names>
+#     an instruction whose handler matches Function takes the values left on the evaluation stack before it as its
+#     arguments, named by Names, separated by commas, the first pushed first. The instruction that left each value shows
+#     its name with the {Role} key.
+# Read|<Class>|<Label>
+#     when an executor's program loads a Class value, the record the value pointed into the last time the load ran before
+#     the playhead is listed on the value's box as Label, such as the row a predicate read a column from.
 #
 # HOW TO UPDATE
 # - Links between objects come from *Class, *Class[...] and **Class[...] fields in the Layout files, not from this file.
@@ -198,6 +234,9 @@ Embed|CTableMetadata
 Embed|CIndex
 Embed|CXte
 Embed|CStmtSelect
+Embed|CFmtTds
+Embed|COneColMD
+Embed|CRangeEnumeratorMult::CRangeElem
 Execution|Iterator
 Execution|Bound Value
 Section|Tokenization|Parse
@@ -266,12 +305,14 @@ Direction|Query Run|Left Right
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
 Skip|CValRefPrefetch|Producer
 Skip|RowsetNewSS|Data Set Session
-Skip|CXStmtSelect|Statement|Execution Setup
-Skip|CXStmtSelect|Statement|Query Run
+Skip|CStmtSelect|Output Program|Execution Setup
+Skip|CStmtSelect|Output Program|Query Run
 Run Values|CEsExec|Program|Input Values|Operands
 Link|CValConstXVar|Value
+Link|CValHashSwitch|Input
 Link|CValSSInRow|Rowset
 Link|CValSSTable|Rowset
+Link|CValSetRange|Rowset
 First Row|CQScan*::GetRow
 Name From|CValRefPrefetch|Storage Reference
 Owner Name|RowsetNewSS|Plan Object.Table Alias
@@ -293,25 +334,40 @@ Value|CAlgTableMetadata|Name Binding
 Property|CXte|Node Id
 Property|CQScanTopNew|Top Count|Top Count Expression
 Property|CQScanTopNew|Rows Remaining
+Property|CQScanRangeNew|Current Range
+Property|CQScanRangeNew|Range Is Set
 List|CQtePrjList
 List|CAncOp_PrjList
 List|CAncOp_ExprList
 List|CAncOp_ScalarExprList
 List|CRelOp_FromList
 List|CBndOutputs
+List|CRangeEnumeratorMult
+List|CColMetaDataCached
+Detach|CColMetaDataCached
+Container|CQScanProfileNew
+Container|CQScanLightProfileNew
+Container Field|CQScanProfileNew|Inputs
+Container Field|CQScanLightProfileNew|Inputs
+Container Field|CQScanRowsetNew|Prefetch Buffer
 List|Prefetch Buffer
 Wrapper|CQScanProfileNew|Inputs
 Wrapper|CQScanLightProfileNew|Inputs
+Wrapper|CEsExec|Program
 Own|CXStmtQuery|Output Executor
-Own|CEsExec|Program
 Own|CQScanRowsetNew|Prefetch Buffer
 Own|CQScanRowsetNew|Row Bindings
+Own|CQScanRowsetNew|Client Row
+Own|CFmtTds|Column Metadata
 Own|CQScanTopNew|Top Count Expression
 Own|CValSSInRow|Accessor
 Own|SingleColAccessor|Bindings
 Own|CQScanHash|Build Input Values
+Own|CQScanHash|Build Partition Group
+Own|CHashWorkfilePartitionGroup|Insert Expression
 Own|CQScanRangeNew|Range Enumerator
 Own|CRangeEnumeratorSingle|Executor
+Own|CRangeEnumeratorMult::CRangeElem|Range
 Own|CQScanHash|Probe Input Values
 Fold|CQScanRowsetNew|Row Bindings
 Value|CTableMetadata|Name
@@ -323,6 +379,9 @@ Value|CObjName|{Schema}.{Name}
 Value|CObjName|{Name}
 Binding|*::PvalInvokeSpecific|0|CValRefComp|Interface|CValRef|Bound Value
 Fill|RowsetNewSS::FetchNextRow|0|5
+Fill|CValOdsRow::SetDataX|2|0
+Fill|CColMetaData::CCols|1|0
+Fill Values|COneColMD|Type Id|0x20
 Text|Stage|{Name}|
 Text|Statement|{Name}|
 Role|CRelOp_QuerySpec|3|Top
@@ -338,12 +397,25 @@ Text|Linked Object|{Name}|{Value?Field}
 Text|Embedded Object|{Name}|{Value?Field}
 Text|Bound Value|{Name}|{Value?Field}
 Class Text|DRgCId|{Field}|{Value}
-Class Text|CXCodeInst|{Handler?'End'}|{Value},{!Value}Operand {Operand}
+Class Text|CXCodeInst|{Handler?'End'}|{Value},{!Value}{Role},{!Value}{!Role}Operand {Operand}
 Class Text|CValEsConstXVar|{Name}|{Value},{!Value}Operand {Index},{!Value}{Value Type}
 Class Text|CVal|{Name}|{Value},{!Value}Operand {Index}
+Class Text|CRangeEnumeratorMult::CRangeElem|Range|
+Class Text|CColMetaDataCached|ODS Row|
+Class Text|COneColMD|{Column}|{Value}
 Class Text|Prefetch Buffer Slot|{Name}|{Value}
 Class Text|ColumnBinding|{Type}|{Record Offset}
-Headings|CXCodeInst|Handler|Operand
+Headings|CXCodeInst|Handler|Operand|Stack
+Stack|CXCodeInst|Count
 Current|CEsExec|Current Instruction
+Reference Value|CValSSInRow
+Read|CValSSInRow|Record
+Arguments|BlContainsStrStr|String,Pattern,Escape
+Arguments|StrLikeRangeStartStr|Pattern,Escape
+Arguments|StrLikeRangeEndStr|Pattern,Escape
+Arguments|I4LikeRangeInfoStr|Pattern,Escape
 Output|CXCodeInst|Handler|SetMultData
+Panel|CXStmtSelect|Output Executor|Output|Operands
+Panel|CStmtSelect|Output Program|Output|Operands
+Align|RowsetNewSS|Storage Engine
 Headings|ColumnBinding|Type|Offset

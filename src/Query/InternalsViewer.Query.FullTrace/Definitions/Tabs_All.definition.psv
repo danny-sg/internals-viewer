@@ -22,6 +22,10 @@ Version|All
 Header|Type|Layout|Trailing
 Iterator|CQScanNew|Column|
 Plan Object|CXte|Column|
+Query Scan|CQueryScan|Column|
+Query Scan Context|CQECtxt|Column|
+Execution Context|CExecContext|Column|
+Query Execution Context|CQueryExecContext|Column|
 Output List|CBndOutputs|Column|
 Value Reference|CValRefComp|Column|
 Value Reference|CValRefSS|Column|

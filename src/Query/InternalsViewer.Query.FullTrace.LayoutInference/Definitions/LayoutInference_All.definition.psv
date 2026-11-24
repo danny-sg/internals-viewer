@@ -1,0 +1,242 @@
+Version|All
+#
+# PURPOSE
+# Rules the layout inference tool uses to name the fields it finds in engine objects. The tool reads Full Trace exports,
+# works out what each pointer in an object leads to, and names the field from what it leads to.
+#
+# FORMAT
+# Name|<Class Pattern>|<Field Name>
+#     a pointer to an object whose class, or one of its base classes, matches Class Pattern is named Field Name. The
+#     object's own class is tried against every line before its base classes are, and the first matching line wins, so
+#     put the more specific patterns first. When two pointers in one object take the same name, both are numbered.
+# List|<Class Pattern>|<Field Name>
+#     a pointer to a list of objects matching Class Pattern is named Field Name.
+# Skip Writer|<Function Pattern>
+#     a write made inside a function matching Function Pattern is credited to the function that called it, such as a
+#     copy routine.
+# Class Prefix|<Prefix>
+#     a Hungarian notation prefix dropped when a class name becomes a field name, such as C, so CTableMetadata becomes
+#     Table Metadata. The prefix only counts when an upper case letter follows it, and stacked prefixes are all dropped.
+# Function Prefix|<Prefix>
+#     a Hungarian notation prefix dropped from a function name before its verb is looked for, such as Pval.
+# Verb|<Verb>
+#     a function named Verb then a type, such as CreateBuffer, acts on that type. A field such a function writes that has
+#     no name from what it points to is named after the type, such as Buffer. Longer verbs are tried first.
+# Noise Word|<Word>
+#     a word dropped from the end of the type a function acts on, such as Helper in CloseHelper, so it names nothing.
+# Abbreviation|<Short>|<Full>
+#     a word written out in full in every name the tool makes, such as Stats as Statistics.
+#
+Name|CEsExec|Executor
+Name|CEsComp*|Program
+Name|CXStmt*|Statement
+Name|CStmt*|Statement
+Name|CXte*|Plan Object
+Name|CQte*|Plan Template
+Name|CQueryScan|Query Scan
+Name|CQScan*|Iterator
+Name|RowsetNewSS|Rowset
+Name|RowsetUsageDescriptor|Usage Descriptor
+Name|*DataSetSession|Data Set Session
+Name|DatasetUsageDescriptor|Usage Descriptor
+Name|HoBtAccess|HoBt Access
+Name|VisibleHoBt|HoBt
+Name|AccBindings*|Bindings
+Name|AccessorWorkFile|Work File Accessor
+Name|CAccessorRelease|Accessor Release
+Name|CTableAlias|Table Alias
+Name|CRangeEnumerator*|Range Enumerator
+Name|CRangeInterval|Range Interval
+Name|CValRef*|Reference
+Name|CValHashCachedSwitch|Cached Switch
+Name|CValHash*|Hash Value
+Name|CVal*|Value
+Name|CScaOp*|Expression
+Name|COptExpr|Expression
+Name|CExecContext|Execution Context
+Name|CQueryExecContext|Query Execution Context
+Name|CQECtxt|Query Scan Context
+Name|CMsqlExecContext|Batch Execution Context
+Name|CQuery|Query
+Name|CBndOutputs|Output Columns
+Name|CColumnInfo|Column Info
+Name|CQNameImp|Name
+Name|CTableMetadata|Table
+Name|CIndex|Index
+Name|SERowsetId|Rowset Id
+Name|XDES|Transaction
+Name|SOS_Task|Task
+Name|MemObjCache*|Memory Object
+Name|CMemObj*|Memory Object
+Name|CPrefetchMgr|Prefetch Manager
+Name|CHashWorkfilePartitionGroup*|Partition Group
+List|CQScan*|Inputs
+List|CQte*|Inputs
+List|CValRef*|References
+List|CVal*|Values
+List|CXCodeInst|Instructions
+Skip Writer|memcpy
+Skip Writer|memmove
+Skip Writer|memset
+Class Prefix|T
+Class Prefix|C
+Class Prefix|I
+Function Prefix|Pval
+Function Prefix|Pvr
+Function Prefix|Px
+Function Prefix|F
+Verb|Create
+Verb|Construct
+Verb|Init
+Verb|Initialize
+Verb|Setup
+Verb|Set
+Verb|Get
+Verb|Open
+Verb|Close
+Verb|Alloc
+Verb|Allocate
+Verb|Free
+Verb|Release
+Verb|Destroy
+Verb|Build
+Verb|Compute
+Verb|Prepare
+Verb|Reset
+Verb|Clear
+Verb|Add
+Verb|Remove
+Verb|Update
+Verb|Startup
+Verb|Start
+Verb|Stop
+Verb|Find
+Verb|Make
+Verb|Bind
+Verb|Read
+Verb|Write
+Verb|Store
+Verb|Fetch
+Verb|Load
+Verb|Copy
+Verb|Pick
+Verb|Append
+Verb|Insert
+Verb|Delete
+Verb|Mark
+Verb|Reserve
+Verb|Register
+Verb|Attach
+Verb|Detach
+Verb|Consume
+Verb|Ensure
+Verb|Notify
+Verb|Push
+Verb|Pop
+Verb|Save
+Verb|Restore
+Verb|Apply
+Verb|Process
+Verb|Generate
+Verb|Compile
+Verb|Execute
+Verb|Invoke
+Verb|Assign
+Verb|Enable
+Verb|Disable
+Verb|Acquire
+Verb|Begin
+Verb|End
+Verb|Finish
+Verb|Increment
+Verb|Decrement
+Verb|Refresh
+Verb|Calculate
+Verb|Derive
+Verb|Resolve
+Verb|Track
+Verb|Cache
+Verb|Map
+Verb|Wrap
+Noise Word|Helper
+Noise Word|Internal
+Noise Word|Common
+Noise Word|Impl
+Noise Word|Ex
+Noise Word|Imp
+Abbreviation|Stats|Statistics
+Abbreviation|Stat|Statistic
+Abbreviation|Obj|Object
+Abbreviation|Exec|Execution
+Abbreviation|Mgr|Manager
+Abbreviation|Ctxt|Context
+Abbreviation|Ctx|Context
+Abbreviation|Expr|Expression
+Abbreviation|Info|Information
+Abbreviation|Val|Value
+Abbreviation|Ref|Reference
+Abbreviation|Refs|References
+Abbreviation|Desc|Descriptor
+Abbreviation|Alloc|Allocation
+Abbreviation|Param|Parameter
+Abbreviation|Params|Parameters
+Abbreviation|Tbl|Table
+Abbreviation|Col|Column
+Abbreviation|Cols|Columns
+Abbreviation|Idx|Index
+Abbreviation|Xact|Transaction
+Abbreviation|Pred|Predicate
+Abbreviation|Cnt|Count
+Abbreviation|Num|Number
+Abbreviation|Len|Length
+Abbreviation|Ptr|Pointer
+Abbreviation|Buf|Buffer
+Abbreviation|Mem|Memory
+Abbreviation|Prop|Property
+Abbreviation|Props|Properties
+Abbreviation|Stmt|Statement
+Abbreviation|Op|Operator
+Abbreviation|Ops|Operators
+Abbreviation|Sca|Scalar
+Abbreviation|Rel|Relational
+Abbreviation|Opt|Optimizer
+Abbreviation|Itvl|Interval
+Abbreviation|Dstr|Distribution
+Abbreviation|Hst|Histogram
+Abbreviation|Drvd|Derived
+Abbreviation|Bnd|Bound
+Abbreviation|Alg|Algebrizer
+Abbreviation|Q|Query
+Abbreviation|Acc|Access
+Abbreviation|Attr|Attribute
+Abbreviation|Attrs|Attributes
+Abbreviation|Cmp|Compare
+Abbreviation|Init|Initial
+Abbreviation|Def|Definition
+Abbreviation|Defs|Definitions
+Abbreviation|Var|Variable
+Abbreviation|Vars|Variables
+Abbreviation|Arg|Argument
+Abbreviation|Args|Arguments
+Abbreviation|Req|Request
+Abbreviation|Resp|Response
+Abbreviation|Seq|Sequence
+Abbreviation|Pos|Position
+Abbreviation|Doc|Document
+Abbreviation|Msg|Message
+Abbreviation|Msgs|Messages
+Abbreviation|Src|Source
+Abbreviation|Dst|Destination
+Abbreviation|Tmp|Temporary
+Abbreviation|Temp|Temporary
+Abbreviation|Cur|Current
+Abbreviation|Prev|Previous
+Abbreviation|Max|Maximum
+Abbreviation|Min|Minimum
+Abbreviation|Avg|Average
+Abbreviation|Lob|Large Object
+Abbreviation|Fmt|Format
+Abbreviation|Stmts|Statements
+Abbreviation|Conn|Connection
+Abbreviation|Env|Environment
+Abbreviation|Coll|Collection

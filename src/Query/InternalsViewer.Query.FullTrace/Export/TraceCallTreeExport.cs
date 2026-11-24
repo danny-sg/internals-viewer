@@ -232,7 +232,7 @@ internal static class TraceCallTreeExport
 
         var fileId = (ushort)short.Parse(values[0], CultureInfo.InvariantCulture);
 
-        var pageId = uint.Parse(values[1], CultureInfo.InvariantCulture);
+        var pageId = (uint)long.Parse(values[1], CultureInfo.InvariantCulture);
 
         var slot = parts == 3 ? ulong.Parse(values[2], CultureInfo.InvariantCulture) : 0;
 

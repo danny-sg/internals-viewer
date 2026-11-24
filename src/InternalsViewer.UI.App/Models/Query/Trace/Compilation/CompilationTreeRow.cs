@@ -11,6 +11,8 @@ public sealed class CompilationTreeRow
 
     public string Detail { get; init; } = string.Empty;
 
+    public string Extra { get; init; } = string.Empty;
+
     public int Depth { get; init; }
 
     public IReadOnlyList<string> Headings { get; init; } = Array.Empty<string>();
@@ -23,6 +25,8 @@ public sealed class CompilationTreeRow
 
     public bool IsOutput { get; init; }
 
+    public bool IsExpression { get; init; }
+
     public bool IsLinked { get; set; }
 
     public bool IsCollapsed { get; set; }
@@ -32,4 +36,6 @@ public sealed class CompilationTreeRow
     public Action? Open { get; init; }
 
     public Action<bool>? Hover { get; init; }
+
+    public bool IsNameOnly => Headings.Count == 0 && Detail == Name;
 }

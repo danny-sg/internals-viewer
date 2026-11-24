@@ -236,9 +236,9 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
         var tabs = objects.Select((o, i) => CreateObjectTab(owner, o, i)).ToList();
 
-        if (objects.Find(o => IsInstructionArray(owner, o)) is { } instructions)
+        if (objects.Find(o => IsExecutor(owner, o)) is { } executor)
         {
-            tabs.Add(CreateStackTab(owner, instructions, memory));
+            tabs.Add(CreateStackTab(owner, executor.Address, memory));
         }
 
         if (Target is { } target)
@@ -592,6 +592,13 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         return item.Layout == MemoryTabLayout.Row && layout.IsA(item.Type, layout.CodeInstruction.Name);
     }
 
+    private static bool IsExecutor(PlayheadMemoryViewModel owner, LayoutObject item)
+    {
+        var layout = owner.History.Store.Layout;
+
+        return item.Layout == MemoryTabLayout.Column && layout.IsA(item.Type, layout.Executor.Name);
+    }
+
     private static QueryResultSet InsertDepthColumn(EngineLayout.CodeInstructionLayout code, LayoutObject item, QueryResultSet table)
     {
         var depths = ExpressionStackMap.Map(code, item);
@@ -604,13 +611,13 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                             [.. depths.Select(d => d.IsKnown ? $"{d.After}" : string.Empty)]);
     }
 
-    private MemoryObjectTab CreateStackTab(PlayheadMemoryViewModel owner, LayoutObject instructions, MemoryHistoryReader memory)
+    private MemoryObjectTab CreateStackTab(PlayheadMemoryViewModel owner, ulong executor, MemoryHistoryReader memory)
     {
         var layout = owner.History.Store.Layout;
 
         var entry = layout.RowBuffer;
 
-        var stack = owner.History.GetEvaluationStack(instructions.Address, owner.Position);
+        var stack = owner.History.GetEvaluationStack(executor, owner.Position);
 
         var slots = LayoutObjectReader.ReadArray(memory,
                                                  EvaluationStackHeader,

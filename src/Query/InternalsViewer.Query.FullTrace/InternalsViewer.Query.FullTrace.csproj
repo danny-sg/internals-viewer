@@ -16,6 +16,7 @@
         <InternalsVisibleTo Include="InternalsViewer.Mcp" />
         <InternalsVisibleTo Include="InternalsViewer.Mcp.Tests" />
         <InternalsVisibleTo Include="InternalsViewer.Query.FullTrace.InstructionHistory" />
+        <InternalsVisibleTo Include="InternalsViewer.Query.FullTrace.LayoutInference" />
     </ItemGroup>
 
     <ItemGroup>

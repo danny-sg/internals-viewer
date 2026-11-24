@@ -50,9 +50,19 @@ internal sealed partial class TraceCompileDefinition
 
     private const string OutputKey = "Output";
 
+    private const string PanelKey = "Panel";
+
+    private const string AlignKey = "Align";
+
+    private const string FillValuesKey = "Fill Values";
+
     private const int HeadingsColumnCount = 4;
 
     private const int OutputColumnCount = 4;
+
+    private const int PanelColumnCount = 5;
+
+    private const int FillValuesColumnCount = 4;
 
     private const string ReferenceKey = "Reference";
 
@@ -71,6 +81,18 @@ internal sealed partial class TraceCompileDefinition
     private const string PropertyKey = "Property";
 
     private const string ListKey = "List";
+
+    private const string StackKey = "Stack";
+
+    private const int OptionalGroup = 1;
+
+    private const int KeyGroup = 2;
+
+    private const string DetachKey = "Detach";
+
+    private const string ContainerKey = "Container";
+
+    private const string ContainerFieldKey = "Container Field";
 
     private const string NestKey = "Nest";
 
@@ -105,6 +127,12 @@ internal sealed partial class TraceCompileDefinition
     private const string TextKey = "Text";
 
     private const string ClassTextKey = "Class Text";
+
+    private const string ReferenceValueKey = "Reference Value";
+
+    private const string ArgumentsKey = "Arguments";
+
+    private const string ReadKey = "Read";
 
     private const int StagesColumnCount = 2;
 
@@ -167,6 +195,10 @@ internal sealed partial class TraceCompileDefinition
                                    HashSet<(string Class, string Field)> wrappers,
                                    HashSet<(string Class, string Field)> folds,
                                    Dictionary<string, List<OutputRule>> outputs,
+                                   Dictionary<(string Class, string Field), PanelRule> panels,
+                                   Dictionary<string, string> aligns,
+                                   Dictionary<string, string> stacks,
+                                   Dictionary<string, FillValuesRule> fillValues,
                                    Dictionary<string, List<ReferenceRule>> references,
                                    HashSet<(string Class, string Field, string? Stage)> skipped,
                                    Dictionary<(string Class, string Field), string> replacements,
@@ -179,6 +211,9 @@ internal sealed partial class TraceCompileDefinition
                                    Dictionary<string, TraceCompileDirection> directions,
                                    Dictionary<string, List<string>> properties,
                                    HashSet<string> lists,
+                                   HashSet<string> detached,
+                                   HashSet<string> containers,
+                                   HashSet<(string Class, string Field)> containerFields,
                                    Dictionary<(string Class, string Field), string> nests,
                                    List<NameRule> names,
                                    List<FillRule> fills,
@@ -224,6 +259,14 @@ internal sealed partial class TraceCompileDefinition
 
         Outputs = outputs;
 
+        Panels = panels;
+
+        Aligns = aligns;
+
+        Stacks = stacks;
+
+        FillValues = fillValues;
+
         References = references;
 
         Skipped = skipped;
@@ -249,6 +292,12 @@ internal sealed partial class TraceCompileDefinition
         Properties = properties;
 
         Lists = lists;
+
+        Detached = detached;
+
+        Containers = containers;
+
+        ContainerFields = containerFields;
 
         Nests = nests;
 
@@ -323,6 +372,14 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, List<OutputRule>> Outputs { get; }
 
+    private Dictionary<(string Class, string Field), PanelRule> Panels { get; }
+
+    private Dictionary<string, string> Aligns { get; }
+
+    private Dictionary<string, string> Stacks { get; }
+
+    private Dictionary<string, FillValuesRule> FillValues { get; }
+
     private Dictionary<string, List<ReferenceRule>> References { get; }
 
     private HashSet<(string Class, string Field, string? Stage)> Skipped { get; }
@@ -349,6 +406,12 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<string> Lists { get; }
 
+    private HashSet<string> Detached { get; }
+
+    private HashSet<string> Containers { get; }
+
+    private HashSet<(string Class, string Field)> ContainerFields { get; }
+
     private Dictionary<(string Class, string Field), string> Nests { get; }
 
     public IReadOnlyList<NameRule> Names { get; }
@@ -364,6 +427,12 @@ internal sealed partial class TraceCompileDefinition
     private Dictionary<TraceCompileNodeType, (string Title, string Detail)> Texts { get; }
 
     private Dictionary<string, (string Title, string Detail)> ClassTexts { get; }
+
+    private HashSet<string> ReferenceValues { get; init; } = [];
+
+    private List<ArgumentsRule> Arguments { get; init; } = [];
+
+    private Dictionary<string, string> Reads { get; init; } = [];
 
     private Dictionary<string, NodeRule?> Matches { get; } = new(StringComparer.Ordinal);
 
@@ -382,6 +451,12 @@ internal sealed partial class TraceCompileDefinition
         => classNames.Where(Properties.ContainsKey).SelectMany(c => Properties[c]).Distinct();
 
     public bool IsList(IEnumerable<string> classNames) => classNames.Any(Lists.Contains);
+
+    public bool IsDetached(IEnumerable<string> classNames) => classNames.Any(Detached.Contains);
+
+    public bool IsContainer(IEnumerable<string> classNames) => classNames.Any(Containers.Contains);
+
+    public bool IsContainerField(IEnumerable<string> classNames, string field) => classNames.Any(c => ContainerFields.Contains((c, field)));
 
     public string? GetNest(IEnumerable<string> classNames, string field)
         => classNames.Select(c => Nests.GetValueOrDefault((c, field))).FirstOrDefault(l => l is not null);
@@ -418,6 +493,23 @@ internal sealed partial class TraceCompileDefinition
     public bool IsWrapper(IEnumerable<string> classNames, string field) => classNames.Any(c => Wrappers.Contains((c, field)));
 
     public bool IsFolded(IEnumerable<string> classNames, string field) => classNames.Any(c => Folds.Contains((c, field)));
+
+    public string? GetAlign(IEnumerable<string> classNames) => Find(Aligns, classNames);
+
+    public string? GetStackField(IEnumerable<string> classNames) => Find(Stacks, classNames);
+
+    public FillValuesRule? GetFillValues(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(FillValues.ContainsKey) is { } className ? FillValues[className] : null;
+
+    public bool IsReferenceValue(IEnumerable<string> classNames) => classNames.Any(ReferenceValues.Contains);
+
+    public IReadOnlyList<string>? GetArguments(string? handler)
+        => handler is null ? null : Arguments.Find(a => a.Function.Matches(handler))?.Names;
+
+    public string? GetRead(IEnumerable<string> classNames) => Find(Reads, classNames);
+
+    public PanelRule? GetPanel(IEnumerable<string> classNames, string field)
+        => classNames.Select(c => Panels.GetValueOrDefault((c, field))).FirstOrDefault(p => p is not null);
 
     public IReadOnlyList<OutputRule> GetOutputs(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(Outputs.ContainsKey) is { } className ? Outputs[className] : [];
@@ -471,27 +563,7 @@ internal sealed partial class TraceCompileDefinition
 
         foreach (var part in template.Split(PartSeparator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            var isComplete = true;
-
-            var text = Placeholder().Replace(part, m =>
-            {
-                if (m.Groups[1].Value is [AbsentMark, .. var absent])
-                {
-                    isComplete &= getKey(absent.Trim()) is not { Length: > 0 };
-
-                    return string.Empty;
-                }
-
-                var value = m.Groups[1].Value.Split(AlternativeSeparator)
-                                             .Select(k => GetPart(k.Trim(), getKey))
-                                             .FirstOrDefault(v => v is { Length: > 0 });
-
-                isComplete &= value is not null;
-
-                return value ?? string.Empty;
-            });
-
-            if (isComplete)
+            if (FormatPart(part, getKey) is { } text)
             {
                 parts.Add(text);
             }
@@ -540,6 +612,14 @@ internal sealed partial class TraceCompileDefinition
 
         var outputs = new Dictionary<string, List<OutputRule>>(StringComparer.Ordinal);
 
+        var panels = new Dictionary<(string Class, string Field), PanelRule>();
+
+        var aligns = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var stacks = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var fillValues = new Dictionary<string, FillValuesRule>(StringComparer.Ordinal);
+
         var references = new Dictionary<string, List<ReferenceRule>>(StringComparer.Ordinal);
 
         var skipped = new HashSet<(string Class, string Field, string? Stage)>();
@@ -564,6 +644,12 @@ internal sealed partial class TraceCompileDefinition
 
         var lists = new HashSet<string>(StringComparer.Ordinal);
 
+        var detached = new HashSet<string>(StringComparer.Ordinal);
+
+        var containers = new HashSet<string>(StringComparer.Ordinal);
+
+        var containerFields = new HashSet<(string Class, string Field)>();
+
         var nests = new Dictionary<(string Class, string Field), string>();
 
         var names = new List<NameRule>();
@@ -579,6 +665,12 @@ internal sealed partial class TraceCompileDefinition
         var embedded = new HashSet<string>(StringComparer.Ordinal);
 
         var texts = new Dictionary<TraceCompileNodeType, (string Title, string Detail)>();
+
+        var referenceValues = new HashSet<string>(StringComparer.Ordinal);
+
+        var arguments = new List<ArgumentsRule>();
+
+        var reads = new Dictionary<string, string>(StringComparer.Ordinal);
 
         BindingRule? binding = null;
 
@@ -643,8 +735,8 @@ internal sealed partial class TraceCompileDefinition
                     rowCalls.Add(GlobPattern.Parse(columns[1]));
                     break;
 
-                case HeadingsKey when columns.Length == HeadingsColumnCount:
-                    headings[columns[1]] = [columns[2], columns[3]];
+                case HeadingsKey when columns.Length is HeadingsColumnCount or HeadingsColumnCount + 1:
+                    headings[columns[1]] = [.. columns.Skip(2)];
                     break;
 
                 case CurrentKey when columns.Length == FieldColumnCount:
@@ -661,6 +753,22 @@ internal sealed partial class TraceCompileDefinition
 
                 case FoldKey when columns.Length == FieldColumnCount:
                     folds.Add((columns[1], columns[2]));
+                    break;
+
+                case AlignKey when columns.Length == FieldColumnCount:
+                    aligns[columns[1]] = columns[2];
+                    break;
+
+                case StackKey when columns.Length == FieldColumnCount:
+                    stacks[columns[1]] = columns[2];
+                    break;
+
+                case FillValuesKey when columns.Length == FillValuesColumnCount:
+                    fillValues[columns[1]] = new FillValuesRule(columns[2], Convert.ToInt32(columns[3], 16));
+                    break;
+
+                case PanelKey when columns.Length == PanelColumnCount:
+                    panels[(columns[1], columns[2])] = new PanelRule(columns[3], columns[4]);
                     break;
 
                 case OutputKey when columns.Length == OutputColumnCount:
@@ -703,6 +811,18 @@ internal sealed partial class TraceCompileDefinition
 
                 case ListKey when columns.Length == KeyColumnCount:
                     lists.Add(columns[1]);
+                    break;
+
+                case DetachKey when columns.Length == KeyColumnCount:
+                    detached.Add(columns[1]);
+                    break;
+
+                case ContainerKey when columns.Length == KeyColumnCount:
+                    containers.Add(columns[1]);
+                    break;
+
+                case ContainerFieldKey when columns.Length == FieldColumnCount:
+                    containerFields.Add((columns[1], columns[2]));
                     break;
 
                 case NestKey when columns.Length == NestColumnCount:
@@ -782,6 +902,19 @@ internal sealed partial class TraceCompileDefinition
                     classTexts[columns[1]] = (columns[2], columns[3]);
                     break;
 
+                case ReferenceValueKey when columns.Length == KeyColumnCount:
+                    referenceValues.Add(columns[1]);
+                    break;
+
+                case ArgumentsKey when columns.Length == FieldColumnCount:
+                    arguments.Add(new ArgumentsRule(GlobPattern.Parse(columns[1]),
+                                                    columns[2].Split(PartSeparator, StringSplitOptions.TrimEntries)));
+                    break;
+
+                case ReadKey when columns.Length == FieldColumnCount:
+                    reads[columns[1]] = columns[2];
+                    break;
+
                 default:
                     throw Refuse(line);
             }
@@ -802,6 +935,10 @@ internal sealed partial class TraceCompileDefinition
                                           wrappers,
                                           folds,
                                           outputs,
+                                          panels,
+                                          aligns,
+                                          stacks,
+                                          fillValues,
                                           references,
                                           skipped,
                                           replacements,
@@ -814,6 +951,9 @@ internal sealed partial class TraceCompileDefinition
                                           directions,
                                           properties,
                                           lists,
+                                          detached,
+                                          containers,
+                                          containerFields,
                                           nests,
                                           names,
                                           fills,
@@ -827,7 +967,12 @@ internal sealed partial class TraceCompileDefinition
                                           values,
                                           binding ?? throw Refuse(BindingKey),
                                           texts,
-                                          classTexts);
+                                          classTexts)
+        {
+            ReferenceValues = referenceValues,
+            Arguments = arguments,
+            Reads = reads
+        };
     }
 
     private NodeRule? GetRule(string className)
@@ -884,8 +1029,41 @@ internal sealed partial class TraceCompileDefinition
         return Read(reader);
     }
 
-    [GeneratedRegex(@"\{([^}]+)\}")]
-    private static partial Regex Placeholder();
+    private static string? FormatPart(string part, Func<string, string?> getKey)
+    {
+        var isComplete = true;
+
+        var text = Token().Replace(part, m =>
+        {
+            if (m.Groups[OptionalGroup].Success)
+            {
+                return FormatPart(m.Groups[OptionalGroup].Value, k => getKey(k) is { } v && !IsZeroOrLess(v) ? v : null) ?? string.Empty;
+            }
+
+            if (m.Groups[KeyGroup].Value is [AbsentMark, .. var absent])
+            {
+                isComplete &= getKey(absent.Trim()) is not { Length: > 0 };
+
+                return string.Empty;
+            }
+
+            var value = m.Groups[KeyGroup].Value.Split(AlternativeSeparator)
+                                                .Select(k => GetPart(k.Trim(), getKey))
+                                                .FirstOrDefault(v => v is { Length: > 0 });
+
+            isComplete &= value is not null;
+
+            return value ?? string.Empty;
+        });
+
+        return isComplete ? text : null;
+    }
+
+    private static bool IsZeroOrLess(string value)
+        => long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number <= 0;
+
+    [GeneratedRegex(@"\[([^\]]*)\]|\{([^}]+)\}")]
+    private static partial Regex Token();
 
     internal sealed record NodeRule(GlobPattern Class, TraceCompileNodeType? Type, string? NamingField);
 
@@ -898,6 +1076,12 @@ internal sealed partial class TraceCompileDefinition
     internal sealed record FillRule(GlobPattern Function, int ObjectSlot, int TargetSlot);
 
     internal sealed record OutputRule(string Field, GlobPattern Condition);
+
+    internal sealed record PanelRule(string Name, string EndField);
+
+    internal sealed record FillValuesRule(string TypeField, int Stride);
+
+    internal sealed record ArgumentsRule(GlobPattern Function, string[] Names);
 
     internal sealed record ReferenceRule(string Field, string ArrayField, string ConditionField, GlobPattern Condition, bool IsRemaining);
 

@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Linq;
 using InternalsViewer.UI.App.Controls.Query.Timeline;
 using InternalsViewer.UI.App.Helpers;
-using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls;
@@ -13,8 +12,6 @@ namespace InternalsViewer.UI.App.Views.Query.Trace.Compilation;
 
 public sealed partial class CompilationTreeView : UserControl, IDisposable
 {
-    private const string StageEndGlyph = "\uE893";
-
     public CompilationTreeView()
     {
         InitializeComponent();
@@ -45,8 +42,6 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
 
         ShowChange();
 
-        ShowStages();
-
         ShowRoots();
     }
 
@@ -70,10 +65,6 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         if (e.PropertyName is nameof(CompilationTreeViewModel.ChangeText) or nameof(CompilationTreeViewModel.ChangeColour))
         {
             ShowChange();
-        }
-        else if (e.PropertyName == nameof(CompilationTreeViewModel.Stages))
-        {
-            ShowStages();
         }
         else if (e.PropertyName is nameof(CompilationTreeViewModel.Roots) or nameof(CompilationTreeViewModel.SelectedRoot))
         {
@@ -106,37 +97,7 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
             return;
         }
 
-        viewModel.SelectedRoot = viewModel.Roots[RootBox.SelectedIndex];
-    }
-
-    private void ShowStages()
-    {
-        StageBar.PrimaryCommands.Clear();
-
-        if (ViewModel is not { } viewModel)
-        {
-            return;
-        }
-
-        foreach (var stage in viewModel.Stages)
-        {
-            StageBar.PrimaryCommands.Add(CreateStageButton(viewModel, stage));
-        }
-    }
-
-    private static AppBarButton CreateStageButton(CompilationTreeViewModel viewModel, CompilationTreeStage stage)
-    {
-        var button = new AppBarButton
-        {
-            Label = stage.Name,
-            Icon = new FontIcon { Glyph = StageEndGlyph }
-        };
-
-        ToolTipService.SetToolTip(button, $"Show the Result of {stage.Name}");
-
-        button.Click += (_, _) => viewModel.JumpTo(stage);
-
-        return button;
+        viewModel.SelectRoot(viewModel.Roots[RootBox.SelectedIndex]);
     }
 
     private void ShowChange()

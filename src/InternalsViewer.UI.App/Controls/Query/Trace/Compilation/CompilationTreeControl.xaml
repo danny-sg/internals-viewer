@@ -11,7 +11,6 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="CompilationLineBrush" Color="#A6A6A6"/>
-                    <SolidColorBrush x:Key="CompilationNewBrush" Color="#C25E00"/>
                     <SolidColorBrush x:Key="CompilationNodeBrush" Color="#F3F3F3"/>
                     <SolidColorBrush x:Key="CompilationValueBrush" Color="#FFFFFF"/>
                     <SolidColorBrush x:Key="CompilationStageBrush" Color="#EBEBEB"/>
@@ -19,6 +18,10 @@
                     <SolidColorBrush x:Key="CompilationCurrentBrush" Color="#FFF2E3"/>
                     <SolidColorBrush x:Key="CompilationOutputBrush" Color="#1E6B2E"/>
                     <SolidColorBrush x:Key="CompilationOutputRowBrush" Color="#EAF6EA"/>
+                    <SolidColorBrush x:Key="CompilationPanelBrush" Color="#F3FAF3"/>
+                    <SolidColorBrush x:Key="CompilationContainerBrush" Color="#F7F7F7"/>
+                    <SolidColorBrush x:Key="CompilationContainerBorderBrush" Color="#CFCFCF"/>
+                    <SolidColorBrush x:Key="CompilationContainerHeaderBrush" Color="#EBEBEB"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -36,7 +39,6 @@
 
         <StackPanel IsHitTestVisible="False">
             <Border x:Name="LineProbe" Width="0" Height="0" Background="{ThemeResource CompilationLineBrush}"/>
-            <Border x:Name="NewProbe" Width="0" Height="0" Background="{ThemeResource CompilationNewBrush}"/>
             <Border x:Name="NodeProbe" Width="0" Height="0" Background="{ThemeResource CompilationNodeBrush}"/>
             <Border x:Name="ValueProbe" Width="0" Height="0" Background="{ThemeResource CompilationValueBrush}"/>
             <Border x:Name="StageProbe" Width="0" Height="0" Background="{ThemeResource CompilationStageBrush}"/>
@@ -47,6 +49,10 @@
             <Border x:Name="CurrentProbe" Width="0" Height="0" Background="{ThemeResource CompilationCurrentBrush}"/>
             <Border x:Name="OutputProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputBrush}"/>
             <Border x:Name="OutputRowProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputRowBrush}"/>
+            <Border x:Name="PanelProbe" Width="0" Height="0" Background="{ThemeResource CompilationPanelBrush}"/>
+            <Border x:Name="ContainerProbe" Width="0" Height="0" Background="{ThemeResource CompilationContainerBrush}"/>
+            <Border x:Name="ContainerBorderProbe" Width="0" Height="0" Background="{ThemeResource CompilationContainerBorderBrush}"/>
+            <Border x:Name="ContainerHeaderProbe" Width="0" Height="0" Background="{ThemeResource CompilationContainerHeaderBrush}"/>
             <Border x:Name="HoverProbe" Width="0" Height="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
         </StackPanel>
 

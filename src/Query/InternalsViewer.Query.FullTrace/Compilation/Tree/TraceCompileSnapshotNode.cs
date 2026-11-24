@@ -27,6 +27,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyDictionary<long, string> LinkFields { get; init; } = new Dictionary<long, string>();
 
+    public IReadOnlyDictionary<string, string> LinkValues { get; init; } = new Dictionary<string, string>();
+
     public IReadOnlyList<TraceCompileProperty> Properties { get; init; } = [];
 
     public bool IsList { get; init; }
@@ -44,6 +46,16 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsFolded { get; init; }
 
     public bool IsOutput { get; init; }
+
+    public string? Panel { get; init; }
+
+    public long? PanelRoot { get; init; }
+
+    public string? Align { get; init; }
+
+    public string? Stack { get; init; }
+
+    public long? Container { get; init; }
 
     public string? ValueType { get; init; }
 

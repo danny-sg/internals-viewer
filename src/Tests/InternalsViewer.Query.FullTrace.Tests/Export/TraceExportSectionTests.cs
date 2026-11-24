@@ -29,6 +29,8 @@ public class TraceExportSectionTests
 
     private const ulong Page336 = 0x0000_0001_0000_0150;
 
+    private const ulong HighPage = 0x0000_0001_FFFF_FFFF;
+
     private static QueryExport WithTrace { get; } = new([new TraceExportSection()]);
 
     private static QueryExport WithoutTrace { get; } = new([]);
@@ -70,6 +72,21 @@ public class TraceExportSectionTests
         Assert.Equal(3, fullTrace.Store.Timeline.SpanCount);
         Assert.Equal(100ul, fullTrace.Allocation.GetPeakInUseDuring(At(0), At(100)));
         Assert.Single(fullTrace.Lifetimes);
+    }
+
+    [Fact]
+    public async Task A_Page_Id_Above_The_Signed_Range_Survives_A_Round_Trip()
+    {
+        var content = Content();
+
+        content.ExtraOf<TraceResult>()!.CallTree.Root.Children.Single().Children.Single().Locators!
+               .Add(new Locator(0, LocatorValueType.Page, HighPage));
+
+        var imported = (await Import(await Export(content))).ExtraOf<TraceResult>()!;
+
+        var getRow = imported.CallTree.Root.Children.Single().Children.Single();
+
+        Assert.Contains(getRow.Locators!.GetOrdered(), l => l.Value == HighPage);
     }
 
     [Fact]

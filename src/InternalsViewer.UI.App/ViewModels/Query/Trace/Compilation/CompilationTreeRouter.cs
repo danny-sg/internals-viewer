@@ -5,7 +5,9 @@ using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
 
-internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> boxes, double laneGap)
+internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> boxes,
+                                            double laneGap,
+                                            IReadOnlyDictionary<long, CompilationTreeContainer> containers)
 {
     public const double Clearance = 6;
 
@@ -28,6 +30,8 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
     private const double PortGap = 5;
 
     private const double KeepOut = 2 * Clearance;
+
+    private const double PanelClearance = 2 * Clearance;
 
     private const double Lead = CompilationTreeHop.Lead;
 
@@ -58,6 +62,16 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
     private Dictionary<long, CompilationTreeBox> BoxesByNode { get; } = boxes.ToDictionary(b => b.Node);
 
     private double LaneGap { get; } = laneGap;
+
+    private List<(long Panel, Area Area)> PanelAreas { get; } = GetAreas(boxes, b => b.Panel);
+
+    private List<(long Panel, Area Area)> ContainerAreas { get; } =
+    [
+        .. containers.Select(c => (c.Key, new Area(RoundDown(c.Value.X - Clearance),
+                                                   RoundDown(c.Value.Y - Clearance),
+                                                   RoundUp(c.Value.X + c.Value.Width + Clearance),
+                                                   RoundUp(c.Value.Y + c.Value.Height + Clearance))))
+    ];
 
     private List<RoutedLine> HorizontalLines { get; } = [];
 
@@ -96,7 +110,11 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
         Reserve(connection.Target, last.X2, last.Y2);
     }
 
-    public CompilationTreeRoute? Route(CompilationTreeBox source, int row, CompilationTreeBox target, bool isDotted = false)
+    public CompilationTreeRoute? Route(CompilationTreeBox source,
+                                       int row,
+                                       CompilationTreeBox target,
+                                       bool isDotted = false,
+                                       bool isRightExitOnly = false)
     {
         if (ReferenceEquals(source, target))
         {
@@ -105,9 +123,14 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
         Current = (source.Node, row, target.Node);
 
-        var exits = GetExits(source, row, isDotted);
+        var exits = GetExits(source, row, isDotted || isRightExitOnly);
 
         var entries = GetEntries(target);
+
+        var panels = PanelAreas.Where(p => p.Panel != source.Panel && p.Panel != target.Panel)
+                               .Concat(ContainerAreas.Where(c => c.Panel != source.Container && c.Panel != target.Container))
+                               .Select(p => p.Area)
+                               .ToList();
 
         var merges = HorizontalLines.Concat(VerticalLines)
                                     .Where(l => l.IsLink && l.Connection.Target == target.Node && l.Connection.IsDotted == isDotted)
@@ -128,7 +151,7 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
                            Math.Max(source.X + source.Width, target.X + target.Width) + margin,
                            Math.Max(source.Y + source.Height, target.Y + target.Height) + margin);
 
-            var grid = new Grid(this, region, exits, entries, merges);
+            var grid = new Grid(this, region, exits, entries, merges, panels);
 
             var found = isAvoiding
                 ? grid.Search(AvoidingExpansions, AvoidingEstimateWeight)
@@ -163,11 +186,23 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
     private static double RoundUp(double value) => Math.Ceiling(value * 2) / 2;
 
+    private static List<(long Panel, Area Area)> GetAreas(IReadOnlyList<CompilationTreeBox> boxes, Func<CompilationTreeBox, long?> getGroup)
+        => [.. boxes.Where(b => getGroup(b) is not null)
+                    .GroupBy(b => getGroup(b)!.Value)
+                    .Select(g => (g.Key, new Area(RoundDown(g.Min(b => b.X) - PanelClearance),
+                                                  RoundDown(g.Min(b => b.Y) - PanelClearance),
+                                                  RoundUp(g.Max(b => b.X + b.Width) + PanelClearance),
+                                                  RoundUp(g.Max(b => b.Y + b.Height) + PanelClearance))))];
+
     private static Area Inflate(CompilationTreeBox box)
-        => new(RoundDown(box.X - Clearance),
-               RoundDown(box.Y - Clearance),
-               RoundUp(box.X + box.Width + Clearance),
-               RoundUp(box.Y + box.Height + Clearance));
+    {
+        var clearance = box.Panel is null && box.Container is null ? Clearance : PanelClearance;
+
+        return new(RoundDown(box.X - clearance),
+                   RoundDown(box.Y - clearance),
+                   RoundUp(box.X + box.Width + clearance),
+                   RoundUp(box.Y + box.Height + clearance));
+    }
 
     private static double GetHeaderMiddle(CompilationTreeBox box) => box.Y + CompilationTreeBox.HeaderHeight / 2;
 
@@ -247,6 +282,31 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
         }
     }
 
+    private IEnumerable<double> GetFreeEitherSide(CompilationTreeBox box, Side side, double middle, double limit)
+    {
+        var slots = Slots.GetValueOrDefault((box.Node, side)) ?? [];
+
+        int[] directions = [-1, 1];
+
+        foreach (var direction in directions)
+        {
+            for (var offset = 0d; offset <= limit; offset += PortGap)
+            {
+                var position = middle + direction * offset;
+
+                if (!slots.Exists(s => Math.Abs(s.Position - position) < PortGap - Tolerance))
+                {
+                    if (direction < 0 || offset > 0)
+                    {
+                        yield return position;
+                    }
+
+                    break;
+                }
+            }
+        }
+    }
+
     private List<Candidate> GetExits(CompilationTreeBox source, int row, bool isRightOnly)
     {
         var exits = new List<Candidate>();
@@ -277,7 +337,7 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
         foreach (var side in (ReadOnlySpan<Side>)[Side.Left, Side.Right])
         {
-            if (GetFree(target, side, GetHeaderMiddle(target), CompilationTreeBox.HeaderHeight / 2 - 1) is { } y)
+            foreach (var y in GetFreeEitherSide(target, side, GetHeaderMiddle(target), CompilationTreeBox.HeaderHeight / 2 - 1))
             {
                 entries.Add(GetCandidate(target, side, y));
             }
@@ -492,11 +552,16 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
     private sealed class Grid
     {
-        public Grid(CompilationTreeRouter router, Area region, List<Candidate> exits, List<Candidate> entries, List<RoutedLine> merges)
+        public Grid(CompilationTreeRouter router,
+                    Area region,
+                    List<Candidate> exits,
+                    List<Candidate> entries,
+                    List<RoutedLine> merges,
+                    List<Area> panels)
         {
             Router = router;
 
-            Obstacles = [.. router.Boxes.Select(Inflate).Where(region.Intersects)];
+            Obstacles = [.. router.Boxes.Select(Inflate).Concat(panels).Where(region.Intersects)];
 
             var xs = new List<double> { region.Left, region.Right };
 

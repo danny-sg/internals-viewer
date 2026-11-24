@@ -13,7 +13,7 @@ internal static class TraceValueBindingReader
     {
         var binding = TraceCompileDefinition.Default.Binding;
 
-        var interfaceOffset = (ulong)layout.GetFields(binding.ThisClass).Find(f => f.Name == binding.ThisField)!.Offset;
+        var interfaceOffset = GetInterfaceOffset(layout);
 
         var invokes = store.Timeline
                            .GetSpans(n => binding.Function.Matches(n.Symbol))
@@ -39,6 +39,34 @@ internal static class TraceValueBindingReader
         }
 
         return references;
+    }
+
+    public static Dictionary<ulong, (ulong Value, TracePosition Position)> ReadValues(TraceStore store, EngineLayout layout)
+    {
+        var binding = TraceCompileDefinition.Default.Binding;
+
+        var interfaceOffset = GetInterfaceOffset(layout);
+
+        var values = new Dictionary<ulong, (ulong Value, TracePosition Position)>();
+
+        var spans = store.Timeline.GetSpans(n => binding.Function.Matches(n.Symbol)).Select(s => s.Span).OrderBy(s => s.From.Position);
+
+        foreach (var span in spans)
+        {
+            if (store.GetCall(span) is { ReturnedValue: > 0 and var value } call && call.GetSlot(binding.ThisSlot) > interfaceOffset)
+            {
+                values.TryAdd(call.GetSlot(binding.ThisSlot) - interfaceOffset, (value, span.To.Position));
+            }
+        }
+
+        return values;
+    }
+
+    private static ulong GetInterfaceOffset(EngineLayout layout)
+    {
+        var binding = TraceCompileDefinition.Default.Binding;
+
+        return (ulong)layout.GetFields(binding.ThisClass).Find(f => f.Name == binding.ThisField)!.Offset;
     }
 
     private static ulong GetThis(TraceStore store, TraceSpan span, int slot)

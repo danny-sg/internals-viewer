@@ -40,6 +40,20 @@ public class CompilationTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Link_Into_A_Slot_Shows_The_Value_It_Reads()
+    {
+        var plan = Build(Node(1, -1, Box, "CValConstXVar") with
+                         {
+                             Links = [5],
+                             LinkFields = new Dictionary<long, string> { [5] = "Value" },
+                             LinkValues = new Dictionary<string, string> { ["Value"] = "42" }
+                         },
+                         Node(5, -1, Box, "Prefetch Buffer"));
+
+        Assert.Equal("|Value|42|0", Describe(plan, 1));
+    }
+
+    [Fact]
     public void A_List_Shows_Its_Items_As_Indexed_Rows()
     {
         var plan = Build(Node(1, -1, Box, "CBndOutputs") with { IsList = true },
@@ -92,6 +106,16 @@ public class CompilationTreeRowPlanTests
         var plan = Build(Node(1, -1, Box, "CQScanProfileNew"), Node(2, 1, Box, "CQScanTopNew", "Inputs", 0) with { IsWrapped = true });
 
         Assert.Equal((0, -1), (plan.Rows[1].Count, plan.Anchors[2]));
+    }
+
+    [Fact]
+    public void A_Field_That_Leads_Into_The_Container_Comes_Last()
+    {
+        var plan = Build(Node(1, -1, Box, "CQScanRangeNew") with { Container = 1 },
+                         Node(2, 1, Box, "Prefetch Buffer", "Prefetch Buffer") with { Container = 1 },
+                         Node(3, 1, Box, "AccBindings", "Row Bindings"));
+
+        Assert.Equal("|Row Bindings|AccBindings|0; |Prefetch Buffer|Prefetch Buffer|0", Describe(plan, 1));
     }
 
     private static TraceCompileSnapshotNode Node(long key,

@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation;
+using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Summary;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
@@ -22,17 +25,9 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
 
     private const string TokenNoun = "Token";
 
-    private const string ObjectNoun = "Object";
-
-    private const string OperatorNoun = "Operator";
-
-    private const string ObjectsName = "Objects";
-
-    private const string UnknownOperator = "Unknown Operator";
-
     private const string KeyPrefix = "compilation";
 
-    private const int GroupThreshold = 30;
+    private const string DetailSeparator = " · ";
 
     public TraceSummaryCompilationViewModel(MemoryHistoryViewModel history, Func<ITraceNavigator> getNavigator)
         : base(CompilationTitle, history, getNavigator)
@@ -94,7 +89,12 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
             });
         }
 
-        roots.AddRange(compilation.Steps.Select(s => CreateStep(history, s, KeyPrefix)));
+        var trees = history.GetCompileTrees();
+
+        for (var number = 0; number < trees.Count; number++)
+        {
+            roots.AddRange(CreateStages(history, trees[number], $"{KeyPrefix}/{number}"));
+        }
 
         return roots;
     }
@@ -109,109 +109,81 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
             Position = token.Position
         };
 
-    private static TraceSummaryNode CreateStep(MemoryHistoryViewModel history, TraceCompileStep step, string parentKey)
+    private static List<TraceSummaryNode> CreateStages(MemoryHistoryViewModel history, TraceCompileTree tree, string key)
     {
-        var key = $"{parentKey}/{step.Node.Symbol}@{step.Span.From.Position}";
+        var shown = Enumerable.Range(0, tree.Stages.Count).Where(i => tree.Stages[i].Role != TraceStageRole.Compilation).ToHashSet();
 
-        var children = step.Steps.Select(s => (Position: s.Span.From.Position, Node: CreateStep(history, s, key)))
-                           .Concat(step.Trees.Select(t => (t.Position, Node: CreateTree(history, t, key))))
-                           .OrderBy(c => c.Position)
-                           .Select(c => c.Node)
-                           .ToList();
+        var children = shown.ToLookup(i => shown.Contains(tree.GetStageParent(i)) ? tree.GetStageParent(i) : -1);
 
-        if (step.Objects.Count > 0)
+        TraceSummaryNode? CreateStage(int index)
         {
-            children.Add(CreateObjects(history, step, key));
+            var stage = tree.Stages[index];
+
+            var stageKey = $"{key}/{index}";
+
+            var nodes = children[index].Select(CreateStage).OfType<TraceSummaryNode>().ToList();
+
+            TracePosition? position = null;
+
+            if (!stage.IsSection)
+            {
+                var end = tree.GetResultPoint(index).Position;
+
+                position = end;
+
+                nodes.AddRange(CreateSnapshot(history, tree.GetSnapshot(end, index), end, stageKey));
+            }
+
+            if (stage.IsSection && nodes.Count == 0)
+            {
+                return null;
+            }
+
+            return new TraceSummaryNode(stage.Name, string.Empty, stageKey)
+            {
+                Position = position,
+                HasChildren = nodes.Count > 0,
+                Children = nodes
+            };
         }
 
-        return new TraceSummaryNode(step.Name, step.Detail ?? string.Empty, key)
-        {
-            Call = step.Node,
-            CallIndex = step.Span.CallIndex,
-            Position = step.Span.From.Position,
-            HasChildren = children.Count > 0,
-            Children = children
-        };
+        return [.. children[-1].Select(CreateStage).OfType<TraceSummaryNode>()];
     }
 
-    private static TraceSummaryNode CreateObjects(MemoryHistoryViewModel history, TraceCompileStep step, string parentKey)
+    private static List<TraceSummaryNode> CreateSnapshot(MemoryHistoryViewModel history,
+                                                         TraceCompileSnapshot snapshot,
+                                                         TracePosition position,
+                                                         string key)
     {
-        var key = $"{parentKey}/objects";
+        var keys = snapshot.Nodes.Select(n => n.Key).ToHashSet();
 
-        List<TraceSummaryNode> children = step.Objects.Count > GroupThreshold
-            ? [.. step.Objects.GroupBy(o => o.ClassName).Select(g => CreateGroup(history, step, g.ToList(), key))]
-            : [.. step.Objects.Select(o => CreateObject(history, step, o, key))];
+        var stages = snapshot.Nodes.Where(n => n.IsStage).Select(n => n.Key).ToHashSet();
 
-        return new TraceSummaryNode(ObjectsName, GetCountText(step.Objects.Count, ObjectNoun), key)
+        var children = snapshot.Nodes.Where(n => !n.IsStage).ToLookup(n => n.Parent);
+
+        TraceSummaryNode Create(TraceCompileSnapshotNode node)
         {
-            HasChildren = true,
-            Children = children
-        };
-    }
+            var nodes = children[node.Key].Select(Create).ToList();
 
-    private static TraceSummaryNode CreateTree(MemoryHistoryViewModel history, TraceExpressionTree tree, string parentKey)
-    {
-        var key = $"{parentKey}/tree/{tree.Name}";
+            string?[] parts =
+            [
+                node.Field,
+                node.Detail == node.Title ? null : node.Detail,
+                node.Address == 0 ? null : GetAddressText(node.Address)
+            ];
 
-        return new TraceSummaryNode(tree.Name, GetCountText(Count(tree.Root), OperatorNoun), key)
-        {
-            Position = tree.Position,
-            HasChildren = true,
-            Children = [CreateExpression(history, tree, tree.Root, key)]
-        };
-    }
+            var detail = string.Join(DetailSeparator, parts.Where(p => !string.IsNullOrEmpty(p)));
 
-    private static TraceSummaryNode CreateExpression(MemoryHistoryViewModel history,
-                                                     TraceExpressionTree tree,
-                                                     TraceExpressionNode node,
-                                                     string parentKey)
-    {
-        var key = $"{parentKey}/{node.Address:X}";
+            return new TraceSummaryNode(node.Title, detail, $"{key}/{node.Key}")
+            {
+                Block = node.Address == 0 ? -1 : history.Store.GetBlock(node.Address, position),
+                Address = node.Address,
+                Position = position,
+                HasChildren = nodes.Count > 0,
+                Children = nodes
+            };
+        }
 
-        var children = node.Children.Select(c => CreateExpression(history, tree, c, key)).ToList();
-
-        return new TraceSummaryNode(node.ClassName is { } name ? TypeNameText.Shorten(name) : UnknownOperator,
-                                    GetAddressText(node.Address),
-                                    key)
-        {
-            Block = history.Store.GetBlock(node.Address, tree.Position),
-            Address = node.Address,
-            Position = tree.Position,
-            HasChildren = children.Count > 0,
-            Children = children
-        };
-    }
-
-    private static int Count(TraceExpressionNode node) => 1 + node.Children.Sum(Count);
-
-    private static TraceSummaryNode CreateGroup(MemoryHistoryViewModel history,
-                                                TraceCompileStep step,
-                                                List<TraceCompileObject> objects,
-                                                string parentKey)
-    {
-        var key = $"{parentKey}/class/{objects[0].ClassName}";
-
-        return new TraceSummaryNode(TypeNameText.Shorten(objects[0].ClassName), GetCountText(objects.Count, ObjectNoun), key)
-        {
-            HasChildren = true,
-            Children = [.. objects.Select(o => CreateObject(history, step, o, key))]
-        };
-    }
-
-    private static TraceSummaryNode CreateObject(MemoryHistoryViewModel history,
-                                                 TraceCompileStep step,
-                                                 TraceCompileObject item,
-                                                 string parentKey)
-    {
-        var end = step.Span.To.Position;
-
-        return new TraceSummaryNode(TypeNameText.Shorten(item.ClassName),
-                                    GetAddressText(item.Address),
-                                    $"{parentKey}/object/{item.Address:X}")
-        {
-            Block = item.Block,
-            Address = item.Address,
-            Position = history.Store.IsLive(item.Block, end) ? end : item.Position
-        };
+        return [.. snapshot.Nodes.Where(n => !n.IsStage && (stages.Contains(n.Parent) || !keys.Contains(n.Parent))).Select(Create)];
     }
 }

@@ -4,7 +4,7 @@ internal static class TraceCallFillReader
 {
     public static List<(ulong Source, ulong Target, TracePosition Position)> Read(TraceStore store)
     {
-        var fills = new Dictionary<(ulong Source, ulong Target), TracePosition>();
+        var fills = new HashSet<(ulong Source, ulong Target, TracePosition Position)>();
 
         foreach (var rule in TraceCompileDefinition.Default.Fills)
         {
@@ -24,13 +24,10 @@ internal static class TraceCallFillReader
                     continue;
                 }
 
-                if (!fills.TryGetValue((source, target), out var known) || span.To.Position < known)
-                {
-                    fills[(source, target)] = span.To.Position;
-                }
+                fills.Add((source, target, span.To.Position));
             }
         }
 
-        return [.. fills.Select(f => (f.Key.Source, f.Key.Target, f.Value))];
+        return [.. fills.OrderBy(f => f.Position)];
     }
 }

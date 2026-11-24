@@ -647,6 +647,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public sealed class ExecutorLayout(MemoryStructure structure, MemoryStructure values, MemoryStructure executors)
     {
+        public string Name { get; } = structure.Name;
+
         public MemoryField ProgramField { get; } = structure.Get("Program");
 
         public MemoryField StackField { get; } = structure.Get("Evaluation Stack");

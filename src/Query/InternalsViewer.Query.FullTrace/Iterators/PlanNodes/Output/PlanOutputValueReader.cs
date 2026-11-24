@@ -1,6 +1,7 @@
 using System.Data;
 using InternalsViewer.Internals.Converters;
 using InternalsViewer.Internals.Engine.Records.FixedVarRecordType;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Locators;
@@ -51,6 +52,11 @@ public static class PlanOutputValueReader
         if (variant.Status == VariantStatus.Null)
         {
             return NullText;
+        }
+
+        if (variant.Status == VariantStatus.Empty)
+        {
+            return variant.Status.GetDescription();
         }
 
         if (variant.Status != VariantStatus.Value)

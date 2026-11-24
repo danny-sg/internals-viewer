@@ -21,6 +21,9 @@ internal sealed class CompilationTreeRowPlan
 
         Titles = nodes.DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
 
+        Expressions = [.. nodes.Where(n => n.Type == TraceCompileNodeType.CompiledExpression)
+                               .SelectMany(n => n.IsWrapped ? [n.Key, n.Parent] : new[] { n.Key })];
+
         CreateRow = createRow;
     }
 
@@ -35,6 +38,8 @@ internal sealed class CompilationTreeRowPlan
     private ILookup<long, TraceCompileSnapshotNode> Children { get; }
 
     private Dictionary<long, string> Titles { get; }
+
+    private HashSet<long> Expressions { get; }
 
     private Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> CreateRow { get; }
 
@@ -59,6 +64,9 @@ internal sealed class CompilationTreeRowPlan
 
     private static bool IsEmbedded(TraceCompileSnapshotNode node) => node.Type == TraceCompileNodeType.EmbeddedObject;
 
+    private static bool IsContainerField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
+        => owner.Container is { } container && children.Exists(c => c.Field == field && !c.IsWrapped && c.Container == container);
+
     private static string? GetIndex(TraceCompileSnapshotNode node)
         => node.Index >= 0 ? node.Index.ToString(CultureInfo.InvariantCulture) : null;
 
@@ -69,6 +77,7 @@ internal sealed class CompilationTreeRowPlan
         var fields = children.Select(c => c.Field)
                              .Concat(owner.Links.Select(t => owner.LinkFields.GetValueOrDefault(t)))
                              .Distinct()
+                             .OrderBy(f => IsContainerField(owner, children, f) ? 1 : 0)
                              .ToList();
 
         foreach (var field in fields)
@@ -178,9 +187,17 @@ internal sealed class CompilationTreeRowPlan
 
         var detail = members.Count + targets.Count > 1
             ? MultipleText
-            : members.FirstOrDefault()?.Title ?? Titles.GetValueOrDefault(targets[0], string.Empty);
+            : members.FirstOrDefault()?.Title
+              ?? owner.LinkValues.GetValueOrDefault(field)
+              ?? Titles.GetValueOrDefault(targets[0], string.Empty);
 
-        rows.Add(new CompilationTreeRow { Name = field, Detail = detail, Depth = depth });
+        rows.Add(new CompilationTreeRow
+        {
+            Name = field,
+            Detail = detail,
+            Depth = depth,
+            IsExpression = members.Exists(m => Expressions.Contains(m.Key)) || targets.Exists(Expressions.Contains)
+        });
 
         foreach (var member in members)
         {

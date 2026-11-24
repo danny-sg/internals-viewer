@@ -24,7 +24,7 @@ public class IteratorLayoutTests
     [InlineData("CQScanHash", IteratorTargetType.ProfilingIterator, "CQScanNew")]
     [InlineData("CXteTop", IteratorTargetType.PlanObject, "CXteTop")]
     [InlineData("CXteHash", IteratorTargetType.PlanObject, "CXteHash")]
-    [InlineData("CXteSort", IteratorTargetType.PlanObject, "CXte")]
+    [InlineData("CXteSpool", IteratorTargetType.PlanObject, "CXte")]
     public void An_Operator_Object_Shows_Its_Class_Or_The_Root_The_Layout_Knows(string className, IteratorTargetType type, string expected)
         => Assert.Equal(expected, IteratorLayout.GetLayoutType(EngineLayout.Latest, className, type));
 
@@ -41,6 +41,7 @@ public class IteratorLayoutTests
                       ("Plan Object", 0x10),
                       ("Execution Context", 0x18),
                       ("Rowset", 0x48),
+                      ("HoBt Id", 0x60),
                       ("Prefetch Manager", 0x70),
                       ("Prefetch Buffer", 0x80),
                       ("Row Bindings", 0x88),

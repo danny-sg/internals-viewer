@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory;
@@ -46,6 +47,7 @@ public readonly record struct VariantLocator(Locator Locator)
         VariantStatus.Null => "NULL",
         VariantStatus.Value when Length == 0 => $"0x{Value:X} ({Value})",
         VariantStatus.Value => $"0x{Value:X}",
+        VariantStatus.Empty => Status.GetDescription(),
         _ => $"Status 0x{(byte)Status:X2}"
     };
 }

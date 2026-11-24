@@ -74,6 +74,9 @@
     <Project Path="Query/InternalsViewer.Query.FullTrace.InstructionHistory/InternalsViewer.Query.FullTrace.InstructionHistory.csproj">
       <Build Solution="Debug|x86" Project="false" />
     </Project>
+    <Project Path="Query/InternalsViewer.Query.FullTrace.LayoutInference/InternalsViewer.Query.FullTrace.LayoutInference.csproj">
+      <Build Solution="*|x86" Project="false" />
+    </Project>
     <Project Path="Query/InternalsViewer.Query.SourceGenerators/InternalsViewer.Query.SourceGenerators.csproj">
       <Build Solution="Debug|x86" Project="false" />
     </Project>

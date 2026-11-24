@@ -50,6 +50,8 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 {
     private const string IteratorObject = "Iterator";
 
+    private const string StringObject = "String";
+
     private const int StatementNodeId = -1;
 
     private const string UnknownWriter = "Unknown Writer";
@@ -305,8 +307,8 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public ulong? GetInstructionOperand(ulong instruction, TracePosition position) => Trace?.GetInstructionOperand(instruction, position);
 
-    public TraceEvaluationStack? GetEvaluationStack(ulong instructions, TracePosition position)
-        => Trace?.GetEvaluationStack(instructions, position);
+    public TraceEvaluationStack? GetEvaluationStack(ulong executor, TracePosition position)
+        => Trace?.GetEvaluationStack(executor, position);
 
     public string? GetUntrackedLabel(ulong address, TracePosition position)
     {
@@ -863,7 +865,9 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         => Trace is { } trace && IsUnclassified(block) ? trace.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex) : null;
 
     private string? GetContentLabel(int block)
-        => Trace is { } trace && IsUnclassified(block) ? trace.GetVtableClass(block) ?? trace.GetTextLabel(block) : null;
+        => Trace is { } trace && IsUnclassified(block)
+            ? trace.GetVtableClass(block) ?? (trace.GetTextLabel(block) is null ? null : StringObject)
+            : null;
 
     private bool IsUnclassified(int block)
         => Store.Blocks[block] is var item

@@ -1,0 +1,103 @@
+using InternalsViewer.Internals.Engine.Loading;
+using InternalsViewer.Query.Events;
+using InternalsViewer.Query.Export;
+using InternalsViewer.Query.FullTrace.Export;
+using InternalsViewer.Query.FullTrace.Recording;
+using InternalsViewer.Query.Parsing.Statements;
+using InternalsViewer.TransactionLog;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace InternalsViewer.Query.FullTrace.LayoutInference.Probes;
+
+internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
+{
+    private const string PartialExtension = ".partial";
+
+    private TimeTravelRecorder Recorder { get; } = new(new WinDbgSettings(winDbgPath), NullLogger<TimeTravelRecorder>.Instance);
+
+    private QueryRunner Runner => field ??= new QueryRunner(NullLogger<QueryRunner>.Instance,
+                                                            new EventReader(NullLogger<EventReader>.Instance),
+                                                            new LogRecordReader(NullLogger<LogRecordReader>.Instance),
+                                                            timeTravelRecorder: Recorder);
+
+    private TraceLoader Loader => field ??= new TraceLoader(NullLogger<TraceLoader>.Instance, Recorder);
+
+    private StatementParser Parser { get; } = new();
+
+    public void Check()
+    {
+        if (!Recorder.IsInstalled)
+        {
+            throw new ProbeException("WinDbg with Time Travel Debugging was not found. Install WinDbg or pass --windbg <WinDbg Path>");
+        }
+
+        if (!Recorder.IsLicenceAccepted)
+        {
+            throw new ProbeException("The TTD licence has not been accepted. Accept it once in Internals Viewer by turning on "
+                                     + "Record Full Trace");
+        }
+    }
+
+    public async Task RecordAsync(Probe probe,
+                                  ProbeDatabase database,
+                                  string tracePath,
+                                  IProgress<ProgressDetail> progress,
+                                  CancellationToken cancellationToken)
+    {
+        var statementType = Parser.GetStatementType(probe.SqlText);
+
+        if (statementType is StatementType.Invalid or StatementType.Unknown)
+        {
+            throw new ProbeException($"Probe {probe.Name} is not a statement that can be traced");
+        }
+
+        var queryOptions = new QueryOptions();
+
+        var eventOptions = new EventOptions { RecordTimeTravel = true, CropToQuery = false };
+
+        var payload = new ExecuteSqlPayload(probe.SqlText, queryOptions, statementType, null);
+
+        var result = await Runner.TraceQuery(payload, database.Source, eventOptions, symbolsPath, progress, cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            throw new ProbeException(result.Message ?? "The query failed");
+        }
+
+        if (result.TraceRequest is not { } request)
+        {
+            throw new ProbeException("The query ran but no Full Trace was recorded");
+        }
+
+        var trace = await Loader.LoadAsync(request, progress, cancellationToken)
+                    ?? throw new ProbeException("The Full Trace recording could not be loaded");
+
+        var content = new QueryExportContent
+        {
+            ServerName = database.ServerName,
+            DatabaseName = database.Name,
+            SqlText = probe.SqlText,
+            QueryOptions = queryOptions,
+            EventOptions = eventOptions,
+            Result = result,
+            Extras = [trace],
+            ExportedAt = DateTimeOffset.Now
+        };
+
+        var partial = tracePath + PartialExtension;
+
+        try
+        {
+            await using (var stream = File.Create(partial))
+            {
+                await new QueryExport([new TraceExportSection()]).WriteAsync(stream, content, cancellationToken);
+            }
+
+            File.Move(partial, tracePath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(partial);
+        }
+    }
+}
