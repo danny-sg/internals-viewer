@@ -36,6 +36,7 @@ The trace does not capture the engine functions behind the events. To see them, 
 
 - **Track query** - on by default. Runs the query with a trace session, so its events, plan and log records are captured. With it off the query simply runs - see [Track query](/docs/user-guide/query/Editor#track-query)
 - **Crop to query** - on by default. Limits the captured trace to the statement being run, rather than everything happening on the connection
+- **Compilation** - off by default, and shown in place of **Crop to query** while **Record Full Trace** is on. Turn it on to see the whole trace, from compiling the query to tearing it down, with the compilation stages drawn on the [Trace Timeline](/docs/user-guide/query/TraceTimeline#operators)'s Operators pane. With it off the trace is cropped to the query's execution. It is on the Trace Timeline's tab strip too
 - **Include system objects** - includes system tables and indexes in captured events, normally filtered out. It also filters what is already loaded
 - **Open all indexes** - opens an [Index View](/docs/user-guide/index-view) pane for every rowstore index the plan seeks or scans, each linked to the replay, so a join's indexes can be watched side by side as it runs. A columnstore index is opened on its own from the plan or the timeline - see [Columnstore Viewer](/docs/user-guide/columnstore)
 - **Export to file** and **Import from file** - save a run to a file and open it again later - see [Exporting a run](#exporting-a-run)
@@ -90,7 +91,7 @@ Pages and indexes opened from the trace - by double-clicking a timeline event, c
 
 Panes are tabs that can be dragged into any layout - drop a tab beside or below another pane to split the space, or onto a pane to stack them. While dragging, the drop zones highlight to show where the tab will land. Right-click a tab for **Close All**, which closes every tab in its group, and **Close Others**, which closes every tab in the group except that one. Tabs that cannot be closed are left open. The default layout is the SQL Editor above the Timeline.
 
-The layout is remembered - the pane arrangement, timeline visibility, and the Events menu options, **Crop to query**, **Include system objects** and the Trace menu's **Capture** options are all restored the next time a Query tab is opened. **Track query** and **Record Full Trace** are not, and neither are the Index, Page and Columnstore panes opened from a query. **Reset Layout** on the View menu puts everything back to the default.
+The layout is remembered - the pane arrangement, timeline visibility, and the Events menu options, **Crop to query** (**Compilation** in a Full Trace), **Include system objects** and the Trace menu's **Capture** options are all restored the next time a Query tab is opened. **Track query** and **Record Full Trace** are not, and neither are the Index, Page and Columnstore panes opened from a query. **Reset Layout** on the View menu puts everything back to the default.
 
 ::: details How this works
 The query runs with an Extended Events session filtered to the connection, capturing page reads, locks, waits, per-operator profiles, and the execution plan. The events are matched to plan operators to build the timeline.

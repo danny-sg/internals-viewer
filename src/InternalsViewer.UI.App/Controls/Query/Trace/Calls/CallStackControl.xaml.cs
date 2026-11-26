@@ -20,15 +20,11 @@ using Microsoft.UI.Xaml.Media;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Calls;
 
-public sealed partial class CallStackControl : UserControl, IReferenceFinder, IDisposable
+public sealed partial class CallStackControl : UserControl, IReferenceFinder, IMemoryOpener, IDisposable
 {
     private const double StackShare = 2;
 
     private const double DetailsShare = 1;
-
-    private const string OpenMemoryToolTip = "Open Memory";
-
-    private const string OpenPageToolTip = "Open Page";
 
     public CallStackControl()
     {
@@ -56,29 +52,13 @@ public sealed partial class CallStackControl : UserControl, IReferenceFinder, ID
     public static Brush? RowBackground(bool isCurrent)
         => isCurrent ? AppResources.Get<Brush>("SolidBackgroundFillColorSecondaryBrush") : null;
 
-    public static Visibility GetTargetVisibility(string? target) => GetVisibility(target is not null);
-
-    public static object GetTargetContent(string? target)
-    {
-        if (TextLabel.GetString(target) is not { } value)
-        {
-            return target ?? string.Empty;
-        }
-
-        var text = new TextBlock();
-
-        StringText.AddRuns(text.Inlines, value);
-
-        return text;
-    }
-
     public static Visibility IsClassVisible(PlayheadCallRow? row) => GetVisibility(row?.ObjectClass is not null);
 
     public static Visibility IsBaseClassVisible(PlayheadCallRow? row) => GetVisibility(row?.BaseClass is not null);
 
-    public static string GetTargetToolTip(bool isBufferPage) => isBufferPage ? OpenPageToolTip : OpenMemoryToolTip;
-
     public void FindReferences(ulong value) => ViewModel?.FindReferences(value);
+
+    public void OpenMemory(CallSignaturePart part) => ViewModel?.ShowMemory(part);
 
     public void Dispose()
     {
@@ -95,13 +75,9 @@ public sealed partial class CallStackControl : UserControl, IReferenceFinder, ID
 
     private Visibility IsTextVisible(string? text) => GetVisibility(!string.IsNullOrEmpty(text));
 
-    private Visibility IsTargetVisible(CallSignaturePart? part) => GetVisibility(part?.MemoryTarget is not null);
+    private Visibility IsMissing(CallSignaturePart? part) => GetVisibility(part is null);
 
-    private object TargetText(CallSignaturePart? part) => GetTargetContent(part?.MemoryTarget);
-
-    private string TargetToolTip(CallSignaturePart? part) => GetTargetToolTip(part?.IsBufferPage == true);
-
-    private bool IsTargetEnabled(CallSignaturePart? part) => part?.CanOpenTarget != false;
+    private string CopyText(CallSignaturePart? part) => part?.GetCopyText(Settings.DecodeValues) ?? string.Empty;
 
     private Visibility IsEmpty(IReadOnlyList<PlayheadThreadRow>? threads) => GetVisibility(threads is not { Count: > 0 });
 
@@ -118,23 +94,6 @@ public sealed partial class CallStackControl : UserControl, IReferenceFinder, ID
     private string InstructionsText(PlayheadCallRow? row) => row is null ? string.Empty : $"{row.Instructions}";
 
     private Brush? CategoryBrush(PlayheadCallRow? row) => row is null ? null : HexColorToBrushConverter.ToBrush(row.Node.CategoryColour);
-
-    private string ThisText(PlayheadCallRow? row)
-        => row?.This is { } self
-            ? self.MemoryTarget is null && self.Decoded is { } decoded && decoded != self.Text ? $"{self.Text}  {decoded}" : self.Text
-            : "None";
-
-    private string ReturnText(PlayheadCallRow? row)
-    {
-        if (row?.Return is not { } returned)
-        {
-            return "None";
-        }
-
-        var value = returned.GetText(Settings.DecodeValues && returned.MemoryTarget is null);
-
-        return string.Join(' ', new[] { returned.Location, returned.TypeName, value }.Where(t => t is not null));
-    }
 
     private void OnViewModelChanged()
     {
@@ -338,7 +297,7 @@ public sealed partial class CallStackControl : UserControl, IReferenceFinder, ID
     {
         if ((sender as FrameworkElement)?.DataContext is CallSignaturePart part)
         {
-            ClipboardText.Copy(part.GetText(Settings.DecodeValues));
+            ClipboardText.Copy(part.GetCopyText(Settings.DecodeValues));
         }
     }
 
@@ -351,14 +310,6 @@ public sealed partial class CallStackControl : UserControl, IReferenceFinder, ID
     }
 
     private void OnCopyTapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
-
-    private void OnMemoryClick(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is CallSignaturePart part)
-        {
-            ViewModel?.ShowMemory(part);
-        }
-    }
 
     private void OnStartClick(object sender, RoutedEventArgs e) => MovePlayhead(Attached?.SelectedCall?.Span.From);
 
@@ -465,9 +416,23 @@ public sealed partial class CallStackControl : UserControl, IReferenceFinder, ID
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SettingsViewModel.DecodeValues))
+        if (e.PropertyName != nameof(SettingsViewModel.DecodeValues))
         {
-            Bindings.Update();
+            return;
+        }
+
+        Bindings.Update();
+
+        SignatureRuns.Refresh(ThisValue);
+
+        SignatureRuns.Refresh(ReturnValue);
+
+        foreach (var text in ArgumentList.FindDescendants().OfType<TextBlock>())
+        {
+            if (SignatureRuns.GetPart(text) is not null)
+            {
+                SignatureRuns.Refresh(text);
+            }
         }
     }
 }

@@ -25,6 +25,10 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyList<long> Fills { get; init; } = [];
 
+    public IReadOnlyList<long> Sources { get; init; } = [];
+
+    public IReadOnlyList<long> Via { get; init; } = [];
+
     public IReadOnlyDictionary<long, string> FillLabels { get; init; } = new Dictionary<long, string>();
 
     public IReadOnlyDictionary<long, string> LinkFields { get; init; } = new Dictionary<long, string>();
@@ -43,9 +47,11 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsOwned { get; init; }
 
+    public bool IsInput { get; init; }
+
     public bool IsWrapped { get; init; }
 
-    public bool IsFolded { get; init; }
+    public bool IsCollapsed { get; init; }
 
     public bool IsNameOnly { get; init; }
 
@@ -64,6 +70,10 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public long? Container { get; init; }
 
     public string? ValueType { get; init; }
+
+    public bool IsData { get; init; }
+
+    public bool IsHeld { get; init; }
 
     public string? Value { get; init; }
 

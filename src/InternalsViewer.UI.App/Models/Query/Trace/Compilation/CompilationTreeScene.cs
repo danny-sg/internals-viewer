@@ -35,6 +35,10 @@ public sealed class CompilationTreeScene(List<CompilationTreeBox> boxes,
 
     public List<CompilationTreeLabel> Labels { get; init; } = [];
 
+    public IReadOnlySet<long> ValuesHidden { get; init; } = new HashSet<long>();
+
+    public CompilationTreeLineage Lineage { get; init; } = CompilationTreeLineage.Empty;
+
     public ReadOnlySpan<CompilationTreeHop> GetHops(CompilationTreeLine line)
     {
         if (Math.Abs(line.Y1 - line.Y2) >= Tolerance || Hops.Length == 0)

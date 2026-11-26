@@ -47,9 +47,11 @@ internal sealed partial class TraceCompileDefinition
 
     private const string WrapperKey = "Wrapper";
 
-    private const string FoldKey = "Fold";
+    private const string CollapseKey = "Collapse";
 
     private const string NameOnlyKey = "Name Only";
+
+    private const string InputKey = "Input";
 
     private const string OutputKey = "Output";
 
@@ -139,9 +141,29 @@ internal sealed partial class TraceCompileDefinition
 
     private const string ReferenceValueKey = "Reference Value";
 
+    private const string LoadedValueKey = "Loaded Value";
+
+    private const string CachedValueKey = "Cached Value";
+
     private const string ArgumentsKey = "Arguments";
 
     private const string ReadKey = "Read";
+
+    private const string WrittenByKey = "Written By";
+
+    private const string HoBtNameKey = "HoBt Name";
+
+    private const string ObjectNameKey = "Object Name";
+
+    private const string ColumnNameKey = "Column Name";
+
+    private const string SameColumnKey = "Same Column";
+
+    private const string HashTableKey = "Hash Table";
+
+    private const string RecordKey = "Record";
+
+    private const string HashRowKey = "Hash Row";
 
     private const string JumpKey = "Jump";
 
@@ -172,6 +194,12 @@ internal sealed partial class TraceCompileDefinition
     private const int MatchColumnCount = 6;
 
     private const int NoResultColumnCount = 4;
+
+    private const int CachedValueColumnCount = 5;
+
+    private const int ColumnNameColumnCount = 5;
+
+    private const int SlotRecordColumnCount = 4;
 
     private const string AllIndex = "All";
 
@@ -216,7 +244,7 @@ internal sealed partial class TraceCompileDefinition
                                    Dictionary<string, string> currents,
                                    HashSet<(string Class, string Field)> owned,
                                    HashSet<(string Class, string Field)> wrappers,
-                                   HashSet<(string Class, string Field)> folds,
+                                   HashSet<(string Class, string Field)> collapsedFields,
                                    Dictionary<string, List<OutputRule>> outputs,
                                    Dictionary<(string Class, string Field), PanelRule> panels,
                                    Dictionary<string, string> aligns,
@@ -279,7 +307,7 @@ internal sealed partial class TraceCompileDefinition
 
         Wrappers = wrappers;
 
-        Folds = folds;
+        CollapsedFields = collapsedFields;
 
         Outputs = outputs;
 
@@ -394,7 +422,7 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<(string Class, string Field)> Wrappers { get; }
 
-    private HashSet<(string Class, string Field)> Folds { get; }
+    private HashSet<(string Class, string Field)> CollapsedFields { get; }
 
     private Dictionary<string, List<OutputRule>> Outputs { get; }
 
@@ -460,9 +488,29 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<string> ReferenceValues { get; init; } = [];
 
+    private HashSet<string> LoadedValues { get; init; } = [];
+
+    private Dictionary<string, CachedValueRule> CachedValues { get; init; } = [];
+
     private List<ArgumentsRule> Arguments { get; init; } = [];
 
     private Dictionary<string, string> Reads { get; init; } = [];
+
+    private Dictionary<string, string> Writers { get; init; } = [];
+
+    private Dictionary<string, string> HoBtNames { get; init; } = [];
+
+    private Dictionary<string, string> ObjectNames { get; init; } = [];
+
+    private Dictionary<string, ColumnNameRule> ColumnNames { get; init; } = [];
+
+    private Dictionary<string, ColumnNameRule> SameColumns { get; init; } = [];
+
+    private HashSet<string> HashTables { get; init; } = [];
+
+    private Dictionary<string, RecordRule> Records { get; init; } = [];
+
+    private Dictionary<string, string> HashRows { get; init; } = [];
 
     private Dictionary<string, List<JumpRule>> Jumps { get; init; } = [];
 
@@ -475,6 +523,8 @@ internal sealed partial class TraceCompileDefinition
     private Dictionary<string, string> SendsTo { get; init; } = [];
 
     private HashSet<(string Class, string Field)> NameOnlyFields { get; init; } = [];
+
+    private HashSet<(string Class, string Field)> InputFields { get; init; } = [];
 
     private Dictionary<string, NodeRule?> Matches { get; } = new(StringComparer.Ordinal);
 
@@ -521,6 +571,8 @@ internal sealed partial class TraceCompileDefinition
     public InterfaceRule? GetInterface(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(Interfaces.ContainsKey) is { } className ? Interfaces[className] : null;
 
+    public IEnumerable<InterfaceRule> GetInterfaceRules() => Interfaces.Values;
+
     public RunValuesRule? GetRunValues(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(RunValues.ContainsKey) is { } className ? RunValues[className] : null;
 
@@ -534,7 +586,7 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsWrapper(IEnumerable<string> classNames, string field) => classNames.Any(c => Wrappers.Contains((c, field)));
 
-    public bool IsFolded(IEnumerable<string> classNames, string field) => classNames.Any(c => Folds.Contains((c, field)));
+    public bool IsCollapsed(IEnumerable<string> classNames, string field) => classNames.Any(c => CollapsedFields.Contains((c, field)));
 
     public string? GetAlign(IEnumerable<string> classNames) => Find(Aligns, classNames);
 
@@ -545,10 +597,34 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsReferenceValue(IEnumerable<string> classNames) => classNames.Any(ReferenceValues.Contains);
 
+    public bool IsLoadedValue(IEnumerable<string> classNames) => classNames.Any(LoadedValues.Contains);
+
+    public CachedValueRule? GetCachedValue(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(CachedValues.ContainsKey) is { } className ? CachedValues[className] : null;
+
     public IReadOnlyList<string>? GetArguments(string? handler)
         => handler is null ? null : Arguments.Find(a => a.Function.Matches(handler))?.Names;
 
     public string? GetRead(IEnumerable<string> classNames) => Find(Reads, classNames);
+
+    public string? GetWriterClass(IEnumerable<string> classNames) => Find(Writers, classNames);
+
+    public string? GetHoBtNameField(IEnumerable<string> classNames) => Find(HoBtNames, classNames);
+
+    public string? GetObjectNameField(IEnumerable<string> classNames) => Find(ObjectNames, classNames);
+
+    public ColumnNameRule? GetColumnName(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(ColumnNames.ContainsKey) is { } className ? ColumnNames[className] : null;
+
+    public ColumnNameRule? GetSameColumn(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(SameColumns.ContainsKey) is { } className ? SameColumns[className] : null;
+
+    public bool IsHashTable(IEnumerable<string> classNames) => classNames.Any(HashTables.Contains);
+
+    public string? GetHashRowField(IEnumerable<string> classNames) => Find(HashRows, classNames);
+
+    public RecordRule? GetRecord(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(Records.ContainsKey) is { } className ? Records[className] : null;
 
     public IReadOnlyList<JumpRule> GetJumps(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(Jumps.ContainsKey) is { } className ? Jumps[className] : [];
@@ -572,6 +648,8 @@ internal sealed partial class TraceCompileDefinition
         => classNames.Any(c => Skipped.Contains((c, field, null)) || stage is not null && Skipped.Contains((c, field, stage)));
 
     public bool IsNameOnly(IEnumerable<string> classNames, string field) => classNames.Any(c => NameOnlyFields.Contains((c, field)));
+
+    public bool IsInput(IEnumerable<string> classNames, string field) => classNames.Any(c => InputFields.Contains((c, field)));
 
     public string? GetSendsTo(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(SendsTo.ContainsKey) is { } className ? SendsTo[className] : null;
@@ -670,7 +748,7 @@ internal sealed partial class TraceCompileDefinition
 
         var wrappers = new HashSet<(string Class, string Field)>();
 
-        var folds = new HashSet<(string Class, string Field)>();
+        var collapsedFields = new HashSet<(string Class, string Field)>();
 
         var outputs = new Dictionary<string, List<OutputRule>>(StringComparer.Ordinal);
 
@@ -689,6 +767,8 @@ internal sealed partial class TraceCompileDefinition
         var usedFields = new HashSet<(string Class, string Field, string? Stage)>();
 
         var nameOnlyFields = new HashSet<(string Class, string Field)>();
+
+        var inputFields = new HashSet<(string Class, string Field)>();
 
         var fillWriters = new List<FillWriterRule>();
 
@@ -740,9 +820,29 @@ internal sealed partial class TraceCompileDefinition
 
         var referenceValues = new HashSet<string>(StringComparer.Ordinal);
 
+        var loadedValues = new HashSet<string>(StringComparer.Ordinal);
+
+        var cachedValues = new Dictionary<string, CachedValueRule>(StringComparer.Ordinal);
+
         var arguments = new List<ArgumentsRule>();
 
         var reads = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var writers = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var hobtNames = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var objectNames = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var columnNames = new Dictionary<string, ColumnNameRule>(StringComparer.Ordinal);
+
+        var sameColumns = new Dictionary<string, ColumnNameRule>(StringComparer.Ordinal);
+
+        var hashTables = new HashSet<string>(StringComparer.Ordinal);
+
+        var records = new Dictionary<string, RecordRule>(StringComparer.Ordinal);
+
+        var hashRows = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var jumps = new Dictionary<string, List<JumpRule>>(StringComparer.Ordinal);
 
@@ -947,13 +1047,57 @@ internal sealed partial class TraceCompileDefinition
                     referenceValues.Add(columns[1]);
                     break;
 
+                case LoadedValueKey when columns.Length == KeyColumnCount:
+                    loadedValues.Add(columns[1]);
+                    break;
+
+                case CachedValueKey when columns.Length == CachedValueColumnCount:
+                    cachedValues[columns[1]] = new CachedValueRule(columns[2], columns[3], columns[4]);
+                    break;
+
                 case ArgumentsKey when columns.Length == FieldColumnCount:
                     arguments.Add(new ArgumentsRule(GlobPattern.Parse(columns[1]),
                                                     columns[2].Split(PartSeparator, StringSplitOptions.TrimEntries)));
                     break;
 
+                case HoBtNameKey when columns.Length == FieldColumnCount:
+                    hobtNames[columns[1]] = columns[2];
+                    break;
+
+                case ObjectNameKey when columns.Length == FieldColumnCount:
+                    objectNames[columns[1]] = columns[2];
+                    break;
+
+                case ColumnNameKey when columns.Length == ColumnNameColumnCount:
+                    columnNames[columns[1]] = new ColumnNameRule(columns[2], columns[3], columns[4]);
+                    break;
+
+                case SameColumnKey when columns.Length == ColumnNameColumnCount:
+                    sameColumns[columns[1]] = new ColumnNameRule(columns[2], columns[3], columns[4]);
+                    break;
+
+                case HashTableKey when columns.Length == KeyColumnCount:
+                    hashTables.Add(columns[1]);
+                    break;
+
+                case RecordKey when columns.Length == FieldColumnCount:
+                    records[columns[1]] = new RecordRule(columns[2], null);
+                    break;
+
+                case RecordKey when columns.Length == SlotRecordColumnCount:
+                    records[columns[1]] = new RecordRule(columns[2], columns[3]);
+                    break;
+
+                case HashRowKey when columns.Length == FieldColumnCount:
+                    hashRows[columns[1]] = columns[2];
+                    break;
+
                 case ReadKey when columns.Length == FieldColumnCount:
                     reads[columns[1]] = columns[2];
+                    break;
+
+                case WrittenByKey when columns.Length == FieldColumnCount:
+                    writers[columns[1]] = columns[2];
                     break;
 
                 case JumpKey when columns.Length == JumpColumnCount:
@@ -995,7 +1139,7 @@ internal sealed partial class TraceCompileDefinition
                                           currents,
                                           owned,
                                           wrappers,
-                                          folds,
+                                          collapsedFields,
                                           outputs,
                                           panels,
                                           aligns,
@@ -1033,15 +1177,26 @@ internal sealed partial class TraceCompileDefinition
                                           classTexts)
         {
             ReferenceValues = referenceValues,
+            LoadedValues = loadedValues,
+            CachedValues = cachedValues,
             Arguments = arguments,
             Reads = reads,
+            Writers = writers,
+            HoBtNames = hobtNames,
+            ObjectNames = objectNames,
+            ColumnNames = columnNames,
+            SameColumns = sameColumns,
+            HashTables = hashTables,
+            Records = records,
+            HashRows = hashRows,
             Jumps = jumps,
             MatchRules = matches,
             NoResults = noResults,
             UsedFields = usedFields,
             FillWriters = fillWriters,
             SendsTo = sendsTo,
-            NameOnlyFields = nameOnlyFields
+            NameOnlyFields = nameOnlyFields,
+            InputFields = inputFields
         };
 
         void AddFieldRule(string line, string className, string field, string[] rule)
@@ -1072,12 +1227,16 @@ internal sealed partial class TraceCompileDefinition
                     usedFields.Add((className, field, stage));
                     break;
 
-                case [FoldKey]:
-                    folds.Add((className, field));
+                case [CollapseKey]:
+                    collapsedFields.Add((className, field));
                     break;
 
                 case [NameOnlyKey]:
                     nameOnlyFields.Add((className, field));
+                    break;
+
+                case [InputKey]:
+                    inputFields.Add((className, field));
                     break;
 
                 case [WrapperKey]:
@@ -1251,6 +1410,12 @@ internal sealed partial class TraceCompileDefinition
     internal sealed record JumpRule(string Field, string ConditionField, GlobPattern Condition, string Text);
 
     internal sealed record MatchRule(string Field, string ConditionField, GlobPattern Condition, MemoryFieldFormat Format);
+
+    internal sealed record ColumnNameRule(string OrdinalField, string OwnerClass, string HoBtField);
+
+    internal sealed record RecordRule(string Field, string? SlotField);
+
+    internal sealed record CachedValueRule(string VariantField, string TypeField, string ValueField);
 
     internal sealed record NoResultRule(string ConditionField, GlobPattern Condition, bool IsAbsent)
     {

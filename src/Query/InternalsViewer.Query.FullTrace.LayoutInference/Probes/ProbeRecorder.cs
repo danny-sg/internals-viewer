@@ -38,11 +38,11 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
         }
     }
 
-    public async Task RecordAsync(Probe probe,
-                                  ProbeDatabase database,
-                                  string tracePath,
-                                  IProgress<ProgressDetail> progress,
-                                  CancellationToken cancellationToken)
+    public async Task<TraceResult> RecordAsync(Probe probe,
+                                               ProbeDatabase database,
+                                               string tracePath,
+                                               IProgress<ProgressDetail> progress,
+                                               CancellationToken cancellationToken)
     {
         var statementType = Parser.GetStatementType(probe.SqlText);
 
@@ -99,5 +99,7 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
         {
             File.Delete(partial);
         }
+
+        return trace;
     }
 }

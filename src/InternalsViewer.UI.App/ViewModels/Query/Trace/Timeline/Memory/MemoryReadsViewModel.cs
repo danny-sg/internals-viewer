@@ -33,6 +33,8 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
 
     private const int AddressWidth = 200;
 
+    private const int AddressLabelWidth = 160;
+
     private const int LengthWidth = 70;
 
     private const int CountWidth = 70;
@@ -133,19 +135,9 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
     {
         SelectedRow = null;
 
-        var columns = new List<ResultColumn>
-        {
-            SortableColumn(PositionColumn, "Position", PositionWidth),
-            new(FunctionColumn, "Function", typeof(string), false) { Width = FunctionWidth },
-            new(CallColumn, "Call", typeof(long), false) { Width = CallWidth, Alignment = ResultAlignment.Right },
-            SortableColumn(AddressColumn, "Address", AddressWidth),
-            new(LengthColumn, "Length", typeof(int), false) { Width = LengthWidth, Alignment = ResultAlignment.Right },
-            SortableColumn(CountColumn, "Reads", CountWidth) with { Alignment = ResultAlignment.Right, IsStar = true }
-        };
-
         if (!Owner.IsOpen)
         {
-            Table = new QueryResultSet { Columns = columns, Rows = [] };
+            Table = new QueryResultSet { Columns = GetColumns(isLabelled: false), Rows = [] };
 
             return;
         }
@@ -159,6 +151,10 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
         var function = FunctionFilter.Trim();
 
         var address = ParseAddress(AddressFilter);
+
+        var fields = new MemoryFieldLookup(store.Layout, Owner.History.GetLayoutType(Owner.Block));
+
+        var isLabelled = false;
 
         var entries = new List<(int Index, ulong Start, int Count, ResultRow<long> Row)>();
 
@@ -191,11 +187,15 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
 
             var readIndex = index;
 
+            var fieldLabel = fields.GetLabel(read.Offset);
+
+            isLabelled |= fieldLabel is not null;
+
             var row = new ResultRow<long>([
                 new ActionLinks([new ActionLink(TracePositionText.GetHexText(read.Position), () => Owner.GoToRead(readIndex))]),
                 new SwatchText(label, Owner.GetReadColour(read.ReplayNodeIndex).ToColor()),
                 Owner.History.GetWriter(read.ReplayNodeIndex) is { } reader ? new CallValue(reader, read.CallIndex) : null,
-                $"{HexPrefix}{start:X16}",
+                new ActionText($"{HexPrefix}{start:X16}", []) { Label = fieldLabel },
                 read.Length,
                 $"{read.Count:N0}"
             ])
@@ -218,8 +218,18 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
             ordered = ordered.Reverse();
         }
 
-        Table = new QueryResultSet { Columns = columns, Rows = [.. ordered.Select(e => e.Row)] };
+        Table = new QueryResultSet { Columns = GetColumns(isLabelled), Rows = [.. ordered.Select(e => e.Row)] };
     }
+
+    private List<ResultColumn> GetColumns(bool isLabelled) =>
+    [
+        SortableColumn(PositionColumn, "Position", PositionWidth),
+        new(FunctionColumn, "Function", typeof(string), false) { Width = FunctionWidth, IsStar = true },
+        new(CallColumn, "Call", typeof(long), false) { Width = CallWidth, Alignment = ResultAlignment.Right },
+        SortableColumn(AddressColumn, "Address", isLabelled ? AddressWidth + AddressLabelWidth : AddressWidth),
+        new(LengthColumn, "Length", typeof(int), false) { Width = LengthWidth, Alignment = ResultAlignment.Right },
+        SortableColumn(CountColumn, "Reads", CountWidth) with { Alignment = ResultAlignment.Right }
+    ];
 
     private ResultColumn SortableColumn(int ordinal, string name, int width)
         => new(ordinal, name, typeof(string), false)

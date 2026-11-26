@@ -1,0 +1,27 @@
+-- # Expressions: Convert Style
+-- # Variant: Style 0 = 0
+-- # Variant: Style 1 = 1
+-- # Variant: Style 101 = 101
+-- # Variant: Style 102 = 102
+-- # Variant: Style 103 = 103
+-- # Variant: Style 104 = 104
+-- # Variant: Style 105 = 105
+-- # Variant: Style 106 = 106
+-- # Variant: Style 107 = 107
+-- # Variant: Style 108 = 108
+-- # Variant: Style 109 = 109
+-- # Variant: Style 110 = 110
+-- # Variant: Style 111 = 111
+-- # Variant: Style 112 = 112
+-- # Variant: Style 113 = 113
+-- # Variant: Style 114 = 114
+-- # Variant: Style 120 = 120
+-- # Variant: Style 121 = 121
+-- # Variant: Style 126 = 126
+-- # Variant: Style 127 = 127
+-- # Variant: Style 130 = 130
+-- # Variant: Style 131 = 131
+-- # Values: DateTime = DatetimeValue
+-- # Values: DateTime2 = Datetime2Value
+SELECT CONVERT(varchar(50), {1}, {Variant})
+FROM   dbo.ExpressionTable;

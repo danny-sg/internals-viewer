@@ -70,6 +70,20 @@ public sealed partial class QueryView : Microsoft.UI.Xaml.Controls.Page, IDispos
         item.IsChecked = record;
     }
 
+    private async void OnViewMemoryClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new MemoryAddressDialog(OpenMemoryAt)
+        {
+            XamlRoot = XamlRoot,
+            Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style
+        };
+
+        await dialog.ShowAsync();
+    }
+
+    private string? OpenMemoryAt(ulong address)
+        => ViewModel.TraceTimelineTab.OpenMemoryAt(address) ? null : $"No recorded memory holds 0x{address:X}";
+
     private async void OnGuideModeClick(object sender, RoutedEventArgs e)
     {
         var item = (ToggleMenuFlyoutItem)sender;

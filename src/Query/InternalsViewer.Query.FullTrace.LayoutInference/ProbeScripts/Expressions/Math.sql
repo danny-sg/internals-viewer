@@ -1,0 +1,26 @@
+-- # Expressions: Math
+-- # Variant: Absolute = ABS({1})
+-- # Variant: Ceiling = CEILING({1})
+-- # Variant: Floor = FLOOR({1})
+-- # Variant: Round = ROUND({1}, 1)
+-- # Variant: Round Truncate = ROUND({1}, 1, 1)
+-- # Variant: Sign = SIGN({1})
+-- # Variant: Power = POWER({1}, 2)
+-- # Variant: Square = SQUARE({1})
+-- # Variant: Square Root = SQRT({1})
+-- # Variant: Exponent = EXP({1})
+-- # Variant: Log = LOG({1})
+-- # Variant: Log Base 10 = LOG10({1})
+-- # Variant: Log Base 2 = LOG({1}, 2)
+-- # Variant: Sine = SIN({1})
+-- # Variant: Cosine = COS({1})
+-- # Variant: Tangent = TAN({1})
+-- # Variant: Cotangent = COT({1})
+-- # Variant: Arc Tangent = ATAN({1})
+-- # Variant: Arc Tangent Of Two = ATN2({1}, 2)
+-- # Variant: Degrees = DEGREES({1})
+-- # Variant: Radians = RADIANS({1})
+-- # Values: Float = FloatValue
+-- # Values: Decimal = DecimalValue
+SELECT {Variant}
+FROM   dbo.ExpressionTable;

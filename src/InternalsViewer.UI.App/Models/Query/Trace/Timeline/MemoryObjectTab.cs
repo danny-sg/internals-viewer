@@ -18,6 +18,9 @@ public sealed partial class MemoryObjectTab(string header,
     [ObservableProperty]
     private bool _isSelected;
 
+    [ObservableProperty]
+    private bool _isOffsetVisible = true;
+
     public string Header { get; } = header;
 
     public List<MemoryObjectTab> Tabs { get; } = tabs;

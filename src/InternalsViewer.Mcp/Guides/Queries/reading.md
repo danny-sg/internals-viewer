@@ -72,8 +72,9 @@ Some things are absent by design. None of them is a gap in the capture or a sign
   Windows function that is not exported shows as an offset, such as `bcryptPrimitives+0x7F0E0`. Waiting and disk I/O
   happen in the kernel, which is never recorded, so they add almost no instructions.
 - **A Full Trace has no clock.** Positions and instructions are the only measures. Nothing in it is a duration.
-- **Crop to query** trims the call tree and events to the statement's execution, so the batch handling above it and anything
-  before the query started are not there.
+- **Crop to query**, on by default, trims the events to the statement's execution. In a Full Trace the option is
+  **Compilation** instead, off by default, and while it is off the call tree and events are trimmed the same way, so the
+  batch handling above the statement and anything before the query started are not there.
 
 # Answering well
 

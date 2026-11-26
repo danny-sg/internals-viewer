@@ -2,7 +2,24 @@ Version|17.0.0.0-17.*.*.*
 Type|Name|Offset|Length|Kind|Count|Writers
 CQScanRangeNew|Current Range|0x220|4|{0:int:names[-1=None]}||CQScanRangeNew::CQScanRangeNew,CQScanRangeNew::Open,CQScanRangeNew::SetRange
 CQScanRangeNew|Range Is Set|0x224|4|{0:int:names[0=No;1=Yes]}||CQScanRangeNew::SetRange,CQScanNew::GetRowOrReQualifyHelper
+CQScanHash|Build Output Values|0x58|8|**CVal[]||CQScanHash::CreateInputAndOutput
+CQScanHash|Probe Output Values|0x60|8|**CVal[]||CQScanHash::CreateInputAndOutput
 CQScanHash|Build Key|0x68|8|*CValHashCachedSwitch||CQScanHash::CreateInputAndOutput
+CQScanHash|Build Worktable Group|0x148|8|*CHashWorktablePartitionGroup||
+CQScanHash|Probe Worktable Group|0x160|8|*CHashWorktablePartitionGroup||
+CHashWorkfilePartitionGroup|Active Partition|0xA0|8|*CHashWorkfilePartitionInstance||
+CHashWorktablePartitionGroup|Virtual Table|0x00|8|Pointer||
+HeapRowObject|Buffer|0x58|8|Pointer||HeapPageManager::GetPageRef
+CValHash|Partition|0x30|8|Pointer||CValHash::CValHash
+Base|BTreeRow|RowObject
+Base|HeapRowObject|RowObject
+RowObject|Virtual Table|0x00|8|Pointer||
+CQScanHash|Build Side Null|0x110|4|{0:int:names[0=No;1=Yes]}||CQScanHash::ConsumeProbe
+CQScanHash|Probe Side Null|0x114|4|{0:int:names[0=No;1=Yes]}||CQScanHash::ConsumeProbe
+CXStmtQuery|Query Scan|0xC0|8|*CQueryScan||
+CQueryScan|Query|0x80|8|*CQuery||CQueryScan::CQueryScan
+CQuery|Root Plan Object|0xC8|8|*CXte||
+RowsetNewSS|Row|0xB8|8|*RowObject||RowsetNewSS::FetchNextRow,IndexDataSetSession::FetchRowByKeyValueInternal,HeapDataSetSession::GetRowByRID
 CQScanHash|Probe Key|0x70|8|*CValHashCachedSwitch||CQScanHash::CreateInputAndOutput
 CQScanHash|Build Rebuild Group|0x150|8|*CHashWorkfilePartitionGroup||
 CQScanHash|Probe Partition Group|0x158|8|*CHashWorkfilePartitionGroup||

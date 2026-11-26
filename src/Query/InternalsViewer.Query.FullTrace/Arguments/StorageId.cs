@@ -16,11 +16,14 @@ public sealed record StorageId(StorageIdType Type, AllocationUnit AllocationUnit
 
     public ulong HoBtId => (ulong)AllocationUnit.PartitionId;
 
+    internal static string GetTableName(AllocationUnit allocationUnit)
+        => allocationUnit.SchemaName.Length == 0 ? allocationUnit.TableName : $"{allocationUnit.SchemaName}.{allocationUnit.TableName}";
+
     private static string GetName(StorageIdType type, AllocationUnit allocationUnit)
     {
-        var name = allocationUnit.IndexName.Length == 0
-            ? allocationUnit.TableName
-            : $"{allocationUnit.TableName}.{allocationUnit.IndexName}";
+        var table = GetTableName(allocationUnit);
+
+        var name = allocationUnit.IndexName.Length == 0 ? table : $"{table}.{allocationUnit.IndexName}";
 
         return type == StorageIdType.HoBt
             ? name

@@ -57,6 +57,12 @@ Version|All
 #     the object a Class object reaches through Field belongs to it, such as the prefetch buffer of a scan or the program
 #     of an executor. It is drawn below its owner rather than beside it, with its line leaving the row for Field. An
 #     object reached but not owned, such as the rowset a scan reads, stays beside it.
+#     In a Left Right layout an owned object is an output or a part of its owner, so it hangs on the left of its owner
+#     with its line leaving the left end of the row for Field.
+#   Input
+#     an owned object Field leads to is an input of its owner, such as the values an operator reads from its children.
+#     In a Left Right layout it hangs on the right of its owner, towards the children, with its line leaving the right
+#     end of the row for Field.
 #   Link
 #     the field of Class is not followed. When it points into an object shown as a box, such as a slot of an iterator's
 #     prefetch buffer, it is drawn as a link to that box, and the slot's value becomes the object's value. A field that
@@ -71,7 +77,7 @@ Version|All
 #   Name Only
 #     the row for Field shows only the field's name, across the box, rather than the field and the name of what it leads
 #     to, such as an executor's Program row.
-#   Fold
+#   Collapse
 #     the row for Field of a Class object starts collapsed: what it leads to is hidden until its chevron is clicked.
 #   Wrapper
 #     a Class object wraps the object it reaches through Field, such as a profiling iterator around the operator's own
@@ -205,6 +211,15 @@ Version|All
 # Reference Value|<Class>
 #     a bound value of Class with no value of its own takes the value of the reference it was bound for, so a value read
 #     straight from a row is named by its column.
+# Loaded Value|<Class>
+#     a Class value with no value of its own, loaded by an executor's program, takes the value the load put on the
+#     evaluation stack the last time it ran before the playhead, such as a hash join's output switch. The value is also
+#     listed as a Value row.
+# Cached Value|<Class>|<Variant Field>|<Type Field>|<Value Field>
+#     a Class object holds a copy of a value in the variant that starts at Variant Field. The object shows the copy, read
+#     with the SQL type of the reference Type Field points to when the variant has no type of its own, and the object
+#     Value Field points to takes the same value when it has none, such as a hash join's cached switch and the table
+#     value it reads.
 # Arguments|<Function Pattern>|<Names>
 #     an instruction whose handler matches Function takes the values left on the evaluation stack before it as its
 #     arguments, named by Names, separated by commas, the first pushed first. The instruction that left each value shows
@@ -212,6 +227,20 @@ Version|All
 # Read|<Class>|<Label>
 #     when an executor's program loads a Class value, the record the value pointed into the last time the load ran before
 #     the playhead is listed on the value's box as Label, such as the row a predicate read a column from.
+# Written By|<Class>|<Writer Class>
+#     a Class object is shown only when a Writer Class object writes into it during the run, as a Fill Writer line finds,
+#     such as the row a statement sends through its output program. A direct select writes every row through the scan's
+#     client row instead, which lists the row itself, so the statement's row is left out.
+# HoBt Name|<Class>|<Field>
+#     a Class object is named after the HoBt whose id Field holds, as schema.table for a heap and schema.table.index for
+#     an index, when the database's metadata knows it. The name replaces any other value, and a property row for the
+#     field shows the name before the id.
+# Column Name|<Class>|<Ordinal Field>|<Owner Class>|<HoBt Id Field>
+#     a Class object inside an Owner Class object is named after the column whose id Ordinal Field holds, in the object
+#     of the HoBt the owner's HoBt Id Field holds, when the database's metadata knows it.
+# Object Name|<Class>|<Field>
+#     a Class object is named schema.table after the object whose id Field holds, when the database's metadata knows it
+#     and no HoBt Name line names it. The name replaces any other value.
 # Jump|<Class>|<Field>|<Condition Field>|<Condition Pattern>|<Text>
 #     a Class object whose Condition Field matches Condition Pattern jumps to the item of its list whose index Field
 #     holds, such as a branch instruction. The {Jump} key gives Text followed by that index, such as → 10. Lines for
@@ -225,6 +254,21 @@ Version|All
 #     a Class object whose Condition Field matches Condition Pattern leaves no value on the expression stack, such as a
 #     store, a branch or a jump. A pattern of ! matches an object whose Condition Field has no value, such as the entry
 #     that ends a program. Every other object with a Stack field leaves one value.
+# Hash Table|<Class>
+#     a Class object is a hash table. Its box lists its partitions as Partitions, each a box of its own that lists the
+#     bucket pages, bitmap pages and workfile pages it uses, read the way the Hash Table document reads them.
+# Record|<Class>|<Field>|<Slot Field>
+#     Field of a Class object points at a record on a buffer pool page, such as the row a rowset is on. The box shows the
+#     record as page and slot, as a value it refers to. Slot Field is optional: with it, Field points at the page's
+#     buffer and Slot Field holds the slot, such as a heap row.
+# Hash Row|<Class>|<Field>
+#     Field of a Class object points at the field of a hash table that holds the partition it reads, such as a column of
+#     the hash table reading the matched row. Its value comes from the row that partition is on, and the workfile page
+#     holding that row is highlighted in the partition's box.
+# Same Column|<Class>|<Ordinal Field>|<Owner Class>|<HoBt Id Field>
+#     Class objects in Owner Class objects that hold the same HoBt Id Field and the same Ordinal Field are the same
+#     column, such as the binding a hash table insert writes a column through and the binding a value reads it back
+#     through. An object in an owner with one column links to the box of the owner with more columns.
 #
 # HOW TO UPDATE
 # - Links between objects come from *Class, *Class[...] and **Class[...] fields in the Layout files, not from this file.
@@ -349,30 +393,45 @@ Used|Query Run|Compiled Expression
 Hide|Query Run|CBndOutputs
 Direction|Query Run|Left Right
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
-Field|AccBindingsWithBuffers|Bindings|Own
+Field|AccBindings|HoBt Id|Property
+Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|CEsExec|Evaluator|Property
-Field|CEsExec|Program|Own,Name Only
+Field|CEsExec|Program|Own,Name Only,Container
+Field|CEsExec|Operand Values|Container
+Field|CEsComp|Instructions|Container
 Field|CEsExec|Current Instruction|Current
 Field|CEsCompFull|Collations|Used
 Field|CFmtTds|Column Metadata|Own
 Field|CHashWorkfilePartitionGroup|Scan Columns|Skip
 Field|CHashWorkfilePartitionGroup|Alternate Insert Expression|Skip
 Field|CHashWorkfilePartitionGroup|Active Insert Expression|Skip
-Field|CHashWorkfilePartitionGroup|Insert Expression|Own
-Field|CHashWorkfilePartitionGroup|Columns|Own
-Field|CHashWorkfilePartitionGroup|Key Compare Expression|Own
+Field|CHashWorkfilePartitionGroup|Insert Expression|Own,Collapse,Container
+Field|CHashWorkfilePartitionGroup|Columns|Own,Container
+Field|CHashWorkfilePartitionGroup|Key Compare Expression|Own,Collapse,Container
+Field|CHashWorkfilePartitionGroup|Partitions|Own,Container
+Field|CHashWorkfilePartitionGroup|Active Partition|Link
+Field|CHashWorkfilePartitionInstance|Row Count|Property
+Field|CHashWorkfilePartitionInstance|Page Count|Property
+Field|CHashWorkfilePartitionInstance|Bucket Mask|Property
+Field|CHashWorkfilePartitionInstance|Bitmap Pages|Collapse
 Field|CQScanHash|Build Rebuild Group|Skip
 Field|CQScanHash|Probe Rebuild Group|Skip
-Field|CQScanHash|Build Input Values|Own
-Field|CQScanHash|Build Partition Group|Own
-Field|CQScanHash|Probe Partition Group|Own,Fold
-Field|CQScanHash|Build Key|Own
-Field|CQScanHash|Probe Key|Own
-Field|CQScanHash|Build Key Expression|Own
-Field|CQScanHash|Probe Key Expression|Own
-Field|CQScanHash|Build Hash Expression|Own
-Field|CQScanHash|Probe Hash Expression|Own
-Field|CQScanHash|Probe Input Values|Own
+Field|CQScanHash|Build Side Null|Property
+Field|CQScanHash|Probe Side Null|Property
+Field|CQScanHash|Build Input Values|Own,Input,Container
+Field|CQScanHash|Build Output Values|Own,Container
+Field|CQScanHash|Build Partition Group|Own,Container
+Field|CQScanHash|Build Worktable Group|Own,Container
+Field|CQScanHash|Probe Partition Group|Own,Collapse,Container
+Field|CQScanHash|Probe Worktable Group|Own,Container
+Field|CQScanHash|Build Key|Own,Container
+Field|CQScanHash|Probe Key|Own,Container
+Field|CQScanHash|Build Key Expression|Own,Collapse,Container
+Field|CQScanHash|Probe Key Expression|Own,Collapse,Container
+Field|CQScanHash|Build Hash Expression|Own,Collapse,Container
+Field|CQScanHash|Probe Hash Expression|Own,Collapse,Container
+Field|CQScanHash|Probe Input Values|Own,Input,Container
+Field|CQScanHash|Probe Output Values|Own,Container
 Field|CQScanLightProfileNew|Inputs|Wrapper,Container
 Field|CQScanMergeJoinNew|Outer Status|Property
 Field|CQScanMergeJoinNew|Inner Status|Property
@@ -382,38 +441,45 @@ Field|CQScanNLJoinNew|Inner Status|Property
 Field|CQScanProfileNew|Inputs|Wrapper,Container
 Field|CQScanRangeNew|Current Range|Property
 Field|CQScanRangeNew|Range Is Set|Property
-Field|CQScanRangeNew|Range Enumerator|Own
+Field|CQScanRangeNew|Range Enumerator|Own,Collapse
 Field|CQScanRowsetNew|Prefetch Buffer|Own,Container
-Field|CQScanRowsetNew|Row Bindings|Own,Fold
+Field|CQScanRowsetNew|Row Bindings|Own,Collapse
 Field|CQScanRowsetNew|Client Row|Own
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
-Field|CQScanTopNew|Top Count Expression|Own
-Field|CQueryScan|Query Scan Context|Fold
-Field|CQueryScan|Execution Context|Fold
-Field|CQueryScan|Query Execution Context|Fold
+Field|CQScanTopNew|Top Count Expression|Own,Collapse
+Field|CQueryScan|Query Scan Context|Collapse
+Field|CQueryScan|Execution Context|Collapse
+Field|CQueryScan|Query Execution Context|Collapse
+Field|CQueryScan|Query|Collapse
+Field|CXStmtQuery|Query Scan|Link
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own
 Field|CRangeEnumeratorSingle|Executor|Own
 Field|CScaOp_Const|Value|Variant
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Output:Operands
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
-Field|CValHash|Accessor|Own,Fold
+Field|CValHash|Accessor|Own,Collapse,Container
+Field|CValHashCachedSwitch|Reference|Skip:Query Run
+Field|CValHashCachedSwitch|Value|Container
 Field|CValHashSwitch|Input|Link,Skip:Query Run
 Field|CValHashSwitch|Reader|Link
 Field|CValRefPrefetch|Producer|Skip
 Field|CValRefPrefetch|Storage Reference|Name From
-Field|CValRowHash|Bindings|Own
+Field|CValRowHash|Bindings|Own,Container
 Field|CValSetRange|Rowset|Link
 Field|CValSSInRow|Rowset|Link
-Field|CValSSInRow|Accessor|Own,Fold
+Field|CValSSInRow|Accessor|Own,Collapse
 Field|CValSSTable|Rowset|Link
 Field|CXCodeInst|Stack Change|Stack
+Field|CXCodeInst|Operands|Container
 Field|CXCodeInst|Handler|Output:SetMultData
 Field|CXStmtQuery|Output Executor|Own,Used:Query Run
 Field|CXStmtSelect|Output Executor|Panel:Output:Operands
 Field|CXte|Node Id|Property
 Field|RowsetNewSS|Data Set Session|Skip
+Field|RowsetNewSS|Predicate|Collapse
+Field|RowsetNewSS|Row|Own
 Field|SingleColAccessor|Bindings|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
 First Row|CQScan*::GetRow
@@ -426,6 +492,7 @@ Reference|CXCodeInst|Parameter 1|Operands|Handler|ManipData|All
 Reference|CXCodeInst|Parameter 1|Operands|Handler|SetMultData|All
 Type|CScaOp|Type|Type Details
 Type|CValEsConstXVar|Type|Type Details
+Type|CValRefComp|Type|Type Details
 Value|CScaOp_Identifier|Column
 Value|CValRef|Name
 Value|DRgCId|Columns
@@ -457,6 +524,7 @@ Fill|RowsetNewSS::FetchNextRow|0|5
 Fill|CValOdsRow::SetDataX|2|0|Direct Select
 Fill|CColMetaData::CCols|1|0
 Fill Writer|CColMetaData::CCols|0|CValOdsRow::SetDataX|0
+Fill Writer|CColMetaData::CCols|0|SetMultData|0
 Fill Values|COneColMD|Type Id|0x20
 Text|Stage|{Name}|
 Text|Statement|{Name}|
@@ -482,7 +550,9 @@ Class Text|CEsExec|{Field?Name}|
 Class Text|FastFunction|{Function}|{Match}
 Class Text|COneColMD|{Column}|{Value}
 Class Text|Prefetch Buffer Slot|{Name}|{Value}
-Class Text|ColumnBinding|{Type}|{Record Offset}
+Class Text|Hash Table Page|{Name}|{Name}
+Class Text|CHashWorkfilePartitionInstance|Partition {Index}|
+Class Text|ColumnBinding|{Value?Ordinal}|{Type},{Record Offset}
 Headings|CXCodeInst|Handler|Operand|Stack
 Headings|FastFunction|Function|Match
 Jump|CXCodeInst|Parameter 2|Handler|BranchPopXcXcBl|true →
@@ -496,10 +566,23 @@ No Result|CXCodeInst|Handler|SetData*
 No Result|CXCodeInst|Handler|SetNthData*
 Match|CXCodeInst|Parameter 1|Handler|*::BlCompareXcArgArg|{0:int:names[1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal]}
 Reference Value|CValSSInRow
+Loaded Value|CValHashSwitch
+Cached Value|CValHashCachedSwitch|Cached Status|Reference|Value
 Read|CValSSInRow|Record
+Written By|CColMetaDataCached|CEsExec
+Record|BTreeRow|Record
+Record|HeapRowObject|Buffer|Slot
+Hash Row|CValHash|Partition
+HoBt Name|RowsetNewSS|HoBt Id
+HoBt Name|CTableAlias|HoBt Id
+HoBt Name|AccBindings|HoBt Id
+Column Name|ColumnBinding|Ordinal|AccBindings|HoBt Id
+Same Column|ColumnBinding|Ordinal|AccBindings|HoBt Id
+Hash Table|CHashWorkfilePartitionGroup
+Object Name|CTableMetadata|Object Id
 Arguments|BlContainsStrStr|String,Pattern,Escape
 Arguments|StrLikeRangeStartStr|Pattern,Escape
 Arguments|StrLikeRangeEndStr|Pattern,Escape
 Arguments|I4LikeRangeInfoStr|Pattern,Escape
 Align|RowsetNewSS|Storage Engine
-Headings|ColumnBinding|Type|Offset
+Headings|ColumnBinding|Column|Type · Offset

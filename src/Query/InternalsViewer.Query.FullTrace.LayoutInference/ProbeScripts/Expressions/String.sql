@@ -1,0 +1,31 @@
+-- # Expressions: String
+-- # Variant: Upper = UPPER({1})
+-- # Variant: Lower = LOWER({1})
+-- # Variant: Left Trim = LTRIM({1})
+-- # Variant: Right Trim = RTRIM({1})
+-- # Variant: Trim = TRIM({1})
+-- # Variant: Length = LEN({1})
+-- # Variant: Data Length = DATALENGTH({1})
+-- # Variant: Reverse = REVERSE({1})
+-- # Variant: Left = LEFT({1}, 3)
+-- # Variant: Right = RIGHT({1}, 3)
+-- # Variant: Substring = SUBSTRING({1}, 2, 3)
+-- # Variant: Character Index = CHARINDEX('Text', {1})
+-- # Variant: Pattern Index = PATINDEX('%Text%', {1})
+-- # Variant: Replace = REPLACE({1}, 'Text', 'Value')
+-- # Variant: Replicate = REPLICATE({1}, 2)
+-- # Variant: Stuff = STUFF({1}, 2, 3, 'Value')
+-- # Variant: Ascii = ASCII({1})
+-- # Variant: Unicode = UNICODE({1})
+-- # Variant: Quote Name = QUOTENAME({1})
+-- # Variant: Soundex = SOUNDEX({1})
+-- # Variant: Difference = DIFFERENCE({1}, 'Text')
+-- # Variant: Translate = TRANSLATE({1}, 'abc', 'xyz')
+-- # Variant: Concat = CONCAT({1}, 'Text')
+-- # Variant: Concatenate = {1} + 'Text'
+-- # Variant: Concat With Separator = CONCAT_WS(',', {1}, 'Text')
+-- # Values: VarChar = VarcharValue
+-- # Values: NVarChar = NVarcharValue
+-- # Values: Literal = 'Probe Text'
+SELECT {Variant}
+FROM   dbo.ExpressionTable;

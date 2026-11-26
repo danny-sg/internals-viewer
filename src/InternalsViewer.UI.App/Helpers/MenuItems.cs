@@ -71,6 +71,15 @@ public static class MenuItems
             yield break;
         }
 
+        if (cell is ActionText { Label: { } label } labelled)
+        {
+            yield return Create("Copy Address", () => ClipboardText.Copy(labelled.Text));
+
+            yield return Create("Copy Field", () => ClipboardText.Copy(label));
+
+            yield break;
+        }
+
         if (cell?.ToString() is { Length: > 0 } text)
         {
             yield return Create("Copy", () => ClipboardText.Copy(text));

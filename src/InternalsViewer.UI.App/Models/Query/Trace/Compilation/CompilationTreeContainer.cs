@@ -9,4 +9,6 @@ public readonly record struct CompilationTreeContainer(double X,
                                                        string? Operator,
                                                        string? OperatorIcon,
                                                        Action? ExpandAll,
-                                                       Action? CollapseAll);
+                                                       Action? CollapseAll,
+                                                       Action? Toggle = null,
+                                                       bool IsCollapsed = false);

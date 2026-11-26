@@ -60,7 +60,7 @@ public sealed partial class QueryTraceTimelineTabView : UserControl, IDocumentCo
 
     private Button? _nextFrameButton;
 
-    private ToggleButton? _cropToggle;
+    private ToggleButton? _compilationToggle;
 
     private long _rulerPinnedToken;
 
@@ -179,10 +179,10 @@ public sealed partial class QueryTraceTimelineTabView : UserControl, IDocumentCo
 
         UpdatePlaybackVisibility();
 
-        _cropToggle = TabCommands.Toggle(TabCommands.Label("Crop to query"),
-                                         Options?.CropToQuery == true,
-                                         "Crop to the query, hiding compilation, setup and teardown",
-                                         (sender, _) => Options?.CropToQuery = TabCommands.IsChecked(sender));
+        _compilationToggle = TabCommands.Toggle(TabCommands.Label("Compilation"),
+                                                Options?.IncludeCompilation == true,
+                                                "Show the whole trace from compilation, including setup and teardown",
+                                                (sender, _) => Options?.IncludeCompilation = TabCommands.IsChecked(sender));
 
         _searchToggle = TabCommands.Toggle(TabCommands.Glyph(SearchGlyph),
                                            false,
@@ -201,7 +201,7 @@ public sealed partial class QueryTraceTimelineTabView : UserControl, IDocumentCo
                                  _callsToggle,
                                  _playButton,
                                  TabCommands.Separator(),
-                                 _cropToggle,
+                                 _compilationToggle,
                                  _previousFrameButton,
                                  _nextFrameButton,
                                  TabCommands.Separator(),
@@ -306,14 +306,14 @@ public sealed partial class QueryTraceTimelineTabView : UserControl, IDocumentCo
 
         options?.PropertyChanged += OnOptionsPropertyChanged;
 
-        _cropToggle?.IsChecked = options?.CropToQuery == true;
+        _compilationToggle?.IsChecked = options?.IncludeCompilation == true;
     }
 
     private void OnOptionsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(QueryOptionsViewModel.CropToQuery))
+        if (e.PropertyName == nameof(QueryOptionsViewModel.IncludeCompilation))
         {
-            _cropToggle?.IsChecked = Options?.CropToQuery == true;
+            _compilationToggle?.IsChecked = Options?.IncludeCompilation == true;
         }
     }
 

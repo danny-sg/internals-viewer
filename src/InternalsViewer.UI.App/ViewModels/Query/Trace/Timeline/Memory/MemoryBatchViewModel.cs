@@ -543,7 +543,7 @@ public sealed partial class MemoryBatchViewModel : ObservableObject
         var columns = new List<ResultColumn>
         {
             new(0, "Field", typeof(string), false) { Width = FieldWidth },
-            new(1, "Offset", typeof(string), false) { Width = OffsetWidth, Alignment = ResultAlignment.Right },
+            new(1, "Offset", typeof(string), false) { Width = OffsetWidth, Alignment = ResultAlignment.Right, IsOffset = true },
             new(2, "Value", typeof(string), true) { Width = VectorWidth }
         };
 
@@ -651,7 +651,12 @@ public sealed partial class MemoryBatchViewModel : ObservableObject
         PartTable = BuildTable(arraySource,
                                state.Vectors.Count,
                                new(0, "Vector", typeof(int), false) { Width = RowWidth, Alignment = ResultAlignment.Right },
-                               new(1, "Offset", typeof(string), false) { Width = OffsetWidth, Alignment = ResultAlignment.Right },
+                               new(1, "Offset", typeof(string), false)
+                               {
+                                   Width = OffsetWidth,
+                                   Alignment = ResultAlignment.Right,
+                                   IsOffset = true
+                               },
                                new(2, "Buffer", typeof(string), true) { Width = VectorWidth },
                                new(3, "Current Page", typeof(string), true) { Width = VectorWidth },
                                new(4, "First Page", typeof(string), true) { Width = VectorWidth });
@@ -675,7 +680,12 @@ public sealed partial class MemoryBatchViewModel : ObservableObject
         PartTable = BuildTable(selectionSource,
                                state.Selection.Length,
                                new(0, "Index", typeof(int), false) { Width = RowWidth, Alignment = ResultAlignment.Right },
-                               new(1, "Offset", typeof(string), false) { Width = OffsetWidth, Alignment = ResultAlignment.Right },
+                               new(1, "Offset", typeof(string), false)
+                               {
+                                   Width = OffsetWidth,
+                                   Alignment = ResultAlignment.Right,
+                                   IsOffset = true
+                               },
                                new(2, "Row", typeof(int), false) { Width = RowWidth, Alignment = ResultAlignment.Right },
                                new(3, "Raw", typeof(string), false) { Width = OffsetWidth });
     }
@@ -712,7 +722,12 @@ public sealed partial class MemoryBatchViewModel : ObservableObject
                                vector.Slots.Length,
                                new(0, "Row", typeof(int), false) { Width = RowWidth, Alignment = ResultAlignment.Right },
                                new(1, "Selection", typeof(int), true) { Width = SelectionWidth, Alignment = ResultAlignment.Right },
-                               new(2, "Offset", typeof(string), false) { Width = OffsetWidth, Alignment = ResultAlignment.Right },
+                               new(2, "Offset", typeof(string), false)
+                               {
+                                   Width = OffsetWidth,
+                                   Alignment = ResultAlignment.Right,
+                                   IsOffset = true
+                               },
                                new(VectorValueColumn, "Value", typeof(string), true)
                                {
                                    Width = type is null ? VectorWidth : TypedVectorWidth,
@@ -754,7 +769,12 @@ public sealed partial class MemoryBatchViewModel : ObservableObject
         PartTable = BuildTable(deepSource,
                                entries.Count,
                                new(0, "Entry", typeof(int), false) { Width = RowWidth, Alignment = ResultAlignment.Right },
-                               new(1, "Offset", typeof(string), false) { Width = OffsetWidth, Alignment = ResultAlignment.Right },
+                               new(1, "Offset", typeof(string), false)
+                               {
+                                   Width = OffsetWidth,
+                                   Alignment = ResultAlignment.Right,
+                                   IsOffset = true
+                               },
                                new(2, "Length", typeof(int), false) { Width = RowWidth, Alignment = ResultAlignment.Right },
                                new(VectorValueColumn, "Value", typeof(string), true)
                                {

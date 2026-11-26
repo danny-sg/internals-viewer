@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Internals.Converters.Decoder;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.Results;
 using InternalsViewer.Query.Results.Enums;
 using InternalsViewer.UI.App.Controls.HexView;
@@ -37,6 +38,8 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
 
     private const int AddressWidth = 200;
 
+    private const int AddressLabelWidth = 160;
+
     private const int LengthWidth = 70;
 
     private const int ValueWidth = 220;
@@ -46,6 +49,8 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
     private const int PointerSize = sizeof(ulong);
 
     private const string HexPrefix = "0x";
+
+    private const string ValueGap = "  ";
 
     [ObservableProperty]
     private string _functionFilter = string.Empty;
@@ -170,23 +175,13 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
     {
         SelectedRow = null;
 
-        var columns = new List<ResultColumn>
-        {
-            SortableColumn(PositionColumn, "Position", PositionWidth),
-            new(FunctionColumn, "Function", typeof(string), false) { Width = FunctionWidth },
-            new(CallColumn, "Call", typeof(long), false) { Width = CallWidth, Alignment = ResultAlignment.Right },
-            SortableColumn(AddressColumn, "Address", AddressWidth),
-            new(LengthColumn, "Length", typeof(int), false) { Width = LengthWidth, Alignment = ResultAlignment.Right },
-            SortableColumn(ValueColumn, "Value", ValueWidth) with { IsStar = true }
-        };
-
         if (!Owner.IsOpen)
         {
             VisibleWrites = [];
 
             VisibleIndexes = [];
 
-            Table = new QueryResultSet { Columns = columns, Rows = [] };
+            Table = new QueryResultSet { Columns = GetColumns(isLabelled: false), Rows = [] };
 
             return;
         }
@@ -200,6 +195,10 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
         var function = FunctionFilter.Trim();
 
         var address = ParseAddress(AddressFilter);
+
+        var fields = new MemoryFieldLookup(store.Layout, Owner.History.GetLayoutType(Owner.Block));
+
+        var isLabelled = false;
 
         var entries = new List<(int Index, ulong Start, string Value, ResultRow<long> Row)>();
 
@@ -240,7 +239,13 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
 
             var value = GetValueText(write, image.AsSpan(write.Offset, write.Length));
 
-            var valueCell = GetPointerCell(write, image, known) ?? value;
+            var field = fields.Find(write.Offset);
+
+            var valueCell = GetValueCell(write, image, known, field) ?? value;
+
+            var fieldLabel = fields.GetLabel(write.Offset);
+
+            isLabelled |= fieldLabel is not null;
 
             var row = new ResultRow<long>(
             [
@@ -248,8 +253,11 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
                 new SwatchText(label, Owner.GetCategoryColour(write.ReplayNodeIndex).ToColor()),
                 Owner.History.GetWriter(write.ReplayNodeIndex) is { } writer ? new CallValue(writer, write.CallIndex) : null,
                 new ActionText($"{HexPrefix}{start:X16}",
-                               [new ActionLink("Pin", 
-                                               () => Owner.PinRange(write.Offset, write.Length)) { Glyph = HexTipPin.GetGlyph(false) }]),
+                               [new ActionLink("Pin",
+                                               () => Owner.PinRange(write.Offset, write.Length)) { Glyph = HexTipPin.GetGlyph(false) }])
+                {
+                    Label = fieldLabel
+                },
                 (int)write.Length,
                 valueCell
             ])
@@ -276,8 +284,18 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
             ordered = ordered.Reverse();
         }
 
-        Table = new QueryResultSet { Columns = columns, Rows = [.. ordered.Select(e => e.Row)] };
+        Table = new QueryResultSet { Columns = GetColumns(isLabelled), Rows = [.. ordered.Select(e => e.Row)] };
     }
+
+    private List<ResultColumn> GetColumns(bool isLabelled) =>
+    [
+        SortableColumn(PositionColumn, "Position", PositionWidth),
+        new(FunctionColumn, "Function", typeof(string), false) { Width = FunctionWidth },
+        new(CallColumn, "Call", typeof(long), false) { Width = CallWidth, Alignment = ResultAlignment.Right },
+        SortableColumn(AddressColumn, "Address", isLabelled ? AddressWidth + AddressLabelWidth : AddressWidth),
+        new(LengthColumn, "Length", typeof(int), false) { Width = LengthWidth, Alignment = ResultAlignment.Right },
+        SortableColumn(ValueColumn, "Value", ValueWidth) with { IsStar = true }
+    ];
 
     private ResultColumn SortableColumn(int ordinal, string name, int width)
         => new(ordinal, name, typeof(string), false)
@@ -311,37 +329,137 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
         return ulong.TryParse(trimmed, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var address) ? address : null;
     }
 
-    private object? GetPointerCell(MemoryHistoryWrite write, byte[] image, bool[] known)
+    private static ulong? GetFieldValue(MemoryHistoryWrite write, byte[] image, bool[] known, MemoryFieldLocation location)
+    {
+        var length = location.Field.Length;
+
+        if (length is <= 0 or > PointerSize
+            || write.Offset + write.Length > location.Offset + length
+            || location.Offset + length > image.Length
+            || known.AsSpan(location.Offset, length).Contains(false))
+        {
+            return null;
+        }
+
+        Span<byte> bytes = stackalloc byte[PointerSize];
+
+        bytes.Clear();
+
+        image.AsSpan(location.Offset, length).CopyTo(bytes);
+
+        return BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+    }
+
+    private static bool IsPointer(MemoryField field)
+        => field is
+        {
+            IsPointer: true,
+            Structure: null,
+            Format: null,
+            Decoder: null,
+            IsFunction: false,
+            IsLiteral: false,
+            IsText: false,
+            IsBytes: false
+        };
+
+    private static string GetHexText(ulong value, int length)
+        => $"{HexPrefix}{value.ToString($"X{length * 2}", CultureInfo.InvariantCulture)}";
+
+    private object? GetValueCell(MemoryHistoryWrite write, byte[] image, bool[] known, MemoryFieldLocation? location)
+    {
+        if (GetTypedWatch(write) is not null)
+        {
+            return null;
+        }
+
+        if (location is not null && GetFieldValue(write, image, known, location) is { } value)
+        {
+            return GetFieldCell(write, location, value);
+        }
+
+        return GetSlotCell(write, image, known);
+    }
+
+    private object GetFieldCell(MemoryHistoryWrite write, MemoryFieldLocation location, ulong value)
+    {
+        var field = location.Field;
+
+        TextChange? change = write.Length < field.Length
+            ? TextChange.GetHexBytes(HexPrefix.Length, field.Length, write.Offset - location.Offset, write.Length)
+            : null;
+
+        if (IsPointer(field))
+        {
+            return GetPointerCell(value, write.Position, change);
+        }
+
+        var hex = GetHexText(value, field.Length);
+
+        var cell = MemoryFieldTableBuilder.GetValueCell(Owner.History.Store.Layout,
+                                                        (_, pointer) => GetPointerCell(pointer, write.Position, null),
+                                                        field,
+                                                        null,
+                                                        value,
+                                                        getFunction: Owner.History.GetFunctionLabel);
+
+        if (change is not { } changed)
+        {
+            return cell is string { Length: 0 } ? hex : cell;
+        }
+
+        return cell is string { Length: > 0 } text && text != hex
+            ? new ChangedText($"{text}{ValueGap}{hex}", changed with { Start = changed.Start + text.Length + ValueGap.Length })
+            : new ChangedText(hex, changed);
+    }
+
+    private object? GetSlotCell(MemoryHistoryWrite write, byte[] image, bool[] known)
     {
         var start = write.Offset & ~(PointerSize - 1);
 
         if (write.Offset + write.Length > start + PointerSize
             || start + PointerSize > image.Length
-            || known.AsSpan(start, PointerSize).Contains(false)
-            || GetTypedWatch(write) is not null)
+            || known.AsSpan(start, PointerSize).Contains(false))
         {
             return null;
         }
 
         var pointer = BinaryPrimitives.ReadUInt64LittleEndian(image.AsSpan(start));
 
-        if (pointer == 0)
+        var position = write.Position;
+
+        if (pointer == 0 || (Owner.History.GetBlock(pointer, position) < 0 && Owner.History.GetBufferPage(pointer, position) is null))
         {
             return null;
         }
 
-        var position = write.Position;
+        TextChange? change = write.Length < PointerSize
+            ? TextChange.GetHexBytes(HexPrefix.Length, PointerSize, write.Offset - start, write.Length)
+            : null;
 
+        return GetPointerCell(pointer, position, change);
+    }
+
+    private object GetPointerCell(ulong pointer, TracePosition position, TextChange? change)
+    {
         var text = $"{HexPrefix}{pointer:X16}";
 
-        if (Owner.History.GetBlock(pointer, position) < 0)
-        {
-            return Owner.GetBufferPageCell(text, pointer, position);
-        }
+        var cell = pointer == 0
+            ? null
+            : Owner.History.GetBlock(pointer, position) >= 0
+                ? new ActionLinks([new ActionLink(text, () => Owner.RequestMemory(pointer, position: position))])
+                {
+                    Suffix = Owner.History.GetPointerTarget(pointer, position)
+                }
+                : Owner.GetBufferPageCell(text, pointer, position);
 
-        return new ActionLinks([new ActionLink(text, () => Owner.RequestMemory(pointer, position: position))])
+        return (cell, change) switch
         {
-            Suffix = Owner.History.GetPointerTarget(pointer, position)
+            (ActionLinks { Links: [var link] } links, { } changed) => links with { Links = [link with { Change = changed }] },
+            (string shown, { } changed) => new ChangedText(shown, changed),
+            (null, { } changed) => new ChangedText(text, changed),
+            (null, null) => text,
+            _ => cell
         };
     }
 

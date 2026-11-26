@@ -52,6 +52,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     public AddressMap AddressMap { get; init; } = AddressMap.Empty;
 
+    public StorageIdMap StorageIds { get; set; } = StorageIdMap.Empty;
+
     public IReadOnlyDictionary<ulong, string> VtableClasses { get; init; } = new Dictionary<ulong, string>();
 
     internal IReadOnlyList<TraceModule> ModuleImages { get; init; } = [];
@@ -317,6 +319,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var boundValues = TraceValueBindingReader.ReadValues(Store, MemoryHistory.Layout);
 
+        var wrappers = GetIteratorWrappers();
+
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
                          .Select(s => TraceCompileTree.Build(MemoryHistory,
                                                              s,
@@ -331,12 +335,65 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              fills,
                                                              boundValues,
                                                              GetRecordText,
-                                                             writers))];
+                                                             GetBufferRecordText,
+                                                             writers,
+                                                             wrappers,
+                                                             h => StorageIds.GetHoBt(h)?.Name,
+                                                             o => StorageIds.GetObjectName(o),
+                                                             (h, c) => StorageIds.GetColumnName(h, c)))];
+    }
+
+    private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
+    {
+        var entries = AddressMap.GetEntries().Where(e => (e.VtableClassName ?? e.ClassName) is not null).ToList();
+
+        var profiles = entries.Where(e => IteratorSymbolLookup.IsProfilingClass(e.VtableClassName ?? e.ClassName))
+                              .ToLookup(e => e.Address);
+
+        var iterators = entries.Where(e => e.Operation == AddressMapOperation.Constructed
+                                           && IteratorSymbolLookup.IsIterator(e.VtableClassName ?? e.ClassName)
+                                           && !IteratorSymbolLookup.IsProfilingClass(e.VtableClassName ?? e.ClassName))
+                               .ToLookup(e => e.Address);
+
+        var profileClass = profiles.SelectMany(p => p).Select(e => e.VtableClassName ?? e.ClassName).FirstOrDefault()
+                           ?? IteratorSymbolLookup.ProfileClass;
+
+        var wrappers = new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>();
+
+        foreach (var group in PlanNodes.GroupBy(n => n.PlanObject))
+        {
+            if (group.Select(n => n.Iterator).Distinct().ToList() is not [var first, var second])
+            {
+                continue;
+            }
+
+            if (profiles.Contains(first) != profiles.Contains(second))
+            {
+                var (wrapper, iterator) = profiles.Contains(first) ? (first, second) : (second, first);
+
+                var entry = profiles[wrapper].MaxBy(e => e.FromPosition)!;
+
+                wrappers[wrapper] = (iterator, (entry.VtableClassName ?? entry.ClassName)!, entry.FromPosition);
+            }
+            else if (iterators.Contains(first) != iterators.Contains(second))
+            {
+                var (wrapper, iterator) = iterators.Contains(first) ? (second, first) : (first, second);
+
+                wrappers[wrapper] = (iterator, profileClass, iterators[iterator].Max(e => e.FromPosition));
+            }
+        }
+
+        return wrappers;
     }
 
     private string? GetRecordText(ulong address, TracePosition position)
         => BufferPool.GetFrameReference(address, position) is { } reference
            && BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
+            ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
+            : null;
+
+    private string? GetBufferRecordText(ulong buffer, int slot, TracePosition position)
+        => slot >= 0 && BufferPool.GetReference(buffer, position) is { IsBuffer: true } reference
             ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
             : null;
 

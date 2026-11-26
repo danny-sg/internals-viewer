@@ -73,6 +73,8 @@ internal sealed class CompilationTreeLayout
 
     public const double RowGap = 12;
 
+    public const double OutsideDrop = RowGap / 2;
+
     public const double ColumnGap = 20;
 
     public const double LevelGap = 40;
@@ -190,7 +192,8 @@ internal sealed class CompilationTreeLayout
     public static CompilationTreeScene Build(IReadOnlyList<CompilationTreeLayoutItem> items,
                                              int focus = -1,
                                              IReadOnlyList<CompilationTreeLink>? links = null,
-                                             TraceCompileDirection direction = TraceCompileDirection.TopDown)
+                                             TraceCompileDirection direction = TraceCompileDirection.TopDown,
+                                             CompilationTreeLineage? lineage = null)
     {
         if (items.Count == 0)
         {
@@ -249,8 +252,75 @@ internal sealed class CompilationTreeLayout
         {
             Panels = panels,
             Containers = [.. layout.Containers.Values],
-            Labels = [.. layout.Labels]
+            Labels = [.. layout.Labels],
+            Lineage = lineage ?? CompilationTreeLineage.Empty
         };
+    }
+
+    public static CompilationTreeScene Place(CompilationTreeScene laidOut,
+                                             IEnumerable<CompilationTreeBox> boxes,
+                                             CompilationTreeLineage? lineage = null)
+    {
+        var current = new Dictionary<long, CompilationTreeBox>();
+
+        foreach (var box in boxes)
+        {
+            current.TryAdd(box.Node, box);
+        }
+
+        var placed = new List<CompilationTreeBox>();
+
+        var hidden = new HashSet<long>();
+
+        foreach (var laidOutBox in laidOut.Boxes)
+        {
+            if (current.TryGetValue(laidOutBox.Node, out var box) && IsSameShape(laidOutBox, box))
+            {
+                placed.Add(MoveTo(box, laidOutBox));
+            }
+            else
+            {
+                placed.Add(laidOutBox);
+
+                hidden.Add(laidOutBox.Node);
+            }
+        }
+
+        return new CompilationTreeScene(placed,
+                                        laidOut.Lines,
+                                        laidOut.Connections,
+                                        laidOut.Hops,
+                                        laidOut.Width,
+                                        laidOut.Height,
+                                        laidOut.Focus)
+        {
+            Panels = laidOut.Panels,
+            Containers = laidOut.Containers,
+            Labels = laidOut.Labels,
+            ValuesHidden = hidden,
+            Lineage = lineage ?? laidOut.Lineage
+        };
+    }
+
+    private static bool IsSameShape(CompilationTreeBox laidOut, CompilationTreeBox box)
+        => box.Rows.Count == laidOut.Rows.Count && box.IsCollapsed == laidOut.IsCollapsed && box.IsStage == laidOut.IsStage;
+
+    private static CompilationTreeBox MoveTo(CompilationTreeBox box, CompilationTreeBox laidOut)
+    {
+        box.X = laidOut.X;
+
+        box.Y = laidOut.Y;
+
+        box.Width = laidOut.Width;
+
+        box.Height = laidOut.Height;
+
+        for (var index = 0; index < box.Rows.Count; index++)
+        {
+            box.Rows[index].IsVertical = laidOut.Rows[index].IsVertical;
+        }
+
+        return box;
     }
 
     private (double Width, double Height) Arrange(IReadOnlyList<CompilationTreeLink> links)
@@ -457,7 +527,7 @@ internal sealed class CompilationTreeLayout
 
         if (side.Count > 0)
         {
-            var tops = GetSideTops(side);
+            var tops = GetSideTops(item, side);
 
             width = main + GetSideGap(item, side) + GetColumnSpace(side) + side.Max(c => Widths[c]);
 
@@ -503,7 +573,7 @@ internal sealed class CompilationTreeLayout
 
         var below = GetBelow(inner);
 
-        var lanes = below.Count > 0 ? GetOwnedGroups(inner, below).Count(g => IsInside(inner, g)) : 0;
+        var lanes = below.Count > 0 ? GetOwnedGroups(inner, below).Count(g => IsInside(inner, g) && !IsRight(g)) : 0;
 
         var left = BoxOffsets[inner] - lanes * OwnedLaneGap - PanelPadding;
 
@@ -555,9 +625,16 @@ internal sealed class CompilationTreeLayout
         {
             var groups = GetOwnedGroups(item, below);
 
-            BoxOffsets[item] = GetOwnedLaneOffset(item, groups, groups.Count - 1);
+            var leftLast = groups.FindLastIndex(g => !IsRight(g));
 
-            OwnedWidths[item] = BoxOffsets[item] + below.Max(c => OwnedIndent + Before[c] + Widths[c]);
+            var rightLast = groups.FindLastIndex(IsRight);
+
+            BoxOffsets[item] = leftLast >= 0 ? GetOwnedLaneOffset(item, groups, leftLast) : 0;
+
+            var rightSpace = rightLast >= 0 ? GetOwnedLaneOffset(item, groups, rightLast) : 0;
+
+            OwnedWidths[item] = BoxOffsets[item]
+                                + Math.Max(below.Max(c => OwnedIndent + Before[c] + Widths[c]), box.Width + rightSpace);
 
             List<int> inside = [.. groups.Where(g => IsInside(item, g)).SelectMany(g => g)];
 
@@ -572,7 +649,8 @@ internal sealed class CompilationTreeLayout
 
             var insideWidth = inside.Count > 0 ? BoxOffsets[item] + inside.Max(c => OwnedIndent + Before[c] + Widths[c]) : 0;
 
-            return (Math.Max(BoxOffsets[item] + box.Width, insideWidth), box.Height + inside.Sum(c => RowGap + Above[c] + Heights[c]));
+            return (Math.Max(BoxOffsets[item] + box.Width + rightSpace, insideWidth),
+                    box.Height + inside.Sum(c => RowGap + Above[c] + Heights[c]));
         }
 
         var width = GetTreeWidth(item, below);
@@ -595,7 +673,10 @@ internal sealed class CompilationTreeLayout
         return (Math.Max(offset + Widths[hat], offset + centre + box.Width / 2), box.Height + HatGap + Heights[hat]);
     }
 
-    private List<List<int>> GetRowGroups(List<int> side) => [.. side.GroupBy(c => Items[c].Row).Select(g => g.ToList())];
+    private List<List<int>> GetRowGroups(List<int> side)
+        => [.. side.GroupBy(c => (Items[c].Row, Items[c].Box.IsOutside)).Select(g => g.ToList())];
+
+    private bool IsOutside(List<int> group) => Items[group[0]].Box.IsOutside;
 
     private List<List<int>> GetOwnedGroups(int item, List<int> below)
     {
@@ -611,8 +692,11 @@ internal sealed class CompilationTreeLayout
     private bool IsInside(int item, List<int> group)
         => Items[item].Box.Container is { } container && Items[group[0]].Box.Container == container;
 
+    private bool IsRight(List<int> group) => Items[group[0]].IsRight;
+
     private double GetOwnedLaneOffset(int item, List<List<int>> groups, int group)
-        => (group + 1) * OwnedLaneGap + (Items[item].Box.Container is not null && !IsInside(item, groups[group]) ? PanelPadding : 0);
+        => groups.Take(group + 1).Count(g => IsRight(g) == IsRight(groups[group])) * OwnedLaneGap
+           + (Items[item].Box.Container is not null && !IsInside(item, groups[group]) ? PanelPadding : 0);
 
     private double GetTreeWidth(int item, List<int> below)
         => Math.Max(Items[item].Box.Width, below.Count > 0 ? GetRowWidth(below) : 0);
@@ -620,7 +704,7 @@ internal sealed class CompilationTreeLayout
     private double GetTreeHeight(int item, List<int> below)
         => Items[item].Box.Height + (below.Count > 0 ? GetLevelGap(below) + below.Max(c => Heights[c]) : 0);
 
-    private List<double> GetSideTops(List<int> side)
+    private List<double> GetSideTops(int item, List<int> side)
     {
         var tops = new List<double>();
 
@@ -632,7 +716,9 @@ internal sealed class CompilationTreeLayout
         {
             var gap = previous is { } upper ? GetStackGap(BottomContainers[upper], Items[child].Box.Container) : 0;
 
-            var top = Math.Max(GetRowMiddle(Items[child].Row) - HeaderHeight / 2, bottom + RowGap + Above[child] + gap);
+            var middle = Items[child].Box.IsOutside ? Items[item].Box.Height + OutsideDrop : GetRowMiddle(Items[child].Row);
+
+            var top = Math.Max(middle - HeaderHeight / 2, bottom + RowGap + Above[child] + gap);
 
             tops.Add(top);
 
@@ -644,7 +730,7 @@ internal sealed class CompilationTreeLayout
         return tops;
     }
 
-    private double GetSideGap(int item, List<int> side) => ColumnGap + GetRowGroups(side).Count * LaneGaps[item];
+    private double GetSideGap(int item, List<int> side) => ColumnGap + GetRowGroups(side).Count(g => !IsOutside(g)) * LaneGaps[item];
 
     private double GetColumnSpace(List<int> side) => side.Max(c => Before[c]);
 
@@ -732,15 +818,24 @@ internal sealed class CompilationTreeLayout
 
             var isInside = IsInside(item, members);
 
+            var isRight = IsRight(members);
+
             var row = Items[members[0]].Row;
 
-            var lane = box.X - GetOwnedLaneOffset(item, groups, group);
+            var edge = isRight ? box.X + box.Width : box.X;
+
+            var lane = isRight ? edge + GetOwnedLaneOffset(item, groups, group) : edge - GetOwnedLaneOffset(item, groups, group);
 
             var fromY = box.Y + GetRowMiddle(row);
 
             var isNew = members.All(IsNew);
 
-            var stub = new CompilationTreeLine(box.X, fromY, lane, fromY, isNew);
+            var stub = new CompilationTreeLine(edge, fromY, lane, fromY, isNew);
+
+            double GetLeft(int child)
+                => isRight
+                    ? Math.Max(box.X + OwnedIndent, box.X + box.Width - OwnedIndent - Widths[child]) + Before[child]
+                    : box.X + OwnedIndent + Before[child];
 
             Lines.Add(stub);
 
@@ -752,7 +847,7 @@ internal sealed class CompilationTreeLayout
                 {
                     insideY += RowGap + Above[child];
 
-                    Place(child, box.X + OwnedIndent + Before[child], insideY);
+                    Place(child, GetLeft(child), insideY);
 
                     insideY += Heights[child];
                 }
@@ -760,7 +855,7 @@ internal sealed class CompilationTreeLayout
                 {
                     y += RowGap + Above[child] + GetStackGap(upper, Items[child].Box.Container);
 
-                    Place(child, box.X + OwnedIndent + Before[child], y);
+                    Place(child, GetLeft(child), y);
 
                     y += Heights[child];
 
@@ -769,15 +864,21 @@ internal sealed class CompilationTreeLayout
 
                 var target = Items[child].Box;
 
-                var toY = target.Y + HeaderHeight / 2;
+                var aboveY = target.Y - RowGap / 2;
 
-                var branch = new CompilationTreeLine(lane, toY, target.X, toY, IsNew(child));
+                var centre = target.X + target.Width / 2;
+
+                var branch = new CompilationTreeLine(lane, aboveY, centre, aboveY, IsNew(child));
+
+                var drop = new CompilationTreeLine(centre, aboveY, centre, target.Y, IsNew(child));
 
                 Lines.Add(branch);
 
-                AddConnection(box, row, target.Node, stub, new CompilationTreeLine(lane, fromY, lane, toY, IsNew(child)), branch);
+                Lines.Add(drop);
 
-                bottom = toY;
+                AddConnection(box, row, target.Node, stub, new CompilationTreeLine(lane, fromY, lane, aboveY, IsNew(child)), branch, drop);
+
+                bottom = aboveY;
             }
 
             Lines.Add(new CompilationTreeLine(lane, fromY, lane, bottom, isNew));
@@ -830,22 +931,29 @@ internal sealed class CompilationTreeLayout
     {
         var box = Items[item].Box;
 
-        var tops = GetSideTops(side);
+        var tops = GetSideTops(item, side);
 
         for (var index = 0; index < side.Count; index++)
         {
             Place(side[index], column, box.Y + tops[index]);
         }
 
-        var groups = GetRowGroups(side);
+        var lanes = 0;
 
-        for (var group = 0; group < groups.Count; group++)
+        foreach (var members in GetRowGroups(side))
         {
-            var members = groups[group];
-
             var row = Items[members[0]].Row;
 
-            var lane = column - (group + 1) * LaneGaps[item];
+            if (IsOutside(members))
+            {
+                PlaceOutsideLines(box, row, members);
+
+                continue;
+            }
+
+            lanes++;
+
+            var lane = column - lanes * LaneGaps[item];
 
             var fromY = box.Y + GetRowMiddle(row);
 
@@ -878,6 +986,30 @@ internal sealed class CompilationTreeLayout
 
                 AddConnection(box, row, target.Node, stub, new CompilationTreeLine(lane, fromY, lane, toY, isNew), branch);
             }
+        }
+    }
+
+    private void PlaceOutsideLines(CompilationTreeBox box, int row, List<int> members)
+    {
+        var fromX = box.X + box.Width / 2;
+
+        var fromY = box.Y + box.Height;
+
+        foreach (var member in members)
+        {
+            var target = Items[member].Box;
+
+            var toY = target.Y + HeaderHeight / 2;
+
+            var drop = new CompilationTreeLine(fromX, fromY, fromX, toY, IsNew(member));
+
+            var branch = new CompilationTreeLine(fromX, toY, target.X, toY, IsNew(member));
+
+            Lines.Add(drop);
+
+            Lines.Add(branch);
+
+            AddConnection(box, row, target.Node, drop, branch);
         }
     }
 
@@ -1327,7 +1459,9 @@ internal sealed class CompilationTreeLayout
                                                                  header?.Operator,
                                                                  header?.OperatorIcon,
                                                                  root?.ExpandAll,
-                                                                 root?.CollapseAll);
+                                                                 root?.CollapseAll,
+                                                                 root?.ToggleContainer,
+                                                                 root?.IsContainerCollapsed == true);
         }
     }
 
@@ -1381,7 +1515,9 @@ internal sealed class CompilationTreeLayout
     }
 
     private static double GetHeight(CompilationTreeBox box)
-        => box.Rows.Count > 0
+        => box is { IsContainerCollapsed: true, Operator: not null }
+            ? CompilationTreeBox.OperatorHeight
+            : box.Rows.Count > 0
             ? HeaderHeight + box.Rows.Count * CompilationTreeBox.RowHeight
             : box.Operator is not null
                 ? CompilationTreeBox.OperatorHeight + HeaderHeight
@@ -1419,8 +1555,10 @@ internal sealed class CompilationTreeLayout
 
         var tables = new bool[depths];
 
-        foreach (var row in box.Rows)
+        for (var index = 0; index < box.Rows.Count; index++)
         {
+            var row = box.Rows[index];
+
             if (!row.IsNameOnly)
             {
                 names[row.Depth] = Math.Max(names[row.Depth],
@@ -1434,7 +1572,11 @@ internal sealed class CompilationTreeLayout
 
             if (row.Label.Length > 0 && row.Depth > 0)
             {
-                names[row.Depth - 1] = Math.Max(names[row.Depth - 1], row.Label.Length * RowNameCharacterWidth);
+                var lines = CompilationTreeRowLabel.Wrap(row.Label, CompilationTreeRowLabel.GetSpan(box.Rows, index), l => l.Length);
+
+                names[row.Depth - 1] = Math.Max(names[row.Depth - 1],
+                                                lines.Max(l => l.Length) * RowNameCharacterWidth
+                                                + (row.ToggleList is null ? 0 : CompilationTreeBox.ChevronSpace));
             }
 
             if (row.Headings.Count > 0 && row.Depth + 1 < depths)
@@ -1450,7 +1592,7 @@ internal sealed class CompilationTreeLayout
         double GetEnd(CompilationTreeRow row)
             => row.IsNameOnly
                 ? GetStart(row.Depth) - names[row.Depth] - RowColumnGap + row.Name.Length * RowNameCharacterWidth
-                : GetStart(row.Depth) + RowValueWidth;
+                : GetStart(row.Depth) + (row.IsData ? CompilationTreeBox.DataValueWidth : RowValueWidth);
 
         double GetHeadingEnd(CompilationTreeRow row)
             => row.Headings.Count > 1 && row.Depth + 1 < depths
@@ -1461,7 +1603,9 @@ internal sealed class CompilationTreeLayout
                                        + (r.IsLinked ? CompilationTreeBox.ChevronSpace : 0))
                      + (box.Rows.Any(r => r.Headings.Count > 2) ? GetExtraWidth(box) : 0);
 
-        return Math.Clamp(Math.Max(widest + TextPadding, title), BoxWidth, tables.Contains(true) ? MaximumTableWidth : MaximumBoxWidth);
+        var maximum = tables.Contains(true) || box.Rows.Any(r => r.IsData) ? MaximumTableWidth : MaximumBoxWidth;
+
+        return Math.Clamp(Math.Max(widest + TextPadding, title), BoxWidth, maximum);
     }
 
     private static double GetExtraWidth(CompilationTreeBox box)

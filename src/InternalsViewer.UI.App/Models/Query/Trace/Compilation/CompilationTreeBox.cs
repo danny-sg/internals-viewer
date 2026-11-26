@@ -19,6 +19,8 @@ public sealed class CompilationTreeBox
 
     public const double ExtraColumnWidth = 56;
 
+    public const double DataValueWidth = 220;
+
     public const double ExpressionIconSize = 12;
 
     public const double VerticalNameWidth = 14;
@@ -59,6 +61,12 @@ public sealed class CompilationTreeBox
 
     public bool IsOutside { get; init; }
 
+    public bool IsData { get; init; }
+
+    public bool IsHeld { get; init; }
+
+    public bool IsContainerCollapsed { get; init; }
+
     public IReadOnlyList<CompilationTreeBadge> Badges { get; init; } = [];
 
     public IReadOnlyList<CompilationTreeRow> Rows { get; init; } = [];
@@ -70,6 +78,8 @@ public sealed class CompilationTreeBox
     public Action? ExpandAll { get; init; }
 
     public Action? CollapseAll { get; init; }
+
+    public Action? ToggleContainer { get; init; }
 
     public Action<bool>? Hover { get; init; }
 }

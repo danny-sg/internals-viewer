@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
@@ -23,6 +24,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
     private const double ToolTipPadding = 12;
 
     private const double ChevronMargin = 8;
+
+    private const double LineHitDistance = 4;
 
     private const string ExpandText = "Expand";
 
@@ -83,9 +86,23 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private CompilationTreeRow? PressRow { get; set; }
 
+    private Action? PressToggle { get; set; }
+
     private CompilationTreeBox? HoveredBox { get; set; }
 
     private CompilationTreeRow? HoveredRow { get; set; }
+
+    private CompilationTreeConnection? HoveredConnection { get; set; }
+
+    private CompilationTreeConnection? SelectedConnection { get; set; }
+
+    private long? RouteStart { get; set; }
+
+    private IReadOnlySet<long> Route { get; set; } = new HashSet<long>();
+
+    private IReadOnlySet<long> RouteBoxes { get; set; } = new HashSet<long>();
+
+    private IReadOnlySet<(long, long)> DataPairs { get; set; } = new HashSet<(long, long)>();
 
     private Point? HoverPoint { get; set; }
 
@@ -147,6 +164,10 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         Paints.Container = GetColour(ContainerProbe, Paints.Container);
         Paints.Outside = GetColour(OutsideProbe, Paints.Outside);
+        Paints.Reference = GetColour(ReferenceProbe, Paints.Reference);
+        Paints.Route = GetColour(RouteProbe, Paints.Route);
+        Paints.RouteLine = GetColour(RouteLineProbe, Paints.RouteLine);
+        Paints.DataLine = GetColour(DataLineProbe, Paints.DataLine);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
     }
 
@@ -175,6 +196,14 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         PressBox = null;
 
         PressRow = null;
+
+        HoveredConnection = FindConnection(scene, HoveredConnection);
+
+        SelectedConnection = FindConnection(scene, SelectedConnection);
+
+        DataPairs = GetDataPairs(scene);
+
+        UpdateRoute(scene);
 
         UpdateExtent();
 
@@ -225,7 +254,9 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         PressOffset = new SKPoint(Viewport.OffsetX, Viewport.OffsetY);
 
-        PressBox = HitTest(point.Position);
+        PressToggle = HitContainerToggle(point.Position);
+
+        PressBox = PressToggle is null ? HitTest(point.Position) : null;
 
         PressRow = HitRow(PressBox, point.Position);
 
@@ -278,19 +309,41 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         {
             if (PressRow is { } row && ReferenceEquals(HitRow(box, position), row))
             {
-                if (row.Toggle is { } toggle && IsOnChevron(box, position))
+                if (HitListLabel(box, row, position) is { ToggleList: { } toggleList })
+                {
+                    toggleList();
+                }
+                else if (row.Toggle is { } toggle && IsOnChevron(box, position))
                 {
                     toggle();
+                }
+                else if (row is { IsData: true, Node: { } node })
+                {
+                    SelectRoute(node);
                 }
                 else
                 {
                     row.Open?.Invoke();
                 }
             }
+            else if (IsOnValue(box, position))
+            {
+                SelectRoute(box.Node);
+            }
             else
             {
                 box.Open?.Invoke();
             }
+        }
+        else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerToggle(position), toggle))
+        {
+            toggle();
+        }
+        else if (!IsPanning && PressBox is null && PressToggle is null)
+        {
+            SelectedConnection = HitConnection(position);
+
+            SelectRoute(null);
         }
 
         EndPointer();
@@ -314,6 +367,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         PressRow = null;
 
+        PressToggle = null;
+
         SetCursor(InputSystemCursorShape.Arrow);
     }
 
@@ -327,6 +382,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         HoverPoint = null;
 
         SetHover(null, null);
+
+        SetHoveredConnection(null);
 
         HideToolTip();
 
@@ -343,9 +400,15 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         SetHover(box, row);
 
+        SetHoveredConnection(box is null ? HitConnection(position) : null);
+
         var open = row is null ? box?.Open : row.Open;
 
-        SetCursor(open is not null ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
+        var isValue = row is { IsData: true, Node: not null }
+                      || box is not null && row is null && IsOnValue(box, position)
+                      || HitListLabel(box, row, position) is not null;
+
+        SetCursor(open is not null || isValue || HoveredConnection is not null ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
 
         var toolTip = row?.ToolTip ?? box?.ToolTip;
 
@@ -407,6 +470,184 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
                                                         && point.Y < c.Y + c.Height);
 
         return index >= 0 ? scene.Containers[index] : null;
+    }
+
+    private static CompilationTreeConnection? FindConnection(CompilationTreeScene? scene, CompilationTreeConnection? connection)
+        => connection is null
+            ? null
+            : scene?.Connections.FirstOrDefault(c => c.Source == connection.Source
+                                                     && c.Row == connection.Row
+                                                     && c.Target == connection.Target);
+
+    private static double GetDistance(double x, double y, CompilationTreeLine line)
+    {
+        var (dx, dy) = (line.X2 - line.X1, line.Y2 - line.Y1);
+
+        var length = dx * dx + dy * dy;
+
+        var along = length == 0 ? 0 : Math.Clamp(((x - line.X1) * dx + (y - line.Y1) * dy) / length, 0, 1);
+
+        var (nearX, nearY) = (line.X1 + along * dx, line.Y1 + along * dy);
+
+        return Math.Sqrt((x - nearX) * (x - nearX) + (y - nearY) * (y - nearY));
+    }
+
+    private CompilationTreeConnection? HitConnection(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        var nearest = LineHitDistance / Viewport.Zoom;
+
+        CompilationTreeConnection? found = null;
+
+        foreach (var connection in scene.Connections)
+        {
+            foreach (var line in connection.Lines)
+            {
+                var distance = GetDistance(point.X, point.Y, line);
+
+                if (distance <= nearest)
+                {
+                    nearest = distance;
+
+                    found = connection;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private void SetHoveredConnection(CompilationTreeConnection? connection)
+    {
+        if (ReferenceEquals(connection, HoveredConnection))
+        {
+            return;
+        }
+
+        HoveredConnection = connection;
+
+        TreeCanvas.Invalidate();
+    }
+
+    private Action? HitContainerToggle(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        return scene.Containers.FindLast(c => c.Toggle is not null
+                                              && point.Y >= c.Y
+                                              && point.Y < c.Y + CompilationTreeBox.OperatorHeight
+                                              && point.X >= c.X + c.Width - CompilationTreeBox.ChevronSpace - ChevronMargin
+                                              && point.X < c.X + c.Width).Toggle;
+    }
+
+    private void SelectRoute(long? node)
+    {
+        RouteStart = node;
+
+        if (node is not null)
+        {
+            SelectedConnection = null;
+        }
+
+        UpdateRoute(Scene);
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void UpdateRoute(CompilationTreeScene? scene)
+    {
+        Route = RouteStart is { } start && scene is not null ? scene.Lineage.GetRoute(start) : new HashSet<long>();
+
+        RouteBoxes = scene is null
+            ? new HashSet<long>()
+            : scene.Boxes.Where(b => Route.Contains(b.Node) || b.Rows.Any(r => r.Node is { } node && Route.Contains(node)))
+                         .Select(b => b.Node)
+                         .ToHashSet();
+    }
+
+    private static HashSet<(long, long)> GetDataPairs(CompilationTreeScene? scene)
+    {
+        var pairs = new HashSet<(long, long)>();
+
+        if (scene is null)
+        {
+            return pairs;
+        }
+
+        var boxes = scene.Boxes.ToDictionary(b => b.Node, b => b.Node);
+
+        foreach (var box in scene.Boxes)
+        {
+            foreach (var row in box.Rows)
+            {
+                if (row.Node is { } node)
+                {
+                    boxes.TryAdd(node, box.Node);
+                }
+            }
+        }
+
+        foreach (var (node, sources) in scene.Lineage.Sources.Concat(scene.Lineage.Via))
+        {
+            foreach (var source in sources)
+            {
+                if (boxes.TryGetValue(node, out var target) && boxes.TryGetValue(source, out var from) && target != from)
+                {
+                    pairs.Add((target, from));
+
+                    pairs.Add((from, target));
+                }
+            }
+        }
+
+        return pairs;
+    }
+
+    private bool IsOnValue(CompilationTreeBox box, Point position)
+        => box is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }
+           && Viewport.ToContent(position.X, position.Y).Y >= box.Y + HeaderHeight;
+
+    private CompilationTreeRow? HitListLabel(CompilationTreeBox? box, CompilationTreeRow? row, Point position)
+    {
+        if (box is null || row is null || GetRowIndex(box, row) is not (>= 0 and var index))
+        {
+            return null;
+        }
+
+        var start = index;
+
+        while (start > 0 && box.Rows[start].Label.Length == 0 && box.Rows[start - 1].Depth >= row.Depth)
+        {
+            start--;
+        }
+
+        if (box.Rows[start] is not { ToggleList: not null, Depth: > 0 } labelled || labelled.Depth != row.Depth)
+        {
+            return null;
+        }
+
+        var view = GetView();
+
+        var rect = GetBoxRect(box, view);
+
+        var columns = GetRowColumns(box, rect, view.Zoom * view.Scale);
+
+        var x = (float)(position.X * view.Scale);
+
+        var left = labelled.Depth > 1 ? columns.GetLine(labelled.Depth - 2) : rect.Left;
+
+        return x >= left && x < columns.GetLine(labelled.Depth - 1) ? labelled : null;
     }
 
     private bool IsOnChevron(CompilationTreeBox box, Point position)
@@ -500,15 +741,15 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         if (HitRow(box, point) is { Toggle: { } toggle } row)
         {
-            AddFolding(menu, row.IsCollapsed, toggle, row.ExpandAll, row.CollapseAll);
+            AddCollapseItems(menu, row.IsCollapsed, toggle, row.ExpandAll, row.CollapseAll);
         }
         else if (box is not null)
         {
-            AddFolding(menu, box.IsCollapsed, box.Toggle, box.ExpandAll, box.CollapseAll);
+            AddCollapseItems(menu, box.IsCollapsed, box.Toggle, box.ExpandAll, box.CollapseAll);
         }
         else if (HitContainer(point) is { } container)
         {
-            AddFolding(menu, false, null, container.ExpandAll, container.CollapseAll);
+            AddCollapseItems(menu, container.IsCollapsed, container.Toggle, container.ExpandAll, container.CollapseAll);
         }
 
         menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
@@ -522,7 +763,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         e.Handled = true;
     }
 
-    private static void AddFolding(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)
+    private static void AddCollapseItems(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)
     {
         if (toggle is not null)
         {

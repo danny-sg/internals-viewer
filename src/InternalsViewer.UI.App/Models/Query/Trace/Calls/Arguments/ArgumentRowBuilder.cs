@@ -176,7 +176,9 @@ public static class ArgumentRowBuilder
 
             var part = call.GetValue(slot) is { } value
                 ? ValuePart(slot, value, call, describe, includeTypes, label)
-                : new CallSignaturePart(slot.Type, CallSignaturePartKind.NotCaptured, toolTip: $"Not Captured ({slot.Source})");
+                : new CallSignaturePart(TypeNameText.Tidy(slot.Type),
+                                        CallSignaturePartKind.NotCaptured,
+                                        toolTip: $"Not Captured ({slot.Source})");
 
             if (!showThisAddress && slot.Type == ThisType && (part.Decoded is null || part.Decoded == part.Text))
             {
@@ -252,17 +254,19 @@ public static class ArgumentRowBuilder
     {
         var (reading, className, _, isLocal) = GetDecoded(slot, value, call, describe);
 
+        var type = TypeNameText.Tidy(slot.Type);
+
         return new CallSignaturePart($"0x{value:X}",
                                      CallSignaturePartKind.Value,
                                      value,
-                                     $"{slot.Type} ({slot.Source})",
+                                     $"{type} ({slot.Source})",
                                      CanFind(slot.Type, value),
                                      reading,
                                      className,
                                      call.GetLocator(slot.Index) is { } locator ? GetDisplayValue(slot.Type, locator) as StringValue : null,
-                                     includeType && slot.Type != ThisType ? slot.Type : null,
+                                     includeType && slot.Type != ThisType ? type : null,
                                      label,
-                                     slot.Type == ThisType ? null : slot.Type,
+                                     slot.Type == ThisType ? null : type,
                                      slot.Source,
                                      isLocal);
     }
@@ -389,7 +393,7 @@ public static class ArgumentRowBuilder
     };
 
     private static ResultColumn BuildColumn(int ordinal, string name, string type, string detail, Color? tint = null)
-        => new(ordinal, name, typeof(string), false) { TypeName = type, Detail = detail, BackgroundColour = tint };
+        => new(ordinal, name, typeof(string), false) { TypeName = TypeNameText.Tidy(type), Detail = detail, BackgroundColour = tint };
 
     private static string GetReturnSource(string type) => ArgumentValue.IsFloating(type) ? "XMM0" : "RAX";
 

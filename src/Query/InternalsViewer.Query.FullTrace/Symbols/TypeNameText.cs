@@ -151,6 +151,8 @@ public static class TypeNameText
                                                                           .Where(w => !IsQualifier(w) && !IsKeyword(w)));
     }
 
+    public static string Tidy(string text) => text.Replace(" *", "*").Replace(" &", "&").Trim();
+
     internal static int GetClose(string text, int open)
     {
         var depth = 0;
@@ -285,6 +287,4 @@ public static class TypeNameText
     private static bool IsPolicy(string argument)
         => PolicyPrefixes.Any(p => argument.StartsWith(p, StringComparison.Ordinal))
            || argument.EndsWith(FunctorSuffix, StringComparison.Ordinal);
-
-    private static string Tidy(string text) => text.Replace(" *", "*").Replace(" &", "&").Trim();
 }

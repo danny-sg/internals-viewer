@@ -7,7 +7,7 @@ public sealed class CompilationTreeRow
 {
     public string Index { get; init; } = string.Empty;
 
-    public string Label { get; init; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
 
     public required string Name { get; init; }
 
@@ -29,11 +29,21 @@ public sealed class CompilationTreeRow
 
     public bool IsExpression { get; init; }
 
+    public bool IsData { get; init; }
+
+    public bool IsHeld { get; init; }
+
+    public long? Node { get; init; }
+
     public bool IsLinked { get; set; }
 
     public bool IsVertical { get; set; }
 
     public bool IsCollapsed { get; set; }
+
+    public bool IsListCollapsed { get; set; }
+
+    public Action? ToggleList { get; set; }
 
     public Action? Toggle { get; set; }
 

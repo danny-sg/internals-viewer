@@ -5,7 +5,7 @@ namespace InternalsViewer.Mcp.Documents;
 
 public static class QueryCrop
 {
-    public const string OptionKey = "crop-to-query";
+    public const string OptionKey = "compilation";
 
     public static bool IsHidden(CallTreeNode node, HashSet<CallTreeNode> roots) => !node.GetAncestors().Any(roots.Contains);
 

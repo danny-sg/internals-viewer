@@ -546,6 +546,8 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
     partial void OnIsCategoryVisibleChanged(bool value) => RefreshGenerated();
 
+    partial void OnIsHexVisibleChanged(bool value) => Generated.IsOffsetVisible = value;
+
     public void OpenPointer(MemoryHistoryPointer pointer)
     {
         if (pointer.Page is { } page)

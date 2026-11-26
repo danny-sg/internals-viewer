@@ -152,6 +152,130 @@ public class CompilationTreeRowPlanTests
         Assert.Equal("|Row Bindings|AccBindings|0; |Prefetch Buffer|Prefetch Buffer|0", Describe(plan, 1));
     }
 
+    [Fact]
+    public void A_List_Of_Iterators_Names_Each_Operator_And_Marks_Data_Values()
+    {
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Box, "CQScanHash"),
+            Node(2, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 0),
+            Node(3, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 1),
+            Node(4, 1, Box, "CValConstXVar", "Build Input Values", 0) with { Detail = "18", Value = "18", IsData = true },
+            Node(5, 1, Box, "CValSSTable", "Build Input Values", 1) with { Detail = "Operand 1" }
+        ];
+
+        var plan = CompilationTreeRowPlan.Build(nodes,
+                                                (n, depth, _, name) => new CompilationTreeRow { Name = name ?? n.Title, Depth = depth },
+                                                n => n.Key == 2 ? "Clustered Index Seek" : n.Key == 3 ? "Index Seek" : null);
+
+        Assert.Equal("Inputs|0|Clustered Index Seek|False; |1|Index Seek|False; Build Input Values|0|18|True; |1|Operand 1|False",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Index}|{r.Detail}|{r.IsData}")));
+    }
+
+    [Fact]
+    public void Each_Row_Knows_The_Node_It_Shows()
+    {
+        var plan = Build(Node(1, -1, Box, "CQScanHash") with { Properties = [new TraceCompileProperty("Value", "40", true)] },
+                         Node(2, 1, Box, "CValConstXVar", "Build Input Values", 0),
+                         Node(3, 1, Box, "CValSSTable", "Build Input Values", 1));
+
+        Assert.Equal("1; 2; 3", string.Join("; ", plan.Rows[1].Select(r => r.Node)));
+    }
+
+    [Fact]
+    public void A_Data_Property_Is_A_Data_Row()
+    {
+        var plan = Build(Node(1, -1, Box, "CValHashSwitch") with { Properties = [new TraceCompileProperty("Value", "40", true)] });
+
+        Assert.Equal(("Value", "40", true), (plan.Rows[1][0].Name, plan.Rows[1][0].Detail, plan.Rows[1][0].IsData));
+    }
+
+    [Fact]
+    public void A_Held_Value_Is_Marked_Apart_From_A_Value_That_Refers_To_It()
+    {
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Box, "CQScanHash"),
+            Node(2, 1, Box, "CValConstXVar", "Build Input Values", 0) with { Detail = "18", Value = "18", IsData = true, IsHeld = true },
+            Node(3, 1, Box, "CValSSTable", "Build Input Values", 1) with { Detail = "20", Value = "20", IsData = true },
+            Node(4, -1, Box, "CValHashCachedSwitch") with
+            {
+                Properties = [new TraceCompileProperty("Value", "40", true, true), new TraceCompileProperty("Read", "40", true)]
+            }
+        ];
+
+        var plan = CompilationTreeRowPlan.Build(nodes,
+                                                (n, depth, _, name) => new CompilationTreeRow { Name = name ?? n.Title, Depth = depth });
+
+        Assert.Equal(("18|True|True; 20|True|False", "40|True|True; 40|True|False"),
+                     (string.Join("; ", plan.Rows[1].Select(r => $"{r.Detail}|{r.IsData}|{r.IsHeld}")),
+                      string.Join("; ", plan.Rows[4].Select(r => $"{r.Detail}|{r.IsData}|{r.IsHeld}"))));
+    }
+
+    [Fact]
+    public void A_Link_Row_That_Shows_The_Value_It_Leads_To_Is_Data()
+    {
+        var plan = Build(Node(1, -1, Box, "CValConstXVar") with
+                         {
+                             Links = [5],
+                             LinkFields = new Dictionary<long, string> { [5] = "Value" },
+                             LinkValues = new Dictionary<string, string> { ["Value"] = "Clustered table row 50" }
+                         },
+                         Node(5, -1, Box, "Prefetch Buffer"));
+
+        Assert.Equal(("Clustered table row 50", true), (plan.Rows[1][0].Detail, plan.Rows[1][0].IsData));
+    }
+
+    [Fact]
+    public void A_List_Without_Headings_Labels_Its_First_Row_In_Place_Of_A_Heading_Row()
+    {
+        var plan = Build(Node(1, -1, Box, "CHashWorkfilePartitionInstance"),
+                         Node(2, 1, Embedded, "0x1000", "Workfile Pages", 0),
+                         Node(3, 1, Embedded, "0x3000", "Workfile Pages", 1));
+
+        Assert.Equal("Workfile Pages|0|0x1000|1; |1|0x3000|1",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Index}|{r.Name}|{r.Depth}")));
+    }
+
+    [Fact]
+    public void A_Collapsed_List_Keeps_One_Labelled_Row_And_Its_Toggle_Names_The_List()
+    {
+        (long Owner, string Field)? toggled = null;
+
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Box, "CHashWorkfilePartitionInstance"),
+            Node(2, 1, Embedded, "0x1000", "Bitmap Pages", 0) with { IsCollapsed = true },
+            Node(3, 1, Embedded, "0x1400", "Bitmap Pages", 1) with { IsCollapsed = true }
+        ];
+
+        var plan = CompilationTreeRowPlan.Build(nodes,
+                                                (n, depth, index, name) => new CompilationTreeRow { Name = name ?? n.Title, Depth = depth },
+                                                toggleList: (owner, field) => toggled = (owner, field));
+
+        plan.Rows[1][0].ToggleList?.Invoke();
+
+        Assert.Equal((1, "Bitmap Pages", true, (1L, "Bitmap Pages")),
+                     (plan.Rows[1].Count, plan.Rows[1][0].Label, plan.Rows[1][0].IsListCollapsed, toggled));
+    }
+
+    [Fact]
+    public void A_Toggled_List_Opens_Against_Its_Default()
+    {
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Box, "CHashWorkfilePartitionInstance"),
+            Node(2, 1, Embedded, "0x1000", "Bitmap Pages", 0) with { IsCollapsed = true },
+            Node(3, 1, Embedded, "0x1400", "Bitmap Pages", 1) with { IsCollapsed = true }
+        ];
+
+        var plan = CompilationTreeRowPlan.Build(nodes,
+                                                (n, depth, index, name) => new CompilationTreeRow { Name = name ?? n.Title, Depth = depth },
+                                                toggledLists: new HashSet<(long Owner, string Field)> { (1, "Bitmap Pages") });
+
+        Assert.Equal((2, false), (plan.Rows[1].Count, plan.Rows[1][0].IsListCollapsed));
+    }
+
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,
                                                  TraceCompileNodeType type,

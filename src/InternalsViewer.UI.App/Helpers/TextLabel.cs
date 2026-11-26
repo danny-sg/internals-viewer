@@ -10,6 +10,8 @@ public static class TextLabel
 
     private const char Quote = '"';
 
+    private const char TypeSeparator = ' ';
+
     private const string TruncatedSuffix = " (Truncated)";
 
     [return: NotNullIfNotNull(nameof(label))]
@@ -31,6 +33,20 @@ public static class TextLabel
 
         var text = isTruncated ? label[..^TruncatedSuffix.Length] : label;
 
-        return text is [Quote, .., Quote] && text.Length >= 2 ? new StringValue(text[1..^1], isTruncated) : null;
+        var start = text.IndexOf(Quote);
+
+        if (start < 0 || text.Length - start < 2 || text[^1] != Quote)
+        {
+            return null;
+        }
+
+        if (start == 0)
+        {
+            return new StringValue(text[1..^1], isTruncated);
+        }
+
+        return start > 1 && text[start - 1] == TypeSeparator
+            ? new StringValue(text[(start + 1)..^1], isTruncated) { Type = text[..(start - 1)] }
+            : null;
     }
 }

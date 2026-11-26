@@ -65,6 +65,7 @@
 
         <results:ResultsGridControl Grid.Row="1"
                                     ResultSet="{x:Bind ViewModel.Batch.Table, Mode=OneWay}"
+                                    IsOffsetVisible="{x:Bind ViewModel.IsHexVisible, Mode=OneWay}"
                                     Version="{x:Bind ViewModel.Batch.Version, Mode=OneWay}"
                                     HeaderLinkClicked="OnHeaderLinkClicked"
                                     HeaderMenuOpening="OnHeaderMenuOpening"

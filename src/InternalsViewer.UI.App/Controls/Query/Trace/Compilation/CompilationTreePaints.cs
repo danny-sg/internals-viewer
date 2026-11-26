@@ -35,6 +35,14 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKColor Outside { get; set; } = new(0xFF, 0xF8, 0xD6);
 
+    public SKColor Reference { get; set; } = new(0xFF, 0xFC, 0xEB);
+
+    public SKColor Route { get; set; } = new(0xFF, 0xE0, 0xB2);
+
+    public SKColor RouteLine { get; set; } = new(0xE6, 0x51, 0x00);
+
+    public SKColor DataLine { get; set; } = new(0xB8, 0xAA, 0x6A);
+
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };

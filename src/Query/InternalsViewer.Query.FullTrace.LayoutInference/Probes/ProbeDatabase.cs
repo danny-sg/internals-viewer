@@ -39,6 +39,12 @@ internal sealed class ProbeDatabase(string serverConnectionString, string name)
 
     private const string DatabaseIdSql = "SELECT DB_ID();";
 
+    private const string OnlineSql = "SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Status') AS nvarchar(60));";
+
+    private const string OnlineStatus = "ONLINE";
+
+    private const string ServiceSql = "SELECT TOP (1) servicename FROM sys.dm_server_services WHERE filename LIKE N'%sqlservr.exe%';";
+
     private const string MetadataSql = """
         SELECT CONCAT(s.name, N'.', o.name) AS ObjectName,
                i.name                       AS IndexName,
@@ -133,6 +139,44 @@ internal sealed class ProbeDatabase(string serverConnectionString, string name)
         }
 
         return metadata;
+    }
+
+    public async Task<string?> ReadServiceNameAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var connection = new SqlConnection(ConnectionString);
+
+            await connection.OpenAsync(cancellationToken);
+
+            await using var command = new SqlCommand(ServiceSql, connection);
+
+            return await command.ExecuteScalarAsync(cancellationToken) as string;
+        }
+        catch (SqlException)
+        {
+            return null;
+        }
+    }
+
+    public async Task<bool> IsOnlineAsync(CancellationToken cancellationToken)
+    {
+        SqlConnection.ClearAllPools();
+
+        try
+        {
+            await using var connection = new SqlConnection(ConnectionString);
+
+            await connection.OpenAsync(cancellationToken);
+
+            await using var command = new SqlCommand(OnlineSql, connection);
+
+            return await command.ExecuteScalarAsync(cancellationToken) is OnlineStatus;
+        }
+        catch (SqlException)
+        {
+            return false;
+        }
     }
 
     public async Task DropAsync()

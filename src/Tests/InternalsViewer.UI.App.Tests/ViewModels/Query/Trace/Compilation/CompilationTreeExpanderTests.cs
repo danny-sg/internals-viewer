@@ -4,7 +4,7 @@ namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.Compilation;
 
 public class CompilationTreeExpanderTests
 {
-    private static readonly CompilationTreeFoldItem[] Items =
+    private static readonly CompilationTreeCollapseItem[] Items =
     [
         new(0, -1, false),
         new(1, 0, false),
@@ -18,7 +18,7 @@ public class CompilationTreeExpanderTests
     private static readonly (long Node, int Row, long Box)[] Anchors = [(0, 0, 1), (0, 1, 4), (1, 0, 2)];
 
     private static readonly CompilationTreeExpander Expander =
-        new(CompilationTreeFolding.Build(Items, new HashSet<long>()),
+        new(CompilationTreeCollapse.Build(Items, new HashSet<long>()),
             Rows.ToLookup(r => r.Node, r => r.Row),
             Anchors.ToLookup(a => (a.Node, a.Row), a => a.Box),
             new HashSet<(long Node, int Row)> { (1, 0) });
@@ -72,7 +72,7 @@ public class CompilationTreeExpanderTests
     }
 
     [Fact]
-    public void Only_An_Object_With_Something_To_Fold_Can_Expand_All()
+    public void Only_An_Object_With_Something_To_Collapse_Can_Expand_All()
         => Assert.Equal((true, true, false), (Expander.HasToggles(1), Expander.HasToggles(3), Expander.HasToggles(4)));
 
     private static string Show<T>(IEnumerable<T> items) => string.Join(", ", items.Order());

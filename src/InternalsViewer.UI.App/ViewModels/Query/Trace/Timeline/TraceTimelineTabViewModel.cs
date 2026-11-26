@@ -240,6 +240,46 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         AddMemoryDocument(memory, block);
     }
 
+    public bool OpenMemoryAt(ulong address)
+    {
+        var history = Query.MemoryHistory;
+
+        foreach (var position in new[] { Playhead, Query.TraceTimeline?.End.Position })
+        {
+            if (position is not { } at)
+            {
+                continue;
+            }
+
+            if (history.GetBlock(address, at) is >= 0 and var block)
+            {
+                Query.Layout.ShowTraceTimeline();
+
+                OpenMemory(block, address, at);
+
+                return true;
+            }
+
+            if (history.GetFreedBlock(address, at) is { } freed)
+            {
+                Query.Layout.ShowTraceTimeline();
+
+                OpenMemory(freed.Block, address, freed.Position);
+
+                return true;
+            }
+
+            if (history.GetBufferPage(address, at) is { } page && history.IsQueryDatabase(page))
+            {
+                OpenBufferPage(page);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void OpenMemorySnapshot(int block, ulong address, TracePosition position)
     {
         if (CreateMemory(block, address, position) is not { } memory)

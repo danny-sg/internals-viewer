@@ -67,6 +67,8 @@ public sealed class CallSignaturePart(string text,
 
     public string GetDisplayText(bool decode) => ShowsTypeFor(decode) ? $"{TypeName} {GetText(decode)}" : GetText(decode);
 
+    public string GetCopyText(bool decode) => MemoryTarget is null ? GetText(decode) : Text;
+
     public string GetText(bool decode)
     {
         if (!IsDecodedFor(decode))

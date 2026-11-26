@@ -37,7 +37,7 @@ Turning Focus off shows the full call tree for the whole query, from the top-lev
 
 The search box filters the tree to matching frames and the calls that lead to them. A match keeps everything beneath it, collapsed, so its callees are still there to open. The tree opens down to each match, and further only where there is a deeper match. The number of matching frames shows beside the box, or **No Results** when nothing matches. Clearing the search keeps the selected frame, with the tree open down to it.
 
-Going to a call - from **Arguments**, a **Find** tab or the [Trace Timeline](/docs/user-guide/query/TraceTimeline) - turns Focus off, selects the frame and opens the tree down to it. Nothing else is hidden, so the rest of the tree stays where it was. A frame the tree does not normally show because its category is hidden is shown dimmed along with the calls that lead to it. The dimmed frames go again when you select something outside them. With **Crop To Query** on, the tree stays cropped. A call that ran outside the query, such as one found by **Find** during compilation, opens in **Arguments** but is not added to the tree.
+Going to a call - from **Arguments**, a **Find** tab or the [Trace Timeline](/docs/user-guide/query/TraceTimeline) - turns Focus off, selects the frame and opens the tree down to it. Nothing else is hidden, so the rest of the tree stays where it was. A frame the tree does not normally show because its category is hidden is shown dimmed along with the calls that lead to it. The dimmed frames go again when you select something outside them. With **Compilation** off, the tree stays cropped. A call that ran outside the query, such as one found by **Find** during compilation, opens in **Arguments** but is not added to the tree.
 
 Right-clicking a node gives:
 
@@ -97,7 +97,7 @@ Some values are read further than the register:
 
 **Decode**, on the tab strip, switches the table between what the values stand for and their hex. Decoded, a value shows its reading - a table and index, an operator, a page, a name or a number. A pointer to another object, such as a `HoBtAccess` or an iterator, is shown with its class first, in the class colour, as `HoBtAccess dbo.T.PK`. Pages, rows and names are shown as they are, and `this` without its class, since the function already names it. A value with nothing to decode stays in hex. The setting is shared with the [Find](#finding-a-value) tabs and remembered between sessions.
 
-Calls the [category filter](#filtering-by-category) leaves out of the call tree are left out here too. A hidden category drops the calls of its own functions, and a category hidden with its callees drops every call made beneath it. With **Crop To Query** on, calls made outside the query, such as those made while it was compiled, are left out as well. A call reached by following an object to where it was created is listed even when it would otherwise be left out.
+Calls the [category filter](#filtering-by-category) leaves out of the call tree are left out here too. A hidden category drops the calls of its own functions, and a category hidden with its callees drops every call made beneath it. With **Compilation** off, calls made outside the query, such as those made while it was compiled, are left out as well. A call reached by following an object to where it was created is listed even when it would otherwise be left out.
 
 Decoded, an object whose address is in the trace's map is a link. Clicking it goes to the call that created the object, or to the first call made on it when it was created before the recording began. The call tree selects that function and **Arguments** selects that call.
 
@@ -119,7 +119,7 @@ Right-click a cell for what can be done with its call and value:
 
 ## Finding a value
 
-**Find** opens a tab for the value beside **Arguments**, named after the value, with one tab per value. The tab lists everywhere the value appears in the log, under the heading **References To** and the value, as a tree. It searches every call in the trace, including those the category filter and **Crop To Query** leave out of the call tree, so following a value never loses part of its trail:
+**Find** opens a tab for the value beside **Arguments**, named after the value, with one tab per value. The tab lists everywhere the value appears in the log, under the heading **References To** and the value, as a tree. It searches every call in the trace, including those the category filter leaves out of the call tree and those left out while **Compilation** is off, so following a value never loses part of its trail:
 
 - **Type** - what the value is, where it can be identified: **Hash Match (Aggregate) (Node 1) Iterator** for an iterator, the operator and **Plan Object** for the object in the compiled plan that SQL Server builds an operator's iterator from, **HoBtAccess** and its table and index for an access object, the class of the object it held when it was first used, such as **CQScanRangeNew**, or otherwise the class of the functions called on it. Clicking an iterator or plan object selects it in the call tree and the plan
 - **Called by** - member functions called with the value as `this`

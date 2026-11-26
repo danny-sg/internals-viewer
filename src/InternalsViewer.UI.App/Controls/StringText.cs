@@ -11,6 +11,11 @@ public static class StringText
 
     public static void AddRuns(InlineCollection inlines, StringValue value)
     {
+        if (value.Type is { } type)
+        {
+            inlines.Add(new Run { Text = $"{type}{StringValue.TypeGap}" });
+        }
+
         inlines.Add(new Run { Text = value.Text, Foreground = AppResources.Get<Brush>("SqlLiteralBrush") });
 
         if (value.IsTruncated)

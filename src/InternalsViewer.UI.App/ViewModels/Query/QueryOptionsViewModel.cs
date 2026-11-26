@@ -33,7 +33,19 @@ public sealed partial class QueryOptionsViewModel : ObservableObject
     public bool CropToQuery
     {
         get => _options.CropToQuery;
-        set => SetOption(_options.CropToQuery, value, v => _options.CropToQuery = v);
+        set
+        {
+            if (SetOption(_options.CropToQuery, value, v => _options.CropToQuery = v))
+            {
+                OnPropertyChanged(nameof(IncludeCompilation));
+            }
+        }
+    }
+
+    public bool IncludeCompilation
+    {
+        get => !CropToQuery;
+        set => CropToQuery = !value;
     }
 
     // Off by default: a query's own reads/locks are the point, and system-object noise (metadata, database locks)
@@ -221,7 +233,7 @@ public sealed partial class QueryOptionsViewModel : ObservableObject
         Changed?.Invoke();
     }
 
-    private void SetOption(bool current,
+    private bool SetOption(bool current,
                            bool value,
                            Action<bool> assign,
                            bool filter = false,
@@ -229,7 +241,7 @@ public sealed partial class QueryOptionsViewModel : ObservableObject
     {
         if (current == value)
         {
-            return;
+            return false;
         }
 
         assign(value);
@@ -242,6 +254,8 @@ public sealed partial class QueryOptionsViewModel : ObservableObject
         }
 
         Changed?.Invoke();
+
+        return true;
     }
 
     private void RaiseLockCategoryChanges()
@@ -259,6 +273,7 @@ public sealed partial class QueryOptionsViewModel : ObservableObject
     private void RaiseAll()
     {
         OnPropertyChanged(nameof(CropToQuery));
+        OnPropertyChanged(nameof(IncludeCompilation));
         OnPropertyChanged(nameof(IncludeSystemObjects));
         OnPropertyChanged(nameof(ShowWaits));
         OnPropertyChanged(nameof(ShowLatches));

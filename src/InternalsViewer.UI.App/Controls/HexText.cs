@@ -1,5 +1,7 @@
+using System;
 using System.Text.RegularExpressions;
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Models;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
@@ -48,6 +50,57 @@ public static partial class HexText
         if (start < text.Length)
         {
             inlines.Add(new Run { Text = text[start..] });
+        }
+    }
+
+    public static void AddRuns(InlineCollection inlines, string text, TextChange change, Brush? changeBrush)
+    {
+        var monospace = AppResources.Get<FontFamily>("MonospaceFontFamily");
+
+        var start = 0;
+
+        foreach (Match match in HexValue().Matches(text))
+        {
+            AddSplit(inlines, text, start, match.Index, null, change, changeBrush);
+
+            AddSplit(inlines, text, match.Index, match.Index + match.Length, monospace, change, changeBrush);
+
+            start = match.Index + match.Length;
+        }
+
+        AddSplit(inlines, text, start, text.Length, null, change, changeBrush);
+    }
+
+    private static void AddSplit(InlineCollection inlines,
+                                 string text,
+                                 int from,
+                                 int to,
+                                 FontFamily? font,
+                                 TextChange change,
+                                 Brush? changeBrush)
+    {
+        int[] cuts = [from, Math.Clamp(change.Start, from, to), Math.Clamp(change.End, from, to), to];
+
+        for (var index = 0; index < cuts.Length - 1; index++)
+        {
+            if (cuts[index + 1] <= cuts[index])
+            {
+                continue;
+            }
+
+            var run = new Run { Text = text[cuts[index]..cuts[index + 1]] };
+
+            if (font is not null)
+            {
+                run.FontFamily = font;
+            }
+
+            if (index == 1 && changeBrush is not null)
+            {
+                run.Foreground = changeBrush;
+            }
+
+            inlines.Add(run);
         }
     }
 

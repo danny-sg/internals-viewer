@@ -93,7 +93,7 @@ public class ArgumentRowBuilderTests
 
         var argument = table.Columns[3];
 
-        Assert.Equal(("unsigned __int64 *", "RDX"), (argument.TypeName, argument.Detail));
+        Assert.Equal(("unsigned __int64*", "RDX"), (argument.TypeName, argument.Detail));
     }
 
     [Fact]

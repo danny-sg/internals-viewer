@@ -109,7 +109,11 @@
                                    IsChecked="{x:Bind ViewModel.TrackQuery, Mode=TwoWay}"/>
                                 <MenuFlyoutSeparator/>
                                 <ToggleMenuFlyoutItem Text="Crop to query"
-                                   IsChecked="{x:Bind ViewModel.QueryOptions.CropToQuery, Mode=TwoWay}"/>
+                                   IsChecked="{x:Bind ViewModel.QueryOptions.CropToQuery, Mode=TwoWay}"
+                                   Visibility="{x:Bind ViewModel.Layout.IsTrace, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                <ToggleMenuFlyoutItem Text="Compilation"
+                                   IsChecked="{x:Bind ViewModel.QueryOptions.IncludeCompilation, Mode=TwoWay}"
+                                   Visibility="{x:Bind ViewModel.Layout.IsTrace, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <ToggleMenuFlyoutItem Text="Include system objects"
                                    IsChecked="{x:Bind ViewModel.QueryOptions.IncludeSystemObjects, Mode=TwoWay}"/>
                                 <MenuFlyoutSeparator/>
@@ -190,6 +194,21 @@
                                 <MenuFlyoutItem Text="Compilation Tree"
                                                 Command="{x:Bind ViewModel.ShowCompilationTreeCommand}"
                                                 Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <MenuFlyoutSeparator Visibility="{x:Bind ViewModel.Layout.IsTrace, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <MenuFlyoutItem Text="View Memory"
+                                                Click="OnViewMemoryClick"
+                                                Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <MenuFlyoutItem.KeyboardAccelerators>
+                                        <KeyboardAccelerator Key="G" Modifiers="Control"/>
+                                    </MenuFlyoutItem.KeyboardAccelerators>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Call Stack"
+                                                Command="{x:Bind ViewModel.ShowCallStackCommand}"
+                                                Visibility="{x:Bind ViewModel.Layout.IsTrace, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <MenuFlyoutItem.KeyboardAccelerators>
+                                        <KeyboardAccelerator Key="Number6" Modifiers="Menu"/>
+                                    </MenuFlyoutItem.KeyboardAccelerators>
+                                </MenuFlyoutItem>
                             </MenuBarItem>
 
                         </MenuBar>

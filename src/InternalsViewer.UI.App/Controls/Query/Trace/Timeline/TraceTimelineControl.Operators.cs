@@ -200,6 +200,18 @@ public sealed partial class TraceTimelineControl
         set => SetValue(StatementNameProperty, value);
     }
 
+    public static readonly DependencyProperty ShowStagesProperty =
+        DependencyProperty.Register(nameof(ShowStages),
+                                    typeof(bool),
+                                    typeof(TraceTimelineControl),
+                                    new PropertyMetadata(false, OnShowStagesChanged));
+
+    public bool ShowStages
+    {
+        get => (bool)GetValue(ShowStagesProperty);
+        set => SetValue(ShowStagesProperty, value);
+    }
+
     private readonly Dictionary<int, SelectedLane> _selectedLanes = [];
 
     private float? _operatorsHeight;
@@ -718,6 +730,19 @@ public sealed partial class TraceTimelineControl
         var control = (TraceTimelineControl)d;
 
         control._operators.ColourProvider = e.NewValue as EventColourProvider;
+
+        control.Redraw();
+    }
+
+    private static void OnShowStagesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var control = (TraceTimelineControl)d;
+
+        control.HideToolTip();
+
+        control._operators.Hover = TraceOperatorsHover.None;
+
+        control._operators.ShowStages = (bool)e.NewValue;
 
         control.Redraw();
     }

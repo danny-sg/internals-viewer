@@ -1,4 +1,5 @@
-﻿using InternalsViewer.UI.App.Helpers;
+﻿using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
 using Microsoft.UI.Xaml.Controls;
@@ -33,7 +34,7 @@ public static class SignatureText
             return;
         }
 
-        foreach (var token in SignatureTokenizer.Tokenize(signature))
+        foreach (var token in SignatureTokenizer.Tokenize(TypeNameText.Tidy(signature)))
         {
             text.Inlines.Add(CreateInline(token));
         }

@@ -12,6 +12,8 @@ public static class TabCommands
 
     private const string FunnelGlyph = "\uE71C";
 
+    private const string CloseGlyph = "\uE711";
+
     private const double ChevronSize = 8;
 
     private const double GlyphSize = 12;
@@ -55,6 +57,15 @@ public static class TabCommands
         ToolTipService.SetToolTip(button, toolTip);
 
         button.Click += click;
+
+        return button;
+    }
+
+    public static Button CloseButton(string toolTip, RoutedEventHandler click)
+    {
+        var button = Button(Glyph(CloseGlyph), toolTip, click);
+
+        button.Margin = new Thickness(0, 0, 8, 0);
 
         return button;
     }

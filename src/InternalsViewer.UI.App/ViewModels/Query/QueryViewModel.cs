@@ -903,6 +903,14 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
     private void ShowCompilationTree() => TraceTimelineTab.OpenCompilationTree();
 
     [RelayCommand]
+    private void ShowCallStack()
+    {
+        Layout.ShowTraceTimeline();
+
+        TraceTimelineTab.ShowCallStack();
+    }
+
+    [RelayCommand]
     private void ShowTraceSummary() => Layout.ShowTraceSummary();
 
     [RelayCommand]
@@ -2612,6 +2620,9 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
         RefreshFilteredEvents();
     }
 
+    private string? GetColumnName(int objectId, int columnId)
+        => Database.Metadata.Columns[objectId].FirstOrDefault(c => c.ColumnId == columnId)?.Name;
+
     private void ShowTrace(TraceResult result, TimeTravelTraceFile? traceFile)
     {
         Trace = result;
@@ -2624,6 +2635,8 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
         var iterators = IteratorTarget.Build(result.CallTree, Events, result.PlanLink, result.OperatorFrames);
 
+        result.StorageIds = StorageIdMap.Build(Database.AllocationUnits.Values, GetColumnName);
+
         Arguments.SetSource(result.Store.Calls,
                             result.CallTree,
                             iterators,
@@ -2631,7 +2644,7 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
                             result.AddressMap,
                             result.MemoryHistory,
                             result.MemoryObjects,
-                            StorageIdMap.Build(Database.AllocationUnits.Values),
+                            result.StorageIds,
                             result.BufferPool,
                             b => result.GetVtableClass(b) ?? result.GetTextLabel(b),
                             result.GetModuleLabel,

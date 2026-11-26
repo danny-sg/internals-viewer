@@ -1,6 +1,7 @@
 using System.Text.Json;
 using InternalsViewer.Query.FullTrace.LayoutInference.Comparison;
 using InternalsViewer.Query.FullTrace.LayoutInference.Evidence;
+using InternalsViewer.Query.FullTrace.LayoutInference.Expressions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Inference;
 using InternalsViewer.Query.FullTrace.LayoutInference.Known;
 using InternalsViewer.Query.FullTrace.LayoutInference.Output;
@@ -21,17 +22,20 @@ internal static class LayoutInferenceCommand
 
     private const string Usage = """
         Usage: LayoutInference <Output Folder> [<Trace File Or Folder> etc.] [--symbols <Symbols Folder>]
-                               [--capture --server <Connection String> [--probes <Probe Folder>] [--windbg <WinDbg Path>] [--keep]]
+                               [--capture] [--capture-expressions]
+                               [--server <Connection String> [--probes <Probe Folder>] [--windbg <WinDbg Path>] [--keep]]
 
-        Every run reads the probe traces in <Output Folder>\Traces and any other traces given.
+        Every run reads the probe traces in <Output Folder>\Traces and any other traces given, and derives expression
+        parameters from the traces in <Output Folder>\Expressions.
         --capture records the probes into <Output Folder>\Traces first. Probes only need capturing again when they change.
+        --capture-expressions records the expression probes that are not captured yet, or whose query changed.
         """;
 
     public static async Task<int> RunAsync(string[] args)
     {
         try
         {
-            var arguments = CommandArguments.Read(args, ProbeCapture.CaptureFlag, ProbeCapture.KeepFlag);
+            var arguments = CommandArguments.Read(args, ProbeCapture.CaptureFlag, ProbeCapture.ExpressionFlag, ProbeCapture.KeepFlag);
 
             if (arguments.Positional.Count == 0)
             {
@@ -46,7 +50,9 @@ internal static class LayoutInferenceCommand
 
             var captured = Path.Combine(output, ProbeCapture.TraceFolder);
 
-            if (arguments.Has(ProbeCapture.CaptureFlag) && !await ProbeCapture.RunAsync(captured, arguments, symbols))
+            var isCapturing = arguments.Has(ProbeCapture.CaptureFlag) || arguments.Has(ProbeCapture.ExpressionFlag);
+
+            if (isCapturing && !await ProbeCapture.RunAsync(output, arguments, symbols))
             {
                 return 1;
             }
@@ -58,14 +64,18 @@ internal static class LayoutInferenceCommand
 
             var traces = GetTraces([captured, .. arguments.Positional.Skip(1)]);
 
-            if (traces.Count == 0)
+            var expressionTraces = GetTraces([Path.Combine(output, ProbeCapture.ExpressionFolder)]);
+
+            if (traces.Count == 0 && expressionTraces.Count == 0)
             {
                 Console.WriteLine($"No traces in {captured}. Capture the probes with {ProbeCapture.CaptureFlag} or give traces to read");
 
                 return 1;
             }
 
-            return await InferAsync(output, traces, symbols);
+            var result = traces.Count > 0 ? await InferAsync(output, traces, symbols) : 0;
+
+            return expressionTraces.Count > 0 ? Math.Max(result, await DeriveAsync(output, expressionTraces, symbols)) : result;
         }
         catch (OperationCanceledException)
         {
@@ -148,6 +158,72 @@ internal static class LayoutInferenceCommand
         }
 
         return 0;
+    }
+
+    private static async Task<int> DeriveAsync(string output, IReadOnlyList<string> paths, string symbols)
+    {
+        var traces = new List<ExpressionTrace>();
+
+        foreach (var path in paths)
+        {
+            if (ExpressionProbeFile.Read(path) is not { } probe)
+            {
+                Console.WriteLine($"No expression probe file for {path}");
+
+                continue;
+            }
+
+            if (await ReadCaptureAsync(path, symbols) is { } capture)
+            {
+                traces.Add(new ExpressionTrace(probe, capture));
+            }
+        }
+
+        Directory.CreateDirectory(output);
+
+        var existing = ExpressionRuleReader.Read();
+
+        foreach (var layout in traces.GroupBy(t => t.Capture.Layout))
+        {
+            var derivation = ExpressionRuleDeriver.Derive([.. layout], existing);
+
+            Console.WriteLine($"Wrote {string.Join(", ", ExpressionReportWriter.Write(output, derivation))}");
+        }
+
+        return 0;
+    }
+
+    private static async Task<ExpressionCapture?> ReadCaptureAsync(string path, string symbols)
+    {
+        if (ExpressionProgramFile.Read(path) is { } cached)
+        {
+            return cached;
+        }
+
+        Console.WriteLine($"Reading {path}");
+
+        try
+        {
+            if (await TraceExportLoader.LoadAsync(path, symbols) is not { } result)
+            {
+                Console.WriteLine($"No Full Trace in {path}");
+
+                return null;
+            }
+
+            var capture = ExpressionProgramReader.Read(result);
+
+            ExpressionProgramFile.Write(path, capture);
+
+            return capture;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or FormatException or OverflowException
+                                                     or JsonException or IOException)
+        {
+            Console.WriteLine($"Could not read {path}: {exception.Message}");
+
+            return null;
+        }
     }
 
     private static List<string> GetTraces(IEnumerable<string> inputs)

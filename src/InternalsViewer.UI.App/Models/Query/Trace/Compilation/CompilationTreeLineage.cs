@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace InternalsViewer.UI.App.Models.Query.Trace.Compilation;
+
+public sealed record CompilationTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<long>> Sources,
+                                            IReadOnlyDictionary<long, IReadOnlyList<long>> Via)
+{
+    public static CompilationTreeLineage Empty { get; } = new(new Dictionary<long, IReadOnlyList<long>>(),
+                                                              new Dictionary<long, IReadOnlyList<long>>());
+
+    public HashSet<long> GetRoute(long start)
+    {
+        var uses = Sources.SelectMany(s => s.Value.Select(v => (Source: v, Node: s.Key))).ToLookup(p => p.Source, p => p.Node);
+
+        var route = new HashSet<long> { start };
+
+        Walk(start, n => Sources.GetValueOrDefault(n) ?? [], route);
+
+        Walk(start, n => uses[n], route);
+
+        foreach (var node in route.ToList())
+        {
+            if (Via.TryGetValue(node, out var via))
+            {
+                route.UnionWith(via);
+            }
+        }
+
+        return route;
+    }
+
+    private static void Walk(long start, Func<long, IEnumerable<long>> next, HashSet<long> route)
+    {
+        var seen = new HashSet<long> { start };
+
+        var pending = new Stack<long>([start]);
+
+        while (pending.TryPop(out var node))
+        {
+            foreach (var other in next(node))
+            {
+                if (seen.Add(other))
+                {
+                    route.Add(other);
+
+                    pending.Push(other);
+                }
+            }
+        }
+    }
+}

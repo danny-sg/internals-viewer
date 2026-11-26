@@ -952,20 +952,23 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
         var offset = address - Store.Blocks[block].Address;
 
-        if (label is null || offset == 0)
+        if (label is null)
         {
-            return label;
+            return null;
         }
 
         if (!PointerFields.TryGetValue((block, offset), out var target))
         {
-            target = GetFieldLabel(label, block, address, offset, position);
+            target = offset == 0 ? GetStringLabel(block, label) : GetFieldLabel(label, block, address, offset, position);
 
             PointerFields[(block, offset)] = target;
         }
 
         return target;
     }
+
+    private string GetStringLabel(int block, string label)
+        => label == StringObject && Trace?.GetTextLabel(block) is { } text ? $"{label} {text}" : label;
 
     private string GetFieldLabel(string label, int block, ulong address, ulong offset, TracePosition position)
         => TextLabel.GetFieldText(label,

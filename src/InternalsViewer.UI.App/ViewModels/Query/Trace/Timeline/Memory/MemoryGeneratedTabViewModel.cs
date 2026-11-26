@@ -69,6 +69,17 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
     public ObservableCollection<Marker>? Markers { get; private set; }
 
+    public bool IsOffsetVisible
+    {
+        get;
+        set
+        {
+            field = value;
+
+            ApplyOffsetVisibility(Tabs);
+        }
+    } = true;
+
     private PlayheadMemoryViewModel? Owner { get; set; }
 
     private MemoryTab? Definition { get; set; }
@@ -292,6 +303,18 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
     }
 
     private static IEnumerable<LayoutObject> Flatten(LayoutObject item) => item.Children.SelectMany(Flatten).Prepend(item);
+
+    partial void OnTabsChanged(List<MemoryObjectTab> value) => ApplyOffsetVisibility(value);
+
+    private void ApplyOffsetVisibility(List<MemoryObjectTab> tabs)
+    {
+        foreach (var tab in tabs)
+        {
+            tab.IsOffsetVisible = IsOffsetVisible;
+
+            ApplyOffsetVisibility(tab.Tabs);
+        }
+    }
 
     private static IEnumerable<Marker> GetMarkers(List<LayoutObject> objects, List<List<Colour>> colours, ulong address)
     {

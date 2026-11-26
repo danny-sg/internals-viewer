@@ -14,6 +14,7 @@
                 <Grid>
                     <results:ResultsGridControl Visibility="{x:Bind HasTable}"
                                                 IsStatusBarVisible="False"
+                                                IsOffsetVisible="{x:Bind IsOffsetVisible, Mode=OneWay}"
                                                 ResultSet="{x:Bind Table, Mode=OneWay}"
                                                 SelectedRow="{x:Bind SelectedRow, Mode=TwoWay}"
                                                 CellMenuOpening="OnCellMenuOpening"/>
@@ -25,6 +26,7 @@
 
         <DataTemplate x:Key="SingleTabTemplate" x:DataType="models:MemoryObjectTab">
             <results:ResultsGridControl IsStatusBarVisible="False"
+                                        IsOffsetVisible="{x:Bind IsOffsetVisible, Mode=OneWay}"
                                         ResultSet="{x:Bind Table, Mode=OneWay}"
                                         SelectedRow="{x:Bind SelectedRow, Mode=TwoWay}"
                                         CellMenuOpening="OnCellMenuOpening"/>

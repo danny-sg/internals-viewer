@@ -102,11 +102,13 @@
 
         <results:ResultsGridControl Grid.Row="1"
                                     ResultSet="{x:Bind ViewModel.Batch.HeaderTable, Mode=OneWay}"
+                                    IsOffsetVisible="{x:Bind ViewModel.IsHexVisible, Mode=OneWay}"
                                     SelectedRow="{x:Bind ViewModel.Batch.SelectedHeaderRow, Mode=TwoWay}"
                                     Visibility="{x:Bind ViewModel.Batch.IsHeader, Mode=OneWay}"/>
 
         <results:ResultsGridControl Grid.Row="1"
                                     ResultSet="{x:Bind ViewModel.Batch.PartTable, Mode=OneWay}"
+                                    IsOffsetVisible="{x:Bind ViewModel.IsHexVisible, Mode=OneWay}"
                                     Version="{x:Bind ViewModel.Batch.PartVersion, Mode=OneWay}"
                                     SelectedRow="{x:Bind ViewModel.Batch.SelectedPartRow, Mode=TwoWay}"
                                     HeaderMenuOpening="OnHeaderMenuOpening"

@@ -7,4 +7,5 @@ internal readonly record struct CompilationTreeLayoutItem(CompilationTreeBox Box
                                                           bool IsNewLink,
                                                           int Row = -1,
                                                           bool IsOwned = false,
-                                                          bool IsWrapped = false);
+                                                          bool IsWrapped = false,
+                                                          bool IsRight = false);

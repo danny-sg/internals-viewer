@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
 using Microsoft.UI.Xaml.Controls;
@@ -30,7 +31,7 @@ public static class SearchHighlight
     {
         text.TextHighlighters.Clear();
 
-        var source = SignatureText.GetSignature(text) ?? text.Text;
+        var source = SignatureText.GetSignature(text) is { } signature ? TypeNameText.Tidy(signature) : text.Text;
 
         Highlight(text, SearchHighlightRanges.Find(source, GetSearch(text)));
     }

@@ -19,6 +19,27 @@ public class CompilationTreeLayoutTests
     }
 
     [Fact]
+    public void Placing_New_Values_Keeps_The_Laid_Out_Positions_And_Skips_A_Box_Whose_Rows_Changed()
+    {
+        static CompilationTreeBox Valued(int node, params string[] values) => new()
+        {
+            Node = node,
+            Name = $"Node {node}",
+            Detail = string.Empty,
+            Rows = [.. values.Select(v => new CompilationTreeRow { Name = "Value", Detail = v })]
+        };
+
+        var laidOut = Build([Item(0, -1), new CompilationTreeLayoutItem(Valued(1, "1"), 0, false), Item(2, 0)]);
+
+        var placed = Place(laidOut, [Box(0), Valued(1, "2"), Valued(2, "Extra")]);
+
+        var (before, after) = (laidOut.Boxes[1], placed.Boxes[1]);
+
+        Assert.Equal(("2", before.X, before.Y, before.Width, laidOut.Boxes[2], laidOut.Lines),
+                     (after.Rows[0].Detail, after.X, after.Y, after.Width, placed.Boxes[2], placed.Lines));
+    }
+
+    [Fact]
     public void Only_A_Box_With_A_Value_Has_A_Value_Row()
     {
         var valued = new CompilationTreeBox { Node = 1, Name = "Node 1", Detail = "Value" };
@@ -483,8 +504,28 @@ public class CompilationTreeLayoutTests
 
         var (path, owned) = (scene.Connections.Single().Lines, scene.Boxes[1]);
 
-        Assert.Equal((owner.X, owner.Y + HeaderHeight + 1.5 * CompilationTreeBox.RowHeight, owned.X, owned.Y + HeaderHeight / 2),
+        Assert.Equal((owner.X, owner.Y + HeaderHeight + 1.5 * CompilationTreeBox.RowHeight, owned.X + owned.Width / 2, owned.Y),
                      (path[0].X1, path[0].Y1, path[^1].X2, path[^1].Y2));
+    }
+
+    [Fact]
+    public void An_Owned_Input_Leaves_The_Right_End_Of_Its_Row_And_Hangs_On_The_Right()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Build Output Values" }, new CompilationTreeRow { Name = "Build Input Values" }]
+        };
+
+        var scene = Build([new(owner, -1, false), new(Box(1), 0, false, 1, IsOwned: true, IsRight: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var (path, owned) = (scene.Connections.Single().Lines, scene.Boxes[1]);
+
+        Assert.Equal((owner.X + owner.Width, owned.X + owned.Width / 2, owned.Y, true),
+                     (path[0].X1, path[^1].X2, path[^1].Y2, owned.X + owned.Width / 2 > owner.X + owner.Width / 2));
     }
 
     [Fact]
@@ -641,6 +682,55 @@ public class CompilationTreeLayoutTests
         Build([new(three, -1, false)]);
 
         Assert.Equal(CompilationTreeBox.ExtraColumnWidth, three.Width - two.Width, 6);
+    }
+
+    [Fact]
+    public void A_Collapsed_Container_Root_Is_Only_Its_Operator_Header()
+    {
+        var root = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Operator = "Hash Match",
+            Container = 0,
+            IsContainerCollapsed = true
+        };
+
+        Build([new(root, -1, false)]);
+
+        Assert.Equal(CompilationTreeBox.OperatorHeight, root.Height);
+    }
+
+    [Fact]
+    public void A_Box_With_A_Data_Value_Grows_Past_The_Usual_Width_To_Fit_It()
+    {
+        CompilationTreeBox Hash(bool isData) => new()
+        {
+            Node = 0,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows =
+            [
+                new CompilationTreeRow
+                {
+                    Label = "Build Input Values",
+                    Index = "0",
+                    Name = "CValConstXVar",
+                    Detail = "50",
+                    Depth = 1,
+                    IsData = isData
+                }
+            ]
+        };
+
+        var (plain, data) = (Hash(false), Hash(true));
+
+        Build([new(plain, -1, false)]);
+
+        Build([new(data, -1, false)]);
+
+        Assert.Equal((MaximumBoxWidth, true), (plain.Width, data.Width > MaximumBoxWidth));
     }
 
     [Fact]
@@ -1123,6 +1213,29 @@ public class CompilationTreeLayoutTests
                      (outside.Width < CompilationTreeLayout.BoxWidth,
                       scene.Connections.Single(c => c.Target == 1).HasArrow,
                       scene.Connections.Any(c => c.Target != 1 && c.HasArrow)));
+    }
+
+    [Fact]
+    public void A_Line_To_A_Box_Outside_The_Trace_Leaves_The_Bottom_Centre_And_Runs_Right_In_Left_Right()
+    {
+        var sender = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CValOdsRow",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Id", Detail = "10900" }, new CompilationTreeRow { Name = "TextField", Detail = "Row" }]
+        };
+
+        var outside = new CompilationTreeBox { Node = 1, Name = "TDS", Detail = string.Empty, IsOutside = true };
+
+        var scene = Build([new(sender, -1, false), new(outside, 0, false)], direction: TraceCompileDirection.LeftRight);
+
+        var lines = scene.Connections.Single(c => c.Target == 1).Lines;
+
+        var middle = outside.Y + CompilationTreeLayout.HeaderHeight / 2;
+
+        Assert.Equal(((sender.X + sender.Width / 2, sender.Y + sender.Height), (outside.X, middle), true),
+                     ((lines[0].X1, lines[0].Y1), (lines[^1].X2, lines[^1].Y2), middle > sender.Y + sender.Height));
     }
 
     [Fact]

@@ -71,7 +71,7 @@ internal static class MemoryFieldTableBuilder
         var columns = new List<ResultColumn>
         {
             new(0, "Field", typeof(string), false) { Width = FieldWidth },
-            new(1, "Offset", typeof(string), false) { Width = OffsetWidth, Alignment = ResultAlignment.Right },
+            new(1, "Offset", typeof(string), false) { Width = OffsetWidth, Alignment = ResultAlignment.Right, IsOffset = true },
             new(2, "Value", typeof(string), true) { Width = ValueWidth, IsStar = true }
         };
 

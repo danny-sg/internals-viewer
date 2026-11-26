@@ -101,6 +101,10 @@ public class TraceCompileDefinitionTests
         => Assert.True(TraceCompileDefinition.Default.IsDetached(["CColMetaDataCached"]));
 
     [Fact]
+    public void The_Statement_Row_Is_Shown_Only_When_An_Executor_Writes_Into_It()
+        => Assert.Equal("CEsExec", TraceCompileDefinition.Default.GetWriterClass(["CColMetaDataCached"]));
+
+    [Fact]
     public void A_Range_Of_A_Multiple_Range_Seek_Takes_The_Value_Its_Range_Program_Loads()
         => Assert.Equal(["Range", "Executor", "Program", "Instructions"],
                         TraceCompileDefinition.Default.GetValuePath(["CRangeEnumeratorMult::CRangeElem"]));
@@ -165,14 +169,14 @@ public class TraceCompileDefinitionTests
     }
 
     [Fact]
-    public void A_Scan_Row_Bindings_Start_Folded()
-        => Assert.True(TraceCompileDefinition.Default.IsFolded(["CQScanRowsetNew"], "Row Bindings"));
+    public void A_Scan_Row_Bindings_Start_Collapsed()
+        => Assert.True(TraceCompileDefinition.Default.IsCollapsed(["CQScanRowsetNew"], "Row Bindings"));
 
     [Theory]
     [InlineData("CValSSInRow")]
     [InlineData("CValHash")]
-    public void A_Value_Starts_With_Its_Accessor_Folded(string className)
-        => Assert.True(TraceCompileDefinition.Default.IsFolded([className], "Accessor"));
+    public void A_Value_Starts_With_Its_Accessor_Collapsed(string className)
+        => Assert.True(TraceCompileDefinition.Default.IsCollapsed([className], "Accessor"));
 
     [Fact]
     public void An_Iterator_Brings_In_Its_Compiled_Expressions()
@@ -260,6 +264,33 @@ public class TraceCompileDefinitionTests
         string? GetText(string handler) => rules.FirstOrDefault(r => r.Condition.Matches(handler))?.Text;
     }
 
+    [Fact]
+    public void A_Cached_Switch_Shows_Its_Cached_Copy_Typed_By_Its_Reference_And_Passes_It_To_What_It_Reads()
+        => Assert.Equal(("Cached Status", "Reference", "Value"),
+                        TraceCompileDefinition.Default.GetCachedValue(["CValHashCachedSwitch"]) is { } rule
+                            ? (rule.VariantField, rule.TypeField, rule.ValueField)
+                            : default);
+
+    [Fact]
+    public void A_Hash_Table_Lists_Its_Partitions_And_A_Rowset_Row_Shows_Its_Record()
+        => Assert.Equal((true, "Record", ("Buffer", "Slot")),
+                        (TraceCompileDefinition.Default.IsHashTable(["CHashWorkfilePartitionGroup"]),
+                         TraceCompileDefinition.Default.GetRecord(["BTreeRow"])?.Field,
+                         TraceCompileDefinition.Default.GetRecord(["HeapRowObject"]) is { } heap ? (heap.Field, heap.SlotField) : default));
+
+    [Fact]
+    public void Bindings_Of_The_Same_HoBt_And_Ordinal_Are_The_Same_Column()
+        => Assert.Equal(("Ordinal", "AccBindings", "HoBt Id"),
+                        TraceCompileDefinition.Default.GetSameColumn(["ColumnBinding"]) is { } rule
+                            ? (rule.OrdinalField, rule.OwnerClass, rule.HoBtField)
+                            : default);
+
+    [Fact]
+    public void A_Hash_Output_Switch_Takes_The_Value_Its_Load_Pushed_And_A_Reference_Has_A_Type()
+        => Assert.Equal((true, ("Type", "Type Details")),
+                        (TraceCompileDefinition.Default.IsLoadedValue(["CValHashSwitch"]),
+                         TraceCompileDefinition.Default.GetTypeFields(["CValRefComp"])));
+
     [Theory]
     [InlineData(null, true)]
     [InlineData("BranchPopXcXcBl", true)]
@@ -314,7 +345,7 @@ public class TraceCompileDefinitionTests
         var definition = TraceCompileDefinition.Default;
 
         Assert.Equal((true, true), (definition.IsOwned(["CQScanHash"], "Probe Partition Group"),
-                                    definition.IsFolded(["CQScanHash"], "Probe Partition Group")));
+                                    definition.IsCollapsed(["CQScanHash"], "Probe Partition Group")));
     }
 
     [Theory]
@@ -340,8 +371,8 @@ public class TraceCompileDefinitionTests
     [InlineData("Query Scan Context")]
     [InlineData("Execution Context")]
     [InlineData("Query Execution Context")]
-    public void A_Query_Scan_Starts_With_Its_Contexts_Folded(string field)
-        => Assert.True(TraceCompileDefinition.Default.IsFolded(["CQueryScan"], field));
+    public void A_Query_Scan_Starts_With_Its_Contexts_Collapsed(string field)
+        => Assert.True(TraceCompileDefinition.Default.IsCollapsed(["CQueryScan"], field));
 
     [Fact]
     public void A_Direct_Select_Client_Row_Lists_The_Row_It_Sends()

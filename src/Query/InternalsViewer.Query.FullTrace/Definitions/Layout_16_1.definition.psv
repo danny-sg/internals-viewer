@@ -329,7 +329,10 @@ CEsExec|Direct Values|0x30|8|Pointer||
 CEsExec|Temporary Buffers|0x38|8|Pointer||
 CEsExec|Execution Context|0x48|8|Pointer||
 CEsExec|Query Execution Context|0x50|8|Pointer||
+CEsComp|Instruction Count|0x0C|4|Number||
+CEsComp|Maximum Stack Depth|0x10|4|Number||
 CEsComp|Instructions|0x18|8|*CXCodeInst[]||
+CEsComp|Evaluation Type|0x48|4|Number||
 CXCodeInst|Handler|0x00|8|Function||
 CXCodeInst|Stack Change|0x08|4|{0:int}||
 CXCodeInst|Parameter 1|0x0C|4|Operand||
@@ -351,7 +354,7 @@ CGroupExpr|Cost|0x40|8|Pointer||
 GroupChild|Group Id|0x00|4|Number||
 CScaOp|Type|0x18|8|{0:ulong:typeinfo}||
 CScaOp|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
-CScaOp_Const|Value|0x40|0x20|XVariant||
+CScaOp_Const|Value|0x40|0x20|CXVariant||
 CScaOp_Intrinsic|Function|0x68|8|Literal||
 CScaOp_Comp|Operation|0x40|4|{0:int:names[0=Empty;1=Lt;2=Eq;3=Le;4=Gt;5=Ne;6=Ge;8=LeftNull;16=RightNull;24=EitherNull;37=IsNot;64=BothNull;66=Is;192=BinaryIs;255=All;256=Between;512=In]}||
 CScaOp_Arithmetic|Operation|0x40|4|{0:int:names[0=Add;1=Sub;2=Mult;3=Div;4=Mod;5=Minus;6=I4Hash;7=And;8=Or;9=Xor;10=Not;11=BitAdd;12=BitCombine;13=Concat]}||
@@ -393,7 +396,7 @@ CValSSInRow|HoBt Id|0x48|8|Number||CValSSInRow::CValSSInRow
 CValSSInRow|Accessor|0x70|8|*SingleColAccessor||
 CValSSInRow|Rowset|0x78|8|Pointer||
 SingleColAccessor|Bindings|0x28|8|*AccBindings||
-CValEsConstXVar|Value|0x10|0x20|XVariant||
+CValEsConstXVar|Value|0x10|0x20|CXVariant||
 CValEsConstXVar|Type|0x30|8|{0:ulong:typeinfo}||
 CValEsConstXVar|Type Details|0x40|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CValExec|Entry|0x08|8|Pointer||CValRefOrdinal::PvalInvokeSpecific
@@ -415,11 +418,11 @@ IndexDataSetSession|Range End Key|0x438|8|Pointer||IndexDataSetSession::SetRange
 IndexRowScanner|Row|0xB0|0xBC8|BTreeRow||
 IndexRowScanner|HoBt Id|0xC80|8|Number||IndexRowScanner::StartScan
 IndexRowScanner|Root Page|0xD18|6|{4:ushort}:{0:uint}||BTreeMgr::GetHPageIdWithKey
-XVariant|Entry|0x00|0x20|Number||
-XVariant|Status|0x00|1|Number||
-XVariant|Type|0x01|1|Hex||
-XVariant|Value|0x08|8|Pointer||
-XVariant|Length|0x10|8|Number||
+CXVariant|Entry|0x00|0x20|Number||
+CXVariant|Status|0x00|1|Number||
+CXVariant|Type|0x01|1|{0:byte:sqltype}||
+CXVariant|Value|0x08|8|Pointer||
+CXVariant|Length|0x10|8|Number||
 RowsetSorted|Sort Descriptor|0x18|8|Pointer||RowsetSorted::CreateSort
 RowsetSorted|Row Count|0x98|4|Number||::soAllocRecBuf
 RowsetSorted|Key Columns|0xB8|8|Pointer||::build_sort_collist

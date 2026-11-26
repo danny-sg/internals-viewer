@@ -21,6 +21,10 @@
                     <SolidColorBrush x:Key="CompilationPanelBrush" Color="#F3FAF3"/>
                     <SolidColorBrush x:Key="CompilationContainerBrush" Color="#EFF5FC"/>
                     <SolidColorBrush x:Key="CompilationOutsideBrush" Color="#FFF8D6"/>
+                    <SolidColorBrush x:Key="CompilationReferenceBrush" Color="#FFFCEB"/>
+                    <SolidColorBrush x:Key="CompilationRouteBrush" Color="#FFE0B2"/>
+                    <SolidColorBrush x:Key="CompilationRouteLineBrush" Color="#E65100"/>
+                    <SolidColorBrush x:Key="CompilationDataLineBrush" Color="#B8AA6A"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -51,6 +55,10 @@
             <Border x:Name="PanelProbe" Width="0" Height="0" Background="{ThemeResource CompilationPanelBrush}"/>
             <Border x:Name="ContainerProbe" Width="0" Height="0" Background="{ThemeResource CompilationContainerBrush}"/>
             <Border x:Name="OutsideProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutsideBrush}"/>
+            <Border x:Name="ReferenceProbe" Width="0" Height="0" Background="{ThemeResource CompilationReferenceBrush}"/>
+            <Border x:Name="RouteProbe" Width="0" Height="0" Background="{ThemeResource CompilationRouteBrush}"/>
+            <Border x:Name="RouteLineProbe" Width="0" Height="0" Background="{ThemeResource CompilationRouteLineBrush}"/>
+            <Border x:Name="DataLineProbe" Width="0" Height="0" Background="{ThemeResource CompilationDataLineBrush}"/>
             <Border x:Name="HoverProbe" Width="0" Height="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
         </StackPanel>
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
@@ -49,20 +50,7 @@ public static class TraceHashTableReader
 
         memory.TryRead(group + (ulong)memory.Layout.HashGroup.ActivePartitionField.Offset, out ulong active);
 
-        var partitions = new List<TraceHashPartition>();
-
-        var head = group + (ulong)memory.Layout.HashGroup.LastPartitionField.Offset;
-
-        var isLinked = memory.TryRead(group + (ulong)memory.Layout.HashGroup.FirstPartitionField.Offset, out ulong link);
-
-        while (isLinked && link != 0 && link != head && partitions.Count < MaximumPartitions)
-        {
-            var instance = link - (ulong)memory.Layout.HashPartition.PreviousPartitionField.Offset;
-
-            partitions.Add(ReadPartition(store, memory, position, partitions.Count, instance));
-
-            isLinked = memory.TryRead(instance + (ulong)memory.Layout.HashPartition.NextPartitionField.Offset, out link);
-        }
+        var partitions = ReadPartitions(store, group, position);
 
         memory.TryRead(iterator + (ulong)store.Layout.HashIterator.PartitionMaskField.Offset, out uint partitionMask);
 
@@ -75,6 +63,35 @@ public static class TraceHashTableReader
             ColumnArray = columnArray,
             Columns = columns
         };
+    }
+
+    public static List<TraceHashPartition> ReadPartitions(MemoryHistoryStore store,
+                                                          ulong group,
+                                                          TracePosition position,
+                                                          ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition>? cache = null)
+    {
+        var memory = new MemoryHistoryReader(store, position);
+
+        var partitions = new List<TraceHashPartition>();
+
+        var head = group + (ulong)memory.Layout.HashGroup.LastPartitionField.Offset;
+
+        var isLinked = memory.TryRead(group + (ulong)memory.Layout.HashGroup.FirstPartitionField.Offset, out ulong link);
+
+        while (isLinked && link != 0 && link != head && partitions.Count < MaximumPartitions)
+        {
+            var instance = link - (ulong)memory.Layout.HashPartition.PreviousPartitionField.Offset;
+
+            var index = partitions.Count;
+
+            partitions.Add(cache is null
+                ? ReadPartition(store, memory, position, index, instance)
+                : cache.GetOrAdd(GetPartitionKey(memory, instance, index), _ => ReadPartition(store, memory, position, index, instance)));
+
+            isLinked = memory.TryRead(instance + (ulong)memory.Layout.HashPartition.NextPartitionField.Offset, out link);
+        }
+
+        return partitions;
     }
 
     public static List<TraceMemoryUsage> GetMemory(MemoryHistoryStore store, AddressMap addressMap, TraceCallStore calls, ulong iterator)
@@ -428,6 +445,38 @@ public static class TraceHashTableReader
             Bitmap = bitmap,
             BitmapPages = ReadBitmapPages(store, memory, position, bitmap)
         };
+    }
+
+    public static ulong GetCurrentRow(MemoryHistoryStore store, ulong instance, TracePosition position)
+    {
+        var item = instance + (ulong)store.Layout.HashPartition.CurrentItemField.Offset;
+
+        var memory = new MemoryHistoryReader(store, position);
+
+        if (!memory.TryRead(item, out ulong current)
+            || current == 0
+            || !memory.TryRead(instance + (ulong)store.Layout.HashPartition.EntryIndexField.Offset, out uint entry)
+            || entry >= store.Layout.HashItem.RowFields.Count)
+        {
+            return 0;
+        }
+
+        return memory.TryRead(current + (ulong)store.Layout.HashItem.RowFields[(int)entry].Offset, out ulong row) ? row : 0;
+    }
+
+    private static TraceHashPartitionKey GetPartitionKey(MemoryHistoryReader memory, ulong instance, int index)
+    {
+        var layout = memory.Layout.HashPartition;
+
+        memory.TryRead(instance + (ulong)layout.RowCountField.Offset, out uint rows);
+
+        memory.TryRead(instance + (ulong)layout.BucketMaskField.Offset, out uint mask);
+
+        memory.TryRead(instance + (ulong)layout.DirectoryField.Offset, out ulong directory);
+
+        memory.TryRead(instance + (ulong)layout.DirectoryCountField.Offset, out uint count);
+
+        return new TraceHashPartitionKey(instance, index, rows, mask, directory, count);
     }
 
     private static List<ulong> ReadBitmapPages(MemoryHistoryStore store, MemoryHistoryReader memory, TracePosition position, ulong bitmap)

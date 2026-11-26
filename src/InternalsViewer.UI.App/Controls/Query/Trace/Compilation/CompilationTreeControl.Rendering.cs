@@ -64,6 +64,8 @@ public sealed partial class CompilationTreeControl
 
     private const float LabelSize = 11;
 
+    private const byte DimmedAlpha = 0x80;
+
     private const float LabelBaselineShift = 0.35f;
 
     private const float LabelInset = 2;
@@ -96,12 +98,7 @@ public sealed partial class CompilationTreeControl
             IsThemeDirty = false;
         }
 
-        var view = new SceneView((float)TreeCanvas.Dpi,
-                                Viewport.Zoom,
-                                Viewport.OffsetX,
-                                Viewport.OffsetY,
-                                (float)TreeCanvas.ActualWidth,
-                                (float)TreeCanvas.ActualHeight);
+        var view = GetView();
 
         DrawContainers(canvas, scene, view);
 
@@ -111,9 +108,18 @@ public sealed partial class CompilationTreeControl
 
         DrawArrows(canvas, scene, view);
 
+        DrawDataPaths(canvas, scene, view);
+
+        DrawRoute(canvas, scene, view);
+
         if (HoveredBox is { } hovered)
         {
             DrawConnections(canvas, scene, hovered, view);
+        }
+
+        foreach (var connection in GetMarkedConnections())
+        {
+            DrawConnection(canvas, scene, connection, view);
         }
 
         DrawContainerHeaders(canvas, scene, view);
@@ -122,7 +128,7 @@ public sealed partial class CompilationTreeControl
 
         foreach (var box in scene.Boxes)
         {
-            if (view.IsVisible(box))
+            if (view.IsVisible(box) && box is not { IsContainerCollapsed: true, Operator: not null })
             {
                 DrawBox(canvas, box, scene, view);
             }
@@ -166,6 +172,11 @@ public sealed partial class CompilationTreeControl
             if (NameSize * unit >= MinimumTextSize * view.Scale)
             {
                 DrawOperator(canvas, container.OperatorIcon, name, rect, unit);
+            }
+
+            if (container.Toggle is not null)
+            {
+                DrawCollapseChevron(canvas, rect.Right, rect.MidY, container.IsCollapsed, unit);
             }
         }
     }
@@ -212,11 +223,15 @@ public sealed partial class CompilationTreeControl
         }
     }
 
+    private bool IsDimmed => SelectedConnection is not null || RouteBoxes.Count > 0;
+
+    private SKColor Dim(SKColor colour) => IsDimmed ? colour.WithAlpha(DimmedAlpha) : colour;
+
     private void DrawArrows(SKCanvas canvas, CompilationTreeScene scene, SceneView view)
     {
         var (thickness, unit) = (view.Thickness, view.Zoom * view.Scale);
 
-        Paints.Shape.Color = Paints.Line;
+        Paints.Shape.Color = Dim(Paints.Line);
 
         foreach (var connection in scene.Connections)
         {
@@ -269,11 +284,11 @@ public sealed partial class CompilationTreeControl
 
         Paints.Stroke.StrokeWidth = thickness;
 
-        Paints.Stroke.Color = Paints.Line;
+        Paints.Stroke.Color = Dim(Paints.Line);
 
         Paints.SetDotted(thickness);
 
-        Paints.DottedStroke.Color = Paints.Line;
+        Paints.DottedStroke.Color = Dim(Paints.Line);
 
         foreach (var line in scene.Lines)
         {
@@ -283,7 +298,7 @@ public sealed partial class CompilationTreeControl
             }
         }
 
-        Paints.Stroke.Color = Paints.Output;
+        Paints.Stroke.Color = Dim(Paints.Output);
 
         foreach (var connection in scene.Connections)
         {
@@ -379,6 +394,85 @@ public sealed partial class CompilationTreeControl
         }
     }
 
+    private void DrawDataPaths(SKCanvas canvas, CompilationTreeScene scene, SceneView view)
+    {
+        if (DataPairs.Count == 0)
+        {
+            return;
+        }
+
+        var thickness = view.Thickness;
+
+        Paints.Stroke.StrokeWidth = thickness;
+
+        Paints.Stroke.Color = Dim(Paints.DataLine);
+
+        Paints.SetDotted(thickness);
+
+        Paints.DottedStroke.Color = Dim(Paints.DataLine);
+
+        foreach (var connection in scene.Connections.Where(c => DataPairs.Contains((c.Source, c.Target))))
+        {
+            foreach (var line in connection.Lines)
+            {
+                if (view.IsVisible(line))
+                {
+                    DrawLine(canvas, scene, line, view, thickness, line.IsDotted ? Paints.DottedStroke : Paints.Stroke);
+                }
+            }
+        }
+    }
+
+    private void DrawRoute(SKCanvas canvas, CompilationTreeScene scene, SceneView view)
+    {
+        if (RouteBoxes.Count == 0)
+        {
+            return;
+        }
+
+        var thickness = Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
+
+        Paints.HighlightStroke.Color = Paints.RouteLine;
+
+        Paints.HighlightStroke.StrokeWidth = thickness;
+
+        foreach (var connection in scene.Connections.Where(c => RouteBoxes.Contains(c.Source) && RouteBoxes.Contains(c.Target)))
+        {
+            foreach (var line in connection.Lines)
+            {
+                if (view.IsVisible(line))
+                {
+                    DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
+                }
+            }
+        }
+    }
+
+    private IEnumerable<CompilationTreeConnection> GetMarkedConnections()
+        => new[] { HoveredConnection, SelectedConnection }.OfType<CompilationTreeConnection>().Distinct();
+
+    private bool IsMarkedBox(CompilationTreeBox box)
+        => GetMarkedConnections().Any(c => c.Target == box.Node || c.Source == box.Node && c.Row < 0);
+
+    private bool IsMarkedRow(CompilationTreeBox box, int index) => GetMarkedConnections().Any(c => c.Source == box.Node && c.Row == index);
+
+    private void DrawConnection(SKCanvas canvas, CompilationTreeScene scene, CompilationTreeConnection connection, SceneView view)
+    {
+        var thickness = Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
+
+        Paints.HighlightStroke.Color = Paints.Accent;
+
+        Paints.HighlightStroke.StrokeWidth = thickness;
+
+        foreach (var line in connection.Lines)
+        {
+            if (view.IsVisible(line))
+            {
+                DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
+            }
+        }
+    }
+
     private static int GetRowIndex(CompilationTreeBox box, CompilationTreeRow row)
     {
         for (var index = 0; index < box.Rows.Count; index++)
@@ -392,14 +486,27 @@ public sealed partial class CompilationTreeControl
         return -1;
     }
 
+    private SceneView GetView()
+        => new((float)TreeCanvas.Dpi,
+               Viewport.Zoom,
+               Viewport.OffsetX,
+               Viewport.OffsetY,
+               (float)TreeCanvas.ActualWidth,
+               (float)TreeCanvas.ActualHeight);
+
+    private static SKRect GetBoxRect(CompilationTreeBox box, SceneView view)
+        => new(MathF.Round(view.ToX(box.X)),
+               MathF.Round(view.ToY(box.Operator is null ? box.Y : box.Y + CompilationTreeBox.OperatorHeight)),
+               MathF.Round(view.ToX(box.X + box.Width)),
+               MathF.Round(view.ToY(box.Y + box.Height)));
+
     private void DrawBox(SKCanvas canvas, CompilationTreeBox box, CompilationTreeScene scene, SceneView view)
     {
         var thickness = view.Thickness;
 
-        var rect = new SKRect(MathF.Round(view.ToX(box.X)),
-                              MathF.Round(view.ToY(box.Operator is null ? box.Y : box.Y + CompilationTreeBox.OperatorHeight)),
-                              MathF.Round(view.ToX(box.X + box.Width)),
-                              MathF.Round(view.ToY(box.Y + box.Height)));
+        var hasValues = !scene.ValuesHidden.Contains(box.Node);
+
+        var rect = GetBoxRect(box, view);
 
         Paints.Fill.Color = box.IsStage ? Paints.Stage : box.IsOutside ? Paints.Outside : Paints.Node;
 
@@ -409,13 +516,15 @@ public sealed partial class CompilationTreeControl
 
         if (columns is { } found)
         {
-            DrawRowCells(canvas, box, rect, found, view.Zoom * view.Scale, thickness);
+            DrawRowCells(canvas, box, rect, found, view.Zoom * view.Scale, thickness, hasValues);
         }
         else if (!box.IsStage && box.Detail.Length > 0)
         {
             var separator = MathF.Round(view.ToY(box.Y + HeaderHeight));
 
-            Paints.Fill.Color = Paints.Value;
+            Paints.Fill.Color = box.IsData && hasValues
+                ? Route.Contains(box.Node) ? Paints.Route : box.IsHeld ? Paints.Outside : Paints.Reference
+                : Paints.Value;
 
             canvas.DrawRect(new SKRect(rect.Left, separator, rect.Right, rect.Bottom), Paints.Fill);
 
@@ -424,7 +533,7 @@ public sealed partial class CompilationTreeControl
             canvas.DrawRect(new SKRect(rect.Left, separator, rect.Right, separator + thickness), Paints.Fill);
         }
 
-        var isHovered = ReferenceEquals(box, HoveredBox);
+        var isHovered = ReferenceEquals(box, HoveredBox) || IsMarkedBox(box);
 
         if (isHovered)
         {
@@ -437,7 +546,7 @@ public sealed partial class CompilationTreeControl
 
         var borderWidth = isHovered ? thickness * 2 : thickness;
 
-        var border = box.IsOutside && !isHovered ? Paints.DottedStroke : Paints.Stroke;
+        var border = (box.IsOutside || !hasValues) && !isHovered ? Paints.DottedStroke : Paints.Stroke;
 
         border.Color = borderColour;
 
@@ -454,10 +563,10 @@ public sealed partial class CompilationTreeControl
             canvas.DrawRect(new SKRect(rect.Left, rect.Top, rect.Left + MathF.Round(MarkWidth * view.Scale), rect.Bottom), Paints.Fill);
         }
 
-        DrawText(canvas, box, rect, view, columns);
+        DrawText(canvas, box, rect, view, columns, hasValues);
     }
 
-    private void DrawText(SKCanvas canvas, CompilationTreeBox box, SKRect rect, SceneView view, RowColumns? columns)
+    private void DrawText(SKCanvas canvas, CompilationTreeBox box, SKRect rect, SceneView view, RowColumns? columns, bool hasValues)
     {
         var unit = view.Zoom * view.Scale;
 
@@ -513,9 +622,9 @@ public sealed partial class CompilationTreeControl
 
         if (isDetailed && columns is { } found)
         {
-            DrawRows(canvas, box, rect, found, right, unit, view.Thickness);
+            DrawRows(canvas, box, rect, found, right, unit, view.Thickness, hasValues);
         }
-        else if (isDetailed && box.Detail.Length > 0 && box.Operator is null)
+        else if (isDetailed && box.Detail.Length > 0 && box.Operator is null && (hasValues || !box.IsData))
         {
             Paints.DetailFont.Size = DetailSize * unit;
 
@@ -621,8 +730,10 @@ public sealed partial class CompilationTreeControl
 
             var widest = 0f;
 
-            foreach (var row in box.Rows)
+            for (var index = 0; index < box.Rows.Count; index++)
             {
+                var row = box.Rows[index];
+
                 if (row.Depth == depth && !row.IsNameOnly)
                 {
                     var width = row.IsVertical ? (float)CompilationTreeBox.VerticalNameWidth * unit : Paints.NameFont.MeasureText(row.Name);
@@ -635,7 +746,9 @@ public sealed partial class CompilationTreeControl
                 }
                 else if (row.Depth == depth + 1 && row.Label.Length > 0)
                 {
-                    widest = Math.Max(widest, Paints.NameFont.MeasureText(row.Label));
+                    var chevron = row.ToggleList is null ? 0 : (float)CompilationTreeBox.ChevronSpace * unit;
+
+                    widest = GetLabelLines(box, index).Aggregate(widest, (w, l) => Math.Max(w, Paints.NameFont.MeasureText(l) + chevron));
                 }
             }
 
@@ -673,7 +786,9 @@ public sealed partial class CompilationTreeControl
             {
                 var chevron = row.IsLinked ? (float)CompilationTreeBox.ChevronSpace * unit : 0;
 
-                widest = Math.Max(widest, Paints.DetailFont.MeasureText(row.Detail) + chevron);
+                var text = Paints.DetailFont.MeasureText(row.Detail) + chevron;
+
+                widest = Math.Max(widest, row.IsData ? Math.Max(text, (float)CompilationTreeBox.DataValueWidth * unit) : text);
             }
             else if (row.Depth == depth - 1 && row.Headings.Count > 1)
             {
@@ -705,7 +820,13 @@ public sealed partial class CompilationTreeControl
         return Math.Max((float)CompilationTreeBox.ExtraColumnWidth * unit, widest + RowColumnGap * unit);
     }
 
-    private void DrawRowCells(SKCanvas canvas, CompilationTreeBox box, SKRect rect, RowColumns columns, float unit, float thickness)
+    private void DrawRowCells(SKCanvas canvas,
+                              CompilationTreeBox box,
+                              SKRect rect,
+                              RowColumns columns,
+                              float unit,
+                              float thickness,
+                              bool hasValues)
     {
         for (var index = 0; index < box.Rows.Count; index++)
         {
@@ -734,6 +855,17 @@ public sealed partial class CompilationTreeControl
 
                 canvas.DrawRect(new SKRect(row.Depth == 0 ? rect.Left : columns.GetLine(row.Depth - 1), top, rect.Right, bottom),
                                 Paints.Fill);
+            }
+
+            if (row.IsData && hasValues && !row.IsNameOnly && !isHeading)
+            {
+                Paints.Fill.Color = row.Node is { } node && Route.Contains(node)
+                    ? Paints.Route
+                    : row.IsHeld ? Paints.Outside : Paints.Reference;
+
+                var dataRight = columns.HasExtra(row.Depth) ? columns.GetExtraLine(row.Depth) : rect.Right;
+
+                canvas.DrawRect(new SKRect(columns.GetLine(row.Depth), top, dataRight, bottom), Paints.Fill);
             }
 
             Paints.Fill.Color = Paints.Border;
@@ -785,7 +917,8 @@ public sealed partial class CompilationTreeControl
                           RowColumns columns,
                           float right,
                           float unit,
-                          float thickness)
+                          float thickness,
+                          bool hasValues)
     {
         Paints.NameFont.Size = DetailSize * unit;
 
@@ -822,12 +955,26 @@ public sealed partial class CompilationTreeControl
             {
                 var labelLeft = columns.Starts[row.Depth - 1];
 
-                canvas.DrawText(Trim(row.Label, Paints.NameFont, columns.GetNameRight(row.Depth - 1) - labelLeft),
-                                labelLeft,
-                                baseline,
-                                SKTextAlign.Left,
-                                Paints.NameFont,
-                                Paints.TextPaint);
+                var labelRight = columns.GetNameRight(row.Depth - 1);
+
+                if (row.ToggleList is not null)
+                {
+                    DrawChevron(canvas, labelRight, GetRowTop(rect, index, unit) + RowHeight * unit / 2, row.IsListCollapsed, unit);
+
+                    labelRight -= (float)CompilationTreeBox.ChevronSpace * unit;
+                }
+
+                var lines = GetLabelLines(box, index);
+
+                for (var line = 0; line < lines.Count; line++)
+                {
+                    canvas.DrawText(Trim(lines[line], Paints.NameFont, labelRight - labelLeft),
+                                    labelLeft,
+                                    MathF.Round(GetRowTop(rect, index + line, unit) + RowBaseline * unit),
+                                    SKTextAlign.Left,
+                                    Paints.NameFont,
+                                    Paints.TextPaint);
+                }
             }
 
             var valueRight = right;
@@ -866,7 +1013,7 @@ public sealed partial class CompilationTreeControl
                 DrawChevron(canvas, valueRight, GetRowTop(rect, index, unit) + RowHeight * unit / 2, row.IsCollapsed, unit);
             }
 
-            if (row.Detail.Length > 0 && !row.IsNameOnly && valueLeft < textRight)
+            if (row.Detail.Length > 0 && !row.IsNameOnly && valueLeft < textRight && (hasValues || !row.IsData))
             {
                 canvas.DrawText(Trim(row.Detail, Paints.DetailFont, textRight - valueLeft),
                                 valueLeft,
@@ -886,7 +1033,7 @@ public sealed partial class CompilationTreeControl
                                 Paints.TextPaint);
             }
 
-            var isHovered = ReferenceEquals(row, HoveredRow);
+            var isHovered = ReferenceEquals(row, HoveredRow) || IsMarkedRow(box, index);
 
             if (!isHovered)
             {
@@ -955,6 +1102,36 @@ public sealed partial class CompilationTreeControl
                         Paints.TextPaint);
 
         canvas.Restore();
+    }
+
+    private IReadOnlyList<string> GetLabelLines(CompilationTreeBox box, int index)
+        => CompilationTreeRowLabel.Wrap(box.Rows[index].Label,
+                                        CompilationTreeRowLabel.GetSpan(box.Rows, index),
+                                        l => Paints.NameFont.MeasureText(l));
+
+    private void DrawCollapseChevron(SKCanvas canvas, float right, float middle, bool isCollapsed, float unit)
+    {
+        var centre = right - (float)(CompilationTreeBox.ChevronSpace + ChevronMargin) * unit / 2;
+
+        var half = 2 * unit;
+
+        var direction = isCollapsed ? 1 : -1;
+
+        Paints.ChevronStroke.Color = Paints.Heading;
+
+        Paints.ChevronStroke.StrokeWidth = Math.Max(1, 1.2f * unit);
+
+        var path = Paints.Path;
+
+        path.Reset();
+
+        path.MoveTo(centre - 2 * half, middle - direction * half);
+
+        path.LineTo(centre, middle + direction * half);
+
+        path.LineTo(centre + 2 * half, middle - direction * half);
+
+        canvas.DrawPath(path, Paints.ChevronStroke);
     }
 
     private void DrawChevron(SKCanvas canvas, float right, float middle, bool isCollapsed, float unit)

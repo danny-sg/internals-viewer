@@ -52,6 +52,8 @@ public sealed partial class TabGroupView : UserControl
 
     private bool AcceptsCurrentDrag => DockDragState.IsFrom(Dock);
 
+    private Button? CloseAllButton { get; set; }
+
     public void Initialize(TabGroupNode group, DockLayoutViewModel dock)
     {
         Group = group;
@@ -61,6 +63,8 @@ public sealed partial class TabGroupView : UserControl
 
         group.Documents.CollectionChanged += OnDocumentsChanged;
         group.PropertyChanged += OnGroupPropertyChanged;
+
+        dock.LayoutChanged += OnDockLayoutChanged;
     }
 
     public void Release()
@@ -71,6 +75,11 @@ public sealed partial class TabGroupView : UserControl
         {
             Group.Documents.CollectionChanged -= OnDocumentsChanged;
             Group.PropertyChanged -= OnGroupPropertyChanged;
+        }
+
+        if (Dock is not null)
+        {
+            Dock.LayoutChanged -= OnDockLayoutChanged;
         }
     }
 
@@ -186,6 +195,7 @@ public sealed partial class TabGroupView : UserControl
 
         if ((Tabs.SelectedItem as TabViewItem)?.Tag is not DocumentViewModel document)
         {
+            CloseAllButton = null;
             Tabs.TabStripFooter = null;
             return;
         }
@@ -196,7 +206,38 @@ public sealed partial class TabGroupView : UserControl
 
         document.HostCommandsIn(host);
 
-        Tabs.TabStripFooter = host;
+        var closeAll = TabCommands.CloseButton("Close All", (_, _) => CloseAll(except: null));
+
+        Grid.SetColumn(closeAll, 1);
+
+        var footer = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
+
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        footer.Children.Add(host);
+        footer.Children.Add(closeAll);
+
+        CloseAllButton = closeAll;
+
+        ShowCloseAll();
+
+        Tabs.TabStripFooter = footer;
+    }
+
+    private void ShowCloseAll()
+    {
+        if (CloseAllButton is null)
+        {
+            return;
+        }
+
+        var isVisible = Group is { } group
+                        && group.Documents.Count > 1
+                        && group.Documents.Any(d => d.CanClose)
+                        && Dock?.Groups().Skip(1).Any() is true;
+
+        CloseAllButton.Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private TabViewItem CreateTab(DocumentViewModel document)
@@ -331,6 +372,8 @@ public sealed partial class TabGroupView : UserControl
     }
 
     private void OnDocumentsChanged(object? sender, NotifyCollectionChangedEventArgs e) => BuildTabs();
+
+    private void OnDockLayoutChanged(object? sender, EventArgs e) => ShowCloseAll();
 
     private void OnGroupPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

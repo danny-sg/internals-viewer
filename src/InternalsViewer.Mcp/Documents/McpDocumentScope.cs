@@ -45,7 +45,7 @@ public sealed class McpDocumentScope(
     }
 
     public HashSet<CallTreeNode>? GetCropRoots()
-        => Trace is { QueryRoots.Count: > 0 } trace && Query.Options.Any(o => o is { Key: QueryCrop.OptionKey, IsOn: true })
+        => Trace is { QueryRoots.Count: > 0 } trace && Query.Options.Any(o => o is { Key: QueryCrop.OptionKey, IsOn: false })
             ? new HashSet<CallTreeNode>(trace.QueryRoots, ReferenceEqualityComparer.Instance)
             : null;
 
@@ -102,10 +102,10 @@ public sealed class McpDocumentScope(
             return null;
         }
 
-        await RunAsync(c => c.SetOptionAsync(QueryCrop.OptionKey, false), cancellationToken);
+        await RunAsync(c => c.SetOptionAsync(QueryCrop.OptionKey, true), cancellationToken);
 
-        return $"Turned off Crop To Query so the user can see {hidden}, which runs {QueryCrop.GetPhase(at, start, end)}. " +
-               "Tell the user you did this and why. Turn it back on with query_set_option crop-to-query when you move on.";
+        return $"Turned on Compilation so the user can see {hidden}, which runs {QueryCrop.GetPhase(at, start, end)}. " +
+               $"Tell the user you did this and why. Turn it back off with query_set_option {QueryCrop.OptionKey} when you move on.";
     }
 
     public async Task<QueryContext> ReadContextAsync(CancellationToken cancellationToken)

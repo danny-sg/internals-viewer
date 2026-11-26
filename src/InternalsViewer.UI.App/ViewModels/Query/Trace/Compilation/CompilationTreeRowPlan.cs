@@ -13,8 +13,15 @@ internal sealed class CompilationTreeRowPlan
     private const int HeaderRow = -1;
 
     private CompilationTreeRowPlan(IReadOnlyList<TraceCompileSnapshotNode> nodes,
-                                   Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> createRow)
+                                   Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> createRow,
+                                   Func<TraceCompileSnapshotNode, string?>? getOperatorName,
+                                   IReadOnlySet<(long Owner, string Field)>? toggledLists,
+                                   Action<long, string>? toggleList)
     {
+        ToggledLists = toggledLists ?? new HashSet<(long Owner, string Field)>();
+
+        ToggleList = toggleList;
+
         Children = nodes.Where(n => n.Parent != n.Key).ToLookup(n => n.Parent);
 
         Titles = nodes.DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
@@ -23,6 +30,8 @@ internal sealed class CompilationTreeRowPlan
                                .SelectMany(n => n.IsWrapped || n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
 
         CreateRow = createRow;
+
+        GetOperatorName = getOperatorName ?? (_ => null);
     }
 
     public Dictionary<long, List<CompilationTreeRow>> Rows { get; } = [];
@@ -41,10 +50,19 @@ internal sealed class CompilationTreeRowPlan
 
     private Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> CreateRow { get; }
 
+    private Func<TraceCompileSnapshotNode, string?> GetOperatorName { get; }
+
+    private IReadOnlySet<(long Owner, string Field)> ToggledLists { get; }
+
+    private Action<long, string>? ToggleList { get; }
+
     public static CompilationTreeRowPlan Build(IReadOnlyList<TraceCompileSnapshotNode> nodes,
-                                               Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> createRow)
+                                               Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> createRow,
+                                               Func<TraceCompileSnapshotNode, string?>? getOperatorName = null,
+                                               IReadOnlySet<(long Owner, string Field)>? toggledLists = null,
+                                               Action<long, string>? toggleList = null)
     {
-        var plan = new CompilationTreeRowPlan(nodes, createRow);
+        var plan = new CompilationTreeRowPlan(nodes, createRow, getOperatorName, toggledLists, toggleList);
 
         foreach (var box in nodes.Where(n => !IsEmbedded(n)))
         {
@@ -52,13 +70,22 @@ internal sealed class CompilationTreeRowPlan
 
             plan.Rows[box.Key] = rows;
 
-            rows.AddRange(box.Properties.Select(p => new CompilationTreeRow { Name = p.Name, Detail = p.Value }));
+            rows.AddRange(box.Properties.Select(p => new CompilationTreeRow
+            {
+                Name = p.Name,
+                Detail = p.Value,
+                IsData = p.IsData,
+                IsHeld = p.IsHeld,
+                Node = box.Key
+            }));
 
             plan.AddFields(box, rows, 0, HeaderRow);
         }
 
         return plan;
     }
+
+    internal static bool IsData(TraceCompileSnapshotNode node) => node.IsData && node.Detail == node.Value;
 
     private static bool IsEmbedded(TraceCompileSnapshotNode node) => node.Type == TraceCompileNodeType.EmbeddedObject;
 
@@ -102,11 +129,15 @@ internal sealed class CompilationTreeRowPlan
                 {
                     AddEmbedded(single, depth, null, field, rows);
                 }
-                else if (embedded.Count > 0)
+                else if (embedded.Count > 0 && embedded[0].Headings.Count > 0)
                 {
                     rows.Add(new CompilationTreeRow { Name = field, Depth = depth, Headings = embedded[0].Headings });
 
                     AddItems(embedded.OrderBy(m => m.Index), depth + 1, rows);
+                }
+                else if (embedded.Count > 0)
+                {
+                    AddLabelledItems(owner, field, embedded, depth, rows);
                 }
 
                 AddTargets(owner, field, [.. members.Where(m => !IsEmbedded(m))], targets, rows, depth);
@@ -156,10 +187,39 @@ internal sealed class CompilationTreeRowPlan
                     Index = GetIndex(item) ?? string.Empty,
                     Name = item.Title,
                     Detail = item.Detail,
-                    Depth = depth
+                    Depth = depth,
+                    IsData = IsData(item),
+                    IsHeld = IsData(item) && item.IsHeld,
+                    Node = item.Key
                 });
             }
         }
+    }
+
+    private void AddLabelledItems(TraceCompileSnapshotNode owner,
+                                  string field,
+                                  List<TraceCompileSnapshotNode> items,
+                                  int depth,
+                                  List<CompilationTreeRow> rows)
+    {
+        var first = rows.Count;
+
+        var isCollapsed = items[0].IsCollapsed != ToggledLists.Contains((owner.Key, field));
+
+        if (isCollapsed)
+        {
+            rows.Add(new CompilationTreeRow { Name = string.Empty, Depth = depth + 1 });
+        }
+        else
+        {
+            AddItems(items.OrderBy(m => m.Index), depth + 1, rows);
+        }
+
+        rows[first].Label = field;
+
+        rows[first].IsListCollapsed = isCollapsed;
+
+        rows[first].ToggleList = ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
     }
 
     private void AddTargets(TraceCompileSnapshotNode owner,
@@ -190,10 +250,12 @@ internal sealed class CompilationTreeRowPlan
 
         var row = rows.Count;
 
+        var linkValue = members.Count == 0 ? owner.LinkValues.GetValueOrDefault(field) : null;
+
         var detail = members is [{ IsNameOnly: true }]
             ? field
             : members.FirstOrDefault()?.Title
-              ?? owner.LinkValues.GetValueOrDefault(field)
+              ?? linkValue
               ?? Titles.GetValueOrDefault(targets[0], string.Empty);
 
         rows.Add(new CompilationTreeRow
@@ -201,7 +263,9 @@ internal sealed class CompilationTreeRowPlan
             Name = field,
             Detail = detail,
             Depth = depth,
-            IsExpression = members.Exists(m => Expressions.Contains(m.Key)) || targets.Exists(Expressions.Contains)
+            IsExpression = members.Exists(m => Expressions.Contains(m.Key)) || targets.Exists(Expressions.Contains),
+            IsData = linkValue is not null && detail == linkValue,
+            Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null)
         });
 
         foreach (var member in members)
@@ -233,9 +297,12 @@ internal sealed class CompilationTreeRowPlan
                 Index = (member.Index >= 0 ? member.Index : position).ToString(CultureInfo.InvariantCulture),
                 Label = position == 0 ? field : string.Empty,
                 Name = member.Title,
-                Detail = member.Detail,
+                Detail = member.Detail.Length > 0 ? member.Detail : GetOperatorName(member) ?? string.Empty,
                 Depth = depth + 1,
-                IsExpression = Expressions.Contains(member.Key)
+                IsExpression = Expressions.Contains(member.Key),
+                IsData = IsData(member),
+                IsHeld = IsData(member) && member.IsHeld,
+                Node = member.Key
             });
 
             position++;
@@ -268,7 +335,15 @@ internal sealed class CompilationTreeRowPlan
 
         if (node.IsNested)
         {
-            rows.AddRange(node.Properties.Select(p => new CompilationTreeRow { Name = p.Name, Detail = p.Value, Depth = depth + 1 }));
+            rows.AddRange(node.Properties.Select(p => new CompilationTreeRow
+            {
+                Name = p.Name,
+                Detail = p.Value,
+                Depth = depth + 1,
+                IsData = p.IsData,
+                IsHeld = p.IsHeld,
+                Node = node.Key
+            }));
 
             AddFields(node, rows, depth + 1, row);
 

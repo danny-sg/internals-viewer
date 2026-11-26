@@ -136,6 +136,7 @@
                                     HiddenTickTracks="{x:Bind Settings.TraceTimelineHiddenTickTrackSet, Mode=OneWay}"
                                     ColourProvider="{x:Bind ViewModel.EventColours, Mode=OneWay}"
                                     StatementName="{x:Bind ViewModel.StatementName, Mode=OneWay}"
+                                    ShowStages="{x:Bind ViewModel.QueryOptions.IncludeCompilation, Mode=OneWay}"
                                     MemoryBlocks="{x:Bind ViewModel.MemoryHistory.MemoryBlocks, Mode=OneWay}"
                                     BufferLatches="{x:Bind ViewModel.MemoryHistory.BufferLatches, Mode=OneWay}"
                                     ShowBufferLatches="{x:Bind Settings.TraceTimelineShowBufferLatches, Mode=TwoWay}"

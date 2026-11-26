@@ -28,9 +28,11 @@ internal sealed partial class TraceOperatorsPane
 
     public IReadOnlyList<TraceStage> Stages { get; set; } = [];
 
+    public bool ShowStages { get; set; }
+
     public TraceStage? GetStageAt(Point position)
     {
-        if (!Contains(position))
+        if (!ShowStages || !Contains(position))
         {
             return null;
         }
@@ -52,6 +54,11 @@ internal sealed partial class TraceOperatorsPane
 
     private void DrawStages(SKCanvas canvas, int width, double scale)
     {
+        if (!ShowStages)
+        {
+            return;
+        }
+
         foreach (var stage in Stages)
         {
             if (GetStageRect(stage, width, scale) is not { } rect)

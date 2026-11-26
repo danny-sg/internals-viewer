@@ -31,5 +31,7 @@ public sealed record ResultColumn(int Ordinal, string Name, Type ClrType, bool I
 
     public bool IsFitToRows { get; set; }
 
+    public bool IsOffset { get; set; }
+
     public ResultAlignment Alignment { get; set; } = ResultAlignment.Left;
 }

@@ -1,0 +1,23 @@
+-- # Expressions: Comparison
+-- # Variant: Less Than = <
+-- # Variant: Equal = =
+-- # Variant: Less Than Or Equal = <=
+-- # Variant: Greater Than = >
+-- # Variant: Not Equal = <>
+-- # Variant: Greater Than Or Equal = >=
+-- # Values: Int = IntValue | 7
+-- # Values: BigInt = BigIntValue | CAST(7 AS bigint)
+-- # Values: Int With BigInt = IntValue | BigIntValue
+-- # Values: Decimal = DecimalValue | 7.5
+-- # Values: Money = MoneyValue | $7.50
+-- # Values: Float = FloatValue | 7.5E0
+-- # Values: VarChar = VarcharValue | 'Probe Text'
+-- # Values: NVarChar = NVarcharValue | N'Probe Text'
+-- # Values: VarBinary = VarbinaryValue | 0x4243
+-- # Values: Date = DateValue | CAST('20260101' AS date)
+-- # Values: DateTime = DatetimeValue | CAST('20260101' AS datetime)
+-- # Values: DateTime2 = Datetime2Value | CAST('20260101' AS datetime2(7))
+-- # Values: DateTimeOffset = DatetimeOffsetValue | CAST('20260101 00:00 +00:00' AS datetimeoffset(7))
+-- # Values: UniqueIdentifier = UniqueIdentifierValue | CAST('6F9619FF-8B86-D011-B42D-00C04FC964FE' AS uniqueidentifier)
+SELECT IIF({1} {Variant} {2}, 1, 0)
+FROM   dbo.ExpressionTable;

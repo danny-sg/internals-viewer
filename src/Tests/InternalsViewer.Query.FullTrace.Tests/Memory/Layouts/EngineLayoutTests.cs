@@ -25,13 +25,15 @@ public class EngineLayoutTests
         => Assert.Equal(expected, EngineLayout.Get(new Version(major, minor, build, revision)).Name);
 
     [Theory]
-    [InlineData("CValHash", "Virtual Table,Record Offset,Slot,Accessor,Reference")]
+    [InlineData("CValHash", "Virtual Table,Record Offset,Slot,Partition,Accessor,Reference")]
     [InlineData("CValSSTable", "Virtual Table,Rowset,Slot,Accessor")]
     [InlineData("CValHashCachedSwitch", "Virtual Table,Value,Cached Status,Cached Type,Cached Value,Cached Length,Reference")]
     [InlineData("CEsExec",
                 "Evaluator,Program,Evaluation Stack,Current Instruction,Operand Values,Direct Values,Temporary Buffers,Execution Context,"
                 + "Query Execution Context")]
-    [InlineData("CEsComp", "Instructions,Operands,Operand Count,Direct Operand Count,Direct Operand Bitmap")]
+    [InlineData("CEsComp",
+                "Instruction Count,Maximum Stack Depth,Instructions,Operands,Operand Count,Direct Operand Count,Direct Operand Bitmap,"
+                + "Evaluation Type")]
     [InlineData("CQScanTopNew", "Inputs,Plan Object,Execution Context,Rows Remaining,Top Count,Top Count Expression")]
     [InlineData("CQScanUnknown", "")]
     public void A_Class_Has_Its_Own_Fields_And_Its_Base_Classes_Fields(string className, string expected)
@@ -120,6 +122,24 @@ public class EngineLayoutTests
                       layout.GetFieldPath("HeapDataSetSession", slot),
                       layout.GetFieldPath("HeapDataSetSession", heapRow + 1)));
     }
+
+    [Fact]
+    public void A_Field_Is_Found_From_Any_Offset_Inside_It_Through_Embedded_Objects()
+    {
+        var layout = EngineLayout.Latest;
+
+        var heapRow = layout.GetStructure("HeapDataSetSession").Get("Heap Row").Offset;
+
+        var slot = heapRow + layout.HeapRow.SlotField.Offset;
+
+        var found = layout.FindField("HeapDataSetSession", slot + 2);
+
+        Assert.Equal(("Heap Row.Slot", slot, 4), (found?.Path, found?.Offset, found?.Field.Length));
+    }
+
+    [Fact]
+    public void An_Offset_Outside_Every_Field_Finds_No_Field()
+        => Assert.Null(EngineLayout.Latest.FindField("CQScanUnknown", 0));
 
     [Theory]
     [InlineData("Layout_16_1", 0x30, 0x40, 0x50)]

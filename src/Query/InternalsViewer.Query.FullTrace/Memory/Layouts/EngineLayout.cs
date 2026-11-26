@@ -102,7 +102,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public HeapRowLayout HeapRow { get; } = new(Get(structures, "HeapRowObject"));
 
-    public RowBufferLayout RowBuffer { get; } = new(Get(structures, "XVariant"));
+    public RowBufferLayout RowBuffer { get; } = new(Get(structures, "CXVariant"));
 
     public SortIteratorLayout SortIterator { get; } = new(Get(structures, "CQScanSortNew"));
 
@@ -199,6 +199,26 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
             {
                 return $"{field.Name}.{inner}";
             }
+        }
+
+        return null;
+    }
+
+    public MemoryFieldLocation? FindField(string? className, int offset)
+    {
+        foreach (var field in GetFields(className))
+        {
+            if (offset < field.Offset || offset >= field.Offset + Math.Max(field.Length, 1))
+            {
+                continue;
+            }
+
+            if (field.Structure is { } embedded && FindField(embedded, offset - field.Offset) is { } inner)
+            {
+                return inner with { Path = $"{field.Name}.{inner.Path}", Offset = field.Offset + inner.Offset };
+            }
+
+            return new MemoryFieldLocation(field.Name, field.Offset, field);
         }
 
         return null;
@@ -828,6 +848,10 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField NextPartitionField { get; } = structure.Get("Next Partition");
 
         public MemoryField BitmapPagesField { get; } = structure.Get("Bitmap Pages");
+
+        public MemoryField CurrentItemField { get; } = structure.Get("Current Item");
+
+        public MemoryField EntryIndexField { get; } = structure.Get("Entry Index");
 
         public IReadOnlyList<MemoryField> Fields => structure.Fields;
     }

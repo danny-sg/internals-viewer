@@ -2,6 +2,7 @@ using System;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
+using InternalsViewer.UI.App.ViewModels;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
@@ -11,15 +12,25 @@ namespace InternalsViewer.UI.App.Controls.Query.Trace.Calls.Signatures;
 
 public static class SignatureRuns
 {
-    public static readonly DependencyProperty ArgumentProperty
-        = DependencyProperty.RegisterAttached("Argument",
+    private const string Gap = "  ";
+
+    private const string OpenMemoryToolTip = "Open Memory";
+
+    private const string OpenPageToolTip = "Open Page";
+
+    public static readonly DependencyProperty PartProperty
+        = DependencyProperty.RegisterAttached("Part",
                                               typeof(CallSignaturePart),
                                               typeof(SignatureRuns),
-                                              new PropertyMetadata(null, OnArgumentChanged));
+                                              new PropertyMetadata(null, OnPartChanged));
 
-    public static CallSignaturePart? GetArgument(DependencyObject element) => (CallSignaturePart?)element.GetValue(ArgumentProperty);
+    public static CallSignaturePart? GetPart(DependencyObject element) => (CallSignaturePart?)element.GetValue(PartProperty);
 
-    public static void SetArgument(DependencyObject element, CallSignaturePart? value) => element.SetValue(ArgumentProperty, value);
+    public static void SetPart(DependencyObject element, CallSignaturePart? value) => element.SetValue(PartProperty, value);
+
+    private static SettingsViewModel Settings => App.GetService<SettingsViewModel>();
+
+    public static void Refresh(TextBlock text) => Build(text, GetPart(text));
 
     public static void AddFunction(InlineCollection inlines, string function)
     {
@@ -72,7 +83,7 @@ public static class SignatureRuns
             return;
         }
 
-        foreach (var token in SignatureTokenizer.Tokenize(type))
+        foreach (var token in SignatureTokenizer.Tokenize(TypeNameText.Tidy(type)))
         {
             var brush = token.Type switch
             {
@@ -87,37 +98,82 @@ public static class SignatureRuns
         }
     }
 
-    private static InlineCollection? Cleared(DependencyObject d)
+    private static void Build(TextBlock text, CallSignaturePart? part)
     {
-        if (d is not TextBlock text)
-        {
-            return null;
-        }
+        var inlines = text.Inlines;
 
-        text.Inlines.Clear();
+        inlines.Clear();
 
-        return text.Inlines;
-    }
-
-    private static void OnArgumentChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        if (Cleared(d) is not { } inlines || e.NewValue is not CallSignaturePart part)
+        if (part is null)
         {
             return;
         }
 
+        var decode = Settings.DecodeValues;
+
         if (part.Location is { } location)
         {
-            inlines.Add(new Run { Text = $"{location}  ", Foreground = AppResources.Get<Brush>("TextFillColorSecondaryBrush") });
+            inlines.Add(new Run { Text = $"{location}{Gap}", Foreground = AppResources.Get<Brush>("TextFillColorSecondaryBrush") });
         }
 
         if (part.DeclaredType is { } type)
         {
             AddType(inlines, type);
 
-            inlines.Add(new Run { Text = "  " });
+            inlines.Add(new Run { Text = Gap });
         }
 
-        AddValue(inlines, part, decode: part.MemoryTarget is null);
+        if (part.MemoryTarget is not { } target)
+        {
+            AddValue(inlines, part, decode);
+
+            return;
+        }
+
+        if (!decode)
+        {
+            inlines.Add(CreateLink(part, part.Text));
+
+            return;
+        }
+
+        HexText.AddRuns(inlines, part.Text);
+
+        inlines.Add(new LineBreak());
+
+        inlines.Add(CreateLink(part, target));
+    }
+
+    private static Span CreateLink(CallSignaturePart part, string text)
+    {
+        var link = part.CanOpenTarget
+            ? new Hyperlink()
+            : new Span { Foreground = AppResources.Get<Brush>("TextFillColorDisabledBrush") };
+
+        if (TextLabel.GetString(text) is { } value)
+        {
+            StringText.AddRuns(link.Inlines, value);
+        }
+        else
+        {
+            HexText.AddRuns(link.Inlines, text);
+        }
+
+        if (link is Hyperlink hyperlink)
+        {
+            ToolTipService.SetToolTip(hyperlink, part.IsBufferPage ? OpenPageToolTip : OpenMemoryToolTip);
+
+            hyperlink.Click += (sender, _) => LayoutHelpers.FindParent<IMemoryOpener>(sender.ContentStart.VisualParent)?.OpenMemory(part);
+        }
+
+        return link;
+    }
+
+    private static void OnPartChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is TextBlock text)
+        {
+            Build(text, e.NewValue as CallSignaturePart);
+        }
     }
 }

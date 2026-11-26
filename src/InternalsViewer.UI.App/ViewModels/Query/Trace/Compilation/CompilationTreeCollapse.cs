@@ -3,9 +3,9 @@ using System.Linq;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
 
-internal sealed class CompilationTreeFolding
+internal sealed class CompilationTreeCollapse
 {
-    private CompilationTreeFolding(Dictionary<long, CompilationTreeFoldItem> items,
+    private CompilationTreeCollapse(Dictionary<long, CompilationTreeCollapseItem> items,
                                    Dictionary<long, List<long>> children,
                                    HashSet<long> visible,
                                    IReadOnlySet<long> collapsed)
@@ -19,7 +19,7 @@ internal sealed class CompilationTreeFolding
         Collapsed = collapsed;
     }
 
-    private Dictionary<long, CompilationTreeFoldItem> Items { get; }
+    private Dictionary<long, CompilationTreeCollapseItem> Items { get; }
 
     private Dictionary<long, List<long>> Children { get; }
 
@@ -27,7 +27,7 @@ internal sealed class CompilationTreeFolding
 
     private IReadOnlySet<long> Collapsed { get; }
 
-    public static CompilationTreeFolding Build(IReadOnlyList<CompilationTreeFoldItem> items,
+    public static CompilationTreeCollapse Build(IReadOnlyList<CompilationTreeCollapseItem> items,
                                                IReadOnlySet<long> collapsed,
                                                IReadOnlySet<long>? hidden = null)
     {
@@ -69,7 +69,63 @@ internal sealed class CompilationTreeFolding
             }
         }
 
-        return new CompilationTreeFolding(byNode, children, visible, collapsed);
+        return new CompilationTreeCollapse(byNode, children, visible, collapsed);
+    }
+
+    public static (HashSet<long> Inside, Dictionary<long, long> Moved) GetContainerCollapse(
+        IReadOnlyList<(long Node, long Parent, bool IsRoot)> boxes,
+        IReadOnlySet<long> collapsedContainers)
+    {
+        var inside = new HashSet<long>();
+
+        var moved = new Dictionary<long, long>();
+
+        if (collapsedContainers.Count == 0)
+        {
+            return (inside, moved);
+        }
+
+        var byNode = new Dictionary<long, (long Node, long Parent, bool IsRoot)>();
+
+        foreach (var box in boxes)
+        {
+            byNode.TryAdd(box.Node, box);
+        }
+
+        foreach (var box in boxes)
+        {
+            var isCrossed = false;
+
+            var parent = box.Parent;
+
+            for (var step = 0; step < boxes.Count && byNode.TryGetValue(parent, out var above); step++)
+            {
+                if (above.IsRoot)
+                {
+                    if (!collapsedContainers.Contains(above.Node))
+                    {
+                        break;
+                    }
+
+                    if (!box.IsRoot)
+                    {
+                        inside.Add(box.Node);
+                    }
+                    else if (isCrossed)
+                    {
+                        moved[box.Node] = above.Node;
+                    }
+
+                    break;
+                }
+
+                isCrossed = true;
+
+                parent = above.Parent;
+            }
+        }
+
+        return (inside, moved);
     }
 
     public bool IsVisible(long node) => Visible.Contains(node);

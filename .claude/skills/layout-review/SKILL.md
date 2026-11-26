@@ -1,6 +1,6 @@
 ---
 name: layout-review
-description: Reviews the engine object fields the layout inference tool proposes for the Layout_x_x.definition.psv files, class by class, from the evidence in Full Trace exports, then writes reviewed lines and applies the ones the user approves. Use when the user asks to infer, review, check, extend or port engine layouts or offsets, to map the fields of an engine class, to bring the layout to a new SQL Server version, to write or run layout probes, or asks what a field at an offset in an engine object holds.
+description: Reviews the engine object fields the layout inference tool proposes for the Layout_x_x.definition.psv files, class by class, from the evidence in Full Trace exports, then writes reviewed lines and applies the ones the user approves. Use when the user asks to infer, review, check, extend or port engine layouts or offsets, to map the fields of an engine class, to bring the layout to a new SQL Server version, to write or run layout probes, or asks what a field at an offset in an engine object holds. Also use it to derive what the parameters of compiled expression instructions mean, from expression probes, as Match lines for the Compilation Tree.
 ---
 
 # Layout review
@@ -64,7 +64,7 @@ server, and let them run it when it needs elevation.
 A `.known.psv` next to any export is read, so known values work with exports recorded by hand too.
 
 Exports must include compilation and execution setup. The saved ones in `C:\Temp\Traces\Compile` and
-`C:\Temp\Traces\Path` do, and probes are recorded with Crop To Query off so theirs do. A run takes about 20 seconds
+`C:\Temp\Traces\Path` do, and probes are recorded with Compilation on so theirs do. A run takes about 20 seconds
 for six exports. Each layout version found in the exports gets three files, named after the layout file the trace's
 server version uses:
 
@@ -274,6 +274,88 @@ run gets it right without a review: `Name` and `List` for a type's field name, `
 `Class Prefix` and `Function Prefix` for naming, and `Skip Writer` for copy routines. Rerun the tool to check the rule
 does what was meant.
 
+## Derive expression parameters
+
+A compiled expression is a program of `CXCodeInst` instructions, each a handler function with three parameters. What a
+parameter means depends on the handler. `CTEsCompare<Int,Int>::BlCompareXcArgArg` Parameter 1 is the comparison as a
+mask (1 Less Than, 2 Equal, 4 Greater Than), and a load's Parameter 1 is an operand index. The tool works the meanings out
+by recording one trace per variant of an expression and comparing the programs.
+
+Expression probes are `.sql` files in `ProbeScripts/Expressions`, one family per batch:
+
+```sql
+-- # Expressions: Comparison
+-- # Variant: Less Than = <
+-- # Variant: Equal = =
+-- # Values: Int = IntValue | 7
+-- # Values: VarChar = VarcharValue | 'Probe Text'
+SELECT IIF({1} {Variant} {2}, 1, 0)
+FROM   dbo.ExpressionTable;
+```
+
+- `-- # Expressions: <Family>` names the family.
+- `-- # Variant: <Label> = <Text>` is one variant, and a family needs at least two. `{Variant}` in the query is replaced by
+  the text. The label is the name a parameter value gets when it follows the variants.
+- `-- # Values: <Name> = <Value 1> | <Value 2>` is one type context. `{1}`, `{2}` etc. in the query and in the variant
+  text are replaced by its values. Every context runs every variant. The handlers differ by type
+  (`CTEsCompare<Int,Int>`, `CTEsCompare<VarChar,VarChar>`), so each context is compared on its own. A family without
+  `Values` lines runs once.
+- Each context and variant is one probe, named `<Family> - <Values> - <Variant>`.
+- Labels are Title Case and cannot contain `| ; = [ ] { }`.
+- `dbo.ExpressionTable`, from `Setup/03 Expressions.sql`, has one row and a nullable column of each type, so `IS NULL`
+  is not folded away. An expression of literals, such as `SUBSTRING('Probe Text', 2, 3)`, is folded at compile time, and
+  the folding program is compared like any other.
+- Two variants that compile to the same expression give nothing to compare. A variant that is not valid for a context
+  fails its probe, and the others carry on.
+
+Capture them with `--capture-expressions`, which needs `--server` like `--capture`, and can run with it:
+
+```bash
+InternalsViewer.Query.FullTrace.LayoutInference.exe C:\Temp\Traces\Probes --capture-expressions --server "Server=.;Integrated Security=true;TrustServerCertificate=true"
+```
+
+It records only the probes with no trace yet, or whose query has changed, so families can be added one at a time and a
+cancelled run carries on where it stopped. Each probe takes 10 to 30 seconds and 2 to 10 MB, so the whole set runs
+for hours. Capture into a folder that lasts.
+
+The traces go in `<Output Folder>\Expressions`. Each has `<Probe>.expression.psv`, the probe it recorded, and
+`<Probe>.programs.psv`, its programs. The programs are written at capture, so a run does not load the traces again.
+Delete a `.programs.psv` file to read its trace again. Every run derives from them and writes:
+
+| File | What it holds |
+| --- | --- |
+| `<Layout>.expressions.txt` | Rules, conflicts, shared values, function parameters, handlers by variant, then each family's aligned programs |
+| `<Layout>.expressions.psv` | The proposed `Match` lines, unreviewed |
+
+How the derivation works:
+
+1. Programs that are the same in every trace of a family and context are background, such as plan setup, and are left
+   out.
+2. The rest are paired by owner, the executor's holder and field, and aligned instruction by instruction on their
+   handlers. An instruction a variant replaces is paired with the one it replaces.
+3. A parameter that differs between variants on the same handler is a finding. Operand indexes on loads and stores,
+   heap addresses, and jump targets in programs of different lengths are left out.
+4. A handler's findings merge across contexts and families. Handlers of one template whose names agree become one
+   `Template<*>::Method` line. Handlers that disagree keep a line of their own, ahead of it.
+5. Each line is compared with the `Match` lines in `CompilationTree_All.definition.psv`, as Confirmed, Conflict or New.
+
+Review the lines like layout candidates:
+
+- A line names what the variants have in common at that parameter, which is not always what the parameter means. A
+  branch's mask labelled And and Or is a jump condition. Name the values for what the parameter means.
+- Shared Values lists parameters that only partly follow the variants, such as flag bits. Read the values themselves:
+  `0x42` for a varchar Equal is the int `2` with `0x40` set.
+- Function Parameters lists parameters that hold a different function per variant, such as each aggregate's
+  accumulate step. Handlers By Variant lists instructions whose handler changes with the variant, which names the
+  function that implements it. Neither makes a `Match` line. Note them in the review.
+- Variants listed under No Program Changed carry the variant in an operand value, not in an instruction.
+
+Apply approved lines to `CompilationTree_All.definition.psv`, with its other `Match` lines. There is no preview file for
+it. The first `Match` line whose handler pattern fits an instruction gives the instruction its match text, so a line for
+one handler goes before a pattern that covers it, and only one parameter of a handler can be named. The file serves
+every version, so compare the candidates of each version first, apply only the values they agree on, and tell the user
+about the rest. Then run the compilation tree tests.
+
 ## Limits
 
 - An export only shows the code paths its query ran. Not Seen means unexercised, not wrong.
@@ -282,3 +364,5 @@ does what was meant.
 - A followed block keeps its `<Class>+0x<offset>` name until the review names its structure.
 - Known values come from user tables in the probe database. Columnstore delta store rowgroups and internal tables are
   not in the catalog the tool reads.
+- Expression derivation only sees what changes between variants. A parameter that is the same in every variant of every
+  family stays unnamed.

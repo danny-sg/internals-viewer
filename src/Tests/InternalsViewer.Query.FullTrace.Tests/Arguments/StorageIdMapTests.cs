@@ -81,6 +81,18 @@ public class StorageIdMapTests
         Assert.Equal("Orders", map.GetStorageId(Partition)?.Name);
     }
 
+    [Fact]
+    public void A_Name_Leads_With_Its_Schema_And_An_Object_Is_Named_Schema_Table()
+    {
+        var map = StorageIdMap.Build([Unit(Partition, InRow, AllocationUnitType.InRowData, "Orders", "PK_Orders") with
+                                      {
+                                          SchemaName = "dbo",
+                                          ObjectId = 581577110
+                                      }]);
+
+        Assert.Equal(("dbo.Orders.PK_Orders", "dbo.Orders"), (map.GetHoBt(Partition)?.Name, map.GetObjectName(581577110)));
+    }
+
     private static StorageIdMap Build()
         => StorageIdMap.Build([Unit(Partition, InRow, AllocationUnitType.InRowData, "Orders", "PK_Orders"),
                                Unit(Partition, LargeObject, AllocationUnitType.LargeObjectData, "Orders", "PK_Orders")]);

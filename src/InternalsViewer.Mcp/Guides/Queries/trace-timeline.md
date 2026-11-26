@@ -22,19 +22,19 @@ and never milliseconds. The `trace_` tools change what the user sees, so say wha
 - `query_references` is the call tree's Find. Give it a value, usually an object address, and it names the type and lists
   every function the value was called on, passed to or returned by.
 
-## Crop To query
+## Compilation
 
-Crop To Query, on by default, hides what runs outside the query's execution from the call tree and the Trace Timeline:
-compilation and setup before it, and teardown after it. The tools still see everything, so an arrow, a pin or the playhead
-at a hidden call would point at nothing the user can see.
+Compilation, off by default, hides what runs outside the query's execution from the call tree and the Trace Timeline:
+compilation and setup before it, and teardown after it. Turning it on shows the whole trace. While it is off the tools
+still see everything, so an arrow, a pin or the playhead at a hidden call would point at nothing the user can see.
 
-- The call search looks inside the crop first, so "the first `GetRow`" is the first one the query executed. It only goes
-  outside the crop when the function has no calls inside it.
+- While Compilation is off, the call search looks inside the query's execution first, so "the first `GetRow`" is the
+  first one the query executed. It only goes outside when the function has no calls inside it.
 - When `show_call`, `set_playhead`, `trace_goto_call`, `trace_pin`, `trace_indicate` or `trace_walkthrough` would point at
-  something the crop hides, it turns Crop To Query off and says so in its result. Tell the user you opened it up and why,
-  for example that the call is part of compiling the plan rather than running it.
-- To show the compilation phase on purpose, turn `crop-to-query` off first with `query_set_option`, so the search covers
-  it, and turn it back on when you move on.
+  something hidden, it turns Compilation on and says so in its result. Tell the user you opened it up and why, for
+  example that the call is part of compiling the plan rather than running it.
+- To show the compilation phase on purpose, turn `compilation` on first with `query_set_option`, so the search covers
+  it, and turn it back off when you move on.
 
 ## Pins
 

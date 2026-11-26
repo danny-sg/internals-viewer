@@ -10,6 +10,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Expressions;
 using InternalsViewer.Query.FullTrace.Symbols;
 
@@ -73,6 +74,12 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
     private const string ValueTypeKey = "Value Type";
 
+    private const string ValuePropertyName = "Value";
+
+    private const string NameSeparator = " · ";
+
+    private const int MaximumOwnerSteps = 8;
+
     private const string ListSeparator = ", ";
 
     private const string RowBufferName = "Prefetch Buffer";
@@ -80,6 +87,24 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     private const string SlotName = "Prefetch Buffer Slot";
 
     private const string SlotsField = "Slots";
+
+    private const string PartitionsField = "Partitions";
+
+    private const string BucketPagesField = "Bucket Pages";
+
+    private const string BitmapPagesField = "Bitmap Pages";
+
+    private const string WorkfilePagesField = "Workfile Pages";
+
+    private const string HashTablePageName = "Hash Table Page";
+
+    private const int HashTableOffset = 0x1000;
+
+    private const string SameColumnField = "Column";
+
+    private const string ValueClass = "CVal";
+
+    private const string RecordName = "Record";
 
     private MemoryHistoryReader Memory { get; } = new(tree.Store, at);
 
@@ -110,6 +135,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     private Dictionary<ulong, long> Slots { get; } = [];
 
     private Dictionary<ulong, string> SlotValues { get; } = [];
+
+    private Dictionary<ulong, long> SlotKeys { get; } = [];
+
+    private Dictionary<(ulong Partition, ulong Page), long> WorkfilePages { get; } = [];
 
     public TraceCompileSnapshot Build()
     {
@@ -160,6 +189,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         ReadSlotValues();
 
+        ReadCachedValues();
+
+        ReadRowRecords();
+
         MarkOutputs();
 
         NameFromOwners();
@@ -190,7 +223,15 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         MapStack();
 
+        LinkWrittenSources();
+
         ReadRecords();
+
+        ReadHashRows();
+
+        NameColumns();
+
+        LinkSameColumns();
 
         ValueFromPaths();
 
@@ -443,7 +484,16 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             }
             else if (field is { Target: not null, IsArray: true })
             {
-                foreach (var (index, element) in ReadArray(address, className, field))
+                var elements = ReadArray(address, className, field).ToList();
+
+                if (elements.Count == 0
+                    && Definition.IsWrapper(classes, field.Name)
+                    && tree.IteratorWrappers.TryGetValue(address, out var wrapped))
+                {
+                    elements.Add((0, wrapped.Iterator));
+                }
+
+                foreach (var (index, element) in elements)
                 {
                     Follow(item, field, element, index, depth, order);
                 }
@@ -466,12 +516,72 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             AddRowBuffer(item, address, order);
         }
 
+        if (Definition.IsHashTable(classes))
+        {
+            AddHashTable(item, address, depth, order);
+        }
+
         if (Definition.GetInterface(GetRuleClasses(className)) is { } rule && FindField(rule.OffsetClass, rule.OffsetField) is { } part)
         {
             var owner = new MemoryField(rule.Label, 0, PointerSize) { Target = rule.OwnerClass };
 
             Follow(item, owner, address - (ulong)part.Offset, -1, depth, order);
         }
+    }
+
+    private void AddHashTable(Item group, ulong address, int depth, int order)
+    {
+        var field = new MemoryField(PartitionsField, HashTableOffset, PointerSize) { Target = TraceHashTableLayout.PartitionClass };
+
+        foreach (var partition in TraceHashTableReader.ReadPartitions(tree.Store, address, at, tree.HashPartitions))
+        {
+            Follow(group, field, partition.Address, partition.Index, depth, order);
+
+            if (!Items.TryGetValue(GetLinkKey(group.Key, field.Offset * MaximumElements + partition.Index, partition.Address), out var item))
+            {
+                continue;
+            }
+
+            var workfilePages = partition.Buckets.SelectMany(b => b.Entries)
+                                         .Select(e => tree.Store.GetBlock(e.Row, at))
+                                         .Where(b => b >= 0)
+                                         .Select(b => tree.Store.Blocks[b].Address);
+
+            AddPages(item, BucketPagesField, HashTableOffset, partition.Pages.Select(p => p.BucketPage), order);
+
+            AddPages(item, BitmapPagesField, HashTableOffset + 1, partition.BitmapPages, order);
+
+            foreach (var (page, key) in AddPages(item, WorkfilePagesField, HashTableOffset + 2, workfilePages, order))
+            {
+                WorkfilePages[(partition.Address, page)] = key;
+            }
+        }
+    }
+
+    private List<(ulong Page, long Key)> AddPages(Item owner, string field, int offset, IEnumerable<ulong> pages, int order)
+    {
+        var added = new List<(ulong Page, long Key)>();
+
+        var index = 0;
+
+        foreach (var page in pages.Where(p => p != 0).Distinct().Order())
+        {
+            var key = GetLinkKey(owner.Key, offset * MaximumElements + index, page);
+
+            Edges.Add(new Edge(owner.Key, key, order + offset * MaximumElements + index) { Index = index, Field = field, Offset = offset });
+
+            Items[key] = new Item(key, TraceCompileNodeType.EmbeddedObject, $"0x{page:X}", HashTablePageName, 0, GetAllocated(page), null)
+            {
+                Level = owner.Level,
+                Owner = owner
+            };
+
+            added.Add((page, key));
+
+            index++;
+        }
+
+        return added;
     }
 
     private void AddRowBuffer(Item iterator, ulong address, int order)
@@ -515,10 +625,14 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             {
                 Level = iterator.Level,
                 Owner = Items[key],
-                Value = value
+                Value = value,
+                IsData = value is not null,
+                IsHeld = value is not null
             };
 
             Slots[slot] = key;
+
+            SlotKeys[slot] = slotKey;
 
             if (value is not null)
             {
@@ -578,9 +692,45 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
             foreach (var operand in children[program.Key].Where(c => c.Edge!.Field == rule.OperandsField && Items.ContainsKey(c.Key)))
             {
-                RemoveTree(operand);
+                RemoveUnshared(operand);
             }
         }
+    }
+
+    private void RemoveUnshared(Item item)
+    {
+        var removed = new HashSet<long>();
+
+        var pending = new Stack<long>([item.Key]);
+
+        while (pending.TryPop(out var key))
+        {
+            if (removed.Add(key))
+            {
+                foreach (var child in Items.Values.Where(i => i.Parent == key))
+                {
+                    pending.Push(child.Key);
+                }
+            }
+        }
+
+        foreach (var key in removed.Where(k => k != item.Key))
+        {
+            if (Edges.FindLast(e => e.Child == key
+                                    && !removed.Contains(e.Parent)
+                                    && Items.TryGetValue(e.Parent, out var owner)
+                                    && e.Field is { } field
+                                    && Definition.IsOwned(GetRuleClasses(owner.LayoutClass), field)) is not { } edge)
+            {
+                continue;
+            }
+
+            Items[key].Parent = edge.Parent;
+
+            Items[key].Edge = edge;
+        }
+
+        RemoveTree(item);
     }
 
     private void BindDirectValues(Item executor, List<(Item Item, Edge Edge)> values, ulong directValues, string field)
@@ -611,9 +761,16 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         {
             if (SlotValues.TryGetValue(pointer, out var value))
             {
-                item.Value ??= value;
+                if (item.Value is null)
+                {
+                    item.Value = value;
+
+                    item.IsData = true;
+                }
 
                 item.LinkValues.TryAdd(field, value);
+
+                item.Sources.Add(SlotKeys[pointer]);
             }
         }
     }
@@ -633,11 +790,13 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     {
         var latest = new Dictionary<long, (ulong Source, TracePosition Position, Item? Box)>();
 
+        var found = new Dictionary<(ulong Pointer, long Except), Item?>();
+
         foreach (var (source, target, position, label) in tree.Fills.Where(f => f.Position <= at))
         {
-            var box = FindBox(source, null);
+            var box = Find(source, null);
 
-            if (FindBox(target, box) is not { } filled)
+            if (Find(target, box) is not { } filled)
             {
                 continue;
             }
@@ -661,6 +820,30 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             {
                 CopyElementValues(box, Items[key]);
             }
+
+            if (box is not null)
+            {
+                Items[key].Sources.Add(box.Key);
+
+                foreach (var element in GetElements(Items[key]).Where(e => e.Sources.Count == 0))
+                {
+                    element.Sources.Add(box.Key);
+                }
+            }
+        }
+
+        Item? Find(ulong pointer, Item? except)
+        {
+            var key = (pointer, except?.Key ?? long.MinValue);
+
+            if (!found.TryGetValue(key, out var box))
+            {
+                box = FindBox(pointer, except);
+
+                found[key] = box;
+            }
+
+            return box;
         }
     }
 
@@ -701,13 +884,18 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             if (FindBox(writer, null) is { } box && FindBox(target, box) is { } written)
             {
                 box.Written = written.Key;
+
+                if (!box.Fills.Contains(written.Key))
+                {
+                    box.Fills.Add(written.Key);
+                }
             }
         }
     }
 
     private IEnumerable<TraceCompileProperty> GetWrittenProperties(Item item)
         => item.Written is { } key && Items.TryGetValue(key, out var written)
-            ? GetElements(written).Where(e => e.Value is not null).Select(e => new TraceCompileProperty(GetTitle(e), e.Value!))
+            ? GetElements(written).Where(e => e.Value is not null).Select(e => new TraceCompileProperty(GetTitle(e), e.Value!, true))
             : [];
 
     private string GetTitle(Item item)
@@ -737,6 +925,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 && PlanOutputValueReader.ReadVariant(memory, new VariantLocator(locator), sqlType) is { } value)
             {
                 elements[index].Value = value;
+
+                elements[index].IsData = true;
+
+                elements[index].IsHeld = true;
             }
         }
 
@@ -745,15 +937,21 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
     private void CopyElementValues(Item source, Item target)
     {
-        var values = GetElements(source).Select(e => e.Value).ToList();
+        var sources = GetElements(source);
 
         var elements = GetElements(target);
 
-        for (var index = 0; index < Math.Min(values.Count, elements.Count); index++)
+        for (var index = 0; index < Math.Min(sources.Count, elements.Count); index++)
         {
-            if (values[index] is { } value)
+            if (sources[index].Value is { } value)
             {
                 elements[index].Value = value;
+
+                elements[index].IsData = sources[index].IsData;
+
+                elements[index].IsHeld = sources[index].IsHeld;
+
+                elements[index].Sources.Add(sources[index].Key);
             }
         }
     }
@@ -855,7 +1053,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             ? objectClass
             : field.IsObjectArray ? field.Target : null;
 
-        if (Definition.IsHidden(RootStage, GetRuleClasses(className ?? field.Target!)))
+        var targetClasses = GetRuleClasses(className ?? field.Target!);
+
+        if (Definition.IsHidden(RootStage, targetClasses)
+            || (Definition.GetWriterClass(targetClasses) is { } writerClass && !tree.IsWrittenBy(address, writerClass)))
         {
             return;
         }
@@ -972,9 +1173,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     }
 
     private string? GetVtableClass(ulong address)
-        => Memory.TryRead(address, out ulong vtable) && vtable != 0 && tree.GetSymbol(vtable) is { } symbol
-            ? VtableResolver.GetClassName(symbol)
-            : null;
+        => Memory.TryRead(address, out ulong vtable) && vtable != 0 ? tree.GetVtableClass(vtable) : null;
 
     private string? GetSourceName(ulong address, string className)
         => Definition.GetNameSource(GetRuleClasses(className)) is { } fieldName
@@ -1082,9 +1281,31 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         }
     }
 
+    private string? GetStorageName(ulong address, string className, List<string> classes)
+    {
+        if (Definition.GetHoBtNameField(classes) is { } hobtField
+            && FindField(className, hobtField) is { } hobt
+            && TryReadNumber(address + (ulong)hobt.Offset, hobt.Length, out var hobtId)
+            && tree.GetHoBtName(hobtId) is { } hobtName)
+        {
+            return hobtName;
+        }
+
+        return Definition.GetObjectNameField(classes) is { } objectField
+               && FindField(className, objectField) is { } objectId
+               && TryReadNumber(address + (ulong)objectId.Offset, objectId.Length, out var id)
+            ? tree.GetObjectName((int)id)
+            : null;
+    }
+
     private void Describe(Item item, ulong address, string className)
     {
         var classes = GetRuleClasses(className);
+
+        if (GetStorageName(address, className, classes) is { } storageName)
+        {
+            item.Value = storageName;
+        }
 
         item.Value ??= Definition.GetValueText(classes, k => GetFieldText(address, className, k));
 
@@ -1111,9 +1332,13 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         {
             var value = new VariantLocator(locator);
 
-            if (value.Status != VariantStatus.Empty)
+            if (value.Status != VariantStatus.Empty && item.Value is null)
             {
-                item.Value ??= PlanOutputValueReader.ReadVariant(Memory, value, sqlType);
+                item.Value = PlanOutputValueReader.ReadVariant(Memory, value, sqlType);
+
+                item.IsData = item.Value is not null;
+
+                item.IsHeld = item.IsData;
             }
         }
     }
@@ -1140,6 +1365,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                     item.Value = string.Join(ListSeparator, values);
 
                     item.ValueSources = sources;
+
+                    item.IsData = sources.Any(s => s.IsData);
 
                     break;
                 }
@@ -1183,18 +1410,22 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         {
             var classes = GetRuleClasses(item.LayoutClass).Union(GetRuleClasses(item.Name));
 
-            if (Definition.GetValuePath(classes) is { } path)
+            if (Definition.GetValuePath(classes) is { } path && FindSource(item, path, 0, children) is { } source)
             {
-                item.Value = FindValue(item, path, 0, children);
+                item.Value = source.Value;
+
+                item.IsData = source.IsData;
+
+                item.Sources.Add(source.Key);
             }
         }
     }
 
-    private static string? FindValue(Item item, IReadOnlyList<string> path, int step, ILookup<(long Parent, string? Field), Item> children)
+    private static Item? FindSource(Item item, IReadOnlyList<string> path, int step, ILookup<(long Parent, string? Field), Item> children)
         => step == path.Count
-            ? item.Value
+            ? item.Value is null ? null : item
             : children[(item.Key, path[step])].OrderBy(c => c.Edge!.Index)
-                                              .Select(c => FindValue(c, path, step + 1, children))
+                                              .Select(c => FindSource(c, path, step + 1, children))
                                               .FirstOrDefault(v => v is not null);
 
     private void ValueFromReferences()
@@ -1250,6 +1481,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 if (instructions[index] is { } instruction && depths[index].IsKnown)
                 {
                     instruction.Depth = depths[index];
+
+                    AddTaken(instruction, instructions, depths, index);
                 }
 
                 if (Definition.GetArguments(handlers[index]) is not { } names || !depths[index].IsKnown)
@@ -1266,6 +1499,50 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                         item.Role = names[argument];
                     }
                 }
+            }
+        }
+    }
+
+    private void AddTaken(Item instruction, Item?[] instructions, ExpressionStackDepth[] depths, int index)
+    {
+        if (GetStackCounts(instruction, GetRuleClasses(instruction.LayoutClass)) is not (> 0 and var taken, _))
+        {
+            return;
+        }
+
+        for (var slot = depths[index].Before - taken; slot < depths[index].Before; slot++)
+        {
+            if (slot >= 0 && GetProducer(depths, index, slot) is { } producer && instructions[producer] is { } item)
+            {
+                instruction.Taken.Add(item);
+
+                instruction.Sources.Add(item.Key);
+            }
+        }
+    }
+
+    private void LinkWrittenSources()
+    {
+        var children = Items.Values.Where(i => i.Parent != NoParent).ToLookup(i => i.Parent);
+
+        foreach (var writer in Items.Values.Where(i => i.Written is not null).ToList())
+        {
+            if (!Items.TryGetValue(writer.Written!.Value, out var written))
+            {
+                continue;
+            }
+
+            written.Sources.Add(writer.Key);
+
+            var output = children[writer.Key].SelectMany(p => children[p.Key]).FirstOrDefault(i => i.IsOutput && i.Taken.Count > 0);
+
+            var elements = GetElements(written);
+
+            for (var index = 0; index < elements.Count; index++)
+            {
+                elements[index].Sources.Add(output is not null && index < output.Taken.Count ? output.Taken[index].Key : writer.Key);
+
+                elements[index].Via.Add(writer.Key);
             }
         }
     }
@@ -1301,19 +1578,59 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             {
                 var next = instruction.Address + (ulong)code.Size;
 
-                if (children[instruction.Key].FirstOrDefault(c => c.Edge!.Field == rule.OperandsField) is not { } value
-                    || Definition.GetRead(GetRuleClasses(value.LayoutClass)) is not { } label
-                    || ReadPushed(executor.Address, next, instruction.Depth!.Value.Before) is not { } record)
+                if (GetOperand(children, instruction, rule.OperandsField) is not { } value)
                 {
                     continue;
                 }
 
-                value.ReadProperty = new TraceCompileProperty(label, record);
+                instruction.Sources.Add(value.Key);
+
+                var classes = GetRuleClasses(value.LayoutClass);
+
+                var label = Definition.GetRead(classes);
+
+                var isLoaded = value.Value is null && Definition.IsLoadedValue(classes);
+
+                if ((label is null && !isLoaded) || FindPushed(executor.Address, next, instruction.Depth!.Value.Before) is not { } pushed)
+                {
+                    continue;
+                }
+
+                if (label is not null && ReadRecord(pushed.Memory, pushed.Variant, pushed.Position) is { } record)
+                {
+                    value.ReadProperty = new TraceCompileProperty(label, record);
+                }
+
+                if (isLoaded && ReadLoadedValue(pushed.Memory, pushed.Variant, GetOperandType(program.Address, instruction)) is { } loaded)
+                {
+                    SetLoadedValue(value, loaded, false);
+
+                    foreach (var reader in value.Links.Select(l => Items.GetValueOrDefault(l)).OfType<Item>())
+                    {
+                        if (Definition.GetHashRowField(GetRuleClasses(reader.LayoutClass)) is not null)
+                        {
+                            reader.ReadAt = pushed.Position;
+                        }
+                    }
+
+                    if (instruction.Value is null)
+                    {
+                        instruction.Value = loaded;
+
+                        instruction.IsData = true;
+                    }
+                }
             }
         }
     }
 
-    private string? ReadPushed(ulong executor, ulong next, int slot)
+    private Item? GetOperand(ILookup<long, Item> children, Item instruction, string field)
+        => children[instruction.Key].FirstOrDefault(c => c.Edge!.Field == field)
+           ?? instruction.Links.Where(t => instruction.LinkFields.GetValueOrDefault(t) == field)
+                               .Select(t => Items.GetValueOrDefault(t))
+                               .FirstOrDefault(i => i is not null);
+
+    private (MemoryHistoryReader Memory, ulong Variant, TracePosition Position)? FindPushed(ulong executor, ulong next, int slot)
     {
         var layout = Layout.Executor;
 
@@ -1351,17 +1668,117 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         var memory = new MemoryHistoryReader(tree.Store, position);
 
-        if (!memory.TryRead(executor + (ulong)layout.StackField.Offset, out ulong stack) || stack == 0)
+        return memory.TryRead(executor + (ulong)layout.StackField.Offset, out ulong stack) && stack != 0
+            ? (memory, stack + (ulong)(slot * Layout.RowBuffer.EntryField.Length), position)
+            : null;
+    }
+
+    private string? ReadRecord(MemoryHistoryReader memory, ulong variant, TracePosition position)
+        => VariantLocator.Read(memory, -1, variant) is { } locator
+           && new VariantLocator(locator) is { Status: VariantStatus.Value, Value: > 0 } pushed
+            ? tree.GetRecord(pushed.Value, position)
+            : null;
+
+    private string? ReadLoadedValue(MemoryHistoryReader memory, ulong variant, SqlTypeInfo? operandType)
+    {
+        var type = memory.TryRead(variant + (ulong)Layout.RowBuffer.TypeField.Offset, out byte own) && own != 0
+            ? own
+            : operandType?.TypeId ?? 0;
+
+        return SqlTypeHelpers.TryGetSqlType(type, out var sqlType) && VariantLocator.Read(memory, -1, variant) is { } locator
+            ? PlanOutputValueReader.ReadVariant(memory, new VariantLocator(locator), sqlType)
+            : null;
+    }
+
+    private SqlTypeInfo? GetOperandType(ulong program, Item instruction)
+        => Memory.TryRead(instruction.Address + (ulong)Layout.CodeInstruction.FirstParameterField.Offset, out int index)
+           && ReadElement(ReadPointer(program + (ulong)Layout.Expression.OperandsField.Offset), index) is > 0 and var operand
+            ? GetReferenceType(operand)
+            : null;
+
+    private SqlTypeInfo? GetReferenceType(ulong pointer)
+    {
+        if (pointer == 0)
         {
             return null;
         }
 
-        var variant = stack + (ulong)(slot * Layout.RowBuffer.EntryField.Length);
+        var start = pointer;
 
-        return VariantLocator.Read(memory, -1, variant) is { } locator
-               && new VariantLocator(locator) is { Status: VariantStatus.Value, Value: > 0 } pushed
-            ? tree.GetRecord(pushed.Value, position)
-            : null;
+        foreach (var rule in Definition.GetInterfaceRules())
+        {
+            if (FindField(rule.OffsetClass, rule.OffsetField) is { } part
+                && GetVtableClass(pointer - (ulong)part.Offset) is { } ownerClass
+                && ownerClass == GetVtableClass(pointer)
+                && Layout.IsA(ownerClass, rule.OwnerClass))
+            {
+                start = pointer - (ulong)part.Offset;
+
+                break;
+            }
+        }
+
+        if (GetVtableClass(start) is not { } className
+            || Definition.GetTypeFields(GetRuleClasses(className)) is not { } names
+            || FindField(className, names.Type) is not { } typeField
+            || !Memory.TryRead(start + (ulong)typeField.Offset, out ulong header))
+        {
+            return null;
+        }
+
+        var details = FindField(className, names.Details) is { } detailsField
+                      && Memory.TryRead(start + (ulong)detailsField.Offset, out ulong found)
+            ? found
+            : 0;
+
+        return SqlTypeInfo.Create(header, details);
+    }
+
+    private void ReadCachedValues()
+    {
+        foreach (var item in Items.Values.Where(i => i.Address != 0).ToList())
+        {
+            if (Definition.GetCachedValue(GetRuleClasses(item.LayoutClass)) is not { } rule
+                || FindField(item.LayoutClass, rule.VariantField) is not { } variant
+                || FindField(item.LayoutClass, rule.TypeField) is not { } typeField)
+            {
+                continue;
+            }
+
+            var type = GetReferenceType(ReadPointer(item.Address + (ulong)typeField.Offset));
+
+            if (ReadLoadedValue(Memory, item.Address + (ulong)variant.Offset, type) is not { } value)
+            {
+                continue;
+            }
+
+            SetLoadedValue(item, value, true);
+
+            if (FindField(item.LayoutClass, rule.ValueField) is { } valueField
+                && ReadPointer(item.Address + (ulong)valueField.Offset) is > 0 and var target)
+            {
+                foreach (var read in Items.Values.Where(i => i.Address == target))
+                {
+                    if (read.Value is null)
+                    {
+                        SetLoadedValue(read, value, false);
+                    }
+
+                    item.Sources.Add(read.Key);
+                }
+            }
+        }
+    }
+
+    private static void SetLoadedValue(Item item, string value, bool isHeld)
+    {
+        item.Value = value;
+
+        item.IsData = true;
+
+        item.IsHeld = isHeld;
+
+        item.ValueProperty = new TraceCompileProperty(ValuePropertyName, value, true, isHeld);
     }
 
     private (ulong Address, string ClassName) FollowPath(ulong address, string className, IReadOnlyList<string> path)
@@ -1770,6 +2187,15 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     }
 
     private string? GetStack(Item item, IEnumerable<string> classes)
+        => GetStackCounts(item, classes) switch
+        {
+            (> 0 and var taken, > 0 and var left) => $"{PopText} {taken}{ListSeparator}{PushText} {left}",
+            (> 0 and var taken, _) => $"{PopText} {taken}",
+            (_, > 0 and var left) => $"{PushText} {left}",
+            _ => null
+        };
+
+    private (int Taken, int Left)? GetStackCounts(Item item, IEnumerable<string> classes)
     {
         if (Definition.GetStackField(classes) is not { } field
             || !int.TryParse(GetText(item, field), NumberStyles.Integer, CultureInfo.InvariantCulture, out var change))
@@ -1784,15 +2210,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         var taken = Math.Max(change + result, 0);
 
-        var left = taken - change;
-
-        return (taken, left) switch
-        {
-            (> 0, > 0) => $"{PopText} {taken}{ListSeparator}{PushText} {left}",
-            (> 0, _) => $"{PopText} {taken}",
-            (_, > 0) => $"{PushText} {left}",
-            _ => null
-        };
+        return (taken, taken - change);
     }
 
     private string? GetJumpText(Item item)
@@ -1997,21 +2415,26 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 ChildGroups = item.ChildGroups,
                 ValueType = item.ValueType,
                 Value = item.Value,
+                IsData = item.IsData,
+                IsHeld = item.IsHeld,
                 ObjectClass = item.ObjectClass,
                 Links = [.. item.Links.Distinct()],
                 Fills = [.. item.Fills.Distinct()],
+                Sources = GetSources(item),
+                Via = [.. item.Via.Where(v => v != item.Key && Items.ContainsKey(v)).Distinct()],
                 LinkFields = item.LinkFields,
                 LinkValues = item.LinkValues,
                 Properties = [.. GetProperties(item, classes),
-                              .. new[] { item.ReadProperty, item.CurrentProperty }.OfType<TraceCompileProperty>(),
+                              .. new[] { item.ValueProperty, item.ReadProperty, item.CurrentProperty }.OfType<TraceCompileProperty>(),
                               .. GetWrittenProperties(item)],
                 IsList = item.Type != TraceCompileNodeType.EmbeddedObject && Definition.IsList(classes),
                 IsNested = item.IsNested,
                 Headings = Definition.GetHeadings(classes),
                 IsCurrent = item.IsCurrent,
                 IsOwned = field is not null && Definition.IsOwned(parentClasses, field),
+                IsInput = field is not null && Definition.IsInput(parentClasses, field),
                 IsWrapped = field is not null && Definition.IsWrapper(parentClasses, field),
-                IsFolded = field is not null && Definition.IsFolded(parentClasses, field),
+                IsCollapsed = field is not null && Definition.IsCollapsed(parentClasses, field),
                 IsNameOnly = field is not null && Definition.IsNameOnly(parentClasses, field),
                 IsOutput = item.IsOutput,
                 IsOutside = item.IsOutside,
@@ -2116,9 +2539,207 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         => item.Type == TraceCompileNodeType.Stage || item is { Type: TraceCompileNodeType.EmbeddedObject, IsNested: false }
             ? []
             : [.. Definition.GetProperties(classes).Where(f => IsListed(item, classes, f))
-                                                   .Select(f => (Name: f, Value: GetText(item, f)))
+                                                   .Select(f => (Name: f, Value: GetPropertyText(item, classes, f)))
                                                    .Where(p => p.Value is { Length: > 0 })
                                                    .Select(p => new TraceCompileProperty(p.Name, p.Value!))];
+
+    private string? GetPropertyText(Item item, List<string> classes, string field)
+    {
+        var text = GetText(item, field);
+
+        return text is not null
+               && field == Definition.GetHoBtNameField(classes)
+               && FindField(item.LayoutClass, field) is { } hobtField
+               && TryReadNumber(item.Address + (ulong)hobtField.Offset, hobtField.Length, out var hobt)
+               && tree.GetHoBtName(hobt) is { } name
+            ? $"{name}{NameSeparator}{text}"
+            : text;
+    }
+
+    private void NameColumns()
+    {
+        foreach (var item in Items.Values.Where(i => i.Value is null))
+        {
+            if (Definition.GetColumnName(GetRuleClasses(item.LayoutClass)) is not { } rule
+                || FindField(item.LayoutClass, rule.OrdinalField) is not { } ordinalField
+                || !TryReadNumber(item.Address + (ulong)ordinalField.Offset, ordinalField.Length, out var ordinal)
+                || FindOwner(item, rule.OwnerClass) is not { } owner
+                || FindField(owner.LayoutClass, rule.HoBtField) is not { } hobtField
+                || !TryReadNumber(owner.Address + (ulong)hobtField.Offset, hobtField.Length, out var hobt))
+            {
+                continue;
+            }
+
+            item.Value = tree.GetColumnName(hobt, (int)ordinal);
+        }
+    }
+
+    private List<long> GetSources(Item item)
+    {
+        var sources = item.Sources.Concat(item.ValueSources.Select(s => s.Key)).ToList();
+
+        if (sources.Count == 0 && item.IsData)
+        {
+            sources.AddRange(item.Links);
+        }
+
+        return [.. sources.Where(s => s != item.Key && Items.ContainsKey(s)).Distinct()];
+    }
+
+    private void ReadHashRows()
+    {
+        var rows = new Dictionary<(ulong Partition, TracePosition At), ulong>();
+
+        foreach (var item in Items.Values.Where(i => i.Address != 0).ToList())
+        {
+            if (Definition.GetHashRowField(GetRuleClasses(item.LayoutClass)) is not { } name
+                || FindField(item.LayoutClass, name) is not { } field
+                || ReadPointer(item.Address + (ulong)field.Offset) is not (> 0 and var partitionField)
+                || ReadPointer(partitionField) is not (> 0 and var partition))
+            {
+                continue;
+            }
+
+            var readAt = item.ReadAt ?? at;
+
+            if (!rows.TryGetValue((partition, readAt), out var row))
+            {
+                row = TraceHashTableReader.GetCurrentRow(tree.Store, partition, readAt);
+
+                rows[(partition, readAt)] = row;
+            }
+
+            if (row == 0
+                || tree.Store.GetBlock(row, at) is not (>= 0 and var block)
+                || !WorkfilePages.TryGetValue((partition, tree.Store.Blocks[block].Address), out var key)
+                || !Items.TryGetValue(key, out var page))
+            {
+                continue;
+            }
+
+            item.Sources.Add(key);
+
+            page.IsCurrent = true;
+        }
+    }
+
+    private void ReadRowRecords()
+    {
+        foreach (var item in Items.Values.Where(i => i.Address != 0 && i.Value is null))
+        {
+            if (Definition.GetRecord(GetRuleClasses(item.LayoutClass)) is not { } rule
+                || FindField(item.LayoutClass, rule.Field) is not { } field
+                || ReadPointer(item.Address + (ulong)field.Offset) is not (> 0 and var pointer)
+                || ReadRecord(item, rule, pointer) is not { } record)
+            {
+                continue;
+            }
+
+            item.Value = record;
+
+            item.IsData = true;
+
+            item.ValueProperty = new TraceCompileProperty(RecordName, record, true);
+
+            if (Items.TryGetValue(item.Parent, out var owner))
+            {
+                owner.Sources.Add(item.Key);
+            }
+        }
+    }
+
+    private string? ReadRecord(Item item, TraceCompileDefinition.RecordRule rule, ulong pointer)
+    {
+        if (rule.SlotField is null)
+        {
+            return tree.GetRecord(pointer, at);
+        }
+
+        return FindField(item.LayoutClass, rule.SlotField) is { } slotField
+               && Memory.TryRead(item.Address + (ulong)slotField.Offset, out int slot)
+            ? tree.GetBufferRecord(pointer, slot, at)
+            : null;
+    }
+
+    private void LinkSameColumns()
+    {
+        var columns = new List<(Item Item, Item Owner, ulong HoBt, ulong Ordinal)>();
+
+        foreach (var item in Items.Values.Where(i => i.Address != 0))
+        {
+            if (Definition.GetSameColumn(GetRuleClasses(item.LayoutClass)) is not { } rule
+                || FindField(item.LayoutClass, rule.OrdinalField) is not { } ordinalField
+                || !TryReadNumber(item.Address + (ulong)ordinalField.Offset, ordinalField.Length, out var ordinal)
+                || FindOwner(item, rule.OwnerClass) is not { } owner
+                || FindField(owner.LayoutClass, rule.HoBtField) is not { } hobtField
+                || !TryReadNumber(owner.Address + (ulong)hobtField.Offset, hobtField.Length, out var hobt))
+            {
+                continue;
+            }
+
+            columns.Add((item, owner, hobt, ordinal));
+        }
+
+        var counts = columns.GroupBy(c => c.Owner.Key).ToDictionary(g => g.Key, g => g.Count());
+
+        var operands = Items.Values.Where(i => i.Taken.Count > 0)
+                                   .SelectMany(i => Items.Values.Where(o => o.Parent == i.Key).Select(o => (Operand: o.Key, Instruction: i)))
+                                   .ToLookup(o => o.Operand, o => o.Instruction);
+
+        foreach (var column in columns.GroupBy(c => (c.HoBt, c.Ordinal)))
+        {
+            var writer = column.MaxBy(c => counts[c.Owner.Key]);
+
+            if (counts[writer.Owner.Key] <= 1 || GetOwnerBox(writer.Item) is not { } box)
+            {
+                continue;
+            }
+
+            if (FindOwner(writer.Item, ValueClass) is { } target
+                && operands[target.Key].FirstOrDefault() is { } instruction
+                && GetElementIndex(writer.Item) is >= 0 and var index
+                && index < instruction.Taken.Count)
+            {
+                writer.Item.Sources.Add(instruction.Taken[index].Key);
+
+                writer.Item.Via.Add(instruction.Key);
+
+                for (var owner = Items.GetValueOrDefault(writer.Item.Parent);
+                     owner is not null;
+                     owner = Items.GetValueOrDefault(owner.Parent))
+                {
+                    writer.Item.Via.Add(owner.Key);
+
+                    if (owner == target)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            foreach (var reader in column.Where(c => counts[c.Owner.Key] == 1))
+            {
+                AddLink(reader.Item, box.Key, SameColumnField);
+            }
+        }
+    }
+
+    private Item? FindOwner(Item item, string ownerClass)
+    {
+        var owner = Items.GetValueOrDefault(item.Parent);
+
+        for (var step = 0; step < MaximumOwnerSteps && owner is not null; step++)
+        {
+            if (Layout.IsA(owner.LayoutClass, ownerClass))
+            {
+                return owner;
+            }
+
+            owner = Items.GetValueOrDefault(owner.Parent);
+        }
+
+        return null;
+    }
 
     private bool IsListed(Item item, List<string> classes, string field)
         => Definition.GetReplaced(classes, field) is not { } replaced
@@ -2314,7 +2935,11 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     private string GetClassName(ulong address, string fallback) => address == 0 ? fallback : GetObjectClass(address) ?? fallback;
 
     private string? GetObjectClass(ulong address)
-        => Known.TryGetValue(address, out var item) && !IsReused(address, item) ? item.ClassName : tree.GetClass(address, at);
+        => Known.TryGetValue(address, out var item) && !IsReused(address, item)
+            ? item.ClassName
+            : tree.IteratorWrappers.TryGetValue(address, out var wrapper) && wrapper.From <= at
+                ? wrapper.ClassName
+                : tree.GetClass(address, at);
 
     private bool IsReused(ulong address, TraceCompileTreeObject item)
         => tree.Store.GetBlock(address, at) is >= 0 and var block && tree.Store.Blocks[block].FromPosition > item.FromPosition;
@@ -2405,6 +3030,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         public string? Value { get; set; }
 
+        public bool IsData { get; set; }
+
+        public bool IsHeld { get; set; }
+
         public List<Item> ValueSources { get; set; } = [];
 
         public long? Copies { get; init; }
@@ -2414,6 +3043,14 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         public List<long> Links { get; } = [];
 
         public List<long> Fills { get; } = [];
+
+        public List<long> Sources { get; } = [];
+
+        public List<long> Via { get; } = [];
+
+        public List<Item> Taken { get; } = [];
+
+        public TracePosition? ReadAt { get; set; }
 
         public Dictionary<long, string> LinkFields { get; } = [];
 
@@ -2436,6 +3073,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         public TraceCompileProperty? CurrentProperty { get; set; }
 
         public TraceCompileProperty? ReadProperty { get; set; }
+
+        public TraceCompileProperty? ValueProperty { get; set; }
 
         public long? Written { get; set; }
 

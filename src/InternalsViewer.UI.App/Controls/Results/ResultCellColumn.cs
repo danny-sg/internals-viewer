@@ -50,6 +50,10 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
 
     private const string SwatchText = "00";
 
+    private const string ChangedValueBrush = "ChangedValueBrush";
+
+    private const string LabelGap = "  ";
+
     private static readonly CornerRadius MarkerSwatchCorner = new(2);
 
     private static readonly Thickness CellPadding = new(8, 0, 4, 0);
@@ -83,6 +87,8 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
 
     public ResultAlignment Alignment { get; init; } = ResultAlignment.Left;
 
+    public bool IsOffset { get; init; }
+
     /// <summary>
     /// Raised when a page address or row identifier link is clicked
     /// </summary>
@@ -108,7 +114,7 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
         }
 
         var text = value is PageAddress or RowIdentifier or ObjectValue or StringValue or CallValue or BadgeText
-                            or ColouredText or Models.SwatchText or ActionText
+                            or ColouredText or Models.SwatchText or ActionText or ChangedText
             ? value.ToString()
             : ResultRowConverter.FormatValue(value);
 
@@ -216,6 +222,10 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
                 ApplyColoured(host, colouredText);
                 break;
 
+            case ChangedText changedText:
+                ApplyChanged(host, changedText);
+                break;
+
             default:
                 ApplyText(host, ResultRowConverter.FormatValue(value));
                 break;
@@ -226,7 +236,7 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
 
     private static void ApplyText(ContentControl host, string text)
     {
-        if (host.Content is TextBlock textBlock)
+        if (host.Content is TextBlock { Tag: not ChangedText } textBlock)
         {
             if (textBlock.Text != text)
             {
@@ -245,6 +255,26 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
         HexText.Apply(block, text);
 
         host.Content = block;
+    }
+
+    private static void ApplyChanged(ContentControl host, ChangedText value)
+    {
+        if (host.Content is not TextBlock { Tag: ChangedText } textBlock)
+        {
+            textBlock = new TextBlock
+            {
+                Padding = CellPadding,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            host.Content = textBlock;
+        }
+
+        textBlock.Tag = value;
+
+        textBlock.Inlines.Clear();
+
+        HexText.AddRuns(textBlock.Inlines, value.Text, value.Change, Resource(ChangedValueBrush));
     }
 
     private static void ApplyString(ContentControl host, StringValue value)
@@ -639,7 +669,14 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
 
         panel.Tag = value;
 
-        HexText.Apply((TextBlock)panel.Children[0], value.Text);
+        var text = (TextBlock)panel.Children[0];
+
+        HexText.Apply(text, value.Text);
+
+        if (value.Label is { } label)
+        {
+            text.Inlines.Add(new Run { Text = $"{LabelGap}{label}", Foreground = Resource("TextFillColorSecondaryBrush") });
+        }
 
         for (var index = 0; index < value.Actions.Count; index++)
         {
@@ -658,7 +695,7 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
         }
         else
         {
-            SetLinkText(button, link.Text);
+            SetLinkText(button, link.Text, link.Change);
         }
 
         ToolTipService.SetToolTip(button, link.Glyph is null ? null : link.Text);
@@ -666,11 +703,20 @@ internal sealed class ResultCellColumn(int ordinal) : TableViewColumn
         button.Tag = link;
     }
 
-    private static void SetLinkText(HyperlinkButton button, string text)
+    private static void SetLinkText(HyperlinkButton button, string text, TextChange? change = null)
     {
         var block = button.Content as TextBlock ?? new TextBlock { TextLineBounds = TextLineBounds.TrimToCapHeight };
 
-        HexText.Apply(block, text);
+        if (change is { } changed)
+        {
+            block.Inlines.Clear();
+
+            HexText.AddRuns(block.Inlines, text, changed, Resource(ChangedValueBrush));
+        }
+        else
+        {
+            HexText.Apply(block, text);
+        }
 
         button.Content = block;
     }

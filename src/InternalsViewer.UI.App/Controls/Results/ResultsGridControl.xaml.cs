@@ -116,6 +116,19 @@ public sealed partial class ResultsGridControl : UserControl
         set => SetValue(VersionProperty, value);
     }
 
+    public static readonly DependencyProperty IsOffsetVisibleProperty =
+        DependencyProperty.Register(
+            nameof(IsOffsetVisible),
+            typeof(bool),
+            typeof(ResultsGridControl),
+            new PropertyMetadata(true, OnIsOffsetVisibleChanged));
+
+    public bool IsOffsetVisible
+    {
+        get => (bool)GetValue(IsOffsetVisibleProperty);
+        set => SetValue(IsOffsetVisibleProperty, value);
+    }
+
     private Size _lastKnownSize = new(800, 600);
 
     public ResultsGridControl()
@@ -182,6 +195,8 @@ public sealed partial class ResultsGridControl : UserControl
                 CallClicked = CallClicked is null ? null : OnCallClicked,
                 Hovered = CellHovered is null ? null : OnCellHovered,
                 CanSort = column.IsSortable,
+                IsOffset = column.IsOffset,
+                Visibility = column.IsOffset && !IsOffsetVisible ? Visibility.Collapsed : Visibility.Visible
             };
 
             if (column.SortDirection is { } direction)
@@ -836,8 +851,29 @@ public sealed partial class ResultsGridControl : UserControl
         ResultDetailsPanel.Fill(host, details(row));
     }
 
+    private void ApplyOffsetVisibility()
+    {
+        if (ResultsTable is not { } table)
+        {
+            return;
+        }
+
+        var visibility = IsOffsetVisible ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var column in table.Columns.OfType<ResultCellColumn>())
+        {
+            if (column.IsOffset)
+            {
+                column.Visibility = visibility;
+            }
+        }
+    }
+
     private static void OnRowNameChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((ResultsGridControl)d).UpdateStatus();
+
+    private static void OnIsOffsetVisibleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((ResultsGridControl)d).ApplyOffsetVisibility();
 
     private static void OnRowDetailsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((ResultsGridControl)d).Rebuild();

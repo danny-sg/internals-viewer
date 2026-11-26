@@ -24,6 +24,7 @@
             <SolidColorBrush x:Key="CppLocalBrush" Color="#8F00B4" />
             <SolidColorBrush x:Key="SearchHighlightBrush" Color="#FFE066" />
             <SolidColorBrush x:Key="SearchHighlightForegroundBrush" Color="#000000" />
+            <SolidColorBrush x:Key="ChangedValueBrush" Color="#006400" />
         </ResourceDictionary>
 
         <!--Sql vs-dark-->
@@ -41,6 +42,7 @@
             <SolidColorBrush x:Key="CppLocalBrush" Color="#B564AF" />
             <SolidColorBrush x:Key="SearchHighlightBrush" Color="#FFD54F" />
             <SolidColorBrush x:Key="SearchHighlightForegroundBrush" Color="#000000" />
+            <SolidColorBrush x:Key="ChangedValueBrush" Color="#6CCB5F" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="HighContrast">
@@ -57,6 +59,7 @@
             <SolidColorBrush x:Key="CppLocalBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="SearchHighlightBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="SearchHighlightForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="ChangedValueBrush" Color="{ThemeResource SystemColorHighlightColor}" />
         </ResourceDictionary>
 
     </ResourceDictionary.ThemeDictionaries>

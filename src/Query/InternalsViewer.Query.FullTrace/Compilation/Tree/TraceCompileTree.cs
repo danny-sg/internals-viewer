@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
+using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
 
@@ -87,7 +90,20 @@ public sealed class TraceCompileTree
 
     internal Func<ulong, TracePosition, string?> GetRecord { get; private init; } = (_, _) => null;
 
+    internal Func<ulong, int, TracePosition, string?> GetBufferRecord { get; private init; } = (_, _, _) => null;
+
+    internal ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition> HashPartitions { get; } = new();
+
+    internal Func<ulong, string?> GetHoBtName { get; private init; } = _ => null;
+
+    internal Func<int, string?> GetObjectName { get; private init; } = _ => null;
+
+    internal Func<ulong, int, string?> GetColumnName { get; private init; } = (_, _) => null;
+
     internal IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)> Writers { get; private init; } = [];
+
+    internal IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> IteratorWrappers { get; private init; }
+        = new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>();
 
     private IReadOnlyDictionary<ulong, string> Names { get; }
 
@@ -102,6 +118,9 @@ public sealed class TraceCompileTree
 
     private int[] StageParents { get; }
 
+    private ConcurrentDictionary<ulong, string?> VtableClasses { get; } = new();
+
+    private ConcurrentDictionary<(ulong Target, string WriterClass), bool> WrittenTargets { get; } = new();
 
     public static TraceCompileTree Build(MemoryHistoryStore store,
                                          TraceStage compile,
@@ -116,7 +135,13 @@ public sealed class TraceCompileTree
                                          IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)>? fills = null,
                                          IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
                                          Func<ulong, TracePosition, string?>? getRecord = null,
-                                         IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null)
+                                         Func<ulong, int, TracePosition, string?>? getBufferRecord = null,
+                                         IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
+                                         IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>?
+                                             iteratorWrappers = null,
+                                         Func<ulong, string?>? getHoBtName = null,
+                                         Func<int, string?>? getObjectName = null,
+                                         Func<ulong, int, string?>? getColumnName = null)
     {
         var thread = compile.ThreadId;
 
@@ -188,7 +213,12 @@ public sealed class TraceCompileTree
                                     runPoint)
         {
             GetRecord = getRecord ?? ((_, _) => null),
-            Writers = writers ?? []
+            GetBufferRecord = getBufferRecord ?? ((_, _, _) => null),
+            Writers = writers ?? [],
+            IteratorWrappers = iteratorWrappers ?? new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>(),
+            GetHoBtName = getHoBtName ?? (_ => null),
+            GetObjectName = getObjectName ?? (_ => null),
+            GetColumnName = getColumnName ?? ((_, _) => null)
         };
     }
 
@@ -354,6 +384,16 @@ public sealed class TraceCompileTree
         => BoundReferences.TryGetValue(value, out var reference) && GetBoundValue(reference, at) == value ? reference : 0;
 
     internal string? GetName(ulong address) => Names.GetValueOrDefault(address);
+
+    internal string? GetVtableClass(ulong vtable)
+        => VtableClasses.GetOrAdd(vtable, v => GetSymbol(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null);
+
+    internal bool IsWrittenBy(ulong target, string writerClass)
+        => WrittenTargets.GetOrAdd((target, writerClass),
+                                   k => Writers.Where(w => w.Target == k.Target)
+                                               .DistinctBy(w => w.Writer)
+                                               .Any(w => GetClass(w.Writer, w.Position) is { } className
+                                                         && Store.Layout.IsA(className, k.WriterClass)));
 
     internal static TraceCompileNodeType? GetNodeType(string className) => TraceCompileDefinition.Default.GetNodeType(className);
 
