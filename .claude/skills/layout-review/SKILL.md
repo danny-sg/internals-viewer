@@ -315,8 +315,8 @@ InternalsViewer.Query.FullTrace.LayoutInference.exe C:\Temp\Traces\Probes --capt
 ```
 
 It records only the probes with no trace yet, or whose query has changed, so families can be added one at a time and a
-cancelled run carries on where it stopped. Each probe takes 10 to 30 seconds and 2 to 10 MB, so the whole set runs
-for hours. Capture into a folder that lasts.
+cancelled run carries on where it stopped. Each probe takes about a minute and 2 to 10 MB, so the whole set runs
+for hours. Capture into a folder that lasts, and keep the machine from sleeping while it runs.
 
 The traces go in `<Output Folder>\Expressions`. Each has `<Probe>.expression.psv`, the probe it recorded, and
 `<Probe>.programs.psv`, its programs. The programs are written at capture, so a run does not load the traces again.
@@ -324,8 +324,8 @@ Delete a `.programs.psv` file to read its trace again. Every run derives from th
 
 | File | What it holds |
 | --- | --- |
-| `<Layout>.expressions.txt` | Rules, conflicts, shared values, function parameters, handlers by variant, then each family's aligned programs |
-| `<Layout>.expressions.psv` | The proposed `Match` lines, unreviewed |
+| `<Layout>.expressions.txt` | Rules, template arguments, conflicts, shared values, function parameters, handlers by variant, then each family's aligned programs |
+| `<Layout>.expressions.psv` | The proposed `Match` lines and template argument lines, unreviewed |
 
 How the derivation works:
 
@@ -334,10 +334,16 @@ How the derivation works:
 2. The rest are paired by owner, the executor's holder and field, and aligned instruction by instruction on their
    handlers. An instruction a variant replaces is paired with the one it replaces.
 3. A parameter that differs between variants on the same handler is a finding. Operand indexes on loads and stores,
-   heap addresses, and jump targets in programs of different lengths are left out.
+   heap addresses, the parameter a `Jump` line in `CompilationTree_All.definition.psv` names, and values that point at
+   the same instruction in every variant are left out.
 4. A handler's findings merge across contexts and families. Handlers of one template whose names agree become one
    `Template<*>::Method` line. Handlers that disagree keep a line of their own, ahead of it.
 5. Each line is compared with the `Match` lines in `CompilationTree_All.definition.psv`, as Confirmed, Conflict or New.
+6. Where variants replace a handler with another instance of the same template that differs in one number, such as
+   `CTEsArith<0,Int,Int,1,0>` for Add and `CTEsArith<1,Int,Int,1,0>` for Subtract, the number names the variant. These
+   merge per template into a line for `TemplateArguments_All.definition.psv` that names that argument, keeping the
+   roles of the template's existing line. A number two variants share is listed under Shared Values instead. Arguments
+   the table already names read back as their numbers, so a line the table has is compared as Confirmed or Conflict.
 
 Review the lines like layout candidates:
 
@@ -347,7 +353,9 @@ Review the lines like layout candidates:
   `0x42` for a varchar Equal is the int `2` with `0x40` set.
 - Function Parameters lists parameters that hold a different function per variant, such as each aggregate's
   accumulate step. Handlers By Variant lists instructions whose handler changes with the variant, which names the
-  function that implements it. Neither makes a `Match` line. Note them in the review.
+  function that implements it. Neither makes a `Match` line. Note them in the review. A handler that is a different
+  template per variant, such as `CTEsArith` and `CTEsUnaryArith`, gives no template argument line. Add a family whose
+  variants share the template, as `Unary.sql` does for Negate and Not.
 - Variants listed under No Program Changed carry the variant in an operand value, not in an instruction.
 
 Apply approved lines to `CompilationTree_All.definition.psv`, with its other `Match` lines. There is no preview file for
@@ -355,6 +363,12 @@ it. The first `Match` line whose handler pattern fits an instruction gives the i
 one handler goes before a pattern that covers it, and only one parameter of a handler can be named. The file serves
 every version, so compare the candidates of each version first, apply only the values they agree on, and tell the user
 about the rest. Then run the compilation tree tests.
+
+Apply approved template argument lines to `TemplateArguments_All.definition.psv`, replacing the template's line there.
+A role is `Type` for a SQL type id, `-` to leave the argument as it is, or `names[0=Add;1=Subtract]` to show a number by
+its name. Names are words of letters, digits and spaces. The names show wherever a symbol is shown, so search the
+definition files and `src/Query` for the template's name and change any pattern that matches its numbers. Then run
+`TemplateArgumentTableTests`.
 
 ## Limits
 

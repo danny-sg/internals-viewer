@@ -31,7 +31,54 @@ internal static class ExpressionRuleDeriver
 
         var rules = GetRules(findings, conflicts).Select(r => Compare(r, existing, capture)).ToList();
 
-        return new ExpressionDerivation(capture, [.. traces.Select(t => t.Probe.Name)], groups, findings, rules, conflicts);
+        var table = TemplateArgumentTable.Default;
+
+        var templateFindings = groups.SelectMany(g => TemplateArgumentDeriver.GetFindings(g, table)).ToList();
+
+        var templateRules = TemplateArgumentDeriver.GetRules(templateFindings, table, conflicts);
+
+        return new ExpressionDerivation(capture,
+                                        [.. traces.Select(t => t.Probe.Name)],
+                                        groups,
+                                        findings,
+                                        rules,
+                                        templateFindings,
+                                        templateRules,
+                                        conflicts);
+    }
+
+    public static bool TryMerge(IEnumerable<(long Value, string Label)> pairs,
+                                out SortedDictionary<long, string> names,
+                                out string? conflict)
+    {
+        names = new SortedDictionary<long, string>();
+
+        conflict = null;
+
+        var labels = new Dictionary<string, long>(StringComparer.Ordinal);
+
+        foreach (var (value, label) in pairs)
+        {
+            if (names.TryGetValue(value, out var named) && named != label)
+            {
+                conflict = $"{ExpressionInstruction.GetValueText(value)} is both {named} and {label}";
+
+                return false;
+            }
+
+            if (labels.TryGetValue(label, out var found) && found != value)
+            {
+                conflict = $"{label} is both {ExpressionInstruction.GetValueText(found)} and {ExpressionInstruction.GetValueText(value)}";
+
+                return false;
+            }
+
+            names[value] = label;
+
+            labels[label] = value;
+        }
+
+        return true;
     }
 
     private static ExpressionGroup GetGroup(List<ExpressionTrace> traces)
@@ -254,40 +301,6 @@ internal static class ExpressionRuleDeriver
 
     private static IEnumerable<(long Value, string Label)> GetPairs(IEnumerable<ExpressionRule> rules)
         => rules.SelectMany(r => r.Names.Select(n => (n.Key, n.Value)));
-
-    private static bool TryMerge(IEnumerable<(long Value, string Label)> pairs,
-                                 out SortedDictionary<long, string> names,
-                                 out string? conflict)
-    {
-        names = new SortedDictionary<long, string>();
-
-        conflict = null;
-
-        var labels = new Dictionary<string, long>(StringComparer.Ordinal);
-
-        foreach (var (value, label) in pairs)
-        {
-            if (names.TryGetValue(value, out var named) && named != label)
-            {
-                conflict = $"{ExpressionInstruction.GetValueText(value)} is both {named} and {label}";
-
-                return false;
-            }
-
-            if (labels.TryGetValue(label, out var found) && found != value)
-            {
-                conflict = $"{label} is both {ExpressionInstruction.GetValueText(found)} and {ExpressionInstruction.GetValueText(value)}";
-
-                return false;
-            }
-
-            names[value] = label;
-
-            labels[label] = value;
-        }
-
-        return true;
-    }
 
     private static ExpressionRule Compare(ExpressionRule rule, IReadOnlyList<ExistingExpressionRule> existing, ExpressionCapture capture)
     {

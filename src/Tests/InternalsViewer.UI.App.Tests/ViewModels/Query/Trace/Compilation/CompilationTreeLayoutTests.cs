@@ -280,6 +280,26 @@ public class CompilationTreeLayoutTests
     }
 
     [Fact]
+    public void A_Link_To_A_Row_Ends_Beside_That_Row()
+    {
+        var target = new CompilationTreeBox
+        {
+            Node = 1,
+            Name = "Prefetch Buffer",
+            Detail = string.Empty,
+            Rows = [.. Enumerable.Range(0, 3).Select(i => new CompilationTreeRow { Name = $"Column {i}", Detail = $"{i}" })]
+        };
+
+        var scene = Build([Item(0, -1), new(target, -1, false)], links: [new(0, -1, 1, TargetRow: 2)]);
+
+        var end = scene.Connections.Single(c => c.Source == 0 && c.Target == 1).Lines[^1];
+
+        var box = scene.Boxes.Single(b => b.Node == 1);
+
+        Assert.Equal(box.Y + CompilationTreeBox.HeaderHeight + 2.5 * CompilationTreeBox.RowHeight, end.Y2);
+    }
+
+    [Fact]
     public void Links_From_One_Row_To_Different_Boxes_Leave_By_Separate_Lines()
     {
         var source = new CompilationTreeBox
@@ -963,6 +983,75 @@ public class CompilationTreeLayoutTests
                       outside.Min(l => Math.Min(l.X1, l.X2)) < container.X - 6));
     }
 
+    [Fact]
+    public void A_Line_Inside_A_Panel_Stays_Inside_It_And_A_Line_Leaving_It_Runs_Outside()
+    {
+        var executor = new CompilationTreeBox
+        {
+            Node = 1,
+            Name = "Output Executor",
+            Detail = string.Empty,
+            Panel = 1,
+            Rows = [new CompilationTreeRow { Name = "Evaluator" }, new CompilationTreeRow { Name = "Program" }]
+        };
+
+        var program = new CompilationTreeBox { Node = 2, Name = "CEsComp", Detail = string.Empty, Panel = 1 };
+
+        var scene = Build([Item(0, -1),
+                           new(executor, 0, false),
+                           new(program, 1, false, 1, IsOwned: true),
+                           new(Box(3), 1, false, 0, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var panel = scene.Panels.Single();
+
+        var inside = scene.Connections.Single(c => c.Target == 2).Lines;
+
+        var outside = scene.Connections.Single(c => c.Target == 3).Lines;
+
+        Assert.Equal((true, true),
+                     (inside.All(l => Math.Min(l.X1, l.X2) > panel.X
+                                      && Math.Max(l.X1, l.X2) < panel.X + panel.Width
+                                      && Math.Min(l.Y1, l.Y2) > panel.Y
+                                      && Math.Max(l.Y1, l.Y2) < panel.Y + panel.Height),
+                      outside.Min(l => Math.Min(l.X1, l.X2)) < panel.X - 6));
+    }
+
+    [Fact]
+    public void A_Line_Dropping_Into_A_Panel_Turns_Eight_Pixels_Above_It()
+    {
+        var statement = new CompilationTreeBox
+        {
+            Node = 1,
+            Name = "CXStmtSelect",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Output Executor" }]
+        };
+
+        var executor = new CompilationTreeBox
+        {
+            Node = 2,
+            Name = "Output Executor",
+            Detail = string.Empty,
+            Panel = 2,
+            Rows = [new CompilationTreeRow { Name = "Program" }]
+        };
+
+        var program = new CompilationTreeBox { Node = 3, Name = "CEsComp", Detail = string.Empty, Panel = 2 };
+
+        var scene = Build([Item(0, -1),
+                           new(statement, 0, false),
+                           new(executor, 1, false, 0, IsOwned: true),
+                           new(program, 2, false, 0, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var panel = scene.Panels.Single();
+
+        var turn = scene.Connections.Single(c => c.Target == 2).Lines.Where(l => Math.Abs(l.Y1 - l.Y2) < 0.5).Max(l => l.Y1);
+
+        Assert.InRange(panel.Y - turn, 8 - 0.5, 8 + 0.5);
+    }
+
     [Theory]
     [InlineData(4, true)]
     [InlineData(1, false)]
@@ -1085,9 +1174,11 @@ public class CompilationTreeLayoutTests
         var scene = Build([new(owner, -1, false), new(profile, 0, false, 0), new(iterator, 1, false, IsWrapped: true)],
                           direction: TraceCompileDirection.LeftRight);
 
-        var lane = scene.Connections.Single(c => c.Target == 1).Lines[0].X2;
+        var lines = scene.Connections.Single(c => c.Target == 1).Lines;
 
-        Assert.True(scene.Containers.Single().X - lane >= 8);
+        var container = scene.Containers.Single();
+
+        Assert.DoesNotContain(lines, l => Math.Abs(l.X1 - l.X2) < 0.5 && container.X - l.X1 < 8);
     }
 
     [Fact]

@@ -105,6 +105,10 @@ public static class AccessorBindingLayout
 
         memory.TryRead(address + (ulong)layout.InfrequentDataField.Offset, out ulong infrequentData);
 
+        var precision = ReadByte(memory, address, layout.PrecisionField);
+
+        var scale = ReadByte(memory, address, layout.ScaleField);
+
         return new ColumnBinding(index,
                                  ordinal,
                                  recordOffset,
@@ -115,8 +119,13 @@ public static class AccessorBindingLayout
                                  type,
                                  flags,
                                  columnAttributes,
-                                 infrequentData);
+                                 infrequentData,
+                                 precision,
+                                 scale);
     }
+
+    private static byte ReadByte(ITraceMemoryReader memory, ulong address, MemoryField? field)
+        => field is not null && memory.TryRead(address + (ulong)field.Offset, out byte value) ? value : (byte)0;
 
     private static int? GetLengthOffset(ITraceMemoryReader memory, ulong infrequentData, ColumnBindingFlags flags)
         => (flags & ColumnBindingFlags.Length) != 0

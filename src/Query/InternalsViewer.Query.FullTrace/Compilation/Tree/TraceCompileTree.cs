@@ -393,7 +393,7 @@ public sealed class TraceCompileTree
                                    k => Writers.Where(w => w.Target == k.Target)
                                                .DistinctBy(w => w.Writer)
                                                .Any(w => GetClass(w.Writer, w.Position) is { } className
-                                                         && Store.Layout.IsA(className, k.WriterClass)));
+                                                         && k.WriterClass.Split(',').Any(c => Store.Layout.IsA(className, c))));
 
     internal static TraceCompileNodeType? GetNodeType(string className) => TraceCompileDefinition.Default.GetNodeType(className);
 

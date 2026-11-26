@@ -8,8 +8,10 @@ Version|All
 # Template|Arguments
 #   Template   the template name, without its arguments
 #   Arguments  one role per argument, separated by commas:
-#                Type  the argument is a SQL type id, shown as the type's name
-#                -     the argument is something else and is left as it is
+#                Type                     the argument is a SQL type id, shown as the type's name
+#                names[0=Add;1=Subtract]  the argument is a number, shown by its name. Names are words of letters,
+#                                         digits and spaces. A number without a name is left as it is
+#                -                        the argument is something else and is left as it is
 #
 # HOW TO UPDATE
 # - Add a line only when every name using the template has been seen to pass a type at each Type position. Numbers in
@@ -17,6 +19,8 @@ Version|All
 # - A name whose argument count differs from the line is left as it is.
 # - A type passed to a template can differ from the column's own type: TCValSSInRowExprFilter<165,0,0> reads a varchar
 #   column as varbinary.
+# - Names come from the expression probes in InternalsViewer.Query.FullTrace.LayoutInference. Its Template Arguments
+#   report section proposes a line when variants differ in one argument, such as CTEsArith<0,...> for Add.
 #
 # Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
 # File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
@@ -27,7 +31,10 @@ Template|Arguments
 CTEsCompare|Type,Type
 CTEsConvert|Type,Type
 CTEsConvertToStr|Type
-CTEsArith|-,Type,Type,-,-
+CTEsConvertToNm|Type
+CTEsArith|names[0=Add;1=Subtract;2=Multiply;3=Divide;4=Modulo;7=And;8=Or;9=Exclusive Or],Type,Type,-,-
+CTEsUnaryArith|-,Type
+CTEsIntrinsic|-,Type
 CXVariantPerformCompare|Type,Type
 CXVariantCompare|Type,Type
 CXVariantPerformUnOpHash|Type,-

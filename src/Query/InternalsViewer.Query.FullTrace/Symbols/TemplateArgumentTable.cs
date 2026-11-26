@@ -1,5 +1,4 @@
 using System.Text;
-using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.FullTrace.Helpers;
 
 namespace InternalsViewer.Query.FullTrace.Symbols;
@@ -9,10 +8,6 @@ public sealed class TemplateArgumentTable
     private const string TemplatesKind = "TemplateArguments";
 
     private const string Header = "Template|Arguments";
-
-    private const string TypeRole = "Type";
-
-    private const string KeepRole = "-";
 
     private const int ColumnCount = 2;
 
@@ -24,14 +19,16 @@ public sealed class TemplateArgumentTable
 
     private static readonly Lazy<TemplateArgumentTable> DefaultLazy = new(LoadDefault);
 
-    private TemplateArgumentTable(Dictionary<string, bool[]> templates)
+    private TemplateArgumentTable(Dictionary<string, TemplateArgumentRole[]> templates)
     {
         Templates = templates;
     }
 
     public static TemplateArgumentTable Default => DefaultLazy.Value;
 
-    private Dictionary<string, bool[]> Templates { get; }
+    private Dictionary<string, TemplateArgumentRole[]> Templates { get; }
+
+    public IReadOnlyList<TemplateArgumentRole>? GetRoles(string template) => Templates.GetValueOrDefault(template);
 
     public string Apply(string name)
     {
@@ -58,8 +55,8 @@ public sealed class TemplateArgumentTable
             }
 
             if (end > index
-                && Templates.TryGetValue(name[start..index], out var types)
-                && GetArguments(name[(index + 1)..end], types) is { } arguments)
+                && Templates.TryGetValue(name[start..index], out var roles)
+                && GetArguments(name[(index + 1)..end], roles) is { } arguments)
             {
                 builder ??= new StringBuilder(name.Length);
 
@@ -80,7 +77,7 @@ public sealed class TemplateArgumentTable
 
     public static TemplateArgumentTable Load(TextReader reader)
     {
-        var templates = new Dictionary<string, bool[]>(StringComparer.Ordinal);
+        var templates = new Dictionary<string, TemplateArgumentRole[]>(StringComparer.Ordinal);
 
         while (reader.ReadLine() is { } line)
         {
@@ -96,36 +93,31 @@ public sealed class TemplateArgumentTable
                 throw Refuse(line);
             }
 
-            var roles = columns[1].Split(ArgumentSeparator, StringSplitOptions.TrimEntries);
+            var roles = columns[1].Split(ArgumentSeparator, StringSplitOptions.TrimEntries).Select(TemplateArgumentRole.Parse).ToList();
 
-            if (roles.Any(r => r is not (TypeRole or KeepRole)))
+            if (roles.Contains(null))
             {
                 throw Refuse(line);
             }
 
-            templates[columns[0]] = [.. roles.Select(r => r == TypeRole)];
+            templates[columns[0]] = [.. roles.OfType<TemplateArgumentRole>()];
         }
 
         return new TemplateArgumentTable(templates);
     }
 
-    private static string? GetArguments(string text, bool[] types)
+    private static string? GetArguments(string text, TemplateArgumentRole[] roles)
     {
         var arguments = text.Split(ArgumentSeparator);
 
-        if (arguments.Length != types.Length || text.Contains(TemplateStart))
+        if (arguments.Length != roles.Length || text.Contains(TemplateStart))
         {
             return null;
         }
 
         for (var index = 0; index < arguments.Length; index++)
         {
-            if (types[index]
-                && byte.TryParse(arguments[index], out var type)
-                && SqlTypeHelpers.TryGetSqlType(type, out var sqlType))
-            {
-                arguments[index] = $"{sqlType}";
-            }
+            arguments[index] = roles[index].GetText(arguments[index]);
         }
 
         return string.Join(ArgumentSeparator, arguments);

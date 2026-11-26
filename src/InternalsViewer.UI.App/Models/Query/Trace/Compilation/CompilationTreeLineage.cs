@@ -31,6 +31,39 @@ public sealed record CompilationTreeLineage(IReadOnlyDictionary<long, IReadOnlyL
         return route;
     }
 
+    public HashSet<(long, long)> GetBoxPairs(IReadOnlyList<CompilationTreeBox> boxes)
+    {
+        var pairs = new HashSet<(long, long)>();
+
+        var owners = boxes.ToDictionary(b => b.Node, b => b.Node);
+
+        foreach (var box in boxes)
+        {
+            foreach (var row in box.Rows)
+            {
+                if (row.Node is { } node)
+                {
+                    owners.TryAdd(node, box.Node);
+                }
+            }
+        }
+
+        foreach (var (node, sources) in Sources.Concat(Via))
+        {
+            foreach (var source in sources)
+            {
+                if (owners.TryGetValue(node, out var target) && owners.TryGetValue(source, out var from) && target != from)
+                {
+                    pairs.Add((target, from));
+
+                    pairs.Add((from, target));
+                }
+            }
+        }
+
+        return pairs;
+    }
+
     private static void Walk(long start, Func<long, IEnumerable<long>> next, HashSet<long> route)
     {
         var seen = new HashSet<long> { start };

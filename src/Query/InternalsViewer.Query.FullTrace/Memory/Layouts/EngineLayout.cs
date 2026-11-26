@@ -501,6 +501,10 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField FlagsField { get; } = structure.Get("Flags");
 
+        public MemoryField? PrecisionField { get; } = structure.Find("Precision");
+
+        public MemoryField? ScaleField { get; } = structure.Find("Scale");
+
         public MemoryField InfrequentDataField { get; } = structure.Get("Infrequent Data");
 
         public MemoryField LengthOffsetField { get; } = infrequent.Get("Length Offset");

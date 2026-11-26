@@ -31,6 +31,8 @@ public sealed class MemoryStructure(string name)
                                                  ? $"{Name} has no {fieldName} field"
                                                  : $"{Name} has more than one {fieldName} field");
 
+    public MemoryField? Find(string fieldName) => Rows.TryGetValue(fieldName, out var rows) && rows.Count == 1 ? rows[0] : null;
+
     public IReadOnlyList<MemoryField> GetAll(string fieldName)
         => Elements.TryGetValue(fieldName, out var elements) ? elements : throw new InvalidDataException($"{Name} has no {fieldName} field");
 

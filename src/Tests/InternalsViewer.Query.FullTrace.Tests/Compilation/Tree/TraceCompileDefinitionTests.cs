@@ -84,7 +84,7 @@ public class TraceCompileDefinitionTests
 
     [Fact]
     public void An_Output_Column_Reads_Its_Value_From_A_Variant_Array()
-        => Assert.Equal(new TraceCompileDefinition.FillValuesRule("Type Id", 0x20),
+        => Assert.Equal(new TraceCompileDefinition.FillValuesRule("Type Id", 0x20, "Type Details"),
                         TraceCompileDefinition.Default.GetFillValues(["COneColMD"]));
 
     [Theory]
@@ -101,8 +101,8 @@ public class TraceCompileDefinitionTests
         => Assert.True(TraceCompileDefinition.Default.IsDetached(["CColMetaDataCached"]));
 
     [Fact]
-    public void The_Statement_Row_Is_Shown_Only_When_An_Executor_Writes_Into_It()
-        => Assert.Equal("CEsExec", TraceCompileDefinition.Default.GetWriterClass(["CColMetaDataCached"]));
+    public void The_Statement_Row_Is_Shown_Only_When_An_Executor_Or_A_Client_Row_Writes_Into_It()
+        => Assert.Equal("CEsExec,CValOdsRow", TraceCompileDefinition.Default.GetWriterClass(["CColMetaDataCached"]));
 
     [Fact]
     public void A_Range_Of_A_Multiple_Range_Seek_Takes_The_Value_Its_Range_Program_Loads()
@@ -378,6 +378,13 @@ public class TraceCompileDefinitionTests
     public void A_Direct_Select_Client_Row_Lists_The_Row_It_Sends()
         => Assert.Contains(TraceCompileDefinition.Default.FillWriters,
                            w => w.Function.Matches("CColMetaData::CCols") && w.Caller.Matches("CValOdsRow::SetDataX") && w.CallerSlot == 0);
+
+    [Theory]
+    [InlineData("IndexDataSetSession::FetchRowByKeyValueInternal")]
+    [InlineData("HeapDataSetSession::FetchRowByKeyValueInternal")]
+    public void A_Key_Fetch_Fills_Its_Scan_Buffer_With_The_Row_It_Copies(string caller)
+        => Assert.Contains(TraceCompileDefinition.Default.InsideFills,
+                           f => f.Function.Matches("memcpy") && f.TargetSlot == 0 && f.Caller.Matches(caller) && f.CallerSlot == 3);
 
     [Theory]
     [InlineData("Field|CQScanHash|Inputs|Owned")]

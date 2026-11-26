@@ -53,6 +53,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string InputKey = "Input";
 
+    private const string NoFillLineKey = "No Fill Line";
+
     private const string OutputKey = "Output";
 
     private const string PanelKey = "Panel";
@@ -69,9 +71,17 @@ internal sealed partial class TraceCompileDefinition
 
     private const int FillValuesColumnCount = 4;
 
+    private const int DetailedFillValuesColumnCount = 5;
+
     private const int FieldRuleColumnCount = 4;
 
     private const int FillWriterColumnCount = 5;
+
+    private const string InsideFillKey = "Fill Inside";
+
+    private const int InsideFillColumnCount = 5;
+
+    private const int LabelledInsideFillColumnCount = 6;
 
     private const char RuleValueSeparator = ':';
 
@@ -476,6 +486,8 @@ internal sealed partial class TraceCompileDefinition
 
     public IReadOnlyList<FillWriterRule> FillWriters { get; private init; } = [];
 
+    public IReadOnlyList<InsideFillRule> InsideFills { get; private init; } = [];
+
     private Dictionary<string, (string Type, string Details)> Types { get; }
 
     private Dictionary<string, string> Variants { get; }
@@ -525,6 +537,8 @@ internal sealed partial class TraceCompileDefinition
     private HashSet<(string Class, string Field)> NameOnlyFields { get; init; } = [];
 
     private HashSet<(string Class, string Field)> InputFields { get; init; } = [];
+
+    private HashSet<(string Class, string Field)> NoFillLineFields { get; init; } = [];
 
     private Dictionary<string, NodeRule?> Matches { get; } = new(StringComparer.Ordinal);
 
@@ -651,6 +665,9 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsInput(IEnumerable<string> classNames, string field) => classNames.Any(c => InputFields.Contains((c, field)));
 
+    public bool IsFillLineHidden(IEnumerable<string> classNames, string field)
+        => classNames.Any(c => NoFillLineFields.Contains((c, field)));
+
     public string? GetSendsTo(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(SendsTo.ContainsKey) is { } className ? SendsTo[className] : null;
 
@@ -770,7 +787,11 @@ internal sealed partial class TraceCompileDefinition
 
         var inputFields = new HashSet<(string Class, string Field)>();
 
+        var noFillLineFields = new HashSet<(string Class, string Field)>();
+
         var fillWriters = new List<FillWriterRule>();
+
+        var insideFills = new List<InsideFillRule>();
 
         var sendsTo = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -928,8 +949,10 @@ internal sealed partial class TraceCompileDefinition
                     aligns[columns[1]] = columns[2];
                     break;
 
-                case FillValuesKey when columns.Length == FillValuesColumnCount:
-                    fillValues[columns[1]] = new FillValuesRule(columns[2], Convert.ToInt32(columns[3], 16));
+                case FillValuesKey when columns.Length is FillValuesColumnCount or DetailedFillValuesColumnCount:
+                    fillValues[columns[1]] = new FillValuesRule(columns[2],
+                                                                Convert.ToInt32(columns[3], 16),
+                                                                columns.Length == DetailedFillValuesColumnCount ? columns[4] : null);
                     break;
 
                 case OwnerNameKey when columns.Length == FieldColumnCount:
@@ -994,6 +1017,14 @@ internal sealed partial class TraceCompileDefinition
                                                        int.Parse(columns[2], CultureInfo.InvariantCulture),
                                                        GlobPattern.Parse(columns[3]),
                                                        int.Parse(columns[4], CultureInfo.InvariantCulture)));
+                    break;
+
+                case InsideFillKey when columns.Length is InsideFillColumnCount or LabelledInsideFillColumnCount:
+                    insideFills.Add(new InsideFillRule(GlobPattern.Parse(columns[1]),
+                                                       int.Parse(columns[2], CultureInfo.InvariantCulture),
+                                                       GlobPattern.Parse(columns[3]),
+                                                       int.Parse(columns[4], CultureInfo.InvariantCulture),
+                                                       columns.Length == LabelledInsideFillColumnCount ? columns[5] : null));
                     break;
 
                 case ReferenceKey when columns.Length is ReferenceColumnCount or MarkedReferenceColumnCount
@@ -1194,9 +1225,11 @@ internal sealed partial class TraceCompileDefinition
             NoResults = noResults,
             UsedFields = usedFields,
             FillWriters = fillWriters,
+            InsideFills = insideFills,
             SendsTo = sendsTo,
             NameOnlyFields = nameOnlyFields,
-            InputFields = inputFields
+            InputFields = inputFields,
+            NoFillLineFields = noFillLineFields
         };
 
         void AddFieldRule(string line, string className, string field, string[] rule)
@@ -1237,6 +1270,10 @@ internal sealed partial class TraceCompileDefinition
 
                 case [InputKey]:
                     inputFields.Add((className, field));
+                    break;
+
+                case [NoFillLineKey]:
+                    noFillLineFields.Add((className, field));
                     break;
 
                 case [WrapperKey]:
@@ -1399,11 +1436,13 @@ internal sealed partial class TraceCompileDefinition
 
     internal sealed record FillWriterRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot);
 
+    internal sealed record InsideFillRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot, string? Label);
+
     internal sealed record OutputRule(string Field, GlobPattern Condition);
 
     internal sealed record PanelRule(string Name, string EndField);
 
-    internal sealed record FillValuesRule(string TypeField, int Stride);
+    internal sealed record FillValuesRule(string TypeField, int Stride, string? DetailsField = null);
 
     internal sealed record ArgumentsRule(GlobPattern Function, string[] Names);
 

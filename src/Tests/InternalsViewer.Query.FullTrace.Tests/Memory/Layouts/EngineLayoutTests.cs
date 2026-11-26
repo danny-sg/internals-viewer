@@ -45,6 +45,12 @@ public class EngineLayoutTests
                         (EngineLayout.Latest.IsA("TCValSSInRowExprFilter<165,0,0>", "CVal"),
                          string.Join(",", EngineLayout.Latest.GetFields("TCValSSInRowExprFilter<165,0,0>").Select(f => f.Name))));
 
+    [Fact]
+    public void A_Count_Star_Iterator_Is_A_Stream_Aggregate_With_The_Iterator_Inputs()
+        => Assert.Equal((true, true),
+                        (EngineLayout.Latest.IsA("CQScanCountStarNew", "CQScanStreamAggregateNew"),
+                         EngineLayout.Latest.GetFields("CQScanCountStarNew").Any(f => f.Name == "Inputs")));
+
     [Theory]
     [InlineData("HeapDataSetSession")]
     [InlineData("IndexDataSetSession")]

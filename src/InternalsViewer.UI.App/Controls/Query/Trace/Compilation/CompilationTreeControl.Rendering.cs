@@ -436,7 +436,7 @@ public sealed partial class CompilationTreeControl
 
         Paints.HighlightStroke.StrokeWidth = thickness;
 
-        foreach (var connection in scene.Connections.Where(c => RouteBoxes.Contains(c.Source) && RouteBoxes.Contains(c.Target)))
+        foreach (var connection in scene.Connections.Where(IsOnRoute))
         {
             foreach (var line in connection.Lines)
             {
@@ -451,10 +451,17 @@ public sealed partial class CompilationTreeControl
     private IEnumerable<CompilationTreeConnection> GetMarkedConnections()
         => new[] { HoveredConnection, SelectedConnection }.OfType<CompilationTreeConnection>().Distinct();
 
-    private bool IsMarkedBox(CompilationTreeBox box)
-        => GetMarkedConnections().Any(c => c.Target == box.Node || c.Source == box.Node && c.Row < 0);
+    private bool IsOnRoute(CompilationTreeConnection connection)
+        => IsOnRoute(connection.From, connection.Source) && IsOnRoute(connection.To, connection.Target);
 
-    private bool IsMarkedRow(CompilationTreeBox box, int index) => GetMarkedConnections().Any(c => c.Source == box.Node && c.Row == index);
+    private bool IsOnRoute(long? node, long box)
+        => node is { } key ? Route.Contains(key) || RouteBoxes.Contains(key) : RouteBoxes.Contains(box);
+
+    private bool IsMarkedBox(CompilationTreeBox box)
+        => GetMarkedConnections().Any(c => c.Target == box.Node && c.TargetRow < 0 || c.Source == box.Node && c.Row < 0);
+
+    private bool IsMarkedRow(CompilationTreeBox box, int index)
+        => GetMarkedConnections().Any(c => c.Source == box.Node && c.Row == index || c.Target == box.Node && c.TargetRow == index);
 
     private void DrawConnection(SKCanvas canvas, CompilationTreeScene scene, CompilationTreeConnection connection, SceneView view)
     {

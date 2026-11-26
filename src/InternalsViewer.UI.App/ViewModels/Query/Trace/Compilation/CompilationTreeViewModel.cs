@@ -359,7 +359,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                toggledLists,
                                collapsedContainers);
 
-        var scene = CompilationTreeLayout.Build(parts.Items, parts.Unit, parts.Links, tree.GetDirection(root));
+        var scene = CompilationTreeLayout.Build(parts.Items, parts.Unit, parts.Links, tree.GetDirection(root), parts.Lineage);
 
         return new CompilationTreeFixedLayout(tree, root, collapsedNodes, toggledRows, toggledLists, collapsedContainers, scene);
     }
@@ -446,8 +446,24 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
         MarkLinkedRows(plan, linkedRows, collapsedRows, expander);
 
+        var shownBoxes = boxes.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
+
+        (long Box, int Row) GetShown(long box, int row)
+        {
+            while (!collapse.IsVisible(box) && shownBoxes.TryGetValue(box, out var node))
+            {
+                row = moved.ContainsKey(box) ? -1 : plan.Anchors.GetValueOrDefault(box, -1);
+
+                box = GetParent(node);
+            }
+
+            return (box, row);
+        }
+
         var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
                             .Concat(snapshot.Nodes.SelectMany(n => n.Fills.Select(t => GetFillLink(n, t))))
+                            .Select(l => GetShownLink(l, GetShown))
+                            .OfType<CompilationTreeLink>()
                             .ToList();
 
         var lineage = new CompilationTreeLineage(snapshot.Nodes.Where(n => n.Sources.Count > 0)
@@ -529,12 +545,46 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                                long target,
                                                Dictionary<long, (long Box, int Depth)> owners,
                                                CompilationTreeRowPlan plan)
-        => new(IsEmbedded(node) ? owners[node.Key].Box : node.Key,
-               plan.LinkAnchors.TryGetValue((node.Key, target), out var row) ? row : plan.EmbeddedRows.GetValueOrDefault(node.Key, -1),
-               target);
+    {
+        var box = IsEmbedded(node) ? owners[node.Key].Box : node.Key;
+
+        var row = plan.LinkAnchors.TryGetValue((node.Key, target), out var anchor)
+            ? anchor
+            : plan.EmbeddedRows.GetValueOrDefault(node.Key, -1);
+
+        var (targetRow, targetNode) = GetTargetRow(node, target, owners, plan);
+
+        return new(box, row, target, TargetRow: targetRow, From: GetRowNode(plan, box, row) ?? node.Key, To: targetNode);
+    }
+
+    internal static (int Row, long Node) GetTargetRow(TraceCompileSnapshotNode node,
+                                                      long target,
+                                                      Dictionary<long, (long Box, int Depth)> owners,
+                                                      CompilationTreeRowPlan plan)
+    {
+        var rows = node.Sources.Where(s => s != target && owners.TryGetValue(s, out var owner) && owner.Box == target)
+                               .Select(s => (Row: plan.EmbeddedRows.GetValueOrDefault(s, -1), Node: s))
+                               .Where(r => r.Row >= 0)
+                               .DistinctBy(r => r.Row)
+                               .ToList();
+
+        return rows.Count == 1 ? rows[0] : (-1, target);
+    }
+
+    private static long? GetRowNode(CompilationTreeRowPlan plan, long box, int row)
+        => row >= 0 && plan.Rows.TryGetValue(box, out var rows) && row < rows.Count ? rows[row].Node : null;
+
+    internal static CompilationTreeLink? GetShownLink(CompilationTreeLink link, Func<long, int, (long Box, int Row)> getShown)
+    {
+        var (source, row) = getShown(link.Source, link.Row);
+
+        var (target, targetRow) = getShown(link.Target, link.TargetRow);
+
+        return source == target ? null : link with { Source = source, Row = row, Target = target, TargetRow = targetRow };
+    }
 
     private static CompilationTreeLink GetFillLink(TraceCompileSnapshotNode node, long target)
-        => new(node.Key, -1, target, true, node.FillLabels.GetValueOrDefault(target));
+        => new(node.Key, -1, target, true, node.FillLabels.GetValueOrDefault(target), From: node.Key, To: target);
 
     private static CompilationTreeCollapseItem GetCollapseItem(TraceCompileSnapshotNode node,
                                                        long parent,

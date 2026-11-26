@@ -68,8 +68,8 @@ public class CompilationTreeLayoutSceneTests
     }
 
     [Theory]
-    [InlineData(TraceCompileDirection.TopDown, 680)]
-    [InlineData(TraceCompileDirection.LeftRight, 530)]
+    [InlineData(TraceCompileDirection.TopDown, 440)]
+    [InlineData(TraceCompileDirection.LeftRight, 455)]
     public void Crossings_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(TraceCompileDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => Build(n, direction).Hops.Length), 0, budget);
 

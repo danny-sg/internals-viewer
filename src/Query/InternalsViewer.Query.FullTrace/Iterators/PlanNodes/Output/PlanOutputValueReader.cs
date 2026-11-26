@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Data;
 using InternalsViewer.Internals.Converters;
 using InternalsViewer.Internals.Engine.Records.FixedVarRecordType;
@@ -29,6 +30,12 @@ public static class PlanOutputValueReader
 
     private const ushort ComplexColumnFlag = 0x8000;
 
+    private const int NumericHeaderSize = 4;
+
+    private const int NumericInlineSize = sizeof(ulong) + sizeof(uint);
+
+    private const byte MaximumPrecision = 38;
+
     public static string? Read(ITraceMemoryReader memory, PlanOutputStage stage)
     {
         if (stage.ColumnType is not { } type
@@ -47,7 +54,11 @@ public static class PlanOutputValueReader
         };
     }
 
-    public static string? ReadVariant(IMemoryReader memory, VariantLocator variant, SqlDbType sqlType)
+    public static string? ReadVariant(IMemoryReader memory,
+                                      VariantLocator variant,
+                                      SqlDbType sqlType,
+                                      byte precision = 0,
+                                      byte scale = 0)
     {
         if (variant.Status == VariantStatus.Null)
         {
@@ -64,16 +75,54 @@ public static class PlanOutputValueReader
             return null;
         }
 
+        if (sqlType == SqlDbType.Decimal && TryReadNumeric(variant, out var numeric))
+        {
+            return numeric;
+        }
+
         if (variant.Length == 0)
         {
             return SqlTypeHelpers.IsVariableLength(sqlType)
                 ? string.Empty
-                : DataConverter.BinaryToString(BitConverter.GetBytes(variant.Value), sqlType, 0, 0);
+                : DataConverter.BinaryToString(BitConverter.GetBytes(variant.Value), sqlType, precision, scale);
         }
 
         var data = new byte[Math.Min((int)variant.Length, MaximumLength)];
 
-        return memory.Read(variant.Value, data) == data.Length ? DataConverter.BinaryToString(data, sqlType, 0, 0) : null;
+        return memory.Read(variant.Value, data) == data.Length ? DataConverter.BinaryToString(data, sqlType, precision, scale) : null;
+    }
+
+    private static bool TryReadNumeric(VariantLocator variant, out string? text)
+    {
+        text = null;
+
+        Span<byte> inline = stackalloc byte[NumericInlineSize];
+
+        BinaryPrimitives.WriteUInt64LittleEndian(inline, variant.Value);
+
+        BinaryPrimitives.WriteUInt32LittleEndian(inline[sizeof(ulong)..], variant.Length);
+
+        var (length, precision, scale, sign) = (inline[0], inline[1], inline[2], inline[3]);
+
+        if (length < 2 || precision is 0 or > MaximumPrecision || scale > precision || sign > 1)
+        {
+            return false;
+        }
+
+        if (length - 1 > NumericInlineSize - NumericHeaderSize)
+        {
+            return true;
+        }
+
+        var data = new byte[length];
+
+        data[0] = sign;
+
+        inline.Slice(NumericHeaderSize, length - 1).CopyTo(data.AsSpan(1));
+
+        text = DataConverter.BinaryToString(data, SqlDbType.Decimal, precision, scale);
+
+        return true;
     }
 
     public static PlanOutputRecord? ReadRecord(ITraceMemoryReader memory,

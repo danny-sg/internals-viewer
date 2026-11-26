@@ -12,7 +12,9 @@ public sealed record ColumnBinding(int Index,
                                    byte Type,
                                    ColumnBindingFlags Flags,
                                    ulong ColumnAttributes,
-                                   ulong InfrequentData)
+                                   ulong InfrequentData,
+                                   byte Precision = 0,
+                                   byte Scale = 0)
 {
     public bool IsVariableLength => RecordOffset < 0;
 

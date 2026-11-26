@@ -1,7 +1,7 @@
 Version|17.0.0.0-17.*.*.*
 Type|Name|Offset|Length|Kind|Count|Writers
 CQScanRangeNew|Current Range|0x220|4|{0:int:names[-1=None]}||CQScanRangeNew::CQScanRangeNew,CQScanRangeNew::Open,CQScanRangeNew::SetRange
-CQScanRangeNew|Range Is Set|0x224|4|{0:int:names[0=No;1=Yes]}||CQScanRangeNew::SetRange,CQScanNew::GetRowOrReQualifyHelper
+CQScanRangeNew|Range Is Set|0x224|1|{0:byte:names[0=No;1=Yes]}||CQScanRangeNew::SetRange,CQScanNew::GetRowOrReQualifyHelper
 CQScanHash|Build Output Values|0x58|8|**CVal[]||CQScanHash::CreateInputAndOutput
 CQScanHash|Probe Output Values|0x60|8|**CVal[]||CQScanHash::CreateInputAndOutput
 CQScanHash|Build Key|0x68|8|*CValHashCachedSwitch||CQScanHash::CreateInputAndOutput
@@ -43,6 +43,7 @@ Base|CQScanMergeJoinNew|CQScanNew
 Base|CQScanMergeJoinMMNew|CQScanMergeJoinNew
 Base|CQScanRangePrefetchDelayNew|CQScanRowsetNew
 Base|CQScanRangeNew|CQScanRowsetDynaNew
+Base|CQScanCountStarNew|CQScanStreamAggregateNew
 Base|CXteNLJoin|CXte
 Base|CXteMergeJoin|CXte
 Base|CXteRangePrefetch|CXteRowset
@@ -67,3 +68,6 @@ When|CEsCompFull|Fast Functions|Fast Evaluation
 Size|FastFunction|0x18
 FastFunction|Function|0x00|8|Function||
 FastFunction|Match|0x08|4|{0:uint:names[1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal]}||
+ColumnBinding|Precision|0x44|1|Number||
+ColumnBinding|Scale|0x45|1|Number||
+COneColMD|Type Details|0x10|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||

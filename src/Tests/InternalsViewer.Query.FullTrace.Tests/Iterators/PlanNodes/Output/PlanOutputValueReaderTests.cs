@@ -61,6 +61,18 @@ public class PlanOutputValueReaderTests
                      (PlanOutputValueReader.ReadVariant(new FakeTraceReplay(), variant, SqlDbType.VarChar), variant.ToString()));
     }
 
+    [Theory]
+    [InlineData(1, "123.75")]
+    [InlineData(0, "-123.75")]
+    public void A_Decimal_Is_Read_From_The_Numeric_Held_In_The_Variant(byte sign, string expected)
+    {
+        byte[] numeric = [5, 18, 2, sign, 0x57, 0x30, 0, 0];
+
+        var variant = new VariantLocator(VariantLocator.Create(1, VariantStatus.Value, BitConverter.ToUInt64(numeric), 0));
+
+        Assert.Equal(expected, PlanOutputValueReader.ReadVariant(new FakeTraceReplay(), variant, SqlDbType.Decimal));
+    }
+
     [Fact]
     public void A_Fixed_Variant_Result_Is_Read_Inline()
     {

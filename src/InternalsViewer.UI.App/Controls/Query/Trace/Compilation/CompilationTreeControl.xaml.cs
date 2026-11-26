@@ -201,7 +201,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         SelectedConnection = FindConnection(scene, SelectedConnection);
 
-        DataPairs = GetDataPairs(scene);
+        DataPairs = scene?.Lineage.GetBoxPairs(scene.Boxes) ?? new HashSet<(long, long)>();
 
         UpdateRoute(scene);
 
@@ -574,44 +574,6 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
             : scene.Boxes.Where(b => Route.Contains(b.Node) || b.Rows.Any(r => r.Node is { } node && Route.Contains(node)))
                          .Select(b => b.Node)
                          .ToHashSet();
-    }
-
-    private static HashSet<(long, long)> GetDataPairs(CompilationTreeScene? scene)
-    {
-        var pairs = new HashSet<(long, long)>();
-
-        if (scene is null)
-        {
-            return pairs;
-        }
-
-        var boxes = scene.Boxes.ToDictionary(b => b.Node, b => b.Node);
-
-        foreach (var box in scene.Boxes)
-        {
-            foreach (var row in box.Rows)
-            {
-                if (row.Node is { } node)
-                {
-                    boxes.TryAdd(node, box.Node);
-                }
-            }
-        }
-
-        foreach (var (node, sources) in scene.Lineage.Sources.Concat(scene.Lineage.Via))
-        {
-            foreach (var source in sources)
-            {
-                if (boxes.TryGetValue(node, out var target) && boxes.TryGetValue(source, out var from) && target != from)
-                {
-                    pairs.Add((target, from));
-
-                    pairs.Add((from, target));
-                }
-            }
-        }
-
-        return pairs;
     }
 
     private bool IsOnValue(CompilationTreeBox box, Point position)

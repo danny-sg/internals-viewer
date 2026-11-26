@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Calls;
+using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Timeline;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
@@ -31,6 +32,21 @@ internal static class TraceCallFillReader
             }
         }
 
+        foreach (var rule in TraceCompileDefinition.Default.InsideFills)
+        {
+            foreach (var (span, call, callerCall) in GetCallsInside(store, rule.Function, rule.Caller, true))
+            {
+                var source = callerCall.GetSlot(rule.CallerSlot);
+
+                var target = call.GetSlot(rule.TargetSlot);
+
+                if (source != 0 && target != 0)
+                {
+                    fills.Add((source, target, span.To.Position, rule.Label));
+                }
+            }
+        }
+
         return [.. fills.OrderBy(f => f.Position)];
     }
 
@@ -40,20 +56,8 @@ internal static class TraceCallFillReader
 
         foreach (var rule in TraceCompileDefinition.Default.FillWriters)
         {
-            var callers = store.Timeline.GetSpans(n => rule.Caller.Matches(n.Symbol))
-                               .GroupBy(s => s.ThreadId)
-                               .ToDictionary(g => g.Key, g => g.Select(s => s.Span).OrderBy(s => s.From.Position).ToList());
-
-            foreach (var (thread, span) in store.Timeline.GetSpans(n => rule.Function.Matches(n.Symbol)))
+            foreach (var (span, call, callerCall) in GetCallsInside(store, rule.Function, rule.Caller, false))
             {
-                if (!callers.TryGetValue(thread, out var spans)
-                    || FindCaller(spans, span) is not { } caller
-                    || GetCall(store, span) is not { } call
-                    || GetCall(store, caller) is not { } callerCall)
-                {
-                    continue;
-                }
-
                 var writer = callerCall.GetSlot(rule.CallerSlot);
 
                 var target = call.GetSlot(rule.TargetSlot);
@@ -66,6 +70,26 @@ internal static class TraceCallFillReader
         }
 
         return [.. writes.OrderBy(w => w.Position)];
+    }
+
+    private static IEnumerable<CallInside> GetCallsInside(TraceStore store, GlobPattern function, GlobPattern caller, bool isDirect)
+    {
+        var callers = store.Timeline.GetSpans(n => caller.Matches(n.Symbol))
+                           .GroupBy(s => s.ThreadId)
+                           .ToDictionary(g => g.Key, g => g.Select(s => s.Span).OrderBy(s => s.From.Position).ToList());
+
+        var calls = store.Timeline.GetSpans(n => function.Matches(n.Symbol) && (!isDirect || caller.Matches(n.Parent?.Symbol)));
+
+        foreach (var (thread, span) in calls)
+        {
+            if (callers.TryGetValue(thread, out var spans)
+                && FindCaller(spans, span) is { } found
+                && GetCall(store, span) is { } call
+                && GetCall(store, found) is { } callerCall)
+            {
+                yield return new CallInside(span, call, callerCall);
+            }
+        }
     }
 
     private static TraceSpan? FindCaller(List<TraceSpan> callers, TraceSpan span)
@@ -91,4 +115,6 @@ internal static class TraceCallFillReader
 
     private static TraceArgumentCall? GetCall(TraceStore store, TraceSpan span)
         => store.Timeline.GetNode(span.ReplayNodeIndex) is { } node ? store.GetCall(node, span.CallIndex) : null;
+
+    private readonly record struct CallInside(TraceSpan Span, TraceArgumentCall Call, TraceArgumentCall CallerCall);
 }

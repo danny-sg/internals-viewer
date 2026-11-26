@@ -5,4 +5,6 @@ internal sealed record ExpressionDerivation(ExpressionCapture Capture,
                                             IReadOnlyList<ExpressionGroup> Groups,
                                             IReadOnlyList<ParameterFinding> Findings,
                                             IReadOnlyList<ExpressionRule> Rules,
+                                            IReadOnlyList<TemplateArgumentFinding> TemplateFindings,
+                                            IReadOnlyList<TemplateArgumentRule> TemplateRules,
                                             IReadOnlyList<string> Conflicts);
