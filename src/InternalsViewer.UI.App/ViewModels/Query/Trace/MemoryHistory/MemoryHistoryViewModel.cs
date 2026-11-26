@@ -50,6 +50,10 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 {
     private const string IteratorObject = "Iterator";
 
+    private const int BitsPerByte = 8;
+
+    private const int MaximumBitmapBits = 0x400;
+
     private const string StringObject = "String";
 
     private const int StatementNodeId = -1;
@@ -306,6 +310,28 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     public string? GetFunctionLabel(ulong address) => Trace?.GetModuleLabel(address);
 
     public ulong? GetInstructionOperand(ulong instruction, TracePosition position) => Trace?.GetInstructionOperand(instruction, position);
+
+    public string? GetBitmapText(ulong address, int bitCount, TracePosition position)
+    {
+        if (bitCount is < 0 or > MaximumBitmapBits)
+        {
+            return null;
+        }
+
+        var memory = new MemoryHistoryReader(Store, position);
+
+        var bytes = new byte[(bitCount + BitsPerByte - 1) / BitsPerByte];
+
+        for (var index = 0; index < bytes.Length; index++)
+        {
+            if (!memory.TryRead(address + (ulong)index, out bytes[index]))
+            {
+                return null;
+            }
+        }
+
+        return MemoryFieldFormat.GetBitmapText(bytes);
+    }
 
     public TraceEvaluationStack? GetEvaluationStack(ulong executor, TracePosition position)
         => Trace?.GetEvaluationStack(executor, position);

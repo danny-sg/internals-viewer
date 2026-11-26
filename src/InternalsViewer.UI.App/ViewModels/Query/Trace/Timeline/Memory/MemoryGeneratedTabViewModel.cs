@@ -548,6 +548,15 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
     private List<MemoryField> GetRowBufferFields(MemoryHistoryReader memory)
         => Scan is { } scan ? AccessorBindingLayout.GetRowBufferFields(AccessorBindingLayout.ReadScanColumns(memory, scan.Iterator)) : [];
 
+    private static object? GetBitmapCell(PlayheadMemoryViewModel owner, LayoutObject item, MemoryField field, ulong? value)
+        => field.Decoder == MemoryFieldDecoder.Bitmap
+           && value is > 0 and var bitmap
+           && field.CountField is { } countName
+           && item.Fields.FindIndex(f => f.Name == countName) is >= 0 and var countIndex
+           && item.Rows[0][countIndex] is { } count
+            ? owner.GetBitmapText(bitmap, (int)count)
+            : null;
+
     private static object? GetOperandCell(PlayheadMemoryViewModel owner, MemoryField field, ulong slot, ulong? value)
         => field.Decoder == MemoryFieldDecoder.Operand && value is { } operand
             ? owner.GetOperandCell(slot - (ulong)field.Offset, operand)
@@ -572,7 +581,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                                      Colours[index],
                                                      GetBytes,
                                                      owner.History.GetFunctionLabel,
-                                                     GetTextCell),
+                                                     GetTextCell,
+                                                     (field, _, value) => GetBitmapCell(owner, item, field, value)),
                                     item.Fields);
 
         if (IsInstructionArray(owner, item))
@@ -603,7 +613,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
     {
         var depths = ExpressionStackMap.Map(code, item);
 
-        var count = item.Fields.FindIndex(f => f.Offset == code.CountField.Offset);
+        var count = item.Fields.FindIndex(f => f.Offset == code.StackChangeField.Offset);
 
         return InsertColumn(table,
                             count < 0 ? table.Columns.Count : count + 2,

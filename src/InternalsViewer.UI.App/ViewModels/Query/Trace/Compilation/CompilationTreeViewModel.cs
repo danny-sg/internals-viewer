@@ -174,6 +174,20 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         Refresh();
     }
 
+    private void SetNodeExpanded(CompilationTreeExpander expander, long node, bool isExpanded)
+    {
+        expander.SetNode(node, isExpanded, CollapsedNodes, ToggledRows);
+
+        Refresh();
+    }
+
+    private void SetRowExpanded(CompilationTreeExpander expander, long node, int row, bool isExpanded)
+    {
+        expander.SetRow(node, row, isExpanded, CollapsedNodes, ToggledRows);
+
+        Refresh();
+    }
+
     private void Apply(CompilationTreeLoad load)
     {
         if (ShownTree is not null && !ReferenceEquals(ShownTree, load.Tree))
@@ -247,6 +261,9 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
         var toggledRows = isSameTree ? request.ToggledRows : [];
 
+        var anchored = boxes.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
+                            .ToLookup(n => (Node: owners[n.Key].Box, Row: plan.Anchors[n.Key]), n => n.Key);
+
         var folded = boxes.Where(n => n.IsFolded && plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
                           .Select(n => (owners[n.Key].Box, plan.Anchors[n.Key]))
                           .ToHashSet();
@@ -261,13 +278,21 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                                    isSameTree ? request.CollapsedNodes : [],
                                                    hidden);
 
+        var allLinks = snapshot.Nodes.Where(n => n.Links.Count > 0)
+                                     .SelectMany(n => n.Links.Select(t => GetLink(n, t, owners, plan)))
+                                     .ToList();
+
+        var linkedRows = GetLinkedRows(anchored, plan, allLinks);
+
+        var expander = new CompilationTreeExpander(folding, linkedRows.ToLookup(r => r.Node, r => r.Row), anchored, folded);
+
         var items = new List<CompilationTreeLayoutItem>();
 
         foreach (var node in boxes.Where(n => folding.IsVisible(n.Key)))
         {
             var nodeRows = plan.Rows.GetValueOrDefault(node.Key) ?? new List<CompilationTreeRow>();
 
-            var box = CreateBox(tree, node, at, previous, previousNames, folding, nodeRows);
+            var box = CreateBox(tree, node, at, previous, previousNames, folding, expander, nodeRows);
 
             items.Add(new CompilationTreeLayoutItem(box,
                                                     owners[node.Key].Box,
@@ -279,14 +304,10 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
         var names = snapshot.Nodes.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
 
-        var allLinks = snapshot.Nodes.Where(n => n.Links.Count > 0)
-                                     .SelectMany(n => n.Links.Select(t => GetLink(n, t, owners, plan)))
-                                     .ToList();
-
-        MarkLinkedRows(boxes, owners, plan, allLinks, collapsedRows);
+        MarkLinkedRows(plan, linkedRows, collapsedRows, expander);
 
         var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
-                            .Concat(snapshot.Nodes.SelectMany(n => n.Fills.Select(t => new CompilationTreeLink(n.Key, -1, t, true))))
+                            .Concat(snapshot.Nodes.SelectMany(n => n.Fills.Select(t => GetFillLink(n, t))))
                             .ToList();
 
         var scene = CompilationTreeLayout.Build(items, snapshot.Unit, links, tree.GetDirection(root));
@@ -294,27 +315,33 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         return new CompilationTreeLoad(tree, at, names, scene, GetStatus(tree, at), GetChange(tree, at));
     }
 
-    private void MarkLinkedRows(List<TraceCompileSnapshotNode> boxes,
-                                Dictionary<long, (long Box, int Depth)> owners,
-                                CompilationTreeRowPlan plan,
-                                List<CompilationTreeLink> links,
-                                HashSet<(long Node, int Row)> collapsedRows)
+    private static List<(long Node, int Row)> GetLinkedRows(ILookup<(long Node, int Row), long> anchored,
+                                                           CompilationTreeRowPlan plan,
+                                                           List<CompilationTreeLink> links)
+        => anchored.Select(a => a.Key)
+                   .Concat(links.Where(l => l.Row >= 0).Select(l => (Node: l.Source, l.Row)))
+                   .Distinct()
+                   .Where(r => plan.Rows.TryGetValue(r.Node, out var rows) && r.Row < rows.Count)
+                   .ToList();
+
+    private void MarkLinkedRows(CompilationTreeRowPlan plan,
+                                List<(long Node, int Row)> linkedRows,
+                                HashSet<(long Node, int Row)> collapsedRows,
+                                CompilationTreeExpander expander)
     {
-        var linked = boxes.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
-                          .Select(n => (owners[n.Key].Box, plan.Anchors[n.Key]))
-                          .Concat(links.Where(l => l.Row >= 0).Select(l => (l.Source, l.Row)))
-                          .ToHashSet();
-
-        foreach (var (box, row) in linked)
+        foreach (var (box, row) in linkedRows)
         {
-            if (plan.Rows.TryGetValue(box, out var rows) && row < rows.Count)
-            {
-                rows[row].IsLinked = true;
+            var rows = plan.Rows[box];
 
-                rows[row].IsCollapsed = collapsedRows.Contains((box, row));
+            rows[row].IsLinked = true;
 
-                rows[row].Toggle = () => ToggleRow(box, row);
-            }
+            rows[row].IsCollapsed = collapsedRows.Contains((box, row));
+
+            rows[row].Toggle = () => ToggleRow(box, row);
+
+            rows[row].ExpandAll = () => SetRowExpanded(expander, box, row, true);
+
+            rows[row].CollapseAll = () => SetRowExpanded(expander, box, row, false);
         }
     }
 
@@ -358,6 +385,9 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         => new(IsEmbedded(node) ? owners[node.Key].Box : node.Key,
                plan.LinkAnchors.TryGetValue((node.Key, target), out var row) ? row : plan.EmbeddedRows.GetValueOrDefault(node.Key, -1),
                target);
+
+    private static CompilationTreeLink GetFillLink(TraceCompileSnapshotNode node, long target)
+        => new(node.Key, -1, target, true, node.FillLabels.GetValueOrDefault(target));
 
     private static CompilationTreeFoldItem GetFoldItem(TraceCompileSnapshotNode node,
                                                        long parent,
@@ -432,6 +462,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                          TracePosition? previous,
                                          IReadOnlyDictionary<long, string> previousNames,
                                          CompilationTreeFolding folding,
+                                         CompilationTreeExpander expander,
                                          IReadOnlyList<CompilationTreeRow> rows)
     {
         if (node.IsStage)
@@ -478,8 +509,11 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             ToolTip = string.Join(Environment.NewLine, GetToolTipLines(node, wasName).Where(l => l.Length > 0)),
             IsNew = isNew,
             IsCollapsed = isCollapsed,
+            IsOutside = node.IsOutside,
             Open = block >= 0 ? () => ShowMemory(block, node.Address, at) : null,
             Toggle = folding.HasChildren(node.Key) ? () => ToggleNode(node.Key) : null,
+            ExpandAll = expander.HasToggles(node.Key) ? () => SetNodeExpanded(expander, node.Key, true) : null,
+            CollapseAll = expander.HasToggles(node.Key) ? () => SetNodeExpanded(expander, node.Key, false) : null,
             Hover = block >= 0 ? h => Navigator.HighlightMemory(h ? block : null) : null
         };
     }
@@ -492,7 +526,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             node.Value is { } value ? ValuePrefix + value : string.Empty,
             node.ValueType is { } valueType ? TypePrefix + valueType : string.Empty,
             wasName is null ? string.Empty : WasPrefix + wasName,
-            GetAddressText(node.Address),
+            node.Address == 0 ? string.Empty : GetAddressText(node.Address),
             node.FromPosition.IsKnown ? ConstructedAtPrefix + node.FromPosition : string.Empty
         ];
 

@@ -450,6 +450,8 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
     public object GetPointerCell(ulong pointer) => GetPointerCell(pointer, null);
 
+    public string? GetBitmapText(ulong address, int bitCount) => History.GetBitmapText(address, bitCount, Position);
+
     public object GetOperandCell(ulong instruction, ulong index)
     {
         var text = $"{(int)(uint)index}";

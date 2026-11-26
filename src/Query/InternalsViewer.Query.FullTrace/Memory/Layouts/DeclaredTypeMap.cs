@@ -66,7 +66,10 @@ internal sealed class DeclaredTypeMap
                     continue;
                 }
 
-                if (new MemoryHistoryReader(store, write.Position).TryRead(address + (ulong)field.Offset, out ulong value)
+                var memory = new MemoryHistoryReader(store, write.Position);
+
+                if (store.Layout.IsPresent(type, field, memory, address)
+                    && memory.TryRead(address + (ulong)field.Offset, out ulong value)
                     && store.GetBlock(value, write.Position) is >= 0 and var target
                     && store.Blocks[target] is { IsStack: false } found
                     && found.Address == value)

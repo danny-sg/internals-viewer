@@ -75,6 +75,7 @@
       <Build Solution="Debug|x86" Project="false" />
     </Project>
     <Project Path="Query/InternalsViewer.Query.FullTrace.LayoutInference/InternalsViewer.Query.FullTrace.LayoutInference.csproj">
+      <Platform Solution="Debug|x64" Project="x64" />
       <Build Solution="*|x86" Project="false" />
     </Project>
     <Project Path="Query/InternalsViewer.Query.SourceGenerators/InternalsViewer.Query.SourceGenerators.csproj">
@@ -112,7 +113,4 @@
     <Build Solution="Debug|x86" Project="false" />
     <Deploy />
   </Project>
-  <Properties Name="ExtensibilityGlobals" Scope="PostLoad">
-    <Property Name="VisualSVNWorkingCopyRoot" />
-  </Properties>
 </Solution>

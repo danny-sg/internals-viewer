@@ -12,6 +12,8 @@ public static class DefinitionFile
 
     public const string Extension = ".definition.psv";
 
+    public const string PreviewExtension = ".preview" + Extension;
+
     private const char ScopeSeparator = '_';
 
     private const string Folder = "Definitions";
@@ -19,6 +21,8 @@ public static class DefinitionFile
     private static string Prefix { get; } = $"{typeof(DefinitionFile).Assembly.GetName().Name}.{Folder}.";
 
     public static string GetFileName(string kind, string scope = AllVersions) => $"{kind}{ScopeSeparator}{scope}{Extension}";
+
+    public static string GetPreviewFileName(string name) => $"{name}{PreviewExtension}";
 
     public static string GetVersionLine(string scope) => $"{VersionKey}{Separator}{scope}";
 
@@ -52,18 +56,21 @@ public static class DefinitionFile
         }
     }
 
-    public static IEnumerable<string> GetFileNames()
-        => typeof(DefinitionFile).Assembly
-                                 .GetManifestResourceNames()
-                                 .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)
-                                             && n.EndsWith(Extension, StringComparison.Ordinal))
-                                 .Select(n => n[Prefix.Length..])
-                                 .Order(StringComparer.Ordinal);
+    public static IEnumerable<string> GetFileNames() => GetResourceFileNames().Where(n => !IsPreview(n));
+
+    public static IEnumerable<string> GetPreviewFileNames() => GetResourceFileNames().Where(IsPreview);
 
     public static string ReadText(string fileName)
+        => TryReadText(fileName) ?? throw new InvalidDataException($"{fileName} is not an embedded definition");
+
+    public static string? TryReadText(string fileName)
     {
-        using var stream = typeof(DefinitionFile).Assembly.GetManifestResourceStream(Prefix + fileName)
-                           ?? throw new InvalidDataException($"{fileName} is not an embedded definition");
+        using var stream = typeof(DefinitionFile).Assembly.GetManifestResourceStream(Prefix + fileName);
+
+        if (stream is null)
+        {
+            return null;
+        }
 
         using var reader = new StreamReader(stream);
 
@@ -84,4 +91,14 @@ public static class DefinitionFile
 
         return null;
     }
+
+    private static bool IsPreview(string fileName) => fileName.EndsWith(PreviewExtension, StringComparison.Ordinal);
+
+    private static IEnumerable<string> GetResourceFileNames()
+        => typeof(DefinitionFile).Assembly
+                                 .GetManifestResourceNames()
+                                 .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)
+                                             && n.EndsWith(Extension, StringComparison.Ordinal))
+                                 .Select(n => n[Prefix.Length..])
+                                 .Order(StringComparer.Ordinal);
 }

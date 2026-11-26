@@ -38,7 +38,7 @@ internal static class VtableResolver
     {
         var end = name.IndexOf(VtableName, StringComparison.Ordinal);
 
-        return end > 0 ? name[..end].ToString() : null;
+        return end > 0 ? TemplateArgumentTable.Default.Apply(name[..end].ToString()) : null;
     }
 
     internal static string? GetBaseName(string decoratedName)

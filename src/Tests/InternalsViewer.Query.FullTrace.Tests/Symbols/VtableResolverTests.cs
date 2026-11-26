@@ -16,6 +16,16 @@ public class VtableResolverTests
     }
 
     [Fact]
+    public void A_Template_Class_Names_Its_Sql_Type_Arguments_As_Function_Names_Do()
+    {
+        var collector = new VtableResolver.Collector();
+
+        collector.VisitData(0x100, "TCValSSInRowExprFilter<56,0,1>::`vftable'");
+
+        Assert.Equal(["TCValSSInRowExprFilter<Int,0,1>"], collector.Build()[0x100]);
+    }
+
+    [Fact]
     public void A_Vtable_For_A_Base_Names_The_Derived_Class()
     {
         var collector = new VtableResolver.Collector();

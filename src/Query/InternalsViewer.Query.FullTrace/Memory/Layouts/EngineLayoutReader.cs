@@ -42,7 +42,9 @@ internal static class EngineLayoutReader
 
     private const string SizeKey = "Size";
 
-    private const string ValueKey = "Value";
+    internal const string ValueKey = "Value";
+
+    internal const string WhenKey = "When";
 
     private const string HeaderKey = "Type";
 
@@ -58,6 +60,8 @@ internal static class EngineLayoutReader
 
     private const int ValueColumnCount = 4;
 
+    private const int WhenColumnCount = 4;
+
     private const int VersionPartCount = 4;
 
     public static IReadOnlyList<EngineLayout> ReadAll()
@@ -68,7 +72,7 @@ internal static class EngineLayoutReader
         {
             using (reader)
             {
-                layouts.Add(Read(name, reader));
+                layouts.Add(Read(name, new StringReader(PreviewLayoutFile.Apply(name, reader.ReadToEnd()))));
             }
         }
 
@@ -80,6 +84,8 @@ internal static class EngineLayoutReader
         (Version Minimum, Version Maximum)? range = null;
 
         var structures = new Dictionary<string, MemoryStructure>();
+
+        var conditions = new List<(string ClassName, string Field, string Condition)>();
 
         while (reader.ReadLine() is { } line)
         {
@@ -113,12 +119,24 @@ internal static class EngineLayoutReader
                     GetStructure(structures, ReadKey(name, columns, ValueColumnCount)).AddValue(columns[2], ReadNumber(columns[3]));
                     break;
 
+                case WhenKey:
+                    conditions.Add((ReadKey(name, columns, WhenColumnCount), columns[2], columns[3]));
+                    break;
+
                 default:
                     var (field, count) = ReadField(name, columns);
 
                     GetStructure(structures, columns[0]).Add(field, count);
 
                     break;
+            }
+        }
+
+        foreach (var (className, field, condition) in conditions)
+        {
+            if (!structures.TryGetValue(className, out var structure) || !structure.SetCondition(field, condition))
+            {
+                throw new InvalidDataException($"{name} has a {WhenKey} line for a field or condition {className} does not declare");
             }
         }
 
@@ -162,7 +180,8 @@ internal static class EngineLayoutReader
             ? columns[1]
             : throw new InvalidDataException($"{name} has a {columns[0]} line with {columns.Length} columns");
 
-    internal static bool IsFieldLine(string[] columns) => columns[0] is not (VersionKey or HeaderKey or BaseKey or SizeKey or ValueKey);
+    internal static bool IsFieldLine(string[] columns)
+        => columns[0] is not (VersionKey or HeaderKey or BaseKey or SizeKey or ValueKey or WhenKey);
 
     internal static string GetRangeText(EngineLayout layout)
         => $"{GetVersionText(layout.MinimumVersion)}{RangeSeparator}{GetVersionText(layout.MaximumVersion)}";
@@ -176,6 +195,8 @@ internal static class EngineLayoutReader
                     : $"{TargetPrefix}{target}"
             : field.Format is { } format
                 ? format.Text
+                : field.Decoder is MemoryFieldDecoder.Bitmap
+                ? $"{MemoryFieldDecoder.Bitmap}{ArrayStart}{field.CountField}{ArrayEnd}"
                 : field.Decoder is { } decoder
                 ? decoder.ToString()
                 : field.IsFunction
@@ -222,7 +243,13 @@ internal static class EngineLayoutReader
 
         var kind = columns[4];
 
-        MemoryFieldDecoder? decoder = Enum.TryParse<MemoryFieldDecoder>(kind, out var found) ? found : null;
+        var bitmapCount = ReadBitmapCount(kind);
+
+        MemoryFieldDecoder? decoder = bitmapCount is not null
+            ? MemoryFieldDecoder.Bitmap
+            : Enum.TryParse<MemoryFieldDecoder>(kind, out var found) && found != MemoryFieldDecoder.Bitmap
+                ? found
+                : null;
 
         var array = ReadArray(name, kind);
 
@@ -234,7 +261,7 @@ internal static class EngineLayoutReader
         {
             IsArray = array is { IsPointers: true },
             IsObjectArray = array is { IsPointers: false },
-            CountField = array?.CountField,
+            CountField = array?.CountField ?? bitmapCount,
             Writers = columns[6].Length == 0 ? [] : columns[6].Split(WriterSeparator),
             IsNumber = kind is NumberKind or HexKind || decoder is not null || format is not null,
             Format = format,
@@ -254,7 +281,16 @@ internal static class EngineLayoutReader
         return (field, columns[5].Length == 0 ? 1 : ReadNumber(columns[5]));
     }
 
-    private static int ReadNumber(string text)
+    private static string? ReadBitmapCount(string kind)
+    {
+        var prefix = $"{MemoryFieldDecoder.Bitmap}{ArrayStart}";
+
+        return kind.StartsWith(prefix, StringComparison.Ordinal) && kind.Length > prefix.Length + 1 && kind[^1] == ArrayEnd
+            ? kind[prefix.Length..^1]
+            : null;
+    }
+
+    internal static int ReadNumber(string text)
         => text.StartsWith(HexPrefix, StringComparison.OrdinalIgnoreCase)
             ? int.Parse(text[HexPrefix.Length..], NumberStyles.HexNumber, CultureInfo.InvariantCulture)
             : int.Parse(text, CultureInfo.InvariantCulture);

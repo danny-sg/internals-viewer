@@ -31,11 +31,9 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKColor Panel { get; set; } = new(0xF3, 0xFA, 0xF3);
 
-    public SKColor Container { get; set; } = new(0xF7, 0xF7, 0xF7);
+    public SKColor Container { get; set; } = new(0xEF, 0xF5, 0xFC);
 
-    public SKColor ContainerBorder { get; set; } = new(0xCF, 0xCF, 0xCF);
-
-    public SKColor ContainerHeader { get; set; } = new(0xEB, 0xEB, 0xEB);
+    public SKColor Outside { get; set; } = new(0xFF, 0xF8, 0xD6);
 
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
@@ -83,13 +81,15 @@ internal sealed class CompilationTreePaints : IDisposable
         SKTypeface.FromFamilyName("Segoe UI Variable Text", SKFontStyleWeight.SemiBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
         ?? SKTypeface.Default;
 
-    public SKPicture? GetIcon(string name)
+    public SKPicture? GetIcon(string name, string? part = null)
     {
-        if (!Icons.TryGetValue(name, out var icon))
-        {
-            icon = PlanIconPicture.Load(PlanIconResolver.GetPath(name));
+        var key = part is null ? name : $"{name}.{part}";
 
-            Icons[name] = icon;
+        if (!Icons.TryGetValue(key, out var icon))
+        {
+            icon = PlanIconPicture.Load(PlanIconResolver.GetPath(name), part);
+
+            Icons[key] = icon;
         }
 
         return icon;
@@ -152,7 +152,7 @@ internal sealed class CompilationTreePaints : IDisposable
     private static SKFont CreateFont(SKTypeface typeface) => new(typeface)
     {
         Edging = SKFontEdging.Antialias,
-        Hinting = SKFontHinting.Normal,
+        Hinting = SKFontHinting.None,
         Subpixel = true,
         BaselineSnap = true
     };

@@ -21,13 +21,47 @@ public class CompilationTreeRowPlanTests
     }
 
     [Fact]
-    public void A_Field_With_Several_Boxes_Shows_Multiple_And_Leads_To_Each_From_One_Row()
+    public void A_Field_With_Several_Boxes_Lists_Them_As_Indexed_Rows_Each_Leading_To_Its_Box()
     {
         var plan = Build(Node(1, -1, Box, "CXteTop"),
-                         Node(2, 1, Box, "CXteTableScan", "Inputs", 0),
-                         Node(3, 1, Box, "CXteTableScan", "Inputs", 1));
+                         Node(3, 1, Box, "CXteRange", "Inputs", 1),
+                         Node(2, 1, Box, "CXteTableScan", "Inputs", 0));
 
-        Assert.Equal(("|Inputs|Multiple|0", 0, 0), (Describe(plan, 1), plan.Anchors[2], plan.Anchors[3]));
+        Assert.Equal(("0|CXteTableScan||1; 1|CXteRange||1", "Inputs,", 0, 1),
+                     (Describe(plan, 1), string.Join(",", plan.Rows[1].Select(r => r.Label)), plan.Anchors[2], plan.Anchors[3]));
+    }
+
+    [Fact]
+    public void A_Name_Only_Field_Shows_Its_Name_Across_The_Box_And_Leads_To_The_Program()
+    {
+        var plan = Build(Node(1, -1, Box, "CEsExec"),
+                         Node(2, 1, TraceCompileNodeType.CompiledExpression, "CEsCompFull", "Program") with
+                         {
+                             IsNameOnly = true,
+                             IsOwned = true
+                         });
+
+        var row = plan.Rows[1].Single();
+
+        Assert.Equal((true, true, 0), (row.IsNameOnly, row.IsExpression, plan.Anchors[2]));
+    }
+
+    [Fact]
+    public void Several_Links_From_One_Field_Are_Listed_As_Indexed_Rows()
+    {
+        var plan = Build(Node(1, -1, Box, "CEsExec") with
+                         {
+                             Links = [5, 6],
+                             LinkFields = new Dictionary<long, string> { [5] = "Inputs", [6] = "Inputs" }
+                         },
+                         Node(5, -1, Box, "CValSSTable"),
+                         Node(6, -1, Box, "CValEsConstXVar"));
+
+        Assert.Equal(("0|CValSSTable||1; 1|CValEsConstXVar||1", "Inputs,", 0, 1),
+                     (Describe(plan, 1),
+                      string.Join(",", plan.Rows[1].Select(r => r.Label)),
+                      plan.LinkAnchors[(1, 5)],
+                      plan.LinkAnchors[(1, 6)]));
     }
 
     [Fact]

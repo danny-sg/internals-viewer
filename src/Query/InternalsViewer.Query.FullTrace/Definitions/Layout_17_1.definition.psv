@@ -11,6 +11,9 @@ Version|17.0.0.0-17.*.*.*
 #                                               Name<1,2> uses the lines for Name
 # Size|<Class>|<0xSize>                         the size of one object, used for arrays and packed objects
 # Value|<Class>|<Name>|<Number>                 a named constant the code reads, such as a status or a mask
+# When|<Class>|<Field>|<Condition Field>         Field only holds its kind when Condition Field of the same object is not 0.
+#                                               Otherwise it is not followed, such as one meaning of a union that a flag
+#                                               chooses. Both fields must be declared on Class
 # Type|Name|Offset|Length|Kind|Count|Writers    the column header for field lines
 # <Class>|<Field>|<0xOffset>|<Length>|<Kind>|<Count>|<Writers>
 #   Kind is one of:
@@ -26,6 +29,8 @@ Version|17.0.0.0-17.*.*.*
 #     *Class[]                              the same, read to the end of the memory block. An element that starts
 #                                           with 0 is kept once written, so the elements keep their positions
 #     Operand                               an expression operand index, shown as a link to the operand
+#     Bitmap[Count Field]                   a pointer to a bitmap with one bit for each of the items Count Field
+#                                           counts, shown as its bits
 #     <Class>                               an embedded object of that class at the offset
 #     a format containing {offset:reader} or {offset:reader:converter}, where
 #       offset is the byte offset inside the field, and reader is byte, sbyte, short, ushort, int, uint, long or ulong
@@ -264,6 +269,8 @@ CTypeInfo|Type Details|0x10|8|Maximum Length {0:ushort}, Precision {2:byte}, Sca
 CColumnInfo|Column Id|0x20|4|Number||
 Expression|Operands|0x28|8|**CVal[Operand Count]||
 Expression|Operand Count|0x30|4|Number||
+Expression|Direct Operand Count|0x34|4|Number||
+Expression|Direct Operand Bitmap|0x38|8|Bitmap[Operand Count]||
 Operand|Operand|0x00|8|Pointer||
 CExecContext|Query Execution Context|0x1B8|8|*CQueryExecContext||CQueryScan::Init
 CQueryExecContext|Query Scan|0x20|8|*CQueryScan||CQueryExecContext::CQueryExecContext
@@ -288,8 +295,6 @@ COneColMD|Type|0x00|8|{0:ulong:typeinfo}||
 COneColMD|Column|0x28|8|Text||
 COneColMD|Type Id|0x04|1|Number||
 CQScanRangeNew|Range Enumerator|0x1D0|8|*CRangeEnumerator||
-CQScanRangeNew|Current Range|0x220|4|{0:int:names[-1=None]}||CQScanRangeNew::CQScanRangeNew,CQScanRangeNew::Open,CQScanRangeNew::SetRange
-CQScanRangeNew|Range Is Set|0x224|4|{0:int:names[0=No;1=Yes]}||CQScanRangeNew::SetRange,CQScanNew::GetRowOrReQualifyHelper
 CRangeEnumeratorSingle|Executor|0x10|8|*CEsExec||
 CRangeEnumeratorSingle|Range Interval|0x18|8|*CRangeInterval||
 CRangeEnumeratorMult|Range Count|0x08|4|Number||CRangeEnumeratorMult::*
@@ -315,19 +320,21 @@ CValHashCachedSwitch|Cached Value|0x28|8|Pointer||
 CValHashCachedSwitch|Cached Length|0x30|8|Number||
 CValHashCachedSwitch|Reference|0x50|8|*CValRef||
 CValExpr|Executor|0x08|8|*CEsExec||
-CEsExec|Evaluate|0x08|8|Pointer||
+CEsExec|Evaluator|0x08|8|Function||
 CEsExec|Program|0x10|8|*CEsComp||
 CEsExec|Evaluation Stack|0x18|8|Pointer||
 CEsExec|Current Instruction|0x20|8|Pointer||
-CEsExec|Input Values|0x28|8|**CVal[]||
+CEsExec|Operand Values|0x28|8|**CVal[]||
+CEsExec|Direct Values|0x30|8|Pointer||
 CEsExec|Temporary Buffers|0x38|8|Pointer||
 CEsExec|Execution Context|0x48|8|Pointer||
 CEsExec|Query Execution Context|0x50|8|Pointer||
 CEsComp|Instructions|0x18|8|*CXCodeInst[]||
 CXCodeInst|Handler|0x00|8|Function||
-CXCodeInst|Count|0x08|4|{0:int}||
-CXCodeInst|Operand|0x0C|4|Operand||
-CXCodeInst|Target|0x10|8|Pointer||
+CXCodeInst|Stack Change|0x08|4|{0:int}||
+CXCodeInst|Parameter 1|0x0C|4|Operand||
+CXCodeInst|Parameter 2|0x10|8|Pointer||
+CXCodeInst|Parameter 3|0x18|8|Hex||
 Executor|Executor|0x00|8|Pointer||
 ExecutorValue|Value|0x00|8|Pointer||
 COptExpr|Operator|0x10|8|Pointer||COptExpr::COptExpr

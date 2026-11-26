@@ -74,7 +74,7 @@ public enum SymbolCategory : byte
     [Category(
         "Rowset",
         Description = "The rowset interface operators call, the heap and index sessions behind it, and record decoding",
-        ForegroundColor = "#70AD47")]
+        ForegroundColor = "#44998F")]
     Rowset,
 
     [Category(

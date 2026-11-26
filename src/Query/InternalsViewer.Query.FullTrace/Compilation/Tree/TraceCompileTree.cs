@@ -16,7 +16,7 @@ public sealed class TraceCompileTree
                              Func<ulong, string?> getSymbol,
                              TraceCompilation compilation,
                              IReadOnlyDictionary<ulong, string> names,
-                             IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)> fills,
+                             IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)> fills,
                              uint threadId,
                              TracePosition fromPosition,
                              TracePosition toPosition,
@@ -83,9 +83,11 @@ public sealed class TraceCompileTree
 
     internal TraceCompilation Compilation { get; }
 
-    internal IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)> Fills { get; }
+    internal IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)> Fills { get; }
 
     internal Func<ulong, TracePosition, string?> GetRecord { get; private init; } = (_, _) => null;
+
+    internal IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)> Writers { get; private init; } = [];
 
     private IReadOnlyDictionary<ulong, string> Names { get; }
 
@@ -111,9 +113,10 @@ public sealed class TraceCompileTree
                                          TraceCompilation? compilation = null,
                                          IReadOnlyDictionary<ulong, string>? names = null,
                                          Func<uint, TracePosition, TracePosition, TracePoint?>? getFirstRow = null,
-                                         IReadOnlyList<(ulong Source, ulong Target, TracePosition Position)>? fills = null,
+                                         IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)>? fills = null,
                                          IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
-                                         Func<ulong, TracePosition, string?>? getRecord = null)
+                                         Func<ulong, TracePosition, string?>? getRecord = null,
+                                         IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null)
     {
         var thread = compile.ThreadId;
 
@@ -184,7 +187,8 @@ public sealed class TraceCompileTree
                                     boundValues ?? new Dictionary<ulong, (ulong Value, TracePosition Position)>(),
                                     runPoint)
         {
-            GetRecord = getRecord ?? ((_, _) => null)
+            GetRecord = getRecord ?? ((_, _) => null),
+            Writers = writers ?? []
         };
     }
 

@@ -19,9 +19,8 @@
                     <SolidColorBrush x:Key="CompilationOutputBrush" Color="#1E6B2E"/>
                     <SolidColorBrush x:Key="CompilationOutputRowBrush" Color="#EAF6EA"/>
                     <SolidColorBrush x:Key="CompilationPanelBrush" Color="#F3FAF3"/>
-                    <SolidColorBrush x:Key="CompilationContainerBrush" Color="#F7F7F7"/>
-                    <SolidColorBrush x:Key="CompilationContainerBorderBrush" Color="#CFCFCF"/>
-                    <SolidColorBrush x:Key="CompilationContainerHeaderBrush" Color="#EBEBEB"/>
+                    <SolidColorBrush x:Key="CompilationContainerBrush" Color="#EFF5FC"/>
+                    <SolidColorBrush x:Key="CompilationOutsideBrush" Color="#FFF8D6"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -51,8 +50,7 @@
             <Border x:Name="OutputRowProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputRowBrush}"/>
             <Border x:Name="PanelProbe" Width="0" Height="0" Background="{ThemeResource CompilationPanelBrush}"/>
             <Border x:Name="ContainerProbe" Width="0" Height="0" Background="{ThemeResource CompilationContainerBrush}"/>
-            <Border x:Name="ContainerBorderProbe" Width="0" Height="0" Background="{ThemeResource CompilationContainerBorderBrush}"/>
-            <Border x:Name="ContainerHeaderProbe" Width="0" Height="0" Background="{ThemeResource CompilationContainerHeaderBrush}"/>
+            <Border x:Name="OutsideProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutsideBrush}"/>
             <Border x:Name="HoverProbe" Width="0" Height="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
         </StackPanel>
 

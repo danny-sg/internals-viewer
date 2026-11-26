@@ -28,6 +28,10 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private const string CollapseText = "Collapse";
 
+    private const string ExpandAllText = "Expand All";
+
+    private const string CollapseAllText = "Collapse All";
+
     private const float FocusMargin = 24;
 
     public static readonly DependencyProperty SceneProperty =
@@ -142,10 +146,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         Paints.Panel = GetColour(PanelProbe, Paints.Panel);
 
         Paints.Container = GetColour(ContainerProbe, Paints.Container);
-
-        Paints.ContainerBorder = GetColour(ContainerBorderProbe, Paints.ContainerBorder);
-
-        Paints.ContainerHeader = GetColour(ContainerHeaderProbe, Paints.ContainerHeader);
+        Paints.Outside = GetColour(OutsideProbe, Paints.Outside);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
     }
 
@@ -391,6 +392,23 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
                                                && point.Y < b.Y + b.Height);
     }
 
+    private CompilationTreeContainer? HitContainer(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        var index = scene.Containers.FindLastIndex(c => point.X >= c.X
+                                                        && point.X < c.X + c.Width
+                                                        && point.Y >= c.Y
+                                                        && point.Y < c.Y + c.Height);
+
+        return index >= 0 ? scene.Containers[index] : null;
+    }
+
     private bool IsOnChevron(CompilationTreeBox box, Point position)
         => Viewport.ToContent(position.X, position.Y).X >= box.X + box.Width - CompilationTreeBox.ChevronSpace - ChevronMargin;
 
@@ -478,11 +496,19 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         var menu = new MenuFlyout();
 
-        if (HitTest(point) is { Toggle: { } toggle } box)
-        {
-            menu.Items.Add(MenuItems.Create(box.IsCollapsed ? ExpandText : CollapseText, toggle));
+        var box = HitTest(point);
 
-            menu.Items.Add(new MenuFlyoutSeparator());
+        if (HitRow(box, point) is { Toggle: { } toggle } row)
+        {
+            AddFolding(menu, row.IsCollapsed, toggle, row.ExpandAll, row.CollapseAll);
+        }
+        else if (box is not null)
+        {
+            AddFolding(menu, box.IsCollapsed, box.Toggle, box.ExpandAll, box.CollapseAll);
+        }
+        else if (HitContainer(point) is { } container)
+        {
+            AddFolding(menu, false, null, container.ExpandAll, container.CollapseAll);
         }
 
         menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
@@ -494,6 +520,29 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         menu.ShowAt(TreeCanvas, point);
 
         e.Handled = true;
+    }
+
+    private static void AddFolding(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)
+    {
+        if (toggle is not null)
+        {
+            menu.Items.Add(MenuItems.Create(isCollapsed ? ExpandText : CollapseText, toggle));
+        }
+
+        if (expandAll is not null)
+        {
+            menu.Items.Add(MenuItems.Create(ExpandAllText, expandAll));
+        }
+
+        if (collapseAll is not null)
+        {
+            menu.Items.Add(MenuItems.Create(CollapseAllText, collapseAll));
+        }
+
+        if (menu.Items.Count > 0)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
     }
 
     private void ZoomTo(float zoom)

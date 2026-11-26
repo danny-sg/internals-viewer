@@ -25,6 +25,20 @@ public class ExpressionOperandMapTests
     }
 
     [Fact]
+    public void A_Variant_Load_Counts_The_Operands_The_Program_Marks_As_Direct_When_It_Has_Them()
+    {
+        (int, int, string?)[] instructions =
+        [
+            (-1, 0, "GetDataFromXvar"),
+            (-1, 1, "CValEsConstXVar::EsGetData"),
+            (1, 0, "SetMultData")
+        ];
+
+        Assert.Equal([1, 2, 0, 2, 3, 0],
+                     [.. ExpressionOperandMap.Map(instructions, 4), .. ExpressionOperandMap.Map(instructions, 4, [2, 3])]);
+    }
+
+    [Fact]
     public void Generic_Loads_And_Stores_Use_The_Operand_Index_As_It_Is()
     {
         (int, int, string?)[] instructions =

@@ -1,6 +1,7 @@
 using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Enums;
 using static InternalsViewer.Query.FullTrace.Tests.Memory.History.MemoryHistoryStoreHelper;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;
@@ -28,9 +29,9 @@ public class EngineLayoutTests
     [InlineData("CValSSTable", "Virtual Table,Rowset,Slot,Accessor")]
     [InlineData("CValHashCachedSwitch", "Virtual Table,Value,Cached Status,Cached Type,Cached Value,Cached Length,Reference")]
     [InlineData("CEsExec",
-                "Evaluate,Program,Evaluation Stack,Current Instruction,Input Values,Temporary Buffers,Execution Context,"
+                "Evaluator,Program,Evaluation Stack,Current Instruction,Operand Values,Direct Values,Temporary Buffers,Execution Context,"
                 + "Query Execution Context")]
-    [InlineData("CEsComp", "Instructions,Operands,Operand Count")]
+    [InlineData("CEsComp", "Instructions,Operands,Operand Count,Direct Operand Count,Direct Operand Bitmap")]
     [InlineData("CQScanTopNew", "Inputs,Plan Object,Execution Context,Rows Remaining,Top Count,Top Count Expression")]
     [InlineData("CQScanUnknown", "")]
     public void A_Class_Has_Its_Own_Fields_And_Its_Base_Classes_Fields(string className, string expected)
@@ -191,6 +192,36 @@ public class EngineLayoutTests
         var reader = new StringReader(text + "BUF|Extra|0xB8|8|*RowsetNewSS[]||\n");
 
         Assert.Throws<InvalidDataException>(() => EngineLayoutReader.Read("Test", reader));
+    }
+
+    [Fact]
+    public void A_When_Line_Makes_A_Field_Depend_On_Another_Field_Of_Its_Class()
+    {
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
+
+        var layout = EngineLayoutReader.Read("Test", new StringReader(text + "When|CEsExec|Program|Evaluator\n"));
+
+        Assert.Equal(("Evaluator", null), (layout.GetStructure("CEsExec").Get("Program").Condition,
+                                          layout.GetStructure("CEsExec").Get("Operand Values").Condition));
+    }
+
+    [Fact]
+    public void A_When_Line_For_A_Field_Its_Class_Does_Not_Declare_Is_Refused()
+    {
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
+
+        var reader = new StringReader(text + "When|CEsExec|Program|Missing\n");
+
+        Assert.Throws<InvalidDataException>(() => EngineLayoutReader.Read("Test", reader));
+    }
+
+    [Fact]
+    public void A_Bitmap_Field_Points_At_One_Bit_For_Each_Item_Its_Count_Field_Counts()
+    {
+        var field = EngineLayout.Latest.GetStructure("Expression").Get("Direct Operand Bitmap");
+
+        Assert.Equal((MemoryFieldDecoder.Bitmap, "Operand Count", "Bitmap[Operand Count]", "01011000"),
+                     (field.Decoder, field.CountField, EngineLayoutReader.GetKind(field), MemoryFieldFormat.GetBitmapText([0x1A])));
     }
 
     [Fact]

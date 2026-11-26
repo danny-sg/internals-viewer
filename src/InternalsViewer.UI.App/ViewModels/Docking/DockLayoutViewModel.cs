@@ -125,7 +125,7 @@ public sealed partial class DockLayoutViewModel : ObservableObject
         SetRoot(new SplitNode(Orientation.Horizontal, new TabGroupNode(document), Root) { FirstStar = 1, SecondStar = DocumentStar });
     }
 
-    public void DockBottom(DocumentViewModel document)
+    public void DockBottom(DocumentViewModel document, double firstStar = 1, double secondStar = 1)
     {
         if (Contains(document))
         {
@@ -133,7 +133,7 @@ public sealed partial class DockLayoutViewModel : ObservableObject
             return;
         }
 
-        SetRoot(new SplitNode(Orientation.Vertical, Root, new TabGroupNode(document)));
+        SetRoot(new SplitNode(Orientation.Vertical, Root, new TabGroupNode(document)) { FirstStar = firstStar, SecondStar = secondStar });
     }
 
     public void DockBelow(DocumentViewModel document, DocumentViewModel neighbour)
@@ -186,7 +186,7 @@ public sealed partial class DockLayoutViewModel : ObservableObject
     /// drop appends it to the target group; an edge zone splits the target and places the document
     /// in a new group on that side.
     /// </summary>
-    public void Move(DocumentViewModel document, LayoutNode target, DropZone zone)
+    public void Move(DocumentViewModel document, TabGroupNode target, DropZone zone)
     {
         if (zone is DropZone.None)
         {
@@ -208,18 +208,13 @@ public sealed partial class DockLayoutViewModel : ObservableObject
 
         if (zone is DropZone.Center)
         {
-            if (target is not TabGroupNode group)
+            if (ReferenceEquals(source, target))
             {
+                target.SelectedDocument = document;
                 return;
             }
 
-            if (ReferenceEquals(source, group))
-            {
-                group.SelectedDocument = document;
-                return;
-            }
-
-            MoveToGroup(document, source, group);
+            MoveToGroup(document, source, target);
             CollapseIfEmpty(source);
             OnLayoutChanged();
             return;
@@ -306,7 +301,7 @@ public sealed partial class DockLayoutViewModel : ObservableObject
         }
     }
 
-    private void SplitInto(DocumentViewModel document, TabGroupNode source, LayoutNode target, DropZone zone)
+    private void SplitInto(DocumentViewModel document, TabGroupNode source, TabGroupNode target, DropZone zone)
     {
         source.RemoveDocument(document);
 

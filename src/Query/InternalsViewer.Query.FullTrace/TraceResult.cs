@@ -173,6 +173,11 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var program = MemoryHistory.Blocks[source].Address;
 
+        if (GetExecutors().FirstOrDefault(e => e.Program == program && MemoryHistory.IsLive(e.Block, position)) is { } executor)
+        {
+            return executor.Instructions.FirstOrDefault(i => i.Address == instruction).OperandValue;
+        }
+
         if (code.Size <= 0
             || !memory.TryRead(program + (ulong)layout.Expression.InstructionsField.Offset, out ulong first)
             || !memory.TryRead(program + (ulong)layout.Expression.OperandsField.Offset, out ulong operands)
@@ -191,9 +196,9 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         {
             memory.TryRead(address + (ulong)code.HandlerField.Offset, out ulong handler);
 
-            memory.TryRead(address + (ulong)code.CountField.Offset, out int count);
+            memory.TryRead(address + (ulong)code.StackChangeField.Offset, out int count);
 
-            memory.TryRead(address + (ulong)code.OperandField.Offset, out int operand);
+            memory.TryRead(address + (ulong)code.FirstParameterField.Offset, out int operand);
 
             entries.Add((count, operand, handler == 0 ? null : ModuleSymbols.Find(handler)?.Symbol));
         }
@@ -201,7 +206,10 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         var index = (int)((instruction - first) / (ulong)code.Size);
 
         if (index >= entries.Count
-            || ExpressionOperandMap.Map(entries, operandCount)[index] is not (>= 0 and var operandIndex)
+            || ExpressionOperandMap.Map(entries,
+                                        operandCount,
+                                        ExpressionOperandMap.ReadDirectOperands(memory, layout.Expression, program, operandCount))[index]
+                is not (>= 0 and var operandIndex)
             || !memory.TryRead(operands + (ulong)(operandIndex * layout.Expression.OperandField.Length), out ulong value))
         {
             return null;
@@ -305,6 +313,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var fills = TraceCallFillReader.Read(Store);
 
+        var writers = TraceCallFillReader.ReadWriters(Store);
+
         var boundValues = TraceValueBindingReader.ReadValues(Store, MemoryHistory.Layout);
 
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
@@ -320,7 +330,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              GetFirstRow,
                                                              fills,
                                                              boundValues,
-                                                             GetRecordText))];
+                                                             GetRecordText,
+                                                             writers))];
     }
 
     private string? GetRecordText(ulong address, TracePosition position)

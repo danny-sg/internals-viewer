@@ -80,4 +80,26 @@ internal sealed class CompilationTreeFolding
 
     public bool HasNewInside(long node)
         => Children.TryGetValue(node, out var children) && children.Exists(c => Items[c].IsNew || HasNewInside(c));
+
+    public IEnumerable<long> GetSubtree(long node)
+    {
+        var seen = new HashSet<long>();
+
+        var pending = new Stack<long>([node]);
+
+        while (pending.TryPop(out var current))
+        {
+            if (!seen.Add(current))
+            {
+                continue;
+            }
+
+            yield return current;
+
+            foreach (var child in Children.GetValueOrDefault(current) ?? [])
+            {
+                pending.Push(child);
+            }
+        }
+    }
 }

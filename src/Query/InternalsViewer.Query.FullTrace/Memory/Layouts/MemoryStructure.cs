@@ -65,6 +65,28 @@ public sealed class MemoryStructure(string name)
 
     internal void AddValue(string valueName, int value) => Values[valueName] = value;
 
+    internal bool SetCondition(string fieldName, string condition)
+    {
+        if (!Elements.TryGetValue(fieldName, out var elements) || !Rows.ContainsKey(condition))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < FieldList.Count; index++)
+        {
+            if (elements.Contains(FieldList[index]))
+            {
+                FieldList[index] = FieldList[index] with { Condition = condition };
+            }
+        }
+
+        Rows[fieldName] = [.. Rows[fieldName].Select(f => f with { Condition = condition })];
+
+        Elements[fieldName] = [.. elements.Select(f => f with { Condition = condition })];
+
+        return true;
+    }
+
     private static IEnumerable<MemoryField> GetElements(MemoryField field, int count)
         => count == 1
             ? [field]

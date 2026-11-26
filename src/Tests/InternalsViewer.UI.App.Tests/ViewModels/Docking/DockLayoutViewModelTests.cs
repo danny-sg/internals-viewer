@@ -142,70 +142,6 @@ public class DockLayoutViewModelTests
     }
 
     [Fact]
-    public void Move_Onto_A_Fixed_Node_Edge_Splits_Around_It()
-    {
-        var document = Document("stack");
-        var fixedNode = new FixedNode();
-
-        var dock = new DockLayoutViewModel(new SplitNode(Orientation.Vertical, fixedNode, new TabGroupNode(document)));
-
-        dock.Move(document, fixedNode, DropZone.Left);
-
-        var root = Assert.IsType<SplitNode>(dock.Root);
-
-        Assert.Equal(Orientation.Horizontal, root.Orientation);
-        Assert.Same(document, Assert.Single(Assert.IsType<TabGroupNode>(root.First).Documents));
-        Assert.Same(fixedNode, root.Second);
-        Assert.Same(root, fixedNode.Parent);
-    }
-
-    [Fact]
-    public void Move_Onto_A_Fixed_Node_Centre_Does_Nothing()
-    {
-        var document = Document("stack");
-        var fixedNode = new FixedNode();
-        var group = new TabGroupNode(document);
-
-        var dock = new DockLayoutViewModel(new SplitNode(Orientation.Vertical, fixedNode, group));
-
-        var raised = 0;
-
-        dock.LayoutChanged += (_, _) => raised++;
-
-        dock.Move(document, fixedNode, DropZone.Center);
-
-        Assert.Equal(0, raised);
-        Assert.Same(group, dock.FindGroup(document));
-    }
-
-    [Fact]
-    public void Close_Leaves_The_Fixed_Node_As_Root_When_Its_Only_Group_Empties()
-    {
-        var document = Document("stack");
-        var fixedNode = new FixedNode();
-
-        var dock = new DockLayoutViewModel(new SplitNode(Orientation.Vertical, fixedNode, new TabGroupNode(document)));
-
-        dock.Close(document);
-
-        Assert.Same(fixedNode, dock.Root);
-        Assert.Null(fixedNode.Parent);
-        Assert.Empty(dock.Groups());
-    }
-
-    [Fact]
-    public void Show_Adds_Nothing_When_The_Layout_Has_No_Group()
-    {
-        var document = Document("stack");
-
-        var dock = new DockLayoutViewModel(new FixedNode());
-
-        dock.Show(document);
-
-        Assert.False(dock.Contains(document));
-    }
-
-    [Fact]
     public void Moving_A_Tab_To_An_Edge_Leaves_The_Last_Visible_Tab_Selected()
     {
         var first = Document("first");
@@ -393,6 +329,30 @@ public class DockLayoutViewModelTests
 
         Assert.False(tools.IsTool);
         Assert.Same(tools, dock.FindGroup(events));
+    }
+
+    [Fact]
+    public void DockBottom_Splits_Below_Everything_With_The_Given_Weights()
+    {
+        var sql = Document("sql");
+        var summary = Tool("summary");
+        var memory = Document("memory");
+
+        var dock = new DockLayoutViewModel(new TabGroupNode(sql));
+
+        dock.DockLeft(summary);
+
+        var above = dock.Root;
+
+        dock.DockBottom(memory, 2, 1);
+
+        var root = Assert.IsType<SplitNode>(dock.Root);
+
+        Assert.Equal(Orientation.Vertical, root.Orientation);
+        Assert.Same(above, root.First);
+        Assert.Same(memory, Assert.Single(Assert.IsType<TabGroupNode>(root.Second).Documents));
+        Assert.Equal(2, root.FirstStar);
+        Assert.Equal(1, root.SecondStar);
     }
 
     private static DocumentViewModel Document(string key, bool canClose = true)

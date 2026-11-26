@@ -128,19 +128,10 @@ public sealed class UserLayoutFileTests : IDisposable
 
         Assert.Equal(("*CXCodeInst[]", "{0:int}", "Pointer"),
                      (UserLayoutFile.GetKind(layout.GetStructure("CEsComp").Get("Instructions")),
-                      UserLayoutFile.GetKind(layout.GetStructure("CXCodeInst").Get("Count")),
+                      UserLayoutFile.GetKind(layout.GetStructure("CXCodeInst").Get("Stack Change")),
                       UserLayoutFile.GetKind(layout.GetStructure("RowsetNewSS").Get("Row"))));
     }
 
     private static EngineLayout ReadLayout()
-    {
-        var assembly = typeof(EngineLayout).Assembly;
-
-        var resource = assembly.GetManifestResourceNames()
-                               .Single(n => n.EndsWith($".{LayoutName}{DefinitionFile.Extension}", StringComparison.Ordinal));
-
-        using var reader = new StreamReader(assembly.GetManifestResourceStream(resource)!);
-
-        return EngineLayoutReader.Read(LayoutName, reader);
-    }
+        => EngineLayoutReader.Read(LayoutName, new StringReader(DefinitionFile.ReadText(LayoutName + DefinitionFile.Extension)));
 }

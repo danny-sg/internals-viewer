@@ -7,6 +7,8 @@ public sealed class CompilationTreeRow
 {
     public string Index { get; init; } = string.Empty;
 
+    public string Label { get; init; } = string.Empty;
+
     public required string Name { get; init; }
 
     public string Detail { get; init; } = string.Empty;
@@ -29,9 +31,15 @@ public sealed class CompilationTreeRow
 
     public bool IsLinked { get; set; }
 
+    public bool IsVertical { get; set; }
+
     public bool IsCollapsed { get; set; }
 
     public Action? Toggle { get; set; }
+
+    public Action? ExpandAll { get; set; }
+
+    public Action? CollapseAll { get; set; }
 
     public Action? Open { get; init; }
 

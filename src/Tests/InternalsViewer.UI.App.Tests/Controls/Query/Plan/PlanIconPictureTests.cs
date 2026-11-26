@@ -48,6 +48,19 @@ public class PlanIconPictureTests
     }
 
     [Fact]
+    public void A_Part_Loads_On_Its_Own_Cropped_To_Its_Shapes()
+    {
+        using var whole = PlanIconPicture.Load(PlanIconResolver.GetPath("ComputeScalar"))!;
+
+        using var calculator = PlanIconPicture.Load(PlanIconResolver.GetPath("ComputeScalar"), "Calculator")!;
+
+        var bounds = calculator.CullRect;
+
+        Assert.Equal((15f, 12f, 29f, 29f, true),
+                     (bounds.Left, bounds.Top, bounds.Right, bounds.Bottom, whole.CullRect.Left < bounds.Left));
+    }
+
+    [Fact]
     public void A_Hidden_Part_Is_Not_Drawn()
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.svg");

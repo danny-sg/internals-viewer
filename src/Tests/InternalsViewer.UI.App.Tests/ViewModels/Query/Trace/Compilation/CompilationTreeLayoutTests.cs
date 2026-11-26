@@ -644,6 +644,85 @@ public class CompilationTreeLayoutTests
     }
 
     [Fact]
+    public void A_Third_Column_Widens_For_Its_Longest_Text()
+    {
+        CompilationTreeBox Program(string extra) => new()
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "I", Headings = ["Handler", "Operand", "Stack"] },
+                    new CompilationTreeRow { Index = "0", Name = "G", Detail = "1", Depth = 1, Extra = extra }]
+        };
+
+        var (push, both) = (Program("Push 1"), Program("Pop 2, Push 1"));
+
+        Build([new(push, -1, false)]);
+
+        Build([new(both, -1, false)]);
+
+        Assert.True(both.Width > push.Width);
+    }
+
+    [Fact]
+    public void A_Table_Is_Wider_Than_A_Plain_Box_And_Keeps_Its_Width_When_Its_Operands_Change()
+    {
+        CompilationTreeBox Program(string operand) => new()
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Instructions", Headings = ["Handler", "Operand", "Stack"] },
+                    new CompilationTreeRow { Index = "0", Name = "CTEsCompare<Int,Int>::BlCompareXcArgArg", Detail = operand, Depth = 1 }]
+        };
+
+        var (before, after) = (Program("9"), Program("Clustered table row 1000"));
+
+        Build([new(before, -1, false)]);
+
+        Build([new(after, -1, false)]);
+
+        Assert.Equal((true, before.Width), (before.Width > MaximumBoxWidth, after.Width));
+    }
+
+    [Fact]
+    public void A_Table_Leaves_Its_Values_The_Same_Room_As_A_Plain_Row()
+    {
+        var bindings = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "AccBindings",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Column Bindings", Headings = ["Type", "Offset"] },
+                    new CompilationTreeRow { Index = "0", Name = "Int", Detail = "4", Depth = 1 }]
+        };
+
+        Build([new(bindings, -1, false)]);
+
+        Assert.True(bindings.Width < MaximumBoxWidth);
+    }
+
+    [Fact]
+    public void A_List_Name_Widens_The_Column_Before_Its_Items_Like_A_Field_Name()
+    {
+        CompilationTreeBox Executor(string label) => new()
+        {
+            Node = 0,
+            Name = "Predicate",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Index = "0", Label = label, Name = "CValEsConstXVar", Detail = "1000", Depth = 1 }]
+        };
+
+        var (narrow, wide) = (Executor("In"), Executor("Operand Values With A Long Name"));
+
+        Build([new(narrow, -1, false)]);
+
+        Build([new(wide, -1, false)]);
+
+        Assert.True(wide.Width > narrow.Width);
+    }
+
+    [Fact]
     public void A_Box_Keeps_Its_Width_When_Its_Values_Change()
     {
         CompilationTreeBox Scan(string value) => new()
@@ -727,6 +806,40 @@ public class CompilationTreeLayoutTests
     }
 
     [Fact]
+    public void A_Container_Expands_And_Collapses_Through_The_Box_It_Is_Named_For()
+    {
+        Action expandAll = () => { };
+
+        Action collapseAll = () => { };
+
+        var profile = new CompilationTreeBox
+        {
+            Node = 1,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 1,
+            ExpandAll = expandAll,
+            CollapseAll = collapseAll
+        };
+
+        var iterator = new CompilationTreeBox
+        {
+            Node = 2,
+            Name = "CQScanRangeNew",
+            Detail = string.Empty,
+            Container = 1,
+            ExpandAll = () => { }
+        };
+
+        var scene = Build([Item(0, -1), new(profile, 0, false), new(iterator, 1, false, IsWrapped: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        Assert.Equal((expandAll, collapseAll), (container.ExpandAll, container.CollapseAll));
+    }
+
+    [Fact]
     public void A_Line_Inside_A_Container_Stays_Inside_It_And_A_Line_Leaving_It_Runs_Outside()
     {
         var iterator = new CompilationTreeBox
@@ -758,6 +871,133 @@ public class CompilationTreeLayoutTests
                                       && Math.Min(l.Y1, l.Y2) > container.Y
                                       && Math.Max(l.Y1, l.Y2) < container.Y + container.Height),
                       outside.Min(l => Math.Min(l.X1, l.X2)) < container.X - 6));
+    }
+
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(1, false)]
+    public void A_Table_Heading_With_Room_Is_Written_Upright_In_A_Narrow_Column(int count, bool expected)
+    {
+        var box = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Instructions", Headings = ["Handler", "Operand"] },
+                    .. Enumerable.Range(0, count).Select(i => new CompilationTreeRow { Index = $"{i}", Name = "GetData", Depth = 1 })]
+        };
+
+        Build([new(box, -1, false)]);
+
+        Assert.Equal(expected, box.Rows[0].IsVertical);
+    }
+
+    [Fact]
+    public void A_Link_Leaving_A_Container_Keeps_Eight_Pixels_Clear_Of_It_Once_Outside()
+    {
+        var profile = new CompilationTreeBox { Node = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
+
+        var iterator = new CompilationTreeBox
+        {
+            Node = 2,
+            Name = "CQScanRangeNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new CompilationTreeRow { Name = "Rowset" }]
+        };
+
+        var scene = Build([Item(0, -1), new(profile, 0, false), new(iterator, 1, false, IsWrapped: true), Item(3, 0)],
+                          links: [new(2, 0, 3)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        var (left, top) = (container.X - 7.5, container.Y - 7.5);
+
+        var (right, bottom) = (container.X + container.Width + 7.5, container.Y + container.Height + 7.5);
+
+        var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 3).Lines;
+
+        Assert.DoesNotContain(lines.Skip(1), l => Math.Max(l.X1, l.X2) > left
+                                                  && Math.Min(l.X1, l.X2) < right
+                                                  && Math.Max(l.Y1, l.Y2) > top
+                                                  && Math.Min(l.Y1, l.Y2) < bottom);
+    }
+
+    [Fact]
+    public void A_Box_In_A_Container_Sits_Under_Its_Iterator_Even_With_A_Tall_Branch_Beside_It()
+    {
+        var iterator = new CompilationTreeBox
+        {
+            Node = 1,
+            Name = "CQScanTableScanNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new CompilationTreeRow { Name = "Rowset" }, new CompilationTreeRow { Name = "Prefetch Buffer" }]
+        };
+
+        var buffer = new CompilationTreeBox { Node = 2, Name = "Prefetch Buffer", Detail = string.Empty, Container = 1 };
+
+        Build([Item(0, -1),
+               new(iterator, 0, false),
+               new(buffer, 1, false, 1, IsOwned: true),
+               new(Box(3), 1, false, 0),
+               Item(4, 3),
+               Item(5, 3),
+               Item(6, 3)],
+              direction: TraceCompileDirection.LeftRight);
+
+        Assert.Equal(iterator.Y + iterator.Height + RowGap, buffer.Y);
+    }
+
+    [Fact]
+    public void A_Box_Below_A_Container_Keeps_Eight_Pixels_From_It()
+    {
+        var iterator = new CompilationTreeBox
+        {
+            Node = 1,
+            Name = "CQScanRangeNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new CompilationTreeRow { Name = "Range Enumerator" }, new CompilationTreeRow { Name = "Prefetch Buffer" }]
+        };
+
+        var buffer = new CompilationTreeBox { Node = 2, Name = "Prefetch Buffer", Detail = string.Empty, Container = 1 };
+
+        var enumerator = Box(3);
+
+        var scene = Build([Item(0, -1),
+                           new(iterator, 0, false),
+                           new(buffer, 1, false, 1, IsOwned: true),
+                           new(enumerator, 1, false, 0, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        Assert.True(enumerator.Y - (container.Y + container.Height) >= 8);
+    }
+
+    [Fact]
+    public void A_Container_Beside_Its_Parent_Keeps_Eight_Pixels_From_The_Line_Into_It()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQueryScan",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Root Iterator" }]
+        };
+
+        var profile = new CompilationTreeBox { Node = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
+
+        var iterator = new CompilationTreeBox { Node = 2, Name = "CQScanTopNew", Detail = string.Empty, Container = 1 };
+
+        var scene = Build([new(owner, -1, false), new(profile, 0, false, 0), new(iterator, 1, false, IsWrapped: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var lane = scene.Connections.Single(c => c.Target == 1).Lines[0].X2;
+
+        Assert.True(scene.Containers.Single().X - lane >= 8);
     }
 
     [Fact]
@@ -844,6 +1084,45 @@ public class CompilationTreeLayoutTests
 
         Assert.Equal((true, source.X + source.Width, true),
                      (target.X < source.X, path[0].X1, path.All(l => l.IsDotted)));
+    }
+
+    [Fact]
+    public void A_Labelled_Link_Puts_Its_Label_Beside_Its_Line_Clear_Of_The_Boxes()
+    {
+        var scene = Build([Item(0, -1), Item(1, -1)], links: [new(1, -1, 0, true, "Direct Select")]);
+
+        var label = scene.Labels.Single();
+
+        bool IsOverlapping(CompilationTreeBox box)
+            => label.X < box.X + box.Width
+               && label.X + label.Width > box.X
+               && label.Y < box.Y + box.Height
+               && label.Y + label.Height > box.Y;
+
+        bool IsBeside(CompilationTreeLine line)
+            => line.X1 == line.X2
+                ? Math.Min(Math.Abs(label.X - line.X1), Math.Abs(label.X + label.Width - line.X1)) <= 6
+                  && Math.Max(line.Y1, line.Y2) > label.Y
+                  && Math.Min(line.Y1, line.Y2) < label.Y + label.Height
+                : Math.Min(Math.Abs(label.Y - line.Y1), Math.Abs(label.Y + label.Height - line.Y1)) <= 6
+                  && Math.Max(line.X1, line.X2) > label.X
+                  && Math.Min(line.X1, line.X2) < label.X + label.Width;
+
+        Assert.Equal(("Direct Select", false, true),
+                     (label.Text, scene.Boxes.Any(IsOverlapping), scene.Connections.Single(c => c.Source == 1).Lines.Any(IsBeside)));
+    }
+
+    [Fact]
+    public void A_Box_Outside_The_Trace_Fits_Its_Name_And_Its_Line_Ends_In_An_Arrow()
+    {
+        var outside = new CompilationTreeBox { Node = 1, Name = "TDS", Detail = string.Empty, IsOutside = true };
+
+        var scene = Build([Item(0, -1), new(outside, 0, false)]);
+
+        Assert.Equal((true, true, false),
+                     (outside.Width < CompilationTreeLayout.BoxWidth,
+                      scene.Connections.Single(c => c.Target == 1).HasArrow,
+                      scene.Connections.Any(c => c.Target != 1 && c.HasArrow)));
     }
 
     [Fact]

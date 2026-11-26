@@ -29,5 +29,6 @@ CTEsConvert|Type,Type
 CTEsConvertToStr|Type
 CTEsArith|-,Type,Type,-,-
 CXVariantPerformCompare|Type,Type
+CXVariantCompare|Type,Type
 CXVariantPerformUnOpHash|Type,-
 TCValSSInRowExprFilter|Type,-,-

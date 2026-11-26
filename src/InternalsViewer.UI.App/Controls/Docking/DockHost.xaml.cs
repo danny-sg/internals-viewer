@@ -26,16 +26,6 @@ public sealed partial class DockHost : UserControl
         set => SetValue(LayoutProperty, value);
     }
 
-    public static readonly DependencyProperty FixedContentProperty =
-        DependencyProperty.Register(nameof(FixedContent), typeof(FrameworkElement), typeof(DockHost),
-            new PropertyMetadata(null, OnFixedContentPropertyChanged));
-
-    public FrameworkElement? FixedContent
-    {
-        get => (FrameworkElement?)GetValue(FixedContentProperty);
-        set => SetValue(FixedContentProperty, value);
-    }
-
     public DockHost()
     {
         InitializeComponent();
@@ -44,8 +34,6 @@ public sealed partial class DockHost : UserControl
     private static Brush SplitterBrush =>
         Application.Current.Resources["ControlStrokeColorDefaultBrush"] as Brush
         ?? new SolidColorBrush(Microsoft.UI.Colors.Gray);
-
-    private FixedPaneView? FixedPane { get; set; }
 
     private Dictionary<SplitNode, (Grid Grid, bool Horizontal)> Grids { get; set; } = [];
 
@@ -139,17 +127,6 @@ public sealed partial class DockHost : UserControl
             GroupViews[group] = view;
 
             return view;
-        }
-
-        if (node is FixedNode fixedNode)
-        {
-            FixedPane ??= new FixedPaneView();
-
-            fixedNode.MinWidth = FixedContent?.MinWidth ?? 0;
-
-            FixedPane.Initialize(fixedNode, Layout!, FixedContent);
-
-            return FixedPane;
         }
 
         var split = (SplitNode)node;
@@ -288,7 +265,4 @@ public sealed partial class DockHost : UserControl
 
         host.Rebuild();
     }
-
-    private static void OnFixedContentPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-        => ((DockHost)d).Rebuild();
 }

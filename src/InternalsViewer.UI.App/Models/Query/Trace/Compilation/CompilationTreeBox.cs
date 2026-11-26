@@ -21,6 +21,8 @@ public sealed class CompilationTreeBox
 
     public const double ExpressionIconSize = 12;
 
+    public const double VerticalNameWidth = 14;
+
     public required long Node { get; init; }
 
     public required string Name { get; init; }
@@ -55,6 +57,8 @@ public sealed class CompilationTreeBox
 
     public bool IsCollapsed { get; init; }
 
+    public bool IsOutside { get; init; }
+
     public IReadOnlyList<CompilationTreeBadge> Badges { get; init; } = [];
 
     public IReadOnlyList<CompilationTreeRow> Rows { get; init; } = [];
@@ -62,6 +66,10 @@ public sealed class CompilationTreeBox
     public Action? Open { get; init; }
 
     public Action? Toggle { get; init; }
+
+    public Action? ExpandAll { get; init; }
+
+    public Action? CollapseAll { get; init; }
 
     public Action<bool>? Hover { get; init; }
 }

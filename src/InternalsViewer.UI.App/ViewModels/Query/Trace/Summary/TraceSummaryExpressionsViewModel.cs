@@ -228,7 +228,7 @@ public sealed class TraceSummaryExpressionsViewModel : TraceSummaryPaneViewModel
         {
             0 => string.Empty,
             < MaximumJumpIndex => $"Jump To {instruction.Target}",
-            _ => $"Target {history.GetFunctionLabel(instruction.Target) ?? GetAddressText(instruction.Target)}"
+            _ => $"Parameter 2 {history.GetFunctionLabel(instruction.Target) ?? GetAddressText(instruction.Target)}"
         };
     }
 

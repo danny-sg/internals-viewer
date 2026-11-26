@@ -39,16 +39,6 @@ public class LayoutNodeTests
         Assert.Equal(455, split.GetMinWidth(Splitter));
     }
 
-    [Fact]
-    public void Fixed_Node_Reports_The_Width_Its_Host_Gave_It()
-    {
-        var fixedNode = new FixedNode { MinWidth = 320 };
-
-        var split = new SplitNode(Orientation.Horizontal, fixedNode, new TabGroupNode(Document("side", 455)));
-
-        Assert.Equal(320 + Splitter + 455, split.GetMinWidth(Splitter));
-    }
-
     private static DocumentViewModel Document(string key, double minWidth)
         => new(key, content: key, viewFactory: () => null!, key: key) { MinWidth = minWidth };
 }

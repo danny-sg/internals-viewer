@@ -20,7 +20,7 @@ public class IteratorLayoutTests
 
     [Theory]
     [InlineData("CQScanHash", IteratorTargetType.Iterator, "CQScanHash")]
-    [InlineData("CQScanNLJoinTrivialNew", IteratorTargetType.Iterator, "CQScanNew")]
+    [InlineData("CQScanMadeUpNew", IteratorTargetType.Iterator, "CQScanNew")]
     [InlineData("CQScanHash", IteratorTargetType.ProfilingIterator, "CQScanNew")]
     [InlineData("CXteTop", IteratorTargetType.PlanObject, "CXteTop")]
     [InlineData("CXteHash", IteratorTargetType.PlanObject, "CXteHash")]

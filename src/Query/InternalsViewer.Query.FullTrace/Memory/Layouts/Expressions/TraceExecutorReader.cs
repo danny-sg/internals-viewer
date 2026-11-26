@@ -55,12 +55,67 @@ public static class TraceExecutorReader
 
         memory.TryRead(address + (ulong)store.Layout.Executor.ProgramField.Offset, out ulong program);
 
-        var operands = ReadOperands(memory, store.Layout, program);
+        var references = ReadOperands(memory, store.Layout, program);
 
-        var instructions = ReadInstructions(store, memory, program, position, operands, getSymbol);
+        var entries = ReadEntries(store, memory, program, position, getSymbol);
+
+        var shapes = entries.Select(e => (e.Count, e.Operand, e.Symbol)).ToList();
+
+        var direct = ExpressionOperandMap.ReadDirectOperands(memory, store.Layout.Expression, program, references.Count);
+
+        var operands = ReadValues(memory,
+                                  store.Layout.Executor,
+                                  address,
+                                  references,
+                                  entries.Count > 0 ? direct ?? ExpressionOperandMap.FindDirectOperands(shapes, references.Count) : null);
+
+        var indexes = ExpressionOperandMap.Map(shapes, references.Count, direct);
+
+        List<TraceExecutorInstruction> instructions =
+        [
+            .. entries.Select((e, i) => new TraceExecutorInstruction(e.Index,
+                                                                     e.Address,
+                                                                     e.Handler,
+                                                                     e.Count,
+                                                                     e.Operand,
+                                                                     e.Target,
+                                                                     indexes[i] >= 0 ? operands[indexes[i]] : null)
+            {
+                OperandIndex = indexes[i]
+            })
+        ];
 
         return new TraceExecutor(block, address, position, owners, holder, field, program, instructions, operands);
     }
+
+    private static List<ulong> ReadValues(MemoryHistoryReader memory,
+                                          EngineLayout.ExecutorLayout layout,
+                                          ulong executor,
+                                          List<ulong> references,
+                                          List<int>? directOperands)
+    {
+        memory.TryRead(executor + (ulong)layout.ValuesField.Offset, out ulong operandValues);
+
+        memory.TryRead(executor + (ulong)layout.DirectValuesField.Offset, out ulong directValues);
+
+        var values = new List<ulong>(references.Count);
+
+        for (var index = 0; index < references.Count; index++)
+        {
+            var position = directOperands?.IndexOf(index) ?? index;
+
+            var value = ReadElement(memory, directValues, position) is not 0 and var pointer
+                ? pointer
+                : ReadElement(memory, operandValues, index);
+
+            values.Add(value != 0 ? value : references[index]);
+        }
+
+        return values;
+    }
+
+    private static ulong ReadElement(MemoryHistoryReader memory, ulong array, int index)
+        => array != 0 && index >= 0 && memory.TryRead(array + (ulong)(index * PointerSize), out ulong value) ? value : 0;
 
     private static string? GetField(MemoryHistoryStore store,
                                     MemoryHistoryCallObject holder,
@@ -178,14 +233,14 @@ public static class TraceExecutorReader
         return values;
     }
 
-    private static List<TraceExecutorInstruction> ReadInstructions(MemoryHistoryStore store,
-                                                                  MemoryHistoryReader memory,
-                                                                  ulong program,
-                                                                  TracePosition position,
-                                                                  List<ulong> operands,
-                                                                  Func<ulong, string?> getSymbol)
+    private static List<(int Index, ulong Address, ulong Handler, int Count, int Operand, ulong Target, string? Symbol)> ReadEntries(
+        MemoryHistoryStore store,
+        MemoryHistoryReader memory,
+        ulong program,
+        TracePosition position,
+        Func<ulong, string?> getSymbol)
     {
-        var instructions = new List<TraceExecutorInstruction>();
+        var entries = new List<(int Index, ulong Address, ulong Handler, int Count, int Operand, ulong Target, string? Symbol)>();
 
         var layout = store.Layout;
 
@@ -195,19 +250,17 @@ public static class TraceExecutorReader
             || code.Size <= 0
             || !memory.TryRead(program + (ulong)layout.Expression.InstructionsField.Offset, out ulong first))
         {
-            return instructions;
+            return entries;
         }
 
         var block = store.GetBlock(first, position);
 
         if (block < 0)
         {
-            return instructions;
+            return entries;
         }
 
         var end = store.Blocks[block].Address + (ulong)store.Blocks[block].Size;
-
-        var entries = new List<(ulong Address, ulong Handler, int Count, int Operand, ulong Target)>();
 
         for (var address = first; address + (ulong)code.Size <= end; address += (ulong)code.Size)
         {
@@ -216,36 +269,21 @@ public static class TraceExecutorReader
                 continue;
             }
 
-            memory.TryRead(address + (ulong)code.CountField.Offset, out int count);
+            memory.TryRead(address + (ulong)code.StackChangeField.Offset, out int count);
 
-            memory.TryRead(address + (ulong)code.OperandField.Offset, out int operand);
+            memory.TryRead(address + (ulong)code.FirstParameterField.Offset, out int operand);
 
-            memory.TryRead(address + (ulong)code.TargetField.Offset, out ulong target);
+            memory.TryRead(address + (ulong)code.SecondParameterField.Offset, out ulong target);
 
-            entries.Add((address, handler, count, operand, target));
+            entries.Add(((int)((address - first) / (ulong)code.Size),
+                         address,
+                         handler,
+                         count,
+                         operand,
+                         target,
+                         handler == 0 ? null : getSymbol(handler)));
         }
 
-        var indexes = ExpressionOperandMap.Map([.. entries.Select(e => (e.Count, e.Operand, e.Handler == 0 ? null : getSymbol(e.Handler)))],
-                                               operands.Count);
-
-        for (var index = 0; index < entries.Count; index++)
-        {
-            var (address, handler, count, operand, target) = entries[index];
-
-            var operandIndex = indexes[index];
-
-            instructions.Add(new TraceExecutorInstruction((int)((address - first) / (ulong)code.Size),
-                                                          address,
-                                                          handler,
-                                                          count,
-                                                          operand,
-                                                          target,
-                                                          operandIndex >= 0 ? operands[operandIndex] : null)
-            {
-                OperandIndex = operandIndex
-            });
-        }
-
-        return instructions;
+        return entries;
     }
 }

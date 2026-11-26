@@ -33,6 +33,10 @@ public class CompilationTreeFoldingTests
     public void An_Object_Without_Children_Is_Never_Collapsed()
         => Assert.False(Build([4]).IsCollapsed(4));
 
+    [Fact]
+    public void A_Subtree_Holds_An_Object_And_Everything_Below_It_Even_When_Collapsed()
+        => Assert.Equal([1, 2, 3], Build([1]).GetSubtree(1).Order().ToArray());
+
     private static CompilationTreeFolding Build(long[] collapsed)
         => CompilationTreeFolding.Build(Items, new HashSet<long>(collapsed));
 

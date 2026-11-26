@@ -12,9 +12,9 @@ public static class ExpressionStackMap
     {
         var handler = GetFieldIndex(instructions, code.HandlerField);
 
-        var count = GetFieldIndex(instructions, code.CountField);
+        var count = GetFieldIndex(instructions, code.StackChangeField);
 
-        var target = GetFieldIndex(instructions, code.TargetField);
+        var target = GetFieldIndex(instructions, code.SecondParameterField);
 
         if (handler < 0 || count < 0 || target < 0)
         {

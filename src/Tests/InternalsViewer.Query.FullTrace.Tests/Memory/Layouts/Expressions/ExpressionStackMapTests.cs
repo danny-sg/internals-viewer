@@ -127,9 +127,9 @@ public class ExpressionStackMapTests
 
         values[item.Fields.FindIndex(f => f.Offset == code.HandlerField.Offset)] = handler;
 
-        values[item.Fields.FindIndex(f => f.Offset == code.CountField.Offset)] = count;
+        values[item.Fields.FindIndex(f => f.Offset == code.StackChangeField.Offset)] = count;
 
-        values[item.Fields.FindIndex(f => f.Offset == code.TargetField.Offset)] = target;
+        values[item.Fields.FindIndex(f => f.Offset == code.SecondParameterField.Offset)] = target;
 
         return values;
     }

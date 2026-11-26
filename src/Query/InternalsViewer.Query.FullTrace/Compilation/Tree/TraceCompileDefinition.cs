@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
@@ -48,6 +49,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string FoldKey = "Fold";
 
+    private const string NameOnlyKey = "Name Only";
+
     private const string OutputKey = "Output";
 
     private const string PanelKey = "Panel";
@@ -56,13 +59,19 @@ internal sealed partial class TraceCompileDefinition
 
     private const string FillValuesKey = "Fill Values";
 
+    private const string FieldKey = "Field";
+
+    private const string FillWriterKey = "Fill Writer";
+
     private const int HeadingsColumnCount = 4;
 
-    private const int OutputColumnCount = 4;
-
-    private const int PanelColumnCount = 5;
-
     private const int FillValuesColumnCount = 4;
+
+    private const int FieldRuleColumnCount = 4;
+
+    private const int FillWriterColumnCount = 5;
+
+    private const char RuleValueSeparator = ':';
 
     private const string ReferenceKey = "Reference";
 
@@ -90,13 +99,11 @@ internal sealed partial class TraceCompileDefinition
 
     private const string DetachKey = "Detach";
 
+    private const string SendsToKey = "Sends To";
+
     private const string ContainerKey = "Container";
 
-    private const string ContainerFieldKey = "Container Field";
-
     private const string NestKey = "Nest";
-
-    private const int NestColumnCount = 4;
 
     private const int RoleColumnCount = 4;
 
@@ -108,13 +115,15 @@ internal sealed partial class TraceCompileDefinition
 
     private const int FillColumnCount = 4;
 
+    private const int LabelledFillColumnCount = 5;
+
     private const string NameFromKey = "Name From";
 
     private const string OwnerNameKey = "Owner Name";
 
-    private const char PathSeparator = '.';
+    private const string ValueFromKey = "Value From";
 
-    private const int SkipStageColumnCount = 4;
+    private const char PathSeparator = '.';
 
     private const string TypeKey = "Type";
 
@@ -134,6 +143,12 @@ internal sealed partial class TraceCompileDefinition
 
     private const string ReadKey = "Read";
 
+    private const string JumpKey = "Jump";
+
+    private const string MatchKey = "Match";
+
+    private const string NoResultKey = "No Result";
+
     private const int StagesColumnCount = 2;
 
     private const int KeyColumnCount = 2;
@@ -146,7 +161,17 @@ internal sealed partial class TraceCompileDefinition
 
     private const int RunValuesColumnCount = 5;
 
+    private const int DirectRunValuesColumnCount = 6;
+
     private const int ReferenceColumnCount = 7;
+
+    private const int MarkedReferenceColumnCount = 8;
+
+    private const int JumpColumnCount = 6;
+
+    private const int MatchColumnCount = 6;
+
+    private const int NoResultColumnCount = 4;
 
     private const string AllIndex = "All";
 
@@ -163,8 +188,6 @@ internal sealed partial class TraceCompileDefinition
     private const int TypeColumnCount = 4;
 
     private const int FieldColumnCount = 3;
-
-    private const int ReplacingPropertyColumnCount = 4;
 
     private const int BindingColumnCount = 7;
 
@@ -204,6 +227,7 @@ internal sealed partial class TraceCompileDefinition
                                    Dictionary<(string Class, string Field), string> replacements,
                                    Dictionary<string, string> nameSources,
                                    Dictionary<string, string[]> ownerNames,
+                                   Dictionary<string, string[]> valuePaths,
                                    HashSet<(string Stage, string Class)> hidden,
                                    Dictionary<string, string> tokens,
                                    List<(string Name, string Stage)> sections,
@@ -278,6 +302,8 @@ internal sealed partial class TraceCompileDefinition
         NameSources = nameSources;
 
         OwnerNames = ownerNames;
+
+        ValuePaths = valuePaths;
 
         Hidden = hidden;
 
@@ -392,6 +418,8 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, string[]> OwnerNames { get; }
 
+    private Dictionary<string, string[]> ValuePaths { get; }
+
     private HashSet<(string Stage, string Class)> Hidden { get; }
 
     private Dictionary<string, string> Tokens { get; }
@@ -418,6 +446,8 @@ internal sealed partial class TraceCompileDefinition
 
     public IReadOnlyList<FillRule> Fills { get; }
 
+    public IReadOnlyList<FillWriterRule> FillWriters { get; private init; } = [];
+
     private Dictionary<string, (string Type, string Details)> Types { get; }
 
     private Dictionary<string, string> Variants { get; }
@@ -433,6 +463,18 @@ internal sealed partial class TraceCompileDefinition
     private List<ArgumentsRule> Arguments { get; init; } = [];
 
     private Dictionary<string, string> Reads { get; init; } = [];
+
+    private Dictionary<string, List<JumpRule>> Jumps { get; init; } = [];
+
+    private Dictionary<string, List<MatchRule>> MatchRules { get; init; } = [];
+
+    private Dictionary<string, List<NoResultRule>> NoResults { get; init; } = [];
+
+    private HashSet<(string Class, string Field, string? Stage)> UsedFields { get; init; } = [];
+
+    private Dictionary<string, string> SendsTo { get; init; } = [];
+
+    private HashSet<(string Class, string Field)> NameOnlyFields { get; init; } = [];
 
     private Dictionary<string, NodeRule?> Matches { get; } = new(StringComparer.Ordinal);
 
@@ -508,6 +550,15 @@ internal sealed partial class TraceCompileDefinition
 
     public string? GetRead(IEnumerable<string> classNames) => Find(Reads, classNames);
 
+    public IReadOnlyList<JumpRule> GetJumps(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(Jumps.ContainsKey) is { } className ? Jumps[className] : [];
+
+    public IReadOnlyList<MatchRule> GetMatches(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(MatchRules.ContainsKey) is { } className ? MatchRules[className] : [];
+
+    public IReadOnlyList<NoResultRule> GetNoResults(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(NoResults.ContainsKey) is { } className ? NoResults[className] : [];
+
     public PanelRule? GetPanel(IEnumerable<string> classNames, string field)
         => classNames.Select(c => Panels.GetValueOrDefault((c, field))).FirstOrDefault(p => p is not null);
 
@@ -520,6 +571,14 @@ internal sealed partial class TraceCompileDefinition
     public bool IsSkipped(string? stage, IEnumerable<string> classNames, string field)
         => classNames.Any(c => Skipped.Contains((c, field, null)) || stage is not null && Skipped.Contains((c, field, stage)));
 
+    public bool IsNameOnly(IEnumerable<string> classNames, string field) => classNames.Any(c => NameOnlyFields.Contains((c, field)));
+
+    public string? GetSendsTo(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(SendsTo.ContainsKey) is { } className ? SendsTo[className] : null;
+
+    public bool IsUsedField(string? stage, IEnumerable<string> classNames, string field)
+        => classNames.Any(c => UsedFields.Contains((c, field, null)) || stage is not null && UsedFields.Contains((c, field, stage)));
+
     public string? GetReplaced(IEnumerable<string> classNames, string field)
         => classNames.Select(c => Replacements.GetValueOrDefault((c, field))).FirstOrDefault(r => r is not null);
 
@@ -530,6 +589,9 @@ internal sealed partial class TraceCompileDefinition
 
     public IReadOnlyList<string>? GetOwnerName(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(OwnerNames.ContainsKey) is { } className ? OwnerNames[className] : null;
+
+    public IReadOnlyList<string>? GetValuePath(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(ValuePaths.ContainsKey) is { } className ? ValuePaths[className] : null;
 
     public bool IsHidden(string? stage, IEnumerable<string> classNames)
         => stage is not null && classNames.Any(c => Hidden.Contains((stage, c)));
@@ -624,11 +686,21 @@ internal sealed partial class TraceCompileDefinition
 
         var skipped = new HashSet<(string Class, string Field, string? Stage)>();
 
+        var usedFields = new HashSet<(string Class, string Field, string? Stage)>();
+
+        var nameOnlyFields = new HashSet<(string Class, string Field)>();
+
+        var fillWriters = new List<FillWriterRule>();
+
+        var sendsTo = new Dictionary<string, string>(StringComparer.Ordinal);
+
         var replacements = new Dictionary<(string Class, string Field), string>();
 
         var nameSources = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var ownerNames = new Dictionary<string, string[]>(StringComparer.Ordinal);
+
+        var valuePaths = new Dictionary<string, string[]>(StringComparer.Ordinal);
 
         var hidden = new HashSet<(string Stage, string Class)>();
 
@@ -671,6 +743,12 @@ internal sealed partial class TraceCompileDefinition
         var arguments = new List<ArgumentsRule>();
 
         var reads = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var jumps = new Dictionary<string, List<JumpRule>>(StringComparer.Ordinal);
+
+        var matches = new Dictionary<string, List<MatchRule>>(StringComparer.Ordinal);
+
+        var noResults = new Dictionary<string, List<NoResultRule>>(StringComparer.Ordinal);
 
         BindingRule? binding = null;
 
@@ -723,12 +801,11 @@ internal sealed partial class TraceCompileDefinition
                     interfaces[columns[1]] = new InterfaceRule(columns[2], columns[3], columns[4], columns[5]);
                     break;
 
-                case RunValuesKey when columns.Length == RunValuesColumnCount:
-                    runValues[columns[1]] = new RunValuesRule(columns[2], columns[3], columns[4]);
-                    break;
-
-                case LinkKey when columns.Length == FieldColumnCount:
-                    links.Add((columns[1], columns[2]));
+                case RunValuesKey when columns.Length is RunValuesColumnCount or DirectRunValuesColumnCount:
+                    runValues[columns[1]] = new RunValuesRule(columns[2],
+                                                              columns[3],
+                                                              columns[4],
+                                                              columns.Length == DirectRunValuesColumnCount ? columns[5] : null);
                     break;
 
                 case FirstRowKey when columns.Length == KeyColumnCount:
@@ -739,54 +816,28 @@ internal sealed partial class TraceCompileDefinition
                     headings[columns[1]] = [.. columns.Skip(2)];
                     break;
 
-                case CurrentKey when columns.Length == FieldColumnCount:
-                    currents[columns[1]] = columns[2];
-                    break;
+                case FieldKey when columns.Length == FieldRuleColumnCount:
+                    foreach (var rule in columns[3].Split(PartSeparator, StringSplitOptions.TrimEntries))
+                    {
+                        AddFieldRule(line, columns[1], columns[2], rule.Split(RuleValueSeparator, StringSplitOptions.TrimEntries));
+                    }
 
-                case OwnKey when columns.Length == FieldColumnCount:
-                    owned.Add((columns[1], columns[2]));
-                    break;
-
-                case WrapperKey when columns.Length == FieldColumnCount:
-                    wrappers.Add((columns[1], columns[2]));
-                    break;
-
-                case FoldKey when columns.Length == FieldColumnCount:
-                    folds.Add((columns[1], columns[2]));
                     break;
 
                 case AlignKey when columns.Length == FieldColumnCount:
                     aligns[columns[1]] = columns[2];
                     break;
 
-                case StackKey when columns.Length == FieldColumnCount:
-                    stacks[columns[1]] = columns[2];
-                    break;
-
                 case FillValuesKey when columns.Length == FillValuesColumnCount:
                     fillValues[columns[1]] = new FillValuesRule(columns[2], Convert.ToInt32(columns[3], 16));
                     break;
 
-                case PanelKey when columns.Length == PanelColumnCount:
-                    panels[(columns[1], columns[2])] = new PanelRule(columns[3], columns[4]);
-                    break;
-
-                case OutputKey when columns.Length == OutputColumnCount:
-                    outputs.TryAdd(columns[1], []);
-
-                    outputs[columns[1]].Add(new OutputRule(columns[2], GlobPattern.Parse(columns[3])));
-                    break;
-
-                case SkipKey when columns.Length is StageRuleColumnCount or SkipStageColumnCount:
-                    skipped.Add((columns[1], columns[2], columns.Length == SkipStageColumnCount ? columns[3] : null));
-                    break;
-
-                case NameFromKey when columns.Length == StageRuleColumnCount:
-                    nameSources[columns[1]] = columns[2];
-                    break;
-
                 case OwnerNameKey when columns.Length == FieldColumnCount:
                     ownerNames[columns[1]] = columns[2].Split(PathSeparator);
+                    break;
+
+                case ValueFromKey when columns.Length == FieldColumnCount:
+                    valuePaths[columns[1]] = columns[2].Split(PathSeparator);
                     break;
 
                 case HideKey when columns.Length == StageRuleColumnCount:
@@ -795,18 +846,6 @@ internal sealed partial class TraceCompileDefinition
 
                 case RoleKey when columns.Length == RoleColumnCount:
                     roles[(columns[1], int.Parse(columns[2], CultureInfo.InvariantCulture))] = columns[3];
-                    break;
-
-                case PropertyKey when columns.Length is FieldColumnCount or ReplacingPropertyColumnCount:
-                    properties.TryAdd(columns[1], []);
-
-                    properties[columns[1]].Add(columns[2]);
-
-                    if (columns.Length == ReplacingPropertyColumnCount)
-                    {
-                        replacements[(columns[1], columns[2])] = columns[3];
-                    }
-
                     break;
 
                 case ListKey when columns.Length == KeyColumnCount:
@@ -819,14 +858,6 @@ internal sealed partial class TraceCompileDefinition
 
                 case ContainerKey when columns.Length == KeyColumnCount:
                     containers.Add(columns[1]);
-                    break;
-
-                case ContainerFieldKey when columns.Length == FieldColumnCount:
-                    containerFields.Add((columns[1], columns[2]));
-                    break;
-
-                case NestKey when columns.Length == NestColumnCount:
-                    nests[(columns[1], columns[2])] = columns[3];
                     break;
 
                 case DirectionKey when columns.Length == StageRuleColumnCount:
@@ -847,20 +878,34 @@ internal sealed partial class TraceCompileDefinition
                                            int.Parse(columns[3], CultureInfo.InvariantCulture)));
                     break;
 
-                case FillKey when columns.Length == FillColumnCount:
+                case FillKey when columns.Length is FillColumnCount or LabelledFillColumnCount:
                     fills.Add(new FillRule(GlobPattern.Parse(columns[1]),
                                            int.Parse(columns[2], CultureInfo.InvariantCulture),
-                                           int.Parse(columns[3], CultureInfo.InvariantCulture)));
+                                           int.Parse(columns[3], CultureInfo.InvariantCulture),
+                                           columns.Length == LabelledFillColumnCount ? columns[4] : null));
                     break;
 
-                case ReferenceKey when columns.Length == ReferenceColumnCount && columns[6] is AllIndex or RemainingIndex:
+                case SendsToKey when columns.Length == FieldColumnCount:
+                    sendsTo[columns[1]] = columns[2];
+                    break;
+
+                case FillWriterKey when columns.Length == FillWriterColumnCount:
+                    fillWriters.Add(new FillWriterRule(GlobPattern.Parse(columns[1]),
+                                                       int.Parse(columns[2], CultureInfo.InvariantCulture),
+                                                       GlobPattern.Parse(columns[3]),
+                                                       int.Parse(columns[4], CultureInfo.InvariantCulture)));
+                    break;
+
+                case ReferenceKey when columns.Length is ReferenceColumnCount or MarkedReferenceColumnCount
+                                       && columns[6] is AllIndex or RemainingIndex:
                     references.TryAdd(columns[1], []);
 
                     references[columns[1]].Add(new ReferenceRule(columns[2],
                                                                  columns[3],
                                                                  columns[4],
                                                                  GlobPattern.Parse(columns[5]),
-                                                                 columns[6] == RemainingIndex));
+                                                                 columns[6] == RemainingIndex,
+                                                                 columns.Length == MarkedReferenceColumnCount ? columns[7] : null));
                     break;
 
                 case NodeKey when columns.Length == NodeColumnCount:
@@ -873,10 +918,6 @@ internal sealed partial class TraceCompileDefinition
 
                 case TypeKey when columns.Length == TypeColumnCount:
                     types[columns[1]] = (columns[2], columns[3]);
-                    break;
-
-                case VariantKey when columns.Length == FieldColumnCount:
-                    variants[columns[1]] = columns[2];
                     break;
 
                 case ValueKey when columns.Length == FieldColumnCount:
@@ -915,6 +956,27 @@ internal sealed partial class TraceCompileDefinition
                     reads[columns[1]] = columns[2];
                     break;
 
+                case JumpKey when columns.Length == JumpColumnCount:
+                    jumps.TryAdd(columns[1], []);
+
+                    jumps[columns[1]].Add(new JumpRule(columns[2], columns[3], GlobPattern.Parse(columns[4]), columns[5]));
+                    break;
+
+                case MatchKey when columns.Length == MatchColumnCount && MemoryFieldFormat.IsFormat(columns[5]):
+                    matches.TryAdd(columns[1], []);
+
+                    matches[columns[1]].Add(new MatchRule(columns[2],
+                                                          columns[3],
+                                                          GlobPattern.Parse(columns[4]),
+                                                          MemoryFieldFormat.Parse(columns[5])));
+                    break;
+
+                case NoResultKey when columns.Length == NoResultColumnCount:
+                    noResults.TryAdd(columns[1], []);
+
+                    noResults[columns[1]].Add(new NoResultRule(columns[2], GlobPattern.Parse(columns[3]), columns[3] is [AbsentMark]));
+                    break;
+
                 default:
                     throw Refuse(line);
             }
@@ -944,6 +1006,7 @@ internal sealed partial class TraceCompileDefinition
                                           replacements,
                                           nameSources,
                                           ownerNames,
+                                          valuePaths,
                                           hidden,
                                           tokens,
                                           sections,
@@ -971,8 +1034,108 @@ internal sealed partial class TraceCompileDefinition
         {
             ReferenceValues = referenceValues,
             Arguments = arguments,
-            Reads = reads
+            Reads = reads,
+            Jumps = jumps,
+            MatchRules = matches,
+            NoResults = noResults,
+            UsedFields = usedFields,
+            FillWriters = fillWriters,
+            SendsTo = sendsTo,
+            NameOnlyFields = nameOnlyFields
         };
+
+        void AddFieldRule(string line, string className, string field, string[] rule)
+        {
+            switch (rule)
+            {
+                case [OwnKey]:
+                    owned.Add((className, field));
+                    break;
+
+                case [LinkKey]:
+                    links.Add((className, field));
+                    break;
+
+                case [SkipKey]:
+                    skipped.Add((className, field, null));
+                    break;
+
+                case [SkipKey, var stage]:
+                    skipped.Add((className, field, stage));
+                    break;
+
+                case [UsedKey]:
+                    usedFields.Add((className, field, null));
+                    break;
+
+                case [UsedKey, var stage]:
+                    usedFields.Add((className, field, stage));
+                    break;
+
+                case [FoldKey]:
+                    folds.Add((className, field));
+                    break;
+
+                case [NameOnlyKey]:
+                    nameOnlyFields.Add((className, field));
+                    break;
+
+                case [WrapperKey]:
+                    wrappers.Add((className, field));
+                    break;
+
+                case [ContainerKey]:
+                    containerFields.Add((className, field));
+                    break;
+
+                case [PropertyKey]:
+                    properties.TryAdd(className, []);
+
+                    properties[className].Add(field);
+                    break;
+
+                case [PropertyKey, var replaced]:
+                    properties.TryAdd(className, []);
+
+                    properties[className].Add(field);
+
+                    replacements[(className, field)] = replaced;
+                    break;
+
+                case [CurrentKey]:
+                    currents[className] = field;
+                    break;
+
+                case [StackKey]:
+                    stacks[className] = field;
+                    break;
+
+                case [VariantKey]:
+                    variants[className] = field;
+                    break;
+
+                case [NameFromKey]:
+                    nameSources[className] = field;
+                    break;
+
+                case [NestKey, var label]:
+                    nests[(className, field)] = label;
+                    break;
+
+                case [OutputKey, var pattern]:
+                    outputs.TryAdd(className, []);
+
+                    outputs[className].Add(new OutputRule(field, GlobPattern.Parse(pattern)));
+                    break;
+
+                case [PanelKey, var name, var endField]:
+                    panels[(className, field)] = new PanelRule(name, endField);
+                    break;
+
+                default:
+                    throw Refuse(line);
+            }
+        }
     }
 
     private NodeRule? GetRule(string className)
@@ -1069,11 +1232,13 @@ internal sealed partial class TraceCompileDefinition
 
     internal sealed record InterfaceRule(string OwnerClass, string OffsetClass, string OffsetField, string Label);
 
-    internal sealed record RunValuesRule(string ProgramField, string ValuesField, string OperandsField);
+    internal sealed record RunValuesRule(string ProgramField, string ValuesField, string OperandsField, string? DirectField);
 
     internal sealed record NameRule(GlobPattern Function, int ObjectSlot, int NameSlot);
 
-    internal sealed record FillRule(GlobPattern Function, int ObjectSlot, int TargetSlot);
+    internal sealed record FillRule(GlobPattern Function, int ObjectSlot, int TargetSlot, string? Label);
+
+    internal sealed record FillWriterRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot);
 
     internal sealed record OutputRule(string Field, GlobPattern Condition);
 
@@ -1083,7 +1248,21 @@ internal sealed partial class TraceCompileDefinition
 
     internal sealed record ArgumentsRule(GlobPattern Function, string[] Names);
 
-    internal sealed record ReferenceRule(string Field, string ArrayField, string ConditionField, GlobPattern Condition, bool IsRemaining);
+    internal sealed record JumpRule(string Field, string ConditionField, GlobPattern Condition, string Text);
+
+    internal sealed record MatchRule(string Field, string ConditionField, GlobPattern Condition, MemoryFieldFormat Format);
+
+    internal sealed record NoResultRule(string ConditionField, GlobPattern Condition, bool IsAbsent)
+    {
+        public bool Matches(string? text) => IsAbsent ? text is null : text is not null && Condition.Matches(text);
+    }
+
+    internal sealed record ReferenceRule(string Field,
+                                         string ArrayField,
+                                         string ConditionField,
+                                         GlobPattern Condition,
+                                         bool IsRemaining,
+                                         string? MarkField);
 
     internal sealed record BindingRule(GlobPattern Function,
                                        int ThisSlot,

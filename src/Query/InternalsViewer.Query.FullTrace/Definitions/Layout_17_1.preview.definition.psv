@@ -1,0 +1,52 @@
+Version|17.0.0.0-17.*.*.*
+Type|Name|Offset|Length|Kind|Count|Writers
+CQScanRangeNew|Current Range|0x220|4|{0:int:names[-1=None]}||CQScanRangeNew::CQScanRangeNew,CQScanRangeNew::Open,CQScanRangeNew::SetRange
+CQScanRangeNew|Range Is Set|0x224|4|{0:int:names[0=No;1=Yes]}||CQScanRangeNew::SetRange,CQScanNew::GetRowOrReQualifyHelper
+CQScanHash|Build Key|0x68|8|*CValHashCachedSwitch||CQScanHash::CreateInputAndOutput
+CQScanHash|Probe Key|0x70|8|*CValHashCachedSwitch||CQScanHash::CreateInputAndOutput
+CQScanHash|Build Rebuild Group|0x150|8|*CHashWorkfilePartitionGroup||
+CQScanHash|Probe Partition Group|0x158|8|*CHashWorkfilePartitionGroup||
+CQScanHash|Probe Rebuild Group|0x168|8|*CHashWorkfilePartitionGroup||
+CQScanHash|Build Key Expression|0x190|8|*CEsExec||CEsRuntime::Startup
+CQScanHash|Probe Key Expression|0x198|8|*CEsExec||CEsRuntime::Startup
+CQScanHash|Build Hash Expression|0x1A0|8|*CEsExec||CEsRuntime::Startup
+CQScanHash|Probe Hash Expression|0x1A8|8|*CEsExec||CEsRuntime::Startup
+CHashWorkfilePartitionGroup|Columns|0x18|8|**CValHash[]||
+CHashWorkfilePartitionGroup|Scan Columns|0x20|8|**CValHash[]||
+CHashWorkfilePartitionGroup|Alternate Insert Expression|0x30|8|*CEsExec||CEsRuntime::Startup
+CHashWorkfilePartitionGroup|Key Compare Expression|0x48|8|*CEsExec||CEsRuntime::Startup
+CHashWorkfilePartitionGroup|Active Insert Expression|0x70|8|*CEsExec||CHashWorkfilePartitionGroup::SetPartitionLevel
+CValHash|Accessor|0x38|8|*AccBindingsWithBuffers||CValHash::CValHash,AccessorWorkFile::CreateAccessor
+AccBindingsWithBuffers|Bindings|0x00|8|*AccBindings||AccessorWorkFile::CreateAccessor,CreateAccessorCommon
+Base|CValRowHash|CVal
+CValRowHash|Bindings|0x28|8|*AccBindingsWithBuffers||CValRowHash::CValRowHash
+Base|CQScanNLJoinNew|CQScanNew
+Base|CQScanNLJoinTrivialNew|CQScanNLJoinNew
+Base|CQScanMergeJoinNew|CQScanNew
+Base|CQScanMergeJoinMMNew|CQScanMergeJoinNew
+Base|CQScanRangePrefetchDelayNew|CQScanRowsetNew
+Base|CQScanRangeNew|CQScanRowsetDynaNew
+Base|CXteNLJoin|CXte
+Base|CXteMergeJoin|CXte
+Base|CXteRangePrefetch|CXteRowset
+Base|RowsetWorkTableSS|RowsetNewSS
+Base|RowsetWorkTableSSOptimized|RowsetWorkTableSS
+CQScanNLJoinNew|Outer Status|0x48|4|{0:int:names[0=Row;265926=End Of Rowset]}||CQScanNLJoinNew::CQScanNLJoinNew,CQScanNLJoinTrivialNew::GetRow
+CQScanNLJoinNew|Inner Status|0x4C|4|{0:int:names[0=Row;265926=End Of Rowset]}||CQScanNLJoinNew::CQScanNLJoinNew,CQScanNLJoinTrivialNew::GetRow
+CQScanNLJoinNew|Parameter List|0xE8|8|Pointer||CQScanNLJoinNew::CQScanNLJoinNew
+CQScanMergeJoinNew|Outer Status|0x44|4|{0:int:names[0=Row;265926=End Of Rowset]}||CQScanMergeJoinNew::CQScanMergeJoinNew,CQScanMergeJoinMMNew::GetRow
+CQScanMergeJoinNew|Inner Status|0x48|4|{0:int:names[0=Row;265926=End Of Rowset]}||CQScanMergeJoinNew::CQScanMergeJoinNew,CQScanMergeJoinMMNew::GetRow
+CQScanMergeJoinNew|Key Comparison|0x60|4|Number||CEsExec::FastTupleCompare
+CQScanMergeJoinNew|Key Compare Executor|0x1B8|8|*CEsExec||CQueryExecContext::StartupExpr
+CQScanMergeJoinNew|Work Table Rowset|0x180|8|*RowsetNewSS||CQPWorkTable::GetIRowsetAndWakeup
+Base|CCompareString|CSQLCollation
+Base|CSQLCollation|CCompareHashInfo
+CEsCompFull|Fast Evaluation|0x80|1|{0:byte:names[0=No;1=Yes]}||CEsCompFull::operator=,CEsCompFullCompile::SetFastEval
+CEsCompFull|Collation Count|0x82|2|Number||CEsCompFull::operator=
+CEsCompFull|Collations|0x88|8|**CCompareString[Collation Count]||CEsCompFull::operator=,CEsCompFullCompile::CompileScan1
+CEsCompFull|Fast Column Count|0x90|4|Number||CEsCompFull::operator=
+CEsCompFull|Fast Functions|0x98|8|*FastFunction[Fast Column Count]||CEsCompFull::operator=,CEsCompFullCompile::InitEvalPtrImpl*
+When|CEsCompFull|Fast Functions|Fast Evaluation
+Size|FastFunction|0x18
+FastFunction|Function|0x00|8|Function||
+FastFunction|Match|0x08|4|{0:uint:names[1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal]}||

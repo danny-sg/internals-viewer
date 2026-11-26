@@ -227,19 +227,44 @@ corrected or rejected), then wait for their approval.
 
 Only after the user approves, and only the lines they approve.
 
-- Add each line next to its class's other lines in the layout file for the traces' version. `Base` lines go with the
-  other `Base` lines near the top.
-- Keep every layout file in step. `EngineLayoutTests.Every_Layout_File_Has_The_Same_Fields` requires the same classes
-  and field names in each, so add the line to the other version files too, at the same offset unless a trace of that
-  version measured it. Tell the user which offsets are assumed.
+Approved lines go in the preview file, never straight into the final layout file. Each final file
+`Definitions/Layout_<version>.definition.psv` has a preview file beside it, `Layout_<version>.preview.definition.psv`.
+Debug builds embed the preview files and merge each one over its final file when the layouts load, so the app, the
+tests and the inference tool all see the lines while the final file is unchanged. Release builds leave them out.
+
+The merge works line by line:
+
+- A field line replaces the final file's field of the same class with the same name, so an offset can be corrected, or
+  the field at the same offset, so it can be renamed. Any other field line is added after its class's lines.
+- A `Base` or `Size` line replaces the final file's line for the same class. A `Value` line replaces the one with the
+  same class and name.
+- Comments, the `Version` line and the header line are skipped.
+
+Writing the lines:
+
+- Write the whole line, in the final file's format, to the preview file for the traces' version.
+- Keep the preview files in step as the final files are, because they are promoted together, so add the line to the
+  other versions' preview files too, at the same offset unless a trace of that version measured it. Tell the user which
+  offsets are assumed.
 - Prefer adding over renaming. Code reads some fields by name, such as `structure.Get("Rowset")`, so search
   `src/Query` for a field's name before renaming it, and rename it in the code in the same change.
 - Keep the files' CRLF line endings. Use Edit or Python with `newline=""`, never `sed -i`.
 - Run the layout and compilation tree tests:
 
 ```bash
-dotnet test src/Tests/InternalsViewer.Query.FullTrace.Tests -p:Platform=x64 --filter "FullyQualifiedName~EngineLayout|FullyQualifiedName~Compilation"
+dotnet test src/Tests/InternalsViewer.Query.FullTrace.Tests -p:Platform=x64 --filter "FullyQualifiedName~EngineLayout|FullyQualifiedName~PreviewLayout|FullyQualifiedName~Compilation"
 ```
+
+## Promote
+
+When the user has tested the preview lines and asks to promote them, move them into the final files:
+
+- Replace or add each line in the final file the way the merge does, next to its class's other lines, with `Base` lines
+  with the other `Base` lines near the top.
+- Remove the promoted lines from the preview file, leaving its `Version` and header lines.
+- `EngineLayoutTests.Every_Layout_File_Has_The_Same_Fields` requires the same classes and field names in every final
+  file, so promote every version's lines together.
+- Run the tests above again.
 
 ## Feed decisions back as rules
 

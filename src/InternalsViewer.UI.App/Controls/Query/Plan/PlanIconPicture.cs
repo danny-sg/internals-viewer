@@ -14,13 +14,15 @@ internal static partial class PlanIconPicture
 {
     private const string None = "none";
 
+    private const string PartAttribute = "data-part";
+
     private static readonly Dictionary<string, SKColor> NamedColours = new(StringComparer.OrdinalIgnoreCase)
     {
         ["white"] = SKColors.White,
         ["black"] = SKColors.Black
     };
 
-    public static SKPicture? Load(string path)
+    public static SKPicture? Load(string path, string? part = null)
     {
         try
         {
@@ -39,7 +41,9 @@ internal static partial class PlanIconPicture
 
             canvas.Translate(-box.Left, -box.Top);
 
-            Draw(canvas, root, new Style(SKColors.Black, null, 1, SKStrokeJoin.Miter, SKStrokeCap.Butt, null, 1), bounds);
+            var style = new Style(SKColors.Black, null, 1, SKStrokeJoin.Miter, SKStrokeCap.Butt, null, 1);
+
+            Draw(canvas, root, style, bounds, part, part is null);
 
             var full = recorder.EndRecording();
 
@@ -76,7 +80,7 @@ internal static partial class PlanIconPicture
             : SKRect.Create(0, 0, GetNumber(root, "width", 32), GetNumber(root, "height", 32));
     }
 
-    private static void Draw(SKCanvas canvas, XElement element, Style style, List<SKRect> bounds)
+    private static void Draw(SKCanvas canvas, XElement element, Style style, List<SKRect> bounds, string? part, bool isShown)
     {
         foreach (var child in element.Elements())
         {
@@ -84,6 +88,8 @@ internal static partial class PlanIconPicture
             {
                 continue;
             }
+
+            var isChildShown = isShown || (string?)child.Attribute(PartAttribute) == part;
 
             var childStyle = GetStyle(child, style);
 
@@ -93,9 +99,9 @@ internal static partial class PlanIconPicture
 
             if (child.Name.LocalName == "g")
             {
-                Draw(canvas, child, childStyle, bounds);
+                Draw(canvas, child, childStyle, bounds, part, isChildShown);
             }
-            else if (GetPath(child) is { } path)
+            else if (isChildShown && GetPath(child) is { } path)
             {
                 using (path)
                 {

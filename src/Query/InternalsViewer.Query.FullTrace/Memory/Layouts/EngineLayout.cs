@@ -1,5 +1,6 @@
 using InternalsViewer.Internals.Engine.Pages;
 using InternalsViewer.Query.Extensions;
+using InternalsViewer.Query.Interfaces;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
@@ -203,6 +204,11 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         return null;
     }
 
+    public bool IsPresent(string className, MemoryField field, IMemoryReader memory, ulong address)
+        => field.Condition is not { } condition
+           || GetFields(className).Find(f => f.Name == condition) is not { } found
+           || IsNonZero(memory, address + (ulong)found.Offset, found.Length);
+
     public List<MemoryField> GetFields(string? className)
     {
         var fields = new Dictionary<int, MemoryField>();
@@ -217,6 +223,14 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         return [.. fields.Values.OrderBy(f => f.Offset)];
     }
+
+    private static bool IsNonZero(IMemoryReader memory, ulong address, int length) => length switch
+    {
+        sizeof(byte) => memory.TryRead(address, out byte value) && value != 0,
+        sizeof(ushort) => memory.TryRead(address, out ushort value) && value != 0,
+        sizeof(uint) => memory.TryRead(address, out uint value) && value != 0,
+        _ => memory.TryRead(address, out ulong value) && value != 0
+    };
 
     internal static EngineLayout Find(MemoryHistoryStore store, IReadOnlyList<IteratorPlanNode> planNodes)
     {
@@ -552,6 +566,10 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField OperandCountField { get; } = structure.Get("Operand Count");
 
+        public MemoryField DirectOperandCountField { get; } = structure.Get("Direct Operand Count");
+
+        public MemoryField DirectOperandBitmapField { get; } = structure.Get("Direct Operand Bitmap");
+
         public MemoryField OperandField { get; } = operands.Get("Operand");
     }
 
@@ -561,11 +579,11 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField HandlerField { get; } = structure.Get("Handler");
 
-        public MemoryField CountField { get; } = structure.Get("Count");
+        public MemoryField StackChangeField { get; } = structure.Get("Stack Change");
 
-        public MemoryField OperandField { get; } = structure.Get("Operand");
+        public MemoryField FirstParameterField { get; } = structure.Get("Parameter 1");
 
-        public MemoryField TargetField { get; } = structure.Get("Target");
+        public MemoryField SecondParameterField { get; } = structure.Get("Parameter 2");
 
         public int Size { get; } = structure.Size;
     }
@@ -655,7 +673,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField CurrentInstructionField { get; } = structure.Get("Current Instruction");
 
-        public MemoryField ValuesField { get; } = structure.Get("Input Values");
+        public MemoryField ValuesField { get; } = structure.Get("Operand Values");
+
+        public MemoryField DirectValuesField { get; } = structure.Get("Direct Values");
 
         public MemoryField ValueField { get; } = values.Get("Value");
 

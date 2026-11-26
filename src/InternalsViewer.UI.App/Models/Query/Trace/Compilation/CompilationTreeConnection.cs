@@ -7,4 +7,5 @@ public sealed record CompilationTreeConnection(long Source,
                                                long Target,
                                                IReadOnlyList<CompilationTreeLine> Lines,
                                                bool IsOutput = false,
-                                               bool IsDotted = false);
+                                               bool IsDotted = false,
+                                               bool HasArrow = false);

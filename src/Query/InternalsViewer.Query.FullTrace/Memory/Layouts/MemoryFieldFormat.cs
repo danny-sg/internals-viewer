@@ -255,11 +255,13 @@ public sealed class MemoryFieldFormat
         return text.ToString();
     }
 
+    public static string GetBitmapText(IEnumerable<byte> bytes) => string.Join(WordSeparator, bytes.Select(b => b.ToBinaryString()));
+
     private static string GetBitmapText(ulong value)
     {
         var count = Math.Max(1, (sizeof(ulong) * 8 - BitOperations.LeadingZeroCount(value) + 7) / 8);
 
-        return string.Join(WordSeparator, BitConverter.GetBytes(value).Take(count).Select(b => b.ToBinaryString()));
+        return GetBitmapText(BitConverter.GetBytes(value).Take(count));
     }
 
     private static string GetLatchText(EngineLayout.BufferLayout layout, ulong state)

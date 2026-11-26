@@ -65,7 +65,8 @@ internal static class MemoryFieldTableBuilder
                                                   List<Colour> colours,
                                                   Func<ulong, int, string>? getBytes = null,
                                                   Func<ulong, string?>? getFunction = null,
-                                                  Func<ulong, object>? getTextCell = null)
+                                                  Func<ulong, object>? getTextCell = null,
+                                                  Func<MemoryField, ulong, ulong?, object?>? getCell = null)
     {
         var columns = new List<ResultColumn>
         {
@@ -76,14 +77,15 @@ internal static class MemoryFieldTableBuilder
 
         var rows = fields.Select((f, i) => new ResultRow<long>([new SwatchText(f.Name, colours[i]),
                                                                  $"0x{f.Offset:X}",
-                                                                 GetValueCell(layout,
-                                                                              getPointerCell,
-                                                                              f,
-                                                                              address + (ulong)f.Offset,
-                                                                              values[i],
-                                                                              getBytes,
-                                                                              getFunction,
-                                                                              getTextCell)])
+                                                                 getCell?.Invoke(f, address + (ulong)f.Offset, values[i])
+                                                                 ?? GetValueCell(layout,
+                                                                                 getPointerCell,
+                                                                                 f,
+                                                                                 address + (ulong)f.Offset,
+                                                                                 values[i],
+                                                                                 getBytes,
+                                                                                 getFunction,
+                                                                                 getTextCell)])
         {
             Id = i
         });
@@ -179,6 +181,11 @@ internal static class MemoryFieldTableBuilder
         if (field.Decoder == MemoryFieldDecoder.Operand)
         {
             return $"{(int)(uint)found}";
+        }
+
+        if (field.Decoder == MemoryFieldDecoder.Bitmap)
+        {
+            return getPointerCell(slot, found);
         }
 
         if (field.Structure is not null)

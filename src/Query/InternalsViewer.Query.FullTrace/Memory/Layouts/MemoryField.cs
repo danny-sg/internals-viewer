@@ -18,6 +18,8 @@ public sealed record MemoryField(string Name, int Offset, int Length, bool IsHex
 
     public string? CountField { get; init; }
 
+    public string? Condition { get; init; }
+
     public bool IsObjectArray { get; init; }
 
     public bool IsFunction { get; init; }

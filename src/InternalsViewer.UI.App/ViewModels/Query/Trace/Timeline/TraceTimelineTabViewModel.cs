@@ -59,28 +59,18 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
                                                   persist: false,
                                                   commandsFactory: CreateCallStackCommands);
 
-        Dock = new DockLayoutViewModel(new FixedNode());
-
-        Dock.DocumentClosed += OnDocumentClosed;
-
-        Dock.LayoutChanged += OnDockLayoutChanged;
-
-        Dock.SelectionChanged += OnDockSelectionChanged;
-
-        Dock.DocumentActivated += OnDocumentActivated;
-
         Query.Layout.Dock.DocumentClosed += OnQueryDocumentClosed;
+
+        Query.Layout.Dock.DocumentActivated += OnQueryDocumentActivated;
 
         Query.Layout.Dock.SelectionChanged += OnQueryDockChanged;
 
-        Query.Layout.Dock.LayoutChanged += OnQueryDockChanged;
+        Query.Layout.Dock.LayoutChanged += OnQueryDockLayoutChanged;
     }
 
     public event EventHandler<TracePoint>? PlayheadRequested;
 
     public event EventHandler<int?>? MemoryHighlightRequested;
-
-    public DockLayoutViewModel Dock { get; }
 
     public PlayheadCallStackViewModel PlayheadStack { get; }
 
@@ -118,7 +108,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private List<DocumentViewModel> MemoryDocuments { get; } = [];
 
-    private List<DocumentViewModel> QueryMemoryDocuments { get; } = [];
+    private List<DocumentViewModel> BottomDocuments { get; } = [];
 
     private List<DocumentViewModel> GraphDocuments { get; } = [];
 
@@ -136,7 +126,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     {
         IsCallStackVisible = true;
 
-        Dock.Activate(CallStackDocument);
+        Query.Layout.Dock.Activate(CallStackDocument);
     }
 
     public void CloseCallStack()
@@ -221,9 +211,46 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     }
 
     public void OpenMemory(int block, ulong address, TracePosition position, int length = 1)
-        => OpenMemory(block, address, position, length, null);
+    {
+        if (FindLiveMemory(block) is { } existing)
+        {
+            ShowAtBottom(existing);
 
-    public void OpenMemorySnapshot(int block, ulong address, TracePosition position) => OpenMemorySnapshot(block, address, position, null);
+            (existing.Content as PlayheadMemoryViewModel)?.ShowAddress(address, length);
+
+            LastActivatedMemory = existing;
+
+            ShowActiveMemoryUpdates();
+
+            return;
+        }
+
+        if (CreateMemory(block, address, position) is not { } memory)
+        {
+            return;
+        }
+
+        if (length > 1)
+        {
+            memory.ShowAddress(address, length);
+        }
+
+        memory.SetPlayhead(Query.IsOutsideCrop(position) ? null : Playhead);
+
+        AddMemoryDocument(memory, block);
+    }
+
+    public void OpenMemorySnapshot(int block, ulong address, TracePosition position)
+    {
+        if (CreateMemory(block, address, position) is not { } memory)
+        {
+            return;
+        }
+
+        memory.Freeze(position);
+
+        AddMemoryDocument(memory, block);
+    }
 
     public void HighlightMemory(int? block) => MemoryHighlightRequested?.Invoke(this, block);
 
@@ -471,14 +498,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     {
         foreach (var document in MemoryDocuments.ToList())
         {
-            if (QueryMemoryDocuments.Contains(document))
-            {
-                Query.Layout.Close(document);
-            }
-            else
-            {
-                Dock.Close(document);
-            }
+            CloseDocument(document);
         }
 
         foreach (var document in GraphDocuments.ToList())
@@ -493,14 +513,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         foreach (var document in StructureDocuments.Where(d => d.Content is not MemoryDataPathViewModel).ToList())
         {
-            if (Dock.Contains(document))
-            {
-                Dock.Close(document);
-            }
-            else
-            {
-                Query.Layout.Close(document);
-            }
+            CloseDocument(document);
         }
     }
 
@@ -531,46 +544,34 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         }
     }
 
-    public void ResetLayout()
-    {
-        var documents = Dock.Groups().SelectMany(g => g.Documents).ToArray();
-
-        Dock.SetRoot(documents.Length == 0 ? new FixedNode() : BelowChart(new TabGroupNode(documents)));
-    }
-
     public void Dispose()
     {
-        Dock.DocumentClosed -= OnDocumentClosed;
-
-        Dock.LayoutChanged -= OnDockLayoutChanged;
-
-        Dock.SelectionChanged -= OnDockSelectionChanged;
-
-        Dock.DocumentActivated -= OnDocumentActivated;
-
         Query.Layout.Dock.DocumentClosed -= OnQueryDocumentClosed;
+
+        Query.Layout.Dock.DocumentActivated -= OnQueryDocumentActivated;
 
         Query.Layout.Dock.SelectionChanged -= OnQueryDockChanged;
 
-        Query.Layout.Dock.LayoutChanged -= OnQueryDockChanged;
+        Query.Layout.Dock.LayoutChanged -= OnQueryDockLayoutChanged;
+
+        Query.Layout.Close(CallStackDocument);
+
+        RemoveQueryDocument(CallStackDocument);
 
         CallStackDocument.DisposeView();
 
-        foreach (var document in QueryMemoryDocuments)
+        foreach (var document in MemoryDocuments)
         {
             Query.Layout.Close(document);
 
             RemoveQueryDocument(document);
-        }
 
-        QueryMemoryDocuments.Clear();
-
-        foreach (var document in MemoryDocuments)
-        {
             DisposeMemory(document);
         }
 
         MemoryDocuments.Clear();
+
+        BottomDocuments.Clear();
 
         foreach (var document in StructureDocuments)
         {
@@ -624,51 +625,61 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     partial void OnIsCallStackVisibleChanged(bool value)
     {
-        if (value == Dock.Contains(CallStackDocument))
+        if (value == Query.Layout.Dock.Contains(CallStackDocument))
         {
             return;
         }
 
         if (value)
         {
-            ShowPanel(CallStackDocument, MemoryDocuments.LastOrDefault(Dock.Contains));
+            ShowAtBottom(CallStackDocument);
         }
         else
         {
-            Dock.Close(CallStackDocument);
+            Query.Layout.Close(CallStackDocument);
         }
 
         ShowActiveMemoryUpdates();
     }
 
-    private void ShowPanel(DocumentViewModel document, DocumentViewModel? neighbour)
+    private void ShowAtBottom(DocumentViewModel document)
     {
-        if (Dock.Contains(document))
+        var dock = Query.Layout.Dock;
+
+        if (dock.Contains(document))
         {
-            Dock.Activate(document);
+            dock.Activate(document);
 
             return;
         }
 
-        if (neighbour is not null && Dock.Contains(neighbour))
-        {
-            Dock.ShowBeside(document, neighbour);
+        Query.Layout.RegisterDocument(document.Key, document);
 
-            return;
+        BottomDocuments.Remove(document);
+
+        if (BottomDocuments.LastOrDefault(dock.Contains) is { } neighbour)
+        {
+            dock.ShowBeside(document, neighbour);
+        }
+        else
+        {
+            dock.DockBottom(document, ChartStar, PanelStar);
         }
 
-        if (Dock.Groups().Any())
-        {
-            Dock.Show(document);
-
-            return;
-        }
-
-        Dock.SetRoot(BelowChart(new TabGroupNode(document)));
+        BottomDocuments.Add(document);
     }
 
-    private static SplitNode BelowChart(TabGroupNode group)
-        => new(Orientation.Vertical, new FixedNode(), group) { FirstStar = ChartStar, SecondStar = PanelStar };
+    private void CloseDocument(DocumentViewModel document)
+    {
+        if (Query.Layout.Dock.Contains(document))
+        {
+            Query.Layout.Close(document);
+        }
+        else
+        {
+            OnQueryDocumentClosed(this, document);
+        }
+    }
 
     private FrameworkElement CreateCallStackCommands()
         => TabCommands.Panel(CommandSpacing,
@@ -733,43 +744,28 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         }
     }
 
-    private void OnDockLayoutChanged(object? sender, EventArgs e)
+    private void OnQueryDockLayoutChanged(object? sender, EventArgs e)
     {
-        IsCallStackVisible = Dock.Contains(CallStackDocument);
+        IsCallStackVisible = Query.Layout.Dock.Contains(CallStackDocument);
 
-        ShowActiveMemoryUpdates();
+        ShowCompilationChanges();
     }
 
-    private void OnDockSelectionChanged(object? sender, EventArgs e) => ShowActiveMemoryUpdates();
-
-    private void OnDocumentActivated(object? sender, DocumentViewModel? document)
+    private void OnQueryDocumentActivated(object? sender, DocumentViewModel? document)
     {
-        if (document is not null && MemoryDocuments.Contains(document))
+        if (document is null || !MemoryDocuments.Contains(document))
         {
-            LastActivatedMemory = document;
+            return;
         }
 
-        ShowActiveMemoryUpdates();
-    }
-
-    private void OnDocumentClosed(object? sender, DocumentViewModel document)
-    {
-        if (MemoryDocuments.Remove(document))
-        {
-            DisposeMemory(document);
-        }
-        else if (StructureDocuments.Remove(document))
-        {
-            DisposeStructure(document);
-        }
+        LastActivatedMemory = document;
 
         ShowActiveMemoryUpdates();
     }
 
     private void ShowActiveMemoryUpdates()
     {
-        var shown = MemoryDocuments.Where(d => ReferenceEquals((Dock.FindGroup(d) ?? Query.Layout.Dock.FindGroup(d))?.SelectedDocument, d))
-                                   .ToList();
+        var shown = MemoryDocuments.Where(d => ReferenceEquals(Query.Layout.Dock.FindGroup(d)?.SelectedDocument, d)).ToList();
 
         var active = LastActivatedMemory is { } last && shown.Contains(last) ? last : shown.LastOrDefault();
 
@@ -804,86 +800,17 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         var block = Query.MemoryHistory.GetBlock(request.Address, position);
 
-        var anchor = QueryMemoryDocuments.FirstOrDefault(d => ReferenceEquals(d.Content, memory));
-
         if (block >= 0 && request.IsSnapshot)
         {
-            OpenMemorySnapshot(block, request.Address, position, anchor);
+            OpenMemorySnapshot(block, request.Address, position);
         }
         else if (block >= 0)
         {
-            OpenMemory(block, request.Address, position, request.Length, anchor);
+            OpenMemory(block, request.Address, position, request.Length);
         }
     }
 
-    private void OpenCompilationMemory(int block, ulong address, TracePosition position)
-        => OpenMemory(block, address, position, 1, CompilationDocument);
-
-    private void OpenMemory(int block, ulong address, TracePosition position, int length, DocumentViewModel? anchor)
-    {
-        if (FindLiveMemory(block) is { } existing)
-        {
-            ActivateMemory(existing);
-
-            (existing.Content as PlayheadMemoryViewModel)?.ShowAddress(address, length);
-
-            LastActivatedMemory = existing;
-
-            ShowActiveMemoryUpdates();
-
-            return;
-        }
-
-        if (anchor is null)
-        {
-            Query.Layout.ShowTraceTimeline();
-        }
-
-        if (CreateMemory(block, address, position) is not { } memory)
-        {
-            return;
-        }
-
-        if (length > 1)
-        {
-            memory.ShowAddress(address, length);
-        }
-
-        memory.SetPlayhead(Query.IsOutsideCrop(position) ? null : Playhead);
-
-        AddMemoryDocument(memory, block, anchor);
-    }
-
-    private void OpenMemorySnapshot(int block, ulong address, TracePosition position, DocumentViewModel? anchor)
-    {
-        if (anchor is null)
-        {
-            Query.Layout.ShowTraceTimeline();
-        }
-
-        if (CreateMemory(block, address, position) is not { } memory)
-        {
-            return;
-        }
-
-        memory.Freeze(position);
-
-        AddMemoryDocument(memory, block, anchor);
-    }
-
-    private void ActivateMemory(DocumentViewModel document)
-    {
-        if (QueryMemoryDocuments.Contains(document))
-        {
-            Query.Layout.Dock.Activate(document);
-
-            return;
-        }
-
-        Query.Layout.ShowTraceTimeline();
-
-        Dock.Activate(document);
-    }
+    private void OpenCompilationMemory(int block, ulong address, TracePosition position) => OpenMemory(block, address, position);
 
     private void RemoveQueryDocument(DocumentViewModel document)
     {
@@ -920,7 +847,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         return memory;
     }
 
-    private void AddMemoryDocument(PlayheadMemoryViewModel memory, int block, DocumentViewModel? anchor)
+    private void AddMemoryDocument(PlayheadMemoryViewModel memory, int block)
     {
         List<DocumentMenuItem> menuItems =
         [
@@ -950,40 +877,13 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             }
         };
 
-        var neighbour = MemoryDocuments.LastOrDefault(Dock.Contains) ?? CallStackDocument;
-
         MemoryDocuments.Add(document);
 
-        if (anchor is null)
-        {
-            ShowPanel(document, neighbour);
-        }
-        else
-        {
-            ShowBelow(document, anchor);
-        }
+        ShowAtBottom(document);
 
         LastActivatedMemory = document;
 
         ShowActiveMemoryUpdates();
-    }
-
-    private void ShowBelow(DocumentViewModel document, DocumentViewModel anchor)
-    {
-        var dock = Query.Layout.Dock;
-
-        Query.Layout.RegisterDocument(document.Key, document);
-
-        if (QueryMemoryDocuments.LastOrDefault(dock.Contains) is { } neighbour)
-        {
-            dock.ShowBeside(document, neighbour);
-        }
-        else
-        {
-            dock.DockBelow(document, anchor);
-        }
-
-        QueryMemoryDocuments.Add(document);
     }
 
     private void DuplicateMemory(PlayheadMemoryViewModel memory)
@@ -1029,10 +929,10 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private void OnQueryDocumentClosed(object? sender, DocumentViewModel document)
     {
-        if (QueryMemoryDocuments.Remove(document))
-        {
-            MemoryDocuments.Remove(document);
+        BottomDocuments.Remove(document);
 
+        if (MemoryDocuments.Remove(document))
+        {
             RemoveQueryDocument(document);
 
             DisposeMemory(document);
@@ -1121,7 +1021,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         {
             Query.Layout.Dock.Activate(document);
         }
-        else if (isBelowPlan && !Dock.Contains(document))
+        else if (isBelowPlan)
         {
             Query.Layout.RegisterDocument(document.Key, document);
 
@@ -1129,9 +1029,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         }
         else
         {
-            Query.Layout.ShowTraceTimeline();
-
-            ShowPanel(document, MemoryDocuments.LastOrDefault(Dock.Contains) ?? CallStackDocument);
+            ShowAtBottom(document);
         }
     }
 

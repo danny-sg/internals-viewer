@@ -10,8 +10,6 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
 
 internal sealed class CompilationTreeRowPlan
 {
-    private const string MultipleText = "Multiple";
-
     private const int HeaderRow = -1;
 
     private CompilationTreeRowPlan(IReadOnlyList<TraceCompileSnapshotNode> nodes,
@@ -22,7 +20,7 @@ internal sealed class CompilationTreeRowPlan
         Titles = nodes.DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
 
         Expressions = [.. nodes.Where(n => n.Type == TraceCompileNodeType.CompiledExpression)
-                               .SelectMany(n => n.IsWrapped ? [n.Key, n.Parent] : new[] { n.Key })];
+                               .SelectMany(n => n.IsWrapped || n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
 
         CreateRow = createRow;
     }
@@ -183,10 +181,17 @@ internal sealed class CompilationTreeRowPlan
             return;
         }
 
+        if (members.Count + targets.Count > 1)
+        {
+            AddList(owner, field, members, targets, rows, depth);
+
+            return;
+        }
+
         var row = rows.Count;
 
-        var detail = members.Count + targets.Count > 1
-            ? MultipleText
+        var detail = members is [{ IsNameOnly: true }]
+            ? field
             : members.FirstOrDefault()?.Title
               ?? owner.LinkValues.GetValueOrDefault(field)
               ?? Titles.GetValueOrDefault(targets[0], string.Empty);
@@ -207,6 +212,49 @@ internal sealed class CompilationTreeRowPlan
         foreach (var target in targets)
         {
             LinkAnchors[(owner.Key, target)] = row;
+        }
+    }
+
+    private void AddList(TraceCompileSnapshotNode owner,
+                         string field,
+                         List<TraceCompileSnapshotNode> members,
+                         List<long> targets,
+                         List<CompilationTreeRow> rows,
+                         int depth)
+    {
+        var position = 0;
+
+        foreach (var member in members.OrderBy(m => m.Index < 0 ? int.MaxValue : m.Index))
+        {
+            Anchors[member.Key] = rows.Count;
+
+            rows.Add(new CompilationTreeRow
+            {
+                Index = (member.Index >= 0 ? member.Index : position).ToString(CultureInfo.InvariantCulture),
+                Label = position == 0 ? field : string.Empty,
+                Name = member.Title,
+                Detail = member.Detail,
+                Depth = depth + 1,
+                IsExpression = Expressions.Contains(member.Key)
+            });
+
+            position++;
+        }
+
+        foreach (var target in targets)
+        {
+            LinkAnchors[(owner.Key, target)] = rows.Count;
+
+            rows.Add(new CompilationTreeRow
+            {
+                Index = position.ToString(CultureInfo.InvariantCulture),
+                Label = position == 0 ? field : string.Empty,
+                Name = Titles.GetValueOrDefault(target, string.Empty),
+                Depth = depth + 1,
+                IsExpression = Expressions.Contains(target)
+            });
+
+            position++;
         }
     }
 

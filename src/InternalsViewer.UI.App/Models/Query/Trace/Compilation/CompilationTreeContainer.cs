@@ -1,3 +1,5 @@
+using System;
+
 namespace InternalsViewer.UI.App.Models.Query.Trace.Compilation;
 
 public readonly record struct CompilationTreeContainer(double X,
@@ -5,4 +7,6 @@ public readonly record struct CompilationTreeContainer(double X,
                                                        double Width,
                                                        double Height,
                                                        string? Operator,
-                                                       string? OperatorIcon);
+                                                       string? OperatorIcon,
+                                                       Action? ExpandAll,
+                                                       Action? CollapseAll);

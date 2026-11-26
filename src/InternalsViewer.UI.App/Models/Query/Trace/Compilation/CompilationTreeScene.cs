@@ -33,6 +33,8 @@ public sealed class CompilationTreeScene(List<CompilationTreeBox> boxes,
 
     public List<CompilationTreeContainer> Containers { get; init; } = [];
 
+    public List<CompilationTreeLabel> Labels { get; init; } = [];
+
     public ReadOnlySpan<CompilationTreeHop> GetHops(CompilationTreeLine line)
     {
         if (Math.Abs(line.Y1 - line.Y2) >= Tolerance || Hops.Length == 0)
