@@ -38,8 +38,6 @@ public sealed partial class TraceSummaryNode(string name, string detail, string 
 
     public SqlTypeInfo? ColumnType { get; init; }
 
-    public string? DataPathColumn { get; init; }
-
     public CallTreeNode? Call { get; init; }
 
     public int CallIndex { get; init; }

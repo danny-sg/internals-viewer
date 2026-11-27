@@ -1,7 +1,7 @@
 ﻿namespace InternalsViewer.Query.FullTrace.Symbols;
 
 /// <summary>
-/// The members the symbols of one or more modules declare on a class, grouped by module
+/// The members the symbols of one or more modules declare on a class grouped by module
 /// </summary>
 public sealed record ClassMemberListing(string ClassName, IReadOnlyList<ClassMemberGroup> Groups)
 {

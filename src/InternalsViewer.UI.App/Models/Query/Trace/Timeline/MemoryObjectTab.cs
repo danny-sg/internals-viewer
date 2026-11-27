@@ -2,14 +2,12 @@ using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.Results;
-using InternalsViewer.UI.App.Models.Query.Trace.DataPath;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 
 public sealed partial class MemoryObjectTab(string header,
                                             List<MemoryObjectTab> tabs,
-                                            Action<ResultRow<long>?>? select = null,
-                                            DataPathGraph? graph = null)
+                                            Action<ResultRow<long>?>? select = null)
     : ObservableObject
 {
     [ObservableProperty]
@@ -25,13 +23,9 @@ public sealed partial class MemoryObjectTab(string header,
 
     public List<MemoryObjectTab> Tabs { get; } = tabs;
 
-    public DataPathGraph? Graph { get; } = graph;
-
     public bool HasTabs => Tabs.Count > 0;
 
-    public bool HasGraph => Graph is not null;
-
-    public bool HasTable => Tabs.Count == 0 && Graph is null;
+    public bool HasTable => Tabs.Count == 0;
 
     public Action<ResultRow<long>, int>? Configure { get; set; }
 

@@ -1,16 +1,13 @@
 using System.Collections.Concurrent;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Calls;
-using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output.Enums;
-using RowColumnBinding = InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.ColumnBinding;
 
 namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 
@@ -19,8 +16,6 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
     private const int InstanceArgument = 0;
 
     private ConcurrentDictionary<(int NodeId, ulong Reference), PlanOutputPath> Cache { get; } = new();
-
-    private ConcurrentDictionary<ulong, IReadOnlyList<PlanOutputLink>> StorageCache { get; } = new();
 
     private Dictionary<ulong, TraceArgumentCall> FirstGetRows => field ??= GetFirstGetRows();
 
@@ -42,104 +37,8 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         }
     }
 
-    public Dictionary<int, PlanOutputRoute> ReadDataPath(IReadOnlyList<PlanOutputRouteOperator> operators, bool isPlanObjectIncluded)
-    {
-        var storage = new Dictionary<int, IReadOnlyList<PlanOutputLink>>();
-
-        foreach (var found in operators)
-        {
-            storage.TryAdd(found.NodeId, StorageCache.GetOrAdd(found.Iterator, i => ReadAt(i, r => r.AddStorage(i))));
-        }
-
-        return PlanOutputRoute.Create(operators, storage, GetBlockStart, isPlanObjectIncluded);
-    }
-
-    public string? GetUnexpectedWriter(PlanOutputLink link)
-        => link.Field is { Writers.Count: > 0 } field && GetWriter(link, field) is { } writer && !field.IsWrittenBy(writer)
-            ? writer
-            : null;
-
-    private static string? GetFunctionName(CallTreeNode? node)
-    {
-        while (node?.Frame?.Function is { MethodName: "memset" or "memcpy" or "memmove" })
-        {
-            node = node.Parent;
-        }
-
-        return node?.Frame?.Function is { } writer ? $"{writer.ClassName}::{writer.MethodName}" : null;
-    }
-
     private static bool IsGetRow(string? method)
         => method is IteratorSymbolLookup.GetRowMethod or IteratorSymbolLookup.GetRowOrReQualifyMethod;
-
-    private static bool IsCurrentValue(MemoryHistoryStore store, MemoryHistoryWrite write, int offset, PlanOutputLink link, int length)
-    {
-        var count = Math.Min(Math.Min(length, sizeof(ulong)), write.Offset + write.Length - offset);
-
-        Span<byte> written = stackalloc byte[count];
-
-        Span<byte> current = stackalloc byte[count];
-
-        store.CopyBytes(write, offset - write.Offset, written);
-
-        return new MemoryHistoryReader(store, link.Position).Read(link.Source + (ulong)link.SourceOffset, current) == count
-               && written.SequenceEqual(current);
-    }
-
-    private string? GetWriter(PlanOutputLink link, MemoryField field)
-    {
-        var store = trace.MemoryHistory;
-
-        var block = store.GetBlock(link.Source, link.Position);
-
-        if (block < 0)
-        {
-            return null;
-        }
-
-        var info = store.Blocks[block];
-
-        var offset = (int)(link.Source - info.Address) + link.SourceOffset;
-
-        var start = store.GetInstance(block, link.Position) is >= 0 and var instance
-            ? store.GetInstances(block)[instance].FromPosition
-            : info.FromPosition;
-
-        var writes = store.GetWrites(block);
-
-        for (var index = store.GetWriteCount(block, link.Position) - 1; index >= 0 && writes[index].Position >= start; index--)
-        {
-            var write = writes[index];
-
-            if (write.Type != MemoryHistoryAccessType.Read && write.Offset <= offset && offset < write.Offset + write.Length)
-            {
-                return IsCurrentValue(store, write, offset, link, field.Length)
-                    ? GetFunctionName(trace.Store.Calls.GetNode(write.ReplayNodeIndex))
-                    : null;
-            }
-        }
-
-        return null;
-    }
-
-    private IReadOnlyList<PlanOutputLink> ReadAt(ulong iterator, Action<Route> add)
-    {
-        if (iterator == 0 || (FirstGetRows.GetValueOrDefault(iterator) ?? FirstGetRows.Values.MaxBy(c => c.ToPosition)) is not { } call)
-        {
-            return [];
-        }
-
-        var position = call.ToPosition != TracePosition.Unknown ? call.ToPosition : call.FromPosition;
-
-        var route = CreateRoute(new MemoryHistoryReader(trace.MemoryHistory, position), position);
-
-        add(route);
-
-        return route.Links;
-    }
-
-    private ulong GetBlockStart(PlanOutputLink link)
-        => trace.MemoryHistory.GetBlock(link.Address, link.Position) is >= 0 and var block ? trace.MemoryHistory.Blocks[block].Address : 0;
 
     private PlanOutputPath Find(int nodeId, PlanOutputColumn column)
     {
@@ -297,12 +196,6 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
         private const string StreamAggregateClass = "CXteStreamAggregate";
 
-        private const string SortIteratorClass = "CQScanSortNew";
-
-        private const string StreamAggregateIteratorClass = "CQScanStreamAggregateNew";
-
-        private const string StorageRowsetClass = "RowsetNewSS";
-
         public List<PlanOutputLink> Links { get; } = [];
 
         public List<PlanOutputStage> Stages { get; } = [];
@@ -364,86 +257,6 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         }
 
         public PlanOutputPath GetPath() => new() { Links = Links, Stages = Stages };
-
-        public void AddStorage(ulong iterator)
-        {
-            StageIndex = Stages.Count;
-
-            Stages.Add(new PlanOutputStage(0, 0, -1));
-
-            AddContext(iterator);
-
-            var className = getClassName(iterator);
-
-            if (IteratorLayout.IsRowset(Layout, className))
-            {
-                var bindings = ReadRowBindings(iterator);
-
-                AddRowBufferStorage(iterator, Layout.RowsetIterator.RowBufferField, bindings?.Bound);
-
-                if (bindings is { } found)
-                {
-                    AddRowBindingStorage(iterator, found);
-                }
-            }
-
-            if (IteratorLayout.IsRowset(Layout, className)
-                && TryRead(iterator, Layout.RowsetIterator.RowsetField, out ulong rowset)
-                && rowset >= TraceAddress.MinimumAddress + Layout.Rowset.InterfaceOffset
-                && getClassName(rowset - Layout.Rowset.InterfaceOffset) == StorageRowsetClass)
-            {
-                Add(PlanOutputLinkType.Rowset, rowset, iterator, Layout.RowsetIterator.RowsetField, 0);
-
-                var rowField = Layout.Rowset.RowField;
-
-                AddRecord(rowset,
-                          rowField with { Offset = rowField.Offset - (int)Layout.Rowset.InterfaceOffset },
-                          0,
-                          IsHeapRowset(rowset - Layout.Rowset.InterfaceOffset));
-            }
-
-            if (IteratorLayout.IsHash(className))
-            {
-                var valueField = Layout.HashIterator.ValueField;
-
-                foreach (var field in OutputValueFields)
-                {
-                    AddValueArray(iterator, field, PlanOutputLinkType.OutputValues, PlanOutputLinkType.Value, valueField);
-                }
-
-                foreach (var field in InputValueFields)
-                {
-                    AddValueArray(iterator, field, PlanOutputLinkType.InputValues, PlanOutputLinkType.InputValue, valueField);
-                }
-            }
-
-            if (className == StreamAggregateIteratorClass)
-            {
-                AddAggregateStorage(iterator);
-
-                AddExecutor(iterator, Layout.StreamAggregateIterator.AggregateExecutorField);
-
-                AddExecutorArray(iterator, Layout.StreamAggregateIterator.CompareExecutorsField);
-
-                AddExecutorArray(iterator, Layout.StreamAggregateIterator.MoveExecutorsField);
-            }
-
-            if (className == SortIteratorClass)
-            {
-                AddExecutor(iterator, Layout.SortIterator.PushRowExecutorField);
-            }
-
-            if (className == AdapterClass)
-            {
-                var adapterValues = Layout.BatchAdapter.OutputValuesField;
-
-                var adapterValue = Layout.BatchAdapter.OutputValueField;
-
-                AddValueArray(iterator, adapterValues, PlanOutputLinkType.OutputValues, PlanOutputLinkType.Value, adapterValue);
-
-                AddRowBufferStorage(iterator, Layout.BatchAdapter.RowBufferField, null);
-            }
-        }
 
         private ulong GetFieldAddress(ulong holder, MemoryField field, ulong elementOffset = 0)
             => holder + (ulong)field.Offset + elementOffset;
@@ -882,146 +695,6 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
             return (primary, readers);
         }
 
-        private void AddValueArray(ulong iterator,
-                                   MemoryField field,
-                                   PlanOutputLinkType arrayType,
-                                   PlanOutputLinkType entryType,
-                                   MemoryField entryField)
-        {
-            if (!TryRead(iterator, field, out ulong values) || values < TraceAddress.MinimumAddress)
-            {
-                return;
-            }
-
-            var count = Math.Min(getSize(values) / (int)PointerSize, MaximumEntries);
-
-            if (count == 0)
-            {
-                return;
-            }
-
-            Add(arrayType, values, iterator, field, 0);
-
-            for (var index = 0; index < count; index++)
-            {
-                var valueOffset = (ulong)index * PointerSize;
-
-                if (!TryRead(values + valueOffset, entryField, out ulong value) || value < TraceAddress.MinimumAddress)
-                {
-                    continue;
-                }
-
-                var className = getClassName(value);
-
-                Add(entryType, value, values, entryField, 0, valueOffset, className: className);
-
-                if (entryType == PlanOutputLinkType.Value)
-                {
-                    AddValueReaders(value, 0);
-                }
-                else if (ReadReader(value) is { } reader)
-                {
-                    AddRow(value, reader, 0);
-                }
-                else if (className == PlanOutputValueLayout.ExpressionValueClass)
-                {
-                    AddExpressionExecutor(value, 0);
-                }
-                else if (TryRead(value, Layout.ExecValue.EntryField, out ulong entry) && entry >= TraceAddress.MinimumAddress)
-                {
-                    Add(PlanOutputLinkType.BufferEntry, entry, value, Layout.ExecValue.EntryField, 0);
-                }
-            }
-        }
-
-        private void AddRowBufferStorage(ulong iterator, MemoryField field, List<RowColumnBinding>? bound)
-        {
-            if (!TryRead(iterator, field, out ulong rowBuffer) || rowBuffer < TraceAddress.MinimumAddress)
-            {
-                return;
-            }
-
-            var count = bound is { Count: > 0 }
-                ? bound.Max(b => b.StatusOffset) / (int)BufferEntrySize + 1
-                : Math.Min(getSize(rowBuffer) / (int)BufferEntrySize, MaximumOutputs);
-
-            if (count == 0)
-            {
-                return;
-            }
-
-            Add(PlanOutputLinkType.RowBuffer, rowBuffer, iterator, field, 0);
-
-            for (var index = 0; index < count; index++)
-            {
-                var entryOffset = (ulong)index * BufferEntrySize;
-
-                Add(PlanOutputLinkType.BufferEntry, rowBuffer + entryOffset, rowBuffer, Layout.RowBuffer.EntryField, 0, entryOffset);
-            }
-        }
-
-        private (ulong Bindings, ulong Columns, List<RowColumnBinding> Bound)? ReadRowBindings(ulong iterator)
-            => AccessorBindingLayout.ReadScan(memory, iterator) is { } scan
-               && AccessorBindingLayout.ReadHeader(memory, scan.Bindings) is { } header
-                ? (scan.Bindings, header.Columns, AccessorBindingLayout.ReadColumns(memory, header.Columns, header.ColumnCount))
-                : null;
-
-        private void AddRowBindingStorage(ulong iterator, (ulong Bindings, ulong Columns, List<RowColumnBinding> Bound) bindings)
-        {
-            Add(PlanOutputLinkType.RowBindings, bindings.Bindings, iterator, Layout.RowsetIterator.RowBindingsField, 0);
-
-            Add(PlanOutputLinkType.ColumnBindings, bindings.Columns, bindings.Bindings, Layout.RowBindings.ColumnBindingsField, 0);
-
-            foreach (var binding in bindings.Bound)
-            {
-                var bindingOffset = (ulong)(binding.Index * Layout.ColumnBinding.Size);
-
-                Add(PlanOutputLinkType.ColumnBinding,
-                    bindings.Columns + bindingOffset,
-                    bindings.Columns,
-                    Layout.RowBindings.ColumnBindingField,
-                    0,
-                    bindingOffset,
-                    binding.StatusOffset / (int)BufferEntrySize);
-
-                Links[^1] = Links[^1] with { ColumnType = new SqlTypeInfo(binding.Type, 0, (ushort)binding.MaximumLength, 0, 0, 0) };
-            }
-        }
-
-        private void AddAggregateStorage(ulong iterator)
-        {
-            var tableField = Layout.StreamAggregateIterator.VariableTableField;
-
-            var rowSlot = (ulong)EngineLayout.StreamAggregateIteratorLayout.GroupRowSlot * PointerSize;
-
-            if (TryRead(iterator, tableField, out ulong table)
-                && table >= TraceAddress.MinimumAddress
-                && rowSlot + PointerSize <= (ulong)getSize(table)
-                && memory.TryRead(table + rowSlot, out ulong row)
-                && row >= TraceAddress.MinimumAddress)
-            {
-                Add(PlanOutputLinkType.VariableTable, table, iterator, tableField, 0);
-
-                Add(PlanOutputLinkType.Variables, row, table, Layout.StreamAggregateIterator.VariablesField, 0, rowSlot);
-
-                var count = Math.Min(getSize(row) / (int)BufferEntrySize, MaximumOutputs);
-
-                for (var index = 0; index < count; index++)
-                {
-                    var entryOffset = (ulong)index * BufferEntrySize;
-
-                    Add(PlanOutputLinkType.BufferEntry, row + entryOffset, row, Layout.RowBuffer.EntryField, 0, entryOffset);
-                }
-            }
-
-            var countField = Layout.StreamAggregateIterator.CountField;
-
-            if (countField.Offset + countField.Length <= getSize(iterator))
-            {
-                Add(PlanOutputLinkType.BufferEntry, GetFieldAddress(iterator, countField), iterator, countField, 0);
-            }
-        }
-
         private (int Slot, int? Offset, ulong Accessor, MemoryField SlotField)? AddReader(ulong address,
                                                                                          ulong source,
                                                                                          MemoryField sourceField,
@@ -1144,46 +817,6 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
                          && entry >= TraceAddress.MinimumAddress)
                 {
                     Add(PlanOutputLinkType.BufferEntry, entry, value, Layout.ExecValue.EntryField, depth);
-                }
-            }
-        }
-
-        private void AddExecutor(ulong holder, MemoryField field)
-        {
-            if (TryRead(holder, field, out ulong executor)
-                && executor >= TraceAddress.MinimumAddress
-                && getClassName(executor) == PlanOutputValueLayout.ExecutorClass)
-            {
-                Add(PlanOutputLinkType.Executor, executor, holder, field, 0, className: PlanOutputValueLayout.ExecutorClass);
-
-                AddExecutorInputs(executor, 0);
-            }
-        }
-
-        private void AddExecutorArray(ulong holder, MemoryField field)
-        {
-            if (!TryRead(holder, field, out ulong array) || array < TraceAddress.MinimumAddress)
-            {
-                return;
-            }
-
-            Add(PlanOutputLinkType.Executors, array, holder, field, 0);
-
-            var count = Math.Min(getSize(array) / (int)PointerSize, MaximumEntries);
-
-            var element = Layout.Executor.ElementField;
-
-            for (var index = 0; index < count; index++)
-            {
-                var offset = (ulong)index * PointerSize;
-
-                if (TryRead(array + offset, element, out ulong executor)
-                    && executor >= TraceAddress.MinimumAddress
-                    && getClassName(executor) == PlanOutputValueLayout.ExecutorClass)
-                {
-                    Add(PlanOutputLinkType.Executor, executor, array, element, 0, offset, className: PlanOutputValueLayout.ExecutorClass);
-
-                    AddExecutorInputs(executor, 0);
                 }
             }
         }

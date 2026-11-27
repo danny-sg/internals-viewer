@@ -729,6 +729,24 @@ public class CompilationTreeLayoutTests
     }
 
     [Fact]
+    public void An_Operator_Box_Keeps_Its_Operator_Header_Above_Its_Rows()
+    {
+        var root = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Operator = "Table Scan",
+            Container = 0,
+            Rows = [new CompilationTreeRow { Name = "Plan Object", Detail = "CXteTableScan" }]
+        };
+
+        Build([new(root, -1, false)]);
+
+        Assert.Equal(CompilationTreeBox.OperatorHeight + HeaderHeight + CompilationTreeBox.RowHeight, root.Height);
+    }
+
+    [Fact]
     public void A_Collapsed_Container_Root_Is_Only_Its_Operator_Header()
     {
         var root = new CompilationTreeBox

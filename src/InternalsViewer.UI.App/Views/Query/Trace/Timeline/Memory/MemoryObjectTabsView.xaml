@@ -5,8 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory"
     xmlns:models="using:InternalsViewer.UI.App.Models.Query.Trace.Timeline"
-    xmlns:results="using:InternalsViewer.UI.App.Controls.Results"
-    xmlns:memory="using:InternalsViewer.UI.App.Controls.Query.Trace.Memory">
+    xmlns:results="using:InternalsViewer.UI.App.Controls.Results">
 
     <UserControl.Resources>
         <DataTemplate x:Key="ObjectTabTemplate" x:DataType="models:MemoryObjectTab">
@@ -19,7 +18,6 @@
                                                 SelectedRow="{x:Bind SelectedRow, Mode=TwoWay}"
                                                 CellMenuOpening="OnCellMenuOpening"/>
                     <local:MemoryObjectTabsView Visibility="{x:Bind HasTabs}" Tabs="{x:Bind Tabs}"/>
-                    <memory:DataPathGraphControl Visibility="{x:Bind HasGraph}" Graph="{x:Bind Graph}"/>
                 </Grid>
             </TabViewItem>
         </DataTemplate>

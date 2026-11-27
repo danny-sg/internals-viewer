@@ -675,9 +675,6 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
             MemoryHistory.SetTrace(value, Events, Database, ResolvePlanNode);
 
             TraceSummary.Reset();
-
-            CreatedTraceTimelineTab?.ReloadDataPath();
-
         }
     }
 
@@ -918,9 +915,6 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
     [RelayCommand]
     private void ShowTraceSummary() => Layout.ShowTraceSummary();
 
-    [RelayCommand]
-    private void ShowDataPath() => TraceTimelineTab.OpenDataPath();
-
     private TraceStartCall? GetTraceStartCall()
         => Trace is { } trace && TraceTimeline is { } timeline ? TraceStartCall.Find(trace.Store.Calls, timeline) : null;
 
@@ -946,10 +940,6 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
         SetGuidePositionText();
     }
-
-    partial void OnIsTraceLoadingChanged(bool value) => CreatedTraceTimelineTab?.ShowTraceStatus();
-
-    partial void OnTraceStatusChanged(string? value) => CreatedTraceTimelineTab?.ShowTraceStatus();
 
     partial void OnSelectedEventChanged(EngineEvent? value) => SelectedEventProperties = value?.GetProperties() ?? [];
 

@@ -12,7 +12,10 @@ public sealed class OperatorCategoryToBrushConverter : IValueConverter
     public object Convert(object? value, Type targetType, object parameter, string language)
         => new SolidColorBrush(value is OperatorCategory category ? ColourFor(category) : Colors.Gray);
 
-    public static Color ColourFor(OperatorCategory category)
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+
+    private static Color ColourFor(OperatorCategory category)
         => category switch
         {
             OperatorCategory.DataAccess => Color.FromArgb(255, 97, 176, 227),
@@ -22,7 +25,4 @@ public sealed class OperatorCategoryToBrushConverter : IValueConverter
             OperatorCategory.Modification => Color.FromArgb(255, 214, 48, 49),
             _ => Colors.Gray,
         };
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }

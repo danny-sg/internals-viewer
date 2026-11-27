@@ -49,7 +49,9 @@ Version|All
 #     as the tokens, while every node still belongs to Stage. Use it to show one part of a stage on its own.
 # Start|<Stage>|<Node Type>
 #     when Stage is selected, the tree starts at its node of Node Type rather than at a box for the stage, and everything
-#     else that would hang from the stage hangs from that node, such as a run that starts at its statement.
+#     else that would hang from the stage hangs from that node, such as a run that starts at its statement. The node is
+#     the earliest one that leads to an iterator, so a run starts at the statement that runs the plan rather than at a
+#     statement before it, or the earliest one when none does.
 # Tokens|<Stage>|<Title>
 #     when Stage is selected, the query's tokens are listed in a box titled Title, one row per token as it is read, and each
 #     node built while the stage runs is connected from the last token read before it.
@@ -88,7 +90,9 @@ Version|All
 #     the row for Field, and what it leads to, is left out of the tree until it is turned on from the field menu of a
 #     Class box. It is still followed, so what it leads to can still give values, names and lines, such as the row sent
 #     to the client. Every other field of the Layout files is in that menu too: a Skip field and a number field that is
-#     not a Property start off, and the others start on.
+#     not a Property start off, and the others start on. A field turned on whose object is a node type the stage does
+#     not show still draws a box for that object, without following its fields, such as an iterator's plan object once
+#     the query runs.
 #   No Fill Line
 #     a Fill into what Field leads to draws no line, such as a scan's prefetch buffer, which the scan's rowset fills.
 #     Both hang from the scan, so the line adds nothing.
@@ -151,6 +155,7 @@ Version|All
 #     directly, one for each element a Remaining reference counts, in order. Such an instruction leads to what its value
 #     points at, such as a slot of a scan's prefetch buffer or a constant. A program with no instructions compares the
 #     values itself, so they stay on the Class object, and a value Direct Field holds is read in place of its element.
+#     An element that holds that value itself stays and shows it, such as the constant a rowset predicate compares with.
 # Owner Name|<Class>|<Field Path>
 #     an object of Class with no value of its own takes the value of the object reached from the object that holds it
 #     through Field Path, fields separated by dots, such as a rowset named by the table alias of its scan's plan object.
@@ -468,6 +473,7 @@ Field|CQScanMergeJoinNew|Inner Status|Property
 Field|CQScanMergeJoinNew|Key Comparison|Property
 Field|CQScanNLJoinNew|Outer Status|Property
 Field|CQScanNLJoinNew|Inner Status|Property
+Field|CQScanNew|Plan Object|Optional,Container
 Field|CQScanProfileNew|Inputs|Wrapper,Container
 Field|CQScanRangeNew|Current Range|Property
 Field|CQScanRangeNew|Range Is Set|Property
@@ -509,6 +515,9 @@ Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
 Field|CXStmtQuery|Output Executor|Own,Used:Query Run
 Field|CXStmtSelect|Output Executor|Panel:Output:Operands
 Field|CXte|Node Id|Property
+Field|HeapRowObject|HoBt Id|Property
+Field|HeapRowObject|HoBt Name|Property
+Field|HeapRowObject|Execution Context|Optional
 Field|RowsetNewSS|Data Set Session|Skip
 Field|RowsetNewSS|HoBt Name|Property
 Field|RowsetNewSS|Predicate|Collapse

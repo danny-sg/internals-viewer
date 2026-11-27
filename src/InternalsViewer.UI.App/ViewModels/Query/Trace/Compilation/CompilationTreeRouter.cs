@@ -516,7 +516,7 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
     private static double GetHeaderMiddle(CompilationTreeBox box) => box.Y + CompilationTreeBox.HeaderHeight / 2;
 
     private static double GetRowMiddle(CompilationTreeBox box, int row)
-        => row < 0 ? GetHeaderMiddle(box) : box.Y + CompilationTreeBox.HeaderHeight + (row + 0.5) * CompilationTreeBox.RowHeight;
+        => row < 0 ? GetHeaderMiddle(box) : box.Y + box.RowsTop + (row + 0.5) * CompilationTreeBox.RowHeight;
 
     private static double GetPort(int index) => index == 0 ? 0 : (index % 2 == 1 ? -1 : 1) * ((index + 1) / 2) * PortGap;
 

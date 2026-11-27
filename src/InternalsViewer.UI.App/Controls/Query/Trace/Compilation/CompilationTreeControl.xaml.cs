@@ -37,6 +37,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private const string DefaultFieldsText = "Default";
 
+    private const string ResetAllFieldsText = "Reset All";
+
     private const float FocusMargin = 24;
 
     public static readonly DependencyProperty SceneProperty =
@@ -71,6 +73,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
     }
 
     public event EventHandler<long?>? RouteChanged;
+
+    public event EventHandler? FieldsReset;
 
     private CompilationTreePaints Paints { get; } = new();
 
@@ -695,7 +699,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         var point = Viewport.ToContent(position.X, position.Y);
 
-        var offset = point.Y - box.Y - CompilationTreeBox.HeaderHeight;
+        var offset = point.Y - box.Y - box.RowsTop;
 
         var index = (int)Math.Floor(offset / CompilationTreeBox.RowHeight);
 
@@ -806,6 +810,13 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
             menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
 
             menu.Items.Add(MenuItems.Create("Zoom to Fit", ZoomToFit));
+
+            if (FieldsReset is not null)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+
+                menu.Items.Add(MenuItems.Create(ResetAllFieldsText, () => FieldsReset?.Invoke(this, EventArgs.Empty)));
+            }
         }
 
         while (menu.Items.Count > 0 && menu.Items[^1] is MenuFlyoutSeparator)

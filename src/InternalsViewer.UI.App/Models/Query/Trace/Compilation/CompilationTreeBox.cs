@@ -35,6 +35,8 @@ public sealed class CompilationTreeBox
 
     public string? Operator { get; init; }
 
+    public double RowsTop => (Operator is null ? 0 : OperatorHeight) + HeaderHeight;
+
     public string? OperatorIcon { get; init; }
 
     public double X { get; set; }

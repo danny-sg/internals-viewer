@@ -213,8 +213,6 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
     private (ulong Address, int Length) RequestedAddress { get; set; }
 
-    private IReadOnlyList<string>? RequestedIteratorTabs { get; set; }
-
     private bool IsDefaultTabPending { get; set; }
 
     public bool Open(int block, ulong address, TracePosition position)
@@ -239,25 +237,6 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
         _ = LoadAsync(block, position);
 
         return true;
-    }
-
-    public void ShowIteratorTab(IReadOnlyList<string> tabs)
-    {
-        if (IsLoading)
-        {
-            RequestedIteratorTabs = tabs;
-
-            return;
-        }
-
-        if (!Generated.IsAvailable)
-        {
-            return;
-        }
-
-        SelectedTab = GeneratedTab;
-
-        Generated.RequestTab(tabs);
     }
 
     public void ShowAddress(ulong address, int length = 1) => ShowAddress(address, length, true);
@@ -293,8 +272,6 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
     public void Close()
     {
         IsLoading = false;
-
-        RequestedIteratorTabs = null;
 
         HexLoader.Cancel();
 
@@ -1006,13 +983,6 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
         RefreshGenerated();
 
         ShowAddress(RequestedAddress.Address, RequestedAddress.Length, false);
-
-        if (RequestedIteratorTabs is { } tabs)
-        {
-            RequestedIteratorTabs = null;
-
-            ShowIteratorTab(tabs);
-        }
     }
 
     private static HashTableMatch FindHashTable(MemoryHistoryViewModel history, int block, TracePosition openedAt)

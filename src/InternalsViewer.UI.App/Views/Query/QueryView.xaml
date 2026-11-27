@@ -93,9 +93,6 @@
                                 <MenuFlyoutItem Text="Trace Summary"
                                                 Command="{x:Bind ViewModel.ShowTraceSummaryCommand}"
                                                 Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                <MenuFlyoutItem Text="Data Path"
-                                                Command="{x:Bind ViewModel.ShowDataPathCommand}"
-                                                Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <MenuFlyoutSeparator/>
                                 <MenuFlyoutItem Text="Reset Layout"
                              Command="{x:Bind ViewModel.ResetLayoutCommand}"/>

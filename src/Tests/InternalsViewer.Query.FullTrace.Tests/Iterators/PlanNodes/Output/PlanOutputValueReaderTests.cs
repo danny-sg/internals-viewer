@@ -199,38 +199,6 @@ public class PlanOutputValueReaderTests
         Assert.Equal(new PlanOutputRecord(new TraceBufferReference(new PageAddress(1, 9104), 11, 0x94), 0, 2), record);
     }
 
-    [Fact]
-    public void A_Heap_Record_Link_Gives_The_Record_At_The_Rows_Current_Slot()
-    {
-        var slotField = EngineLayout.Latest.HeapRow.SlotField;
-
-        var link = new PlanOutputLink(PlanOutputLinkType.Record, Row + (ulong)slotField.Offset, At(5))
-        {
-            Source = Row,
-            SourceOffset = slotField.Offset,
-            Field = slotField
-        };
-
-        Assert.Equal(Frame + 0x7A, PlanOutputValueReader.GetRecord(GetHeapRow(1), GetHeapPage(), At(5), link));
-    }
-
-    [Fact]
-    public void A_Record_Link_Gives_The_Record_Its_Row_Points_To()
-    {
-        var recordField = EngineLayout.Latest.Row.RecordField;
-
-        var memory = new FakeTraceReplay().Write(Row + (ulong)recordField.Offset, Frame + 0x81);
-
-        var link = new PlanOutputLink(PlanOutputLinkType.Record, Row + (ulong)recordField.Offset, At(5))
-        {
-            Source = Row,
-            SourceOffset = recordField.Offset,
-            Field = recordField
-        };
-
-        Assert.Equal(Frame + 0x81, PlanOutputValueReader.GetRecord(memory, TraceBufferPool.Empty, At(5), link));
-    }
-
     private static FakeTraceReplay GetHeapRow(int slot)
     {
         var layout = EngineLayout.Latest;

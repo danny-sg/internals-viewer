@@ -16,8 +16,6 @@ public sealed class LogRecordAnnotation
 
     public Color? OutlineColour { get; set; }
 
-    public bool IsDashed { get; set; }
-
     /// <summary>
     /// Page field the change updated, when it maps to a known field - used to name and style the value from the
     /// shared marker styles. Null for changes shown as a plain description

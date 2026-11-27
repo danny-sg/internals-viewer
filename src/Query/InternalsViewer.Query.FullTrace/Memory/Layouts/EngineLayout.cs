@@ -3,7 +3,6 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.Interfaces;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.Enums;
 using StructureTable = System.Collections.Generic.IReadOnlyDictionary<string,
     InternalsViewer.Query.FullTrace.Memory.Layouts.MemoryStructure>;
@@ -41,7 +40,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public OutputListLayout OutputList { get; } = new(Get(structures, "CBndOutputs"), Get(structures, "OutputColumn"));
 
-    public RowBindingsLayout RowBindings { get; } = new(Get(structures, "AccBindings"), Get(structures, "ColumnBinding"));
+    public RowBindingsLayout RowBindings { get; } = new(Get(structures, "AccBindings"));
 
     public ColumnBindingLayout ColumnBinding { get; } = new(Get(structures, "ColumnBinding"), Get(structures, "ColumnBindingInfrequent"));
 
@@ -85,8 +84,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     public ExpressionValueLayout ExpressionValue { get; } = new(Get(structures, "CValExpr"));
 
     public ExecutorLayout Executor { get; } = new(Get(structures, "CEsExec"),
-                                                  Get(structures, "ExecutorValue"),
-                                                  Get(structures, "Executor"));
+                                                  Get(structures, "ExecutorValue"));
 
     public ExecValueLayout ExecValue { get; } = new(Get(structures, "CValExec"));
 
@@ -103,8 +101,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     public HeapRowLayout HeapRow { get; } = new(Get(structures, "HeapRowObject"));
 
     public RowBufferLayout RowBuffer { get; } = new(Get(structures, "CXVariant"));
-
-    public SortIteratorLayout SortIterator { get; } = new(Get(structures, "CQScanSortNew"));
 
     public SortRowsetLayout SortRowset { get; } = new(Get(structures, "RowsetSorted"));
 
@@ -374,12 +370,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField VariableTableField { get; } = structure.Get("Variable Table");
 
         public MemoryField VariablesField { get; } = variables.Get("Variables");
-
-        public MemoryField AggregateExecutorField { get; } = structure.Get("Aggregate Executor");
-
-        public MemoryField CompareExecutorsField { get; } = structure.Get("Compare Executors");
-
-        public MemoryField MoveExecutorsField { get; } = structure.Get("Move Executors");
     }
 
     public sealed class HashIteratorLayout(MemoryStructure structure, MemoryStructure values)
@@ -470,13 +460,11 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField ColumnField { get; } = columns.Get("Column");
     }
 
-    public sealed class RowBindingsLayout(MemoryStructure structure, MemoryStructure column)
+    public sealed class RowBindingsLayout(MemoryStructure structure)
     {
         public MemoryField ColumnCountField { get; } = structure.Get("Column Count");
 
         public MemoryField ColumnBindingsField { get; } = structure.Get("Column Bindings");
-
-        public MemoryField ColumnBindingField { get; } = new("Column Binding", 0x00, column.Size) { IsNumber = true };
     }
 
     public sealed class ColumnBindingLayout(MemoryStructure structure, MemoryStructure infrequent)
@@ -509,25 +497,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField LengthOffsetField { get; } = infrequent.Get("Length Offset");
 
-        public IReadOnlyList<ColumnBindingFieldLayout> Fields
-            => field ??=
-            [
-                Create(ColumnBindingField.RecordOffset, RecordOffsetField),
-                Create(ColumnBindingField.Ordinal, OrdinalField),
-                Create(ColumnBindingField.ColumnAttributes, ColumnAttributesField),
-                Create(ColumnBindingField.ValueOffset, ValueOffsetField),
-                Create(ColumnBindingField.StatusOffset, StatusOffsetField),
-                Create(ColumnBindingField.MaximumLength, MaximumLengthField),
-                Create(ColumnBindingField.Type, TypeField),
-                Create(ColumnBindingField.Flags, FlagsField),
-                Create(ColumnBindingField.InfrequentData, InfrequentDataField),
-                Create(ColumnBindingField.LengthOffset, LengthOffsetField, true)
-            ];
-
         public int GetColumnCount(int size) => size / (Size + InfrequentSize);
-
-        private static ColumnBindingFieldLayout Create(ColumnBindingField kind, MemoryField field, bool isInfrequent = false)
-            => new(kind, field.Offset, field.Length, isInfrequent);
     }
 
     public sealed class ColumnReferenceLayout(MemoryStructure structure,
@@ -687,7 +657,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField ExecutorField { get; } = structure.Get("Executor");
     }
 
-    public sealed class ExecutorLayout(MemoryStructure structure, MemoryStructure values, MemoryStructure executors)
+    public sealed class ExecutorLayout(MemoryStructure structure, MemoryStructure values)
     {
         public string Name { get; } = structure.Name;
 
@@ -702,8 +672,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField DirectValuesField { get; } = structure.Get("Direct Values");
 
         public MemoryField ValueField { get; } = values.Get("Value");
-
-        public MemoryField ElementField { get; } = executors.Get("Executor");
     }
 
     public sealed class ExecValueLayout(MemoryStructure structure)
@@ -770,11 +738,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField LengthField { get; } = structure.Get("Length");
 
         public IReadOnlyList<MemoryField> EntryFields => field ??= [StatusField, TypeField, ValueField, LengthField];
-    }
-
-    public sealed class SortIteratorLayout(MemoryStructure structure)
-    {
-        public MemoryField PushRowExecutorField { get; } = structure.Get("Push Row Executor");
     }
 
     public sealed class SortRowsetLayout(MemoryStructure structure)

@@ -33,10 +33,6 @@ public class EnumExtensionsTests
     public void An_Undefined_Value_Shows_Its_Number()
         => Assert.Equal("200", ((SqlType)200).GetDescription());
 
-    [Fact]
-    public void Set_Flags_Show_Their_Descriptions_In_Value_Order()
-        => Assert.Equal(["First Flag", "Third Flag"], (Sample.Third | Sample.First).GetFlagDescriptions());
-
     [Theory]
     [InlineData(SqlType.VarChar, "varchar")]
     [InlineData(SqlType.SqlVariant, "sql_variant")]

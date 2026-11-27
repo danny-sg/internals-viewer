@@ -137,21 +137,6 @@ public static class PlanOutputValueReader
             ? new PlanOutputRecord(location, source.Offset ?? 0, source.ColumnId)
             : null;
 
-    public static ulong? GetRecord(ITraceMemoryReader memory, TraceBufferPool bufferPool, TracePosition position, PlanOutputLink link)
-    {
-        if (link.Type != PlanOutputLinkType.Record)
-        {
-            return null;
-        }
-
-        if (link.Field == memory.Layout.HeapRow.SlotField)
-        {
-            return GetHeapRecord(memory, bufferPool, position, link.Source);
-        }
-
-        return memory.TryRead(link.Source + (ulong)link.SourceOffset, out ulong record) && record != 0 ? record : null;
-    }
-
     private static ulong? GetHeapRecord(ITraceMemoryReader memory, TraceBufferPool bufferPool, TracePosition position, ulong row)
     {
         var heapRow = memory.Layout.HeapRow;

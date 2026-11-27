@@ -2,7 +2,6 @@ using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
-using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.Plans.Model;
 
@@ -29,27 +28,6 @@ public class IteratorLayoutTests
         => Assert.Equal(expected, IteratorLayout.GetLayoutType(EngineLayout.Latest, className, type));
 
     [Fact]
-    public void A_Scan_Marks_Its_Row_Buffer_And_Bindings()
-    {
-        var fields = IteratorLayout.GetFields(MemoryHistoryStore.Empty,
-                                              "CQScanTableScanNew",
-                                              IteratorTargetType.Iterator,
-                                              new byte[0x170],
-                                              Targets());
-
-        Assert.Equal([("Inputs", 0x08),
-                      ("Plan Object", 0x10),
-                      ("Execution Context", 0x18),
-                      ("Rowset", 0x48),
-                      ("HoBt Id", 0x60),
-                      ("Prefetch Manager", 0x70),
-                      ("Prefetch Buffer", 0x80),
-                      ("Row Bindings", 0x88),
-                      ("Client Row", 0x168)],
-                     fields.Select(f => (f.Name, f.Offset)));
-    }
-
-    [Fact]
     public void An_Iterator_Lists_The_Fields_Its_Class_Adds_Below_The_Iterator_Header()
     {
         var fields = IteratorLayout.GetDerivedFields(EngineLayout.Latest, "CQScanTableScanNew");
@@ -64,37 +42,6 @@ public class IteratorLayoutTests
     [InlineData(null)]
     public void Only_A_Class_Below_The_Iterator_Header_Has_Fields_Of_Its_Own(string? className)
         => Assert.Empty(IteratorLayout.GetDerivedFields(EngineLayout.Latest, className));
-
-    [Fact]
-    public void A_Profiling_Iterator_Has_The_Iterator_Header_And_Names_The_Iterator_It_Wraps()
-    {
-        var data = new byte[0xA0];
-
-        BitConverter.GetBytes(Top).CopyTo(data, 0x90);
-
-        var fields = IteratorLayout.GetFields(MemoryHistoryStore.Empty,
-                                              "CQScanProfileNew",
-                                              IteratorTargetType.ProfilingIterator,
-                                              data,
-                                              Targets());
-
-        Assert.Equal([("Inputs", 0x08), ("Plan Object", 0x10), ("Execution Context", 0x18), ("Iterator › Top (Node 0)", 0x90)],
-                     fields.Select(f => (f.Name, f.Offset)));
-    }
-
-    [Fact]
-    public void A_Compiled_Top_Marks_Its_Header_And_Top_Count_Expression()
-    {
-        var fields = IteratorLayout.GetFields(MemoryHistoryStore.Empty, "CXteTop", IteratorTargetType.PlanObject, new byte[0xB0], Targets());
-
-        Assert.Equal([("Virtual Table", 0x00),
-                      ("Node Id", 0x0C),
-                      ("Inputs", 0x18),
-                      ("Query", 0x28),
-                      ("Output Columns", 0x30),
-                      ("Top Count Expression", 0x88)],
-                     fields.Select(f => (f.Name, f.Offset)));
-    }
 
     [Fact]
     public void Inputs_Are_Read_Until_An_Entry_Is_Not_An_Iterator()

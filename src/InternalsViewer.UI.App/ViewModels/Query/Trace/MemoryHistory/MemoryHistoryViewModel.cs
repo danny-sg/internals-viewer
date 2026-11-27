@@ -19,7 +19,6 @@ using InternalsViewer.Query.FullTrace.Compilation;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.Events;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.DataPath;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
 using InternalsViewer.Query.FullTrace.Memory;
@@ -181,8 +180,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
             ? TraceTablePartResolver.Build(Store, trace.AddressMap, trace.Store.Calls)
             : TraceTablePartResolver.Empty;
 
-    private Dictionary<bool, DataPathMap> DataPathMaps { get; } = [];
-
     private MagicBytesMatcher? MagicBytes { get; set; }
 
     private AddressMap? Map { get; set; }
@@ -217,11 +214,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         UnresolvedBlocks.Clear();
 
         ObjectBadges.Clear();
-
-        lock (DataPathMaps)
-        {
-            DataPathMaps.Clear();
-        }
 
         IsAvailable = Store.Blocks.Count > 0;
 
@@ -384,25 +376,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     public PlanOutputPath GetOutputPath(int nodeId, PlanOutputColumn column)
         => Trace?.GetOutputPath(nodeId, column) ?? PlanOutputPath.Empty;
 
-    public string? GetUnexpectedWriter(PlanOutputLink link) => Trace?.GetUnexpectedWriter(link);
-
-    public DataPathMap GetDataPathMap(bool isPlanObjectIncluded = false)
-    {
-        lock (DataPathMaps)
-        {
-            if (!DataPathMaps.TryGetValue(isPlanObjectIncluded, out var map))
-            {
-                map = Trace is { } trace && FindStatement() is { } statement
-                    ? DataPathBuilder.Build(trace, statement, Iterators, isPlanObjectIncluded)
-                    : DataPathMap.Empty;
-
-                DataPathMaps[isPlanObjectIncluded] = map;
-            }
-
-            return map;
-        }
-    }
-
     public Task<string?> ReadRecordAsync(PlanOutputRecord record) => Records?.ReadAsync(record) ?? Task.FromResult<string?>(null);
 
     public List<string> GetOutputColumnNames(ulong target, int count)
@@ -419,25 +392,12 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     public PlanOutputRecord? GetOutputRecord(MemoryHistoryReader memory, PlanOutputStage stage)
         => Trace is { } trace ? PlanOutputValueReader.ReadRecord(memory, trace.BufferPool, memory.Position, stage) : null;
 
-    public ulong? GetRecord(PlanOutputLink link, TracePosition position)
-        => Trace is { } trace
-            ? PlanOutputValueReader.GetRecord(new MemoryHistoryReader(trace.MemoryHistory, position), trace.BufferPool, position, link)
-            : null;
-
     public PlanNode? GetStatement(PlanNodeIdentifier node)
         => ResolvePlanNode?.Invoke(new PlanNodeIdentifier(node.PlanHandleId, StatementNodeId)) is { IsStatement: true } statement
             ? statement
             : null;
 
     public string? GetStatementName(PlanNodeIdentifier node) => GetStatement(node)?.PhysicalOperator;
-
-    private PlanNode? FindStatement()
-        => Iterators.Values
-                    .Select(t => t.Operator?.PlanNodeIdentifier)
-                    .OfType<PlanNodeIdentifier>()
-                    .FirstOrDefault() is { } identifier
-            ? GetStatement(identifier)
-            : null;
 
     public PlanNode? GetPlanNode(ulong iterator)
         => ResolvePlanNode is { } resolve

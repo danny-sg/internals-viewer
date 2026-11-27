@@ -43,6 +43,14 @@ GO
 
 -- Tables
 
+CREATE TABLE dbo.HeapTrace
+(
+    Id             INT          NOT NULL
+   ,TextField      VARCHAR(100) NOT NULL
+   ,FixedTextField CHAR(800)    NOT NULL
+);
+GO
+
 CREATE TABLE dbo.HeapTable
 (
     Id             INT          NOT NULL
@@ -61,6 +69,15 @@ CREATE TABLE dbo.ClusteredTable
    ,TextField   VARCHAR(100)      NOT NULL
    ,RowSpacer   CHAR(800)      NOT NULL DEFAULT ''
    ,CONSTRAINT pk_ClusteredTable PRIMARY KEY CLUSTERED (Id)
+);
+GO
+
+CREATE TABLE dbo.ClusteredTrace
+(
+    Id          INT IDENTITY(1,1) NOT NULL
+   ,TextField   VARCHAR(100)      NOT NULL
+   ,RowSpacer   CHAR(800)         NOT NULL DEFAULT ''
+   ,CONSTRAINT pk_ClusteredTrace PRIMARY KEY CLUSTERED (Id)
 );
 GO
 
@@ -132,6 +149,25 @@ SELECT  Id
 FROM    dbo.ClusteredTable
 WHERE   Id % 20 = 0
 GO
+
+INSERT INTO dbo.ClusteredTrace
+        (TextField)
+SELECT  TOP (100)
+        CONCAT('Clustered trace row ', ROW_NUMBER() OVER (ORDER BY (SELECT NULL)))
+FROM    sys.all_columns AS c1
+        CROSS JOIN sys.all_columns AS c2
+GO
+
+INSERT INTO dbo.HeapTrace
+        (Id, TextField, FixedTextField)
+SELECT  TOP (100)
+        ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS rn 
+       ,CONCAT('Heap trace row ', ROW_NUMBER() OVER (ORDER BY (SELECT NULL)))
+       ,CONCAT('Heap trace large row ', ROW_NUMBER() OVER (ORDER BY (SELECT NULL)))
+FROM    sys.all_columns AS c1
+        CROSS JOIN sys.all_columns AS c2
+GO
+
 
 -- dbo.CompressedTable - 1,000,000 rows
 ;WITH n AS

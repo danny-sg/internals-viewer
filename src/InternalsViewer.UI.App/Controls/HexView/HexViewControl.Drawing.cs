@@ -157,11 +157,6 @@ public sealed partial class HexViewControl
 
             foreach (var shape in CreateOutline(border, borderBrush))
             {
-                if (changeSpan.IsDashed)
-                {
-                    shape.StrokeDashArray = [2, 2];
-                }
-
                 ToolTipService.SetToolTip(shape, changeSpan.Description);
 
                 HexOverlayCanvas.Children.Add(shape);

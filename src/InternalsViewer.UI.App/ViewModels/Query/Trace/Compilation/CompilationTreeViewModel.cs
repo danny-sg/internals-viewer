@@ -359,6 +359,18 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         }
     }
 
+    public void ResetAllFields()
+    {
+        if (FieldSettings.Count == 0)
+        {
+            return;
+        }
+
+        FieldSettings.Clear();
+
+        SaveFieldSettings();
+    }
+
     private void SaveFieldSettings()
     {
         FieldsVersion++;

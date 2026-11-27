@@ -8,23 +8,15 @@
     xmlns:local="using:InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory"
     xmlns:models="using:InternalsViewer.UI.App.Models"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
-    xmlns:predicates="using:InternalsViewer.UI.App.Controls.Query"
     xmlns:results="using:InternalsViewer.UI.App.Controls.Results"
     xmlns:timeline="using:InternalsViewer.UI.App.Models.Query.Trace.Timeline"
-    xmlns:traceMemory="using:InternalsViewer.UI.App.Controls.Query.Trace.Memory"
-    xmlns:types="using:InternalsViewer.UI.App.Controls.Columnstore">
+    xmlns:traceMemory="using:InternalsViewer.UI.App.Controls.Query.Trace.Memory">
 
     <UserControl.Resources>
         <DataTemplate x:Key="NodeTemplate" x:DataType="muxc:TreeViewNode">
             <StackPanel Orientation="Horizontal"
                         Spacing="6"
                         Opacity="{x:Bind ((timeline:MemoryStructureNode)Content).Opacity}">
-                <Image Width="14"
-                       Height="17"
-                       Stretch="Fill"
-                       VerticalAlignment="Center"
-                       Source="{x:Bind local:MemoryStructureView.Calculator}"
-                       Visibility="{x:Bind ((timeline:MemoryStructureNode)Content).IsCalculator}"/>
                 <TextBlock Text="{x:Bind ((timeline:MemoryStructureNode)Content).Name}"
                            FontSize="12"
                            VerticalAlignment="Center"/>
@@ -37,12 +29,6 @@
                            FontSize="12"
                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                            VerticalAlignment="Center"/>
-                <types:DataTypeTextBlock DataType="{x:Bind local:MemoryStructureView.GetDataType((timeline:MemoryStructureNode)Content)}"
-                                         Precision="{x:Bind local:MemoryStructureView.GetPrecision((timeline:MemoryStructureNode)Content)}"
-                                         DataScale="{x:Bind local:MemoryStructureView.GetScale((timeline:MemoryStructureNode)Content)}"
-                                         Length="{x:Bind local:MemoryStructureView.GetLength((timeline:MemoryStructureNode)Content)}"
-                                         VerticalAlignment="Center"
-                                         Visibility="{x:Bind ((timeline:MemoryStructureNode)Content).HasColumnType}"/>
                 <ItemsControl ItemsSource="{x:Bind ((timeline:MemoryStructureNode)Content).Badges}"
                               VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
@@ -59,16 +45,11 @@
                                 <TextBlock
                                     Text="{x:Bind Text}"
                                     Style="{StaticResource TagTextBlockStyle}"
-                                    Foreground="{x:Bind TextColour, Converter={StaticResource ColorToSolidColorBrushValueConverter}}"/>
+                                    Foreground="Black"/>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{x:Bind ((timeline:MemoryStructureNode)Content).Value, Mode=OneWay}"
-                           FontSize="12"
-                           FontFamily="{StaticResource MonospaceFontFamily}"
-                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                           VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
 
@@ -142,15 +123,6 @@
                            FontWeight="SemiBold"
                            VerticalAlignment="Center"/>
             </StackPanel>
-
-            <ToggleButton x:Name="PlanObjectToggle"
-                          Grid.Column="1"
-                          Content="Plan Object"
-                          Style="{StaticResource TabCommandToggleStyle}"
-                          VerticalAlignment="Center"
-                          Visibility="Collapsed"
-                          ToolTipService.ToolTip="Start each column at its operator's plan object and follow its reference to the value"
-                          Click="OnPlanObjectClick"/>
         </Grid>
 
         <muxc:TreeView x:Name="StructureTree"
@@ -229,7 +201,6 @@
                                     OffsetClicked="OnHexOffsetClicked"
                                     SelectedMarker="{x:Bind ViewModel.SelectedMarker, Mode=TwoWay}"
                                     SelectedChangeSpan="{x:Bind ViewModel.ItemOutline, Mode=OneWay}"
-                                    ChangeSpans="{x:Bind ViewModel.Outlines, Mode=OneWay}"
                                     ScrollToOffset="{x:Bind ViewModel.ScrollToOffset, Mode=OneWay}"/>
 
             <Grid Grid.Row="1" Grid.Column="1" Visibility="{x:Bind ViewModel.IsHexVisible, Mode=OneWay}">
@@ -263,19 +234,6 @@
                                                      Chart="{x:Bind ViewModel.MemoryChart, Mode=OneWay}"
                                                      PositionRequested="OnMemoryPositionRequested"/>
             </Grid>
-
-            <traceMemory:DataPathGraphControl Grid.RowSpan="2"
-                                              Grid.ColumnSpan="2"
-                                              Graph="{x:Bind ViewModel.Graph, Mode=OneWay}"
-                                              Visibility="{x:Bind ViewModel.IsGraphVisible, Mode=OneWay}"/>
-
-            <predicates:ExpressionTextBox Grid.RowSpan="2"
-                                         Grid.ColumnSpan="2"
-                                         Margin="12"
-                                         VerticalAlignment="Top"
-                                         HorizontalAlignment="Stretch"
-                                         Text="{x:Bind ViewModel.Expression, Mode=OneWay}"
-                                         Visibility="{x:Bind ViewModel.IsExpressionVisible, Mode=OneWay}"/>
         </Grid>
 
         <Grid Grid.Row="1"

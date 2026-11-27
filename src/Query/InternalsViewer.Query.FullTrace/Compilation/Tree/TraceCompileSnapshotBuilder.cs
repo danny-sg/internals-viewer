@@ -287,7 +287,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         var parentField = parent is { } rule ? FindField(className, rule.Field) : null;
 
-        bool IsSkipped(MemoryField field) => field == parentField || isSkipped?.Invoke(field) == true;
+        bool IsSkipped(MemoryField field)
+            => (field == parentField && !fields.IsShown(className, field.Name)) || isSkipped?.Invoke(field) == true;
 
         var item = Add(address, type, namedClass, className);
 
@@ -780,11 +781,25 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 continue;
             }
 
+            if (IsOwnStorage(value, pointer))
+            {
+                if (value.Value is null && ReadLoadedValue(Memory, pointer, null) is { } loaded)
+                {
+                    SetLoadedValue(value, loaded, true);
+                }
+
+                continue;
+            }
+
             RemoveTree(value);
 
             PointerLinks.Add((executor, field, pointer));
         }
     }
+
+    private bool IsOwnStorage(Item item, ulong pointer)
+        => item.Address != 0
+           && GetLinkFields(item.LayoutClass).Exists(f => f.IsPointer && ReadPointer(item.Address + (ulong)f.Offset) == pointer);
 
     private bool IsReference(Item item) => Definition.GetReferences(GetRuleClasses(item.LayoutClass)).Count > 0;
 
@@ -1173,12 +1188,14 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             ? found
             : (TraceCompileNodeType?)null;
 
-        if (nodeType is { } hidden && !Definition.IsShown(RootStage, hidden))
+        var isHiddenType = nodeType is { } hidden && !Definition.IsShown(RootStage, hidden);
+
+        if (isHiddenType && !fields.IsShown(owner.LayoutClass, field.Name))
         {
             return;
         }
 
-        if (nodeType is { } type && IsOwned(owner, type))
+        if (!isHiddenType && nodeType is { } type && IsOwned(owner, type))
         {
             Edges.Add(new Edge(owner.Key, (long)address, edgeOrder) { Index = index, Field = field.Name, Offset = field.Offset });
 
@@ -1215,7 +1232,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         var from = field.IsObjectArray ? GetWritten(address) : GetAllocated(address);
 
-        var linkedType = Definition.IsEmbedded(GetRuleClasses(layoutClass))
+        var linkedType = Definition.IsEmbedded(GetRuleClasses(layoutClass)) && !isHiddenType
             ? TraceCompileNodeType.EmbeddedObject
             : TraceCompileNodeType.LinkedObject;
 
@@ -1224,7 +1241,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             Level = owner.Level,
             Owner = owner,
             LayoutClass = layoutClass,
-            Copies = nodeType is null ? null : (long)address
+            Copies = nodeType is null || isHiddenType ? null : (long)address
         };
 
         Items[key] = linked;
@@ -2574,9 +2591,16 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
     private void StartAtNode()
     {
-        if (root == TraceCompileTree.AllStages
-            || Definition.GetStart(RootStage) is not { } type
-            || Items.Values.Where(i => i.Parent == root && i.Type == type).MinBy(i => i.FromPosition) is not { } start)
+        if (root == TraceCompileTree.AllStages || Definition.GetStart(RootStage) is not { } type)
+        {
+            return;
+        }
+
+        var candidates = Items.Values.Where(i => i.Parent == root && i.Type == type).OrderBy(i => i.FromPosition).ToList();
+
+        var children = Items.Values.ToLookup(i => i.Parent);
+
+        if ((candidates.Find(c => LeadsTo(c, TraceCompileNodeType.Iterator, children)) ?? candidates.FirstOrDefault()) is not { } start)
         {
             return;
         }
@@ -2593,6 +2617,28 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         start.Edge = null;
 
         Items.Remove(root);
+    }
+
+    private static bool LeadsTo(Item item, TraceCompileNodeType type, ILookup<long, Item> children)
+    {
+        var seen = new HashSet<long> { item.Key };
+
+        var pending = new Stack<Item>([item]);
+
+        while (pending.TryPop(out var next))
+        {
+            foreach (var child in children[next.Key].Where(c => seen.Add(c.Key)))
+            {
+                if (child.Type == type)
+                {
+                    return true;
+                }
+
+                pending.Push(child);
+            }
+        }
+
+        return false;
     }
 
     private List<TraceCompileSnapshotNode> Order()

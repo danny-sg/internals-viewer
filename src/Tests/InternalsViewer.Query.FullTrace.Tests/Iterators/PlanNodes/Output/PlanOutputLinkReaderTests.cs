@@ -502,50 +502,6 @@ public class PlanOutputLinkReaderTests
     }
 
     [Fact]
-    public void A_Scan_Holds_Its_Bound_Row_Buffer_Entries_And_The_Column_Bindings_That_Fill_Them()
-    {
-        var bindings = new byte[0xA0];
-
-        bindings[0x50 + 0x30] = 0x20;
-
-        bindings[0x50 + 0x3E] = 0x38;
-
-        var memory = new FakeTraceReplay().Write(ProducerIterator + 0x80, RowBuffer)
-                                          .Write(ProducerIterator + 0x88, Accessor)
-                                          .Write(Accessor + 0x60, (ushort)2)
-                                          .Write(Accessor + 0x70, Bindings)
-                                          .Write(Bindings, bindings);
-
-        var links = GetStorage(memory, ProducerIterator, "CQScanTableScanNew", RowBuffer, 0x400);
-
-        Assert.Equal([(PlanOutputLinkType.RowBuffer, RowBuffer, ProducerIterator, 0x80, -1),
-                      (PlanOutputLinkType.BufferEntry, RowBuffer, RowBuffer, 0x00, -1),
-                      (PlanOutputLinkType.BufferEntry, RowBuffer + 0x20, RowBuffer, 0x20, -1),
-                      (PlanOutputLinkType.RowBindings, Accessor, ProducerIterator, 0x88, -1),
-                      (PlanOutputLinkType.ColumnBindings, Bindings, Accessor, 0x70, -1),
-                      (PlanOutputLinkType.ColumnBinding, Bindings, Bindings, 0x00, 0),
-                      (PlanOutputLinkType.ColumnBinding, Bindings + 0x50, Bindings, 0x50, 1)],
-                     links.Where(l => !l.IsRoute).Select(l => (l.Type, l.Address, l.Source, l.SourceOffset, l.Slot)));
-
-        Assert.Equal(["type 0x00", "int"], links.Where(l => l.Type == PlanOutputLinkType.ColumnBinding).Select(l => $"{l.ColumnType}"));
-    }
-
-    [Fact]
-    public void A_Hash_Join_Input_Value_Points_At_The_Entry_It_Reads()
-    {
-        var memory = new FakeTraceReplay().Write(Iterator + 0xC8, InputValueArray)
-                                          .Write(InputValueArray, InputValue)
-                                          .Write(InputValue + 0x08, RowBuffer + 0x20);
-
-        var links = GetStorage(memory, Iterator, "CQScanHash", InputValueArray, 0x08);
-
-        Assert.Equal([(PlanOutputLinkType.InputValues, InputValueArray, Iterator, 0xC8),
-                      (PlanOutputLinkType.InputValue, InputValue, InputValueArray, 0x00),
-                      (PlanOutputLinkType.BufferEntry, RowBuffer + 0x20, InputValue, 0x08)],
-                     links.Where(l => !l.IsRoute).Select(l => (l.Type, l.Address, l.Source, l.SourceOffset)));
-    }
-
-    [Fact]
     public void A_Probe_Column_Reads_The_Probe_Row_Through_Its_Cached_Storage_Value()
     {
         var memory = JoinRoute().Write(Value + 0x10, Cached)
@@ -638,15 +594,6 @@ public class PlanOutputLinkReaderTests
         route.AddOutput(PlanObject, Iterator, Reference);
 
         return route.GetPath();
-    }
-
-    private static List<PlanOutputLink> GetStorage(FakeTraceReplay memory, ulong iterator, string className, ulong block, int size)
-    {
-        var route = new PlanOutputLinkReader.Route(memory, At(5), a => a == iterator ? className : null, a => a == block ? size : 0, []);
-
-        route.AddStorage(iterator);
-
-        return route.Links;
     }
 
     private static string? GetClassName(ulong address, string referenceClass) => address switch

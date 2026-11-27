@@ -1003,7 +1003,7 @@ internal sealed class CompilationTreeLayout
         {
             var gap = previous is { } upper ? GetStackGap(BottomContainers[upper], GetGroup(Items[child].Box)) : 0;
 
-            var middle = Items[child].Box.IsOutside ? Items[item].Box.Height + OutsideDrop : GetRowMiddle(Items[child].Row);
+            var middle = Items[child].Box.IsOutside ? Items[item].Box.Height + OutsideDrop : GetRowMiddle(Items[item].Box, Items[child].Row);
 
             var top = Math.Max(middle - HeaderHeight / 2, bottom + RowGap + Above[child] + gap);
 
@@ -1040,7 +1040,8 @@ internal sealed class CompilationTreeLayout
 
     private double GetLevelGap(List<int> below) => LevelGap + below.Max(c => Above[c]);
 
-    private static double GetRowMiddle(int row) => row < 0 ? HeaderHeight / 2 : HeaderHeight + (row + 0.5) * CompilationTreeBox.RowHeight;
+    private static double GetRowMiddle(CompilationTreeBox box, int row)
+        => row < 0 ? HeaderHeight / 2 : box.RowsTop + (row + 0.5) * CompilationTreeBox.RowHeight;
 
     private double GetRowWidth(List<int> below) => below.Sum(c => Before[c] + Widths[c]) + (below.Count - 1) * ColumnGap;
 
@@ -1137,7 +1138,7 @@ internal sealed class CompilationTreeLayout
 
             var lane = isRight ? edge + GetOwnedLaneOffset(item, groups, group) : edge - GetOwnedLaneOffset(item, groups, group);
 
-            var fromY = box.Y + GetRowMiddle(row);
+            var fromY = box.Y + GetRowMiddle(box, row);
 
             var isNew = members.All(IsNew);
 
@@ -1266,7 +1267,7 @@ internal sealed class CompilationTreeLayout
 
             var lane = column - GetFirstLane(item) - (lanes - 1) * LaneGaps[item];
 
-            var fromY = box.Y + GetRowMiddle(row);
+            var fromY = box.Y + GetRowMiddle(box, row);
 
             var isNew = members.All(IsNew);
 
@@ -1971,9 +1972,9 @@ internal sealed class CompilationTreeLayout
 
     private List<CompilationTreeLine> GetFallbackRoute(CompilationTreeBox source, int row, CompilationTreeBox target, int targetRow)
     {
-        var middle = source.Y + GetRowMiddle(row);
+        var middle = source.Y + GetRowMiddle(source, row);
 
-        var targetMiddle = target.Y + GetRowMiddle(targetRow);
+        var targetMiddle = target.Y + GetRowMiddle(target, targetRow);
 
         var isRight = target.X >= source.X + source.Width;
 
@@ -2447,7 +2448,7 @@ internal sealed class CompilationTreeLayout
         => box is { IsContainerCollapsed: true, Operator: not null }
             ? CompilationTreeBox.OperatorHeight
             : box.Rows.Count > 0
-            ? HeaderHeight + box.Rows.Count * CompilationTreeBox.RowHeight
+            ? box.RowsTop + box.Rows.Count * CompilationTreeBox.RowHeight
             : box.Operator is not null
                 ? CompilationTreeBox.OperatorHeight + HeaderHeight
                 : box.IsStage || box.Detail.Length > 0

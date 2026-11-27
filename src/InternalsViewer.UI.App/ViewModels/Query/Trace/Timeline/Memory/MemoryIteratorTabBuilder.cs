@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.Extensions;
-using InternalsViewer.Query.FullTrace.DataPath;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output.Enums;
@@ -11,7 +10,6 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;
 using InternalsViewer.Query.Results;
-using InternalsViewer.UI.App.Models.Query.Trace.DataPath;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory.MemoryFieldTableBuilder;
@@ -20,8 +18,6 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 
 internal sealed class MemoryIteratorTabBuilder
 {
-    public const string DataPathHeader = "Data Path";
-
     private const int MaximumEntries = 64;
 
     private const string InputsHeader = "Inputs";
@@ -30,13 +26,9 @@ internal sealed class MemoryIteratorTabBuilder
 
     private Dictionary<ulong, string>? ValueColumns { get; set; }
 
-    private Dictionary<(int NodeId, ulong Reference), DataPathGraph?> Graphs { get; } = [];
-
     public void Clear()
     {
         ValueColumns = null;
-
-        Graphs.Clear();
     }
 
     public List<MemoryObjectTab> CreateTabs(PlayheadMemoryViewModel owner,
@@ -49,11 +41,6 @@ internal sealed class MemoryIteratorTabBuilder
 
         if (target.Type == IteratorTargetType.PlanObject)
         {
-            if (CreateDataPathTab(owner, target, root.Address) is { } dataPath)
-            {
-                tabs.Add(dataPath);
-            }
-
             return tabs;
         }
 
@@ -83,17 +70,6 @@ internal sealed class MemoryIteratorTabBuilder
         }
 
         return tabs;
-    }
-
-    public void Refresh(MemoryHistoryViewModel history, MemoryHistoryReader memory)
-    {
-        foreach (var graph in Graphs.Values)
-        {
-            if (graph is not null)
-            {
-                DataPathGraphBuilder.Refresh(graph, history, memory);
-            }
-        }
     }
 
     private static MemoryObjectTab? CreateInputsTab(PlayheadMemoryViewModel owner, MemoryHistoryReader memory, ulong address)
@@ -185,14 +161,6 @@ internal sealed class MemoryIteratorTabBuilder
             : string.Empty;
     }
 
-    private static void Open(PlayheadMemoryViewModel owner, ulong address)
-    {
-        if (address != 0 && owner.History.GetBlock(address, owner.Position) >= 0)
-        {
-            owner.RequestMemory(address);
-        }
-    }
-
     private MemoryObjectTab? CreateValuesTab(PlayheadMemoryViewModel owner, MemoryHistoryReader memory, MemoryField field, ulong array)
     {
         var store = owner.History.Store;
@@ -229,44 +197,5 @@ internal sealed class MemoryIteratorTabBuilder
         });
 
         return CreateTab(field.Name, new QueryResultSet { Columns = columns, Rows = [.. rows] }, string.Join(",", entries));
-    }
-
-    private MemoryObjectTab? CreateDataPathTab(PlayheadMemoryViewModel owner, IteratorTarget target, ulong address)
-    {
-        if (target.Operator?.PlanNodeIdentifier is not { } identifier)
-        {
-            return null;
-        }
-
-        var history = owner.History;
-
-        var outputs = history.GetOutputColumns(identifier.NodeId);
-
-        var names = history.GetOutputColumnNames(address, outputs.Count);
-
-        var tabs = new List<MemoryObjectTab>();
-
-        DataPathMap? map = null;
-
-        for (var index = 0; index < outputs.Count; index++)
-        {
-            var key = (identifier.NodeId, outputs[index].Reference);
-
-            if (!Graphs.TryGetValue(key, out var graph))
-            {
-                map ??= history.GetDataPathMap();
-
-                Graphs[key] = graph = map.GetOutput(identifier.NodeId, index) is { } field
-                    ? DataPathGraphBuilder.Build(history, map, [field], a => Open(owner, a))
-                    : null;
-            }
-
-            if (graph is not null)
-            {
-                tabs.Add(new MemoryObjectTab(names[index], [], graph: graph));
-            }
-        }
-
-        return tabs.Count > 0 ? new MemoryObjectTab(DataPathHeader, tabs) : null;
     }
 }

@@ -15,13 +15,11 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Pages;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
-using InternalsViewer.Query.Plans.Text;
 using InternalsViewer.Query.Results;
 using InternalsViewer.UI.App.Controls.HexView;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Logging;
-using InternalsViewer.UI.App.Models.Query.Trace.DataPath;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
@@ -91,9 +89,6 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
     private LogRecordAnnotation? _itemOutline;
 
     [ObservableProperty]
-    private ObservableCollection<LogRecordAnnotation>? _outlines;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFieldTableVisible))]
     private QueryResultSet? _fieldTable;
 
@@ -136,16 +131,6 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHexVisible))]
-    [NotifyPropertyChangedFor(nameof(IsGraphVisible))]
-    private DataPathGraph? _graph;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHexVisible))]
-    [NotifyPropertyChangedFor(nameof(IsExpressionVisible))]
-    private PredicateText? _expression;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHexVisible))]
     private bool _isMemoryVisible;
 
     [ObservableProperty]
@@ -166,7 +151,7 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
 
         Page = new MemoryPageViewModel(ShowPageMarkers);
 
-        EntryDetails = HasEntryDetails ? GetEntryDetails : null;
+        EntryDetails = GetEntryDetails;
     }
 
     public abstract string Title { get; }
@@ -175,17 +160,13 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
 
     public MemoryPageViewModel Page { get; }
 
-    public Func<ResultRow<long>, ResultDetails>? EntryDetails { get; }
+    public Func<ResultRow<long>, ResultDetails> EntryDetails { get; }
 
     public bool IsFieldTableVisible => FieldTable is not null;
 
     public bool IsEntryTableVisible => EntryTable is not null;
 
-    public bool IsHexVisible => !IsMemoryVisible && Graph is null && Expression is null;
-
-    public bool IsGraphVisible => Graph is not null;
-
-    public bool IsExpressionVisible => Expression is not null;
+    public bool IsHexVisible => !IsMemoryVisible;
 
     protected MemoryHistoryViewModel History { get; }
 
@@ -198,8 +179,6 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
     protected TracePosition Position => Playhead ?? OpenedAt;
 
     protected abstract HexImage? Image { get; }
-
-    protected virtual bool HasEntryDetails => true;
 
     protected string StructureKey { get; set; } = string.Empty;
 
@@ -319,8 +298,6 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
 
     protected virtual ulong GetHexAddress(MemoryStructureNode node) => node.HasData ? node.Address : 0;
 
-    protected virtual string GetPointerText(MemoryStructureNode node, ulong pointer) => node.Name;
-
     protected MemoryStructureNode? Find(string key) => Roots.SelectMany(Flatten).FirstOrDefault(n => n.Key == key);
 
     protected void RememberFirst()
@@ -395,8 +372,6 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
     {
         Data = null;
 
-        Outlines = null;
-
         Markers = null;
 
         MarkerKey = null;
@@ -417,8 +392,6 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
     protected void ShowFields(MemoryStructureNode node, IReadOnlyList<MemoryField> layout, IReadOnlyList<Colour> colours)
     {
         EntryTable = null;
-
-        Outlines = null;
 
         IsPageVisible = false;
 
@@ -472,7 +445,7 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
 
         if (GetPointerNode(pointer) is { } node)
         {
-            return new ActionLinks([new ActionLink(text, () => OpenPointer(node, pointer))]) { Suffix = GetPointerText(node, pointer) };
+            return new ActionLinks([new ActionLink(text, () => OpenPointer(node, pointer))]) { Suffix = node.Name };
         }
 
         var position = Position;
@@ -924,7 +897,7 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
         {
             if (GetPointerNode(value) is { } node)
             {
-                var text = PointerPrefix + GetPointerText(node, value);
+                var text = PointerPrefix + node.Name;
 
                 links.Add(new HexLink(offset, size, text, SelectCommand, () => OpenPointer(node, value)));
             }

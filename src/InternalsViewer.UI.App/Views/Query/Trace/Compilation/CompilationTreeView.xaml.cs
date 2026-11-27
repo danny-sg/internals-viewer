@@ -19,6 +19,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         DataContextChanged += OnDataContextChanged;
 
         TreeControl.RouteChanged += OnRouteChanged;
+
+        TreeControl.FieldsReset += OnFieldsReset;
     }
 
     public CompilationTreeViewModel? ViewModel => DataContext as CompilationTreeViewModel;
@@ -32,6 +34,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         DataContextChanged -= OnDataContextChanged;
 
         TreeControl.RouteChanged -= OnRouteChanged;
+
+        TreeControl.FieldsReset -= OnFieldsReset;
 
         Subscribe(null);
 
@@ -105,6 +109,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
     }
 
     private void OnRouteChanged(object? sender, long? node) => ViewModel?.SelectPath(node);
+
+    private void OnFieldsReset(object? sender, EventArgs e) => ViewModel?.ResetAllFields();
 
     private void ShowChange()
     {

@@ -92,8 +92,6 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
     private MemoryIteratorTabBuilder IteratorTabs { get; } = new();
 
-    private IReadOnlyList<string>? RequestedTab { get; set; }
-
     private string Shape { get; set; } = string.Empty;
 
     private List<MemoryField> RowBufferFields { get; set; } = [];
@@ -169,8 +167,6 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         ClassName = null;
 
         IteratorTabs.Clear();
-
-        RequestedTab = null;
 
         Shape = string.Empty;
 
@@ -255,8 +251,6 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         if (Target is { } target)
         {
             tabs.AddRange(IteratorTabs.CreateTabs(owner, target, ClassName, root, memory));
-
-            IteratorTabs.Refresh(owner.History, memory);
         }
 
         var isCategoryChanged = owner.IsCategoryVisible != IsCategoryShown;
@@ -273,15 +267,6 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         }
 
         SelectRequested();
-
-        SelectRequestedTab();
-    }
-
-    public void RequestTab(IReadOnlyList<string> path)
-    {
-        RequestedTab = path;
-
-        SelectRequestedTab();
     }
 
     public LayoutObject? FindObject(ulong address) => Root?.Find(address)?.Object;
@@ -707,30 +692,6 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         {
             tab.SelectedRow = tab.Table?.Rows.FirstOrDefault(r => r.Id == found.Row);
         }
-    }
-
-    private void SelectRequestedTab()
-    {
-        if (RequestedTab is not { Count: > 0 } path)
-        {
-            return;
-        }
-
-        var tabs = Tabs;
-
-        foreach (var header in path)
-        {
-            if (tabs.Find(t => t.Header == header) is not { } tab)
-            {
-                return;
-            }
-
-            tab.IsSelected = true;
-
-            tabs = tab.Tabs;
-        }
-
-        RequestedTab = null;
     }
 
     private void SelectField(int index, ResultRow<long>? row)

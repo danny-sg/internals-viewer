@@ -403,8 +403,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
                 Block = planBlock,
                 Address = planObject,
                 Position = position,
-                ColumnType = column.Type,
-                DataPathColumn = planBlock >= 0 ? names[index] : null
+                ColumnType = column.Type
             };
 
             if (history.GetOutputPath(nodeId, column).Stages is [var stage, ..])

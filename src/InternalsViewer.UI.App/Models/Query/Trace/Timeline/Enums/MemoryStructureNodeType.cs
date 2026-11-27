@@ -25,11 +25,5 @@ public enum MemoryStructureNodeType
     RecordPage,
     ComparePages,
     ComparePage,
-    Memory,
-    Statement,
-    Operator,
-    PlanObject,
-    Link,
-    Column,
-    Expression
+    Memory
 }

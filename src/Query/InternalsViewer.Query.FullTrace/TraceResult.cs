@@ -267,12 +267,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
             ? PlanOutputValueReader.ReadVariant(new MemoryHistoryReader(MemoryHistory, result.Position), result.Variant, type)
             : null;
 
-    public string? GetUnexpectedWriter(PlanOutputLink link) => OutputLinks.GetUnexpectedWriter(link);
-
     public (TracePosition From, TracePosition To)? GetRowRange(ulong iterator) => OutputLinks.GetRowRange(iterator);
-
-    public Dictionary<int, PlanOutputRoute> GetDataPath(IReadOnlyList<PlanOutputRouteOperator> operators, bool isPlanObjectIncluded)
-        => OutputLinks.ReadDataPath(operators, isPlanObjectIncluded);
 
     internal void BuildOutputPaths() => OutputLinks.ReadAll();
 

@@ -8,11 +8,6 @@ public static class EnumExtensions
     public static string GetDescription<T>(this T value) where T : struct, Enum
         => Descriptions<T>.Values.TryGetValue(value, out var description) ? description : value.ToString();
 
-    public static IEnumerable<string> GetFlagDescriptions<T>(this T value) where T : struct, Enum
-        => Enum.GetValues<T>()
-               .Where(f => !EqualityComparer<T>.Default.Equals(f, default) && value.HasFlag(f))
-               .Select(f => f.GetDescription());
-
     private static class Descriptions<T> where T : struct, Enum
     {
         public static Dictionary<T, string> Values { get; } = Read();

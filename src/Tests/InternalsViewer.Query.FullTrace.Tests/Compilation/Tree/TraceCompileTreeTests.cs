@@ -1335,6 +1335,50 @@ public class TraceCompileTreeTests
         Assert.Equal((false, -1L), (snapshot.Nodes.Any(n => n.IsStage), snapshot.Nodes.Single(n => n.Address == Statement).Parent));
     }
 
+    [Fact]
+    public void A_Run_Starts_At_The_Statement_That_Runs_The_Plan_Rather_Than_An_Earlier_One()
+    {
+        const ulong Statement = Top;
+
+        const ulong Prepared = Range;
+
+        const ulong Scan = Iterator;
+
+        var store = BuildWithReads([Block(Statement, 0x100, 1), Block(Prepared, 0x100, 1), Block(Scan, 0x200, 1)],
+                                   [(130, Statement + 0xC0, BitConverter.GetBytes(Scan)),
+                                    (160, Statement + 0x0C, [1]),
+                                    (160, Prepared + 0x0C, [1])],
+                                   [],
+                                   Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)));
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Statement] = "CXStmtSelect",
+            [Prepared] = "CXStmtPrepQuery",
+            [Scan] = "CQueryScan"
+        };
+
+        TraceStage[] stages =
+        [
+            Compile,
+            Stage("Execution Setup", 120, 200, TraceStageRole.Execution),
+            Stage("Query Run", 160, 190, TraceStageRole.Run, 1),
+            Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
+        ];
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          stages,
+                                          [Construct(Prepared, "CXStmtPrepQuery", 100), Construct(Statement, "CXStmtSelect", 110)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var nodes = tree.GetSnapshot(At(160), 2).Nodes;
+
+        var statement = nodes.Single(n => n.Address == Statement);
+
+        Assert.Equal((-1L, statement.Key), (statement.Parent, nodes.Single(n => n.Address == Prepared).Parent));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -1538,6 +1582,18 @@ public class TraceCompileTreeTests
 
         Assert.Equal((executor.Key, "Operand Values", false),
                      (value.Parent, value.Field, snapshot.Nodes.Any(n => n.Name == "CValComp")));
+    }
+
+    [Fact]
+    public void A_Value_That_Holds_Its_Direct_Value_Itself_Stays_And_Shows_It()
+    {
+        var snapshot = BuildExecution(hasInstructions: false, ownsDirectValue: true).GetSnapshot(At(160));
+
+        var executor = snapshot.Nodes.Single(n => n.Name == "CEsExec");
+
+        var value = snapshot.Nodes.Single(n => n.Name == "CValConstXVar");
+
+        Assert.Equal((executor.Key, "Operand Values", "50"), (value.Parent, value.Field, value.Value));
     }
 
     [Fact]
@@ -2142,6 +2198,51 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Heap_Row_Shows_Its_HoBt_And_Leaves_Its_Execution_Context_Off()
+    {
+        var tree = BuildRowset();
+
+        var row = tree.GetSnapshot(At(160), 1).Nodes.Single(n => n.Name == "HeapRowObject");
+
+        var choices = tree.GetFieldChoices("HeapRowObject", 1).ToDictionary(c => c.Name, c => c.IsDefault);
+
+        Assert.Equal(($"HoBt Id={RowsetHoBtId},HoBt Name=dbo.ClusteredTable.pk_ClusteredTable", false),
+                     (string.Join(",", row.Properties.Select(p => $"{p.Name}={p.Value}")), choices["Execution Context"]));
+    }
+
+    [Fact]
+    public void An_Iterator_Leaves_Its_Plan_Object_Off_And_Draws_It_As_A_Box_Once_Turned_On()
+    {
+        var store = Build([Block(Iterator, 0xE8, 140), Block(Operator, 0x60, 140)],
+                          [(150, Iterator + 0x10, BitConverter.GetBytes(Operator))]);
+
+        Dictionary<ulong, string> classes = new() { [Operator] = "CXteRange" };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["CQScanTableScanNew"] = new HashSet<string> { "Plan Object" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>());
+
+        var nodes = tree.GetSnapshot(At(160), 1, fields).Nodes;
+
+        var (iterator, plan) = (nodes.Single(n => n.Address == Iterator), nodes.Single(n => n.Address == Operator));
+
+        var choice = tree.GetFieldChoices("CQScanTableScanNew", 1).Single(c => c.Name == "Plan Object");
+
+        var isShownByDefault = tree.GetSnapshot(At(160), 1).Nodes.Any(n => n.Address == Operator);
+
+        Assert.Equal((false, iterator.Key, "Plan Object", TraceCompileNodeType.LinkedObject, false),
+                     (choice.IsDefault, plan.Parent, plan.Field, plan.Type, isShownByDefault));
+    }
+
+    [Fact]
     public void A_Field_Named_Like_A_Text_Key_Shows_Its_Own_Value()
     {
         var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
@@ -2163,7 +2264,8 @@ public class TraceCompileTreeTests
                           [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
                            (150, Rowset + 0xC8, BitConverter.GetBytes(RowsetHoBtId)),
                            (150, Rowset + 0xB8, BitConverter.GetBytes(Bindings)),
-                           (150, Bindings + 0x50, BitConverter.GetBytes(7))]);
+                           (150, Bindings + 0x50, BitConverter.GetBytes(7)),
+                           (150, Bindings + 0x70, BitConverter.GetBytes(RowsetHoBtId))]);
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "RowsetNewSS", [Bindings] = "HeapRowObject" };
 
@@ -2492,7 +2594,10 @@ public class TraceCompileTreeTests
                                       names: names);
     }
 
-    private static TraceCompileTree BuildExecution(bool isVariant = false, bool hasInstructions = true, byte? fastEvaluation = null)
+    private static TraceCompileTree BuildExecution(bool isVariant = false,
+                                                   bool hasInstructions = true,
+                                                   byte? fastEvaluation = null,
+                                                   bool ownsDirectValue = false)
     {
         const ulong Statement = Top;
 
@@ -2563,7 +2668,15 @@ public class TraceCompileTreeTests
         }
         else
         {
-            writes.Add((145, RuntimeValue + 0x08, BitConverter.GetBytes(RowBuffer)));
+            writes.Add((145, RuntimeValue + 0x08, BitConverter.GetBytes(ownsDirectValue ? Range : RowBuffer)));
+        }
+
+        if (ownsDirectValue)
+        {
+            writes.AddRange([(130, Executor + 0x30, BitConverter.GetBytes(DirectValues)),
+                             (145, DirectValues, BitConverter.GetBytes(Range)),
+                             (145, Range, [0x00, 0x38]),
+                             (145, Range + 0x08, BitConverter.GetBytes(50L))]);
         }
 
         var store = Build([Block(Statement, 0x100, 1),
@@ -2579,7 +2692,8 @@ public class TraceCompileTreeTests
                            Block(Bindings, 0x110, 140),
                            Block(Columns, 0x50, 140),
                            Block(RowBuffer, 0x20, 140),
-                           Block(FastFunctions, 0x18, 1)],
+                           Block(FastFunctions, 0x18, 1),
+                           Block(Range, 0x20, 140)],
                           [.. writes]);
 
         if (fastEvaluation is not null)
