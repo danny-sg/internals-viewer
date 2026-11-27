@@ -144,3 +144,40 @@ CRelOp_Query|Environment Collection|0x170|8|Pointer||CRelOp_Query::PrepareQueryF
 CRelOp_Query|Database And Set Options|0x180|8|Pointer||CRelOp_Query::FAlgebrizeQuery
 CRelOp_Query|Imprecise Column Name|0x1E8|8|Text||CRelOp_Query::SetImpreciseColumnName
 CRelOp_Query|Parameter Columns|0x2A8|8|*DRgCId||CRelOp_Query::RecordQueryParameter
+Base|RowsetNewSS|IRowsetSS
+RowsetNewSS|Task|0xD0|8|Pointer||RowsetNewSS::WakeUpInternal
+RowsetNewSS|Transaction|0xE0|8|Pointer||RowsetNewSS::Init
+RowsetNewSS|Database Id|0xD8|4|Number||RowsetNewSS::Init
+RowsetNewSS|Fetch Flags|0x100|4|Hex||RowsetNewSS::FetchNextRow,ManipData,RowsetNewSS::SetRange,RowsetNewSS::GoDormant
+RowsetNewSS|Usage Descriptor|0x108|8|Pointer||RowsetNewSS::Init
+RowsetNewSS|Prefetch Row Limit|0x118|4|Number||RowsetNewSS::SetPreFetchRowLimit
+RowsetNewSS|Reference Count|0x128|4|Number||RowsetNewSS::AddRef,RowsetNewSS::Release
+RowsetNewSS|Memory Object|0x130|8|Pointer||RowsetNewSS::Init
+RowsetNewSS|First Accessor|0x140|8|*SingleColAccessor||RowsetNewSS::CreateInRowExprAccessor,RowsetNewSS::ReleaseInRowExprAccessor
+RowsetNewSS|Last Accessor|0x148|8|*SingleColAccessor||RowsetNewSS::CreateInRowExprAccessor,RowsetNewSS::ReleaseInRowExprAccessor
+DatasetSession|Execution Context|0x10|0x80|DatasetExecContext||DatasetExecContext::DatasetExecContext
+DatasetSession|Usage Descriptor|0xD0|8|Pointer||DatasetSession::DatasetSession,DatasetSession::Create,HeapDataSetSession::Init
+DatasetSession|Memory Object|0x1F0|8|Pointer||DatasetSession::Create,HeapDataSetSession::Init
+DatasetSession|HoBt Lock|0x200|8|Hex||GetHoBtLockInternal
+DatasetSession|Lock Resource|0x208|8|Hex||HoBtFactory::GetCacheLockResourceId,IndexDataSetSession::WakeUpInternal
+DatasetSession|Rowset|0x260|8|*RowsetNewSS||DatasetSession::Create,HeapDataSetSession::Init
+DatasetExecContext|HoBt Access|0x00|8|*HoBtAccess||DatasetExecContext::DatasetExecContext,DatasetExecContext::WakeUp
+DatasetExecContext|Transaction|0x08|8|Pointer||DatasetExecContext::DatasetExecContext,HeapDataSetSession::WakeUpInternal
+HoBtAccess|Shared HoBt|0x08|8|Pointer||HoBtFactory::GetHoBtAccess
+HoBtAccess|Rowset Id|0x14|8|Number||HoBtAccess::Init
+HeapDataSetSession|Statistics|0x1E0|8|Pointer||HeapDataSetSession::Init,HeapDataSetSession::NullifyForInit
+HeapDataSetSession|Heap Parameters|0x2D8|8|Pointer||HeapDataSetSession::Init,HeapDataSetSession::NullifyForInit
+HeapDataSetSession|Scan Flags|0x2E8|4|Hex||HeapDataSetSession::SetRangeInternal,HeapDataSetSession::SetupNextSubScan
+HeapDataSetSession|Row Scanner|0x2F0|0x38|HeapRowScanner||HeapDataSetSession::HeapDataSetSession
+HeapDataSetSession|Minimum Commit LSN|0x998|8|Hex||RecoveryUnit::GetMinCommitLsn
+HeapDataSetSession|Active Row Scanner|0xA38|8|*HeapRowScanner||HeapDataSetSession::StartScan,HeapDataSetSession::EndScan
+HeapDataSetSession|Current Row|0xA48|8|*HeapRowObject||HeapDataSetSession::GetNextRowValuesInternal
+HeapRowScanner|Execution Context|0x10|8|*DatasetExecContext||HeapDataSetSession::WakeUpInternal
+HeapRowScanner|Heap Parameters|0x18|8|Pointer||HeapRowScanner::Init
+HeapRowScanner|Page Scanner|0x28|8|Pointer||HeapPageManager::CreateScanner,HeapRowScanner::EndScan
+HeapRowObject|Heap Parameters|0x20|8|Pointer||HeapRowObject::Init,HeapRowObject::Destroy
+HeapRowObject|Execution Context|0x28|8|*DatasetExecContext||HeapDataSetSession::WakeUpInternal
+HeapRowObject|Lock Owner|0xD8|8|Pointer||HeapFragment::LockResource,LockReference::Release
+HeapRowObject|Usage Descriptor|0x100|8|Pointer||HeapDataSetSession::WakeUpInternal
+HeapRowObject|Record|0x110|8|Pointer||HeapFragment::SetupCachedRowInfo
+HeapRowObject|Page|0x288|8|Pointer||HeapDataSetSession::GetNextRowValuesInternal,HeapFragment::ReleasePageAccess

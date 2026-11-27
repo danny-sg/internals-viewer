@@ -16,9 +16,12 @@ internal sealed class CompilationTreeRowPlan
                                    Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> createRow,
                                    Func<TraceCompileSnapshotNode, string?>? getOperatorName,
                                    IReadOnlySet<(long Owner, string Field)>? toggledLists,
-                                   Action<long, string>? toggleList)
+                                   Action<long, string>? toggleList,
+                                   Func<ulong, Action?>? getOpen)
     {
         ToggledLists = toggledLists ?? new HashSet<(long Owner, string Field)>();
+
+        GetOpen = getOpen ?? (_ => null);
 
         ToggleList = toggleList;
 
@@ -56,13 +59,16 @@ internal sealed class CompilationTreeRowPlan
 
     private Action<long, string>? ToggleList { get; }
 
+    private Func<ulong, Action?> GetOpen { get; }
+
     public static CompilationTreeRowPlan Build(IReadOnlyList<TraceCompileSnapshotNode> nodes,
                                                Func<TraceCompileSnapshotNode, int, string?, string?, CompilationTreeRow> createRow,
                                                Func<TraceCompileSnapshotNode, string?>? getOperatorName = null,
                                                IReadOnlySet<(long Owner, string Field)>? toggledLists = null,
-                                               Action<long, string>? toggleList = null)
+                                               Action<long, string>? toggleList = null,
+                                               Func<ulong, Action?>? getOpen = null)
     {
-        var plan = new CompilationTreeRowPlan(nodes, createRow, getOperatorName, toggledLists, toggleList);
+        var plan = new CompilationTreeRowPlan(nodes, createRow, getOperatorName, toggledLists, toggleList, getOpen);
 
         foreach (var box in nodes.Where(n => !IsEmbedded(n)))
         {
@@ -72,10 +78,13 @@ internal sealed class CompilationTreeRowPlan
 
             rows.AddRange(box.Properties.Select(p => new CompilationTreeRow
             {
-                Name = p.Name,
+                Name = p.IsValue ? string.Empty : p.Name,
                 Detail = p.Value,
                 IsData = p.IsData,
                 IsHeld = p.IsHeld,
+                IsValue = p.IsValue,
+                IsAddress = p.Address is not null,
+                Open = p.Address is > 0 and var address ? plan.GetOpen(address) : null,
                 Node = box.Key
             }));
 
@@ -147,7 +156,13 @@ internal sealed class CompilationTreeRowPlan
                 }
                 else if (embedded.Count > 0 && embedded[0].Headings.Count > 0)
                 {
-                    rows.Add(new CompilationTreeRow { Name = field, Depth = depth, Headings = embedded[0].Headings });
+                    rows.Add(new CompilationTreeRow
+                    {
+                        Name = field,
+                        Depth = depth,
+                        Headings = embedded[0].Headings,
+                        FieldMenu = CreateRow(embedded[0], depth + 1, null, null).FieldMenu
+                    });
 
                     AddItems(embedded.OrderBy(m => m.Index), depth + 1, rows);
                 }
@@ -355,11 +370,14 @@ internal sealed class CompilationTreeRowPlan
         {
             rows.AddRange(node.Properties.Select(p => new CompilationTreeRow
             {
-                Name = p.Name,
+                Name = p.IsValue ? string.Empty : p.Name,
                 Detail = p.Value,
                 Depth = depth + 1,
                 IsData = p.IsData,
                 IsHeld = p.IsHeld,
+                IsValue = p.IsValue,
+                IsAddress = p.Address is not null,
+                Open = p.Address is > 0 and var address ? GetOpen(address) : null,
                 Node = node.Key
             }));
 

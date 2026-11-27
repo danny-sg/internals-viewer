@@ -6,7 +6,7 @@ namespace InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
 
 public sealed partial class MemoryAddressDialog : ContentDialog
 {
-    private const string NotAnAddress = "Enter the address in hex, such as 0x19D0C309320";
+    private const string NotAnAddress = "Enter the address in hex, e.g. 0x19D0C309320";
 
     public MemoryAddressDialog(Func<ulong, string?> open)
     {

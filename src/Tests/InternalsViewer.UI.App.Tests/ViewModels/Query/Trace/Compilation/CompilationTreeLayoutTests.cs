@@ -594,6 +594,30 @@ public class CompilationTreeLayoutTests
     }
 
     [Fact]
+    public void A_Panel_Its_Owner_Owns_Rises_Into_The_Space_Below_The_Owner_Left_Of_A_Tall_Child()
+    {
+        var output = new CompilationTreeBox { Node = 6, Name = "Output Executor", Detail = string.Empty, Panel = 6 };
+
+        var scene = Build([Item(0, -1),
+                           Item(1, 0),
+                           new(Box(2), 1, false, IsOwned: true),
+                           new(Box(3), 1, false, IsOwned: true),
+                           new(Box(4), 1, false, IsOwned: true),
+                           new(Box(5), 1, false, IsOwned: true),
+                           new(output, 0, false, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var panel = scene.Panels.Single();
+
+        var child = scene.Boxes.Where(b => b.Node is >= 1 and <= 5).ToList();
+
+        var isClear = child.TrueForAll(b => b.X > panel.X + panel.Width || b.Y > panel.Y + panel.Height || b.Y + b.Height < panel.Y);
+
+        Assert.Equal((true, true, true),
+                     (panel.Y > scene.Boxes[0].Y + scene.Boxes[0].Height, panel.Y + panel.Height < child.Max(b => b.Y + b.Height), isClear));
+    }
+
+    [Fact]
     public void A_Link_From_Outside_A_Panel_Keeps_Clear_Of_It()
     {
         var program = new CompilationTreeBox { Node = 1, Name = "CEsComp", Detail = string.Empty, Panel = 1 };
@@ -692,7 +716,7 @@ public class CompilationTreeLayoutTests
             Name = "CEsComp",
             Detail = string.Empty,
             Rows = [new CompilationTreeRow { Name = "I", Headings = headings },
-                    new CompilationTreeRow { Index = "0", Name = "G", Detail = "1", Depth = 1, Extra = "Push 1" }]
+                    new CompilationTreeRow { Index = "0", Name = "G", Detail = "1", Depth = 1, Cells = [new("Push 1")] }]
         };
 
         var (two, three) = (Program("Handler", "Operand"), Program("Handler", "Operand", "Stack"));
@@ -701,7 +725,7 @@ public class CompilationTreeLayoutTests
 
         Build([new(three, -1, false)]);
 
-        Assert.Equal(CompilationTreeBox.ExtraColumnWidth, three.Width - two.Width, 6);
+        Assert.Equal(CompilationTreeBox.CellWidth, three.Width - two.Width, 6);
     }
 
     [Fact]
@@ -754,6 +778,57 @@ public class CompilationTreeLayoutTests
     }
 
     [Fact]
+    public void Each_Added_Column_Makes_Room_For_Its_Heading_And_Cells()
+    {
+        CompilationTreeBox Program(string[] headings, string[] cells) => new()
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "I", Headings = headings },
+                    new CompilationTreeRow
+                    {
+                        Index = "0",
+                        Name = "G",
+                        Detail = "1",
+                        Depth = 1,
+                        Cells = [.. cells.Select(c => new CompilationTreeCell(c))]
+                    }]
+        };
+
+        var stack = Program(["Handler", "Operand", "Stack"], ["Push 1"]);
+
+        var added = Program(["Handler", "Operand", "Stack", "Parameter 3"], ["Push 1", "0x1F4000260A8"]);
+
+        Build([new(stack, -1, false)]);
+
+        Build([new(added, -1, false)]);
+
+        Assert.True(added.Width - stack.Width >= "0x1F4000260A8".Length * 7);
+    }
+
+    [Fact]
+    public void A_Table_With_Its_Detail_Column_Turned_Off_Is_Narrower()
+    {
+        CompilationTreeBox Program(string detailHeading, string detail) => new()
+        {
+            Node = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "I", Headings = ["Handler", detailHeading] },
+                    new CompilationTreeRow { Index = "0", Name = "CTEsCompare<Int,Int>::BlCompareXcArgArg", Detail = detail, Depth = 1 }]
+        };
+
+        var (shown, hidden) = (Program("Operand", "1"), Program(string.Empty, string.Empty));
+
+        Build([new(shown, -1, false)]);
+
+        Build([new(hidden, -1, false)]);
+
+        Assert.True(hidden.Width < shown.Width);
+    }
+
+    [Fact]
     public void A_Third_Column_Widens_For_Its_Longest_Text()
     {
         CompilationTreeBox Program(string extra) => new()
@@ -762,7 +837,7 @@ public class CompilationTreeLayoutTests
             Name = "CEsComp",
             Detail = string.Empty,
             Rows = [new CompilationTreeRow { Name = "I", Headings = ["Handler", "Operand", "Stack"] },
-                    new CompilationTreeRow { Index = "0", Name = "G", Detail = "1", Depth = 1, Extra = extra }]
+                    new CompilationTreeRow { Index = "0", Name = "G", Detail = "1", Depth = 1, Cells = [new(extra)] }]
         };
 
         var (push, both) = (Program("Push 1"), Program("Pop 2, Push 1"));
@@ -1421,6 +1496,47 @@ public class CompilationTreeLayoutTests
 
         Assert.Equal([false, true], scene.Connections.OrderBy(c => c.Row).Select(c => c.IsOutput));
     }
+
+    [Fact]
+    public void With_Data_An_Owned_Child_Is_Entered_By_A_Drop_Long_Enough_For_An_Arrow_And_A_Lead_In()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanRangeNew",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Rowset" }, new CompilationTreeRow { Name = "Prefetch Buffer" }]
+        };
+
+        var scene = Build([new(owner, -1, false), new(Box(1), 0, false, 1, IsOwned: true), new(Box(2), 0, false, 0)],
+                          direction: TraceCompileDirection.LeftRight,
+                          lineage: Flowing(2, 1));
+
+        var drop = scene.Connections.Single(c => c.Target == 1).Lines[^1];
+
+        Assert.Equal(12, drop.Y2 - drop.Y1);
+    }
+
+    [Fact]
+    public void With_Data_A_Side_Child_Is_Entered_By_A_Branch_Long_Enough_For_An_Arrow_And_A_Lead_In()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Build" }, new CompilationTreeRow { Name = "Probe" }]
+        };
+
+        var scene = Build([new(owner, -1, false), new(Box(1), 0, false, 1), new(Box(2), 0, false, 1)],
+                          direction: TraceCompileDirection.LeftRight,
+                          lineage: Flowing(1, 2));
+
+        Assert.All(scene.Connections, c => Assert.True(c.Lines[^1].X2 - c.Lines[^1].X1 >= 12));
+    }
+
+    private static CompilationTreeLineage Flowing(long from, long to)
+        => new(new Dictionary<long, IReadOnlyList<long>> { [to] = [from] }, new Dictionary<long, IReadOnlyList<long>>());
 
     private static CompilationTreeLayoutItem Item(int node, int parent) => new(Box(node), parent, false);
 

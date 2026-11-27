@@ -29,7 +29,11 @@ Version|All
 # Operator|<Class Pattern>
 #     an object whose class matches Class Pattern is an operator the query is compiled into, such as CScaOp_Comp. The
 #     expression probes record each one's number fields, and the derivation names a field whose value changes with the
-#     variant, such as a comparison's operation.
+#     variant, such as a comparison's operation. Other engine objects a probe makes can be listed the same way, such as
+#     RowsetNewSS.
+# Batch|<Function>
+#     the function that runs one batch sent to the server, compilation included. Expression probes are recorded several
+#     to a trace, one batch each, and each probe's objects are the ones made while its call to Function ran.
 #
 Name|CEsExec|Executor
 Name|CEsComp*|Program
@@ -254,3 +258,6 @@ Operator|CLogOp_*
 Operator|CPhyOp_*
 Operator|CScaOp_*
 Operator|CAncOp_*
+Operator|RowsetNewSS
+
+Batch|process_request

@@ -5,6 +5,8 @@ namespace InternalsViewer.UI.App.Models.Query.Trace.Compilation;
 
 public sealed class CompilationTreeRow
 {
+    public const int FirstCellHeading = 2;
+
     public string Index { get; init; } = string.Empty;
 
     public string Label { get; set; } = string.Empty;
@@ -13,7 +15,7 @@ public sealed class CompilationTreeRow
 
     public string Detail { get; init; } = string.Empty;
 
-    public string Extra { get; init; } = string.Empty;
+    public IReadOnlyList<CompilationTreeCell> Cells { get; init; } = Array.Empty<CompilationTreeCell>();
 
     public int Depth { get; init; }
 
@@ -30,6 +32,10 @@ public sealed class CompilationTreeRow
     public bool IsExpression { get; init; }
 
     public bool IsData { get; init; }
+
+    public bool IsValue { get; init; }
+
+    public bool IsAddress { get; init; }
 
     public bool IsHeld { get; init; }
 
@@ -53,7 +59,13 @@ public sealed class CompilationTreeRow
 
     public Action? Open { get; init; }
 
+    public CompilationTreeFieldMenu? FieldMenu { get; init; }
+
     public Action<bool>? Hover { get; init; }
 
     public bool IsNameOnly => Headings.Count == 0 && Detail == Name;
+
+    public int TableCellCount => Math.Max(0, Headings.Count - FirstCellHeading);
+
+    public bool HasTableDetail => Headings.Count < FirstCellHeading || Headings[FirstCellHeading - 1].Length > 0;
 }

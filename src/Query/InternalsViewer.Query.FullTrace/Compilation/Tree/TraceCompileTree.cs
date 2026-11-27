@@ -372,8 +372,50 @@ public sealed class TraceCompileTree
         return position < span.From.Position ? span.From.Position : position > span.To.Position ? span.To.Position : position;
     }
 
-    public TraceCompileSnapshot GetSnapshot(TracePosition position, int root = AllStages)
-        => new TraceCompileSnapshotBuilder(this, Clamp(position, root), root).Build();
+    public TraceCompileSnapshot GetSnapshot(TracePosition position, int root = AllStages, TraceCompileFields? fields = null)
+        => new TraceCompileSnapshotBuilder(this, Clamp(position, root), root, fields ?? TraceCompileFields.Default).Build();
+
+    public IReadOnlyList<TraceCompileFieldChoice> GetFieldChoices(string className, int root = AllStages)
+    {
+        var classes = GetRuleClasses(className);
+
+        var stage = root == AllStages ? null : Stages[root].Name;
+
+        var properties = Definition.GetProperties(classes).ToHashSet();
+
+        var current = Definition.GetCurrentField(classes);
+
+        var headings = Definition.GetHeadings(classes);
+
+        var names = new HashSet<string>(headings);
+
+        var choices = headings.Skip(1).Select(h => new TraceCompileFieldChoice(h, true)).ToList();
+
+        foreach (var structure in Store.Layout.GetClassNames(className).Select(Store.Layout.GetStructure))
+        {
+            foreach (var field in structure.Fields.Where(f => !f.IsText && names.Add(f.Name)))
+            {
+                var isFollowed = field.Target is not null
+                                 || Definition.IsLinkOnly(classes, field.Name)
+                                 || (Store.Layout.IsA(className, Store.Layout.RowsetIterator.ClassName)
+                                     && field.Name == Store.Layout.RowsetIterator.RowBufferField.Name);
+
+                var isDefault = field.Name == TraceCompileFields.ValueField
+                                || (isFollowed
+                                        ? !Definition.IsSkipped(stage, classes, field.Name) && !Definition.IsOptional(classes, field.Name)
+                                        : properties.Contains(field.Name) || field.Name == current);
+
+                choices.Add(new TraceCompileFieldChoice(field.Name, isDefault));
+
+                foreach (var name in Definition.GetNameFields(field.Name).Where(names.Add))
+                {
+                    choices.Add(new TraceCompileFieldChoice(name, properties.Contains(name)));
+                }
+            }
+        }
+
+        return choices;
+    }
 
     internal ulong GetReference(ulong value) => References.GetValueOrDefault(value);
 

@@ -289,6 +289,30 @@ public class CompilationTreeRowPlanTests
         Assert.Equal((2, false), (plan.Rows[1].Count, plan.Rows[1][0].IsListCollapsed));
     }
 
+    [Fact]
+    public void An_Address_Row_Opens_The_Memory_It_Points_At()
+    {
+        ulong opened = 0;
+
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Box, "HeapRowObject") with
+            {
+                Properties = [new TraceCompileProperty("Page Handle", "0x000001F400026000", Address: 0x1F400026000)]
+            }
+        ];
+
+        var plan = CompilationTreeRowPlan.Build(nodes,
+                                                (n, depth, index, name) => new CompilationTreeRow { Name = name ?? n.Title, Depth = depth },
+                                                getOpen: a => () => opened = a);
+
+        var row = plan.Rows[1].Single();
+
+        row.Open?.Invoke();
+
+        Assert.Equal((true, 0x1F400026000UL), (row.IsAddress, opened));
+    }
+
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,
                                                  TraceCompileNodeType type,

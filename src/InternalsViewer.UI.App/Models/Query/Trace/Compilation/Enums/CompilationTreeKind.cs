@@ -7,6 +7,6 @@ public enum CompilationTreeKind
     [Description("Compilation Tree")]
     Compilation,
 
-    [Description("Execution Tree")]
+    [Description("Execution Trace")]
     Execution
 }

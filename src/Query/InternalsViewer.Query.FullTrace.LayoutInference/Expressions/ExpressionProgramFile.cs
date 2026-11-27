@@ -32,9 +32,9 @@ internal static class ExpressionProgramFile
 
     private static readonly UTF8Encoding TextEncoding = new(false);
 
-    public static ExpressionCapture? Read(string tracePath)
+    public static ExpressionCapture? Read(string probePath, string tracePath)
     {
-        var path = Path.ChangeExtension(tracePath, null) + Extension;
+        var path = Path.ChangeExtension(probePath, null) + Extension;
 
         if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) < File.GetLastWriteTimeUtc(tracePath))
         {

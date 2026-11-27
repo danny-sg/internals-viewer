@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.LayoutInference.Evidence;
+using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Enums;
@@ -13,7 +14,7 @@ internal static class OperatorReader
 
     private const int MaximumSize = 0x400;
 
-    public static OperatorCapture Read(TraceResult trace, InferenceDefinition definition)
+    public static OperatorCapture Read(TraceResult trace, InferenceDefinition definition, ProbeWindow window)
     {
         var store = trace.MemoryHistory;
 
@@ -33,7 +34,9 @@ internal static class OperatorReader
 
         var instances = new List<Instance>();
 
-        foreach (var construction in constructions.Where(c => c.ClassName is { } name && definition.IsOperator(name)))
+        foreach (var construction in constructions.Where(c => window.Contains(c.Position)
+                                                              && c.ClassName is { } name
+                                                              && definition.IsOperator(name)))
         {
             var item = store.Blocks[construction.Block];
 
@@ -51,7 +54,7 @@ internal static class OperatorReader
 
         List<OperatorObject> objects =
         [
-            .. instances.Select(i => Read(store, classifier, blocks[i.Construction.Block], i, sizes[i.ClassName]))
+            .. instances.Select(i => Read(store, classifier, blocks[i.Construction.Block], i, sizes[i.ClassName], window))
         ];
 
         return new OperatorCapture(store.Layout.Name, definition.OperatorText, objects);
@@ -61,7 +64,8 @@ internal static class OperatorReader
                                        ValueClassifier classifier,
                                        IEnumerable<Construction> blockConstructions,
                                        Instance instance,
-                                       int size)
+                                       int size,
+                                       ProbeWindow window)
     {
         var construction = instance.Construction;
 
@@ -73,6 +77,11 @@ internal static class OperatorReader
                                     .Select(c => (TracePosition?)c.Position)
                                     .FirstOrDefault()
                   ?? (item.ToPosition.IsKnown ? item.ToPosition : null);
+
+        if (!window.IsWhole && (end is not { } found || found > window.To))
+        {
+            end = window.To.Next;
+        }
 
         var data = new byte[size];
 

@@ -49,6 +49,7 @@
             <Border x:Name="StageProbe" Width="0" Height="0" Background="{ThemeResource CompilationStageBrush}"/>
             <Border x:Name="BorderProbe" Width="0" Height="0" Background="{ThemeResource CompilationBorderBrush}"/>
             <Border x:Name="AccentProbe" Width="0" Height="0" Background="{ThemeResource AccentFillColorDefaultBrush}"/>
+            <Border x:Name="LinkProbe" Width="0" Height="0" Background="{ThemeResource AccentTextFillColorSecondaryBrush}"/>
             <Border x:Name="TextProbe" Width="0" Height="0" Background="{ThemeResource TextFillColorPrimaryBrush}"/>
             <Border x:Name="HeadingProbe" Width="0" Height="0" Background="{ThemeResource TextFillColorTertiaryBrush}"/>
             <Border x:Name="CurrentProbe" Width="0" Height="0" Background="{ThemeResource CompilationCurrentBrush}"/>

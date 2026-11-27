@@ -1,4 +1,5 @@
 using InternalsViewer.Query.Extensions;
+using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Enums;
@@ -13,7 +14,7 @@ internal static class ExpressionProgramReader
 
     private const string NoOwner = "No Owner";
 
-    public static ExpressionCapture Read(TraceResult trace)
+    public static ExpressionCapture Read(TraceResult trace, ProbeWindow window)
     {
         var layout = trace.MemoryHistory.Layout;
 
@@ -23,7 +24,7 @@ internal static class ExpressionProgramReader
 
         var programs = new List<ExpressionProgram>();
 
-        foreach (var executor in trace.GetExecutors().Where(e => e.Instructions.Count > 0))
+        foreach (var executor in trace.GetExecutors().Where(e => e.Instructions.Count > 0 && window.Contains(e.Position)))
         {
             var memory = new MemoryHistoryReader(trace.MemoryHistory, executor.Position);
 

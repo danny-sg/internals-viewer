@@ -43,6 +43,17 @@ public class TraceCompileDefinitionTests
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainer([className]));
 
     [Theory]
+    [InlineData("CQScanRowsetNew", "Row Bindings", true)]
+    [InlineData("CStmtSelect", "Output Format", true)]
+    [InlineData("CQScanRowsetNew", "Rowset", false)]
+    public void Some_Fields_Start_Off_Until_They_Are_Turned_On(string className, string field, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsOptional([className], field));
+
+    [Fact]
+    public void A_Hash_Partition_Lists_Only_Its_Row_Count()
+        => Assert.Equal(["Row Count"], TraceCompileDefinition.Default.GetProperties(["CHashWorkfilePartitionInstance"]));
+
+    [Theory]
     [InlineData("CValSSTable", true)]
     [InlineData("CValConstXVar", false)]
     public void A_Table_Value_Read_In_Place_Holds_The_Value(string className, bool expected)
@@ -347,6 +358,13 @@ public class TraceCompileDefinitionTests
         Assert.Equal((true, true), (definition.IsOwned(["CQScanHash"], "Probe Partition Group"),
                                     definition.IsCollapsed(["CQScanHash"], "Probe Partition Group")));
     }
+
+    [Theory]
+    [InlineData("Prefetch Buffer", true)]
+    [InlineData("Client Row", true)]
+    [InlineData("Rowset", false)]
+    public void A_Scan_Holds_Its_Buffer_And_Client_Row_Through_Object_Links(string field, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsObjectLink(["CQScanRowsetNew"], field));
 
     [Theory]
     [InlineData("Query Run", true)]

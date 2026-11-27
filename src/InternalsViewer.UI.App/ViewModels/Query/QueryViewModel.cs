@@ -522,6 +522,8 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
     public TraceTimelineTabViewModel TraceTimelineTab => CreatedTraceTimelineTab ??= new TraceTimelineTabViewModel(this);
 
+    internal SettingsService Settings => _settingsService;
+
     /// <summary>
     /// The queries run against this database, listed beside the SQL editor
     /// </summary>

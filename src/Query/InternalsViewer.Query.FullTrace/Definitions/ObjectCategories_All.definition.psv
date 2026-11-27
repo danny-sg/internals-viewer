@@ -188,7 +188,7 @@ CValExec|Value|Values
 CValExpr|Value|Values
 CValSSTable|Value|Values
 CValHash*|Value|Values
-CColMetaDataCached|Value|Values
+CColMetaDataCached|Output Row|Execution
 CValRow*|Value|Values
 CValSetRange|Value|Values
 CValEs*|Value|Values

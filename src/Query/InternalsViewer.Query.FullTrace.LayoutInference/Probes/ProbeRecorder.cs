@@ -13,6 +13,8 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
 {
     private const string PartialExtension = ".partial";
 
+    private const string BatchSeparator = "\r\nGO\r\n";
+
     private TimeTravelRecorder Recorder { get; } = new(new WinDbgSettings(winDbgPath), NullLogger<TimeTravelRecorder>.Instance);
 
     private QueryRunner Runner => field ??= new QueryRunner(NullLogger<QueryRunner>.Instance,
@@ -44,12 +46,7 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
                                                IProgress<ProgressDetail> progress,
                                                CancellationToken cancellationToken)
     {
-        var statementType = Parser.GetStatementType(probe.SqlText);
-
-        if (statementType is StatementType.Invalid or StatementType.Unknown)
-        {
-            throw new ProbeException($"Probe {probe.Name} is not a statement that can be traced");
-        }
+        var statementType = GetStatementType(probe);
 
         var queryOptions = new QueryOptions();
 
@@ -59,6 +56,60 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
 
         var result = await Runner.TraceQuery(payload, database.Source, eventOptions, symbolsPath, progress, cancellationToken);
 
+        return await LoadAsync(result, probe.SqlText, queryOptions, eventOptions, database, tracePath, progress, cancellationToken);
+    }
+
+    public async Task<TraceResult> RecordBatchAsync(IReadOnlyList<Probe> probes,
+                                                    ProbeDatabase database,
+                                                    string tracePath,
+                                                    IProgress<ProgressDetail> progress,
+                                                    CancellationToken cancellationToken)
+    {
+        foreach (var probe in probes)
+        {
+            if (GetStatementType(probe) == StatementType.Modification)
+            {
+                throw new ProbeException($"Probe {probe.Name} changes data, so it cannot share a trace with other probes");
+            }
+        }
+
+        var queryOptions = new QueryOptions();
+
+        var eventOptions = new EventOptions { RecordTimeTravel = true, CropToQuery = false };
+
+        List<string> batches = [.. probes.Select(p => p.SqlText)];
+
+        var result = await Runner.TraceBatches(batches,
+                                               database.Source,
+                                               queryOptions,
+                                               eventOptions,
+                                               symbolsPath,
+                                               progress,
+                                               cancellationToken);
+
+        var sqlText = string.Join(BatchSeparator, batches);
+
+        return await LoadAsync(result, sqlText, queryOptions, eventOptions, database, tracePath, progress, cancellationToken);
+    }
+
+    private StatementType GetStatementType(Probe probe)
+    {
+        var statementType = Parser.GetStatementType(probe.SqlText);
+
+        return statementType is StatementType.Invalid or StatementType.Unknown
+            ? throw new ProbeException($"Probe {probe.Name} is not a statement that can be traced")
+            : statementType;
+    }
+
+    private async Task<TraceResult> LoadAsync(QueryResult result,
+                                              string sqlText,
+                                              QueryOptions queryOptions,
+                                              EventOptions eventOptions,
+                                              ProbeDatabase database,
+                                              string tracePath,
+                                              IProgress<ProgressDetail> progress,
+                                              CancellationToken cancellationToken)
+    {
         if (!result.IsSuccess)
         {
             throw new ProbeException(result.Message ?? "The query failed");
@@ -76,7 +127,7 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
         {
             ServerName = database.ServerName,
             DatabaseName = database.Name,
-            SqlText = probe.SqlText,
+            SqlText = sqlText,
             QueryOptions = queryOptions,
             EventOptions = eventOptions,
             Result = result,

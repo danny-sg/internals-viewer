@@ -84,9 +84,18 @@ Version|All
 #     to, such as an executor's Program row.
 #   Collapse
 #     the row for Field of a Class object starts collapsed: what it leads to is hidden until its chevron is clicked.
+#   Optional
+#     the row for Field, and what it leads to, is left out of the tree until it is turned on from the field menu of a
+#     Class box. It is still followed, so what it leads to can still give values, names and lines, such as the row sent
+#     to the client. Every other field of the Layout files is in that menu too: a Skip field and a number field that is
+#     not a Property start off, and the others start on.
 #   No Fill Line
 #     a Fill into what Field leads to draws no line, such as a scan's prefetch buffer, which the scan's rowset fills.
 #     Both hang from the scan, so the line adds nothing.
+#   Object Link
+#     the line to what Field leads to only shows that the Class object holds it, and a data path never runs along it,
+#     such as a scan's prefetch buffer and the client row the scan sends a direct select through. The values reach them
+#     along fill lines instead.
 #   Wrapper
 #     a Class object wraps the object it reaches through Field, such as a profiling iterator around the operator's own
 #     iterator, or an executor around the program it runs. It is drawn just above the object it wraps at the same width,
@@ -177,7 +186,9 @@ Version|All
 #     a call to Function asks the object in Object Slot to write into the memory in Target Slot, such as a scan asking
 #     its rowset to fetch the next row into the scan's prefetch buffer. Slots count the call's arguments from 0. Once the
 #     first such call has run, a dotted line leads from the right of the object's box to the box for that memory.
-#     Label is optional: it is written beside the line, and other lines keep clear of it.
+#     Label is optional: it is written beside the line, and other lines keep clear of it. No line leads to a row that
+#     hangs from the object it was sent by when the same object fills that sender too, such as the ODS Row a direct
+#     select's client row sends, which the line into the client row already reaches.
 # Fill Writer|<Function Pattern>|<Target Slot>|<Caller Pattern>|<Caller Slot>
 #     a call to Function made inside a call to Caller fills the memory in its Target Slot for the object in the caller's
 #     Caller Slot. A line leads to what it last filled from that object, or from the object under it that sends what it
@@ -206,7 +217,8 @@ Version|All
 # Detach|<Class>
 #     a box of Class hangs directly from the stage rather than from the object that leads to it, which links to it
 #     instead, such as the row sent to the client. When the stage writes into it, as a Fill Writer line finds, it hangs
-#     from the object that last sent what was written instead, and nothing else links to it.
+#     from the object that last sent what was written instead, and nothing else links to it. It is then drawn below that
+#     object and on its panel.
 # Holds|<Class>
 #     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
 #     path counts it as where the value is held, such as the table value a hash join probe reads.
@@ -248,14 +260,17 @@ Version|All
 #     direct select sends through the scan's client row.
 # HoBt Name|<Class>|<Field>
 #     a Class object is named after the HoBt whose id Field holds, as schema.table for a heap and schema.table.index for
-#     an index, when the database's metadata knows it. The name replaces any other value, and a property row for the
-#     field shows the name before the id.
+#     an index, when the database's metadata knows it. The name replaces any other value.
 # Column Name|<Class>|<Ordinal Field>|<Owner Class>|<HoBt Id Field>
 #     a Class object inside an Owner Class object is named after the column whose id Ordinal Field holds, in the object
 #     of the HoBt the owner's HoBt Id Field holds, when the database's metadata knows it.
 # Object Name|<Class>|<Field>
 #     a Class object is named schema.table after the object whose id Field holds, when the database's metadata knows it
 #     and no HoBt Name line names it. The name replaces any other value.
+# Name Field|<Name>|<Id Field>
+#     every class with an Id Field offers a field called Name beside it, holding the name the id looks up, for the field
+#     menu, a Property rule or a table column. Name is HoBt Name, named as for a HoBt Name line, or Object Name, named
+#     as for an Object Name line.
 # Jump|<Class>|<Field>|<Condition Field>|<Condition Pattern>|<Text>
 #     a Class object whose Condition Field matches Condition Pattern jumps to the item of its list whose index Field
 #     holds, such as a branch instruction. The {Jump} key gives Text followed by that index, such as → 10. Lines for
@@ -410,7 +425,7 @@ Hide|Query Run|CBndOutputs
 Direction|Query Run|Left Right
 Start|Query Run|Statement
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
-Field|AccBindings|HoBt Id|Property
+Field|AccBindings|HoBt Name|Property
 Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|CEsExec|Evaluator|Property
 Field|CEsExec|Program|Own,Name Only,Container
@@ -428,8 +443,6 @@ Field|CHashWorkfilePartitionGroup|Key Compare Expression|Own,Collapse,Container
 Field|CHashWorkfilePartitionGroup|Partitions|Own,Container
 Field|CHashWorkfilePartitionGroup|Active Partition|Link
 Field|CHashWorkfilePartitionInstance|Row Count|Property
-Field|CHashWorkfilePartitionInstance|Page Count|Property
-Field|CHashWorkfilePartitionInstance|Bucket Mask|Property
 Field|CHashWorkfilePartitionInstance|Bitmap Pages|Collapse
 Field|CQScanHash|Build Rebuild Group|Skip
 Field|CQScanHash|Probe Rebuild Group|Skip
@@ -459,9 +472,9 @@ Field|CQScanProfileNew|Inputs|Wrapper,Container
 Field|CQScanRangeNew|Current Range|Property
 Field|CQScanRangeNew|Range Is Set|Property
 Field|CQScanRangeNew|Range Enumerator|Own,Collapse,Container
-Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line
-Field|CQScanRowsetNew|Row Bindings|Own,Collapse
-Field|CQScanRowsetNew|Client Row|Own,Used:Query Run
+Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link
+Field|CQScanRowsetNew|Row Bindings|Own,Collapse,Optional
+Field|CQScanRowsetNew|Client Row|Own,Used:Query Run,Object Link
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
 Field|CQScanTopNew|Top Count Expression|Own,Collapse
@@ -473,6 +486,7 @@ Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
 Field|CRangeEnumeratorSingle|Executor|Own,Container
 Field|CRangeEnumeratorSingle|Range Interval|Container
 Field|CScaOp_Const|Value|Variant
+Field|CStmtSelect|Output Format|Optional
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Output:Operands
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
@@ -496,6 +510,7 @@ Field|CXStmtQuery|Output Executor|Own,Used:Query Run
 Field|CXStmtSelect|Output Executor|Panel:Output:Operands
 Field|CXte|Node Id|Property
 Field|RowsetNewSS|Data Set Session|Skip
+Field|RowsetNewSS|HoBt Name|Property
 Field|RowsetNewSS|Predicate|Collapse
 Field|RowsetNewSS|Row|Own
 Field|SingleColAccessor|Bindings|Own
@@ -563,6 +578,7 @@ Text|Bound Value|{Name}|{Value?Field}
 Class Text|DRgCId|{Field}|{Value}
 Class Text|CXCodeInst|{Handler?'End'}|{Jump},{Match},{Value},{!Value}{Role},{!Value}{!Role}Operand {Parameter 1}
 Class Text|CValEsConstXVar|{Name}|{Value},{!Value}Operand {Index},{!Value}{Value Type}
+Class Text|CValOdsRow|{Name}|
 Class Text|CVal|{Name}|{Value},{!Value}Operand {Index}
 Class Text|CRangeEnumeratorMult::CRangeElem|Range|{Value}
 Class Text|CColMetaDataCached|ODS Row|
@@ -593,9 +609,9 @@ Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
 Record|HeapRowObject|Buffer|Slot
 Hash Row|CValHash|Partition
-HoBt Name|RowsetNewSS|HoBt Id
 HoBt Name|CTableAlias|HoBt Id
-HoBt Name|AccBindings|HoBt Id
+Name Field|HoBt Name|HoBt Id
+Name Field|Object Name|Object Id
 Column Name|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Same Column|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Hash Table|CHashWorkfilePartitionGroup

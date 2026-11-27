@@ -28,9 +28,9 @@ public class LayoutObjectReaderTests
 
         var session = ReadSession(memory);
 
-        var row = Assert.Single(session.Children);
+        var row = session.Children.Single(c => c.Name == "Heap Row");
 
-        Assert.Equal(("Heap Row", "HeapRowObject", Session + (ulong)HeapRowField.Offset), (row.Name, row.Type, row.Address));
+        Assert.Equal(("HeapRowObject", Session + (ulong)HeapRowField.Offset), (row.Type, row.Address));
 
         Assert.Equal(7UL, row.Rows[0][row.Fields.IndexOf(Layout.HeapRow.SlotField)]);
     }
@@ -103,11 +103,11 @@ public class LayoutObjectReaderTests
     {
         var heapRow = (ulong)HeapRowField.Offset;
 
-        var session = ReadSession(new FakeTraceReplay(), [Session + 0x10, Session + heapRow + 0x08]);
+        var session = ReadSession(new FakeTraceReplay(), [Session + 0x158, Session + heapRow + 0x08]);
 
-        Assert.Equal(0x10, session.Fields.Single(f => f.Name == "Pointer+0x10").Offset);
+        Assert.Equal(0x158, session.Fields.Single(f => f.Name == "Pointer+0x158").Offset);
 
-        Assert.Equal(0x08, session.Children[0].Fields.Single(f => f.Name == "Pointer+0x8").Offset);
+        Assert.Equal(0x08, session.Children.Single(c => c.Name == "Heap Row").Fields.Single(f => f.Name == "Pointer+0x8").Offset);
     }
 
     [Fact]
@@ -123,9 +123,9 @@ public class LayoutObjectReaderTests
     [Fact]
     public void An_Address_Between_Fields_Finds_The_Object_But_No_Field()
     {
-        var session = ReadSession(new FakeTraceReplay(), [Session + 0x10]);
+        var session = ReadSession(new FakeTraceReplay(), [Session + 0x158]);
 
-        Assert.Equal((session, -1), session.Find(Session + 0x20));
+        Assert.Equal((session, -1), session.Find(Session + 0x160));
     }
 
     [Fact]
@@ -193,10 +193,10 @@ public class LayoutObjectReaderTests
         var block = ReadBlock([],
                               [
                                   new EmbeddedObject(Session + 0x48, "CMxcContainer", 0x40),
-                                  new EmbeddedObject(Session + 0x60, "HoBtAccess", 0x10)
+                                  new EmbeddedObject(Session + 0x60, "HeapShortRecord", 0x10)
                               ]);
 
-        Assert.Equal([("CMxcContainer", 0x18), ("HoBtAccess", 0x10)], block.Fields.Select(f => (f.Name, f.Length)));
+        Assert.Equal([("CMxcContainer", 0x18), ("HeapShortRecord", 0x10)], block.Fields.Select(f => (f.Name, f.Length)));
     }
 
     [Fact]

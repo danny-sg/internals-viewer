@@ -236,9 +236,14 @@ public sealed partial class CompilationTreeControl
         }
     }
 
-    private void DrawArrows(SKCanvas canvas, CompilationTreeConnection connection, SceneView view, float thickness, SKColor colour)
+    private void DrawArrows(SKCanvas canvas,
+                            CompilationTreeConnection connection,
+                            SceneView view,
+                            float thickness,
+                            SKColor colour,
+                            bool isRoute = false)
     {
-        if (connection.Lines.Count == 0)
+        if (connection.Lines.Count == 0 || (!isRoute && !connection.HasArrow && !IsData(connection)))
         {
             return;
         }
@@ -247,12 +252,13 @@ public sealed partial class CompilationTreeControl
 
         var (first, last) = (connection.Lines[0], connection.Lines[^1]);
 
-        if ((connection.HasArrow || DataFlows.Contains((connection.Source, connection.Target))) && view.IsVisible(last))
+        var arrow = Flow.GetArrow(connection.Source, connection.Target, connection.From, connection.To, connection.HasArrow || isRoute);
+
+        if (arrow == CompilationTreeArrow.Target && view.IsVisible(last))
         {
             DrawArrow(canvas, last.X1, last.Y1, last.X2, last.Y2, view, thickness);
         }
-
-        if (DataFlows.Contains((connection.Target, connection.Source)) && view.IsVisible(first))
+        else if (arrow == CompilationTreeArrow.Source && view.IsVisible(first))
         {
             DrawArrow(canvas, first.X2, first.Y2, first.X1, first.Y1, view, thickness);
         }
@@ -266,7 +272,11 @@ public sealed partial class CompilationTreeControl
 
         var (x, y) = (view.SnapX(toX, thickness), view.SnapY(toY, thickness));
 
-        var (length, half) = ((float)CompilationTreeConnection.ArrowLength * unit, (float)CompilationTreeConnection.ArrowHalfWidth * unit);
+        var lead = Math.Abs(toX - fromX) + Math.Abs(toY - fromY);
+
+        var length = (float)Math.Min(CompilationTreeConnection.ArrowLength, lead) * unit;
+
+        var half = (float)CompilationTreeConnection.ArrowHalfWidth * unit;
 
         var builder = Paints.PathBuilder;
 
@@ -283,8 +293,7 @@ public sealed partial class CompilationTreeControl
         canvas.DrawPath(path, Paints.Shape);
     }
 
-    private bool IsData(CompilationTreeConnection connection)
-        => DataFlows.Contains((connection.Source, connection.Target)) || DataFlows.Contains((connection.Target, connection.Source));
+    private bool IsData(CompilationTreeConnection connection) => Flow.IsData(connection.Source, connection.Target);
 
     private void DrawPanels(SKCanvas canvas, CompilationTreeScene scene, SceneView view)
     {
@@ -420,7 +429,7 @@ public sealed partial class CompilationTreeControl
 
     private void DrawDataPaths(SKCanvas canvas, CompilationTreeScene scene, SceneView view)
     {
-        if (DataFlows.Count == 0)
+        if (!Flow.HasData)
         {
             return;
         }
@@ -462,7 +471,7 @@ public sealed partial class CompilationTreeControl
 
         Paints.HighlightStroke.StrokeWidth = thickness;
 
-        var connections = scene.Connections.Where(IsOnRoute).ToLookup(IsActual);
+        var connections = scene.Connections.Where(c => IsOnRoute(c) && !IsObjectLink(c)).ToLookup(IsActual);
 
         Paints.HighlightStroke.Color = Paints.RouteSourceLine;
 
@@ -489,7 +498,7 @@ public sealed partial class CompilationTreeControl
                 }
             }
 
-            DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color);
+            DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color, true);
         }
     }
 
@@ -498,6 +507,9 @@ public sealed partial class CompilationTreeControl
 
     private bool IsOnRoute(CompilationTreeConnection connection)
         => IsOnRoute(connection.From, connection.Source) && IsOnRoute(connection.To, connection.Target);
+
+    private bool IsObjectLink(CompilationTreeConnection connection)
+        => connection is { From: null, To: null } && RouteBoxesByNode.TryGetValue(connection.Target, out var box) && box.IsObjectLink;
 
     private bool IsOnRoute(long? node, long box)
         => node is { } key ? Route.Contains(key) || RouteBoxes.Contains(key) : RouteBoxes.Contains(box);
@@ -780,6 +792,8 @@ public sealed partial class CompilationTreeControl
 
         Paints.DetailFont.Size = DetailSize * unit;
 
+        Paints.AddressFont.Size = DetailSize * unit;
+
         foreach (var row in box.Rows)
         {
             depths = Math.Max(depths, row.Depth + 1);
@@ -849,19 +863,21 @@ public sealed partial class CompilationTreeControl
             values[depth] = starts[depth] + Math.Min(widest, room) + gap;
         }
 
-        var extras = new float[depths];
+        var cells = new float[depths][];
 
-        for (var depth = 1; depth < depths; depth++)
+        for (var depth = 0; depth < depths; depth++)
         {
-            if (box.Rows.Any(row => row.Depth == depth - 1 && row.Headings.Count > 2))
-            {
-                extras[depth] = values[depth];
+            cells[depth] = new float[GetCellCount(box, depth)];
 
-                values[depth] += GetExtraWidth(box, depth, unit);
+            for (var cell = 0; cell < cells[depth].Length; cell++)
+            {
+                cells[depth][cell] = values[depth];
+
+                values[depth] += GetCellWidth(box, depth, cell, unit);
             }
         }
 
-        return new RowColumns(starts, values, gap, indexRight, indexRights, extras);
+        return new RowColumns(starts, values, gap, indexRight, indexRights, cells);
     }
 
     private float GetValueSpace(CompilationTreeBox box, int depth, float unit)
@@ -874,7 +890,7 @@ public sealed partial class CompilationTreeControl
             {
                 var chevron = row.IsLinked ? (float)CompilationTreeBox.ChevronSpace * unit : 0;
 
-                var text = Paints.DetailFont.MeasureText(row.Detail) + chevron;
+                var text = GetDetailFont(row.IsAddress).MeasureText(row.Detail) + chevron;
 
                 widest = Math.Max(widest, row.IsData ? Math.Max(text, (float)CompilationTreeBox.DataValueWidth * unit) : text);
             }
@@ -884,29 +900,51 @@ public sealed partial class CompilationTreeControl
             }
         }
 
-        var hasExtra = box.Rows.Any(row => row.Depth == depth - 1 && row.Headings.Count > 2);
+        for (var cell = 0; cell < GetCellCount(box, depth); cell++)
+        {
+            widest += GetCellWidth(box, depth, cell, unit);
+        }
 
-        return hasExtra ? widest + GetExtraWidth(box, depth, unit) : widest;
+        return widest;
     }
 
-    private float GetExtraWidth(CompilationTreeBox box, int depth, float unit)
+    private static int GetCellCount(CompilationTreeBox box, int depth)
+    {
+        var count = 0;
+
+        foreach (var row in box.Rows)
+        {
+            if (row.Depth == depth - 1)
+            {
+                count = Math.Max(count, row.TableCellCount);
+            }
+        }
+
+        return count;
+    }
+
+    private float GetCellWidth(CompilationTreeBox box, int depth, int cell, float unit)
     {
         var widest = 0f;
 
         foreach (var row in box.Rows)
         {
-            if (row.Depth == depth && row.Extra.Length > 0)
+            if (row.Depth == depth && cell < row.Cells.Count)
             {
-                widest = Math.Max(widest, Paints.DetailFont.MeasureText(row.Extra));
+                widest = Math.Max(widest, GetDetailFont(row.Cells[cell].IsAddress).MeasureText(row.Cells[cell].Text));
             }
-            else if (row.Depth == depth - 1 && row.Headings.Count > 2)
+            else if (row.Depth == depth - 1 && cell < row.TableCellCount)
             {
-                widest = Math.Max(widest, Paints.NameFont.MeasureText(row.Headings[2]));
+                widest = Math.Max(widest, Paints.NameFont.MeasureText(row.Headings[CompilationTreeRow.FirstCellHeading + cell]));
             }
         }
 
-        return Math.Max((float)CompilationTreeBox.ExtraColumnWidth * unit, widest + RowColumnGap * unit);
+        return Math.Max((float)CompilationTreeBox.CellWidth * unit, widest + RowColumnGap * unit);
     }
+
+    private SKFont GetDetailFont(bool isAddress) => isAddress ? Paints.AddressFont : Paints.DetailFont;
+
+    private SKColor GetDetailColour(bool isAddress, Action? open) => isAddress && open is not null ? Paints.Link : Paints.Text;
 
     private void DrawRowCells(SKCanvas canvas,
                               CompilationTreeBox box,
@@ -934,7 +972,7 @@ public sealed partial class CompilationTreeControl
 
                 var fillLeft = isTable
                     ? columns.GetIndexLine(row.Depth)
-                    : row.IsNameOnly ? GetCellLeft(rect, columns, row.Depth) : columns.GetLine(row.Depth);
+                    : row.IsNameOnly || row.IsValue ? GetCellLeft(rect, columns, row.Depth) : columns.GetLine(row.Depth);
 
                 canvas.DrawRect(new SKRect(fillLeft, top, rect.Right, bottom), Paints.Fill);
             }
@@ -953,7 +991,9 @@ public sealed partial class CompilationTreeControl
                     ? GetRouteFill(node)
                     : row.IsHeld ? Paints.Outside : Paints.Reference;
 
-                canvas.DrawRect(new SKRect(columns.GetLine(row.Depth), top, rect.Right, bottom), Paints.Fill);
+                var dataLeft = row.IsValue ? GetCellLeft(rect, columns, row.Depth) : columns.GetLine(row.Depth);
+
+                canvas.DrawRect(new SKRect(dataLeft, top, rect.Right, bottom), Paints.Fill);
             }
             else if (row is { IsData: false, IsHeld: true, Node: { } held } && Route.Contains(held) && hasValues && !isHeading)
             {
@@ -970,7 +1010,7 @@ public sealed partial class CompilationTreeControl
 
             canvas.DrawRect(new SKRect(lineLeft, top, rect.Right, top + thickness), Paints.Fill);
 
-            for (var depth = 0; depth < (row.IsNameOnly ? row.Depth : row.Depth + 1); depth++)
+            for (var depth = 0; depth < (row.IsNameOnly || row.IsValue ? row.Depth : row.Depth + 1); depth++)
             {
                 DrawColumnLine(canvas, columns.GetLine(depth), top, bottom, thickness);
             }
@@ -980,9 +1020,9 @@ public sealed partial class CompilationTreeControl
                 DrawColumnLine(canvas, columns.GetIndexLine(row.Depth), top, bottom, thickness);
             }
 
-            if (columns.HasExtra(row.Depth) && !isSpanning)
+            if (!isSpanning)
             {
-                DrawColumnLine(canvas, columns.GetExtraLine(row.Depth), top, bottom, thickness);
+                DrawCellLines(canvas, columns, row.Depth, top, bottom, thickness);
             }
 
             if (isHeading)
@@ -994,11 +1034,16 @@ public sealed partial class CompilationTreeControl
 
                 DrawColumnLine(canvas, columns.GetLine(row.Depth + 1), top, bottom, thickness);
 
-                if (columns.HasExtra(row.Depth + 1))
-                {
-                    DrawColumnLine(canvas, columns.GetExtraLine(row.Depth + 1), top, bottom, thickness);
-                }
+                DrawCellLines(canvas, columns, row.Depth + 1, top, bottom, thickness);
             }
+        }
+    }
+
+    private void DrawCellLines(SKCanvas canvas, RowColumns columns, int depth, float top, float bottom, float thickness)
+    {
+        for (var cell = 0; cell < columns.GetCellCount(depth); cell++)
+        {
+            DrawColumnLine(canvas, columns.GetCellLine(depth, cell), top, bottom, thickness);
         }
     }
 
@@ -1022,6 +1067,8 @@ public sealed partial class CompilationTreeControl
 
         Paints.DetailFont.Size = DetailSize * unit;
 
+        Paints.AddressFont.Size = DetailSize * unit;
+
         Paints.TextPaint.Color = Paints.Text;
 
         for (var index = 0; index < box.Rows.Count; index++)
@@ -1032,7 +1079,7 @@ public sealed partial class CompilationTreeControl
 
             var nameLeft = IsSpanning(row) && row.Depth > 0 ? columns.Values[row.Depth - 1] : columns.Starts[row.Depth];
 
-            var valueLeft = columns.Values[row.Depth];
+            var valueLeft = row.IsValue ? nameLeft : columns.Values[row.Depth];
 
             if (row.Index.Length > 0)
             {
@@ -1113,22 +1160,38 @@ public sealed partial class CompilationTreeControl
 
             if (row.Detail.Length > 0 && !row.IsNameOnly && valueLeft < textRight && (hasValues || !row.IsData))
             {
-                canvas.DrawText(Trim(row.Detail, Paints.DetailFont, textRight - valueLeft),
+                var detailFont = GetDetailFont(row.IsAddress);
+
+                Paints.TextPaint.Color = GetDetailColour(row.IsAddress, row.Open);
+
+                canvas.DrawText(Trim(row.Detail, detailFont, textRight - valueLeft),
                                 valueLeft,
                                 baseline,
                                 SKTextAlign.Left,
-                                Paints.DetailFont,
+                                detailFont,
                                 Paints.TextPaint);
+
+                Paints.TextPaint.Color = Paints.Text;
             }
 
-            if (row.Extra.Length > 0 && columns.HasExtra(row.Depth))
+            for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
             {
-                canvas.DrawText(Trim(row.Extra, Paints.DetailFont, valueLeft - columns.Gap - columns.Extras[row.Depth]),
-                                columns.Extras[row.Depth],
+                var cellStart = columns.Cells[row.Depth][cell];
+
+                var found = row.Cells[cell];
+
+                var cellFont = GetDetailFont(found.IsAddress);
+
+                Paints.TextPaint.Color = GetDetailColour(found.IsAddress, found.Open);
+
+                canvas.DrawText(Trim(found.Text, cellFont, columns.GetCellRight(row.Depth, cell) - cellStart),
+                                cellStart,
                                 baseline,
                                 SKTextAlign.Left,
-                                Paints.DetailFont,
+                                cellFont,
                                 Paints.TextPaint);
+
+                Paints.TextPaint.Color = Paints.Text;
             }
 
             var isHovered = ReferenceEquals(row, HoveredRow) || IsMarkedRow(box, index);
@@ -1280,10 +1343,14 @@ public sealed partial class CompilationTreeControl
                             Paints.TextPaint);
         }
 
-        if (row.Headings.Count > 2 && columns.HasExtra(depth))
+        for (var cell = 0; cell < Math.Min(row.TableCellCount, columns.GetCellCount(depth)); cell++)
         {
-            canvas.DrawText(Trim(row.Headings[2], Paints.NameFont, columns.Values[depth] - columns.Gap - columns.Extras[depth]),
-                            columns.Extras[depth],
+            var cellLeft = columns.Cells[depth][cell];
+
+            canvas.DrawText(Trim(row.Headings[CompilationTreeRow.FirstCellHeading + cell],
+                                 Paints.NameFont,
+                                 columns.GetCellRight(depth, cell) - cellLeft),
+                            cellLeft,
                             baseline,
                             SKTextAlign.Left,
                             Paints.NameFont,
@@ -1408,13 +1475,15 @@ public sealed partial class CompilationTreeControl
                                               float Gap,
                                               float IndexRight,
                                               float[] IndexRights,
-                                              float[] Extras)
+                                              float[][] Cells)
     {
-        public bool HasExtra(int depth) => depth < Extras.Length && Extras[depth] > 0;
+        public int GetCellCount(int depth) => depth < Cells.Length ? Cells[depth].Length : 0;
 
-        public float GetNameRight(int depth) => (HasExtra(depth) ? Extras[depth] : Values[depth]) - Gap;
+        public float GetNameRight(int depth) => (GetCellCount(depth) > 0 ? Cells[depth][0] : Values[depth]) - Gap;
 
-        public float GetExtraLine(int depth) => MathF.Round(Extras[depth] - Gap / 2);
+        public float GetCellLine(int depth, int cell) => MathF.Round(Cells[depth][cell] - Gap / 2);
+
+        public float GetCellRight(int depth, int cell) => (cell + 1 < Cells[depth].Length ? Cells[depth][cell + 1] : Values[depth]) - Gap;
 
         public float GetLine(int depth) => MathF.Round(Values[depth] - Gap / 2);
 

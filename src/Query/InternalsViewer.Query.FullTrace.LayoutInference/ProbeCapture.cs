@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.ServiceProcess;
 using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 using InternalsViewer.Query.FullTrace.LayoutInference.Expressions;
@@ -28,9 +29,19 @@ internal static class ProbeCapture
 
     private const string WinDbgOption = "--windbg";
 
+    private const string BatchSizeOption = "--batch-size";
+
     private const string DefaultProbeFolder = "ProbeScripts";
 
     private const string TraceExtension = ".ivtrace";
+
+    private const string BatchPrefix = "Batch_";
+
+    private const string BatchPattern = BatchPrefix + "*" + TraceExtension;
+
+    private const string BatchTimeFormat = "yyyyMMdd_HHmmss_fff";
+
+    private const int DefaultBatchSize = 20;
 
     private const int AttemptCount = 2;
 
@@ -43,6 +54,16 @@ internal static class ProbeCapture
         if (arguments.Get(ServerOption) is not { Length: > 0 } server)
         {
             Console.WriteLine($"{CaptureFlag} and {ExpressionFlag} need {ServerOption} <Connection String>");
+
+            return false;
+        }
+
+        var batchSize = DefaultBatchSize;
+
+        if (arguments.Get(BatchSizeOption) is { } size
+            && (!int.TryParse(size, CultureInfo.InvariantCulture, out batchSize) || batchSize < 1))
+        {
+            Console.WriteLine($"{BatchSizeOption} needs a whole number of probes, 1 or more");
 
             return false;
         }
@@ -115,30 +136,19 @@ internal static class ProbeCapture
             {
                 var path = GetPath(traces, probe.Name);
 
-                result = await RecordAsync(recorder,
-                                           probe,
+                result = await RecordAsync(probe.Name,
+                                           t => recorder.RecordAsync(probe, database, path, new ConsoleProgress(), t),
+                                           () => GetKnownWriter(metadata, probe, path),
                                            database,
                                            service,
-                                           path,
-                                           () => GetKnownWriter(metadata, probe, path),
                                            cancellation.Token);
 
                 recorded += result == ProbeResult.Recorded ? 1 : 0;
             }
 
-            foreach (var expression in expressions.TakeWhile(_ => result != ProbeResult.ServerLost))
+            foreach (var batch in expressions.Chunk(batchSize).TakeWhile(_ => result != ProbeResult.ServerLost))
             {
-                var path = GetPath(expressionTraces, expression.Name);
-
-                var probe = new Probe(expression.Name, path, expression.SqlText, []);
-
-                result = await RecordAsync(recorder,
-                                           probe,
-                                           database,
-                                           service,
-                                           path,
-                                           () => t => WriteExpression(path, expression, t, definition),
-                                           cancellation.Token);
+                result = await RecordBatchAsync(recorder, batch, database, service, expressionTraces, definition, cancellation.Token);
 
                 recorded += result == ProbeResult.Recorded ? 1 : 0;
             }
@@ -157,6 +167,11 @@ internal static class ProbeCapture
             }
         }
 
+        if (expressions.Count > 0)
+        {
+            DeleteUnusedBatches(expressionTraces);
+        }
+
         if (recorded == 0)
         {
             Console.WriteLine("No probe was recorded");
@@ -165,31 +180,30 @@ internal static class ProbeCapture
         return recorded > 0;
     }
 
-    private static async Task<ProbeResult> RecordAsync(ProbeRecorder recorder,
-                                                       Probe probe,
+    private static async Task<ProbeResult> RecordAsync(string name,
+                                                       Func<CancellationToken, Task<TraceResult>> record,
+                                                       Func<Action<TraceResult>> prepare,
                                                        ProbeDatabase database,
                                                        string? service,
-                                                       string path,
-                                                       Func<Action<TraceResult>> prepare,
                                                        CancellationToken cancellationToken)
     {
         for (var attempt = 1; attempt <= AttemptCount; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            Console.WriteLine(attempt == 1 ? $"Recording {probe.Name}" : $"Recording {probe.Name} again");
+            Console.WriteLine(attempt == 1 ? $"Recording {name}" : $"Recording {name} again");
 
             try
             {
                 var complete = prepare();
 
-                complete(await recorder.RecordAsync(probe, database, path, new ConsoleProgress(), cancellationToken));
+                complete(await record(cancellationToken));
 
                 return ProbeResult.Recorded;
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                Console.WriteLine($"  {probe.Name} failed: {exception.Message}");
+                Console.WriteLine($"  {name} failed: {exception.Message}");
             }
 
             if (await database.IsOnlineAsync(cancellationToken))
@@ -204,6 +218,52 @@ internal static class ProbeCapture
         }
 
         return ProbeResult.Failed;
+    }
+
+    private static async Task<ProbeResult> RecordBatchAsync(ProbeRecorder recorder,
+                                                            IReadOnlyList<ExpressionProbe> batch,
+                                                            ProbeDatabase database,
+                                                            string? service,
+                                                            string folder,
+                                                            InferenceDefinition definition,
+                                                            CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(folder, BatchPrefix + DateTime.Now.ToString(BatchTimeFormat, CultureInfo.InvariantCulture) + TraceExtension);
+
+        var name = Path.GetFileNameWithoutExtension(path);
+
+        List<Probe> probes = [.. batch.Select(p => new Probe(p.Name, GetPath(folder, p.Name), p.SqlText, []))];
+
+        Console.WriteLine($"{name} records {string.Join(", ", batch.Select(p => p.Name))}");
+
+        var result = await RecordAsync(name,
+                                       t => recorder.RecordBatchAsync(probes, database, path, new ConsoleProgress(), t),
+                                       () => t => WriteBatch(folder, path, batch, t, definition),
+                                       database,
+                                       service,
+                                       cancellationToken);
+
+        if (result != ProbeResult.Failed || batch.Count == 1)
+        {
+            return result;
+        }
+
+        File.Delete(path);
+
+        Console.WriteLine($"Recording the probes of {name} again in two halves");
+
+        var half = (batch.Count + 1) / 2;
+
+        var first = await RecordBatchAsync(recorder, [.. batch.Take(half)], database, service, folder, definition, cancellationToken);
+
+        if (first == ProbeResult.ServerLost)
+        {
+            return first;
+        }
+
+        var second = await RecordBatchAsync(recorder, [.. batch.Skip(half)], database, service, folder, definition, cancellationToken);
+
+        return second == ProbeResult.ServerLost || first != ProbeResult.Recorded ? second : first;
     }
 
     private static async Task<bool> WaitForServerAsync(ProbeDatabase database, string? service, CancellationToken cancellationToken)
@@ -285,13 +345,48 @@ internal static class ProbeCapture
         return _ => KnownValueFile.Write(path, known);
     }
 
-    private static void WriteExpression(string path, ExpressionProbe expression, TraceResult trace, InferenceDefinition definition)
+    private static void WriteBatch(string folder,
+                                   string path,
+                                   IReadOnlyList<ExpressionProbe> batch,
+                                   TraceResult trace,
+                                   InferenceDefinition definition)
     {
-        ExpressionProbeFile.Write(path, expression);
+        var windows = BatchWindowReader.Read(trace, definition);
 
-        ExpressionProgramFile.Write(path, ExpressionProgramReader.Read(trace));
+        if (windows.Count != batch.Count * 2 - 1)
+        {
+            throw new ProbeException($"{Path.GetFileName(path)} does not hold one batch for each probe and plan cache clear, "
+                                     + "so its probes cannot be told apart");
+        }
 
-        OperatorFile.Write(path, OperatorReader.Read(trace, definition));
+        for (var index = 0; index < batch.Count; index++)
+        {
+            var probePath = GetPath(folder, batch[index].Name);
+
+            var window = windows[index * 2];
+
+            ExpressionProbeFile.Write(probePath, batch[index], new ExpressionProbeSource(path, window));
+
+            ExpressionProgramFile.Write(probePath, ExpressionProgramReader.Read(trace, window));
+
+            OperatorFile.Write(probePath, OperatorReader.Read(trace, definition, window));
+
+            File.Delete(probePath);
+        }
+    }
+
+    private static void DeleteUnusedBatches(string folder)
+    {
+        var used = ExpressionProbeFile.GetProbePaths(folder)
+                                      .Select(p => Path.GetFullPath(ExpressionProbeFile.ReadSource(p).TracePath))
+                                      .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var path in Directory.GetFiles(folder, BatchPattern).Where(p => !used.Contains(Path.GetFullPath(p))))
+        {
+            Console.WriteLine($"Deleting {Path.GetFileName(path)}, no probe reads it");
+
+            File.Delete(path);
+        }
     }
 
     private static string GetPath(string folder, string name)

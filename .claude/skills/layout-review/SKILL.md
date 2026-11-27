@@ -318,15 +318,24 @@ InternalsViewer.Query.FullTrace.LayoutInference.exe C:\Temp\Traces\Probes --capt
 ```
 
 It records only the probes with no trace yet, or whose query has changed, so families can be added one at a time and a
-cancelled run carries on where it stopped. Each probe takes about a minute and 2 to 10 MB, so the whole set runs
-for hours. Capture into a folder that lasts, and keep the machine from sleeping while it runs.
+cancelled run carries on where it stopped. Capture into a folder that lasts, and keep the machine from sleeping while it
+runs.
 
-The traces go in `<Output Folder>\Expressions`. Each has `<Probe>.expression.psv`, the probe it recorded,
-`<Probe>.programs.psv`, its programs, and `<Probe>.operators.psv`, the number fields of every operator object it
-constructed. These are written at capture, so a run does not load the traces again. A trace missing either file is read
-once to write it, which takes about 5 seconds. Delete a file to read its trace again. The operator classes come from the
-`Operator` lines in `Definitions/LayoutInference_All.definition.psv`, and changing them reads every trace again. Every
-run derives from them and writes:
+Most of a recording's cost is fixed: the service restart, attaching TTD and loading the trace. So the probes are recorded
+20 to a trace, `Batch_<yyyyMMdd_HHmmss_fff>.ivtrace`, and `--batch-size <Probes>` changes how many. Each probe is its
+own batch, with the plan cache cleared between them so every probe compiles. A probe's objects are the ones made while
+its call to the `Batch` function in `Definitions/LayoutInference_All.definition.psv` ran, `process_request`. A trace
+that holds any other batch fails, and so does one where a probe fails, and its probes are recorded again in two halves
+until each half records or is a single probe. Probes that change data cannot share a trace.
+
+The probes go in `<Output Folder>\Expressions`. Each has `<Probe>.expression.psv`, the probe it recorded, the batch
+trace and the window of positions it ran in, `<Probe>.programs.psv`, its programs, and `<Probe>.operators.psv`, the
+number fields of every operator object it constructed. These are written at capture, so a run does not load the traces
+again. A probe missing either file has its trace read once to write it, and probes sharing a trace share the read.
+Delete a file to read its trace again. A probe file with no trace or window line was captured on its own, in
+`<Probe>.ivtrace`. Capturing a probe again deletes that file, and a batch trace no probe reads any more is deleted at the
+end of a capture. The operator classes come from the `Operator` lines in the same definition file, and changing them reads
+every trace again. Every run derives from them and writes:
 
 | File | What it holds |
 | --- | --- |

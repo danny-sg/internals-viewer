@@ -46,12 +46,9 @@ public class CompilationTreeRouterTests
 
         var (dataTarget, target) = (Box(3, 400, 300), Box(4, 400, 360));
 
-        HashSet<(long, long)> data = [(1, 3)];
+        CompilationTreeBox[] boxes = [dataSource, source, dataTarget, target];
 
-        var router = new CompilationTreeRouter([dataSource, source, dataTarget, target],
-                                               12,
-                                               new Dictionary<long, CompilationTreePanel>(),
-                                               data);
+        var router = new CompilationTreeRouter(boxes, 12, new Dictionary<long, CompilationTreePanel>(), Flow(boxes, 1, 3));
 
         var dataRoute = router.Route(dataSource, -1, dataTarget)!;
 
@@ -121,9 +118,11 @@ public class CompilationTreeRouterTests
     {
         var (source, target) = (Box(1, 0, 0), Box(2, 400, 300));
 
-        HashSet<(long, long)> data = [isIntoSource ? (2, 1) : (1, 2)];
+        CompilationTreeBox[] boxes = [source, target];
 
-        var router = new CompilationTreeRouter([source, target], 12, new Dictionary<long, CompilationTreePanel>(), data);
+        var flow = isIntoSource ? Flow(boxes, 2, 1) : Flow(boxes, 1, 2);
+
+        var router = new CompilationTreeRouter(boxes, 12, new Dictionary<long, CompilationTreePanel>(), flow);
 
         var route = router.Route(source, -1, target)!;
 
@@ -139,9 +138,9 @@ public class CompilationTreeRouterTests
     {
         var (source, target, other, end) = (Box(1, 0, 0), Box(2, 400, 0), Box(3, 0, 400), Box(4, 600, 400));
 
-        HashSet<(long, long)> data = [(1, 2)];
+        CompilationTreeBox[] boxes = [source, target, other, end];
 
-        var router = new CompilationTreeRouter([source, target, other, end], 12, new Dictionary<long, CompilationTreePanel>(), data);
+        var router = new CompilationTreeRouter(boxes, 12, new Dictionary<long, CompilationTreePanel>(), Flow(boxes, 1, 2));
 
         router.Add(new CompilationTreeConnection(1, -1, 2, [new CompilationTreeLine(100, 11, 400, 11, false)]), true);
 
@@ -149,6 +148,10 @@ public class CompilationTreeRouterTests
 
         Assert.Equal(expected, isClear);
     }
+
+    private static CompilationTreeFlow Flow(IReadOnlyList<CompilationTreeBox> boxes, long from, long to)
+        => new(boxes, new CompilationTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [to] = [from] },
+                                                 new Dictionary<long, IReadOnlyList<long>>()));
 
     private static bool IsVertical(CompilationTreeLine line) => Math.Abs(line.X1 - line.X2) < 0.5 && Math.Abs(line.Y1 - line.Y2) > 0.5;
 

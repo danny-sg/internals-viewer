@@ -55,6 +55,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsNameOnly { get; init; }
 
+    public bool IsObjectLink { get; init; }
+
     public bool IsOutput { get; init; }
 
     public bool IsOutside { get; init; }
@@ -69,6 +71,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public string? Stack { get; init; }
 
+    public IReadOnlyList<TraceCompileProperty> Cells { get; init; } = [];
+
     public long? Container { get; init; }
 
     public string? ValueType { get; init; }
@@ -82,6 +86,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public ulong NamingAddress { get; init; }
 
     public string ObjectClass { get; init; } = string.Empty;
+
+    public string LayoutClass { get; init; } = string.Empty;
 
     public string Title { get; init; } = string.Empty;
 

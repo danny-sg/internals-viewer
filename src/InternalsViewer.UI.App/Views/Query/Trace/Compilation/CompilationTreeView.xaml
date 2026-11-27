@@ -72,9 +72,7 @@
                                     IsChecked="{x:Bind ViewModel.IsFocused, Mode=TwoWay}"
                                     IsEnabled="{x:Bind ViewModel.HasPath, Mode=OneWay}"
                                     Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
-                    <AppBarToggleButton.Icon>
-                        <FontIcon Glyph="&#xE71C;"/>
-                    </AppBarToggleButton.Icon>
+
                 </AppBarToggleButton>
             </CommandBar>
 

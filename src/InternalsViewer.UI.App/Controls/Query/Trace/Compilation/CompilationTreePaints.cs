@@ -19,6 +19,8 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKColor Accent { get; set; } = new(0x00, 0x5F, 0xB8);
 
+    public SKColor Link { get; set; } = new(0x00, 0x3E, 0x92);
+
     public SKColor Text { get; set; } = SKColors.Black;
 
     public SKColor Heading { get; set; } = new(0x8A, 0x8A, 0x8A);
@@ -75,6 +77,8 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKFont DetailFont { get; } = CreateFont(TextTypeface);
 
+    public SKFont AddressFont { get; } = CreateFont(AddressTypeface);
+
     public SKFont BadgeFont { get; } = CreateFont(BadgeTypeface);
 
     public SKFont OperatorFont { get; } = CreateFont(OperatorTypeface);
@@ -84,6 +88,8 @@ internal sealed class CompilationTreePaints : IDisposable
     private float DottedThickness { get; set; }
 
     private static SKTypeface TextTypeface { get; } = SKTypeface.FromFamilyName("Segoe UI Variable Text") ?? SKTypeface.Default;
+
+    private static SKTypeface AddressTypeface { get; } = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
 
     private static SKTypeface OperatorTypeface { get; } =
         SKTypeface.FromFamilyName("Segoe UI Variable Text", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
@@ -141,6 +147,8 @@ internal sealed class CompilationTreePaints : IDisposable
         NameFont.Dispose();
 
         DetailFont.Dispose();
+
+        AddressFont.Dispose();
     }
 
     public void SetDotted(float thickness)

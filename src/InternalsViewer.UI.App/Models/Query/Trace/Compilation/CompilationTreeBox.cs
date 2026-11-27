@@ -17,7 +17,7 @@ public sealed class CompilationTreeBox
 
     public const double IconGap = 6;
 
-    public const double ExtraColumnWidth = 56;
+    public const double CellWidth = 56;
 
     public const double DataValueWidth = 220;
 
@@ -61,6 +61,8 @@ public sealed class CompilationTreeBox
 
     public bool IsOutside { get; init; }
 
+    public bool IsObjectLink { get; init; }
+
     public bool IsData { get; init; }
 
     public bool IsHeld { get; init; }
@@ -70,6 +72,8 @@ public sealed class CompilationTreeBox
     public IReadOnlyList<CompilationTreeBadge> Badges { get; init; } = [];
 
     public IReadOnlyList<CompilationTreeRow> Rows { get; init; } = [];
+
+    public CompilationTreeFieldMenu? FieldMenu { get; init; }
 
     public Action? Open { get; init; }
 

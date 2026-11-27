@@ -16,7 +16,7 @@ using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
-internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePosition at, int root)
+internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePosition at, int root, TraceCompileFields fields)
 {
     private const int MaximumElements = 64;
 
@@ -79,6 +79,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     private const string NameSeparator = " · ";
 
     private const int MaximumOwnerSteps = 8;
+
+    private const int DetailHeading = 1;
+
+    private const int ThirdHeading = 2;
 
     private const string ListSeparator = ", ";
 
@@ -252,6 +256,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         ValueFromPaths();
 
         MarkHolders();
+
+        HideFields();
 
         AddOutside();
 
@@ -473,9 +479,15 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         {
             if (!Layout.IsPresent(className, field, Memory, address)
                 || isSkipped?.Invoke(field) == true
-                || Definition.IsSkipped(RootStage, classes, field.Name))
+                || (Definition.IsSkipped(RootStage, classes, field.Name)
+                    && (!fields.IsShown(className, field.Name) || IsColumn(classes, className, field.Name))))
             {
                 continue;
+            }
+
+            if (field.Target is not null && fields.IsShown(className, field.Name) && ReadPointer(address + (ulong)field.Offset) == 0)
+            {
+                item.EmptyFields.Add(field.Name);
             }
 
             if (Definition.IsUsedField(RootStage, classes, field.Name)
@@ -950,6 +962,11 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     }
 
     private Item? GetSentRow(Item sender) => Items.Values.FirstOrDefault(i => i.Parent == sender.Key && Detached.Contains(i.Key));
+
+    private bool IsSent(Item item) => item.Edge is { Field: null } && Detached.Contains(item.Key);
+
+    private bool IsFilledThroughSender(Item item, long target)
+        => Items.TryGetValue(target, out var written) && IsSent(written) && item.Fills.Contains(written.Parent);
 
     private Item GetSender(Item writer, ILookup<long, Item> children)
     {
@@ -1891,7 +1908,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         item.IsHeld = isHeld;
 
-        item.ValueProperty = new TraceCompileProperty(ValuePropertyName, value, true, isHeld);
+        item.ValueProperty = new TraceCompileProperty(ValuePropertyName, value, true, isHeld, true);
     }
 
     private (ulong Address, string ClassName) FollowPath(ulong address, string className, IReadOnlyList<string> path)
@@ -2600,6 +2617,12 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
             var isWrapper = children[item.Key].Any(c => c.Edge?.Field is { } f && Definition.IsWrapper(classes, f));
 
+            var headings = Definition.GetHeadings(classes);
+
+            var columns = GetColumns(item, headings);
+
+            var stack = GetStack(item, classes);
+
             nodes.Add(new TraceCompileSnapshotNode(item.Key, item.Parent, item.Type, item.Name, item.Address, item.FromPosition)
             {
                 Stage = item.Type == TraceCompileNodeType.Stage ? (int)item.Key : -1,
@@ -2613,33 +2636,42 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 IsData = item.IsData,
                 IsHeld = item.IsHeld,
                 ObjectClass = item.ObjectClass,
+                LayoutClass = item.LayoutClass,
                 NamingAddress = item.NamingAddress,
                 Links = [.. item.Links.Distinct()],
-                Fills = [.. item.Fills.Distinct()],
+                Fills = [.. item.Fills.Distinct().Where(t => !IsFilledThroughSender(item, t))],
                 Sources = GetSources(item),
                 Via = [.. item.Via.Where(v => v != item.Key && Items.ContainsKey(v)).Distinct()],
                 LinkFields = item.LinkFields,
                 LinkValues = item.LinkValues,
-                Properties = [.. GetProperties(item, classes),
-                              .. new[] { item.ValueProperty, item.ReadProperty, item.CurrentProperty }.OfType<TraceCompileProperty>()],
+                Properties = [.. new[] { item.ValueProperty }.OfType<TraceCompileProperty>(),
+                              .. GetProperties(item, classes),
+                              .. GetEmptyFields(item, children),
+                              .. new[] { item.ReadProperty, item.CurrentProperty }
+                                     .OfType<TraceCompileProperty>()
+                                     .Where(p => !fields.IsHidden(item.LayoutClass, p.Name))],
                 IsList = item.Type != TraceCompileNodeType.EmbeddedObject && Definition.IsList(classes),
                 IsNested = item.IsNested,
-                Headings = Definition.GetHeadings(classes),
+                Headings = GetHeadings(item, headings, columns),
+                Cells = GetCells(item, headings, columns, stack),
                 IsCurrent = item.IsCurrent,
-                IsOwned = field is not null && Definition.IsOwned(parentClasses, field),
+                IsOwned = field is not null && Definition.IsOwned(parentClasses, field) || IsSent(item),
                 IsInput = field is not null && Definition.IsInput(parentClasses, field),
                 IsWrapped = field is not null && Definition.IsWrapper(parentClasses, field),
                 IsCollapsed = field is not null && Definition.IsCollapsed(parentClasses, field),
                 IsNameOnly = field is not null && Definition.IsNameOnly(parentClasses, field),
+                IsObjectLink = field is not null && Definition.IsObjectLink(parentClasses, field),
                 IsOutput = item.IsOutput,
                 IsOutside = item.IsOutside,
                 IsDetached = Detached.Contains(item.Key),
                 FillLabels = item.FillLabels,
                 Title = TraceCompileDefinition.Format(text.Title, GetKey),
-                Detail = isWrapper ? string.Empty : TraceCompileDefinition.Format(text.Detail, GetKey),
+                Detail = isWrapper || !IsHeadingShown(item, headings, DetailHeading)
+                    ? string.Empty
+                    : TraceCompileDefinition.Format(text.Detail, GetKey),
                 Panel = panel?.Rule.Name,
                 Align = Definition.GetAlign(classes),
-                Stack = GetStack(item, classes),
+                Stack = stack,
                 Container = Definition.IsContainer(classes) ? item.Key : container,
                 PanelRoot = panel?.Root
             });
@@ -2650,7 +2682,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
             (TraceCompileDefinition.PanelRule Rule, long Root)? GetChildPanel(Item child)
             {
-                if (panel is { } current && !isPanelEnd)
+                if (panel is { } current && (!isPanelEnd || IsSent(child)))
                 {
                     return current;
                 }
@@ -2668,7 +2700,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                     ? own
                     : null;
 
-                Visit(child, childPanel, childPanel is { } entered && child.Edge?.Field == entered.Rule.EndField, childContainer);
+                Visit(child,
+                      childPanel,
+                      childPanel is { } entered && (child.Edge?.Field == entered.Rule.EndField || IsSent(child)),
+                      childContainer);
             }
         }
 
@@ -2734,23 +2769,105 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     private List<TraceCompileProperty> GetProperties(Item item, IReadOnlyList<string> classes)
         => item.Type == TraceCompileNodeType.Stage || item is { Type: TraceCompileNodeType.EmbeddedObject, IsNested: false }
             ? []
-            : [.. Definition.GetProperties(classes).Where(f => IsListed(item, classes, f))
-                                                   .Select(f => (Name: f, Value: GetPropertyText(item, classes, f)))
-                                                   .Where(p => p.Value is { Length: > 0 })
-                                                   .Select(p => new TraceCompileProperty(p.Name, p.Value!))];
+            : [.. Definition.GetProperties(classes).Concat(fields.GetShown(item.LayoutClass)
+                                                                 .Where(f => (FindField(item.LayoutClass, f) is { Target: null }
+                                                                              && !Definition.IsLinkOnly(classes, f))
+                                                                             || GetIdField(item, f) is not null))
+                                                   .Distinct()
+                                                   .Where(f => !fields.IsHidden(item.LayoutClass, f) && IsListed(item, classes, f))
+                                                   .Select(f => (Name: f, Value: GetPropertyText(item, f)))
+                                                   .Where(p => p.Value is { Length: > 0 } || fields.IsShown(item.LayoutClass, p.Name))
+                                                   .Select(p => new TraceCompileProperty(p.Name,
+                                                                                         p.Value ?? string.Empty,
+                                                                                         Address: GetPointerAddress(item, p.Name)))];
 
-    private string? GetPropertyText(Item item, IReadOnlyList<string> classes, string field)
+    private string? GetPropertyText(Item item, string field)
     {
-        var text = GetText(item, field);
+        if (GetIdField(item, field) is { } idField)
+        {
+            return GetNameText(item, field, idField);
+        }
 
-        return text is not null
-               && field == Definition.GetHoBtNameField(classes)
-               && FindField(item.LayoutClass, field) is { } hobtField
-               && TryReadNumber(item.Address + (ulong)hobtField.Offset, hobtField.Length, out var hobt)
-               && tree.GetHoBtName(hobt) is { } name
-            ? $"{name}{NameSeparator}{text}"
-            : text;
+        if (GetPointerField(item, field) is { } pointerField)
+        {
+            return item.Address != 0 && Memory.TryRead(item.Address + (ulong)pointerField.Offset, out ulong pointer)
+                ? $"0x{pointer:X16}"
+                : null;
+        }
+
+        return field != ValueKey && FindField(item.LayoutClass, field) is not null
+            ? GetFieldText(item.Address, item.LayoutClass, field)
+            : GetText(item, field);
     }
+
+    private MemoryField? GetPointerField(Item item, string field)
+        => FindField(item.LayoutClass, field) is { Target: null, IsPointer: true, IsFunction: false, IsLiteral: false } pointerField
+            ? pointerField
+            : null;
+
+    private ulong? GetPointerAddress(Item item, string field)
+        => GetPointerField(item, field) is { } pointerField
+            ? item.Address != 0 ? ReadPointer(item.Address + (ulong)pointerField.Offset) : 0
+            : null;
+
+    private MemoryField? GetIdField(Item item, string nameField)
+        => Definition.GetIdField(nameField) is { } idField ? FindField(item.LayoutClass, idField) : null;
+
+    private string? GetNameText(Item item, string nameField, MemoryField idField)
+    {
+        if (!TryReadNumber(item.Address + (ulong)idField.Offset, idField.Length, out var id))
+        {
+            return null;
+        }
+
+        return nameField == TraceCompileDefinition.HoBtNameField ? tree.GetHoBtName(id) : tree.GetObjectName((int)id);
+    }
+
+    private List<string> GetColumns(Item item, IReadOnlyList<string> headings)
+        => headings.Count == 0
+            ? []
+            : [.. fields.GetShown(item.LayoutClass)
+                        .Where(f => f != TraceCompileFields.ValueField && !headings.Contains(f))
+                        .Select(f => (Name: f, Field: FindField(item.LayoutClass, f), Id: GetIdField(item, f)))
+                        .Where(f => f.Field is not null || f.Id is not null)
+                        .OrderBy(f => f.Field?.Offset ?? f.Id!.Offset)
+                        .ThenBy(f => f.Id is not null)
+                        .Select(f => f.Name)];
+
+    private bool IsHeadingShown(Item item, IReadOnlyList<string> headings, int heading)
+        => heading >= headings.Count || !fields.IsHidden(item.LayoutClass, headings[heading]);
+
+    private List<string> GetHeadings(Item item, IReadOnlyList<string> headings, List<string> columns)
+    {
+        if (headings.Count == 0)
+        {
+            return [];
+        }
+
+        List<string> shown = [headings[0], IsHeadingShown(item, headings, DetailHeading) ? headings[DetailHeading] : string.Empty];
+
+        if (headings.Count > ThirdHeading && IsHeadingShown(item, headings, ThirdHeading))
+        {
+            shown.Add(headings[ThirdHeading]);
+        }
+
+        return [.. shown, .. columns];
+    }
+
+    private List<TraceCompileProperty> GetCells(Item item, IReadOnlyList<string> headings, List<string> columns, string? stack)
+    {
+        List<TraceCompileProperty> cells = headings.Count > ThirdHeading && IsHeadingShown(item, headings, ThirdHeading)
+            ? [new TraceCompileProperty(headings[ThirdHeading], stack ?? string.Empty)]
+            : [];
+
+        return [.. cells,
+                .. columns.Select(c => new TraceCompileProperty(c,
+                                                                GetPropertyText(item, c) ?? string.Empty,
+                                                                Address: GetPointerAddress(item, c)))];
+    }
+
+    private bool IsColumn(IReadOnlyList<string> classes, string className, string field)
+        => fields.IsShown(className, field) && Definition.GetHeadings(classes).Count > 0;
 
     private void NameColumns()
     {
@@ -2821,6 +2938,50 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
             page.IsHeld = true;
         }
+    }
+
+    private static IEnumerable<TraceCompileProperty> GetEmptyFields(Item item, ILookup<long, Item> children)
+        => item.EmptyFields.Distinct()
+                           .Where(f => !item.LinkFields.ContainsValue(f) && !children[item.Key].Any(c => c.Edge?.Field == f))
+                           .Select(f => new TraceCompileProperty(f, string.Empty));
+
+    private void HideFields()
+    {
+        foreach (var item in Items.Values.Where(i => fields.IsHidden(i.LayoutClass, TraceCompileFields.ValueField)))
+        {
+            item.Value = null;
+
+            item.IsData = false;
+
+            item.IsHeld = false;
+
+            item.ValueProperty = null;
+        }
+
+        foreach (var item in Items.Values.Where(i => i.Edge?.Field is { } field && IsHidden(i.Parent, field)).ToList())
+        {
+            if (Items.ContainsKey(item.Key))
+            {
+                RemoveTree(item);
+            }
+        }
+
+        foreach (var item in Items.Values)
+        {
+            foreach (var (target, field) in item.LinkFields.Where(l => IsHidden(item.Key, l.Value)).ToList())
+            {
+                item.Links.Remove(target);
+
+                item.LinkFields.Remove(target);
+            }
+        }
+
+        bool IsHidden(long owner, string field)
+            => Items.TryGetValue(owner, out var parent)
+               && GetRuleClasses(parent.LayoutClass) is var classes
+               && (fields.IsHidden(parent.LayoutClass, field)
+                   || IsColumn(classes, parent.LayoutClass, field)
+                   || (Definition.IsOptional(classes, field) && !fields.IsShown(parent.LayoutClass, field)));
     }
 
     private void MarkHolders()
@@ -3313,6 +3474,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         public TracePosition? ReadAt { get; set; }
 
         public Dictionary<long, string> LinkFields { get; } = [];
+
+        public List<string> EmptyFields { get; } = [];
 
         public Dictionary<string, string> LinkValues { get; } = [];
 

@@ -24,13 +24,14 @@ internal static class LayoutInferenceCommand
 
     private const string Usage = """
         Usage: LayoutInference <Output Folder> [<Trace File Or Folder> etc.] [--symbols <Symbols Folder>]
-                               [--capture] [--capture-expressions]
+                               [--capture] [--capture-expressions [--batch-size <Probes>]]
                                [--server <Connection String> [--probes <Probe Folder>] [--windbg <WinDbg Path>] [--keep]]
 
         Every run reads the probe traces in <Output Folder>\Traces and any other traces given, and derives expression
         parameters and operator fields from the traces in <Output Folder>\Expressions.
         --capture records the probes into <Output Folder>\Traces first. Probes only need capturing again when they change.
-        --capture-expressions records the expression probes that are not captured yet, or whose query changed.
+        --capture-expressions records the expression probes that are not captured yet, or whose query changed. They are
+        recorded 20 to a trace, or as many as --batch-size gives.
         """;
 
     public static async Task<int> RunAsync(string[] args)
@@ -68,7 +69,7 @@ internal static class LayoutInferenceCommand
 
             var traces = GetTraces([captured, .. arguments.Positional.Skip(1)]);
 
-            var expressionTraces = GetTraces([Path.Combine(output, ProbeCapture.ExpressionFolder)]);
+            var expressionTraces = ExpressionProbeFile.GetProbePaths(Path.Combine(output, ProbeCapture.ExpressionFolder));
 
             if (traces.Count == 0 && expressionTraces.Count == 0)
             {
@@ -166,7 +167,9 @@ internal static class LayoutInferenceCommand
 
     private static async Task<int> DeriveAsync(string output, IReadOnlyList<string> paths, string symbols, InferenceDefinition definition)
     {
-        var traces = new List<ExpressionTrace>();
+        var captured = new Dictionary<string, ExpressionTrace>(StringComparer.OrdinalIgnoreCase);
+
+        var unread = new List<(string Path, ExpressionProbe Probe, ExpressionProbeSource Source)>();
 
         foreach (var path in paths)
         {
@@ -177,11 +180,28 @@ internal static class LayoutInferenceCommand
                 continue;
             }
 
-            if (await ReadCaptureAsync(path, symbols, definition) is { } capture)
+            var source = ExpressionProbeFile.ReadSource(path);
+
+            if (ExpressionProgramFile.Read(path, source.TracePath) is { } programs
+                && OperatorFile.Read(path, source.TracePath, definition.OperatorText) is { } operators)
             {
-                traces.Add(new ExpressionTrace(probe, capture.Programs, capture.Operators));
+                captured[path] = new ExpressionTrace(probe, programs, operators);
+            }
+            else
+            {
+                unread.Add((path, probe, source));
             }
         }
+
+        foreach (var trace in unread.GroupBy(u => u.Source.TracePath, StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var (path, read) in await ReadCapturesAsync(trace.Key, [.. trace], symbols, definition))
+            {
+                captured[path] = read;
+            }
+        }
+
+        List<ExpressionTrace> traces = [.. paths.Where(captured.ContainsKey).Select(p => captured[p])];
 
         Directory.CreateDirectory(output);
 
@@ -199,52 +219,59 @@ internal static class LayoutInferenceCommand
         return 0;
     }
 
-    private static async Task<(ExpressionCapture Programs, OperatorCapture Operators)?> ReadCaptureAsync(string path,
-                                                                                                     string symbols,
-                                                                                                     InferenceDefinition definition)
+    private static async Task<List<(string Path, ExpressionTrace Trace)>> ReadCapturesAsync(
+        string tracePath,
+        IReadOnlyList<(string Path, ExpressionProbe Probe, ExpressionProbeSource Source)> probes,
+        string symbols,
+        InferenceDefinition definition)
     {
-        var programs = ExpressionProgramFile.Read(path);
-
-        var operators = OperatorFile.Read(path, definition.OperatorText);
-
-        if (programs is not null && operators is not null)
+        if (!File.Exists(tracePath))
         {
-            return (programs, operators);
+            Console.WriteLine($"Not found: {tracePath}");
+
+            return [];
         }
 
-        Console.WriteLine($"Reading {path}");
+        Console.WriteLine($"Reading {tracePath}");
 
         try
         {
-            if (await TraceExportLoader.LoadAsync(path, symbols) is not { } result)
+            if (await TraceExportLoader.LoadAsync(tracePath, symbols) is not { } result)
             {
-                Console.WriteLine($"No Full Trace in {path}");
+                Console.WriteLine($"No Full Trace in {tracePath}");
 
-                return null;
+                return [];
             }
 
-            if (programs is null)
-            {
-                programs = ExpressionProgramReader.Read(result);
+            var traces = new List<(string Path, ExpressionTrace Trace)>();
 
-                ExpressionProgramFile.Write(path, programs);
+            foreach (var (path, probe, source) in probes)
+            {
+                if (ExpressionProgramFile.Read(path, tracePath) is not { } programs)
+                {
+                    programs = ExpressionProgramReader.Read(result, source.Window);
+
+                    ExpressionProgramFile.Write(path, programs);
+                }
+
+                if (OperatorFile.Read(path, tracePath, definition.OperatorText) is not { } operators)
+                {
+                    operators = OperatorReader.Read(result, definition, source.Window);
+
+                    OperatorFile.Write(path, operators);
+                }
+
+                traces.Add((path, new ExpressionTrace(probe, programs, operators)));
             }
 
-            if (operators is null)
-            {
-                operators = OperatorReader.Read(result, definition);
-
-                OperatorFile.Write(path, operators);
-            }
-
-            return (programs, operators);
+            return traces;
         }
         catch (Exception exception) when (exception is InvalidDataException or FormatException or OverflowException
                                                      or JsonException or IOException)
         {
-            Console.WriteLine($"Could not read {path}: {exception.Message}");
+            Console.WriteLine($"Could not read {tracePath}: {exception.Message}");
 
-            return null;
+            return [];
         }
     }
 

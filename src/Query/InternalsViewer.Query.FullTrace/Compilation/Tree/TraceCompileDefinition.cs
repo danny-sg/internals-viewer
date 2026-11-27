@@ -9,6 +9,10 @@ namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
 internal sealed partial class TraceCompileDefinition
 {
+    public const string HoBtNameField = "HoBt Name";
+
+    public const string ObjectNameField = "Object Name";
+
     private const string TreeKind = "CompilationTree";
 
     private const string StagesKey = "Stages";
@@ -48,11 +52,15 @@ internal sealed partial class TraceCompileDefinition
 
     private const string CollapseKey = "Collapse";
 
+    private const string OptionalKey = "Optional";
+
     private const string NameOnlyKey = "Name Only";
 
     private const string InputKey = "Input";
 
     private const string NoFillLineKey = "No Fill Line";
+
+    private const string ObjectLinkKey = "Object Link";
 
     private const string OutputKey = "Output";
 
@@ -170,6 +178,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string ColumnNameKey = "Column Name";
 
+    private const string NameFieldKey = "Name Field";
+
     private const string SameColumnKey = "Same Column";
 
     private const string HashTableKey = "Hash Table";
@@ -257,6 +267,7 @@ internal sealed partial class TraceCompileDefinition
                                    HashSet<(string Class, string Field)> owned,
                                    HashSet<(string Class, string Field)> wrappers,
                                    HashSet<(string Class, string Field)> collapsedFields,
+                                   HashSet<(string Class, string Field)> optionalFields,
                                    Dictionary<string, List<OutputRule>> outputs,
                                    Dictionary<(string Class, string Field), PanelRule> panels,
                                    Dictionary<string, string> aligns,
@@ -320,6 +331,8 @@ internal sealed partial class TraceCompileDefinition
         Wrappers = wrappers;
 
         CollapsedFields = collapsedFields;
+
+        OptionalFields = optionalFields;
 
         Outputs = outputs;
 
@@ -438,6 +451,8 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<(string Class, string Field)> CollapsedFields { get; }
 
+    private HashSet<(string Class, string Field)> OptionalFields { get; }
+
     private Dictionary<string, List<OutputRule>> Outputs { get; }
 
     private Dictionary<(string Class, string Field), PanelRule> Panels { get; }
@@ -524,6 +539,8 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, ColumnNameRule> ColumnNames { get; init; } = [];
 
+    private Dictionary<string, string> NameFields { get; init; } = [];
+
     private Dictionary<string, ColumnNameRule> SameColumns { get; init; } = [];
 
     private HashSet<string> HashTables { get; init; } = [];
@@ -547,6 +564,8 @@ internal sealed partial class TraceCompileDefinition
     private HashSet<(string Class, string Field)> InputFields { get; init; } = [];
 
     private HashSet<(string Class, string Field)> NoFillLineFields { get; init; } = [];
+
+    private HashSet<(string Class, string Field)> ObjectLinkFields { get; init; } = [];
 
     private Dictionary<string, NodeRule?> Matches { get; } = new(StringComparer.Ordinal);
 
@@ -610,6 +629,8 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsCollapsed(IEnumerable<string> classNames, string field) => classNames.Any(c => CollapsedFields.Contains((c, field)));
 
+    public bool IsOptional(IEnumerable<string> classNames, string field) => classNames.Any(c => OptionalFields.Contains((c, field)));
+
     public string? GetAlign(IEnumerable<string> classNames) => Find(Aligns, classNames);
 
     public string? GetStackField(IEnumerable<string> classNames) => Find(Stacks, classNames);
@@ -634,6 +655,10 @@ internal sealed partial class TraceCompileDefinition
     public string? GetHoBtNameField(IEnumerable<string> classNames) => Find(HoBtNames, classNames);
 
     public string? GetObjectNameField(IEnumerable<string> classNames) => Find(ObjectNames, classNames);
+
+    public string? GetIdField(string nameField) => NameFields.GetValueOrDefault(nameField);
+
+    public IEnumerable<string> GetNameFields(string idField) => NameFields.Where(n => n.Value == idField).Select(n => n.Key);
 
     public ColumnNameRule? GetColumnName(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(ColumnNames.ContainsKey) is { } className ? ColumnNames[className] : null;
@@ -675,6 +700,8 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsFillLineHidden(IEnumerable<string> classNames, string field)
         => classNames.Any(c => NoFillLineFields.Contains((c, field)));
+
+    public bool IsObjectLink(IEnumerable<string> classNames, string field) => classNames.Any(c => ObjectLinkFields.Contains((c, field)));
 
     public string? GetSendsTo(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(SendsTo.ContainsKey) is { } className ? SendsTo[className] : null;
@@ -775,6 +802,8 @@ internal sealed partial class TraceCompileDefinition
 
         var collapsedFields = new HashSet<(string Class, string Field)>();
 
+        var optionalFields = new HashSet<(string Class, string Field)>();
+
         var outputs = new Dictionary<string, List<OutputRule>>(StringComparer.Ordinal);
 
         var panels = new Dictionary<(string Class, string Field), PanelRule>();
@@ -796,6 +825,8 @@ internal sealed partial class TraceCompileDefinition
         var inputFields = new HashSet<(string Class, string Field)>();
 
         var noFillLineFields = new HashSet<(string Class, string Field)>();
+
+        var objectLinkFields = new HashSet<(string Class, string Field)>();
 
         var fillWriters = new List<FillWriterRule>();
 
@@ -866,6 +897,8 @@ internal sealed partial class TraceCompileDefinition
         var hobtNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var objectNames = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var nameFields = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var columnNames = new Dictionary<string, ColumnNameRule>(StringComparer.Ordinal);
 
@@ -1115,6 +1148,10 @@ internal sealed partial class TraceCompileDefinition
                     objectNames[columns[1]] = columns[2];
                     break;
 
+                case NameFieldKey when columns.Length == FieldColumnCount && columns[1] is HoBtNameField or ObjectNameField:
+                    nameFields[columns[1]] = columns[2];
+                    break;
+
                 case ColumnNameKey when columns.Length == ColumnNameColumnCount:
                     columnNames[columns[1]] = new ColumnNameRule(columns[2], columns[3], columns[4]);
                     break;
@@ -1186,6 +1223,7 @@ internal sealed partial class TraceCompileDefinition
                                           owned,
                                           wrappers,
                                           collapsedFields,
+                                          optionalFields,
                                           outputs,
                                           panels,
                                           aligns,
@@ -1232,6 +1270,7 @@ internal sealed partial class TraceCompileDefinition
             Writers = writers,
             HoBtNames = hobtNames,
             ObjectNames = objectNames,
+            NameFields = nameFields,
             ColumnNames = columnNames,
             SameColumns = sameColumns,
             HashTables = hashTables,
@@ -1246,7 +1285,8 @@ internal sealed partial class TraceCompileDefinition
             SendsTo = sendsTo,
             NameOnlyFields = nameOnlyFields,
             InputFields = inputFields,
-            NoFillLineFields = noFillLineFields
+            NoFillLineFields = noFillLineFields,
+            ObjectLinkFields = objectLinkFields
         };
 
         void AddFieldRule(string line, string className, string field, string[] rule)
@@ -1281,6 +1321,10 @@ internal sealed partial class TraceCompileDefinition
                     collapsedFields.Add((className, field));
                     break;
 
+                case [OptionalKey]:
+                    optionalFields.Add((className, field));
+                    break;
+
                 case [NameOnlyKey]:
                     nameOnlyFields.Add((className, field));
                     break;
@@ -1291,6 +1335,10 @@ internal sealed partial class TraceCompileDefinition
 
                 case [NoFillLineKey]:
                     noFillLineFields.Add((className, field));
+                    break;
+
+                case [ObjectLinkKey]:
+                    objectLinkFields.Add((className, field));
                     break;
 
                 case [WrapperKey]:

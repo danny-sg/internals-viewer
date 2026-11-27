@@ -1074,7 +1074,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             return;
         }
 
-        var tree = new CompilationTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory, kind);
+        var tree = new CompilationTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory, kind, Query.Settings);
 
         tree.ChangesChanged += OnCompilationChangesChanged;
 

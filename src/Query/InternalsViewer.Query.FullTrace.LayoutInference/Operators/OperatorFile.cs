@@ -32,9 +32,9 @@ internal static class OperatorFile
 
     private static readonly UTF8Encoding TextEncoding = new(false);
 
-    public static OperatorCapture? Read(string tracePath, string patterns)
+    public static OperatorCapture? Read(string probePath, string tracePath, string patterns)
     {
-        var path = GetPath(tracePath);
+        var path = GetPath(probePath);
 
         if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) < File.GetLastWriteTimeUtc(tracePath))
         {

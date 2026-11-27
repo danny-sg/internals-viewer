@@ -1202,6 +1202,34 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Fill_Into_A_Sent_Row_Draws_No_Line_When_The_Same_Object_Fills_Its_Sender()
+    {
+        var snapshot = BuildSentRow(valueClass: "CValOdsRow",
+                                    isOperand: true,
+                                    fills: [(Range, Value, At(170), null), (Range, Column, At(170), null)]).GetSnapshot(At(180), 1);
+
+        var (value, column) = (snapshot.Nodes.Single(n => n.Address == Value).Key, snapshot.Nodes.Single(n => n.Address == Column).Key);
+
+        var fillers = snapshot.Nodes.Where(n => n.Fills.Contains(value)).ToList();
+
+        Assert.Equal((1, false), (fillers.Count, fillers.Exists(n => n.Fills.Contains(column))));
+    }
+
+    [Fact]
+    public void A_Sent_Row_Sits_Below_Its_Sender_On_Its_Panel_And_What_It_Sends_To_Is_Off_It()
+    {
+        var snapshot = BuildSentRow(valueClass: "CValOdsRow", isOperand: true).GetSnapshot(At(180), 1);
+
+        var sender = snapshot.Nodes.Single(n => n.Address == Value);
+
+        var column = snapshot.Nodes.Single(n => n.Address == Column);
+
+        var outside = snapshot.Nodes.Single(n => n.IsOutside);
+
+        Assert.Equal(("Output", "Output", true, (string?)null), (sender.Panel, column.Panel, column.IsOwned, outside.Panel));
+    }
+
+    [Fact]
     public void A_Statement_Row_No_Executor_Writes_Into_Is_Left_Out()
     {
         var snapshot = BuildSentRow([(Top, Column, At(170))]).GetSnapshot(At(180));
@@ -1579,6 +1607,30 @@ public class TraceCompileTreeTests
     [Fact]
     public void An_Instruction_Lists_The_Values_It_Takes_And_The_Value_It_Leaves()
     {
+        var snapshot = BuildInstructions().GetSnapshot(At(10));
+
+        var stacks = Enumerable.Range(0, 5)
+                               .Select(i => snapshot.Nodes.Single(n => n.Address == Instructions + (ulong)(i * 0x20)).Stack);
+
+        Assert.Equal("Push 1|Push 1|Pop 2, Push 1|Pop 1|", string.Join("|", stacks));
+    }
+
+    [Fact]
+    public void A_Table_Column_Turned_Off_Leaves_Its_Heading_And_Cells_Out()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>(),
+                                            new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["CXCodeInst"] = new HashSet<string> { "Operand", "Stack" }
+                                            });
+
+        var load = BuildInstructions().GetSnapshot(At(10), fields: fields).Nodes.Single(n => n.Address == Instructions);
+
+        Assert.Equal(("Handler,", 0, string.Empty), (string.Join(",", load.Headings), load.Cells.Count, load.Detail));
+    }
+
+    private static TraceCompileTree BuildInstructions()
+    {
         var store = Build([Block(Compiled, 0x80, 1), Block(Instructions, 0xA0, 1)],
                           [(5, Compiled + 0x18, BitConverter.GetBytes(Instructions)),
                            (5, Instructions, BitConverter.GetBytes(LoadHandler)),
@@ -1599,19 +1651,12 @@ public class TraceCompileTreeTests
             [ContainsHandler] = "BranchPopXcXcBl"
         };
 
-        var tree = TraceCompileTree.Build(store,
-                                          Compile,
-                                          [Compile],
-                                          [Construct(Compiled, "CEsComp", 3)],
-                                          (_, _) => null,
-                                          getSymbol: symbols.GetValueOrDefault);
-
-        var snapshot = tree.GetSnapshot(At(10));
-
-        var stacks = Enumerable.Range(0, 5)
-                               .Select(i => snapshot.Nodes.Single(n => n.Address == Instructions + (ulong)(i * 0x20)).Stack);
-
-        Assert.Equal("Push 1|Push 1|Pop 2, Push 1|Pop 1|", string.Join("|", stacks));
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile],
+                                      [Construct(Compiled, "CEsComp", 3)],
+                                      (_, _) => null,
+                                      getSymbol: symbols.GetValueOrDefault);
     }
 
     [Fact]
@@ -1919,11 +1964,118 @@ public class TraceCompileTreeTests
     [Fact]
     public void A_Column_Binding_Is_Named_After_Its_Column_And_Its_Bindings_Name_Their_HoBt()
     {
-        const ulong hobtId = 72057594047234048;
+        var nodes = BuildBindings().GetSnapshot(At(160), 1, ShowRowBindings).Nodes;
+
+        var properties = nodes.Single(n => n.Address == Bindings).Properties;
+
+        Assert.Equal(("TextField", "HoBt Name=dbo.HeapTable"),
+                     (nodes.Single(n => n.Name == "ColumnBinding").Title, string.Join(",", properties.Select(p => $"{p.Name}={p.Value}"))));
+    }
+
+    [Fact]
+    public void Row_Bindings_Are_Left_Out_Until_They_Are_Turned_On()
+        => Assert.Equal((false, true),
+                        (BuildBindings().GetSnapshot(At(160), 1).Nodes.Any(n => n.Address == Bindings),
+                         BuildBindings().GetSnapshot(At(160), 1, ShowRowBindings).Nodes.Any(n => n.Address == Bindings)));
+
+    [Fact]
+    public void A_Field_Turned_Off_Is_Left_Out_With_What_It_Leads_To()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["CQScanTableScanNew"] = new HashSet<string> { "Row Bindings" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["AccBindings"] = new HashSet<string> { "HoBt Name", "Column Bindings" }
+                                            });
+
+        var nodes = BuildBindings().GetSnapshot(At(160), 1, fields).Nodes;
+
+        Assert.Equal((0, false), (nodes.Single(n => n.Address == Bindings).Properties.Count, nodes.Any(n => n.Name == "ColumnBinding")));
+    }
+
+    [Fact]
+    public void A_Field_Turned_On_With_Nothing_In_It_Shows_Empty()
+    {
+        var store = Build([Block(Iterator, 0xE8, 140)], [(150, Iterator + 0x10, [1])]);
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                          (_, _) => null);
+
+        var iterator = tree.GetSnapshot(At(160), 1, ShowRowBindings).Nodes.Single(n => n.Address == Iterator);
+
+        Assert.Contains(iterator.Properties, p => p is { Name: "Row Bindings", Value: "" });
+    }
+
+    [Fact]
+    public void A_Field_Turned_On_For_A_Table_Is_A_Column_With_A_Cell_In_Each_Row()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["CQScanTableScanNew"] = new HashSet<string> { "Row Bindings" },
+                                                ["ColumnBinding"] = new HashSet<string> { "Maximum Length" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>());
+
+        var binding = BuildBindings().GetSnapshot(At(160), 1, fields).Nodes.Single(n => n.Name == "ColumnBinding");
+
+        Assert.Equal(("Column,Type · Offset,Maximum Length", "8"),
+                     (string.Join(",", binding.Headings), string.Join(",", binding.Cells.Select(c => c.Value))));
+    }
+
+    [Fact]
+    public void A_Pointer_Column_Shows_Its_Address_In_Full_And_Carries_It()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["CQScanTableScanNew"] = new HashSet<string> { "Row Bindings" },
+                                                ["ColumnBinding"] = new HashSet<string> { "Column Attributes" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>());
+
+        var cell = BuildBindings().GetSnapshot(At(160), 1, fields).Nodes.Single(n => n.Name == "ColumnBinding").Cells.Single();
+
+        Assert.Equal(($"0x{Bindings:X16}", (ulong?)Bindings), (cell.Value, cell.Address));
+    }
+
+    [Fact]
+    public void A_Table_Type_Lists_Its_Columns_Before_Its_Other_Fields()
+    {
+        var choices = BuildBindings().GetFieldChoices("ColumnBinding", 1);
+
+        Assert.Equal((("Type · Offset", true), false),
+                     ((choices[0].Name, choices[0].IsDefault), choices.Any(c => c.Name == "Column")));
+    }
+
+    [Fact]
+    public void A_Type_Lists_Its_Fields_With_What_Shows_By_Default()
+    {
+        var choices = BuildBindings().GetFieldChoices("CQScanTableScanNew", 1).ToDictionary(c => c.Name, c => c.IsDefault);
+
+        Assert.Equal((false, true, true), (choices["Row Bindings"], choices["Rowset"], choices["Prefetch Buffer"]));
+    }
+
+    private const ulong BindingsHoBtId = 72057594047234048;
+
+    private static TraceCompileFields ShowRowBindings { get; } =
+        new(new Dictionary<string, IReadOnlySet<string>> { ["CQScanTableScanNew"] = new HashSet<string> { "Row Bindings" } },
+            new Dictionary<string, IReadOnlySet<string>>());
+
+    private static TraceCompileTree BuildBindings()
+    {
+        const ulong hobtId = BindingsHoBtId;
 
         var column = new byte[0x50];
 
         BitConverter.GetBytes((ushort)2).CopyTo(column, 0x04);
+
+        BitConverter.GetBytes((ushort)8).CopyTo(column, 0x3C);
+
+        BitConverter.GetBytes(Bindings).CopyTo(column, 0x18);
 
         var store = Build([Block(Iterator, 0xE8, 140), Block(Bindings, 0x110, 140), Block(Columns, 0x50, 140)],
                           [(150, Iterator + 0x88, BitConverter.GetBytes(Bindings)),
@@ -1940,34 +2092,87 @@ public class TraceCompileTreeTests
                                           getHoBtName: h => h == hobtId ? "dbo.HeapTable" : null,
                                           getColumnName: (h, c) => h == hobtId && c == 2 ? "TextField" : null);
 
-        var nodes = tree.GetSnapshot(At(160), 1).Nodes;
-
-        var hobt = nodes.Single(n => n.Address == Bindings).Properties.Single(p => p.Name == "HoBt Id").Value;
-
-        Assert.Equal(("TextField", $"dbo.HeapTable · {hobtId}"), (nodes.Single(n => n.Name == "ColumnBinding").Title, hobt));
+        return tree;
     }
 
     [Fact]
-    public void A_Rowset_Is_Named_After_Its_HoBt()
+    public void A_Rowset_Shows_The_Name_Of_Its_HoBt()
     {
-        const ulong hobtId = 72057594047234048;
+        var rowset = BuildRowset().GetSnapshot(At(160), 1).Nodes.Single(n => n.Name == "RowsetNewSS");
 
-        var store = Build([Block(Iterator, 0xE8, 140), Block(Rowset, 0x110, 140)],
+        Assert.Equal("HoBt Name=dbo.ClusteredTable.pk_ClusteredTable",
+                     string.Join(",", rowset.Properties.Select(p => $"{p.Name}={p.Value}")));
+    }
+
+    [Fact]
+    public void A_Rowset_Can_Show_Its_HoBt_Id_In_Place_Of_Its_Name()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["RowsetNewSS"] = new HashSet<string> { "HoBt Id" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["RowsetNewSS"] = new HashSet<string> { "HoBt Name" }
+                                            });
+
+        var rowset = BuildRowset().GetSnapshot(At(160), 1, fields).Nodes.Single(n => n.Name == "RowsetNewSS");
+
+        Assert.Equal($"HoBt Id={RowsetHoBtId}", string.Join(",", rowset.Properties.Select(p => $"{p.Name}={p.Value}")));
+    }
+
+    [Fact]
+    public void A_Scan_Marks_The_Line_To_Its_Prefetch_Buffer_As_An_Object_Link()
+    {
+        var nodes = BuildExecution(isVariant: true).GetSnapshot(At(160)).Nodes;
+
+        var (buffer, instruction) = (nodes.Single(n => n.Name == "Prefetch Buffer"), nodes.Single(n => n.Address == Instructions));
+
+        Assert.Equal((true, false), (buffer.IsObjectLink, instruction.IsObjectLink));
+    }
+
+    [Fact]
+    public void A_Name_Field_Is_Offered_Beside_The_Id_It_Looks_Up()
+    {
+        var choices = BuildRowset().GetFieldChoices("RowsetNewSS", 1).ToList();
+
+        var id = choices.FindIndex(c => c.Name == "HoBt Id");
+
+        Assert.Equal(("HoBt Name", true, false), (choices[id + 1].Name, choices[id + 1].IsDefault, choices[id].IsDefault));
+    }
+
+    [Fact]
+    public void A_Field_Named_Like_A_Text_Key_Shows_Its_Own_Value()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["HeapRowObject"] = new HashSet<string> { "Slot" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>());
+
+        var row = BuildRowset().GetSnapshot(At(160), 1, fields).Nodes.Single(n => n.Name == "HeapRowObject");
+
+        Assert.Equal("7", row.Properties.Single(p => p.Name == "Slot").Value);
+    }
+
+    private const ulong RowsetHoBtId = 72057594047234048;
+
+    private static TraceCompileTree BuildRowset()
+    {
+        var store = Build([Block(Iterator, 0xE8, 140), Block(Rowset, 0x110, 140), Block(Bindings, 0x80, 140)],
                           [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
-                           (150, Rowset + 0xC8, BitConverter.GetBytes(hobtId))]);
+                           (150, Rowset + 0xC8, BitConverter.GetBytes(RowsetHoBtId)),
+                           (150, Rowset + 0xB8, BitConverter.GetBytes(Bindings)),
+                           (150, Bindings + 0x50, BitConverter.GetBytes(7))]);
 
-        Dictionary<ulong, string> classes = new() { [Rowset] = "RowsetNewSS" };
+        Dictionary<ulong, string> classes = new() { [Rowset] = "RowsetNewSS", [Bindings] = "HeapRowObject" };
 
-        var tree = TraceCompileTree.Build(store,
-                                          Compile,
-                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                          [Construct(Iterator, "CQScanTableScanNew", 140)],
-                                          (a, _) => classes.GetValueOrDefault(a),
-                                          getHoBtName: h => h == hobtId ? "dbo.ClusteredTable.pk_ClusteredTable" : null);
-
-        var rowset = tree.GetSnapshot(At(160), 1).Nodes.Single(n => n.Name == "RowsetNewSS");
-
-        Assert.Equal("dbo.ClusteredTable.pk_ClusteredTable", rowset.Value);
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      getHoBtName: h => h == RowsetHoBtId ? "dbo.ClusteredTable.pk_ClusteredTable" : null);
     }
 
     [Fact]
@@ -2519,7 +2724,11 @@ public class TraceCompileTreeTests
 
     private static TraceCompileTree BuildSentRow(IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
                                                  string? valueClass = null,
-                                                 bool isOperand = false)
+                                                 bool isOperand = false,
+                                                 IReadOnlyList<(ulong Source,
+                                                                ulong Target,
+                                                                TracePosition Position,
+                                                                string? Label)>? fills = null)
     {
         var variant = new byte[0x20];
 
@@ -2571,7 +2780,7 @@ public class TraceCompileTreeTests
                                       [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                       [Construct(Compiled, "CEsComp", 50), Construct(Top, "CXStmtSelect", 130)],
                                       (a, _) => classes.GetValueOrDefault(a),
-                                      fills: [(Value, Column, At(170), null)],
+                                      fills: [(Value, Column, At(170), null), .. fills ?? []],
                                       writers: writers ?? [(Executor, Column, At(170))]);
     }
 

@@ -87,22 +87,13 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
         long rowCount;
 
-        List<EngineEvent>? events;
-        List<ExecutionPlan>? executionPlans;
-        HashSet<uint> threadIds;
         List<QueryResultSet> resultSets;
-        List<LogRecord> logRecords;
-
-        long? cropStart = null;
-        long? cropEnd = null;
 
         Func<EngineEvent, bool>? endMarker = null;
 
         var isReplayMode = false;
 
         var (preCommands, commands, postCommands) = QueryParser.Parse(payload);
-
-        var details = new LoggerProgress(Logger);
 
         if (!payload.QueryOptions.Trace)
         {
@@ -175,6 +166,83 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
             isReplayMode = true;
         }
 
+        return await TraceCommands(sessionId,
+                                   payload.QueryOptions,
+                                   preCommands,
+                                   commands,
+                                   postCommands,
+                                   isReplayMode,
+                                   endMarker,
+                                   database,
+                                   eventOptions,
+                                   symbolsPath,
+                                   progress,
+                                   cancellationToken);
+    }
+
+    public async Task<QueryResult> TraceBatches(IReadOnlyList<string> batches,
+                                                DatabaseSource database,
+                                                QueryOptions queryOptions,
+                                                EventOptions eventOptions,
+                                                string symbolsPath,
+                                                IProgress<ProgressDetail>? progress,
+                                                CancellationToken cancellationToken)
+    {
+        var sessionId = $"QueryReplay_{Guid.NewGuid():N}";
+
+        if (batches.Count == 0 || batches.Any(string.IsNullOrWhiteSpace))
+        {
+            return new QueryResult
+            {
+                IsSuccess = false,
+                RowCount = 0,
+                SessionId = sessionId,
+                Message = "Every batch needs query text"
+            };
+        }
+
+        return await TraceCommands(sessionId,
+                                   queryOptions,
+                                   [],
+                                   batches,
+                                   [],
+                                   false,
+                                   null,
+                                   database,
+                                   eventOptions,
+                                   symbolsPath,
+                                   progress,
+                                   cancellationToken);
+    }
+
+    private async Task<QueryResult> TraceCommands(string sessionId,
+                                                  QueryOptions queryOptions,
+                                                  string[] preCommands,
+                                                  IReadOnlyList<string> commands,
+                                                  string[] postCommands,
+                                                  bool isReplayMode,
+                                                  Func<EngineEvent, bool>? endMarker,
+                                                  DatabaseSource database,
+                                                  EventOptions eventOptions,
+                                                  string symbolsPath,
+                                                  IProgress<ProgressDetail>? progress,
+                                                  CancellationToken cancellationToken)
+    {
+        var connectionString = database.Connection.GetConnectionString();
+
+        var details = new LoggerProgress(Logger);
+
+        long rowCount;
+
+        List<EngineEvent>? events;
+        List<ExecutionPlan>? executionPlans;
+        HashSet<uint> threadIds;
+        List<QueryResultSet> resultSets;
+        List<LogRecord> logRecords;
+
+        long? cropStart = null;
+        long? cropEnd = null;
+
         ITimeTravelRecording? recording = null;
 
         TimeTravelTraceFile? fullTrace = null;
@@ -186,7 +254,7 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         var messages = new StepLoggerProgress(progress, Logger);
 
         var steps = new StepProgress(messages,
-                                     TraceSteps(recordable, recordable && !payload.QueryOptions.ClearBufferPool));
+                                     TraceSteps(recordable, recordable && !queryOptions.ClearBufferPool));
 
         try
         {
@@ -195,9 +263,9 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
                 recording = await PrepareTimeTravelRecording(connectionString, sessionId, progress, steps, cancellationToken);
             }
 
-            if (recording is not null && !payload.QueryOptions.ClearBufferPool)
+            if (recording is not null && !queryOptions.ClearBufferPool)
             {
-                await WarmUp(connectionString, preCommands, commands[0], steps, cancellationToken);
+                await WarmUp(connectionString, preCommands, commands, steps, cancellationToken);
             }
 
             var clerksBefore = recording is null
@@ -207,11 +275,11 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
             (var filePath, rowCount, logRecords, resultSets, var timeTravelTrace)
                 = await RunQueryWithEventSession(sessionId,
                                                  preCommands,
-                                                 commands[0],
+                                                 commands,
                                                  postCommands,
                                                  connectionString,
                                                  isReplayMode,
-                                                 payload.QueryOptions,
+                                                 queryOptions,
                                                  eventOptions,
                                                  recording,
                                                  progress,
@@ -349,7 +417,7 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
                 ? null
                 : new TraceRequest(fullTrace, events, symbolsPath, memoryClerks, threadIds)
                 {
-                    RecordMemoryHistory = payload.QueryOptions.RecordMemoryHistory,
+                    RecordMemoryHistory = queryOptions.RecordMemoryHistory,
                     CaptureHeapReads = eventOptions.CaptureHeapReads,
                     CaptureHeapWrites = eventOptions.CaptureHeapWrites,
                     CaptureStackMemory = eventOptions.CaptureStackMemory,
@@ -481,7 +549,7 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
     private async Task<(string, long, List<LogRecord> logRecords, List<QueryResultSet> resultSets, TimeTravelTraceFile? timeTravelTrace)>
         RunQueryWithEventSession(string sessionName,
                                  string[] preCommandSql,
-                                 string commandSql,
+                                 IReadOnlyList<string> commands,
                                  string[] postCommandSql,
                                  string connectionString,
                                  bool isReplayMode,
@@ -603,63 +671,23 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
             steps.Begin(RunningStep);
 
-            Logger.LogDebug("SQL: {Sql}", commandSql);
-
             var queryStart = Stopwatch.GetTimestamp();
-
-            var command = new SqlCommand(commandSql, connection);
-
-            command.CommandTimeout = 0;
 
             connection.InfoMessage += onInfoMessage;
 
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-
             resultSets = [];
 
-            do
+            for (var index = 0; index < commands.Count; index++)
             {
-                if (queryOptions.IncludeResults)
+                if (index > 0 && recording is not null)
                 {
-                    var columns = reader.GetResultColumns();
-
-                    var stringPools = BuildStringPools(columns);
-
-                    var rows = new List<ResultRow<long>>();
-
-                    while (await reader.ReadAsync(cancellationToken))
-                    {
-                        rowCount++;
-
-                        var values = new object?[columns.Count];
-
-                        for (var i = 0; i < columns.Count; i++)
-                        {
-                            var rawValue = reader.IsDBNull(i) ? null : reader.GetValue(i);
-
-                            if (rawValue is string s && stringPools.TryGetValue(i, out var pool))
-                            {
-                                rawValue = InternString(pool, s);
-                            }
-
-                            values[i] = rawValue;
-                        }
-
-                        rows.Add(new ResultRow<long>(values));
-                    }
-
-                    resultSets.Add(new QueryResultSet { Columns = columns, Rows = rows});
+                    await connection.ExecuteSql(ClearPlanCacheSql, cancellationToken, Logger);
                 }
-                else
-                {
-                    while (await reader.ReadAsync(cancellationToken))
-                    {
-                        rowCount++;
-                    }
-                }
-            } while (await reader.NextResultAsync(cancellationToken));
 
-            await reader.CloseAsync();
+                Logger.LogDebug("SQL: {Sql}", commands[index]);
+
+                rowCount += await ReadCommand(connection, commands[index], queryOptions, resultSets, cancellationToken);
+            }
 
             connection.InfoMessage -= onInfoMessage;
 
@@ -734,9 +762,70 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         return (filePath, rowCount, logRecords, resultSets, timeTravelTrace);
     }
 
+    private static async Task<long> ReadCommand(SqlConnection connection,
+                                                string commandSql,
+                                                QueryOptions queryOptions,
+                                                List<QueryResultSet> resultSets,
+                                                CancellationToken cancellationToken)
+    {
+        long rowCount = 0;
+
+        await using var command = new SqlCommand(commandSql, connection);
+
+        command.CommandTimeout = 0;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        do
+        {
+            if (queryOptions.IncludeResults)
+            {
+                var columns = reader.GetResultColumns();
+
+                var stringPools = BuildStringPools(columns);
+
+                var rows = new List<ResultRow<long>>();
+
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    rowCount++;
+
+                    var values = new object?[columns.Count];
+
+                    for (var i = 0; i < columns.Count; i++)
+                    {
+                        var rawValue = reader.IsDBNull(i) ? null : reader.GetValue(i);
+
+                        if (rawValue is string s && stringPools.TryGetValue(i, out var pool))
+                        {
+                            rawValue = InternString(pool, s);
+                        }
+
+                        values[i] = rawValue;
+                    }
+
+                    rows.Add(new ResultRow<long>(values));
+                }
+
+                resultSets.Add(new QueryResultSet { Columns = columns, Rows = rows});
+            }
+            else
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    rowCount++;
+                }
+            }
+        } while (await reader.NextResultAsync(cancellationToken));
+
+        await reader.CloseAsync();
+
+        return rowCount;
+    }
+
     private async Task WarmUp(string connectionString,
                               string[] preCommandSql,
-                              string commandSql,
+                              IReadOnlyList<string> commands,
                               StepProgress steps,
                               CancellationToken cancellationToken)
     {
@@ -755,19 +844,22 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
         try
         {
-            await using var command = new SqlCommand(commandSql, connection);
-
-            command.CommandTimeout = 0;
-
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-
-            do
+            foreach (var commandSql in commands)
             {
-                while (await reader.ReadAsync(cancellationToken))
+                await using var command = new SqlCommand(commandSql, connection);
+
+                command.CommandTimeout = 0;
+
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+                do
                 {
+                    while (await reader.ReadAsync(cancellationToken))
+                    {
+                    }
                 }
+                while (await reader.NextResultAsync(cancellationToken));
             }
-            while (await reader.NextResultAsync(cancellationToken));
         }
         finally
         {

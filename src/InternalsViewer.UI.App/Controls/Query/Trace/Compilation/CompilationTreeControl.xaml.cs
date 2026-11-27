@@ -35,6 +35,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private const string CollapseAllText = "Collapse All";
 
+    private const string DefaultFieldsText = "Default";
+
     private const float FocusMargin = 24;
 
     public static readonly DependencyProperty SceneProperty =
@@ -112,7 +114,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private IReadOnlySet<long> RouteVia { get; set; } = new HashSet<long>();
 
-    private IReadOnlySet<(long From, long To)> DataFlows { get; set; } = new HashSet<(long From, long To)>();
+    private CompilationTreeFlow Flow { get; set; } = CompilationTreeFlow.Empty;
 
     private Point? HoverPoint { get; set; }
 
@@ -165,6 +167,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         Paints.Stage = GetColour(StageProbe, Paints.Stage);
         Paints.Border = GetColour(BorderProbe, Paints.Border);
         Paints.Accent = GetColour(AccentProbe, Paints.Accent);
+        Paints.Link = GetColour(LinkProbe, Paints.Link);
         Paints.Text = GetColour(TextProbe, Paints.Text);
         Paints.Heading = GetColour(HeadingProbe, Paints.Heading);
         Paints.Current = GetColour(CurrentProbe, Paints.Current);
@@ -211,7 +214,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         SelectedConnection = FindConnection(scene, SelectedConnection);
 
-        DataFlows = scene?.Lineage.GetBoxFlows(scene.Boxes) ?? new HashSet<(long From, long To)>();
+        Flow = scene is null ? CompilationTreeFlow.Empty : new CompilationTreeFlow(scene.Boxes, scene.Lineage);
 
         UpdateRoute(scene);
 
@@ -327,6 +330,10 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
                 {
                     toggle();
                 }
+                else if (HitCell(box, row, position) is { Open: { } openCell })
+                {
+                    openCell();
+                }
                 else if (row is { IsData: true, Node: { } node })
                 {
                     SelectRoute(node);
@@ -412,7 +419,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         SetHoveredConnection(box is null ? HitConnection(position) : null);
 
-        var open = row is null ? box?.Open : row.Open;
+        var open = row is null ? box?.Open : box is not null && HitCell(box, row, position) is { Open: { } cell } ? cell : row.Open;
 
         var isValue = row is { IsData: true, Node: not null }
                       || box is not null && row is null && IsOnValue(box, position)
@@ -617,19 +624,7 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private CompilationTreeRow? HitListLabel(CompilationTreeBox? box, CompilationTreeRow? row, Point position)
     {
-        if (box is null || row is null || GetRowIndex(box, row) is not (>= 0 and var index))
-        {
-            return null;
-        }
-
-        var start = index;
-
-        while (start > 0 && box.Rows[start].Label.Length == 0 && box.Rows[start - 1].Depth >= row.Depth)
-        {
-            start--;
-        }
-
-        if (box.Rows[start] is not { ToggleList: not null, Depth: > 0 } labelled || labelled.Depth != row.Depth)
+        if (box is null || row is null || GetListRow(box, row) is not { } labelled)
         {
             return null;
         }
@@ -645,6 +640,47 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         var left = labelled.Depth > 1 ? columns.GetLine(labelled.Depth - 2) : rect.Left;
 
         return x >= left && x < columns.GetLine(labelled.Depth - 1) ? labelled : null;
+    }
+
+    private CompilationTreeCell? HitCell(CompilationTreeBox box, CompilationTreeRow row, Point position)
+    {
+        if (row.Cells.Count == 0)
+        {
+            return null;
+        }
+
+        var view = GetView();
+
+        var columns = GetRowColumns(box, GetBoxRect(box, view), view.Zoom * view.Scale);
+
+        var x = (float)(position.X * view.Scale);
+
+        for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
+        {
+            if (x >= columns.Cells[row.Depth][cell] && x < columns.GetCellRight(row.Depth, cell))
+            {
+                return row.Cells[cell];
+            }
+        }
+
+        return null;
+    }
+
+    private static CompilationTreeRow? GetListRow(CompilationTreeBox box, CompilationTreeRow row)
+    {
+        if (GetRowIndex(box, row) is not (>= 0 and var index))
+        {
+            return null;
+        }
+
+        var start = index;
+
+        while (start > 0 && box.Rows[start].Label.Length == 0 && box.Rows[start - 1].Depth >= row.Depth)
+        {
+            start--;
+        }
+
+        return box.Rows[start] is { ToggleList: not null, Depth: > 0 } labelled && labelled.Depth == row.Depth ? labelled : null;
     }
 
     private bool IsOnChevron(CompilationTreeBox box, Point position)
@@ -736,26 +772,53 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
         var box = HitTest(point);
 
-        if (HitRow(box, point) is { Toggle: { } toggle } row)
+        var row = HitRow(box, point);
+
+        var container = box is null ? HitContainer(point) : null;
+
+        if (box is not null && row is not null)
         {
-            AddCollapseItems(menu, row.IsCollapsed, toggle, row.ExpandAll, row.CollapseAll);
+            if (row.Toggle is { } toggle)
+            {
+                AddCollapseItems(menu, row.IsCollapsed, toggle, null, null);
+            }
+            else if (GetListRow(box, row) is { ToggleList: { } toggleList } list)
+            {
+                AddCollapseItems(menu, list.IsListCollapsed, toggleList, null, null);
+            }
         }
         else if (box is not null)
         {
             AddCollapseItems(menu, box.IsCollapsed, box.Toggle, box.ExpandAll, box.CollapseAll);
         }
-        else if (HitContainer(point) is { } container)
+        else if (container is { } found)
         {
-            AddCollapseItems(menu, container.IsCollapsed, container.Toggle, container.ExpandAll, container.CollapseAll);
+            AddCollapseItems(menu, found.IsCollapsed, found.Toggle, found.ExpandAll, found.CollapseAll);
         }
 
-        menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
+        if ((row?.FieldMenu ?? box?.FieldMenu) is { } fields)
+        {
+            AddFieldItems(menu, fields);
+        }
 
-        menu.Items.Add(MenuItems.Create("Zoom to Fit", ZoomToFit));
+        if (box is null && container is null)
+        {
+            menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
+
+            menu.Items.Add(MenuItems.Create("Zoom to Fit", ZoomToFit));
+        }
+
+        while (menu.Items.Count > 0 && menu.Items[^1] is MenuFlyoutSeparator)
+        {
+            menu.Items.RemoveAt(menu.Items.Count - 1);
+        }
 
         HideToolTip();
 
-        menu.ShowAt(TreeCanvas, point);
+        if (menu.Items.Count > 0)
+        {
+            menu.ShowAt(TreeCanvas, point);
+        }
 
         e.Handled = true;
     }
@@ -781,6 +844,27 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         {
             menu.Items.Add(new MenuFlyoutSeparator());
         }
+    }
+
+    private static void AddFieldItems(MenuFlyout menu, CompilationTreeFieldMenu fields)
+    {
+        var choices = fields.GetChoices();
+
+        if (choices.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var choice in choices)
+        {
+            menu.Items.Add(MenuItems.Toggle(choice.Name, choice.IsShown, _ => fields.Toggle(choice.Name)));
+        }
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+
+        menu.Items.Add(MenuItems.Create(DefaultFieldsText, fields.Reset));
+
+        menu.Items.Add(new MenuFlyoutSeparator());
     }
 
     private void ZoomTo(float zoom)

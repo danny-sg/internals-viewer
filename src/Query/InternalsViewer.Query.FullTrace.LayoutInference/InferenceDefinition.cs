@@ -24,6 +24,8 @@ internal sealed class InferenceDefinition
 
     private const string OperatorKey = "Operator";
 
+    private const string BatchKey = "Batch";
+
     private const char PatternSeparator = ',';
 
     private const string ScopeSeparator = "::";
@@ -50,7 +52,8 @@ internal sealed class InferenceDefinition
                                 List<string> verbs,
                                 HashSet<string> noiseWords,
                                 Dictionary<string, string> abbreviations,
-                                List<GlobPattern> operators)
+                                List<GlobPattern> operators,
+                                string batchFunction)
     {
         Names = names;
 
@@ -69,9 +72,13 @@ internal sealed class InferenceDefinition
         Abbreviations = abbreviations;
 
         Operators = operators;
+
+        BatchFunction = batchFunction;
     }
 
     public string OperatorText => string.Join(PatternSeparator, Operators.Select(o => o.Text));
+
+    public string BatchFunction { get; }
 
     private List<NameRule> Names { get; }
 
@@ -110,6 +117,8 @@ internal sealed class InferenceDefinition
         var abbreviations = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var operators = new List<GlobPattern>();
+
+        var batchFunction = string.Empty;
 
         foreach (var line in File.ReadLines(path))
         {
@@ -158,6 +167,10 @@ internal sealed class InferenceDefinition
                     operators.Add(GlobPattern.Parse(columns[1]));
                     break;
 
+                case BatchKey when columns.Length == WordColumnCount:
+                    batchFunction = columns[1];
+                    break;
+
                 default:
                     throw new InvalidDataException($"Unknown inference rule: {line}");
             }
@@ -171,7 +184,8 @@ internal sealed class InferenceDefinition
                                        verbs,
                                        noiseWords,
                                        abbreviations,
-                                       operators);
+                                       operators,
+                                       batchFunction);
     }
 
     public static string GetWords(string text)
