@@ -12,40 +12,82 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0"
+              ColumnSpacing="12"
               BorderThickness="0,0,0,1"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <ComboBox x:Name="RootBox"
-                      MinWidth="170"
-                      Margin="8,6,8,6"
-                      VerticalAlignment="Center"
-                      ToolTipService.ToolTip="Stage to Show"
-                      SelectionChanged="OnRootSelectionChanged"/>
+            <CommandBar IsOpen="False"
+                        DefaultLabelPosition="Right"
+                        HorizontalAlignment="Left"
+                        OverflowButtonVisibility="Collapsed"
+                        Background="Transparent">
+                <AppBarElementContainer VerticalContentAlignment="Center">
+                    <StackPanel VerticalAlignment="Center" Margin="12,0,18,0">
+                        <TextBlock Text="{x:Bind ViewModel.Heading, Mode=OneWay}"
+                                   FontWeight="SemiBold"
+                                   FontSize="12"/>
+                        <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                    </StackPanel>
+                </AppBarElementContainer>
 
-            <TextBlock Grid.Column="1"
-                       Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                       Margin="0,0,8,0"
-                       VerticalAlignment="Center"
-                       FontSize="12"
-                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                <AppBarElementContainer VerticalContentAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.IsCompilation, Mode=OneWay}">
+                    <ComboBox x:Name="RootBox"
+                              MinWidth="170"
+                              VerticalAlignment="Center"
+                              ToolTipService.ToolTip="Stage to Show"
+                              SelectionChanged="OnRootSelectionChanged"/>
+                </AppBarElementContainer>
 
-            <ProgressRing Grid.Column="2"
+                <AppBarButton Label="Previous"
+                              ToolTipService.ToolTip="Previous Row"
+                              Command="{x:Bind ViewModel.PreviousRowCommand, Mode=OneWay}"
+                              Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE892;"/>
+                    </AppBarButton.Icon>
+                </AppBarButton>
+
+                <AppBarButton Label="Next"
+                              ToolTipService.ToolTip="Next Row"
+                              Command="{x:Bind ViewModel.NextRowCommand, Mode=OneWay}"
+                              Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE893;"/>
+                    </AppBarButton.Icon>
+                </AppBarButton>
+
+                <AppBarSeparator Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}"/>
+
+                <AppBarToggleButton Label="Focus"
+                                    ToolTipService.ToolTip="Show Only the Selected Data Path"
+                                    IsChecked="{x:Bind ViewModel.IsFocused, Mode=TwoWay}"
+                                    IsEnabled="{x:Bind ViewModel.HasPath, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xE71C;"/>
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
+            </CommandBar>
+
+            <ProgressRing Grid.Column="1"
                           Width="16"
                           Height="16"
-                          Margin="0,0,6,0"
+                          HorizontalAlignment="Left"
                           VerticalAlignment="Center"
                           IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"/>
 
             <Border x:Name="ChangeBadge"
-                    Grid.Column="4"
-                    Margin="12,0,12,0"
+                    Grid.Column="3"
+                    Margin="0,0,12,0"
                     Padding="6,2,6,3"
                     VerticalAlignment="Center"
                     Visibility="Collapsed">

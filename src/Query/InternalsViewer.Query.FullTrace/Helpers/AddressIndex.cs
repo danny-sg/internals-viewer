@@ -2,19 +2,30 @@ using InternalsViewer.Query.Helpers;
 
 namespace InternalsViewer.Query.FullTrace.Helpers;
 
-internal sealed class AddressIndex(ulong[] starts, ulong largest)
+internal sealed class AddressIndex(ulong[] starts, ulong[] ends)
 {
     public ulong[] Starts { get; } = starts;
 
-    public ulong Largest { get; } = largest;
+    private ulong[] Reaches { get; } = GetReaches(ends);
 
     public CandidateEnumerator GetCandidates(ulong address, bool isStartIncluded = true)
-        => new(Starts,
-               Largest,
+        => new(Reaches,
                address,
                isStartIncluded ? SortedSearch.FirstAfter(Starts, address) : SortedSearch.FirstAtOrAfter(Starts, address));
 
-    public struct CandidateEnumerator(ulong[] starts, ulong largest, ulong address, int next)
+    private static ulong[] GetReaches(ulong[] ends)
+    {
+        var reaches = new ulong[ends.Length];
+
+        for (var index = 0; index < ends.Length; index++)
+        {
+            reaches[index] = index == 0 ? ends[index] : Math.Max(reaches[index - 1], ends[index]);
+        }
+
+        return reaches;
+    }
+
+    public struct CandidateEnumerator(ulong[] reaches, ulong address, int next)
     {
         public int Current { get; private set; } = next;
 
@@ -24,7 +35,7 @@ internal sealed class AddressIndex(ulong[] starts, ulong largest)
         {
             Current--;
 
-            return Current >= 0 && address - starts[Current] < largest;
+            return Current >= 0 && reaches[Current] > address;
         }
     }
 }

@@ -522,7 +522,7 @@ public sealed partial class PlanNodeControl : UserControl
         CostLabel.Foreground = GetLabelBrush("TextFillColorSecondaryBrush");
     }
 
-    private Brush GetLabelBrush(string unselectedKey) => IsSelected ? SelectedTextBrush : AppResources.Get<Brush>(unselectedKey);
+    private Brush? GetLabelBrush(string unselectedKey) => IsSelected ? SelectedTextBrush : AppResources.Get<Brush>(unselectedKey);
 
     private static string FormatDetail(PlanNode node)
     {

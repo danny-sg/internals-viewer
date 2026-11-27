@@ -23,6 +23,7 @@ using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks;
+using InternalsViewer.Query.FullTrace.Timeline.Tracks.Enums;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 
 namespace InternalsViewer.Query.FullTrace;
@@ -321,6 +322,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var wrappers = GetIteratorWrappers();
 
+        var writeEnds = TraceCallFillReader.ReadWriteEnds(Store);
+
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
                          .Select(s => TraceCompileTree.Build(MemoryHistory,
                                                              s,
@@ -331,7 +334,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              GetSymbolText,
                                                              GetCompilation(),
                                                              names,
-                                                             GetFirstRow,
+                                                             (thread, from, to) => GetRows(thread, from, to, writeEnds),
                                                              fills,
                                                              boundValues,
                                                              GetRecordText,
@@ -397,18 +400,51 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
             ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
             : null;
 
-    private TracePoint? GetFirstRow(uint thread, TracePosition from, TracePosition to)
+    private IReadOnlyList<TracePoint> GetRows(uint thread,
+                                              TracePosition from,
+                                              TracePosition to,
+                                              List<(uint Thread, TracePoint Point)> writeEnds)
     {
-        var definition = TraceCompileDefinition.Default;
+        var returned = SourceTracks.RowReturns
+                                   .Ticks
+                                   .GetTicks(static v => v == (byte)RowReturnType.Returned)
+                                   .Where(t => t.Thread == thread && from <= t.Span.From.Position && t.Span.To.Position <= to)
+                                   .ToList();
 
-        var timeline = Store.Timeline;
+        if (returned.Count == 0)
+        {
+            return [];
+        }
 
-        var rows = timeline.GetSpans(n => definition.IsRowCall(n.Symbol))
-                           .Where(s => s.ThreadId == thread && from <= s.Span.From.Position && s.Span.To.Position <= to)
-                           .Select(s => (s.Span, Depth: timeline.GetNode(s.Span.ReplayNodeIndex)?.GetAncestors().Count() ?? int.MaxValue))
-                           .ToList();
+        var root = returned.GroupBy(t => t.Operator)
+                           .MinBy(g => g.First().Node.GetAncestors().Count())!
+                           .Key;
 
-        return rows.Count == 0 ? null : rows.OrderBy(r => r.Depth).ThenBy(r => r.Span.From.Position).First().Span.To;
+        var calls = returned.Where(t => ReferenceEquals(t.Operator, root)).Select(t => t.Span).OrderBy(s => s.From.Position).ToList();
+
+        var writes = writeEnds.Where(w => w.Thread == thread).Select(w => w.Point).ToList();
+
+        var points = new List<TracePoint>(calls.Count);
+
+        var write = 0;
+
+        for (var index = 0; index < calls.Count; index++)
+        {
+            var call = calls[index];
+
+            var next = index + 1 < calls.Count ? calls[index + 1].From.Position : to;
+
+            while (write < writes.Count && writes[write].Position < call.From.Position)
+            {
+                write++;
+            }
+
+            var isWrittenAfter = write < writes.Count && writes[write].Position > call.To.Position && writes[write].Position < next;
+
+            points.Add(isWrittenAfter ? writes[write] : call.To);
+        }
+
+        return points;
     }
 
     private string? GetObjectClass(ulong address, TracePosition position)

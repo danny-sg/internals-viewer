@@ -47,6 +47,9 @@ Version|All
 # Section|<Name>|<Stage>
 #     a section called Name is listed just before Stage and covers the same calls. It holds only what its own rules add, such
 #     as the tokens, while every node still belongs to Stage. Use it to show one part of a stage on its own.
+# Start|<Stage>|<Node Type>
+#     when Stage is selected, the tree starts at its node of Node Type rather than at a box for the stage, and everything
+#     else that would hang from the stage hangs from that node, such as a run that starts at its statement.
 # Tokens|<Stage>|<Title>
 #     when Stage is selected, the query's tokens are listed in a box titled Title, one row per token as it is read, and each
 #     node built while the stage runs is connected from the last token read before it.
@@ -139,9 +142,6 @@ Version|All
 #     directly, one for each element a Remaining reference counts, in order. Such an instruction leads to what its value
 #     points at, such as a slot of a scan's prefetch buffer or a constant. A program with no instructions compares the
 #     values itself, so they stay on the Class object, and a value Direct Field holds is read in place of its element.
-# First Row|<Function Pattern>
-#     a call that returns a row. The Run stage is shown where the first of these calls nearest the top of the plan
-#     returns, so its view holds the query's first row. A stage without such a call is shown where it ends.
 # Owner Name|<Class>|<Field Path>
 #     an object of Class with no value of its own takes the value of the object reached from the object that holds it
 #     through Field Path, fields separated by dots, such as a rowset named by the table alias of its scan's plan object.
@@ -205,12 +205,15 @@ Version|All
 #     its members with 6 pixels of padding, and lines that do not lead to one of its members route around it.
 # Detach|<Class>
 #     a box of Class hangs directly from the stage rather than from the object that leads to it, which links to it
-#     instead, such as the row sent to the client. When the stage writes into it, as a Fill Writer line finds, only
-#     the line from what writes it is drawn.
+#     instead, such as the row sent to the client. When the stage writes into it, as a Fill Writer line finds, it hangs
+#     from the object that last sent what was written instead, and nothing else links to it.
+# Holds|<Class>
+#     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
+#     path counts it as where the value is held, such as the table value a hash join probe reads.
 # Sends To|<Class>|<Name>
 #     an object of Class sends what it writes to Name, which is outside the trace, such as a client row writing the row
-#     into the TDS stream. A dotted box named Name hangs from the box of the object that last wrote, and the other
-#     objects of Class link to it.
+#     into the TDS stream. A dotted box named Name hangs from the box that object writes into, or from the object itself
+#     when it writes into no box, and the other objects of Class link to it.
 # Class Text|<Class>|<Title>|<Detail>
 #     box text for a linked object of Class, in place of the Linked Object text. Keys are the same as for Text, and
 #     {!Key} keeps its part only when Key has no value, so a part can stand in for a value that is not known.
@@ -405,6 +408,7 @@ Root|Query Run|Compiled Expression
 Used|Query Run|Compiled Expression
 Hide|Query Run|CBndOutputs
 Direction|Query Run|Left Right
+Start|Query Run|Statement
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
 Field|AccBindings|HoBt Id|Property
 Field|AccBindingsWithBuffers|Bindings|Own,Container
@@ -461,13 +465,13 @@ Field|CQScanRowsetNew|Client Row|Own,Used:Query Run
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
 Field|CQScanTopNew|Top Count Expression|Own,Collapse
-Field|CQueryScan|Query Scan Context|Collapse
+Field|CQueryScan|Query Scan Context|Skip
 Field|CQueryScan|Execution Context|Collapse
 Field|CQueryScan|Query Execution Context|Collapse
 Field|CQueryScan|Query|Collapse
-Field|CXStmtQuery|Query Scan|Link
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
 Field|CRangeEnumeratorSingle|Executor|Own,Container
+Field|CRangeEnumeratorSingle|Range Interval|Container
 Field|CScaOp_Const|Value|Variant
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Output:Operands
 Field|CValConstXVar|Value|Link
@@ -480,6 +484,7 @@ Field|CValHashSwitch|Reader|Link
 Field|CValRefPrefetch|Producer|Skip
 Field|CValRefPrefetch|Storage Reference|Name From
 Field|CValRowHash|Bindings|Own,Container
+Field|CValSetRange|Range Interval|Container
 Field|CValSetRange|Rowset|Link
 Field|CValSSInRow|Rowset|Link
 Field|CValSSInRow|Accessor|Own,Collapse
@@ -495,7 +500,6 @@ Field|RowsetNewSS|Predicate|Collapse
 Field|RowsetNewSS|Row|Own
 Field|SingleColAccessor|Bindings|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
-First Row|CQScan*::GetRow
 Owner Name|RowsetNewSS|Plan Object.Table Alias
 Value From|CRangeEnumeratorMult::CRangeElem|Range.Executor.Program.Instructions
 Name|CVRTableComp::Append|1|3
@@ -503,7 +507,7 @@ Reference|CXCodeInst|Parameter 1|Operands|Handler|*Xvar*|Remaining|Direct Operan
 Reference|CXCodeInst|Parameter 1|Operands|Stack Change|-1|All
 Reference|CXCodeInst|Parameter 1|Operands|Handler|ManipData|All
 Reference|CXCodeInst|Parameter 1|Operands|Handler|SetMultData|All
-Type|CScaOp|Type|Type Details
+Type|CScaOpArg|Type|Type Details
 Type|CValEsConstXVar|Type|Type Details
 Type|CValRefComp|Type|Type Details
 Value|CScaOp_Identifier|Column
@@ -521,6 +525,7 @@ List|CBndOutputs
 List|CRangeEnumeratorMult
 List|CColMetaDataCached
 Detach|CColMetaDataCached
+Holds|CValSSTable
 Sends To|CValOdsRow|TDS
 Container|CQScanProfileNew
 Container|CQScanLightProfileNew

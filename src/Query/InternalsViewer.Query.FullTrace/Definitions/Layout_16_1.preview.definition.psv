@@ -72,3 +72,75 @@ FastFunction|Match|0x08|4|{0:uint:names[1=Less Than;2=Equal;3=Less Than Or Equal
 ColumnBinding|Precision|0x44|1|Number||
 ColumnBinding|Scale|0x45|1|Number||
 COneColMD|Type Details|0x10|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
+Base|COpArg|CRefCount
+Base|CScaOpArg|COpArg
+Base|CAncOpArg|CScaOpArg
+Base|CLogOpArg|COpArg
+Base|CPhysOpArg|COpArg
+Base|CRelOpArg|COpArg
+Base|CScaOp_OrderedPartitionedFunc|CScaOpArg
+Base|CLogOp_BaseAggOp|CLogOpArg
+Base|CLogOp_BaseJoin|CLogOpArg
+Base|CLogOp_BaseSetOp|CLogOpArg
+Base|CLogOp_Stats|CLogOpArg
+Base|CPhyOp_StreamAggBase|CPhysOpArg
+Base|CRelOp_Query|CRelOpArg
+Base|CScaOp_AggFunc|CScaOp_OrderedPartitionedFunc
+Base|CScaOp_StmtList|CScaOpArg
+Base|CAncOp_ExprList|CAncOpArg
+Base|CAncOp_PrjEl|CAncOpArg
+Base|CAncOp_PrjList|CAncOpArg
+Base|CAncOp_ScalarExprList|CAncOpArg
+Base|CLogOp_GbAgg|CLogOp_BaseAggOp
+Base|CLogOp_Get|CLogOp_Stats
+Base|CLogOp_GetIdx|CLogOp_Get
+Base|CLogOp_Join|CLogOp_BaseJoin
+Base|CLogOp_Project|CLogOpArg
+Base|CLogOp_Select|CLogOpArg
+Base|CLogOp_SelectRes|CLogOpArg
+Base|CLogOp_Top|CLogOpArg
+Base|CLogOp_UnionAll|CLogOp_BaseSetOp
+Base|CPhyOp_ComputeScalar|CPhysOpArg
+Base|CPhyOp_Concat|CPhysOpArg
+Base|CPhyOp_Filter|CPhysOpArg
+Base|CPhyOp_Range|CPhysOpArg
+Base|CPhyOp_Sort|CPhysOpArg
+Base|CPhyOp_StreamGbAgg|CPhyOp_StreamAggBase
+Base|CPhyOp_TableScan|CPhysOpArg
+Base|CPhyOp_Top|CPhysOpArg
+Base|CRelOp_FromList|CRelOpArg
+Base|CRelOp_Get|CRelOpArg
+Base|CRelOp_GroupBy|CRelOpArg
+Base|CRelOp_Project|CRelOpArg
+Base|CRelOp_QuerySpec|CRelOpArg
+Base|CRelOp_WindowList|CRelOpArg
+Base|CRelOp_SelectQuery|CRelOp_Query
+CRefCount|Reference Count|0x08|4|Number||
+COpArg|Memory Object|0x10|8|Pointer||
+CScaOp_Comp|Operation|0x40|4|{0:int:names[0=Empty;1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal;8=Left Null;16=Right Null;17=Less Than Or Right Null;20=Greater Than Or Right Null;24=Either Null;37=Is Not;64=Both Null;66=Is;192=Binary Is;255=All;256=Between;512=In]}||
+CScaOp_Arithmetic|Operation|0x40|4|{0:int:names[0=Add;1=Subtract;2=Multiply;3=Divide;4=Modulo;5=Negate;6=Integer Hash;7=And;8=Or;9=Exclusive Or;10=Not;11=Bit Add;12=Bit Combine;13=Concatenate]}||
+CScaOp_UpdateAgg|Aggregate|0x44|4|{0:int:names[0=Minimum;2=Maximum;8=Sum;36=Count]}||
+CScaOp_UpdateAgg|Column|0x48|8|*CValRef||CScaOp_UpdateAgg::CScaOp_UpdateAgg
+CScaOp_AggFunc|Aggregate Information|0x60|8|Function||CScaOp_AggFunc::CScaOp_AggFunc
+CScaOp_Convert|Type Name|0x58|8|Text||CScaOp_Convert::CScaOp_Convert
+CScaOp_MultAssign|Left Hand Side|0x40|8|Pointer||CScaOp_MultAssign::CScaOp_MultAssign
+CLogOp_Project|Columns|0x18|8|*DRgCId||CLogOp_Project::CLogOp_Project
+CLogOp_GbAgg|Used Columns|0x40|8|*DRgCId||CLogOp_GbAgg::PdrgcidUsed
+CLogOp_Top|Sort Columns|0x18|8|Pointer||CLogOp_Top::CLogOp_Top
+CLogOp_Top|Used Columns|0x28|8|*DRgCId||CLogOp_Top::PdrgcidUsed
+CLogOp_SelectRes|Statistics|0x18|8|Pointer||CLogOp_SelectRes::CLogOp_SelectRes
+CLogOp_BaseSetOp|Used Columns|0x28|8|*DRgCId||CLogOp_BaseSetOp::PdrgcidUsed
+CPhyOp_Sort|Sort Columns|0x48|8|Pointer||COptRuleEnforceSort::BuildSubstitutes
+CPhyOp_Top|Sort Columns|0x40|8|Pointer||CPhyOp_Top::CPhyOp_Top
+CPhyOp_StreamGbAgg|Distribution|0x70|8|Pointer||CPhyOp_StreamGbAgg::CPhyOp_StreamGbAgg
+CPhyOp_Concat|Distribution|0x50|8|Pointer||CPhyOp_Concat::CPhyOp_Concat
+CRelOp_QuerySpec|Expression|0x70|8|*COptExpr||CRelOp_QuerySpec::CRelOp_QuerySpec
+CRelOp_GroupBy|Aggregates|0x48|8|Pointer||CRelOp_GroupBy::MoveAgg
+CRelOp_Project|Columns|0x28|8|*DRgCId||CRelOp_Project::PrepareForQP
+CRelOp_Query|Query Hints|0x38|8|Pointer||CRelOp_Query::CRelOp_Query
+CRelOp_Query|Encryption Type Deduction Context|0xB8|8|Pointer||CRelOp_Query::CRelOp_Query
+CRelOp_Query|Optimizer Interfaces|0x158|8|Pointer||CRelOp_Query::PrepareQueryForQP
+CRelOp_Query|Environment Collection|0x170|8|Pointer||CRelOp_Query::PrepareQueryForQP
+CRelOp_Query|Database And Set Options|0x180|8|Pointer||CRelOp_Query::FAlgebrizeQuery
+CRelOp_Query|Imprecise Column Name|0x1E8|8|Text||CRelOp_Query::SetImpreciseColumnName
+CRelOp_Query|Parameter Columns|0x2A8|8|*DRgCId||CRelOp_Query::RecordQueryParameter

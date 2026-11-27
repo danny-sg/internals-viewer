@@ -1,6 +1,7 @@
 using System.Text;
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Expressions;
+using InternalsViewer.Query.FullTrace.LayoutInference.Operators;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Output;
 
@@ -108,13 +109,35 @@ internal static class ExpressionReportWriter
             }
         }
 
+        text.Append($"{NewLine}Operator Fields{NewLine}");
+
+        if (derivation.OperatorRules.Count == 0)
+        {
+            text.Append($"{Indent}{NoneText}{NewLine}");
+        }
+
+        foreach (var rule in derivation.OperatorRules)
+        {
+            var padding = new string(' ', Indent.Length + StatusWidth);
+
+            text.Append($"{Indent}{rule.Status.GetDescription(),-StatusWidth}{rule.Line}{NewLine}");
+
+            text.Append($"{padding}From: {string.Join(Separator, rule.Sources)}{NewLine}");
+
+            if (rule.Existing is { } existing)
+            {
+                text.Append($"{padding}Existing: {existing}{NewLine}");
+            }
+        }
+
         AppendLines(text, "Conflicts", derivation.Conflicts);
 
         AppendLines(text,
                     "Shared Values",
                     [
                         .. derivation.Findings.Where(f => f.Functions is null && !f.IsDistinct).Select(GetFindingText),
-                        .. derivation.TemplateFindings.Where(f => f.IsShared).Select(GetFindingText)
+                        .. derivation.TemplateFindings.Where(f => f.IsShared).Select(GetFindingText),
+                        .. derivation.OperatorFindings.Where(f => f.IsShared).Select(GetFindingText)
                     ]);
 
         AppendLines(text, "Function Parameters", [.. derivation.Findings.Where(f => f.Functions is not null).Select(GetFindingText)]);
@@ -129,6 +152,10 @@ internal static class ExpressionReportWriter
                            where handlers is not null
                            select $"{g.Probe.Source}, {p.Owner} {i.Index}: {handlers}"
                     ]);
+
+        AppendLines(text,
+                    "Operators By Variant",
+                    [.. derivation.OperatorClasses.Select(c => $"{c.Source}, {c.ClassName}: {string.Join(Separator, c.Variants)}")]);
 
         foreach (var group in derivation.Groups)
         {
@@ -270,6 +297,15 @@ internal static class ExpressionReportWriter
         return $"{finding.Template} Argument {finding.Position + 1}: {string.Join(Separator, values)} ({finding.Source})";
     }
 
+    private static string GetFindingText(OperatorFieldFinding finding)
+    {
+        var values = finding.Values.Select(v => $"{v.Key} {ExpressionInstruction.GetValueText(v.Value)}");
+
+        var offset = OperatorFieldRule.GetOffsetText(finding.Offset);
+
+        return $"{finding.ClassName} {offset} ({finding.Length}): {string.Join(Separator, values)} ({finding.Source})";
+    }
+
     private static string GetCandidates(ExpressionDerivation derivation)
     {
         var capture = derivation.Capture;
@@ -313,6 +349,31 @@ internal static class ExpressionReportWriter
         }
 
         foreach (var rule in derivation.TemplateRules)
+        {
+            text.Append($"#{NewLine}");
+
+            text.Append($"# Status: {rule.Status.GetDescription()}{NewLine}");
+
+            text.Append($"# From: {string.Join(Separator, rule.Sources)}{NewLine}");
+
+            if (rule.Existing is { } existing)
+            {
+                text.Append($"# Existing: {existing}{NewLine}");
+            }
+
+            text.Append($"{rule.Line}{NewLine}");
+        }
+
+        if (derivation.OperatorRules.Count > 0)
+        {
+            text.Append($"#{NewLine}");
+
+            text.Append($"# Operator field lines for {capture.Layout}. Approved lines go in the Layout preview files, kept{NewLine}");
+
+            text.Append($"# in step across versions as the layout-review skill describes. A Field 0x.. name is a placeholder{NewLine}");
+        }
+
+        foreach (var rule in derivation.OperatorRules)
         {
             text.Append($"#{NewLine}");
 

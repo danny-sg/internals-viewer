@@ -140,31 +140,31 @@ internal static partial class PlanIconPicture
                                          GetNumber(element, "width"),
                                          GetNumber(element, "height"));
 
-                var path = new SKPath();
+                using var builder = new SKPathBuilder();
 
-                path.AddRoundRect(rect, GetNumber(element, "rx"), GetNumber(element, "ry", GetNumber(element, "rx")));
+                builder.AddRoundRect(rect, GetNumber(element, "rx"), GetNumber(element, "ry", GetNumber(element, "rx")));
 
-                return path;
+                return builder.Detach();
             }
 
             case "circle":
             {
-                var path = new SKPath();
+                using var builder = new SKPathBuilder();
 
-                path.AddCircle(GetNumber(element, "cx"), GetNumber(element, "cy"), GetNumber(element, "r"));
+                builder.AddCircle(GetNumber(element, "cx"), GetNumber(element, "cy"), GetNumber(element, "r"));
 
-                return path;
+                return builder.Detach();
             }
 
             case "line":
             {
-                var path = new SKPath();
+                using var builder = new SKPathBuilder();
 
-                path.MoveTo(GetNumber(element, "x1"), GetNumber(element, "y1"));
+                builder.MoveTo(GetNumber(element, "x1"), GetNumber(element, "y1"));
 
-                path.LineTo(GetNumber(element, "x2"), GetNumber(element, "y2"));
+                builder.LineTo(GetNumber(element, "x2"), GetNumber(element, "y2"));
 
-                return path;
+                return builder.Detach();
             }
 
             case "polygon" or "polyline":
@@ -173,11 +173,11 @@ internal static partial class PlanIconPicture
 
                 var points = Enumerable.Range(0, values.Length / 2).Select(i => new SKPoint(values[i * 2], values[i * 2 + 1])).ToArray();
 
-                var path = new SKPath();
+                using var builder = new SKPathBuilder();
 
-                path.AddPoly(points, element.Name.LocalName == "polygon");
+                builder.AddPoly(points, element.Name.LocalName == "polygon");
 
-                return path;
+                return builder.Detach();
             }
 
             default:

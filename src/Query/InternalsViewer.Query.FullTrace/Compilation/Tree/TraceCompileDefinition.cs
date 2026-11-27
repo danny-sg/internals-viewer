@@ -37,7 +37,6 @@ internal sealed partial class TraceCompileDefinition
 
     private const string LinkKey = "Link";
 
-    private const string FirstRowKey = "First Row";
 
     private const string HeadingsKey = "Headings";
 
@@ -93,6 +92,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string TokensKey = "Tokens";
 
+    private const string StartKey = "Start";
+
     private const string SectionKey = "Section";
 
     private const string RoleKey = "Role";
@@ -110,6 +111,8 @@ internal sealed partial class TraceCompileDefinition
     private const int KeyGroup = 2;
 
     private const string DetachKey = "Detach";
+
+    private const string HoldsKey = "Holds";
 
     private const string SendsToKey = "Sends To";
 
@@ -249,7 +252,6 @@ internal sealed partial class TraceCompileDefinition
                                    Dictionary<string, InterfaceRule> interfaces,
                                    Dictionary<string, RunValuesRule> runValues,
                                    HashSet<(string Class, string Field)> links,
-                                   List<GlobPattern> rowCalls,
                                    Dictionary<string, string[]> headings,
                                    Dictionary<string, string> currents,
                                    HashSet<(string Class, string Field)> owned,
@@ -268,12 +270,14 @@ internal sealed partial class TraceCompileDefinition
                                    Dictionary<string, string[]> valuePaths,
                                    HashSet<(string Stage, string Class)> hidden,
                                    Dictionary<string, string> tokens,
+                                   Dictionary<string, TraceCompileNodeType> starts,
                                    List<(string Name, string Stage)> sections,
                                    Dictionary<(string Operator, int Index), string> roles,
                                    Dictionary<string, TraceCompileDirection> directions,
                                    Dictionary<string, List<string>> properties,
                                    HashSet<string> lists,
                                    HashSet<string> detached,
+                                   HashSet<string> holders,
                                    HashSet<string> containers,
                                    HashSet<(string Class, string Field)> containerFields,
                                    Dictionary<(string Class, string Field), string> nests,
@@ -306,8 +310,6 @@ internal sealed partial class TraceCompileDefinition
         RunValues = runValues;
 
         Links = links;
-
-        RowCalls = rowCalls;
 
         Headings = headings;
 
@@ -347,6 +349,8 @@ internal sealed partial class TraceCompileDefinition
 
         Tokens = tokens;
 
+        Starts = starts;
+
         Sections = sections;
 
         Roles = roles;
@@ -358,6 +362,8 @@ internal sealed partial class TraceCompileDefinition
         Lists = lists;
 
         Detached = detached;
+
+        Holders = holders;
 
         Containers = containers;
 
@@ -422,8 +428,6 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<(string Class, string Field)> Links { get; }
 
-    private List<GlobPattern> RowCalls { get; }
-
     private Dictionary<string, string[]> Headings { get; }
 
     private Dictionary<string, string> Currents { get; }
@@ -462,6 +466,8 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, string> Tokens { get; }
 
+    private Dictionary<string, TraceCompileNodeType> Starts { get; }
+
     public IReadOnlyList<(string Name, string Stage)> Sections { get; }
 
     private Dictionary<(string Operator, int Index), string> Roles { get; }
@@ -473,6 +479,8 @@ internal sealed partial class TraceCompileDefinition
     private HashSet<string> Lists { get; }
 
     private HashSet<string> Detached { get; }
+
+    private HashSet<string> Holders { get; }
 
     private HashSet<string> Containers { get; }
 
@@ -560,6 +568,8 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsDetached(IEnumerable<string> classNames) => classNames.Any(Detached.Contains);
 
+    public bool IsHolder(IEnumerable<string> classNames) => classNames.Any(Holders.Contains);
+
     public bool IsContainer(IEnumerable<string> classNames) => classNames.Any(Containers.Contains);
 
     public bool IsContainerField(IEnumerable<string> classNames, string field) => classNames.Any(c => ContainerFields.Contains((c, field)));
@@ -591,8 +601,6 @@ internal sealed partial class TraceCompileDefinition
         => classNames.FirstOrDefault(RunValues.ContainsKey) is { } className ? RunValues[className] : null;
 
     public bool IsLinkOnly(IEnumerable<string> classNames, string field) => classNames.Any(c => Links.Contains((c, field)));
-
-    public bool IsRowCall(string symbol) => RowCalls.Exists(p => p.Matches(symbol));
 
     public string? GetCurrentField(IEnumerable<string> classNames) => Find(Currents, classNames);
 
@@ -693,6 +701,8 @@ internal sealed partial class TraceCompileDefinition
 
     public string? GetTokensTitle(string? stage) => stage is not null && Tokens.TryGetValue(stage, out var title) ? title : null;
 
+    public TraceCompileNodeType? GetStart(string? stage) => stage is not null && Starts.TryGetValue(stage, out var type) ? type : null;
+
     public IReadOnlyList<ReferenceRule> GetReferences(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(References.ContainsKey) is { } className ? References[className] : [];
 
@@ -755,8 +765,6 @@ internal sealed partial class TraceCompileDefinition
 
         var links = new HashSet<(string Class, string Field)>();
 
-        var rowCalls = new List<GlobPattern>();
-
         var headings = new Dictionary<string, string[]>(StringComparer.Ordinal);
 
         var currents = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -807,6 +815,8 @@ internal sealed partial class TraceCompileDefinition
 
         var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        var starts = new Dictionary<string, TraceCompileNodeType>(StringComparer.Ordinal);
+
         var sections = new List<(string Name, string Stage)>();
 
         var roles = new Dictionary<(string Operator, int Index), string>();
@@ -818,6 +828,8 @@ internal sealed partial class TraceCompileDefinition
         var lists = new HashSet<string>(StringComparer.Ordinal);
 
         var detached = new HashSet<string>(StringComparer.Ordinal);
+
+        var holders = new HashSet<string>(StringComparer.Ordinal);
 
         var containers = new HashSet<string>(StringComparer.Ordinal);
 
@@ -929,10 +941,6 @@ internal sealed partial class TraceCompileDefinition
                                                               columns.Length == DirectRunValuesColumnCount ? columns[5] : null);
                     break;
 
-                case FirstRowKey when columns.Length == KeyColumnCount:
-                    rowCalls.Add(GlobPattern.Parse(columns[1]));
-                    break;
-
                 case HeadingsKey when columns.Length is HeadingsColumnCount or HeadingsColumnCount + 1:
                     headings[columns[1]] = [.. columns.Skip(2)];
                     break;
@@ -979,6 +987,10 @@ internal sealed partial class TraceCompileDefinition
                     detached.Add(columns[1]);
                     break;
 
+                case HoldsKey when columns.Length == KeyColumnCount:
+                    holders.Add(columns[1]);
+                    break;
+
                 case ContainerKey when columns.Length == KeyColumnCount:
                     containers.Add(columns[1]);
                     break;
@@ -993,6 +1005,10 @@ internal sealed partial class TraceCompileDefinition
 
                 case TokensKey when columns.Length == StageRuleColumnCount:
                     tokens[columns[1]] = columns[2];
+                    break;
+
+                case StartKey when columns.Length == StageRuleColumnCount:
+                    starts[columns[1]] = ReadType(line, columns[2]) ?? throw Refuse(line);
                     break;
 
                 case NameKey when columns.Length == NameColumnCount:
@@ -1165,7 +1181,6 @@ internal sealed partial class TraceCompileDefinition
                                           interfaces,
                                           runValues,
                                           links,
-                                          rowCalls,
                                           headings,
                                           currents,
                                           owned,
@@ -1184,12 +1199,14 @@ internal sealed partial class TraceCompileDefinition
                                           valuePaths,
                                           hidden,
                                           tokens,
+                                          starts,
                                           sections,
                                           roles,
                                           directions,
                                           properties,
                                           lists,
                                           detached,
+                                          holders,
                                           containers,
                                           containerFields,
                                           nests,

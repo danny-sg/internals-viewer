@@ -45,7 +45,7 @@ public sealed class CompilationTreeBox
 
     public long? Panel { get; init; }
 
-    public long? Container { get; init; }
+    public long? Container { get; set; }
 
     public string? Align { get; init; }
 

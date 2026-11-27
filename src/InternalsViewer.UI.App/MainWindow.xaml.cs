@@ -35,6 +35,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using WinUIEx;
+using WinUIEx.Messaging;
 using QueryView = InternalsViewer.UI.App.Views.Query.QueryView;
 using InternalsViewer.Connection.BackupFile.Media;
 using InternalsViewer.Internals.Engine.Loading;
@@ -79,10 +80,13 @@ public sealed partial class MainWindow
 
         InitializeComponent();
 
+        AltKeyMonitor = AltKeyBeep.Silence(this);
+
         Closed += (_, _) =>
         {
             WindowCts.Cancel();
             WindowCts.Dispose();
+            AltKeyMonitor.Dispose();
         };
 
         this.SetIcon("Assets/InternalsViewer.ico");
@@ -144,6 +148,8 @@ public sealed partial class MainWindow
     private ConnectServerViewModelFactory ConnectServerViewModelFactory { get; }
 
     private CancellationTokenSource WindowCts { get; } = new();
+
+    private WindowMessageMonitor AltKeyMonitor { get; }
 
     private ILogger Logger => _logger ??= App.GetService<ILoggerFactory>().CreateLogger<MainWindow>();
 

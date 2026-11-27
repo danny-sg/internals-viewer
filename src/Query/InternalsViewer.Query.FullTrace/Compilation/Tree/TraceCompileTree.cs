@@ -28,11 +28,11 @@ public sealed class TraceCompileTree
                              List<TraceCompileChange> changes,
                              IReadOnlyDictionary<ulong, ulong> references,
                              IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)> boundValues,
-                             TracePoint? runPoint)
+                             IReadOnlyList<TracePoint> rowPoints)
     {
         Store = store;
 
-        RunPoint = runPoint;
+        RowPoints = rowPoints;
 
         References = references;
 
@@ -70,7 +70,9 @@ public sealed class TraceCompileTree
 
     public TracePosition ToPosition { get; }
 
-    public TracePoint? RunPoint { get; }
+    public TracePoint? RunPoint => RowPoints.Count > 0 ? RowPoints[0] : null;
+
+    public IReadOnlyList<TracePoint> RowPoints { get; }
 
     public IReadOnlyList<TraceStage> Stages { get; }
 
@@ -122,6 +124,8 @@ public sealed class TraceCompileTree
 
     private ConcurrentDictionary<(ulong Target, string WriterClass), bool> WrittenTargets { get; } = new();
 
+    private ConcurrentDictionary<string, IReadOnlyList<string>> RuleClasses { get; } = new();
+
     public static TraceCompileTree Build(MemoryHistoryStore store,
                                          TraceStage compile,
                                          IReadOnlyList<TraceStage> stages,
@@ -131,7 +135,7 @@ public sealed class TraceCompileTree
                                          Func<ulong, string?>? getSymbol = null,
                                          TraceCompilation? compilation = null,
                                          IReadOnlyDictionary<ulong, string>? names = null,
-                                         Func<uint, TracePosition, TracePosition, TracePoint?>? getFirstRow = null,
+                                         Func<uint, TracePosition, TracePosition, IReadOnlyList<TracePoint>>? getRows = null,
                                          IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)>? fills = null,
                                          IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
                                          Func<ulong, TracePosition, string?>? getRecord = null,
@@ -165,9 +169,9 @@ public sealed class TraceCompileTree
             windowStages[run] = windowStages[run] with { Span = windowStages[run].Span with { To = shutdown.Span.From } };
         }
 
-        var runPoint = windowStages.Find(s => s.Role == TraceStageRole.Run) is { } runStage
-            ? getFirstRow?.Invoke(thread, runStage.Span.From.Position, runStage.Span.To.Position)
-            : null;
+        var rowPoints = windowStages.Find(s => s.Role == TraceStageRole.Run) is { } runStage
+            ? getRows?.Invoke(thread, runStage.Span.From.Position, runStage.Span.To.Position) ?? []
+            : [];
 
         foreach (var (name, stageName) in TraceCompileDefinition.Default.Sections)
         {
@@ -210,7 +214,7 @@ public sealed class TraceCompileTree
                                     changes,
                                     references ?? new Dictionary<ulong, ulong>(),
                                     boundValues ?? new Dictionary<ulong, (ulong Value, TracePosition Position)>(),
-                                    runPoint)
+                                    rowPoints)
         {
             GetRecord = getRecord ?? ((_, _) => null),
             GetBufferRecord = getBufferRecord ?? ((_, _, _) => null),
@@ -387,6 +391,9 @@ public sealed class TraceCompileTree
 
     internal string? GetVtableClass(ulong vtable)
         => VtableClasses.GetOrAdd(vtable, v => GetSymbol(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null);
+
+    internal IReadOnlyList<string> GetRuleClasses(string className)
+        => RuleClasses.GetOrAdd(className, c => [c, .. Store.Layout.GetClassNames(c).Where(n => n != c)]);
 
     internal bool IsWrittenBy(ulong target, string writerClass)
         => WrittenTargets.GetOrAdd((target, writerClass),

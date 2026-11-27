@@ -1166,7 +1166,7 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
     public void SetPlayhead(TracePosition? position)
     {
-        if (IsSnapshot)
+        if (IsSnapshot || (position is not null && position == Playhead))
         {
             return;
         }

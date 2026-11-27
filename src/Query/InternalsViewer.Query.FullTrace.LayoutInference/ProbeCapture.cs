@@ -4,6 +4,7 @@ using System.ServiceProcess;
 using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 using InternalsViewer.Query.FullTrace.LayoutInference.Expressions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Known;
+using InternalsViewer.Query.FullTrace.LayoutInference.Operators;
 using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
 using Microsoft.Data.SqlClient;
 
@@ -37,7 +38,7 @@ internal static class ProbeCapture
 
     private static readonly TimeSpan RecoveryDelay = TimeSpan.FromSeconds(5);
 
-    public static async Task<bool> RunAsync(string output, CommandArguments arguments, string symbols)
+    public static async Task<bool> RunAsync(string output, CommandArguments arguments, string symbols, InferenceDefinition definition)
     {
         if (arguments.Get(ServerOption) is not { Length: > 0 } server)
         {
@@ -136,7 +137,7 @@ internal static class ProbeCapture
                                            database,
                                            service,
                                            path,
-                                           () => t => WriteExpression(path, expression, t),
+                                           () => t => WriteExpression(path, expression, t, definition),
                                            cancellation.Token);
 
                 recorded += result == ProbeResult.Recorded ? 1 : 0;
@@ -284,11 +285,13 @@ internal static class ProbeCapture
         return _ => KnownValueFile.Write(path, known);
     }
 
-    private static void WriteExpression(string path, ExpressionProbe expression, TraceResult trace)
+    private static void WriteExpression(string path, ExpressionProbe expression, TraceResult trace, InferenceDefinition definition)
     {
         ExpressionProbeFile.Write(path, expression);
 
         ExpressionProgramFile.Write(path, ExpressionProgramReader.Read(trace));
+
+        OperatorFile.Write(path, OperatorReader.Read(trace, definition));
     }
 
     private static string GetPath(string folder, string name)

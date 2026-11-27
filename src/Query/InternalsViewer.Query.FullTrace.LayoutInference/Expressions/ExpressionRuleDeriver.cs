@@ -1,4 +1,6 @@
 using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
+using InternalsViewer.Query.FullTrace.LayoutInference.Operators;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Expressions;
@@ -17,7 +19,9 @@ internal static class ExpressionRuleDeriver
 
     private const int MinimumHandlerCount = 2;
 
-    public static ExpressionDerivation Derive(IReadOnlyList<ExpressionTrace> traces, IReadOnlyList<ExistingExpressionRule> existing)
+    public static ExpressionDerivation Derive(IReadOnlyList<ExpressionTrace> traces,
+                                              IReadOnlyList<ExistingExpressionRule> existing,
+                                              EngineLayout? layout)
     {
         var capture = traces[0].Capture;
 
@@ -37,6 +41,12 @@ internal static class ExpressionRuleDeriver
 
         var templateRules = TemplateArgumentDeriver.GetRules(templateFindings, table, conflicts);
 
+        var families = traces.GroupBy(t => (t.Probe.Family, t.Probe.Values)).Select(g => g.ToList()).ToList();
+
+        var operatorFindings = families.SelectMany(OperatorFieldDeriver.GetFindings).ToList();
+
+        var operatorRules = OperatorFieldDeriver.GetRules(operatorFindings, layout, conflicts);
+
         return new ExpressionDerivation(capture,
                                         [.. traces.Select(t => t.Probe.Name)],
                                         groups,
@@ -44,6 +54,9 @@ internal static class ExpressionRuleDeriver
                                         rules,
                                         templateFindings,
                                         templateRules,
+                                        operatorFindings,
+                                        operatorRules,
+                                        [.. families.SelectMany(OperatorFieldDeriver.GetClassFindings)],
                                         conflicts);
     }
 

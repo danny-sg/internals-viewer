@@ -19,15 +19,13 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
 
     private const string NotAvailable = "No Compilation";
 
+    private const string TokenizationName = "Tokenization";
+
     private const string InputName = "Input SQL";
 
     private const string TokensName = "Tokens";
 
-    private const string TokenNoun = "Token";
-
     private const string KeyPrefix = "compilation";
-
-    private const string DetailSeparator = " · ";
 
     public TraceSummaryCompilationViewModel(MemoryHistoryViewModel history, Func<ITraceNavigator> getNavigator)
         : base(CompilationTitle, history, getNavigator)
@@ -64,29 +62,11 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
 
     private static List<TraceSummaryNode> Read(MemoryHistoryViewModel history)
     {
-        var compilation = history.GetCompilation();
-
         var roots = new List<TraceSummaryNode>();
 
-        if (compilation.Text is { } text)
+        if (CreateTokenization(history.GetCompilation()) is { } tokenization)
         {
-            roots.Add(new TraceSummaryNode(InputName, $"{GetAddressText(text.Address)} · {text.Size} Bytes", $"{KeyPrefix}/input")
-            {
-                Block = text.Block,
-                Address = text.Address,
-                Position = text.Position
-            });
-        }
-
-        if (compilation.Tokens.Count > 0)
-        {
-            var tokens = compilation.Tokens.Select((t, i) => CreateToken(t, i)).ToList();
-
-            roots.Add(new TraceSummaryNode(TokensName, GetCountText(tokens.Count, TokenNoun), $"{KeyPrefix}/tokens")
-            {
-                HasChildren = true,
-                Children = tokens
-            });
+            roots.Add(tokenization);
         }
 
         var trees = history.GetCompileTrees();
@@ -99,10 +79,40 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
         return roots;
     }
 
+    private static TraceSummaryNode? CreateTokenization(TraceCompilation compilation)
+    {
+        var children = new List<TraceSummaryNode>();
+
+        if (compilation.Text is { } text)
+        {
+            children.Add(new TraceSummaryNode(InputName, GetAddressDetail(text.Address), $"{KeyPrefix}/input")
+            {
+                Block = text.Block,
+                Address = text.Address,
+                Position = text.Position
+            });
+        }
+
+        if (compilation.Tokens.Count > 0)
+        {
+            children.Add(new TraceSummaryNode(TokensName, string.Empty, $"{KeyPrefix}/tokens")
+            {
+                HasChildren = true,
+                Children = [.. compilation.Tokens.Select((t, i) => CreateToken(t, i))]
+            });
+        }
+
+        return children.Count == 0
+            ? null
+            : new TraceSummaryNode(TokenizationName, string.Empty, $"{KeyPrefix}/tokenization")
+            {
+                HasChildren = true,
+                Children = children
+            };
+    }
+
     private static TraceSummaryNode CreateToken(TraceToken token, int index)
-        => new(token.Text.Length > 0 ? token.Text : token.KindName,
-               $"{token.KindName} · Token {token.Id} · Offset {token.Offset}",
-               $"{KeyPrefix}/tokens/{index}")
+        => new(token.Text.Length > 0 ? token.Text : token.KindName, string.Empty, $"{KeyPrefix}/tokens/{index}")
         {
             Call = token.Node,
             CallIndex = token.CallIndex,
@@ -165,19 +175,12 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
         {
             var nodes = children[node.Key].Select(Create).ToList();
 
-            string?[] parts =
-            [
-                node.Field,
-                node.Detail == node.Title ? null : node.Detail,
-                node.Address == 0 ? null : GetAddressText(node.Address)
-            ];
+            var address = node.NamingAddress == 0 ? node.Address : node.NamingAddress;
 
-            var detail = string.Join(DetailSeparator, parts.Where(p => !string.IsNullOrEmpty(p)));
-
-            return new TraceSummaryNode(node.Title, detail, $"{key}/{node.Key}")
+            return new TraceSummaryNode(node.Title, address == 0 ? string.Empty : GetAddressDetail(address), $"{key}/{node.Key}")
             {
-                Block = node.Address == 0 ? -1 : history.Store.GetBlock(node.Address, position),
-                Address = node.Address,
+                Block = address == 0 ? -1 : history.Store.GetBlock(address, position),
+                Address = address,
                 Position = position,
                 HasChildren = nodes.Count > 0,
                 Children = nodes
@@ -186,4 +189,6 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
 
         return [.. snapshot.Nodes.Where(n => !n.IsStage && (stages.Contains(n.Parent) || !keys.Contains(n.Parent))).Select(Create)];
     }
+
+    private static string GetAddressDetail(ulong address) => $"[{GetAddressText(address)}]";
 }

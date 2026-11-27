@@ -4,8 +4,10 @@ using InternalsViewer.Query.FullTrace.LayoutInference.Evidence;
 using InternalsViewer.Query.FullTrace.LayoutInference.Expressions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Inference;
 using InternalsViewer.Query.FullTrace.LayoutInference.Known;
+using InternalsViewer.Query.FullTrace.LayoutInference.Operators;
 using InternalsViewer.Query.FullTrace.LayoutInference.Output;
 using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using Microsoft.Data.SqlClient;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference;
@@ -26,7 +28,7 @@ internal static class LayoutInferenceCommand
                                [--server <Connection String> [--probes <Probe Folder>] [--windbg <WinDbg Path>] [--keep]]
 
         Every run reads the probe traces in <Output Folder>\Traces and any other traces given, and derives expression
-        parameters from the traces in <Output Folder>\Expressions.
+        parameters and operator fields from the traces in <Output Folder>\Expressions.
         --capture records the probes into <Output Folder>\Traces first. Probes only need capturing again when they change.
         --capture-expressions records the expression probes that are not captured yet, or whose query changed.
         """;
@@ -48,11 +50,13 @@ internal static class LayoutInferenceCommand
 
             var symbols = arguments.Get(SymbolsOption) ?? DefaultSymbolsPath;
 
+            var definition = InferenceDefinition.Read(Path.Combine(AppContext.BaseDirectory, DefinitionPath));
+
             var captured = Path.Combine(output, ProbeCapture.TraceFolder);
 
             var isCapturing = arguments.Has(ProbeCapture.CaptureFlag) || arguments.Has(ProbeCapture.ExpressionFlag);
 
-            if (isCapturing && !await ProbeCapture.RunAsync(output, arguments, symbols))
+            if (isCapturing && !await ProbeCapture.RunAsync(output, arguments, symbols, definition))
             {
                 return 1;
             }
@@ -73,9 +77,11 @@ internal static class LayoutInferenceCommand
                 return 1;
             }
 
-            var result = traces.Count > 0 ? await InferAsync(output, traces, symbols) : 0;
+            var result = traces.Count > 0 ? await InferAsync(output, traces, symbols, definition) : 0;
 
-            return expressionTraces.Count > 0 ? Math.Max(result, await DeriveAsync(output, expressionTraces, symbols)) : result;
+            return expressionTraces.Count > 0
+                ? Math.Max(result, await DeriveAsync(output, expressionTraces, symbols, definition))
+                : result;
         }
         catch (OperationCanceledException)
         {
@@ -91,10 +97,8 @@ internal static class LayoutInferenceCommand
         }
     }
 
-    private static async Task<int> InferAsync(string output, IReadOnlyList<string> traces, string symbols)
+    private static async Task<int> InferAsync(string output, IReadOnlyList<string> traces, string symbols, InferenceDefinition definition)
     {
-        var definition = InferenceDefinition.Read(Path.Combine(AppContext.BaseDirectory, DefinitionPath));
-
         var collected = new Dictionary<string, LayoutEvidence>(StringComparer.Ordinal);
 
         foreach (var trace in traces)
@@ -160,7 +164,7 @@ internal static class LayoutInferenceCommand
         return 0;
     }
 
-    private static async Task<int> DeriveAsync(string output, IReadOnlyList<string> paths, string symbols)
+    private static async Task<int> DeriveAsync(string output, IReadOnlyList<string> paths, string symbols, InferenceDefinition definition)
     {
         var traces = new List<ExpressionTrace>();
 
@@ -173,9 +177,9 @@ internal static class LayoutInferenceCommand
                 continue;
             }
 
-            if (await ReadCaptureAsync(path, symbols) is { } capture)
+            if (await ReadCaptureAsync(path, symbols, definition) is { } capture)
             {
-                traces.Add(new ExpressionTrace(probe, capture));
+                traces.Add(new ExpressionTrace(probe, capture.Programs, capture.Operators));
             }
         }
 
@@ -183,9 +187,11 @@ internal static class LayoutInferenceCommand
 
         var existing = ExpressionRuleReader.Read();
 
+        var layouts = EngineLayoutReader.ReadAll();
+
         foreach (var layout in traces.GroupBy(t => t.Capture.Layout))
         {
-            var derivation = ExpressionRuleDeriver.Derive([.. layout], existing);
+            var derivation = ExpressionRuleDeriver.Derive([.. layout], existing, layouts.FirstOrDefault(l => l.Name == layout.Key));
 
             Console.WriteLine($"Wrote {string.Join(", ", ExpressionReportWriter.Write(output, derivation))}");
         }
@@ -193,11 +199,17 @@ internal static class LayoutInferenceCommand
         return 0;
     }
 
-    private static async Task<ExpressionCapture?> ReadCaptureAsync(string path, string symbols)
+    private static async Task<(ExpressionCapture Programs, OperatorCapture Operators)?> ReadCaptureAsync(string path,
+                                                                                                     string symbols,
+                                                                                                     InferenceDefinition definition)
     {
-        if (ExpressionProgramFile.Read(path) is { } cached)
+        var programs = ExpressionProgramFile.Read(path);
+
+        var operators = OperatorFile.Read(path, definition.OperatorText);
+
+        if (programs is not null && operators is not null)
         {
-            return cached;
+            return (programs, operators);
         }
 
         Console.WriteLine($"Reading {path}");
@@ -211,11 +223,21 @@ internal static class LayoutInferenceCommand
                 return null;
             }
 
-            var capture = ExpressionProgramReader.Read(result);
+            if (programs is null)
+            {
+                programs = ExpressionProgramReader.Read(result);
 
-            ExpressionProgramFile.Write(path, capture);
+                ExpressionProgramFile.Write(path, programs);
+            }
 
-            return capture;
+            if (operators is null)
+            {
+                operators = OperatorReader.Read(result, definition);
+
+                OperatorFile.Write(path, operators);
+            }
+
+            return (programs, operators);
         }
         catch (Exception exception) when (exception is InvalidDataException or FormatException or OverflowException
                                                      or JsonException or IOException)

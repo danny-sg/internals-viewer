@@ -20,8 +20,9 @@ public sealed partial class AddressMap
 
         Addresses = [.. Entries.Keys.Order()];
 
-        Blocks =new AddressIndex([.. Entries.Where(e => e.Value.Any(entry => entry.Bytes > 0)).Select(e => e.Key).Order()],
-                                  Entries.Values.SelectMany(e => e).Select(e => e.Bytes).DefaultIfEmpty(0ul).Max());
+        var blocks = Entries.Where(e => e.Value.Any(entry => entry.Bytes > 0)).OrderBy(e => e.Key).ToList();
+
+        Blocks = new AddressIndex([.. blocks.Select(e => e.Key)], [.. blocks.Select(e => e.Key + e.Value.Max(entry => entry.Bytes))]);
     }
 
     private AddressMap(Dictionary<ulong, StoredEntry[]> entries, Label[] labels, ulong[] addresses, AddressIndex blocks)

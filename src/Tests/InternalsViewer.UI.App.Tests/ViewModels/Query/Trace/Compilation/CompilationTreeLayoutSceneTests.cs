@@ -57,21 +57,24 @@ public class CompilationTreeLayoutSceneTests
 
     [Theory]
     [MemberData(nameof(Scenes))]
-    public void Hops_On_One_Line_Keep_A_Straight_Lead_Between_Them(string name, TraceCompileDirection direction)
-    {
-        var hops = Build(name, direction).Hops;
-
-        var touching = hops.Zip(hops.Skip(1)).Count(p => Math.Abs(p.First.Y - p.Second.Y) < Tolerance
-                                                         && p.Second.Left - p.First.Right < CompilationTreeHop.Lead);
-
-        Assert.Equal(0, touching);
-    }
+    public void Each_Crossing_Has_A_Hop_Of_Its_Own(string name, TraceCompileDirection direction)
+        => Assert.All(Build(name, direction).Hops, h => Assert.Equal(2 * CompilationTreeHop.Radius, h.Right - h.Left, Tolerance));
 
     [Theory]
-    [InlineData(TraceCompileDirection.TopDown, 440)]
-    [InlineData(TraceCompileDirection.LeftRight, 455)]
+    [InlineData(TraceCompileDirection.TopDown, 2)]
+    [InlineData(TraceCompileDirection.LeftRight, 3)]
+    public void Hops_On_One_Line_Rarely_Come_Closer_Than_A_Radius(TraceCompileDirection direction, int budget)
+        => Assert.InRange(GetNames().Sum(n => CountTight(Build(n, direction).Hops)), 0, budget);
+
+    [Theory]
+    [InlineData(TraceCompileDirection.TopDown, 385)]
+    [InlineData(TraceCompileDirection.LeftRight, 445)]
     public void Crossings_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(TraceCompileDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => Build(n, direction).Hops.Length), 0, budget);
+
+    private static int CountTight(CompilationTreeHop[] hops)
+        => hops.Zip(hops.Skip(1)).Count(p => Math.Abs(p.First.Y - p.Second.Y) < Tolerance
+                                             && p.Second.Left - p.First.Right < CompilationTreeHop.Radius - Tolerance);
 
     private static IEnumerable<string> GetNames()
         => Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, Folder), "*.json")

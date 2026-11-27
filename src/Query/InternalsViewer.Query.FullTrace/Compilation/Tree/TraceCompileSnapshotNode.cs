@@ -59,6 +59,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsOutside { get; init; }
 
+    public bool IsDetached { get; init; }
+
     public string? Panel { get; init; }
 
     public long? PanelRoot { get; init; }
@@ -76,6 +78,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsHeld { get; init; }
 
     public string? Value { get; init; }
+
+    public ulong NamingAddress { get; init; }
 
     public string ObjectClass { get; init; } = string.Empty;
 

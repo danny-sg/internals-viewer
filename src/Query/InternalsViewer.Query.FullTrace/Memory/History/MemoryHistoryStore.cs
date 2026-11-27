@@ -327,7 +327,7 @@ public sealed partial class MemoryHistoryStore
 
         return new AddressOrder(blocks,
                                 new AddressIndex([.. blocks.Select(b => BlockArray[b].Address)],
-                                                 blocks.Length == 0 ? 0 : (ulong)blocks.Max(b => BlockArray[b].Size)));
+                                                 [.. blocks.Select(b => BlockArray[b].Address + (ulong)BlockArray[b].Size)]));
     }
 
     private uint FindArrayCount(int block)

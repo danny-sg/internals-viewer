@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
@@ -39,6 +40,31 @@ public class CompilationTreeViewModelTests
     [Fact]
     public void A_Link_Collapsed_Into_One_Box_Is_Not_Drawn()
         => Assert.Null(CompilationTreeViewModel.GetShownLink(new CompilationTreeLink(5, 0, 6), (_, _) => (1, 3)));
+
+    [Fact]
+    public void Next_And_Previous_Row_Step_From_The_Playhead()
+    {
+        TracePoint[] rows = [Row(10), Row(20), Row(30)];
+
+        Assert.Equal((Row(30), Row(10), Row(20), Row(10)),
+                     (CompilationTreeViewModel.GetRow(rows, At(20), true),
+                      CompilationTreeViewModel.GetRow(rows, At(20), false),
+                      CompilationTreeViewModel.GetRow(rows, At(15), true),
+                      CompilationTreeViewModel.GetRow(rows, At(15), false)));
+    }
+
+    [Fact]
+    public void There_Is_No_Row_Past_The_First_Or_Last()
+    {
+        TracePoint[] rows = [Row(10), Row(20)];
+
+        Assert.Equal(((TracePoint?)null, (TracePoint?)null),
+                     (CompilationTreeViewModel.GetRow(rows, At(20), true), CompilationTreeViewModel.GetRow(rows, At(10), false)));
+    }
+
+    private static TracePosition At(ulong sequence) => new(sequence, 0);
+
+    private static TracePoint Row(ulong sequence) => new(At(sequence), sequence);
 
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,

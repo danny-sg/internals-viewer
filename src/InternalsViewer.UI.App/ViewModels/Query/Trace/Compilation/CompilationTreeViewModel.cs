@@ -3,6 +3,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
@@ -14,6 +16,7 @@ using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.UI.App.Controls.Query.Plan;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Compilation;
+using InternalsViewer.UI.App.Models.Query.Trace.Compilation.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
@@ -22,11 +25,17 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
 
 public sealed partial class CompilationTreeViewModel : ObservableObject
 {
-    private const string TreeTitle = "Compilation Tree";
-
     private const string NoCompilation = "No Compilation in This Trace";
 
+    private const string NoExecution = "No Query Run in This Trace";
+
     private const string AllStagesName = "Compilation (All)";
+
+    private const string CompilationHeading = "Compilation";
+
+    private const string ExecutionHeading = "Execution";
+
+    private const string FieldSeparator = ", ";
 
     private const string StageSeparator = " › ";
 
@@ -40,11 +49,25 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
     private const int LoadInterval = 30;
 
+    private const int MaximumFixedLayouts = 8;
+
     [ObservableProperty]
     private CompilationTreeScene _scene = CompilationTreeScene.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
     private string _status = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
+    private string _pathName = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPath))]
+    private long? _pathStart;
+
+    [ObservableProperty]
+    private bool _isFocused;
 
     [ObservableProperty]
     private string _emptyText = string.Empty;
@@ -69,9 +92,12 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
     public CompilationTreeViewModel(MemoryHistoryViewModel history,
                                     ITraceNavigator navigator,
-                                    Action<int, ulong, TracePosition> showMemory)
+                                    Action<int, ulong, TracePosition> showMemory,
+                                    CompilationTreeKind kind)
     {
         History = history;
+
+        Kind = kind;
 
         Navigator = navigator;
 
@@ -82,7 +108,19 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
     public event EventHandler? ChangesChanged;
 
-    public string Title => TreeTitle;
+    public CompilationTreeKind Kind { get; }
+
+    public string Title => Kind.GetDescription();
+
+    public string Heading => IsExecution ? ExecutionHeading : CompilationHeading;
+
+    public string Subtitle => IsExecution ? PathName : Status;
+
+    public bool HasPath => PathStart is not null;
+
+    public bool IsExecution => Kind == CompilationTreeKind.Execution;
+
+    public bool IsCompilation => Kind == CompilationTreeKind.Compilation;
 
     public IReadOnlyList<TraceCompileChange> Changes => ShownTree?.Changes ?? [];
 
@@ -96,13 +134,17 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
     private TracePosition? Playhead { get; set; }
 
+    private bool IsOpening { get; set; } = true;
+
     private TraceCompileTree? ShownTree { get; set; }
 
     private TracePosition? ShownPosition { get; set; }
 
     private IReadOnlyDictionary<long, string> ShownNames { get; set; } = new Dictionary<long, string>();
 
-    private CompilationTreeFixedLayout? ShownFixed { get; set; }
+    private List<CompilationTreeFixedLayout> FixedLayouts { get; } = [];
+
+    private IReadOnlyDictionary<long, string> ShownFields { get; set; } = new Dictionary<long, string>();
 
     private HashSet<long> CollapsedNodes { get; } = [];
 
@@ -116,7 +158,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
     public void SetPlayhead(TracePosition? position)
     {
-        if (position is null)
+        if (position is null || position == Playhead)
         {
             return;
         }
@@ -137,7 +179,8 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                                  [.. ToggledLists],
                                                  [.. CollapsedContainers],
                                                  SelectedRoot?.Stage ?? TraceCompileTree.AllStages,
-                                                 ShownFixed);
+                                                 [.. FixedLayouts],
+                                                 IsFocused ? PathStart : null);
 
         Loader.Request(() => Load(request));
     }
@@ -161,7 +204,101 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         Scene = CompilationTreeScene.Empty;
     }
 
+    internal static TracePoint? GetRow(IReadOnlyList<TracePoint> rows, TracePosition current, bool isNext)
+    {
+        if (isNext)
+        {
+            foreach (var row in rows)
+            {
+                if (row.Position > current)
+                {
+                    return row;
+                }
+            }
+
+            return null;
+        }
+
+        for (var index = rows.Count - 1; index >= 0; index--)
+        {
+            if (rows[index].Position < current)
+            {
+                return rows[index];
+            }
+        }
+
+        return null;
+    }
+
+    public void SelectPath(long? node)
+    {
+        PathName = node is { } start ? GetPathName(start) : string.Empty;
+
+        if (node == PathStart)
+        {
+            return;
+        }
+
+        PathStart = node;
+
+        if (IsFocused)
+        {
+            Refresh();
+        }
+    }
+
     partial void OnSelectedRootChanged(CompilationTreeRoot? value) => Refresh();
+
+    partial void OnIsFocusedChanged(bool value) => Refresh();
+
+    private string GetPathName(long start)
+    {
+        var route = Scene.Lineage.GetRoute(start);
+
+        var fields = ShownFields.Where(f => route.Contains(f.Key)).Select(f => f.Value).Distinct().ToList();
+
+        return fields.Count > 0
+            ? string.Join(FieldSeparator, fields)
+            : Scene.Boxes.SelectMany(b => b.Rows).FirstOrDefault(r => r.Node == start)?.Name
+              ?? Scene.Boxes.FirstOrDefault(b => b.Node == start)?.Name
+              ?? string.Empty;
+    }
+
+    [RelayCommand]
+    private void PreviousRow() => MoveRow(false);
+
+    [RelayCommand]
+    private void NextRow() => MoveRow(true);
+
+    private void MoveRow(bool isNext)
+    {
+        if (ShownTree is not { } tree || Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
+        {
+            return;
+        }
+
+        var current = playhead < tree.Stages[run].Span.From.Position && tree.RunPoint is { } first ? first.Position : playhead;
+
+        if (GetRow(tree.RowPoints, current, isNext) is { } row)
+        {
+            Navigator.MovePlayhead(row);
+        }
+    }
+
+    private void MoveToFirstRow(CompilationTreeLoad load)
+    {
+        if (!IsOpening || load.Tree is null)
+        {
+            return;
+        }
+
+        IsOpening = false;
+
+        if (IsExecution && load.Tree.RunPoint is { } first && Playhead != first.Position)
+        {
+            Navigator.MovePlayhead(first);
+        }
+    }
 
     private void ToggleNode(long node)
     {
@@ -238,13 +375,15 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
         ShownNames = load.Names;
 
-        ShownFixed = load.Fixed;
+        KeepFixedLayout(load.Fixed, isNewTree);
+
+        ShownFields = load.Fields;
 
         Scene = load.Scene;
 
         Status = load.Status;
 
-        EmptyText = load.Tree is null ? NoCompilation : string.Empty;
+        EmptyText = load.Tree is not null ? string.Empty : Kind == CompilationTreeKind.Execution ? NoExecution : NoCompilation;
 
         ChangeText = load.Change?.Text ?? string.Empty;
 
@@ -254,7 +393,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         {
             Stages = GetStages(load.Tree);
 
-            Roots = GetRoots(Stages);
+            Roots = GetRoots(load.Tree, Stages);
 
             SelectedRoot = GetDefaultRoot(load.Tree, Roots);
         }
@@ -263,13 +402,19 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         {
             ChangesChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        MoveToFirstRow(load);
     }
 
     private CompilationTreeLoad Load(CompilationTreeRequest request)
     {
         var trees = History.GetCompileTrees();
 
-        if (trees.Count == 0)
+        var tree = trees.Count == 0 ? null : GetTree(trees, request.Playhead);
+
+        var run = tree is null ? -1 : GetRunStage(tree);
+
+        if (tree is null || Kind == CompilationTreeKind.Execution && run < 0)
         {
             return new CompilationTreeLoad(null,
                                            null,
@@ -277,14 +422,13 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                            CompilationTreeScene.Empty,
                                            string.Empty,
                                            null,
-                                           null);
+                                           null,
+                                           new Dictionary<long, string>());
         }
-
-        var tree = GetTree(trees, request.Playhead);
 
         var isSameTree = ReferenceEquals(tree, request.Tree);
 
-        var root = isSameTree ? request.Root : TraceCompileTree.AllStages;
+        var root = Kind == CompilationTreeKind.Execution ? run : isSameTree ? request.Root : TraceCompileTree.AllStages;
 
         var collapsedNodes = isSameTree ? request.CollapsedNodes : [];
 
@@ -298,42 +442,85 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
 
         var previousNames = isSameTree ? request.Names : new Dictionary<long, string>();
 
+        var position = request.Playhead ?? tree.ToPosition;
+
+        if (Kind == CompilationTreeKind.Execution && position < tree.Stages[run].Span.From.Position)
+        {
+            position = tree.RunPoint?.Position ?? tree.Stages[run].Span.From.Position;
+        }
+
+        if (Kind == CompilationTreeKind.Compilation && run >= 0 && GetCompilationEnd(tree, run) is var end && position > end)
+        {
+            position = end;
+        }
+
         var parts = BuildParts(tree,
                                root,
-                               request.Playhead ?? tree.ToPosition,
+                               position,
                                previous,
                                previousNames,
                                collapsedNodes,
                                toggledRows,
                                toggledLists,
-                               collapsedContainers);
+                               collapsedContainers,
+                               request.Focus);
 
-        var fixedLayout = GetFixedLayout(tree,
-                                         root,
-                                         parts.At,
-                                         request.Fixed,
-                                         collapsedNodes,
-                                         toggledRows,
-                                         toggledLists,
-                                         collapsedContainers);
+        var fixedLayout = Kind == CompilationTreeKind.Execution && request.Focus is null
+            ? GetFixedLayout(tree,
+                             root,
+                             parts.At,
+                             request.Fixed,
+                             collapsedNodes,
+                             toggledRows,
+                             toggledLists,
+                             collapsedContainers)
+            : null;
 
         var scene = fixedLayout is null
             ? CompilationTreeLayout.Build(parts.Items, parts.Unit, parts.Links, tree.GetDirection(root), parts.Lineage)
             : CompilationTreeLayout.Place(fixedLayout.Scene, parts.Items.Select(i => i.Box), parts.Lineage);
+
+        if (Kind == CompilationTreeKind.Compilation)
+        {
+            scene = WithoutValues(scene);
+        }
 
         return new CompilationTreeLoad(tree,
                                        parts.At,
                                        parts.Names,
                                        scene,
                                        GetStatus(tree, parts.At),
-                                       GetChange(tree, parts.At),
-                                       fixedLayout);
+                                       IsCompilation ? GetChange(tree, parts.At) : null,
+                                       fixedLayout,
+                                       parts.Fields);
+    }
+
+    private void KeepFixedLayout(CompilationTreeFixedLayout? layout, bool isNewTree)
+    {
+        if (isNewTree)
+        {
+            FixedLayouts.Clear();
+        }
+
+        if (layout is null)
+        {
+            return;
+        }
+
+        FixedLayouts.Remove(layout);
+
+        FixedLayouts.Insert(0, layout);
+
+        if (FixedLayouts.Count > MaximumFixedLayouts)
+        {
+            FixedLayouts.RemoveAt(FixedLayouts.Count - 1);
+        }
     }
 
     private CompilationTreeFixedLayout? GetFixedLayout(TraceCompileTree tree,
                                                        int root,
                                                        TracePosition at,
-                                                       CompilationTreeFixedLayout? shown,
+                                                       IReadOnlyList<CompilationTreeFixedLayout> known,
                                                        HashSet<long> collapsedNodes,
                                                        HashSet<(long Node, int Row)> toggledRows,
                                                        HashSet<(long Owner, string Field)> toggledLists,
@@ -344,9 +531,9 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             return null;
         }
 
-        if (shown is not null && shown.Matches(tree, root, collapsedNodes, toggledRows, toggledLists, collapsedContainers))
+        if (known.FirstOrDefault(f => f.Matches(tree, root, collapsedNodes, toggledRows, toggledLists, collapsedContainers)) is { } found)
         {
-            return shown;
+            return found;
         }
 
         var parts = BuildParts(tree,
@@ -372,17 +559,20 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                             HashSet<long> collapsedNodes,
                                             HashSet<(long Node, int Row)> toggledRows,
                                             HashSet<(long Owner, string Field)> toggledLists,
-                                            HashSet<long> collapsedContainers)
+                                            HashSet<long> collapsedContainers,
+                                            long? focus = null)
     {
         var snapshot = tree.GetSnapshot(position, root);
 
         var at = snapshot.Position;
 
-        var owners = GetOwners(snapshot.Nodes);
+        var nodes = focus is { } start ? CompilationTreeFocus.Apply(snapshot.Nodes, start) : snapshot.Nodes;
 
-        var boxes = snapshot.Nodes.Where(n => !IsEmbedded(n)).ToList();
+        var owners = GetOwners(nodes);
 
-        var plan = CompilationTreeRowPlan.Build(snapshot.Nodes,
+        var boxes = nodes.Where(n => !IsEmbedded(n)).ToList();
+
+        var plan = CompilationTreeRowPlan.Build(nodes,
                                                 (n, depth, index, name) => CreateRow(n, depth, index, name, at, previous),
                                                 GetOperatorName,
                                                 toggledLists,
@@ -415,9 +605,9 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                                    collapsedNodes,
                                                    hidden);
 
-        var allLinks = snapshot.Nodes.Where(n => n.Links.Count > 0)
-                                     .SelectMany(n => n.Links.Select(t => GetLink(n, t, owners, plan)))
-                                     .ToList();
+        var allLinks = nodes.Where(n => n.Links.Count > 0)
+                            .SelectMany(n => n.Links.Select(t => GetLink(n, t, owners, plan)))
+                            .ToList();
 
         var linkedRows = GetLinkedRows(anchored, plan, allLinks);
 
@@ -442,7 +632,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                                     !isMoved && node.IsOwned && node.IsInput));
         }
 
-        var names = snapshot.Nodes.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
+        var names = nodes.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
 
         MarkLinkedRows(plan, linkedRows, collapsedRows, expander);
 
@@ -461,19 +651,26 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         }
 
         var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
-                            .Concat(snapshot.Nodes.SelectMany(n => n.Fills.Select(t => GetFillLink(n, t))))
+                            .Concat(nodes.SelectMany(n => n.Fills.Select(t => GetFillLink(n, t))))
                             .Select(l => GetShownLink(l, GetShown))
                             .OfType<CompilationTreeLink>()
                             .ToList();
 
-        var lineage = new CompilationTreeLineage(snapshot.Nodes.Where(n => n.Sources.Count > 0)
-                                                               .DistinctBy(n => n.Key)
-                                                               .ToDictionary(n => n.Key, n => n.Sources),
-                                                 snapshot.Nodes.Where(n => n.Via.Count > 0)
-                                                               .DistinctBy(n => n.Key)
-                                                               .ToDictionary(n => n.Key, n => n.Via));
+        var lineage = new CompilationTreeLineage(nodes.Where(n => n.Sources.Count > 0)
+                                                      .DistinctBy(n => n.Key)
+                                                      .ToDictionary(n => n.Key, n => n.Sources),
+                                                 nodes.Where(n => n.Via.Count > 0)
+                                                      .DistinctBy(n => n.Key)
+                                                      .ToDictionary(n => n.Key, n => n.Via));
 
-        return new CompilationTreeParts(items, links, names, snapshot.Unit, at, lineage);
+        return new CompilationTreeParts(items, links, names, snapshot.Unit, at, lineage, GetFields(nodes));
+    }
+
+    private static Dictionary<long, string> GetFields(IReadOnlyList<TraceCompileSnapshotNode> nodes)
+    {
+        var detached = nodes.Where(n => n.IsDetached).Select(n => n.Key).ToHashSet();
+
+        return nodes.Where(n => detached.Contains(n.Parent)).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
     }
 
     private static bool IsContainerRoot(TraceCompileSnapshotNode node) => node.Container == node.Key;
@@ -605,19 +802,50 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
         => roots.FirstOrDefault(r => tree is not null && r.Stage >= 0 && tree.Stages[r.Stage].Role == TraceStageRole.Run)
            ?? roots.FirstOrDefault();
 
-    private static IReadOnlyList<CompilationTreeRoot> GetRoots(IReadOnlyList<CompilationTreeStage> stages)
+    private IReadOnlyList<CompilationTreeRoot> GetRoots(TraceCompileTree? tree, IReadOnlyList<CompilationTreeStage> stages)
     {
-        var roots = new List<CompilationTreeRoot>();
-
-        if (stages.Count > 0)
+        if (tree is null || stages.Count == 0)
         {
-            roots.Add(new CompilationTreeRoot(AllStagesName, TraceCompileTree.AllStages));
-
-            roots.AddRange(stages.Select(s => new CompilationTreeRoot(s.Name, s.Stage)));
+            return [];
         }
 
-        return roots;
+        var run = GetRunStage(tree);
+
+        if (Kind == CompilationTreeKind.Execution)
+        {
+            return [.. stages.Where(s => s.Stage == run).Select(s => new CompilationTreeRoot(s.Name, s.Stage))];
+        }
+
+        var runStart = run >= 0 ? tree.Stages[run].Span.From.Position : (TracePosition?)null;
+
+        return
+        [
+            new CompilationTreeRoot(AllStagesName, TraceCompileTree.AllStages),
+            .. stages.Where(s => runStart is not { } start || tree.Stages[s.Stage].Span.From.Position < start)
+                     .Select(s => new CompilationTreeRoot(s.Name, s.Stage))
+        ];
     }
+
+    private static int GetRunStage(TraceCompileTree tree)
+        => Enumerable.Range(0, tree.Stages.Count).FirstOrDefault(i => tree.Stages[i].Role == TraceStageRole.Run, -1);
+
+    private static TracePosition GetCompilationEnd(TraceCompileTree tree, int run)
+    {
+        var start = tree.Stages[run].Span.From.Position;
+
+        var ends = tree.Stages.Select(s => s.Span.To.Position).Where(p => p <= start).ToList();
+
+        return ends.Count > 0 ? ends.Max() : start;
+    }
+
+    private static CompilationTreeScene WithoutValues(CompilationTreeScene scene)
+        => new(scene.Boxes, scene.Lines, scene.Connections, scene.Hops, scene.Width, scene.Height, scene.Focus)
+        {
+            Panels = scene.Panels,
+            Containers = scene.Containers,
+            Labels = scene.Labels,
+            ValuesHidden = scene.Boxes.Select(b => b.Node).ToHashSet()
+        };
 
     private static bool IsLive(TraceCompileTree tree, int stage, TracePosition at)
         => tree.Stages[stage].Span.From.Position <= at && at < tree.Stages[stage].Span.To.Position;
@@ -641,7 +869,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             Extra = node.Stack ?? string.Empty,
             Depth = depth,
             IsData = node.IsData && detail == node.Value,
-            IsHeld = node.IsHeld && detail == node.Value,
+            IsHeld = node.IsHeld && (!node.IsData || detail == node.Value),
             Node = node.Key,
             ToolTip = string.Join(Environment.NewLine, GetToolTipLines(node, null).Where(l => l.Length > 0)),
             IsNew = IsNew(node.FromPosition, at, previous),
@@ -717,7 +945,7 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
             IsCollapsed = isCollapsed,
             IsOutside = node.IsOutside,
             IsData = CompilationTreeRowPlan.IsData(node),
-            IsHeld = CompilationTreeRowPlan.IsData(node) && node.IsHeld,
+            IsHeld = CompilationTreeRowPlan.IsHeld(node),
             Open = block >= 0 ? () => ShowMemory(block, node.Address, at) : null,
             Toggle = collapse.HasChildren(node.Key) ? () => ToggleNode(node.Key) : null,
             ExpandAll = expander.HasToggles(node.Key) ? () => SetNodeExpanded(expander, node.Key, true) : null,
@@ -780,7 +1008,8 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                                  HashSet<(long Owner, string Field)> ToggledLists,
                                                  HashSet<long> CollapsedContainers,
                                                  int Root,
-                                                 CompilationTreeFixedLayout? Fixed);
+                                                 IReadOnlyList<CompilationTreeFixedLayout> Fixed,
+                                                 long? Focus);
 
     private sealed record CompilationTreeLoad(TraceCompileTree? Tree,
                                               TracePosition? Position,
@@ -788,14 +1017,16 @@ public sealed partial class CompilationTreeViewModel : ObservableObject
                                               CompilationTreeScene Scene,
                                               string Status,
                                               CompilationTreeChange? Change,
-                                              CompilationTreeFixedLayout? Fixed);
+                                              CompilationTreeFixedLayout? Fixed,
+                                              IReadOnlyDictionary<long, string> Fields);
 
     private sealed record CompilationTreeParts(List<CompilationTreeLayoutItem> Items,
                                                List<CompilationTreeLink> Links,
                                                Dictionary<long, string> Names,
                                                int Unit,
                                                TracePosition At,
-                                               CompilationTreeLineage Lineage);
+                                               CompilationTreeLineage Lineage,
+                                               Dictionary<long, string> Fields);
 
     private sealed record CompilationTreeFixedLayout(TraceCompileTree Tree,
                                                      int Root,

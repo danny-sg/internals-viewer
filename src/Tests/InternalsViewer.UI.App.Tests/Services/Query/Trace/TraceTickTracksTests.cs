@@ -238,6 +238,17 @@ public class TraceTickTracksTests
         => Assert.Null(KeyText([("Id", SqlDbType.Int)], [Key(VariantStatus.Null, 0)]));
 
     [Fact]
+    public void A_Row_Call_Is_Stepped_At_Its_Return_Only()
+    {
+        var row = PhaseRule with { Source = TraceTickSourceType.RowReturn };
+
+        Assert.Equal((true, false, false),
+                     (TraceTickTracks.IsRowCall(Step(1, 3, row)),
+                      TraceTickTracks.IsRowCall(Step(1, 3, row, isReturn: true)),
+                      TraceTickTracks.IsRowCall(Step(1, 3, PhaseRule))));
+    }
+
+    [Fact]
     public void An_Open_Tick_Does_Not_Hold_Other_Steps_Inside_It()
     {
         var open = PhaseRule with { Source = TraceTickSourceType.Open };

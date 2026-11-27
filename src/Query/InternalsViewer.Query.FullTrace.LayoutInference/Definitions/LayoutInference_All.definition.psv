@@ -26,6 +26,10 @@ Version|All
 #     a word dropped from the end of the type a function acts on, such as Helper in CloseHelper, so it names nothing.
 # Abbreviation|<Short>|<Full>
 #     a word written out in full in every name the tool makes, such as Stats as Statistics.
+# Operator|<Class Pattern>
+#     an object whose class matches Class Pattern is an operator the query is compiled into, such as CScaOp_Comp. The
+#     expression probes record each one's number fields, and the derivation names a field whose value changes with the
+#     variant, such as a comparison's operation.
 #
 Name|CEsExec|Executor
 Name|CEsComp*|Program
@@ -70,6 +74,11 @@ Name|MemObjCache*|Memory Object
 Name|CMemObj*|Memory Object
 Name|CPrefetchMgr|Prefetch Manager
 Name|CHashWorkfilePartitionGroup*|Partition Group
+Name|CMemProc|Memory Object
+Name|ISOS_Malloc|Memory Object
+Name|DRgCId|Columns
+Name|OptTypeSortColArray|Sort Columns
+Name|CDistInfo|Distribution
 List|CQScan*|Inputs
 List|CQte*|Inputs
 List|CValRef*|References
@@ -240,3 +249,8 @@ Abbreviation|Stmts|Statements
 Abbreviation|Conn|Connection
 Abbreviation|Env|Environment
 Abbreviation|Coll|Collection
+Operator|CRelOp_*
+Operator|CLogOp_*
+Operator|CPhyOp_*
+Operator|CScaOp_*
+Operator|CAncOp_*

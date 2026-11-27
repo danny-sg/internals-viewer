@@ -1104,7 +1104,7 @@ public class TraceCompileTreeTests
 
         var node = GetNode(tree.GetSnapshot(At(10)), Expression);
 
-        Assert.Equal(("CScaOp_Comp", "Eq"), (node.Title, node.Detail));
+        Assert.Equal(("CScaOp_Comp", "Equal"), (node.Title, node.Detail));
     }
 
     [Fact]
@@ -1155,27 +1155,50 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Row_The_Stage_Writes_Has_No_Line_From_What_Leads_To_It()
+    public void A_Row_The_Stage_Writes_Hangs_From_What_Writes_It_With_No_Other_Line()
     {
         var snapshot = BuildSentRow().GetSnapshot(At(180), 1);
 
-        var column = snapshot.Nodes.Single(n => n.Address == Column).Key;
+        var column = snapshot.Nodes.Single(n => n.Address == Column);
 
-        Assert.Equal((false, true),
-                     (snapshot.Nodes.Any(n => n.Links.Contains(column)),
-                      snapshot.Nodes.Single(n => n.Address == Executor).Fills.Contains(column)));
+        var executor = snapshot.Nodes.Single(n => n.Address == Executor);
+
+        Assert.Equal((false, false, executor.Key),
+                     (snapshot.Nodes.Any(n => n.Links.Contains(column.Key)), executor.Fills.Contains(column.Key), column.Parent));
     }
 
     [Fact]
-    public void An_Object_Leads_To_The_Row_It_Wrote_Without_Listing_It()
+    public void A_Stage_Hangs_Its_Row_From_The_First_Writer_Before_It_Writes()
+    {
+        var snapshot = BuildSentRow().GetSnapshot(At(160), 1);
+
+        var column = snapshot.Nodes.Single(n => n.Address == Column);
+
+        Assert.Equal(snapshot.Nodes.Single(n => n.Address == Executor).Key, column.Parent);
+    }
+
+    [Fact]
+    public void An_Object_Hangs_The_Row_It_Wrote_Without_Listing_It()
     {
         var snapshot = BuildSentRow().GetSnapshot(At(180));
 
         var executor = snapshot.Nodes.Single(n => n.Address == Executor);
 
-        var filled = snapshot.Nodes.Where(n => executor.Fills.Contains(n.Key)).Select(n => n.Address);
+        var column = snapshot.Nodes.Single(n => n.Address == Column);
 
-        Assert.Equal((Column, 0), (filled.Single(), executor.Properties.Count));
+        Assert.Equal((executor.Key, 0), (column.Parent, executor.Properties.Count));
+    }
+
+    [Fact]
+    public void A_Client_Row_Sends_To_A_Dotted_Box_Out_Of_The_Row_It_Writes()
+    {
+        var snapshot = BuildSentRow(valueClass: "CValOdsRow", isOperand: true).GetSnapshot(At(180), 1);
+
+        var column = snapshot.Nodes.Single(n => n.Address == Column);
+
+        var outside = snapshot.Nodes.Single(n => n.IsOutside);
+
+        Assert.Equal((snapshot.Nodes.Single(n => n.Address == Value).Key, column.Key), (column.Parent, outside.Parent));
     }
 
     [Fact]
@@ -1251,6 +1274,37 @@ public class TraceCompileTreeTests
         var snapshot = tree.GetSnapshot(At(160), 2);
 
         Assert.Equal((true, isRead), (Contains(snapshot, Statement), snapshot.Nodes.Any(n => n.Address == Executor)));
+    }
+
+    [Fact]
+    public void A_Run_Starts_At_Its_Statement_Rather_Than_A_Stage_Box()
+    {
+        const ulong Statement = Top;
+
+        var store = BuildWithReads([Block(Statement, 0x100, 1)],
+                                   [(160, Statement + 0x0C, [1])],
+                                   [],
+                                   Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)));
+
+        Dictionary<ulong, string> classes = new() { [Statement] = "CXStmtSelect" };
+
+        TraceStage[] stages =
+        [
+            Compile,
+            Stage("Execution Setup", 120, 200, TraceStageRole.Execution),
+            Stage("Query Run", 160, 190, TraceStageRole.Run, 1),
+            Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
+        ];
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          stages,
+                                          [Construct(Statement, "CXStmtSelect", 110)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var snapshot = tree.GetSnapshot(At(160), 2);
+
+        Assert.Equal((false, -1L), (snapshot.Nodes.Any(n => n.IsStage), snapshot.Nodes.Single(n => n.Address == Statement).Parent));
     }
 
     [Theory]
@@ -1377,7 +1431,7 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void Query_Run_Opens_Where_The_First_Row_Returns()
+    public void Query_Run_Opens_Where_The_First_Row_Returns_And_Keeps_Every_Row()
     {
         TraceStage[] stages =
         [
@@ -1394,14 +1448,15 @@ public class TraceCompileTreeTests
                                           stages,
                                           [],
                                           (_, _) => null,
-                                          getFirstRow: (_, from, to) =>
+                                          getRows: (_, from, to) =>
                                           {
                                               asked = (from, to);
 
-                                              return new TracePoint(At(175), 0);
+                                              return [new TracePoint(At(175), 0), new TracePoint(At(185), 0)];
                                           });
 
-        Assert.Equal((At(175), At(160), At(250)), (tree.GetResultPoint(2).Position, asked.From, asked.To));
+        Assert.Equal((At(175), At(160), At(250), 2),
+                     (tree.GetResultPoint(2).Position, asked.From, asked.To, tree.RowPoints.Count));
     }
 
     [Fact]
@@ -2463,7 +2518,8 @@ public class TraceCompileTreeTests
     }
 
     private static TraceCompileTree BuildSentRow(IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
-                                                 string? valueClass = null)
+                                                 string? valueClass = null,
+                                                 bool isOperand = false)
     {
         var variant = new byte[0x20];
 
@@ -2479,10 +2535,13 @@ public class TraceCompileTreeTests
                            Block(Name, 0x10, 1),
                            Block(Value, 0x20, 1),
                            Block(Executor, 0x88, 1),
-                           Block(Compiled, 0x80, 1)],
+                           Block(Compiled, 0x80, 1),
+                           Block(Outputs, 0x08, 1)],
                           [(135, Top + 0x20, BitConverter.GetBytes(Range)),
                            (135, Top + 0xD0, BitConverter.GetBytes(Executor)),
                            (135, Executor + 0x10, BitConverter.GetBytes(Compiled)),
+                           (135, Executor + 0x28, BitConverter.GetBytes(isOperand ? Outputs : 0)),
+                           (135, Outputs, BitConverter.GetBytes(Value)),
                            (50, Compiled + 0x20, [1]),
                            (50, Range + 0x900, BitConverter.GetBytes(Inputs)),
                            (50, Inputs, BitConverter.GetBytes(Column)),

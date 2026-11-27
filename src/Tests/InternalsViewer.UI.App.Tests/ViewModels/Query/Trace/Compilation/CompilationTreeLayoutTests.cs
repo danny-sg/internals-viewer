@@ -1018,6 +1018,82 @@ public class CompilationTreeLayoutTests
     }
 
     [Fact]
+    public void An_Owned_Input_Linking_Into_A_Child_Beside_Its_Owner_Sits_Right_Of_The_Owner_Level_With_Its_Row()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Input" }, new CompilationTreeRow { Name = "Build Input Values" }]
+        };
+
+        var input = new CompilationTreeBox { Node = 3, Name = "CValConstXVar", Detail = string.Empty };
+
+        var scene = Build([new(owner, -1, false),
+                           new(Box(1), 0, false, 0),
+                           new(Box(2), 1, false),
+                           new(input, 0, false, 1, IsOwned: true, IsRight: true)],
+                          links: [new(3, -1, 2)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        Assert.Equal((true, owner.Y + HeaderHeight + 1.5 * CompilationTreeBox.RowHeight),
+                     (input.X > owner.X + owner.Width, input.Y + HeaderHeight / 2));
+    }
+
+    [Fact]
+    public void An_Input_Read_From_A_Child_Operator_Sits_In_That_Operators_Output_Column()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Inputs" }, new CompilationTreeRow { Name = "Build Input Values" }]
+        };
+
+        var profile = new CompilationTreeBox { Node = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
+
+        var buffer = new CompilationTreeBox { Node = 2, Name = "Prefetch Buffer", Detail = string.Empty, Container = 1 };
+
+        var input = new CompilationTreeBox { Node = 3, Name = "CValConstXVar", Detail = string.Empty };
+
+        var scene = Build([new(owner, -1, false),
+                           new(profile, 0, false, 0),
+                           new(buffer, 1, false),
+                           new(input, 0, false, 1, IsOwned: true, IsRight: true)],
+                          links: [new(3, -1, 2)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        var isInside = input.X > container.X
+                       && input.X + input.Width < container.X + container.Width
+                       && input.Y > container.Y
+                       && input.Y + input.Height < container.Y + container.Height;
+
+        Assert.Equal((true, true, true), (isInside, input.X < profile.X, scene.Connections.Any(c => c.Source == 0 && c.Target == 3)));
+    }
+
+    [Fact]
+    public void A_Container_Beside_Its_Parent_Leaves_Four_Lanes_Of_Room_For_Lines_Between_Them()
+    {
+        var owner = new CompilationTreeBox
+        {
+            Node = 0,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows = [new CompilationTreeRow { Name = "Inputs" }]
+        };
+
+        var profile = new CompilationTreeBox { Node = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
+
+        var scene = Build([new(owner, -1, false), new(profile, 0, false, 0)], direction: TraceCompileDirection.LeftRight);
+
+        Assert.True(scene.Containers.Single().X - (owner.X + owner.Width) >= 48);
+    }
+
+    [Fact]
     public void A_Line_Dropping_Into_A_Panel_Turns_Eight_Pixels_Above_It()
     {
         var statement = new CompilationTreeBox

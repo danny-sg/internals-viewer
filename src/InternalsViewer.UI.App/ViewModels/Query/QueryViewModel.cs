@@ -903,6 +903,9 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
     private void ShowCompilationTree() => TraceTimelineTab.OpenCompilationTree();
 
     [RelayCommand]
+    private void ShowExecutionTree() => TraceTimelineTab.OpenExecutionTree();
+
+    [RelayCommand]
     private void ShowCallStack()
     {
         Layout.ShowTraceTimeline();
@@ -1602,7 +1605,9 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
             return pages;
         }
 
-        var rows = trace.SourceTracks.RowAccesses.GetLatestTicks(position).ToDictionary(t => t.Operator, ReferenceEqualityComparer.Instance);
+        var latest = trace.SourceTracks.RowAccesses.GetLatestTicks(position);
+
+        var rows = latest.ToDictionary<TraceTick, ExecutionOperatorEvent>(t => t.Operator, ReferenceEqualityComparer.Instance);
 
         foreach (var tick in trace.SourceTracks.PageFetches.GetLatestTicks(position))
         {

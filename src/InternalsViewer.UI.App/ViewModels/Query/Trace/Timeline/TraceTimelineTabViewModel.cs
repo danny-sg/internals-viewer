@@ -12,6 +12,7 @@ using InternalsViewer.Query.Recording;
 using InternalsViewer.UI.App.Controls.Query.Trace.Calls;
 using InternalsViewer.UI.App.Controls.Docking;
 using InternalsViewer.UI.App.Controls.HexView;
+using InternalsViewer.UI.App.Models.Query.Trace.Compilation.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.ViewModels.Docking;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
@@ -35,6 +36,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     private const double CommandSpacing = 2;
 
     private const string CompilationTreeKey = "CompilationTree";
+
+    private const string ExecutionTreeKey = "ExecutionTree";
 
     private const string StepBackGlyph = "";
 
@@ -116,7 +119,9 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private List<DocumentViewModel> PluginDocuments { get; } = [];
 
-    private DocumentViewModel? CompilationDocument { get; set; }
+    private Dictionary<CompilationTreeKind, DocumentViewModel> TreeDocuments { get; } = [];
+
+    private (TraceResult Trace, TraceMemoryWrites Marks)? RowReturnMarks { get; set; }
 
     private DocumentViewModel? LastActivatedMemory { get; set; }
 
@@ -327,38 +332,9 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         AddGraph(key, new MemoryReferenceGraphViewModel(Query.MemoryHistory, start, this));
     }
 
-    public void OpenCompilationTree()
-    {
-        if (CompilationDocument is { } existing)
-        {
-            Query.Layout.Show(existing);
+    public void OpenCompilationTree() => OpenTree(CompilationTreeKind.Compilation);
 
-            return;
-        }
-
-        var tree = new CompilationTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory);
-
-        tree.ChangesChanged += OnCompilationChangesChanged;
-
-        tree.SetPlayhead(Playhead);
-
-        tree.Refresh();
-
-        var document = new DocumentViewModel(tree.Title,
-                                             tree,
-                                             static () => new CompilationTreeView(),
-                                             keepAlive: true,
-                                             key: CompilationTreeKey,
-                                             persist: false);
-
-        Query.Layout.RegisterDocument(CompilationTreeKey, document);
-
-        Query.Layout.ShowBesideTraceTimeline(document);
-
-        CompilationDocument = document;
-
-        ShowCompilationChanges();
-    }
+    public void OpenExecutionTree() => OpenTree(CompilationTreeKind.Execution);
 
     public void OpenHashTable(ulong group, TraceHashPart? part)
     {
@@ -546,9 +522,9 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             Query.Layout.Close(document);
         }
 
-        if (CompilationDocument is { } compilation)
+        foreach (var document in TreeDocuments.Values)
         {
-            Query.Layout.Close(compilation);
+            Query.Layout.Close(document);
         }
 
         foreach (var document in StructureDocuments.Where(d => d.Content is not MemoryDataPathViewModel).ToList())
@@ -576,7 +552,10 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             ((MemoryReferenceGraphViewModel)document.Content).SetPlayhead(position);
         }
 
-        (CompilationDocument?.Content as CompilationTreeViewModel)?.SetPlayhead(position);
+        foreach (var document in TreeDocuments.Values)
+        {
+            ((CompilationTreeViewModel)document.Content).SetPlayhead(position);
+        }
 
         foreach (var document in StructureDocuments)
         {
@@ -635,20 +614,17 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         GraphDocuments.Clear();
 
-        if (CompilationDocument is { } compilation)
+        foreach (var (kind, treeDocument) in TreeDocuments.ToList())
         {
-            Query.Layout.Close(compilation);
+            Query.Layout.Close(treeDocument);
 
-            Query.Layout.RemoveDocument(compilation.Key, out _);
+            Query.Layout.RemoveDocument(treeDocument.Key, out _);
 
-            if (compilation.Content is CompilationTreeViewModel tree)
-            {
-                ReleaseCompilation(tree);
-            }
+            TreeDocuments.Remove(kind);
 
-            DisposeCompilation(compilation);
+            ReleaseCompilation((CompilationTreeViewModel)treeDocument.Content);
 
-            CompilationDocument = null;
+            DisposeCompilation(treeDocument);
         }
 
         foreach (var document in PluginDocuments)
@@ -985,11 +961,9 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
             DisposeGraph(document);
         }
-        else if (ReferenceEquals(document, CompilationDocument))
+        else if (document.Content is CompilationTreeViewModel closedTree && TreeDocuments.Remove(closedTree.Kind))
         {
-            CompilationDocument = null;
-
-            ReleaseCompilation((CompilationTreeViewModel)document.Content);
+            ReleaseCompilation(closedTree);
 
             Query.Layout.RemoveDocument(document.Key, out _);
 
@@ -1091,35 +1065,103 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private void OnCompilationChangesChanged(object? sender, EventArgs e) => ShowCompilationChanges();
 
+    private void OpenTree(CompilationTreeKind kind)
+    {
+        if (TreeDocuments.TryGetValue(kind, out var existing))
+        {
+            Query.Layout.Show(existing);
+
+            return;
+        }
+
+        var tree = new CompilationTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory, kind);
+
+        tree.ChangesChanged += OnCompilationChangesChanged;
+
+        tree.SetPlayhead(Playhead);
+
+        tree.Refresh();
+
+        var key = kind == CompilationTreeKind.Execution ? ExecutionTreeKey : CompilationTreeKey;
+
+        var document = new DocumentViewModel(tree.Title,
+                                             tree,
+                                             static () => new CompilationTreeView(),
+                                             keepAlive: true,
+                                             key: key,
+                                             persist: false);
+
+        Query.Layout.RegisterDocument(key, document);
+
+        Query.Layout.ShowBesideTraceTimeline(document);
+
+        TreeDocuments[kind] = document;
+
+        ShowCompilationChanges();
+    }
+
     private void ShowCompilationChanges()
     {
-        if (CompilationDocument is { } document
-            && ReferenceEquals(Query.Layout.Dock.FindGroup(document)?.SelectedDocument, document)
-            && document.Content is CompilationTreeViewModel { Changes.Count: > 0 } tree)
+        if (GetShownTree(CompilationTreeKind.Compilation) is { Changes.Count: > 0 } compilation)
         {
-            var changes = tree.Changes;
+            var changes = compilation.Changes;
 
             Chart?.SetCompilationSteps([.. changes.Select(c => c.Point)]);
 
             var marks = changes.Select(c => new TraceMemoryWrite(c.Point, 0, 0, c.ReplayNodeIndex)).ToArray();
 
-            Chart?.ShowMemoryUpdates(new TraceMemoryWrites(marks), tree.Title);
+            Chart?.ShowMemoryUpdates(new TraceMemoryWrites(marks), compilation.Title);
 
             return;
         }
 
         Chart?.SetCompilationSteps(null);
 
+        if (GetShownTree(CompilationTreeKind.Execution) is { } execution && GetRowReturnMarks() is { } returns)
+        {
+            Chart?.ShowMemoryUpdates(returns, execution.Title);
+
+            return;
+        }
+
         ShowActiveMemoryUpdates();
+    }
+
+    private CompilationTreeViewModel? GetShownTree(CompilationTreeKind kind)
+        => TreeDocuments.TryGetValue(kind, out var document)
+           && ReferenceEquals(Query.Layout.Dock.FindGroup(document)?.SelectedDocument, document)
+            ? document.Content as CompilationTreeViewModel
+            : null;
+
+    private TraceMemoryWrites? GetRowReturnMarks()
+    {
+        if (Trace is not { } trace)
+        {
+            return null;
+        }
+
+        if (RowReturnMarks is { } cached && ReferenceEquals(cached.Trace, trace))
+        {
+            return cached.Marks;
+        }
+
+        var marks = trace.SourceTracks.RowReturns.Ticks.GetTicks(static _ => true)
+                         .Select(t => new TraceMemoryWrite(t.Span.To, 0, 0, t.Span.ReplayNodeIndex))
+                         .OrderBy(w => w.Point.Position)
+                         .ToArray();
+
+        var writes = new TraceMemoryWrites(marks);
+
+        RowReturnMarks = (trace, writes);
+
+        return writes;
     }
 
     private void ReleaseCompilation(CompilationTreeViewModel tree)
     {
         tree.ChangesChanged -= OnCompilationChangesChanged;
 
-        Chart?.SetCompilationSteps(null);
-
-        ShowActiveMemoryUpdates();
+        ShowCompilationChanges();
     }
 
     private static void DisposeCompilation(DocumentViewModel document)

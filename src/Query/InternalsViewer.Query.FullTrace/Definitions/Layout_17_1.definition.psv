@@ -81,8 +81,8 @@ Base|CXte|CQte
 Base|CQteScalar|CQte
 Base|CQtePrjList|CQte
 Base|CQtePrjEl|CQte
-Base|CScaOp_Const|CScaOp
-Base|CScaOp_Identifier|CScaOp
+Base|CScaOp_Const|CScaOpArg
+Base|CScaOp_Identifier|CScaOpArg
 Base|CValRefAlg|CValRef
 Base|CValRefAlgColFixed|CValRefAlg
 Base|CValRefAlgTable|CValRefAlg
@@ -96,17 +96,17 @@ Base|CValRefComp|CValRef
 Base|CValRefSS|CValRef
 Base|CValRefRow|CValRef
 Base|CValRefWork|CValRefSS
-Base|CScaOp_Intrinsic|CScaOp
-Base|CScaOp_Comp|CScaOp
-Base|CScaOp_Arithmetic|CScaOp
-Base|CScaOp_AggFunc|CScaOp
-Base|CScaOp_IIF|CScaOp
-Base|CScaOp_Case|CScaOp
-Base|CScaOp_Convert|CScaOp
-Base|CScaOp_MultAssign|CScaOp
-Base|CScaOp_InitAgg|CScaOp
-Base|CScaOp_UpdateAgg|CScaOp
-Base|CScaOp_Logical|CScaOp
+Base|CScaOp_Intrinsic|CScaOpArg
+Base|CScaOp_Comp|CScaOpArg
+Base|CScaOp_Arithmetic|CScaOpArg
+Base|CScaOp_AggFunc|CScaOpArg
+Base|CScaOp_IIF|CScaOpArg
+Base|CScaOp_Case|CScaOpArg
+Base|CScaOp_Convert|CScaOpArg
+Base|CScaOp_MultAssign|CScaOpArg
+Base|CScaOp_InitAgg|CScaOpArg
+Base|CScaOp_UpdateAgg|CScaOpArg
+Base|CScaOp_Logical|CScaOpArg
 Base|CValRefOrdinal|CValRefComp
 Base|CValRefOrdinalEx|CValRefOrdinal
 Base|CValRefPrefetch|CValRefOrdinal
@@ -352,8 +352,8 @@ CGroupExpr|Operator|0x08|8|Pointer||
 CGroupExpr|Child Groups|0x28|8|*GroupChild||
 CGroupExpr|Cost|0x40|8|Pointer||
 GroupChild|Group Id|0x00|4|Number||
-CScaOp|Type|0x18|8|{0:ulong:typeinfo}||
-CScaOp|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
+CScaOpArg|Type|0x18|8|{0:ulong:typeinfo}||
+CScaOpArg|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CScaOp_Const|Value|0x48|0x20|CXVariant||
 CScaOp_Intrinsic|Function|0x68|8|Literal||
 CScaOp_Comp|Operation|0x40|4|{0:int:names[0=Empty;1=Lt;2=Eq;3=Le;4=Gt;5=Ne;6=Ge;8=LeftNull;16=RightNull;24=EitherNull;37=IsNot;64=BothNull;66=Is;192=BinaryIs;255=All;256=Between;512=In]}||

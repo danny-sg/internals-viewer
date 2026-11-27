@@ -60,6 +60,18 @@ public static class IteratorLayout
         return [.. fields.Values.Where(f => f.Offset + f.Length <= length).OrderBy(f => f.Offset)];
     }
 
+    public static List<MemoryField> GetDerivedFields(EngineLayout layout, string? className)
+    {
+        if (!layout.IsA(className, IteratorClass))
+        {
+            return [];
+        }
+
+        var shared = layout.GetFields(IteratorClass);
+
+        return [.. layout.GetFields(className).Where(f => !shared.Contains(f))];
+    }
+
     public static List<ulong> GetInputs(ITraceMemoryReader memory, ulong iterator, IReadOnlyDictionary<ulong, IteratorTarget> targets)
     {
         var found = new List<ulong>();

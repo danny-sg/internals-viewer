@@ -132,7 +132,7 @@ public static partial class TraceTickTracks
                                  .TrimEnd();
 
     public static List<TraceTrackStep> GetSteps(IEnumerable<TraceTickTrack> tracks, IReadOnlySet<string>? hidden)
-        => GetRuleSteps(tracks.Where(t => hidden?.Contains(t.Name) != true), static _ => true);
+        => [.. GetRuleSteps(tracks.Where(t => hidden?.Contains(t.Name) != true), static _ => true).Where(s => !IsRowCall(s))];
 
     public static List<TraceTrackStep> GetPlanSteps(IEnumerable<TraceTickTrack> tracks, IReadOnlySet<string> additional, bool isDetailed)
         => GetRuleSteps(tracks, r => IsPlanStep(r, additional, isDetailed));
@@ -428,6 +428,9 @@ public static partial class TraceTickTracks
             calls.RemoveAt(calls.Count - 1);
         }
     }
+
+    internal static bool IsRowCall(TraceTrackStep step)
+        => step is { IsReturn: false, Rule.Source: TraceTickSourceType.RowReturn } && !string.IsNullOrEmpty(step.Rule.ReturnDescription);
 
     private static bool IsSameTick(TraceTrackStep left, TraceTrackStep right)
         => ReferenceEquals(left.Track, right.Track) && left.Tick.Span.From.Position == right.Tick.Span.From.Position;

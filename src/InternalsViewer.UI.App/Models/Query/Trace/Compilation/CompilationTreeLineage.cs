@@ -31,9 +31,49 @@ public sealed record CompilationTreeLineage(IReadOnlyDictionary<long, IReadOnlyL
         return route;
     }
 
-    public HashSet<(long, long)> GetBoxPairs(IReadOnlyList<CompilationTreeBox> boxes)
+    public HashSet<long> GetVia(IReadOnlySet<long> route)
+        => [.. route.Where(Via.ContainsKey).SelectMany(n => Via[n])];
+
+    public HashSet<long> GetSourced(IReadOnlySet<long> route, IReadOnlyList<CompilationTreeBox> boxes)
     {
-        var pairs = new HashSet<(long, long)>();
+        var held = new HashSet<long>();
+
+        foreach (var box in boxes)
+        {
+            if (box.IsHeld && route.Contains(box.Node))
+            {
+                held.Add(box.Node);
+            }
+
+            foreach (var row in box.Rows)
+            {
+                if (row is { IsHeld: true, Node: { } node } && route.Contains(node))
+                {
+                    held.Add(node);
+                }
+            }
+        }
+
+        var sourced = new HashSet<long>();
+
+        foreach (var node in held)
+        {
+            var ancestors = new HashSet<long>();
+
+            Walk(node, n => Sources.GetValueOrDefault(n) ?? [], ancestors);
+
+            if (!ancestors.Overlaps(held))
+            {
+                sourced.UnionWith(ancestors.Where(route.Contains));
+            }
+        }
+
+        return sourced;
+    }
+
+    public HashSet<(long From, long To)> GetBoxFlows(IReadOnlyList<CompilationTreeBox> boxes)
+    {
+        var flows = new HashSet<(long From, long To)>();
 
         var owners = boxes.ToDictionary(b => b.Node, b => b.Node);
 
@@ -54,14 +94,12 @@ public sealed record CompilationTreeLineage(IReadOnlyDictionary<long, IReadOnlyL
             {
                 if (owners.TryGetValue(node, out var target) && owners.TryGetValue(source, out var from) && target != from)
                 {
-                    pairs.Add((target, from));
-
-                    pairs.Add((from, target));
+                    flows.Add((from, target));
                 }
             }
         }
 
-        return pairs;
+        return flows;
     }
 
     private static void Walk(long start, Func<long, IEnumerable<long>> next, HashSet<long> route)

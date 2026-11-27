@@ -34,7 +34,7 @@ internal static class TraceCallFillReader
 
         foreach (var rule in TraceCompileDefinition.Default.InsideFills)
         {
-            foreach (var (span, call, callerCall) in GetCallsInside(store, rule.Function, rule.Caller, true))
+            foreach (var (span, call, callerCall, _, _) in GetCallsInside(store, rule.Function, rule.Caller, true))
             {
                 var source = callerCall.GetSlot(rule.CallerSlot);
 
@@ -56,7 +56,7 @@ internal static class TraceCallFillReader
 
         foreach (var rule in TraceCompileDefinition.Default.FillWriters)
         {
-            foreach (var (span, call, callerCall) in GetCallsInside(store, rule.Function, rule.Caller, false))
+            foreach (var (span, call, callerCall, _, _) in GetCallsInside(store, rule.Function, rule.Caller, false))
             {
                 var writer = callerCall.GetSlot(rule.CallerSlot);
 
@@ -70,6 +70,21 @@ internal static class TraceCallFillReader
         }
 
         return [.. writes.OrderBy(w => w.Position)];
+    }
+
+    public static List<(uint Thread, TracePoint Point)> ReadWriteEnds(TraceStore store)
+    {
+        var ends = new HashSet<(uint Thread, TracePoint Point)>();
+
+        foreach (var rule in TraceCompileDefinition.Default.FillWriters)
+        {
+            foreach (var inside in GetCallsInside(store, rule.Function, rule.Caller, false))
+            {
+                ends.Add((inside.Thread, inside.Caller.To));
+            }
+        }
+
+        return [.. ends.OrderBy(e => e.Point.Position)];
     }
 
     private static IEnumerable<CallInside> GetCallsInside(TraceStore store, GlobPattern function, GlobPattern caller, bool isDirect)
@@ -87,7 +102,7 @@ internal static class TraceCallFillReader
                 && GetCall(store, span) is { } call
                 && GetCall(store, found) is { } callerCall)
             {
-                yield return new CallInside(span, call, callerCall);
+                yield return new CallInside(span, call, callerCall, found, thread);
             }
         }
     }
@@ -116,5 +131,9 @@ internal static class TraceCallFillReader
     private static TraceArgumentCall? GetCall(TraceStore store, TraceSpan span)
         => store.Timeline.GetNode(span.ReplayNodeIndex) is { } node ? store.GetCall(node, span.CallIndex) : null;
 
-    private readonly record struct CallInside(TraceSpan Span, TraceArgumentCall Call, TraceArgumentCall CallerCall);
+    private readonly record struct CallInside(TraceSpan Span,
+                                              TraceArgumentCall Call,
+                                              TraceArgumentCall CallerCall,
+                                              TraceSpan Caller,
+                                              uint Thread);
 }

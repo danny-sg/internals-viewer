@@ -175,6 +175,11 @@ public sealed partial class MemoryReferenceGraphViewModel : ObservableObject
 
     public void SetPlayhead(TracePosition? position)
     {
+        if (position is not null && position == Playhead)
+        {
+            return;
+        }
+
         Playhead = position;
 
         UpdateValues();

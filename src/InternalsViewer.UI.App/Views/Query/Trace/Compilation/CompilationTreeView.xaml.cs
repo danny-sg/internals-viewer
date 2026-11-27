@@ -17,6 +17,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         InitializeComponent();
 
         DataContextChanged += OnDataContextChanged;
+
+        TreeControl.RouteChanged += OnRouteChanged;
     }
 
     public CompilationTreeViewModel? ViewModel => DataContext as CompilationTreeViewModel;
@@ -28,6 +30,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
     public void Dispose()
     {
         DataContextChanged -= OnDataContextChanged;
+
+        TreeControl.RouteChanged -= OnRouteChanged;
 
         Subscribe(null);
 
@@ -99,6 +103,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
 
         viewModel.SelectRoot(viewModel.Roots[RootBox.SelectedIndex]);
     }
+
+    private void OnRouteChanged(object? sender, long? node) => ViewModel?.SelectPath(node);
 
     private void ShowChange()
     {

@@ -10,9 +10,11 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
 
     private Dictionary<int, (MemoryHistoryImage Image, int WriteCount, bool[] IsRead)> Images { get; } = [];
 
+    private Dictionary<ulong, int> Blocks { get; } = [];
+
     public int Read(ulong address, Span<byte> destination)
     {
-        var block = store.GetBlock(address, Position);
+        var block = GetBlock(address);
 
         if (block < 0)
         {
@@ -34,6 +36,18 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
         image.Data.AsSpan(offset, count).CopyTo(destination);
 
         return count;
+    }
+
+    public int GetBlock(ulong address)
+    {
+        if (!Blocks.TryGetValue(address, out var block))
+        {
+            block = store.GetBlock(address, Position);
+
+            Blocks[address] = block;
+        }
+
+        return block;
     }
 
     public bool HasChanged(TracePosition position)

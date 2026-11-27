@@ -43,10 +43,18 @@ public class TraceCompileDefinitionTests
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainer([className]));
 
     [Theory]
+    [InlineData("CValSSTable", true)]
+    [InlineData("CValConstXVar", false)]
+    public void A_Table_Value_Read_In_Place_Holds_The_Value(string className, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsHolder([className]));
+
+    [Theory]
     [InlineData("CQScanProfileNew", "Inputs", true)]
     [InlineData("CQScanLightProfileNew", "Inputs", true)]
     [InlineData("CQScanRowsetNew", "Prefetch Buffer", true)]
     [InlineData("CQScanRowsetNew", "Row Bindings", false)]
+    [InlineData("CRangeEnumeratorSingle", "Range Interval", true)]
+    [InlineData("CValSetRange", "Range Interval", true)]
     public void An_Operator_Container_Holds_The_Iterator_And_Its_Prefetch_Buffer(string className, string field, bool expected)
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainerField([className], field));
 
@@ -223,14 +231,6 @@ public class TraceCompileDefinitionTests
                       definition.IsLinkOnly(["CValConstXVar"], "Value")));
     }
 
-    [Theory]
-    [InlineData("CQScanProfileNew::GetRow", true)]
-    [InlineData("CQScanTopNew::GetRow", true)]
-    [InlineData("CQueryScan::GetRow", false)]
-    [InlineData("CQScanTopNew::Open", false)]
-    public void An_Iterator_GetRow_Returns_A_Row(string symbol, bool expected)
-        => Assert.Equal(expected, TraceCompileDefinition.Default.IsRowCall(symbol));
-
     [Fact]
     public void An_In_Row_Value_Links_To_The_Rowset_It_Reads()
         => Assert.True(TraceCompileDefinition.Default.IsLinkOnly(["CValSSInRow"], "Rowset"));
@@ -368,11 +368,19 @@ public class TraceCompileDefinitionTests
                          TraceCompileDefinition.Default.GetSendsTo(["CValOdsRow"])));
 
     [Theory]
-    [InlineData("Query Scan Context")]
     [InlineData("Execution Context")]
     [InlineData("Query Execution Context")]
     public void A_Query_Scan_Starts_With_Its_Contexts_Collapsed(string field)
         => Assert.True(TraceCompileDefinition.Default.IsCollapsed(["CQueryScan"], field));
+
+    [Fact]
+    public void A_Query_Scan_Does_Not_Follow_Its_Query_Scan_Context()
+        => Assert.True(TraceCompileDefinition.Default.IsSkipped(null, ["CQueryScan"], "Query Scan Context"));
+
+    [Fact]
+    public void A_Query_Run_Starts_At_Its_Statement()
+        => Assert.Equal((TraceCompileNodeType.Statement, (TraceCompileNodeType?)null),
+                        (TraceCompileDefinition.Default.GetStart("Query Run"), TraceCompileDefinition.Default.GetStart("Execution Setup")));
 
     [Fact]
     public void A_Direct_Select_Client_Row_Lists_The_Row_It_Sends()

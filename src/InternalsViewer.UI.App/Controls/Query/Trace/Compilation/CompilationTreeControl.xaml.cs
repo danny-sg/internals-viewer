@@ -68,6 +68,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         Loaded += OnLoaded;
     }
 
+    public event EventHandler<long?>? RouteChanged;
+
     private CompilationTreePaints Paints { get; } = new();
 
     private CanvasViewport Viewport { get; } = new();
@@ -102,7 +104,15 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
 
     private IReadOnlySet<long> RouteBoxes { get; set; } = new HashSet<long>();
 
-    private IReadOnlySet<(long, long)> DataPairs { get; set; } = new HashSet<(long, long)>();
+    private IReadOnlySet<long> RouteSourced { get; set; } = new HashSet<long>();
+
+    private IReadOnlySet<long> RouteActualBoxes { get; set; } = new HashSet<long>();
+
+    private Dictionary<long, CompilationTreeBox> RouteBoxesByNode { get; set; } = [];
+
+    private IReadOnlySet<long> RouteVia { get; set; } = new HashSet<long>();
+
+    private IReadOnlySet<(long From, long To)> DataFlows { get; set; } = new HashSet<(long From, long To)>();
 
     private Point? HoverPoint { get; set; }
 
@@ -167,6 +177,8 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
         Paints.Reference = GetColour(ReferenceProbe, Paints.Reference);
         Paints.Route = GetColour(RouteProbe, Paints.Route);
         Paints.RouteLine = GetColour(RouteLineProbe, Paints.RouteLine);
+        Paints.RouteSource = GetColour(RouteSourceProbe, Paints.RouteSource);
+        Paints.RouteSourceLine = GetColour(RouteSourceLineProbe, Paints.RouteSourceLine);
         Paints.DataLine = GetColour(DataLineProbe, Paints.DataLine);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
     }
@@ -193,15 +205,13 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
             HoveredRow = null;
         }
 
-        PressBox = null;
-
-        PressRow = null;
+        KeepPress(scene);
 
         HoveredConnection = FindConnection(scene, HoveredConnection);
 
         SelectedConnection = FindConnection(scene, SelectedConnection);
 
-        DataPairs = scene?.Lineage.GetBoxPairs(scene.Boxes) ?? new HashSet<(long, long)>();
+        DataFlows = scene?.Lineage.GetBoxFlows(scene.Boxes) ?? new HashSet<(long From, long To)>();
 
         UpdateRoute(scene);
 
@@ -551,6 +561,17 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
                                               && point.X < c.X + c.Width).Toggle;
     }
 
+    private void KeepPress(CompilationTreeScene? scene)
+    {
+        var index = PressBox is { } pressed && PressRow is { } row ? GetRowIndex(pressed, row) : -1;
+
+        var box = PressBox is { } previous ? scene?.Boxes.FirstOrDefault(b => b.Node == previous.Node) : null;
+
+        PressBox = box;
+
+        PressRow = box is not null && index >= 0 && index < box.Rows.Count ? box.Rows[index] : null;
+    }
+
     private void SelectRoute(long? node)
     {
         RouteStart = node;
@@ -574,6 +595,20 @@ public sealed partial class CompilationTreeControl : UserControl, IDisposable
             : scene.Boxes.Where(b => Route.Contains(b.Node) || b.Rows.Any(r => r.Node is { } node && Route.Contains(node)))
                          .Select(b => b.Node)
                          .ToHashSet();
+
+        RouteSourced = scene is null ? new HashSet<long>() : scene.Lineage.GetSourced(Route, scene.Boxes);
+
+        RouteActualBoxes = scene is null
+            ? new HashSet<long>()
+            : scene.Boxes.Where(b => IsActualNode(b.Node) || b.Rows.Any(r => r.Node is { } node && IsActualNode(node)))
+                         .Select(b => b.Node)
+                         .ToHashSet();
+
+        RouteBoxesByNode = scene is null ? [] : scene.Boxes.DistinctBy(b => b.Node).ToDictionary(b => b.Node);
+
+        RouteVia = scene is null ? new HashSet<long>() : scene.Lineage.GetVia(Route);
+
+        RouteChanged?.Invoke(this, RouteStart);
     }
 
     private bool IsOnValue(CompilationTreeBox box, Point position)

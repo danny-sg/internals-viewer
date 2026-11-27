@@ -87,6 +87,22 @@ internal sealed class CompilationTreeRowPlan
 
     internal static bool IsData(TraceCompileSnapshotNode node) => node.IsData && node.Detail == node.Value;
 
+    internal static bool IsHeld(TraceCompileSnapshotNode node) => node.IsHeld && (IsData(node) || !node.IsData);
+
+    internal static string GetCountText(string field, int count)
+    {
+        var noun = field[(field.LastIndexOf(' ') + 1)..];
+
+        if (count == 1)
+        {
+            noun = noun.EndsWith("ies", StringComparison.Ordinal) ? $"{noun[..^3]}y"
+                : noun.EndsWith('s') ? noun[..^1]
+                : noun;
+        }
+
+        return $"{count.ToString(CultureInfo.InvariantCulture)} {noun}";
+    }
+
     private static bool IsEmbedded(TraceCompileSnapshotNode node) => node.Type == TraceCompileNodeType.EmbeddedObject;
 
     private static bool IsContainerField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
@@ -189,7 +205,7 @@ internal sealed class CompilationTreeRowPlan
                     Detail = item.Detail,
                     Depth = depth,
                     IsData = IsData(item),
-                    IsHeld = IsData(item) && item.IsHeld,
+                    IsHeld = IsHeld(item),
                     Node = item.Key
                 });
             }
@@ -208,7 +224,9 @@ internal sealed class CompilationTreeRowPlan
 
         if (isCollapsed)
         {
-            rows.Add(new CompilationTreeRow { Name = string.Empty, Depth = depth + 1 });
+            var count = GetCountText(field, items.Count);
+
+            rows.Add(new CompilationTreeRow { Name = count, Detail = count, Depth = depth + 1 });
         }
         else
         {
@@ -301,7 +319,7 @@ internal sealed class CompilationTreeRowPlan
                 Depth = depth + 1,
                 IsExpression = Expressions.Contains(member.Key),
                 IsData = IsData(member),
-                IsHeld = IsData(member) && member.IsHeld,
+                IsHeld = IsHeld(member),
                 Node = member.Key
             });
 

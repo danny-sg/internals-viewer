@@ -250,6 +250,11 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
 
     public void SetPlayhead(TracePosition? position)
     {
+        if (position is not null && position == Playhead)
+        {
+            return;
+        }
+
         Playhead = position;
 
         Load();

@@ -255,9 +255,22 @@ public class CompilationTreeRowPlanTests
 
         plan.Rows[1][0].ToggleList?.Invoke();
 
-        Assert.Equal((1, "Bitmap Pages", true, (1L, "Bitmap Pages")),
-                     (plan.Rows[1].Count, plan.Rows[1][0].Label, plan.Rows[1][0].IsListCollapsed, toggled));
+        Assert.Equal((1, "Bitmap Pages", true, (1L, "Bitmap Pages"), "2 Pages", true),
+                     (plan.Rows[1].Count,
+                      plan.Rows[1][0].Label,
+                      plan.Rows[1][0].IsListCollapsed,
+                      toggled,
+                      plan.Rows[1][0].Name,
+                      plan.Rows[1][0].IsNameOnly));
     }
+
+    [Theory]
+    [InlineData("Workfile Pages", 2, "2 Pages")]
+    [InlineData("Bucket Pages", 1, "1 Page")]
+    [InlineData("Entries", 1, "1 Entry")]
+    [InlineData("Instructions", 0, "0 Instructions")]
+    public void A_Collapsed_List_Counts_Its_Items_In_The_Last_Word_Of_Its_Field(string field, int count, string expected)
+        => Assert.Equal(expected, CompilationTreeRowPlan.GetCountText(field, count));
 
     [Fact]
     public void A_Toggled_List_Opens_Against_Its_Default()

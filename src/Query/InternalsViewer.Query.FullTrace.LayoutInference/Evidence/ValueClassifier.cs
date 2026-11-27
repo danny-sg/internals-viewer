@@ -134,6 +134,8 @@ internal sealed class ValueClassifier(TraceResult result)
 
     public bool IsHeapAddress(ulong value) => value >= HeapRange.Lowest && value <= HeapRange.Highest;
 
+    public bool IsAddress(ulong value) => IsHeapAddress(value) || value is >= ModuleStart and <= HighestAddress;
+
     public (string ClassName, string? Interface)? GetVtable(ulong value)
         => result.ModuleSymbols.Find(value) is { Offset: 0, Symbol: { } symbol } && VtableResolver.GetClassName(symbol) is { } className
             ? (className, result.ModuleSymbols.GetDecoratedName(value) is { } decorated ? VtableResolver.GetBaseName(decorated) : null)

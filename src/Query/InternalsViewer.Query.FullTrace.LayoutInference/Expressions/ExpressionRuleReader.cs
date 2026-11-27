@@ -52,7 +52,7 @@ internal static class ExpressionRuleReader
         return rules;
     }
 
-    private static Dictionary<long, string> ReadNames(string format)
+    public static Dictionary<long, string> ReadNames(string format)
     {
         var names = new Dictionary<long, string>();
 

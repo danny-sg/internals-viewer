@@ -9,7 +9,7 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
 internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> boxes,
                                             double laneGap,
                                             IReadOnlyDictionary<long, CompilationTreePanel> groups,
-                                            IReadOnlySet<(long, long)>? dataPairs = null)
+                                            IReadOnlySet<(long From, long To)>? dataFlows = null)
 {
     public const double Clearance = 6;
 
@@ -47,15 +47,25 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
     private const double NearCrossingCost = 400;
 
-    private const double NearbyCost = 10;
+    private const double NearbyCost = 30;
 
     private const double MixedNearbyCost = 20;
+
+    private const double CollinearGap = 12;
+
+    private const double CollinearCost = 400;
+
+    private const double ArrowMargin = 5;
+
+    private const double ArrowAreaDepth = CompilationTreeConnection.ArrowLength + ArrowMargin;
+
+    private const double ArrowAreaHalfWidth = PortGap + 1;
 
     private const double VerticalPortCost = BendCost;
 
     private const int MaximumExpansions = 30_000;
 
-    private const int AvoidingExpansions = 2_000;
+    private const int AvoidingExpansions = 60_000;
 
     private const int RerouteExpansions = 100_000;
 
@@ -83,7 +93,9 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
     private double LaneGap { get; } = laneGap;
 
-    private IReadOnlySet<(long, long)> DataPairs { get; } = dataPairs ?? new HashSet<(long, long)>();
+    private IReadOnlySet<(long From, long To)> DataFlows { get; } = dataFlows ?? new HashSet<(long From, long To)>();
+
+    private HashSet<(long, long)> DataPairs { get; } = GetPairs(dataFlows);
 
     private Dictionary<long, Area> ContainerAreas { get; } =
         groups.ToDictionary(g => g.Key,
@@ -100,6 +112,8 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
                                           RoundDown(g.Value.Y + g.Value.Height - InnerMargin)));
 
     private List<Area> LabelAreas { get; } = [];
+
+    private List<Area> ArrowAreas { get; } = [];
 
     private List<RoutedLine> HorizontalLines { get; } = [];
 
@@ -142,6 +156,8 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
         Junctions = null;
 
         Reserve(connection);
+
+        AddArrowAreas(connection);
     }
 
     public void Remove(CompilationTreeConnection connection)
@@ -159,9 +175,13 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
         Slots.Clear();
 
+        ArrowAreas.Clear();
+
         foreach (var added in Added)
         {
             Reserve(added);
+
+            AddArrowAreas(added);
         }
     }
 
@@ -224,14 +244,12 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
             var at = isHorizontal ? line.Y1 : line.X1;
 
-            foreach (var routed in isHorizontal ? VerticalLines : HorizontalLines)
+            foreach (var (other, compilationTreeConnection, _, _) in isHorizontal ? VerticalLines : HorizontalLines)
             {
-                if (routed.Connection.Target == connection.Target)
+                if (compilationTreeConnection.Target == connection.Target)
                 {
                     continue;
                 }
-
-                var other = routed.Line;
 
                 var position = isHorizontal ? other.X1 : other.Y1;
 
@@ -267,11 +285,13 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
         Current = (source.Node, row, target.Node);
 
-        var exits = GetExits(source, row, isDotted || isRightExitOnly, GetOuter(source, target));
+        var exits = GetExits(source, row, isDotted || isRightExitOnly, GetOuter(source, target), HasSourceArrow(source, target));
 
-        var entries = GetEntries(target, targetRow, GetOuter(target, source));
+        var entries = GetEntries(target, targetRow, GetOuter(target, source), HasTargetArrow(source, target));
 
         var panels = GetObstacles(source, target);
+
+        panels.AddRange(exits.Concat(entries).Where(c => c.IsArrow).Select(GetArrowArea));
 
         var merges = HorizontalLines.Concat(VerticalLines)
                                     .Where(l => l.IsLink
@@ -369,7 +389,87 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
         => GetGroup(source) is { } group && GetGroup(target) == group && InnerAreas.TryGetValue(group, out var area) ? area : null;
 
     private List<Area> GetObstacles(CompilationTreeBox source, CompilationTreeBox target)
-        => [.. ContainerAreas.Where(c => c.Key != GetGroup(source) || c.Key != GetGroup(target)).Select(c => c.Value), .. LabelAreas];
+        =>
+        [
+            .. ContainerAreas.Where(c => c.Key != GetGroup(source) || c.Key != GetGroup(target)).Select(c => c.Value),
+            .. LabelAreas,
+            .. ArrowAreas
+        ];
+
+    private static HashSet<(long, long)> GetPairs(IReadOnlySet<(long From, long To)>? flows)
+        => flows is null ? [] : [.. flows, .. flows.Select(f => (f.To, f.From))];
+
+    private bool HasSourceArrow(CompilationTreeBox source, CompilationTreeBox target) => DataFlows.Contains((target.Node, source.Node));
+
+    private bool HasTargetArrow(CompilationTreeBox source, CompilationTreeBox target)
+        => target.IsOutside || DataFlows.Contains((source.Node, target.Node));
+
+    private void AddArrowAreas(CompilationTreeConnection connection)
+    {
+        var (first, last) = (connection.Lines[0], connection.Lines[^1]);
+
+        if (connection.HasArrow || DataFlows.Contains((connection.Source, connection.Target)))
+        {
+            ArrowAreas.Add(GetArrowArea(last.X2, last.Y2, last.X1, last.Y1));
+        }
+
+        if (DataFlows.Contains((connection.Target, connection.Source)))
+        {
+            ArrowAreas.Add(GetArrowArea(first.X1, first.Y1, first.X2, first.Y2));
+        }
+    }
+
+    private static Area GetArrowArea(Candidate candidate)
+        => GetArrowArea(candidate.EdgeX, candidate.EdgeY, candidate.OutsideX, candidate.OutsideY);
+
+    private static Area GetArrowArea(double x, double y, double towardX, double towardY)
+    {
+        var (dx, dy) = (Math.Sign(towardX - x), Math.Sign(towardY - y));
+
+        var (endX, endY) = (x + dx * ArrowAreaDepth, y + dy * ArrowAreaDepth);
+
+        var (spreadX, spreadY) = (dx == 0 ? ArrowAreaHalfWidth : 0, dy == 0 ? ArrowAreaHalfWidth : 0);
+
+        return new(RoundDown(Math.Min(x, endX) - spreadX),
+                   RoundDown(Math.Min(y, endY) - spreadY),
+                   RoundUp(Math.Max(x, endX) + spreadX),
+                   RoundUp(Math.Max(y, endY) + spreadY));
+    }
+
+    private bool IsArrowClear(Area area)
+    {
+        if (ArrowAreas.Exists(a => a.Intersects(area)))
+        {
+            return false;
+        }
+
+        foreach (var isHorizontal in (ReadOnlySpan<bool>)[true, false])
+        {
+            var lines = CollectionsMarshal.AsSpan(isHorizontal ? HorizontalLines : VerticalLines);
+
+            var (low, high) = isHorizontal ? (area.Top, area.Bottom) : (area.Left, area.Right);
+
+            for (var index = FindFirst(lines, low, isHorizontal); index < lines.Length; index++)
+            {
+                var line = lines[index].Line;
+
+                if ((isHorizontal ? line.Y1 : line.X1) >= high)
+                {
+                    break;
+                }
+
+                if (area.Intersects(GetBounds(line)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static Area GetBounds(CompilationTreeLine line)
+        => new(Math.Min(line.X1, line.X2), Math.Min(line.Y1, line.Y2), Math.Max(line.X1, line.X2), Math.Max(line.Y1, line.Y2));
 
     private static Area GetArea(CompilationTreeLabel label)
         => new(RoundDown(label.X - Clearance),
@@ -468,26 +568,32 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
         }
     }
 
-    private double? GetFree(CompilationTreeBox box, Side side, double middle, double limit)
+    private IEnumerable<double> GetFreePorts(CompilationTreeBox box, Side side, double middle, double limit)
     {
         var slots = Slots.GetValueOrDefault((box.Node, side)) ?? [];
 
-        for (var index = 0; ; index++)
+        for (var index = 0; Math.Abs(GetPort(index)) <= limit; index++)
         {
-            var offset = GetPort(index);
-
-            if (Math.Abs(offset) > limit)
-            {
-                return null;
-            }
-
-            var position = middle + offset;
+            var position = middle + GetPort(index);
 
             if (!slots.Exists(s => Math.Abs(s.Position - position) < PortGap - Tolerance))
             {
-                return position;
+                yield return position;
             }
         }
+    }
+
+    private Candidate? GetFirstCandidate(CompilationTreeBox box, Side side, double middle, double limit, Area? outer, double depth)
+    {
+        foreach (var position in GetFreePorts(box, side, middle, limit))
+        {
+            if (GetClearCandidate(box, side, position, outer, depth) is { } candidate)
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     private IEnumerable<double> GetFreeEitherSide(CompilationTreeBox box, Side side, double middle, double limit)
@@ -515,18 +621,22 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
         }
     }
 
-    private List<Candidate> GetExits(CompilationTreeBox source, int row, bool isRightOnly, Area? outer)
+    private List<Candidate> GetExits(CompilationTreeBox source, int row, bool isRightOnly, Area? outer, bool isArrow)
     {
+        ReadOnlySpan<Side> sides = isRightOnly ? [Side.Right] : [Side.Right, Side.Left];
+
+        if (isArrow && GetArrowCandidates(source, row, sides, row < 0 && !isRightOnly, outer) is { Count: > 0 } arrows)
+        {
+            return arrows;
+        }
+
         var exits = new List<Candidate>();
 
-        var height = row >= 0 ? CompilationTreeBox.RowHeight : CompilationTreeBox.HeaderHeight;
-
-        ReadOnlySpan<Side> sides = isRightOnly ? [Side.Right] : [Side.Right, Side.Left];
+        var limit = GetPortLimit(row);
 
         foreach (var side in sides)
         {
-            if (GetFree(source, side, GetRowMiddle(source, row), height / 2 - 1) is { } y
-                && GetCandidate(source, side, y, outer) is { } candidate)
+            if (GetFirstCandidate(source, side, GetRowMiddle(source, row), limit, outer, 0) is { } candidate)
             {
                 exits.Add(candidate);
             }
@@ -534,23 +644,46 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
         if (row < 0 && !isRightOnly)
         {
-            AddVerticalCandidates(source, exits, outer);
+            AddVerticalCandidates(source, exits, outer, 0);
+        }
+
+        if (exits.Count > 0)
+        {
+            return exits;
+        }
+
+        if (isRightOnly && GetFirstCandidate(source, Side.Left, GetRowMiddle(source, row), limit, outer, 0) is { } left)
+        {
+            exits.Add(left);
+        }
+
+        foreach (var side in (ReadOnlySpan<Side>)[Side.Right, Side.Left])
+        {
+            if (GetCandidate(source, side, GetRowMiddle(source, row), outer) is { } candidate)
+            {
+                exits.Add(candidate);
+            }
         }
 
         return exits;
     }
 
-    private List<Candidate> GetEntries(CompilationTreeBox target, int row, Area? outer)
+    private List<Candidate> GetEntries(CompilationTreeBox target, int row, Area? outer, bool isArrow)
     {
+        ReadOnlySpan<Side> sides = [Side.Left, Side.Right];
+
+        if (isArrow && GetArrowCandidates(target, row, sides, row < 0, outer) is { Count: > 0 } arrows)
+        {
+            return arrows;
+        }
+
         var entries = new List<Candidate>();
 
-        var height = row >= 0 ? CompilationTreeBox.RowHeight : CompilationTreeBox.HeaderHeight;
-
-        foreach (var side in (ReadOnlySpan<Side>)[Side.Left, Side.Right])
+        foreach (var side in sides)
         {
-            foreach (var y in GetFreeEitherSide(target, side, GetRowMiddle(target, row), height / 2 - 1))
+            foreach (var y in GetFreeEitherSide(target, side, GetRowMiddle(target, row), GetPortLimit(row)))
             {
-                if (GetCandidate(target, side, y, outer) is { } candidate)
+                if (GetClearCandidate(target, side, y, outer, 0) is { } candidate)
                 {
                     entries.Add(candidate);
                 }
@@ -559,18 +692,39 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
         if (row < 0)
         {
-            AddVerticalCandidates(target, entries, outer);
+            AddVerticalCandidates(target, entries, outer, 0);
         }
 
         return entries;
     }
 
-    private void AddVerticalCandidates(CompilationTreeBox box, List<Candidate> candidates, Area? outer)
+    private List<Candidate> GetArrowCandidates(CompilationTreeBox box, int row, ReadOnlySpan<Side> sides, bool isVertical, Area? outer)
+    {
+        var candidates = new List<Candidate>();
+
+        foreach (var side in sides)
+        {
+            if (GetFirstCandidate(box, side, GetRowMiddle(box, row), GetPortLimit(row), outer, ArrowAreaDepth) is { } candidate)
+            {
+                candidates.Add(candidate);
+            }
+        }
+
+        if (isVertical)
+        {
+            AddVerticalCandidates(box, candidates, outer, ArrowAreaDepth);
+        }
+
+        return candidates;
+    }
+
+    private static double GetPortLimit(int row) => (row >= 0 ? CompilationTreeBox.RowHeight : CompilationTreeBox.HeaderHeight) / 2 - 1;
+
+    private void AddVerticalCandidates(CompilationTreeBox box, List<Candidate> candidates, Area? outer, double depth)
     {
         foreach (var side in (ReadOnlySpan<Side>)[Side.Top, Side.Bottom])
         {
-            if (GetFree(box, side, box.X + box.Width / 2, box.Width / 2 - 1) is { } x
-                && GetCandidate(box, side, x, outer) is { } candidate)
+            if (GetFirstCandidate(box, side, box.X + box.Width / 2, box.Width / 2 - 1, outer, depth) is { } candidate)
             {
                 candidates.Add(candidate);
             }
@@ -582,22 +736,37 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
             ? area
             : null;
 
-    private Candidate? GetCandidate(CompilationTreeBox box, Side side, double position, Area? outer)
+    private Candidate? GetClearCandidate(CompilationTreeBox box, Side side, double position, Area? outer, double depth)
+        => GetCandidate(box, side, position, outer, depth) is { } candidate
+           && !ArrowAreas.Exists(a => a.Intersects(GetStub(candidate)))
+           && (!candidate.IsArrow || IsArrowClear(GetArrowArea(candidate)))
+            ? candidate
+            : null;
+
+    private Candidate? GetCandidate(CompilationTreeBox box, Side side, double position, Area? outer, double depth = 0)
     {
         var area = outer ?? Inflate(box);
 
         var at = Round(position);
 
+        var isArrow = depth > 0;
+
         var candidate = side switch
         {
-            Side.Left => new Candidate(side, box.X, at, area.Left, at),
-            Side.Right => new Candidate(side, box.X + box.Width, at, area.Right, at),
-            Side.Top => new Candidate(side, at, box.Y, at, area.Top),
-            _ => new Candidate(side, at, box.Y + box.Height, at, area.Bottom)
+            Side.Left => new Candidate(side, box.X, at, Math.Min(area.Left, RoundDown(box.X - depth)), at, isArrow),
+            Side.Right => new Candidate(side, box.X + box.Width, at, Math.Max(area.Right, RoundUp(box.X + box.Width + depth)), at, isArrow),
+            Side.Top => new Candidate(side, at, box.Y, at, Math.Min(area.Top, RoundDown(box.Y - depth)), isArrow),
+            _ => new Candidate(side, at, box.Y + box.Height, at, Math.Max(area.Bottom, RoundUp(box.Y + box.Height + depth)), isArrow)
         };
 
         return outer is null || !Boxes.Any(b => !ReferenceEquals(b, box) && IsCrossing(b, candidate)) ? candidate : null;
     }
+
+    private static Area GetStub(Candidate candidate)
+        => new(Math.Min(candidate.EdgeX, candidate.OutsideX),
+               Math.Min(candidate.EdgeY, candidate.OutsideY),
+               Math.Max(candidate.EdgeX, candidate.OutsideX),
+               Math.Max(candidate.EdgeY, candidate.OutsideY));
 
     private static bool IsCrossing(CompilationTreeBox box, Candidate candidate)
     {
@@ -770,7 +939,7 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
             var (start, end) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
 
             var isOverlapping = Math.Abs((isHorizontal ? line.Y1 : line.X1) - at) <= 1
-                                && Math.Min(end, high) - Math.Max(start, low) > Tolerance;
+                                && Math.Min(end, high) - Math.Max(start, low) > -CollinearGap;
 
             if (!IsOwn(routed) && isOverlapping)
             {
@@ -831,16 +1000,23 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
                 break;
             }
 
-            if (IsOwn(routed) || position <= at - range)
+            if (position <= at - range)
             {
                 continue;
             }
 
             var distance = Math.Abs(position - at);
 
-            var isMixed = routed.IsLink && isData != DataPairs.Contains((routed.Connection.Source, routed.Connection.Target));
+            var isOwn = IsOwn(routed);
 
-            var cost = distance <= 1 ? OverlapCost : isMixed ? MixedNearbyCost : distance < LaneGap ? NearbyCost : 0;
+            if (isOwn && (distance <= 1 || distance >= LaneGap))
+            {
+                continue;
+            }
+
+            var isMixed = !isOwn && routed.IsLink && isData != DataPairs.Contains((routed.Connection.Source, routed.Connection.Target));
+
+            var cost = isOwn ? NearbyCost : distance <= 1 ? OverlapCost : isMixed ? MixedNearbyCost : distance < LaneGap ? NearbyCost : 0;
 
             var (start, end) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
 
@@ -849,6 +1025,10 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
             if (shared > 0)
             {
                 penalty += shared * cost;
+            }
+            else if (distance <= 1 && shared > -CollinearGap)
+            {
+                penalty += CollinearCost;
             }
         }
 
@@ -943,7 +1123,7 @@ internal sealed class CompilationTreeRouter(IReadOnlyList<CompilationTreeBox> bo
 
     private readonly record struct Slot(double Position);
 
-    private readonly record struct Candidate(Side Side, double EdgeX, double EdgeY, double OutsideX, double OutsideY);
+    private readonly record struct Candidate(Side Side, double EdgeX, double EdgeY, double OutsideX, double OutsideY, bool IsArrow = false);
 
     private sealed record Port(int Column,
                                int Row,

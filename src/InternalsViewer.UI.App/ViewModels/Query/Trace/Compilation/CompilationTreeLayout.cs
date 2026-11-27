@@ -29,7 +29,7 @@ internal sealed class CompilationTreeLayout
 
     private const double OwnedIndent = 24;
 
-    private const double OwnedLaneGap = 10;
+    private const double OwnedLaneGap = 12;
 
     private const double PanelPadding = 6;
 
@@ -64,6 +64,8 @@ internal sealed class CompilationTreeLayout
     private const double ShiftStep = 6;
 
     private const double MinimumArm = LinkGap;
+
+    private const double ContainerSideGap = 4 * LinkGap;
 
     private const int MaximumOrderedGroups = 7;
 
@@ -101,11 +103,16 @@ internal sealed class CompilationTreeLayout
 
     private CompilationTreeLayout(IReadOnlyList<CompilationTreeLayoutItem> items,
                                   TraceCompileDirection direction,
-                                  CompilationTreeLineage lineage)
+                                  CompilationTreeLineage lineage,
+                                  IEnumerable<long> outputs)
     {
         Items = items;
 
-        DataPairs = lineage.GetBoxPairs([.. items.Select(i => i.Box)]);
+        var outputNodes = outputs.ToHashSet();
+
+        OutputItems = [.. Enumerable.Range(0, items.Count).Where(i => outputNodes.Contains(items[i].Box.Node))];
+
+        DataFlows = lineage.GetBoxFlows([.. items.Select(i => i.Box)]);
 
         IsLeftRight = direction == TraceCompileDirection.LeftRight;
 
@@ -215,7 +222,11 @@ internal sealed class CompilationTreeLayout
 
     private CompilationTreeRouter? Router { get; set; }
 
-    private HashSet<(long, long)> DataPairs { get; }
+    private HashSet<int> RightPlaced { get; } = [];
+
+    private HashSet<int> OutputItems { get; }
+
+    private HashSet<(long From, long To)> DataFlows { get; }
 
     private List<LinkRoute> Routes { get; } = [];
 
@@ -243,21 +254,49 @@ internal sealed class CompilationTreeLayout
 
         MatchHatWidths(items);
 
-        var layout = new CompilationTreeLayout(items, direction, lineage ?? CompilationTreeLineage.Empty);
+        var outputs = direction == TraceCompileDirection.LeftRight ? FindOutputs(items, links ?? []) : new Dictionary<long, long>();
+
+        if (outputs.Count > 0)
+        {
+            links = [.. items.Where(i => outputs.ContainsKey(i.Box.Node)).Select(i => new CompilationTreeLink(i.Parent, i.Row, i.Box.Node)),
+                     .. links ?? []];
+
+            items = [.. items.Select(i => outputs.TryGetValue(i.Box.Node, out var root) ? i with { Parent = root } : i)];
+
+            foreach (var item in items.Where(i => outputs.ContainsKey(i.Box.Node)))
+            {
+                item.Box.Container = outputs[item.Box.Node];
+            }
+        }
+
+        var layout = new CompilationTreeLayout(items, direction, lineage ?? CompilationTreeLineage.Empty, outputs.Keys);
+
+        layout.SetRightPlaced(links ?? []);
 
         var (width, height) = layout.Arrange(links ?? []);
 
+        var isMoved = false;
+
         for (var pass = 0; pass < MaximumSpacingPasses && layout.AddSpace(); pass++)
         {
-            (width, height) = layout.Arrange(links ?? []);
+            isMoved = pass + 1 == MaximumSpacingPasses;
+
+            (width, height) = isMoved ? layout.ArrangeBoxes() : layout.Arrange(links ?? []);
         }
 
         if (layout.AlignColumns())
         {
-            (width, height) = layout.Arrange(links ?? []);
+            isMoved = true;
+
+            (width, height) = layout.ArrangeBoxes();
         }
 
         if (layout.OrderOwnedGroups(links ?? []))
+        {
+            isMoved = true;
+        }
+
+        if (isMoved)
         {
             (width, height) = layout.Arrange(links ?? []);
         }
@@ -358,6 +397,15 @@ internal sealed class CompilationTreeLayout
 
     private (double Width, double Height) Arrange(IReadOnlyList<CompilationTreeLink> links)
     {
+        var size = ArrangeBoxes();
+
+        AddLinks(links);
+
+        return size;
+    }
+
+    private (double Width, double Height) ArrangeBoxes()
+    {
         Lines.Clear();
 
         Labels.Clear();
@@ -373,8 +421,6 @@ internal sealed class CompilationTreeLayout
         var size = IsLeftRight ? ArrangeDown() : ArrangeAcross();
 
         SetContainers();
-
-        AddLinks(links);
 
         return size;
     }
@@ -480,7 +526,7 @@ internal sealed class CompilationTreeLayout
 
         foreach (var (item, lane) in SideLanes)
         {
-            if (LaneGaps[item] < HopLaneGap && LinkLines.Exists(l => IsCrossing(l, lane)))
+            if (LaneGaps[item] < HopLaneGap && Lines.Exists(l => IsCrossing(l, lane)))
             {
                 LaneGaps[item] = HopLaneGap;
 
@@ -552,6 +598,15 @@ internal sealed class CompilationTreeLayout
 
         var (main, mainHeight) = hat is { } wrapped ? MeasureHat(item, wrapped) : MeasureMain(item, below);
 
+        if (hat is null && GetNear(item) is { Count: > 0 } near)
+        {
+            var tops = GetSideTops(item, near);
+
+            main = Math.Max(main, GetNearColumn(item, below, near) + near.Max(c => Widths[c]));
+
+            mainHeight = Math.Max(mainHeight, tops[^1] + Heights[near[^1]]);
+        }
+
         MainWidths[item] = main;
 
         var width = main;
@@ -569,11 +624,11 @@ internal sealed class CompilationTreeLayout
 
         OwnedTops[item] = height;
 
-        Insets[item] = GetContainerInset(item);
+        Insets[item] = GetContainerInset(item) + GetOutputSpace(item);
 
         Widths[item] = Math.Max(width, OwnedWidths[item]) + Insets[item];
 
-        Heights[item] = height + OwnedHeights[item];
+        Heights[item] = Math.Max(height + OwnedHeights[item], GetOutputHeight(item));
 
         BottomContainers[item] = GetBottomContainer(item, hat, below, side, height > mainHeight);
     }
@@ -644,13 +699,60 @@ internal sealed class CompilationTreeLayout
     private int? GetHat(int item) => Children[item].FirstOrDefault(c => Items[c].IsWrapped, -1) is >= 0 and var hat ? hat : null;
 
     private List<int> GetBelow(int item)
-        => [.. Children[item].Where(c => !Items[c].IsWrapped && (Items[c].IsOwned || !IsLeftRight && Items[c].Row < 0))];
+        => [.. Children[item].Where(c => !Items[c].IsWrapped
+                                         && !RightPlaced.Contains(c)
+                                         && !OutputItems.Contains(c)
+                                         && (Items[c].IsOwned || !IsLeftRight && Items[c].Row < 0))];
 
     private List<int> GetSide(int item)
     {
         var below = GetBelow(item);
 
-        return [.. Children[item].Where(c => !Items[c].IsWrapped && !below.Contains(c)).OrderBy(c => Items[c].Row)];
+        return [.. Children[item].Where(c => !Items[c].IsWrapped
+                                             && !RightPlaced.Contains(c)
+                                             && !OutputItems.Contains(c)
+                                             && !below.Contains(c))
+                                 .OrderBy(c => Items[c].Row)];
+    }
+
+    private List<int> GetOutputs(int item) => [.. Children[item].Where(OutputItems.Contains)];
+
+    private double GetOutputTop(int item) => Items[item].Box.Operator is not null ? CompilationTreeBox.OperatorHeight : 0;
+
+    private double GetOutputSpace(int item)
+        => GetOutputs(item) is { Count: > 0 } outputs ? outputs.Max(c => Before[c] + Widths[c]) + ColumnGap : 0;
+
+    private double GetOutputHeight(int item)
+        => GetOutputs(item) is { Count: > 0 } outputs
+            ? GetOutputTop(item) + outputs.Sum(c => Above[c] + Heights[c]) + (outputs.Count - 1) * RowGap
+            : 0;
+
+    private void PlaceOutputs(int item, double left, double top)
+    {
+        var y = top + GetOutputTop(item);
+
+        foreach (var output in GetOutputs(item))
+        {
+            y += Above[output];
+
+            Place(output, left + Before[output], y);
+
+            y += Heights[output] + RowGap;
+        }
+    }
+
+    private List<int> GetNear(int item) => [.. Children[item].Where(RightPlaced.Contains).OrderBy(c => Items[c].Row)];
+
+    private double GetNearColumn(int item, List<int> below, List<int> near)
+    {
+        var rightSpace = 0d;
+
+        if (below.Count > 0 && GetOwnedGroups(item, below) is var groups && groups.FindLastIndex(IsRight) is >= 0 and var last)
+        {
+            rightSpace = GetOwnedLaneOffset(item, groups, last);
+        }
+
+        return BoxOffsets[item] + Items[item].Box.Width + rightSpace + GetSideGap(item, near) + GetColumnSpace(near);
     }
 
     private (double Width, double Height) MeasureMain(int item, List<int> below)
@@ -777,7 +879,10 @@ internal sealed class CompilationTreeLayout
         return tops;
     }
 
-    private double GetSideGap(int item, List<int> side) => ColumnGap + GetRowGroups(side).Count(g => !IsOutside(g)) * LaneGaps[item];
+    private double GetSideGap(int item, List<int> side)
+        => ColumnGap
+           + GetRowGroups(side).Count(g => !IsOutside(g)) * LaneGaps[item]
+           + (side.Exists(c => GetGroup(Items[c].Box) is { } group && group != GetGroup(Items[item].Box)) ? ContainerSideGap : 0);
 
     private double GetColumnSpace(List<int> side) => side.Max(c => Before[c]);
 
@@ -790,6 +895,8 @@ internal sealed class CompilationTreeLayout
     private void Place(int item, double left, double top)
     {
         var box = Items[item].Box;
+
+        PlaceOutputs(item, left, top);
 
         left += Insets[item];
 
@@ -818,6 +925,11 @@ internal sealed class CompilationTreeLayout
             {
                 PlaceBelow(box, below, left + (tree - GetRowWidth(below)) / 2);
             }
+        }
+
+        if (GetHat(item) is null && GetNear(item) is { Count: > 0 } near)
+        {
+            PlaceSide(item, near, left + GetNearColumn(item, GetBelow(item), near));
         }
 
         var side = GetSide(item);
@@ -1087,7 +1199,7 @@ internal sealed class CompilationTreeLayout
     {
         var boxes = Items.ToDictionary(i => i.Box.Node, i => i.Box);
 
-        var router = new CompilationTreeRouter(Items.Select(i => i.Box).ToList(), LinkGap, GetGroupAreas(), DataPairs);
+        var router = new CompilationTreeRouter(Items.Select(i => i.Box).ToList(), LinkGap, GetGroupAreas(), DataFlows);
 
         foreach (var connection in Connections)
         {
@@ -1100,7 +1212,7 @@ internal sealed class CompilationTreeLayout
 
         Routes.Clear();
 
-        var ordered = links.OrderBy(l => !DataPairs.Contains((l.Source, l.Target)))
+        var ordered = links.OrderBy(l => !DataFlows.Contains((l.Source, l.Target)) && !DataFlows.Contains((l.Target, l.Source)))
                            .ThenBy(l => l.Label is null)
                            .ThenBy(l => GetSpan(boxes, l));
 
@@ -1595,36 +1707,12 @@ internal sealed class CompilationTreeLayout
             }
         }
 
-        var rows = junctions.GroupBy(j => j.Y).ToDictionary(g => g.Key, g => g.Select(j => j.X / 2d).ToList());
-
-        var hops = new List<CompilationTreeHop>();
-
-        foreach (var (x, y) in crossings.OrderBy(c => c.Y).ThenBy(c => c.X))
-        {
-            var hop = new CompilationTreeHop(x - CompilationTreeHop.Radius, x + CompilationTreeHop.Radius, y);
-
-            var isClose = hops.Count > 0
-                          && Math.Abs(hops[^1].Y - y) < Tolerance
-                          && hop.Left - hops[^1].Right < CompilationTreeHop.Lead
-                          && !HasJunction(rows, y, hops[^1].Left, hop.Right);
-
-            if (isClose)
-            {
-                hops[^1] = hops[^1] with { Right = hop.Right };
-            }
-            else
-            {
-                hops.Add(hop);
-            }
-        }
-
-        return [.. hops];
+        return [.. crossings.OrderBy(c => c.Y)
+                            .ThenBy(c => c.X)
+                            .Select(c => new CompilationTreeHop(c.X - CompilationTreeHop.Radius, c.X + CompilationTreeHop.Radius, c.Y))];
     }
 
     private static (long X, long Y) GetPoint(double x, double y) => ((long)Math.Round(x * 2), (long)Math.Round(y * 2));
-
-    private static bool HasJunction(Dictionary<long, List<double>> rows, double y, double left, double right)
-        => rows.TryGetValue(GetPoint(0, y).Y, out var xs) && xs.Exists(x => x > left && x < right);
 
     private bool IsShared(CompilationTreeConnection first, CompilationTreeConnection second)
         => first.Target == second.Target
@@ -1735,6 +1823,54 @@ internal sealed class CompilationTreeLayout
         }
 
         return Items.Any(i => i.Box.Align is { } name && i.Box.X < AlignLefts[name] - Tolerance);
+    }
+
+    private void SetRightPlaced(IReadOnlyList<CompilationTreeLink> links)
+    {
+        if (!IsLeftRight)
+        {
+            return;
+        }
+
+        var indexOfNode = new Dictionary<long, int>();
+
+        for (var index = 0; index < Items.Count; index++)
+        {
+            indexOfNode[Items[index].Box.Node] = index;
+        }
+
+        for (var item = 0; item < Items.Count; item++)
+        {
+            if (GetHat(item) is not null || GetBelow(item) is not { Count: > 0 } below)
+            {
+                continue;
+            }
+
+            var side = new HashSet<int>();
+
+            GetSide(item).ForEach(c => AddSubtree(c, side));
+
+            var lastSideRow = GetSide(item).Select(c => Items[c].Row).DefaultIfEmpty(-1).Max();
+
+            foreach (var group in GetOwnedGroups(item, below).Where(g => IsRight(g)
+                                                                         && Items[g[0]].Row > lastSideRow
+                                                                         && g.TrueForAll(c => Children[c].Count == 0)))
+            {
+                var area = new HashSet<int>();
+
+                group.ForEach(c => AddSubtree(c, area));
+
+                var isRightBound = links.Any(l => indexOfNode.TryGetValue(l.Source, out var source)
+                                                  && area.Contains(source)
+                                                  && indexOfNode.TryGetValue(l.Target, out var target)
+                                                  && side.Contains(target));
+
+                if (isRightBound)
+                {
+                    RightPlaced.UnionWith(group);
+                }
+            }
+        }
     }
 
     private bool OrderOwnedGroups(IReadOnlyList<CompilationTreeLink> links)
@@ -1977,6 +2113,51 @@ internal sealed class CompilationTreeLayout
                      .Concat(Panels.Select(p => (p.Key, Area: p.Value)))
                      .DistinctBy(g => g.Key)
                      .ToDictionary(g => g.Key, g => g.Area);
+
+    private static Dictionary<long, long> FindOutputs(IReadOnlyList<CompilationTreeLayoutItem> items,
+                                                     IReadOnlyList<CompilationTreeLink> links)
+    {
+        var boxes = items.DistinctBy(i => i.Box.Node).ToDictionary(i => i.Box.Node, i => i.Box);
+
+        var parents = items.DistinctBy(i => i.Box.Node).ToDictionary(i => i.Box.Node, i => i.Parent);
+
+        var parentNodes = items.Select(i => i.Parent).ToHashSet();
+
+        bool IsUnder(long node, long ancestor)
+        {
+            for (var depth = 0; depth < items.Count && parents.TryGetValue(node, out var parent); depth++)
+            {
+                if (parent == ancestor)
+                {
+                    return true;
+                }
+
+                node = parent;
+            }
+
+            return false;
+        }
+
+        var outputs = new Dictionary<long, long>();
+
+        foreach (var item in items.Where(i => i is { IsOwned: true, IsRight: true, Row: >= 0 } && !parentNodes.Contains(i.Box.Node)))
+        {
+            var containers = links.Where(l => l.Source == item.Box.Node && boxes.ContainsKey(l.Target))
+                                  .Select(l => boxes[l.Target].Container)
+                                  .Distinct()
+                                  .ToList();
+
+            if (containers is [{ } container]
+                && container != item.Box.Container
+                && boxes.ContainsKey(container)
+                && IsUnder(container, item.Parent))
+            {
+                outputs[item.Box.Node] = container;
+            }
+        }
+
+        return outputs;
+    }
 
     private static void MatchHatWidths(IReadOnlyList<CompilationTreeLayoutItem> items)
     {

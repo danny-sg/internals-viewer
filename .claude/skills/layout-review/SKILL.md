@@ -1,6 +1,6 @@
 ---
 name: layout-review
-description: Reviews the engine object fields the layout inference tool proposes for the Layout_x_x.definition.psv files, class by class, from the evidence in Full Trace exports, then writes reviewed lines and applies the ones the user approves. Use when the user asks to infer, review, check, extend or port engine layouts or offsets, to map the fields of an engine class, to bring the layout to a new SQL Server version, to write or run layout probes, or asks what a field at an offset in an engine object holds. Also use it to derive what the parameters of compiled expression instructions mean, from expression probes, as Match lines for the Compilation Tree.
+description: Reviews the engine object fields the layout inference tool proposes for the Layout_x_x.definition.psv files, class by class, from the evidence in Full Trace exports, then writes reviewed lines and applies the ones the user approves. Use when the user asks to infer, review, check, extend or port engine layouts or offsets, to map the fields of an engine class, to bring the layout to a new SQL Server version, to write or run layout probes, or asks what a field at an offset in an engine object holds. Also use it to derive what the parameters of compiled expression instructions mean, from expression probes, as Match lines for the Compilation Tree, and to name the number fields of the operators a query is compiled into (CRelOp_*, CLogOp_*, CPhyOp_*, CScaOp_*, CAncOp_*), so their memory shows marked fields.
 ---
 
 # Layout review
@@ -307,6 +307,9 @@ FROM   dbo.ExpressionTable;
   the folding program is compared like any other.
 - Two variants that compile to the same expression give nothing to compare. A variant that is not valid for a context
   fails its probe, and the others carry on.
+- A family can vary the query rather than an expression, such as `Join.sql` (join types, with the physical join as the
+  context), `Set Operation.sql`, `Grouping.sql`, `Top.sql`, `Window.sql`, `Table Hint.sql` and `Query Hint.sql`. These
+  name the fields of the relational operators.
 
 Capture them with `--capture-expressions`, which needs `--server` like `--capture`, and can run with it:
 
@@ -318,14 +321,17 @@ It records only the probes with no trace yet, or whose query has changed, so fam
 cancelled run carries on where it stopped. Each probe takes about a minute and 2 to 10 MB, so the whole set runs
 for hours. Capture into a folder that lasts, and keep the machine from sleeping while it runs.
 
-The traces go in `<Output Folder>\Expressions`. Each has `<Probe>.expression.psv`, the probe it recorded, and
-`<Probe>.programs.psv`, its programs. The programs are written at capture, so a run does not load the traces again.
-Delete a `.programs.psv` file to read its trace again. Every run derives from them and writes:
+The traces go in `<Output Folder>\Expressions`. Each has `<Probe>.expression.psv`, the probe it recorded,
+`<Probe>.programs.psv`, its programs, and `<Probe>.operators.psv`, the number fields of every operator object it
+constructed. These are written at capture, so a run does not load the traces again. A trace missing either file is read
+once to write it, which takes about 5 seconds. Delete a file to read its trace again. The operator classes come from the
+`Operator` lines in `Definitions/LayoutInference_All.definition.psv`, and changing them reads every trace again. Every
+run derives from them and writes:
 
 | File | What it holds |
 | --- | --- |
-| `<Layout>.expressions.txt` | Rules, template arguments, conflicts, shared values, function parameters, handlers by variant, then each family's aligned programs |
-| `<Layout>.expressions.psv` | The proposed `Match` lines and template argument lines, unreviewed |
+| `<Layout>.expressions.txt` | Rules, template arguments, operator fields, conflicts, shared values, function parameters, handlers by variant, operators by variant, then each family's aligned programs |
+| `<Layout>.expressions.psv` | The proposed `Match` lines, template argument lines and operator field lines, unreviewed |
 
 How the derivation works:
 
@@ -344,6 +350,16 @@ How the derivation works:
    merge per template into a line for `TemplateArguments_All.definition.psv` that names that argument, keeping the
    roles of the template's existing line. A number two variants share is listed under Shared Values instead. Arguments
    the table already names read back as their numbers, so a line the table has is compared as Confirmed or Conflict.
+7. Each operator object is read from its construction until another object is constructed at its address or its
+   memory is freed. Its size is the smallest gap to the next object constructed in the same allocation, as pooled
+   objects such as `CScaOp_Const` share one. Every 4-byte value written in that time is kept, or each byte where only
+   some were written, and slots that hold a heap or code address are left out. For each class, a value found in every
+   variant of a family and context is background. A slot where at least two variants each have one value of their own,
+   and the values differ, names those values after the variants, such as `CScaOp_Comp` +0x40, 1 for Less Than and 2 for
+   Equal. The names merge per class and offset across families, and become a layout line with a `names[...]` decoder.
+   A slot a layout field reads as something else, such as a type, is left out. A line the layout already has is
+   Confirmed when it names every value found, whatever its wording, and New otherwise, with the layout's line as
+   Existing.
 
 Review the lines like layout candidates:
 
@@ -357,12 +373,22 @@ Review the lines like layout candidates:
   template per variant, such as `CTEsArith` and `CTEsUnaryArith`, gives no template argument line. Add a family whose
   variants share the template, as `Unary.sql` does for Negate and Not.
 - Variants listed under No Program Changed carry the variant in an operand value, not in an instruction.
+- An operator field line keeps the layout field's name, or is called `Field 0x40` when the layout has none. That is a
+  placeholder: name it for what the variants have in common, such as Operation. Reword the layout's names to whole
+  words in Title Case where the line replaces them, such as `Lt` to `Less Than`, and keep the values the probes did
+  not see. A slot whose values only partly follow the variants, such as a count of children, is under Shared Values.
+- Operators By Variant lists the operator classes only some variants construct, such as `CPhyOp_HashJoin` for a hash
+  join. There the variant is the class, not a field. Such a class has fields worth naming too: run the inference tool
+  on `<Output Folder>\Expressions` into another output folder for its pointers, bases and writers.
 
 Apply approved lines to `CompilationTree_All.definition.psv`, with its other `Match` lines. There is no preview file for
 it. The first `Match` line whose handler pattern fits an instruction gives the instruction its match text, so a line for
 one handler goes before a pattern that covers it, and only one parameter of a handler can be named. The file serves
 every version, so compare the candidates of each version first, apply only the values they agree on, and tell the user
 about the rest. Then run the compilation tree tests.
+
+Apply approved operator field lines like other layout lines, in the preview files with every version in step. Check
+the offset in a trace of each version first: `CScaOp_Const` Value is 0x48 in 17_1 and 0x40 in 16_1.
 
 Apply approved template argument lines to `TemplateArguments_All.definition.psv`, replacing the template's line there.
 A role is `Type` for a SQL type id, `-` to leave the argument as it is, or `names[0=Add;1=Subtract]` to show a number by

@@ -22,6 +22,10 @@ internal sealed class InferenceDefinition
 
     private const string AbbreviationKey = "Abbreviation";
 
+    private const string OperatorKey = "Operator";
+
+    private const char PatternSeparator = ',';
+
     private const string ScopeSeparator = "::";
 
     private const char TemplateStart = '<';
@@ -45,7 +49,8 @@ internal sealed class InferenceDefinition
                                 List<string> functionPrefixes,
                                 List<string> verbs,
                                 HashSet<string> noiseWords,
-                                Dictionary<string, string> abbreviations)
+                                Dictionary<string, string> abbreviations,
+                                List<GlobPattern> operators)
     {
         Names = names;
 
@@ -62,7 +67,11 @@ internal sealed class InferenceDefinition
         NoiseWords = noiseWords;
 
         Abbreviations = abbreviations;
+
+        Operators = operators;
     }
+
+    public string OperatorText => string.Join(PatternSeparator, Operators.Select(o => o.Text));
 
     private List<NameRule> Names { get; }
 
@@ -79,6 +88,8 @@ internal sealed class InferenceDefinition
     private HashSet<string> NoiseWords { get; }
 
     private Dictionary<string, string> Abbreviations { get; }
+
+    private List<GlobPattern> Operators { get; }
 
     public static InferenceDefinition Read(string path)
     {
@@ -97,6 +108,8 @@ internal sealed class InferenceDefinition
         var noiseWords = new HashSet<string>(StringComparer.Ordinal);
 
         var abbreviations = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var operators = new List<GlobPattern>();
 
         foreach (var line in File.ReadLines(path))
         {
@@ -141,6 +154,10 @@ internal sealed class InferenceDefinition
                     abbreviations[columns[1]] = columns[2];
                     break;
 
+                case OperatorKey when columns.Length == WordColumnCount:
+                    operators.Add(GlobPattern.Parse(columns[1]));
+                    break;
+
                 default:
                     throw new InvalidDataException($"Unknown inference rule: {line}");
             }
@@ -153,7 +170,8 @@ internal sealed class InferenceDefinition
                                        functionPrefixes,
                                        verbs,
                                        noiseWords,
-                                       abbreviations);
+                                       abbreviations,
+                                       operators);
     }
 
     public static string GetWords(string text)
@@ -230,6 +248,8 @@ internal sealed class InferenceDefinition
     public string? GetListName(IEnumerable<string> classNames) => Find(Lists, classNames);
 
     public bool IsSkippedWriter(string symbol) => SkippedWriters.Exists(p => p.Matches(symbol));
+
+    public bool IsOperator(string className) => Operators.Exists(p => p.Matches(className));
 
     private static bool IsWordStart(string text, int index)
         => char.IsLower(text[index - 1])

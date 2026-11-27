@@ -1,12 +1,15 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.UI.App.Models.Query.Trace.Summary;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
@@ -21,13 +24,25 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
     private const string NotAvailable = "No Operators";
 
-    private const string OutputColumnsName = "Output Columns";
+    private const string ExecutionContextName = "Execution Context";
 
     private const string CompiledPlanObjectName = "Compiled Plan Object";
+
+    private const string ProfilerName = "Profiler";
+
+    private const string PlanObjectName = "Plan Object";
+
+    private const string InputsName = "Inputs";
+
+    private const string IteratorName = "Iterator";
+
+    private const string OutputsName = "Outputs";
 
     private const string OperatorKeyPrefix = "operator/";
 
     private const string StatementKey = "statement";
+
+    private const string ExecutionContextKey = "context";
 
     private static readonly TimeSpan ValueInterval = TimeSpan.FromMilliseconds(50);
 
@@ -51,6 +66,11 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
     public override void SetPlayhead(TracePosition position)
     {
+        if (position == Position)
+        {
+            return;
+        }
+
         Position = position;
 
         RequestValues();
@@ -90,44 +110,39 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
         var live = new List<LiveValue>();
 
-        TraceSummaryNode? CreateColumns(int nodeId, string key)
-        {
-            var targets = operators[nodeId].Targets;
-
-            var planObject = targets.Find(t => t.Value.Type == IteratorTargetType.PlanObject).Key;
-
-            return history.GetOutputColumns(nodeId) is { Count: > 0 } columns
-                ? CreateOutputColumns(history, nodeId, columns, targets[0].Key, planObject, GetPosition(history, targets), key, live)
-                : null;
-        }
-
         TraceSummaryNode CreateOperator(int nodeId)
         {
             var (operatorEvent, targets) = operators[nodeId];
 
             var key = OperatorKeyPrefix + nodeId.ToString(CultureInfo.InvariantCulture);
 
-            var iterator = targets.Find(t => t.Value.Type == IteratorTargetType.Iterator);
+            var iterator = FindTarget(targets, IteratorTargetType.Iterator);
 
-            var planObject = targets.Find(t => t.Value.Type == IteratorTargetType.PlanObject);
+            var profiler = FindTarget(targets, IteratorTargetType.ProfilingIterator);
+
+            var planObject = FindTarget(targets, IteratorTargetType.PlanObject);
 
             var position = GetPosition(history, targets);
 
+            var setup = GetSetupPosition(history, iterator ?? profiler, position);
+
+            var memory = new MemoryHistoryReader(history.Store, setup);
+
             var children = new List<TraceSummaryNode>();
 
-            if (planObject.Value is not null)
+            if (planObject is { } compiled)
             {
-                children.Add(CreateTarget(history, planObject.Key, CompiledPlanObjectName, position, key, position));
+                children.Add(CreateTarget(history, compiled, CompiledPlanObjectName, position, key, position));
             }
 
-            if (iterator.Value is not null)
+            if (profiler is { } wrapper)
             {
-                children.Add(CreateTarget(history, iterator.Key, iterator.Value.TypeName, position, key, null));
+                children.Add(CreateProfiler(history, memory, wrapper, position, key));
             }
 
-            if (CreateColumns(nodeId, key) is { } outputs)
+            if (iterator is { } own)
             {
-                children.Add(outputs);
+                children.Add(CreateIterator(history, memory, nodeId, own, planObject ?? 0, position, key, live));
             }
 
             children.AddRange(operators.Where(o => o.Value.Event.ParentNodeId == nodeId)
@@ -147,19 +162,23 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
         List<TraceSummaryNode> roots = [.. tops.Select(o => CreateOperator(o.Key))];
 
+        if (tops.Count > 0 && CreateExecutionContext(history, tops[0].Value.Targets, roots) is { } context)
+        {
+            roots = [context];
+        }
+
         if (tops.Count > 0
             && tops[0].Value.Event.PlanNodeIdentifier is { } identifier
             && history.GetStatementName(identifier) is { } statement)
         {
-            List<TraceSummaryNode> children = tops.Count == 1 && CreateColumns(tops[0].Key, StatementKey) is { } outputs
-                ? [outputs, .. roots]
-                : roots;
-
-            roots = [new TraceSummaryNode(statement, string.Empty, StatementKey) { Children = children, HasChildren = true }];
+            roots = [new TraceSummaryNode(statement, string.Empty, StatementKey) { Children = roots, HasChildren = true }];
         }
 
         return new LoadedOperators(roots, live);
     }
+
+    private static ulong? FindTarget(List<KeyValuePair<ulong, IteratorTarget>> targets, IteratorTargetType type)
+        => targets.FindIndex(t => t.Value.Type == type) is >= 0 and var index ? targets[index].Key : null;
 
     private static TracePosition GetPosition(MemoryHistoryViewModel history, List<KeyValuePair<ulong, IteratorTarget>> targets)
     {
@@ -170,15 +189,183 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
         return block >= 0 ? history.Store.Blocks[block].FromPosition : TracePosition.Unknown;
     }
 
+    private static TracePosition GetSetupPosition(MemoryHistoryViewModel history, ulong? iterator, TracePosition position)
+    {
+        if (iterator is not { } address)
+        {
+            return position;
+        }
+
+        if (history.GetRowRange(address) is { } range)
+        {
+            return range.From;
+        }
+
+        var block = history.GetIteratorBlock(address);
+
+        return block >= 0 && history.Store.GetWrites(block) is { Count: > 0 } writes ? writes[^1].Position : position;
+    }
+
     private static int GetTargetBlock(MemoryHistoryViewModel history, ulong address, TracePosition position)
         => history.GetIteratorBlock(address) is >= 0 and var block ? block : history.Store.GetBlock(address, position);
+
+    private static TraceSummaryNode? CreateExecutionContext(MemoryHistoryViewModel history,
+                                                            List<KeyValuePair<ulong, IteratorTarget>> targets,
+                                                            List<TraceSummaryNode> children)
+    {
+        if ((FindTarget(targets, IteratorTargetType.Iterator) ?? FindTarget(targets, IteratorTargetType.ProfilingIterator))
+            is not { } iterator)
+        {
+            return null;
+        }
+
+        var setup = GetSetupPosition(history, iterator, GetPosition(history, targets));
+
+        var memory = new MemoryHistoryReader(history.Store, setup);
+
+        var field = history.Store.Layout.Iterator.ExecutionContextField;
+
+        return memory.TryRead(iterator + (ulong)field.Offset, out ulong context) && context != 0
+            ? CreateTarget(history, context, ExecutionContextName, setup, ExecutionContextKey, null, children)
+            : null;
+    }
+
+    private static TraceSummaryNode CreateProfiler(MemoryHistoryViewModel history,
+                                                   MemoryHistoryReader memory,
+                                                   ulong profiler,
+                                                   TracePosition position,
+                                                   string key)
+    {
+        var profilerKey = $"{key}/{ProfilerName}";
+
+        var children = new List<TraceSummaryNode>();
+
+        var field = history.Store.Layout.Iterator.PlanObjectField;
+
+        if (memory.TryRead(profiler + (ulong)field.Offset, out ulong planObject) && planObject != 0)
+        {
+            children.Add(CreateTarget(history, planObject, PlanObjectName, position, profilerKey, position));
+        }
+
+        if (CreateInputs(history, memory, profiler, position, profilerKey) is { } inputs)
+        {
+            children.Add(inputs);
+        }
+
+        return CreateTarget(history, profiler, ProfilerName, position, key, null, children);
+    }
+
+    private static TraceSummaryNode? CreateInputs(MemoryHistoryViewModel history,
+                                                  MemoryHistoryReader memory,
+                                                  ulong iterator,
+                                                  TracePosition position,
+                                                  string key)
+    {
+        var targets = history.IteratorTargets;
+
+        var inputsKey = $"{key}/{InputsName}";
+
+        var inputs = IteratorLayout.GetInputs(memory, iterator, targets)
+                                   .Select((a, i) => CreateTarget(history,
+                                                                  a,
+                                                                  $"{targets[a].TypeName} › {targets[a].Label}",
+                                                                  position,
+                                                                  $"{inputsKey}/{i}",
+                                                                  null))
+                                   .ToList();
+
+        return inputs.Count == 0
+            ? null
+            : new TraceSummaryNode(InputsName, string.Empty, inputsKey) { Children = inputs, HasChildren = true };
+    }
+
+    private static TraceSummaryNode CreateIterator(MemoryHistoryViewModel history,
+                                                   MemoryHistoryReader memory,
+                                                   int nodeId,
+                                                   ulong iterator,
+                                                   ulong planObject,
+                                                   TracePosition position,
+                                                   string key,
+                                                   List<LiveValue> live)
+    {
+        var iteratorKey = $"{key}/{IteratorName}";
+
+        var children = new List<TraceSummaryNode>();
+
+        if (history.GetOutputColumns(nodeId) is { Count: > 0 } columns)
+        {
+            children.Add(CreateOutputs(history, nodeId, columns, iterator, planObject, position, iteratorKey, live));
+        }
+
+        children.AddRange(CreateProperties(history, memory, iterator, position, iteratorKey, live));
+
+        return CreateTarget(history, iterator, IteratorName, position, key, null, children);
+    }
+
+    private static List<TraceSummaryNode> CreateProperties(MemoryHistoryViewModel history,
+                                                           MemoryHistoryReader memory,
+                                                           ulong iterator,
+                                                           TracePosition position,
+                                                           string key,
+                                                           List<LiveValue> live)
+    {
+        var block = GetTargetBlock(history, iterator, position);
+
+        var className = block >= 0 ? history.GetLayoutType(block) : null;
+
+        var properties = new List<TraceSummaryNode>();
+
+        foreach (var field in IteratorLayout.GetDerivedFields(history.Store.Layout, className))
+        {
+            var propertyKey = $"{key}/{field.Name}";
+
+            if (field is { IsNumber: true, Decoder: null, Length: > 0 and <= sizeof(ulong) })
+            {
+                var node = new TraceSummaryNode(field.Name, string.Empty, propertyKey) { Block = block, Address = iterator };
+
+                live.Add(new LiveValue(node, m => ReadNumber(m, iterator, field), _ => null));
+
+                properties.Add(node);
+            }
+            else if (field is { IsPointer: true, Structure: null, IsFunction: false, IsText: false, IsLiteral: false }
+                     && memory.TryRead(iterator + (ulong)field.Offset, out ulong target)
+                     && target != 0)
+            {
+                properties.Add(CreateTarget(history, target, field.Name, memory.Position, key, null));
+            }
+        }
+
+        return properties;
+    }
+
+    private static string ReadNumber(MemoryHistoryReader memory, ulong address, MemoryField field)
+    {
+        Span<byte> bytes = stackalloc byte[sizeof(ulong)];
+
+        bytes.Clear();
+
+        if (memory.Read(address + (ulong)field.Offset, bytes[..field.Length]) != field.Length)
+        {
+            return string.Empty;
+        }
+
+        var value = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+
+        if (field.Format is { } format)
+        {
+            return format.GetText(memory.Layout, value);
+        }
+
+        return field.IsHex ? $"0x{value:X8}" : $"{value}";
+    }
 
     private static TraceSummaryNode CreateTarget(MemoryHistoryViewModel history,
                                                  ulong address,
                                                  string name,
                                                  TracePosition position,
                                                  string key,
-                                                 TracePosition? openAt)
+                                                 TracePosition? openAt,
+                                                 List<TraceSummaryNode>? children = null)
     {
         var block = GetTargetBlock(history, address, position);
 
@@ -186,18 +373,20 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
         {
             Block = block,
             Address = address,
-            Position = openAt
+            Position = openAt,
+            Children = children,
+            HasChildren = children is { Count: > 0 }
         };
     }
 
-    private static TraceSummaryNode CreateOutputColumns(MemoryHistoryViewModel history,
-                                                        int nodeId,
-                                                        IReadOnlyList<PlanOutputColumn> outputs,
-                                                        ulong target,
-                                                        ulong planObject,
-                                                        TracePosition position,
-                                                        string key,
-                                                        List<LiveValue> live)
+    private static TraceSummaryNode CreateOutputs(MemoryHistoryViewModel history,
+                                                  int nodeId,
+                                                  IReadOnlyList<PlanOutputColumn> outputs,
+                                                  ulong target,
+                                                  ulong planObject,
+                                                  TracePosition position,
+                                                  string key,
+                                                  List<LiveValue> live)
     {
         var names = history.GetOutputColumnNames(target, outputs.Count);
 
@@ -228,7 +417,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
             columns.Add(node);
         }
 
-        return new TraceSummaryNode(OutputColumnsName, GetCountText(outputs.Count, "Column"), $"{key}/outputs")
+        return new TraceSummaryNode(OutputsName, string.Empty, $"{key}/outputs")
         {
             Children = columns,
             HasChildren = columns.Count > 0

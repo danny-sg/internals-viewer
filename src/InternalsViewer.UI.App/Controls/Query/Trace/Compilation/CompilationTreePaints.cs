@@ -37,9 +37,13 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKColor Reference { get; set; } = new(0xFF, 0xFC, 0xEB);
 
-    public SKColor Route { get; set; } = new(0xFF, 0xE0, 0xB2);
+    public SKColor Route { get; set; } = new(0xFF, 0xE4, 0xE4);
 
-    public SKColor RouteLine { get; set; } = new(0xE6, 0x51, 0x00);
+    public SKColor RouteLine { get; set; } = new(0xD3, 0x2F, 0x2F);
+
+    public SKColor RouteSource { get; set; } = new(0xFD, 0xE4, 0xD0);
+
+    public SKColor RouteSourceLine { get; set; } = new(0xF0, 0x9B, 0x59);
 
     public SKColor DataLine { get; set; } = new(0xB8, 0xAA, 0x6A);
 
@@ -55,7 +59,7 @@ internal sealed class CompilationTreePaints : IDisposable
 
     public SKPaint Shape { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
 
-    public SKPath Path { get; } = new();
+    public SKPathBuilder PathBuilder { get; } = new();
 
     public SKPaint DottedStroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
 
@@ -115,7 +119,7 @@ internal sealed class CompilationTreePaints : IDisposable
 
         Shape.Dispose();
 
-        Path.Dispose();
+        PathBuilder.Dispose();
 
         ChevronStroke.Dispose();
 

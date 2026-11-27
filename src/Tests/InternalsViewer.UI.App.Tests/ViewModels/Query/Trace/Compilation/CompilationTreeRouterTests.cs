@@ -46,7 +46,7 @@ public class CompilationTreeRouterTests
 
         var (dataTarget, target) = (Box(3, 400, 300), Box(4, 400, 360));
 
-        HashSet<(long, long)> data = [(1, 3), (3, 1)];
+        HashSet<(long, long)> data = [(1, 3)];
 
         var router = new CompilationTreeRouter([dataSource, source, dataTarget, target],
                                                12,
@@ -77,6 +77,77 @@ public class CompilationTreeRouterTests
         var end = route!.Lines[^1];
 
         Assert.Equal((400d, 72d), (end.X2, end.Y2));
+    }
+
+    [Fact]
+    public void A_Row_With_Every_Right_Port_Taken_Still_Gets_A_Route()
+    {
+        var source = Box(1, 0, 0);
+
+        var other = Box(2, 400, 0);
+
+        var target = Box(3, 400, 300);
+
+        var router = new CompilationTreeRouter([source, other, target], 12, new Dictionary<long, CompilationTreePanel>());
+
+        foreach (var y in new[] { 27d, 32d, 37d })
+        {
+            router.Add(new CompilationTreeConnection(1, 0, 2, [new CompilationTreeLine(100, y, 400, y, false)]), true);
+        }
+
+        Assert.NotNull(router.Route(source, 0, target, isRightExitOnly: true));
+    }
+
+    [Theory]
+    [InlineData(306, false)]
+    [InlineData(330, true)]
+    public void A_Line_Is_Not_Clear_When_Another_Route_Ends_Just_Before_It_On_The_Same_Line(double start, bool expected)
+    {
+        var (source, other, target, end) = (Box(1, 0, 400), Box(2, 0, 600), Box(3, 600, 400), Box(4, 600, 600));
+
+        var router = new CompilationTreeRouter([source, other, target, end], 12, new Dictionary<long, CompilationTreePanel>());
+
+        router.Add(new CompilationTreeConnection(2, -1, 4, [new CompilationTreeLine(200, 100, 300, 100, false)]), true);
+
+        var isClear = router.IsClear(new CompilationTreeConnection(1, -1, 3, []), [new CompilationTreeLine(start, 100, 400, 100, false)]);
+
+        Assert.Equal(expected, isClear);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Data_Link_Has_A_Straight_Lead_Long_Enough_For_An_Arrowhead_Where_The_Data_Arrives(bool isIntoSource)
+    {
+        var (source, target) = (Box(1, 0, 0), Box(2, 400, 300));
+
+        HashSet<(long, long)> data = [isIntoSource ? (2, 1) : (1, 2)];
+
+        var router = new CompilationTreeRouter([source, target], 12, new Dictionary<long, CompilationTreePanel>(), data);
+
+        var route = router.Route(source, -1, target)!;
+
+        var lead = isIntoSource ? route.Lines[0] : route.Lines[^1];
+
+        Assert.True(Math.Abs(lead.X2 - lead.X1) + Math.Abs(lead.Y2 - lead.Y1) >= 12);
+    }
+
+    [Theory]
+    [InlineData(390, false)]
+    [InlineData(386, true)]
+    public void A_Line_Is_Not_Clear_In_Front_Of_The_Arrowhead_On_A_Data_Link(double x, bool expected)
+    {
+        var (source, target, other, end) = (Box(1, 0, 0), Box(2, 400, 0), Box(3, 0, 400), Box(4, 600, 400));
+
+        HashSet<(long, long)> data = [(1, 2)];
+
+        var router = new CompilationTreeRouter([source, target, other, end], 12, new Dictionary<long, CompilationTreePanel>(), data);
+
+        router.Add(new CompilationTreeConnection(1, -1, 2, [new CompilationTreeLine(100, 11, 400, 11, false)]), true);
+
+        var isClear = router.IsClear(new CompilationTreeConnection(3, -1, 4, []), [new CompilationTreeLine(x, -60, x, 80, false)]);
+
+        Assert.Equal(expected, isClear);
     }
 
     private static bool IsVertical(CompilationTreeLine line) => Math.Abs(line.X1 - line.X2) < 0.5 && Math.Abs(line.Y1 - line.Y2) > 0.5;

@@ -70,10 +70,6 @@ public sealed partial class CompilationTreeControl
 
     private const float LabelInset = 2;
 
-    private const float ArrowLength = 7;
-
-    private const float ArrowHalfWidth = 3.5f;
-
     private const string Ellipsis = "\u2026";
 
     private const int TrimmedLimit = 20000;
@@ -229,40 +225,66 @@ public sealed partial class CompilationTreeControl
 
     private void DrawArrows(SKCanvas canvas, CompilationTreeScene scene, SceneView view)
     {
-        var (thickness, unit) = (view.Thickness, view.Zoom * view.Scale);
-
-        Paints.Shape.Color = Dim(Paints.Line);
+        var colour = Dim(Paints.Line);
 
         foreach (var connection in scene.Connections)
         {
-            if (!connection.HasArrow || connection.Lines.Count == 0 || !view.IsVisible(connection.Lines[^1]))
+            if (!IsData(connection))
             {
-                continue;
+                DrawArrows(canvas, connection, view, view.Thickness, colour);
             }
-
-            var line = connection.Lines[^1];
-
-            var (dx, dy) = ((float)Math.Sign(line.X2 - line.X1), (float)Math.Sign(line.Y2 - line.Y1));
-
-            var (x, y) = (view.SnapX(line.X2, thickness), view.SnapY(line.Y2, thickness));
-
-            var (length, half) = (ArrowLength * unit, ArrowHalfWidth * unit);
-
-            var path = Paints.Path;
-
-            path.Rewind();
-
-            path.MoveTo(x, y);
-
-            path.LineTo(x - dx * length - dy * half, y - dy * length + dx * half);
-
-            path.LineTo(x - dx * length + dy * half, y - dy * length - dx * half);
-
-            path.Close();
-
-            canvas.DrawPath(path, Paints.Shape);
         }
     }
+
+    private void DrawArrows(SKCanvas canvas, CompilationTreeConnection connection, SceneView view, float thickness, SKColor colour)
+    {
+        if (connection.Lines.Count == 0)
+        {
+            return;
+        }
+
+        Paints.Shape.Color = colour;
+
+        var (first, last) = (connection.Lines[0], connection.Lines[^1]);
+
+        if ((connection.HasArrow || DataFlows.Contains((connection.Source, connection.Target))) && view.IsVisible(last))
+        {
+            DrawArrow(canvas, last.X1, last.Y1, last.X2, last.Y2, view, thickness);
+        }
+
+        if (DataFlows.Contains((connection.Target, connection.Source)) && view.IsVisible(first))
+        {
+            DrawArrow(canvas, first.X2, first.Y2, first.X1, first.Y1, view, thickness);
+        }
+    }
+
+    private void DrawArrow(SKCanvas canvas, double fromX, double fromY, double toX, double toY, SceneView view, float thickness)
+    {
+        var unit = view.Zoom * view.Scale;
+
+        var (dx, dy) = ((float)Math.Sign(toX - fromX), (float)Math.Sign(toY - fromY));
+
+        var (x, y) = (view.SnapX(toX, thickness), view.SnapY(toY, thickness));
+
+        var (length, half) = ((float)CompilationTreeConnection.ArrowLength * unit, (float)CompilationTreeConnection.ArrowHalfWidth * unit);
+
+        var builder = Paints.PathBuilder;
+
+        builder.MoveTo(x, y);
+
+        builder.LineTo(x - dx * length - dy * half, y - dy * length + dx * half);
+
+        builder.LineTo(x - dx * length + dy * half, y - dy * length - dx * half);
+
+        builder.Close();
+
+        using var path = builder.Detach();
+
+        canvas.DrawPath(path, Paints.Shape);
+    }
+
+    private bool IsData(CompilationTreeConnection connection)
+        => DataFlows.Contains((connection.Source, connection.Target)) || DataFlows.Contains((connection.Target, connection.Source));
 
     private void DrawPanels(SKCanvas canvas, CompilationTreeScene scene, SceneView view)
     {
@@ -339,22 +361,22 @@ public sealed partial class CompilationTreeControl
 
         var radius = (float)CompilationTreeHop.Radius * view.Zoom * view.Scale;
 
-        var path = Paints.Path;
+        var builder = Paints.PathBuilder;
 
-        path.Rewind();
-
-        path.MoveTo(Math.Min(x1, x2), y1);
+        builder.MoveTo(Math.Min(x1, x2), y1);
 
         foreach (var hop in hops)
         {
             var (left, right) = (view.SnapX(hop.Left, thickness), view.SnapX(hop.Right, thickness));
 
-            path.LineTo(left, y1);
+            builder.LineTo(left, y1);
 
-            path.ArcTo(new SKRect(left, y1 - radius, right, y1 + radius), 180, 180, false);
+            builder.ArcTo(new SKRect(left, y1 - radius, right, y1 + radius), 180, 180, false);
         }
 
-        path.LineTo(Math.Max(x1, x2), y1);
+        builder.LineTo(Math.Max(x1, x2), y1);
+
+        using var path = builder.Detach();
 
         paint.IsAntialias = true;
 
@@ -391,27 +413,31 @@ public sealed partial class CompilationTreeControl
                     DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
                 }
             }
+
+            DrawArrows(canvas, connection, view, thickness, Paints.Accent);
         }
     }
 
     private void DrawDataPaths(SKCanvas canvas, CompilationTreeScene scene, SceneView view)
     {
-        if (DataPairs.Count == 0)
+        if (DataFlows.Count == 0)
         {
             return;
         }
 
         var thickness = view.Thickness;
 
+        var colour = Dim(Paints.DataLine);
+
         Paints.Stroke.StrokeWidth = thickness;
 
-        Paints.Stroke.Color = Dim(Paints.DataLine);
+        Paints.Stroke.Color = colour;
 
         Paints.SetDotted(thickness);
 
-        Paints.DottedStroke.Color = Dim(Paints.DataLine);
+        Paints.DottedStroke.Color = colour;
 
-        foreach (var connection in scene.Connections.Where(c => DataPairs.Contains((c.Source, c.Target))))
+        foreach (var connection in scene.Connections.Where(IsData))
         {
             foreach (var line in connection.Lines)
             {
@@ -420,6 +446,8 @@ public sealed partial class CompilationTreeControl
                     DrawLine(canvas, scene, line, view, thickness, line.IsDotted ? Paints.DottedStroke : Paints.Stroke);
                 }
             }
+
+            DrawArrows(canvas, connection, view, thickness, colour);
         }
     }
 
@@ -432,11 +460,26 @@ public sealed partial class CompilationTreeControl
 
         var thickness = Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
 
-        Paints.HighlightStroke.Color = Paints.RouteLine;
-
         Paints.HighlightStroke.StrokeWidth = thickness;
 
-        foreach (var connection in scene.Connections.Where(IsOnRoute))
+        var connections = scene.Connections.Where(IsOnRoute).ToLookup(IsActual);
+
+        Paints.HighlightStroke.Color = Paints.RouteSourceLine;
+
+        DrawRouteLines(canvas, scene, view, thickness, connections[false]);
+
+        Paints.HighlightStroke.Color = Paints.RouteLine;
+
+        DrawRouteLines(canvas, scene, view, thickness, connections[true]);
+    }
+
+    private void DrawRouteLines(SKCanvas canvas,
+                                CompilationTreeScene scene,
+                                SceneView view,
+                                float thickness,
+                                IEnumerable<CompilationTreeConnection> connections)
+    {
+        foreach (var connection in connections)
         {
             foreach (var line in connection.Lines)
             {
@@ -445,6 +488,8 @@ public sealed partial class CompilationTreeControl
                     DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
                 }
             }
+
+            DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color);
         }
     }
 
@@ -456,6 +501,40 @@ public sealed partial class CompilationTreeControl
 
     private bool IsOnRoute(long? node, long box)
         => node is { } key ? Route.Contains(key) || RouteBoxes.Contains(key) : RouteBoxes.Contains(box);
+
+    private bool IsActual(CompilationTreeConnection connection)
+        => IsActualFrom(connection)
+           && (connection.To is { } to && Route.Contains(to) ? IsActualNode(to) : RouteActualBoxes.Contains(connection.Target));
+
+    private bool IsActualFrom(CompilationTreeConnection connection)
+    {
+        if (connection.From is { } from && from != connection.Target && Route.Contains(from))
+        {
+            return IsActualNode(from);
+        }
+
+        if (RouteBoxesByNode.TryGetValue(connection.Source, out var box)
+            && connection.Row >= 0
+            && connection.Row < box.Rows.Count
+            && box.Rows[connection.Row].Node is { } row)
+        {
+            if (row == connection.Target)
+            {
+                return RouteVia.Contains(row) || IsActualNode(connection.Source);
+            }
+
+            if (Route.Contains(row))
+            {
+                return IsActualNode(row);
+            }
+        }
+
+        return RouteActualBoxes.Contains(connection.Source);
+    }
+
+    private bool IsActualNode(long node) => Route.Contains(node) && !RouteSourced.Contains(node);
+
+    private SKColor GetRouteFill(long node) => RouteSourced.Contains(node) ? Paints.RouteSource : Paints.Route;
 
     private bool IsMarkedBox(CompilationTreeBox box)
         => GetMarkedConnections().Any(c => c.Target == box.Node && c.TargetRow < 0 || c.Source == box.Node && c.Row < 0);
@@ -478,6 +557,8 @@ public sealed partial class CompilationTreeControl
                 DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
             }
         }
+
+        DrawArrows(canvas, connection, view, thickness, Paints.Accent);
     }
 
     private static int GetRowIndex(CompilationTreeBox box, CompilationTreeRow row)
@@ -530,7 +611,7 @@ public sealed partial class CompilationTreeControl
             var separator = MathF.Round(view.ToY(box.Y + HeaderHeight));
 
             Paints.Fill.Color = box.IsData && hasValues
-                ? Route.Contains(box.Node) ? Paints.Route : box.IsHeld ? Paints.Outside : Paints.Reference
+                ? Route.Contains(box.Node) ? GetRouteFill(box.Node) : box.IsHeld ? Paints.Outside : Paints.Reference
                 : Paints.Value;
 
             canvas.DrawRect(new SKRect(rect.Left, separator, rect.Right, rect.Bottom), Paints.Fill);
@@ -841,7 +922,9 @@ public sealed partial class CompilationTreeControl
 
             var (top, bottom) = GetRowBounds(box, rect, index, unit);
 
-            var isTable = columns.IsTable(row.Depth);
+            var isSpanning = IsSpanning(row);
+
+            var isTable = columns.IsTable(row.Depth) && !isSpanning;
 
             var isHeading = row.Headings.Count > 0 && row.Depth + 1 < columns.Starts.Length;
 
@@ -867,12 +950,18 @@ public sealed partial class CompilationTreeControl
             if (row.IsData && hasValues && !row.IsNameOnly && !isHeading)
             {
                 Paints.Fill.Color = row.Node is { } node && Route.Contains(node)
-                    ? Paints.Route
+                    ? GetRouteFill(node)
                     : row.IsHeld ? Paints.Outside : Paints.Reference;
 
-                var dataRight = columns.HasExtra(row.Depth) ? columns.GetExtraLine(row.Depth) : rect.Right;
+                canvas.DrawRect(new SKRect(columns.GetLine(row.Depth), top, rect.Right, bottom), Paints.Fill);
+            }
+            else if (row is { IsData: false, IsHeld: true, Node: { } held } && Route.Contains(held) && hasValues && !isHeading)
+            {
+                Paints.Fill.Color = GetRouteFill(held);
 
-                canvas.DrawRect(new SKRect(columns.GetLine(row.Depth), top, dataRight, bottom), Paints.Fill);
+                var left = row.IsNameOnly ? GetCellLeft(rect, columns, row.Depth) : columns.GetLine(row.Depth);
+
+                canvas.DrawRect(new SKRect(left, top, rect.Right, bottom), Paints.Fill);
             }
 
             Paints.Fill.Color = Paints.Border;
@@ -891,7 +980,7 @@ public sealed partial class CompilationTreeControl
                 DrawColumnLine(canvas, columns.GetIndexLine(row.Depth), top, bottom, thickness);
             }
 
-            if (columns.HasExtra(row.Depth))
+            if (columns.HasExtra(row.Depth) && !isSpanning)
             {
                 DrawColumnLine(canvas, columns.GetExtraLine(row.Depth), top, bottom, thickness);
             }
@@ -914,6 +1003,8 @@ public sealed partial class CompilationTreeControl
     }
 
     private static float GetCellLeft(SKRect rect, RowColumns columns, int depth) => depth == 0 ? rect.Left : columns.GetLine(depth - 1);
+
+    private static bool IsSpanning(CompilationTreeRow row) => row.IsNameOnly && row.Index.Length == 0;
 
     private void DrawColumnLine(SKCanvas canvas, float x, float top, float bottom, float thickness)
         => canvas.DrawRect(new SKRect(x, top, x + thickness, bottom), Paints.Fill);
@@ -939,7 +1030,7 @@ public sealed partial class CompilationTreeControl
 
             var baseline = MathF.Round(GetRowTop(rect, index, unit) + RowBaseline * unit);
 
-            var nameLeft = columns.Starts[row.Depth];
+            var nameLeft = IsSpanning(row) && row.Depth > 0 ? columns.Values[row.Depth - 1] : columns.Starts[row.Depth];
 
             var valueLeft = columns.Values[row.Depth];
 
@@ -1122,21 +1213,21 @@ public sealed partial class CompilationTreeControl
 
         var half = 2 * unit;
 
-        var direction = isCollapsed ? 1 : -1;
+        var direction = isCollapsed ? -1 : 1;
 
         Paints.ChevronStroke.Color = Paints.Heading;
 
         Paints.ChevronStroke.StrokeWidth = Math.Max(1, 1.2f * unit);
 
-        var path = Paints.Path;
+        var builder = Paints.PathBuilder;
 
-        path.Reset();
+        builder.MoveTo(centre - 2 * half, middle - direction * half);
 
-        path.MoveTo(centre - 2 * half, middle - direction * half);
+        builder.LineTo(centre, middle + direction * half);
 
-        path.LineTo(centre, middle + direction * half);
+        builder.LineTo(centre + 2 * half, middle - direction * half);
 
-        path.LineTo(centre + 2 * half, middle - direction * half);
+        using var path = builder.Detach();
 
         canvas.DrawPath(path, Paints.ChevronStroke);
     }
@@ -1147,21 +1238,21 @@ public sealed partial class CompilationTreeControl
 
         var half = 2 * unit;
 
-        var direction = isCollapsed ? 1 : -1;
+        var direction = isCollapsed ? -1 : 1;
 
         Paints.ChevronStroke.Color = Paints.Heading;
 
         Paints.ChevronStroke.StrokeWidth = Math.Max(1, 1.2f * unit);
 
-        var path = Paints.Path;
+        var builder = Paints.PathBuilder;
 
-        path.Reset();
+        builder.MoveTo(centre - direction * half, middle - 2 * half);
 
-        path.MoveTo(centre - direction * half, middle - 2 * half);
+        builder.LineTo(centre + direction * half, middle);
 
-        path.LineTo(centre + direction * half, middle);
+        builder.LineTo(centre - direction * half, middle + 2 * half);
 
-        path.LineTo(centre - direction * half, middle + 2 * half);
+        using var path = builder.Detach();
 
         canvas.DrawPath(path, Paints.ChevronStroke);
     }

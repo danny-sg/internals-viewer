@@ -11,4 +11,9 @@ public sealed record CompilationTreeConnection(long Source,
                                                bool HasArrow = false,
                                                int TargetRow = -1,
                                                long? From = null,
-                                               long? To = null);
+                                               long? To = null)
+{
+    public const double ArrowLength = 7;
+
+    public const double ArrowHalfWidth = 3.5;
+}

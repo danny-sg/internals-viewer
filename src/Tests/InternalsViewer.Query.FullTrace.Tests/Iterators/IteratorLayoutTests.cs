@@ -50,6 +50,22 @@ public class IteratorLayoutTests
     }
 
     [Fact]
+    public void An_Iterator_Lists_The_Fields_Its_Class_Adds_Below_The_Iterator_Header()
+    {
+        var fields = IteratorLayout.GetDerivedFields(EngineLayout.Latest, "CQScanTableScanNew");
+
+        Assert.Equal(["Rowset", "HoBt Id", "Prefetch Manager", "Prefetch Buffer", "Row Bindings", "Client Row"],
+                     fields.Select(f => f.Name));
+    }
+
+    [Theory]
+    [InlineData("CQScanNew")]
+    [InlineData("CXteTop")]
+    [InlineData(null)]
+    public void Only_A_Class_Below_The_Iterator_Header_Has_Fields_Of_Its_Own(string? className)
+        => Assert.Empty(IteratorLayout.GetDerivedFields(EngineLayout.Latest, className));
+
+    [Fact]
     public void A_Profiling_Iterator_Has_The_Iterator_Header_And_Names_The_Iterator_It_Wraps()
     {
         var data = new byte[0xA0];
