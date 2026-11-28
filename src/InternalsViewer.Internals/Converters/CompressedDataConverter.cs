@@ -119,6 +119,8 @@ public static class CompressedDataConverter
         {
             SqlDbType.BigInt or SqlDbType.Int or SqlDbType.SmallInt or SqlDbType.TinyInt => "0",
             SqlDbType.Decimal or SqlDbType.Money or SqlDbType.SmallMoney => "0",
+            SqlDbType.DateTime => DataConverter.BinaryToString(new byte[8], sqlType),
+            SqlDbType.SmallDateTime => DataConverter.BinaryToString(new byte[4], sqlType),
             SqlDbType.Float or SqlDbType.Real => "0",
             SqlDbType.Bit => "0",
             _ => string.Empty
@@ -189,33 +191,13 @@ public static class CompressedDataConverter
         return DataConverter.BinaryToString(ExpandDateTime(data, unsigned), SqlDbType.DateTime);
     }
 
+    /// <remarks>
+    /// A datetime is stored as one big-endian 8 byte integer (days in the high 4 bytes, time ticks in the low 4) with only the
+    /// sign bit of the first byte flipped. Little-endian, that is the same layout the uncompressed datetime uses.
+    /// </remarks>
     private static byte[] ExpandDateTime(ReadOnlySpan<byte> data, bool unsigned)
     {
-        var expandedDateTime = new byte[8];
-
-        if (data.Length < 5)
-        {
-            DecodeInt(data, unsigned, 4).CopyTo(expandedDateTime);
-        }
-        else
-        {
-            var timePart = data[^4..];
-            var datePart = data[..^4];
-
-            DecodeInt(timePart, (timePart[0] & 0x80) == 0x80, 4).CopyTo(expandedDateTime);
-
-            Span<byte> dateDecoded = stackalloc byte[datePart.Length];
-            datePart.CopyTo(dateDecoded);
-
-            if (!unsigned)
-            {
-                dateDecoded[0] ^= 0x80;
-            }
-
-            DecodeInt(dateDecoded, unsigned, 4).CopyTo(expandedDateTime.AsSpan(4));
-        }
-
-        return expandedDateTime;
+        return DecodeInt(data, unsigned, 8).ToArray();
     }
 
     /// <summary>
