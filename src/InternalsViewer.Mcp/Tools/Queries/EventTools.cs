@@ -229,7 +229,7 @@ public sealed class EventTools(McpDocumentResolver documents)
 
         var table = new TextTable("Wait type", "Count", "Total ms", "Max ms");
 
-        foreach (var group in waits.GroupBy(w => w.WaitType).OrderByDescending(g => g.Sum(w => w.DurationUs)))
+        foreach (var group in waits.GroupBy(w => w.WaitTypeName).OrderByDescending(g => g.Sum(w => w.DurationUs)))
         {
             table.Add(group.Key,
                       group.Count(),
@@ -254,7 +254,7 @@ public sealed class EventTools(McpDocumentResolver documents)
                      Format.Relative(wait.TimeUs, scope.CropStartUs),
                      Format.Milliseconds(wait.DurationUs),
                      wait.ThreadId,
-                     wait.WaitType,
+                     wait.WaitTypeName,
                      Page(wait.PageAddress),
                      Format.Truncate(wait.ObjectName, 40));
         }
@@ -368,9 +368,9 @@ public sealed class EventTools(McpDocumentResolver documents)
 
         var table = new TextTable("Class", "Mode", "Event", "Count");
 
-        foreach (var group in latches.GroupBy(l => (l.LatchClass, l.LatchMode, l.Name)).OrderByDescending(g => g.Count()))
+        foreach (var group in latches.GroupBy(l => (l.LatchClassName, l.LatchMode, l.Name)).OrderByDescending(g => g.Count()))
         {
-            table.Add(group.Key.LatchClass, group.Key.LatchMode, group.Key.Name, group.Count());
+            table.Add(group.Key.LatchClassName, group.Key.LatchMode, group.Key.Name, group.Count());
         }
 
         table.Write(builder);

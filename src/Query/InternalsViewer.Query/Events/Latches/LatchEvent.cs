@@ -9,12 +9,31 @@ public sealed partial record LatchEvent : PageEngineEvent
     [EventProperty("Mode")]
     public LatchMode LatchMode { get; init; }
 
+    private readonly string? _latchClassName;
+
+    /// <summary>
+    /// The latch class as the server names it
+    /// </summary>
+    /// <remarks>
+    /// This is the source of truth. The numbers behind latch classes differ between SQL Server versions, so
+    /// <see cref="LatchClass"/> is only a convenience for the classes the enum knows. An event that sets only
+    /// <see cref="LatchClass"/> reports that enum's name.
+    /// </remarks>
     [EventProperty("Latch Class")]
+    public string LatchClassName
+    {
+        get => _latchClassName ?? LatchClass.ToString();
+        init => _latchClassName = value;
+    }
+
+    /// <summary>
+    /// <see cref="LatchClassName"/> as an enum, or <see cref="Latches.LatchClass.UNKNOWN"/> for a name the enum does not have
+    /// </summary>
     public LatchClass LatchClass { get; init; }
 
     //public override string Name => "Latch";
 
-    public override string Description => $"Latch: {LatchClass} {LatchMode} - {PageAddress}";
+    public override string Description => $"Latch: {LatchClassName} {LatchMode} - {PageAddress}";
 
     public override string Detail
     {
@@ -22,7 +41,7 @@ public sealed partial record LatchEvent : PageEngineEvent
         {
             var name = EventItemName.Get(GetType());
 
-            var latchClassName = EventItemName.Get(LatchClass);
+            var latchClassName = LatchClass == LatchClass.UNKNOWN ? LatchClassName : EventItemName.Get(LatchClass);
 
             var latchModeName = EventItemName.Get(LatchMode);
 

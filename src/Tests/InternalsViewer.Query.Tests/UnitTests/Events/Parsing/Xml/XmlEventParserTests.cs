@@ -174,7 +174,7 @@ public class XmlEventParserTests
         var ev = Parse(parser,
             """
             <event name="wait_completed" timestamp="2026-06-30T12:00:00.000Z">
-              <data name="wait_type"><value>5</value></data>
+              <data name="wait_type"><value>5</value><text><![CDATA[LCK_M_X]]></text></data>
               <data name="duration"><value>1234</value></data>
             </event>
             """);
