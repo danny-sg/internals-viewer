@@ -30,6 +30,7 @@ namespace
         std::wstring OutputDirectory;
         std::wstring Id;
         DWORD ProcessId = 0;
+        DWORD ParentProcessId = 0;
         std::vector<std::wstring> Modules;
     };
 
@@ -156,6 +157,10 @@ namespace
             {
                 options.ProcessId = wcstoul(value.c_str(), nullptr, 10);
             }
+            else if (name == L"--parent")
+            {
+                options.ParentProcessId = wcstoul(value.c_str(), nullptr, 10);
+            }
             else if (name == L"--module")
             {
                 options.Modules.push_back(value);
@@ -182,6 +187,35 @@ namespace
         if (!handle.IsValid())
         {
             Log(std::wstring(L"The ") + purpose + L" event could not be opened: " + LastError());
+        }
+
+        return handle;
+    }
+
+    Handle OpenParent(Options const& options)
+    {
+        if (options.ParentProcessId == 0)
+        {
+            Log(L"No --parent process id was given, so the recorder could not tell when the app closes. Nothing was started.");
+
+            return Handle();
+        }
+
+        Handle handle(OpenProcess(SYNCHRONIZE, FALSE, options.ParentProcessId));
+
+        if (!handle.IsValid())
+        {
+            Log(L"The app process " + std::to_wstring(options.ParentProcessId) + L" could not be opened: " + LastError()
+                + L". Nothing was started.");
+
+            return Handle();
+        }
+
+        if (WaitForSingleObject(handle.Get(), 0) == WAIT_OBJECT_0)
+        {
+            Log(L"The app process " + std::to_wstring(options.ParentProcessId) + L" has already exited. Nothing was started.");
+
+            return Handle();
         }
 
         return handle;
@@ -698,6 +732,15 @@ namespace
             return 1;
         }
 
+        // The app is the only thing that sets the Stop event. If it closes or dies the recorder must not be left attached
+        // to SQL Server, so the app exiting is treated as a stop request. Without a process to watch, refuse to start.
+        auto parent = OpenParent(options);
+
+        if (!parent.IsValid())
+        {
+            return 1;
+        }
+
         std::vector<Handle> held;
 
         if (!VerifyRecorder(options.RecorderDirectory, held))
@@ -735,9 +778,9 @@ namespace
 
         SetEvent(prepared.Get());
 
-        HANDLE const start[] = { attach.Get(), stop.Get() };
+        HANDLE const start[] = { attach.Get(), stop.Get(), parent.Get() };
 
-        if (WaitForMultipleObjects(2, start, FALSE, INFINITE) != WAIT_OBJECT_0)
+        if (WaitForMultipleObjects(3, start, FALSE, INFINITE) != WAIT_OBJECT_0)
         {
             return 0;
         }
@@ -754,9 +797,9 @@ namespace
             return 1;
         }
 
-        HANDLE const recording[] = { stop.Get(), recorder.Get() };
+        HANDLE const recording[] = { stop.Get(), recorder.Get(), parent.Get() };
 
-        if (WaitForMultipleObjects(2, recording, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
+        if (WaitForMultipleObjects(3, recording, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
         {
             if (WaitForSingleObject(ready.Get(), 0) != WAIT_OBJECT_0)
             {
@@ -765,7 +808,9 @@ namespace
                 return 1;
             }
 
-            WaitForSingleObject(stop.Get(), INFINITE);
+            HANDLE const running[] = { stop.Get(), parent.Get() };
+
+            WaitForMultipleObjects(2, running, FALSE, INFINITE);
         }
 
         auto stopper = Run(executable,
