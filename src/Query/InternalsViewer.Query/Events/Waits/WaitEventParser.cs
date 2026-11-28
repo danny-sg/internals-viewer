@@ -23,7 +23,8 @@ internal class WaitEventParser
 
         var waitResource = e.GetUlong("wait_resource");
 
-        var duration = e.GetLong("duration") ?? 0;
+        // wait_info reports its duration in milliseconds
+        var duration = (e.GetLong("duration") ?? 0) * 1000;
 
         var waitEvent = new WaitEvent
         {

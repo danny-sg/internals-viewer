@@ -182,7 +182,9 @@ public class XmlEventParserTests
         var wait = Assert.IsType<WaitEvent>(ev);
 
         Assert.Equal(WaitType.LCK_M_X, wait.WaitType);
-        Assert.Equal(1234, wait.DurationUs);
+
+        // wait_info.duration is in milliseconds
+        Assert.Equal(1_234_000, wait.DurationUs);
     }
 
     [Fact]

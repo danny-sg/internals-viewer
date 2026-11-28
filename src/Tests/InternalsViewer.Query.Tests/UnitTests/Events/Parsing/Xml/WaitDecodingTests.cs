@@ -111,6 +111,17 @@ public class WaitDecodingTests
     }
 
     [Theory]
+    [InlineData(XeCaptures.Sql2019LckMS, 3_822_000)]
+    [InlineData(XeCaptures.Sql2022LckMS, 3_820_000)]
+    [InlineData(XeCaptures.Sql2025LckMS, 3_696_000)]
+    public void Wait_Duration_Is_Converted_From_Milliseconds_To_Microseconds(string xml, long expectedUs)
+    {
+        var wait = Assert.IsType<WaitEvent>(Parse(xml));
+
+        Assert.Equal(expectedUs, wait.DurationUs);
+    }
+
+    [Theory]
     [InlineData(XeCaptures.Sql2019LatchSuspendEnd, 186)]
     [InlineData(XeCaptures.Sql2022LatchSuspendEnd, 190)]
     [InlineData(XeCaptures.Sql2025LatchSuspendEnd, 4)]
