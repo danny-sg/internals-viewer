@@ -25,6 +25,7 @@ using InternalsViewer.UI.App.Views.Columnstore;
 using InternalsViewer.UI.App.Views.Connect;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
@@ -81,6 +82,8 @@ public sealed partial class MainWindow
         InitializeComponent();
 
         AltKeyMonitor = AltKeyBeep.Silence(this);
+
+        AppWindow.Closing += OnAppWindowClosing;
 
         Closed += (_, _) =>
         {
@@ -148,6 +151,10 @@ public sealed partial class MainWindow
     private ConnectServerViewModelFactory ConnectServerViewModelFactory { get; }
 
     private CancellationTokenSource WindowCts { get; } = new();
+
+    private bool _isClosePending;
+
+    private bool _isCleanedUp;
 
     private WindowMessageMonitor AltKeyMonitor { get; }
 
@@ -456,6 +463,45 @@ public sealed partial class MainWindow
                     yield return (columnstore, McpArea.Columnstore, isActive);
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// A running query or trace recording has to be cancelled, and its cleanup finished, before the window goes.
+    /// The close is held back while that happens (at most <see cref="ShutdownCancellation.CleanupTimeout"/>), then repeated.
+    /// </summary>
+    private async void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_isCleanedUp)
+        {
+            return;
+        }
+
+        var work = GetQueryViewModels().Select(q => (ICancellableWork)q.ViewModel).ToList();
+
+        if (!ShutdownCancellation.HasWork(work))
+        {
+            return;
+        }
+
+        args.Cancel = true;
+
+        if (_isClosePending)
+        {
+            return;
+        }
+
+        _isClosePending = true;
+
+        try
+        {
+            await ShutdownCancellation.CancelAndWaitAsync(work, ShutdownCancellation.CleanupTimeout);
+        }
+        finally
+        {
+            _isCleanedUp = true;
+
+            Close();
         }
     }
 

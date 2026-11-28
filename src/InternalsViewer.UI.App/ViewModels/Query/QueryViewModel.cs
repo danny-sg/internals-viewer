@@ -128,7 +128,7 @@ public sealed class QueryViewModelFactory(ILogger<QueryViewModel> logger,
                                                                  database);
 }
 
-public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
+public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel, ICancellableWork
 {
     private const string LayoutSettingKey = "QueryDockLayout";
 
@@ -2350,6 +2350,17 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
         }
 
         _ = callIndex >= 0 ? Arguments.ShowAsync(node, callIndex) : Arguments.ShowAsync(node);
+    }
+
+    public bool IsBusy => ExecuteQueryCommand.IsRunning || IsTraceLoading;
+
+    public Task CancelAsync()
+    {
+        var running = ExecuteQueryCommand.ExecutionTask;
+
+        CancelTraceCommand.Execute(null);
+
+        return running ?? Task.CompletedTask;
     }
 
     [RelayCommand]
