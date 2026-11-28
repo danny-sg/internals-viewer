@@ -318,8 +318,10 @@ public class CdRecordLoader<TStructure>(ILogger<CdRecordLoader<TStructure>> logg
 
             if (structure.Columns[i].DataType == SqlDbType.Bit)
             {
+                // A bit takes no data bytes. The descriptor is the value: NULL, EMPTY (false) or BIT_COLUMN (true)
                 field.Length = 1;
-                field.Data = new ReadOnlyMemory<byte>([(byte)record.ColumnDescriptors[i].Value]);
+                field.IsNull = columnDescriptor.Value == ColumnDescriptorFlag.Null;
+                field.Data = new ReadOnlyMemory<byte>([(byte)(columnDescriptor.Value == ColumnDescriptorFlag.BitTrue ? 1 : 0)]);
             }
             else
             {
