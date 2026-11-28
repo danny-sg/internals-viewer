@@ -1,6 +1,12 @@
 using System.Data;
 using System.Data.SqlTypes;
 using InternalsViewer.Internals.Converters;
+using InternalsViewer.Internals.Engine.Pages;
+using InternalsViewer.Internals.Engine.Records;
+using InternalsViewer.Internals.Helpers;
+using InternalsViewer.Internals.Metadata.Structures;
+using InternalsViewer.Internals.Services.Loaders.Records.Cd;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InternalsViewer.Internals.Tests.UnitTests.Converters;
 
@@ -141,5 +147,44 @@ public class CompressedDecimalTests
         var value = DataConverter.GetValue<SqlDecimal>(expanded, dataType, 10, 2);
 
         Assert.Equal("83.99", value.ToString());
+    }
+
+    // create table t (id int primary key with (data_compression = row), a decimal(10,2)) on SQL Server 2025, cut down to the
+    // page header and the records: (1, 83.99) (2, -83.99) (3, 0) (4, NULL) (5, 57.99)
+    private const string RowCompressedDecimalPage =
+        "0101000000800008000000000000030000000000000005000ab91610691f8d00a820000009000000c101000080600100b9000000" +
+        "000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001025281c1d1f840" +
+        "800102528241d1f840800102128341d1f840800102028441d1f8408001025285c190f84080000000";
+
+    [Theory]
+    [InlineData(0, "83.99")]
+    [InlineData(1, "-83.99")]
+    [InlineData(4, "57.99")]
+    public void Compressed_Decimal_Field_GetValue_Uses_The_Column_Scale(int slot, string expected)
+    {
+        var data = new byte[PageData.Size];
+
+        RowCompressedDecimalPage.ToByteArray().CopyTo(data, 0);
+
+        var page = new DataPage { Data = data, OffsetTable = [96, 105, 114, 123, 132] };
+
+        page.PageHeader.SlotCount = 5;
+
+        var structure = new TableStructure(1)
+        {
+            Columns =
+            [
+                new ColumnStructure { ColumnId = 1, ColumnName = "id", DataType = SqlDbType.Int, Precision = 10, LeafOffset = 1 },
+                new ColumnStructure { ColumnId = 2, ColumnName = "a", DataType = SqlDbType.Decimal, Precision = 10, Scale = 2, LeafOffset = 2 }
+            ]
+        };
+
+        var loader = new CdDataRecordLoader(NullLogger<CdDataRecordLoader>.Instance);
+
+        var record = loader.Load(page, page.OffsetTable[slot], structure);
+
+        var field = record.Fields.Cast<RecordField>().Single(f => f.ColumnStructure.ColumnId == 2);
+
+        Assert.Equal(expected, field.GetValue<SqlDecimal>().ToString());
     }
 }
