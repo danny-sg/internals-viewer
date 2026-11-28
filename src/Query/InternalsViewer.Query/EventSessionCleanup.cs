@@ -1,4 +1,5 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
 
 namespace InternalsViewer.Query;
@@ -15,10 +16,12 @@ internal static partial class EventSessionCleanup
     /// </summary>
     internal static async Task StopAndDrop(string sessionName,
                                            Func<string, Task> runOnQueryConnection,
-                                           Func<bool> isQueryConnectionOpen,
                                            Func<string, Task> runOnNewConnection,
-                                           ILogger logger)
+                                           ILogger logger,
+                                           Func<Exception, bool>? isSessionMissing = null)
     {
+        isSessionMissing ??= IsSessionMissing;
+
         try
         {
             await runOnQueryConnection(EventSql.GetStopSessionSql(sessionName));
@@ -28,6 +31,8 @@ internal static partial class EventSessionCleanup
             logger.LogDebug(exception, "Event session {Session} could not be stopped", sessionName);
         }
 
+        Exception lastFailure;
+
         try
         {
             await runOnQueryConnection(EventSql.GetDropSessionSql(sessionName));
@@ -36,12 +41,15 @@ internal static partial class EventSessionCleanup
         }
         catch (Exception exception)
         {
+            lastFailure = exception;
+
             logger.LogDebug(exception, "Event session {Session} could not be dropped on the query connection", sessionName);
         }
 
-        if (isQueryConnectionOpen())
+        // Any failure other than "no such session" (connection lost, command timeout, deadlock victim) may have left
+        // the session on the server, so try again on a new connection
+        if (isSessionMissing(lastFailure))
         {
-            // The server answered, so the session is already gone or was never created
             return;
         }
 
@@ -50,10 +58,22 @@ internal static partial class EventSessionCleanup
             // DROP stops a running session first
             await runOnNewConnection(EventSql.GetDropSessionSql(sessionName));
         }
+        catch (Exception exception) when (isSessionMissing(exception))
+        {
+            // Gone already
+        }
         catch (Exception exception)
         {
             logger.LogWarning(exception, "Event session {Session} could not be dropped and may still be running", sessionName);
         }
+    }
+
+    /// <summary>
+    /// Msg 15151: the session does not exist (or the login cannot see it)
+    /// </summary>
+    internal static bool IsSessionMissing(Exception exception)
+    {
+        return exception is SqlException sqlException && sqlException.Errors.Cast<SqlError>().Any(e => e.Number == 15151);
     }
 
     /// <summary>

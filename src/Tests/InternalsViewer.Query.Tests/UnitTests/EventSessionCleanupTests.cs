@@ -17,8 +17,8 @@ public class EventSessionCleanupTests
 
     private static Task Clean(Recorder recorder,
                               Func<string, Task> onQuery,
-                              bool queryConnectionOpen,
-                              Func<string, Task>? onNew = null)
+                              Func<string, Task>? onNew = null,
+                              Func<Exception, bool>? isSessionMissing = null)
     {
         return EventSessionCleanup.StopAndDrop("Sess",
                                                async sql =>
@@ -26,21 +26,24 @@ public class EventSessionCleanupTests
                                                    recorder.OnQuery.Add(sql);
                                                    await onQuery(sql);
                                                },
-                                               () => queryConnectionOpen,
                                                async sql =>
                                                {
                                                    recorder.OnNew.Add(sql);
                                                    await (onNew?.Invoke(sql) ?? Task.CompletedTask);
                                                },
-                                               NullLogger.Instance);
+                                               NullLogger.Instance,
+                                               isSessionMissing);
     }
+
+    // A SqlException cannot be built in a test, so the "no such session" decision is passed in
+    private static bool IsMsg15151(Exception exception) => exception.Message.Contains("Msg 15151");
 
     [Fact]
     public async Task Cleanup_Stops_Then_Drops_On_The_Query_Connection()
     {
         var recorder = new Recorder();
 
-        await Clean(recorder, _ => Task.CompletedTask, true);
+        await Clean(recorder, _ => Task.CompletedTask);
 
         Assert.Equal([EventSql.GetStopSessionSql("Sess"), EventSql.GetDropSessionSql("Sess")], recorder.OnQuery);
         Assert.Empty(recorder.OnNew);
@@ -51,9 +54,27 @@ public class EventSessionCleanupTests
     {
         var recorder = new Recorder();
 
-        await Clean(recorder, _ => throw new InvalidOperationException("connection closed"), false);
+        await Clean(recorder, _ => throw new InvalidOperationException("connection closed"));
 
         Assert.Equal([EventSql.GetDropSessionSql("Sess")], recorder.OnNew);
+    }
+
+    [Fact]
+    public async Task Cleanup_Drops_On_A_New_Connection_When_The_Drop_Times_Out_On_An_Open_Connection()
+    {
+        var recorder = new Recorder();
+
+        await Clean(recorder,
+                    sql => sql.StartsWith("DROP") ? throw new TimeoutException("Execution Timeout Expired") : Task.CompletedTask);
+
+        Assert.Equal([EventSql.GetDropSessionSql("Sess")], recorder.OnNew);
+    }
+
+    [Fact]
+    public void Only_A_Server_Error_15151_Means_The_Session_Is_Missing()
+    {
+        Assert.False(EventSessionCleanup.IsSessionMissing(new TimeoutException("Msg 15151")));
+        Assert.False(EventSessionCleanup.IsSessionMissing(new InvalidOperationException()));
     }
 
     [Fact]
@@ -61,9 +82,22 @@ public class EventSessionCleanupTests
     {
         var recorder = new Recorder();
 
-        await Clean(recorder, _ => throw new InvalidOperationException("Msg 15151"), true);
+        await Clean(recorder, _ => throw new InvalidOperationException("Msg 15151"), isSessionMissing: IsMsg15151);
 
         Assert.Empty(recorder.OnNew);
+    }
+
+    [Fact]
+    public async Task Cleanup_Does_Not_Warn_When_The_New_Connection_Finds_The_Session_Already_Gone()
+    {
+        var recorder = new Recorder();
+
+        await Clean(recorder,
+                    _ => throw new InvalidOperationException("connection closed"),
+                    _ => throw new InvalidOperationException("Msg 15151"),
+                    IsMsg15151);
+
+        Assert.Single(recorder.OnNew);
     }
 
     [Fact]
@@ -72,8 +106,7 @@ public class EventSessionCleanupTests
         var recorder = new Recorder();
 
         await Clean(recorder,
-                    sql => sql.StartsWith("ALTER") ? throw new InvalidOperationException("stop failed") : Task.CompletedTask,
-                    true);
+                    sql => sql.StartsWith("ALTER") ? throw new InvalidOperationException("stop failed") : Task.CompletedTask);
 
         Assert.Equal(2, recorder.OnQuery.Count);
         Assert.Empty(recorder.OnNew);
@@ -86,7 +119,6 @@ public class EventSessionCleanupTests
 
         await Clean(recorder,
                     _ => throw new InvalidOperationException("connection closed"),
-                    false,
                     _ => throw new TimeoutException("cannot connect"));
 
         Assert.Single(recorder.OnNew);
