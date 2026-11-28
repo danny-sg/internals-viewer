@@ -119,7 +119,8 @@ public sealed partial class PageView : IDisposable
 
     private void Control_PageClicked(object? sender, PageAddressEventArgs e)
     {
-        var pageAddress = new PageAddress(e.FileId, e.PageId);
+        // The map is drawn relative to the start of the interval, so add the interval's first page back
+        var pageAddress = new PageAddress(e.FileId, e.PageId + ViewModel.AllocationStartPage);
 
         var state = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift);
 

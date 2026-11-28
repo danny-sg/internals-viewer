@@ -1486,11 +1486,20 @@ public sealed partial class AllocationControl : IDisposable
         var pageId = GetPageAtPosition((int)canvasPosition.X, (int)canvasPosition.Y);
         var extentId = GetExtentAtPosition((int)canvasPosition.X, (int)canvasPosition.Y);
 
+        // The scroll buffer draws blank rows past the last extent, which are not in any map
+        if (extentId >= ExtentCount)
+        {
+            TooltipPopup.IsOpen = false;
+
+            return;
+        }
+
         var layer = Layers.FirstOrDefault(
             l => l.AllocationChains.Any(a => a.IsExtentAllocated(extentId, FileId, l.IsInverted))
                  || l.SinglePages.Any(p => p.PageId == pageId && p.FileId == FileId));
 
-        var layerName = (pageId, FileId) switch
+        // The fixed system pages only exist in the first interval, so compare against the page id within the file
+        var layerName = (pageId + StartPage, FileId) switch
         {
             (0, _) => "File Header",
             (1, _) => "PFS",
@@ -1550,7 +1559,7 @@ public sealed partial class AllocationControl : IDisposable
 
         var pageId = GetPageAtPosition((int)position.X, (int)position.Y);
 
-        if (pageId <= PageCount)
+        if (pageId < PageCount)
         {
             PageClicked?.Invoke(this, new PageAddressEventArgs(FileId, pageId, null));
         }

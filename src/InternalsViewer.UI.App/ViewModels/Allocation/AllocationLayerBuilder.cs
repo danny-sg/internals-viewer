@@ -165,11 +165,16 @@ internal static class AllocationLayerBuilder
         return layers;
     }
 
-    public static AllocationLayer GenerateLayer(AllocationPage allocationPage, int startOffset)
+    /// <summary>
+    /// Builds a layer for a single allocation page. Extents are relative to the start of the page's map
+    /// </summary>
+    /// <param name="allocationPage">The allocation page</param>
+    /// <param name="fileId">The file the map describes. For an IAM page this is the Start Page file, not the file the IAM is stored in</param>
+    public static AllocationLayer GenerateLayer(AllocationPage allocationPage, short fileId)
     {
         var layer = new AllocationLayer();
 
-        var map = new BitmapAllocation(allocationPage.PageAddress.FileId, startOffset, allocationPage.AllocationMap);
+        var map = new BitmapAllocation(fileId, 0, allocationPage.AllocationMap);
 
         layer.AllocationChains = [map];
 
