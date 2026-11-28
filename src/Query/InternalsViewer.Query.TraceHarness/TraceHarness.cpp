@@ -22,6 +22,9 @@ namespace
 
     constexpr DWORD StopTimeout = 600000;
 
+    // The same limit the app gives TTD to start recording (TimeTravelRecording.StartTimeout).
+    constexpr DWORD AttachTimeout = 180000;
+
     constexpr DWORD PollInterval = 250;
 
     struct Options
@@ -811,6 +814,26 @@ namespace
             HANDLE const running[] = { stop.Get(), parent.Get() };
 
             WaitForMultipleObjects(2, running, FALSE, INFINITE);
+        }
+        else if (WaitForSingleObject(ready.Get(), 0) != WAIT_OBJECT_0)
+        {
+            // Stop, or the app closing, arrived while TTD was still attaching. A stop sent now might find no recording
+            // and the attach would then finish and stay attached, so let the attach finish first.
+            HANDLE const attaching[] = { ready.Get(), recorder.Get() };
+
+            auto const attached = WaitForMultipleObjects(2, attaching, FALSE, AttachTimeout);
+
+            if (attached == WAIT_OBJECT_0 + 1)
+            {
+                Log(L"TTD exited before the recording started");
+
+                return 1;
+            }
+
+            if (attached != WAIT_OBJECT_0)
+            {
+                Log(L"TTD did not finish attaching in time, stopping it anyway");
+            }
         }
 
         auto stopper = Run(executable,
