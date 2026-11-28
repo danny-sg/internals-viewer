@@ -223,7 +223,7 @@ public sealed class EventTools(McpDocumentResolver documents)
     {
         var scope = await Documents.ResolveAsync(document, cancellationToken);
 
-        var waits = GetEvents(scope, true, fromMs, toMs).OfType<WaitEvent>().ToList();
+        var waits = GetEvents(scope, true, fromMs, toMs, includeFolded: false).OfType<WaitEvent>().ToList();
 
         var builder = new StringBuilder();
 
@@ -276,7 +276,7 @@ public sealed class EventTools(McpDocumentResolver documents)
     {
         var scope = await Documents.ResolveAsync(document, cancellationToken);
 
-        var all = GetEvents(scope, true, fromMs, toMs);
+        var all = GetEvents(scope, true, fromMs, toMs, includeFolded: false);
 
         var locks = all.OfType<LockEvent>().ToList();
 
@@ -362,7 +362,7 @@ public sealed class EventTools(McpDocumentResolver documents)
     {
         var scope = await Documents.ResolveAsync(document, cancellationToken);
 
-        var latches = GetEvents(scope, true, fromMs, toMs).OfType<LatchEvent>().ToList();
+        var latches = GetEvents(scope, true, fromMs, toMs, includeFolded: false).OfType<LatchEvent>().ToList();
 
         var builder = new StringBuilder();
 
@@ -404,7 +404,7 @@ public sealed class EventTools(McpDocumentResolver documents)
     {
         var scope = await Documents.ResolveAsync(document, cancellationToken);
 
-        var all = GetEvents(scope, true, fromMs, toMs);
+        var all = GetEvents(scope, true, fromMs, toMs, includeFolded: false);
 
         var builder = new StringBuilder();
 
@@ -580,9 +580,13 @@ public sealed class EventTools(McpDocumentResolver documents)
         }
     }
 
-    private static List<EngineEvent> GetEvents(McpDocumentScope scope, bool includeChildren, double? fromMs, double? toMs)
+    private static List<EngineEvent> GetEvents(McpDocumentScope scope,
+                                               bool includeChildren,
+                                               double? fromMs,
+                                               double? toMs,
+                                               bool includeFolded = true)
     {
-        var events = scope.Context.Events.GetEvents(includeChildren);
+        var events = scope.Context.Events.GetEvents(includeChildren, includeFolded);
 
         if (fromMs is null && toMs is null)
         {
