@@ -109,4 +109,20 @@ public class PageDisplayBuilderAllocationTests
 
         Assert.True(chain.IsExtentAllocated(AllocationPage.AllocationExtentInterval - 1, 1, false));
     }
+
+    [Fact]
+    public void Clicked_Relative_Page_Is_Offset_By_The_Interval_Start_Page()
+    {
+        var address = PageDisplayBuilder.ToAbsoluteAddress(1, 5, AllocationPage.AllocationPageCount);
+
+        Assert.Equal(new PageAddress(1, AllocationPage.AllocationPageCount + 5), address);
+    }
+
+    [Fact]
+    public void Clicked_Relative_Page_Is_Unchanged_In_The_First_Interval()
+    {
+        var address = PageDisplayBuilder.ToAbsoluteAddress(2, 9, 0);
+
+        Assert.Equal(new PageAddress(2, 9), address);
+    }
 }

@@ -184,6 +184,14 @@ internal sealed class PageDisplayBuilder(ILogger logger, IRecordService recordSe
         return pageId / AllocationPage.AllocationPageCount * AllocationPage.AllocationPageCount;
     }
 
+    /// <summary>
+    /// Address of a page clicked in a map that reports pages relative to the start of its interval
+    /// </summary>
+    internal static PageAddress ToAbsoluteAddress(short fileId, int relativePageId, int startPage)
+    {
+        return new PageAddress(fileId, relativePageId + startPage);
+    }
+
     private static AllocationLayer BuildIamLayer(IamPage iamPage)
     {
         // The map is drawn from the start of the interval it tracks, so no offset. The Start Page file is the one it
