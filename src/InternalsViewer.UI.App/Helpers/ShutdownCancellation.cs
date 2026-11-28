@@ -35,15 +35,21 @@ public static class ShutdownCancellation
     /// <summary>
     /// True if any work is busy, so the caller has to cancel the close and wait.
     /// </summary>
-    public static bool HasWork(IEnumerable<ICancellableWork> work) => work.Any(w => w.IsBusy);
+    public static bool HasWork(IEnumerable<ICancellableWork> work, IEnumerable<Task>? closed = null)
+        => work.Any(w => w.IsBusy) || (closed?.Any(t => !t.IsCompleted) ?? false);
 
     /// <summary>
     /// Cancels every busy item and waits for all of them to finish cleaning up, but no longer than the timeout.
+    /// Cleanups that closed tabs started earlier (see <see cref="ClosedWork"/>) are waited for as well.
     /// Returns false if the timeout ended the wait.
     /// </summary>
-    public static async Task<bool> CancelAndWaitAsync(IEnumerable<ICancellableWork> work, TimeSpan timeout)
+    public static async Task<bool> CancelAndWaitAsync(IEnumerable<ICancellableWork> work,
+                                                      TimeSpan timeout,
+                                                      IEnumerable<Task>? closed = null)
     {
         var cleanups = work.Where(w => w.IsBusy).Select(w => FinishAsync(w)).ToList();
+
+        cleanups.AddRange((closed ?? []).Where(t => !t.IsCompleted));
 
         if (cleanups.Count == 0)
         {
@@ -61,7 +67,7 @@ public static class ShutdownCancellation
         return finished == all;
     }
 
-    private static async Task FinishAsync(ICancellableWork work)
+    internal static async Task FinishAsync(ICancellableWork work)
     {
         try
         {
@@ -72,4 +78,28 @@ public static class ShutdownCancellation
             // The close goes ahead whatever the cleanup does.
         }
     }
+}
+
+/// <summary>
+/// Cleanups started by tabs that were closed while busy. The tab is gone, so the window can no longer find its work,
+/// but the cleanup (recorder stop, Extended Events drop) may still be running when the app closes.
+/// </summary>
+public sealed class ClosedWork
+{
+    private readonly List<Task> _cleanups = [];
+
+    /// <summary>
+    /// Cancels the work if it is busy and remembers its cleanup. Call before the work is disposed.
+    /// </summary>
+    public void Close(ICancellableWork work)
+    {
+        _cleanups.RemoveAll(t => t.IsCompleted);
+
+        if (work.IsBusy)
+        {
+            _cleanups.Add(ShutdownCancellation.FinishAsync(work));
+        }
+    }
+
+    public IReadOnlyList<Task> Unfinished => [.. _cleanups.Where(t => !t.IsCompleted)];
 }

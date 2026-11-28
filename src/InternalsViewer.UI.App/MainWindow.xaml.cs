@@ -87,6 +87,8 @@ public sealed partial class MainWindow
 
         Closed += (_, _) =>
         {
+            _isClosed = true;
+
             WindowCts.Cancel();
             WindowCts.Dispose();
             AltKeyMonitor.Dispose();
@@ -155,6 +157,10 @@ public sealed partial class MainWindow
     private bool _isClosePending;
 
     private bool _isCleanedUp;
+
+    private bool _isClosed;
+
+    private ClosedWork ClosedTabs { get; } = new();
 
     private WindowMessageMonitor AltKeyMonitor { get; }
 
@@ -472,14 +478,14 @@ public sealed partial class MainWindow
     /// </summary>
     private async void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_isCleanedUp)
+        if (_isCleanedUp || _isClosed)
         {
             return;
         }
 
         var work = GetQueryViewModels().Select(q => (ICancellableWork)q.ViewModel).ToList();
 
-        if (!ShutdownCancellation.HasWork(work))
+        if (!ShutdownCancellation.HasWork(work, ClosedTabs.Unfinished))
         {
             return;
         }
@@ -495,13 +501,17 @@ public sealed partial class MainWindow
 
         try
         {
-            await ShutdownCancellation.CancelAndWaitAsync(work, ShutdownCancellation.CleanupTimeout);
+            await ShutdownCancellation.CancelAndWaitAsync(work, ShutdownCancellation.CleanupTimeout, ClosedTabs.Unfinished);
         }
         finally
         {
             _isCleanedUp = true;
 
-            Close();
+            // A second click on X can close the window while the first wait is ending.
+            if (!_isClosed)
+            {
+                Close();
+            }
         }
     }
 
@@ -646,6 +656,13 @@ public sealed partial class MainWindow
             // tab's content while it is still open. Disposing on actual close avoids that.
             if (tab.Tag is FrameworkElement content)
             {
+                // A busy query tab is cancelled here, because once the tab is gone the window can no longer find it
+                // to cancel it when the app closes. Its cleanup is remembered so closing the app still waits for it.
+                if (content.DataContext is ICancellableWork work)
+                {
+                    ClosedTabs.Close(work);
+                }
+
                 TabContentHost.Children.Remove(content);
 
                 if (content is IDisposable disposable)
