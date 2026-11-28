@@ -23,6 +23,30 @@ internal static class SqlConnectionExtensions
         return (T?)result;
     }
 
+    /// <summary>
+    /// Reads the first column of every row as a string
+    /// </summary>
+    internal static async Task<List<string>> ReadStrings(this SqlConnection connection,
+                                                         string sql,
+                                                         CancellationToken cancellationToken,
+                                                         ILogger? logger = null)
+    {
+        logger?.LogDebug("Executing SQL: {Command}", sql);
+
+        await using var command = new SqlCommand(sql, connection);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        var values = new List<string>();
+
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            values.Add(reader.GetString(0));
+        }
+
+        return values;
+    }
+
     internal static async Task<int> ExecuteSql(this SqlConnection connection, 
                                                string sql, 
                                                CancellationToken cancellationToken,

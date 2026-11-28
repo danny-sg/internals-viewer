@@ -611,7 +611,23 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
         var spid = await connection.ExecuteScalar<short>("SELECT @@SPID", cancellationToken, Logger);
 
-        var createSessionSql = EventSql.GetCreateSessionSql(sessionName, filePath, spid, isReplayMode, eventOptions);
+        var availability = await GetEventAvailability(connection, cancellationToken);
+
+        var omitted = EventSql.GetOmitted(isReplayMode, eventOptions, availability);
+
+        if (omitted.Count > 0)
+        {
+            Logger.LogWarning("Not available on this server, left out of the trace: {Omitted}", omitted);
+
+            progress?.Report($"Not available on this server, left out of the trace: {string.Join(", ", omitted)}");
+        }
+
+        var createSessionSql = EventSql.GetCreateSessionSql(sessionName,
+                                                            filePath,
+                                                            spid,
+                                                            isReplayMode,
+                                                            eventOptions,
+                                                            availability);
 
         await connection.ExecuteSql(createSessionSql, cancellationToken, Logger);
 
@@ -760,6 +776,28 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         steps.Complete();
 
         return (filePath, rowCount, logRecords, resultSets, timeTravelTrace);
+    }
+
+    /// <summary>
+    /// Which of the events and wait types a trace names the server has; null (no filtering) if that cannot be read
+    /// </summary>
+    private async Task<EventAvailability?> GetEventAvailability(SqlConnection connection,
+                                                                CancellationToken cancellationToken)
+    {
+        try
+        {
+            var events = await connection.ReadStrings(EventSql.GetAvailableEventsSql(), cancellationToken, Logger);
+
+            var waitTypes = await connection.ReadStrings(EventSql.GetAvailableWaitTypesSql(), cancellationToken, Logger);
+
+            return EventAvailability.Create(events, waitTypes);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Logger.LogWarning(exception, "Available events could not be read, the trace uses the full event list");
+
+            return null;
+        }
     }
 
     private static async Task<long> ReadCommand(SqlConnection connection,

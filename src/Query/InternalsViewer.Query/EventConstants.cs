@@ -33,14 +33,17 @@ internal static class EventConstants
         "sqlserver.sql_batch_completed",
         "sqlserver.query_thread_profile",
         "sqlserver.query_post_execution_showplan",
-        "sqlos.wait_info",
+        WaitInfoEvent,
     ];
 
-    public static readonly Dictionary<string, string> TimeTravelPredicates = new()
-    {
-        ["sqlos.wait_info"] = "opcode = 1 AND (wait_type = 'CXPACKET' OR wait_type = 'CXCONSUMER' "
-                              + "OR wait_type = 'CXSYNC_PORT' OR wait_type = 'CXSYNC_CONSUMER')"
-    };
+    public const string WaitInfoEvent = "sqlos.wait_info";
+
+    /// <summary>
+    /// The waits Full Trace records. CXSYNC_PORT and CXSYNC_CONSUMER are not wait types on SQL Server 2019, and a
+    /// predicate naming a wait type the server does not know is rejected, so these are checked against the server
+    /// </summary>
+    public static readonly string[] TimeTravelWaitTypes =
+        ["CXPACKET", "CXCONSUMER", "CXSYNC_PORT", "CXSYNC_CONSUMER"];
 
     public static readonly string[] ColumnstoreEvents =
     [
@@ -80,7 +83,7 @@ internal static class EventConstants
 
     public static readonly string[] WaitEvents =
     [
-        "sqlos.wait_info"
+        WaitInfoEvent
     ];
 
     public static readonly string[] LogEvents =
