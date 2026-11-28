@@ -7,12 +7,9 @@ internal class WaitEventParser
     public static WaitEvent? Map(DatabaseSource? databaseSource, EventResult e)
     {
         // The map key behind wait_type is not the same on every SQL Server version, so only the name in the XML is used
-        var waitTypeName = e.GetText("wait_type");
+        e.TryGetTextSpan("wait_type", out var waitTypeText);
 
-        if (waitTypeName.Length == 0)
-        {
-            waitTypeName = nameof(WaitType.UNKNOWN);
-        }
+        var waitType = WaitTypeExtensions.Resolve(waitTypeText, out var waitTypeName);
 
         if (WaitEventFilter.CanIgnore(waitTypeName))
         {
@@ -32,7 +29,7 @@ internal class WaitEventParser
             Timestamp = e.Timestamp,
             DatabaseId = e.GetDatabaseId(),
             WaitTypeName = waitTypeName,
-            WaitType = WaitTypeExtensions.FromName(waitTypeName),
+            WaitType = waitType,
             IsEnd = isEnd,
             WaitResource = waitResource,
             DurationUs = duration,

@@ -14,6 +14,28 @@ internal static class WaitTypeExtensions
     /// </remarks>
     public static WaitType FromName(string name) => ByName.GetValueOrDefault(name, WaitType.UNKNOWN);
 
+    /// <summary>
+    /// Looks a name up without allocating. Returns the shared name string for a wait the enum knows, otherwise a new string.
+    /// </summary>
+    public static WaitType Resolve(ReadOnlySpan<char> name, out string waitTypeName)
+    {
+        if (name.IsEmpty)
+        {
+            waitTypeName = nameof(WaitType.UNKNOWN);
+
+            return WaitType.UNKNOWN;
+        }
+
+        if (ByName.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out waitTypeName!, out var waitType))
+        {
+            return waitType;
+        }
+
+        waitTypeName = name.ToString();
+
+        return WaitType.UNKNOWN;
+    }
+
     public static bool IsPageIoLatchWait(this WaitType waitType)
     {
         return waitType switch

@@ -16,16 +16,9 @@ internal class LatchEventParser
         var pageId = e.GetInt("page_id") ?? 0;
 
         // The map key behind the latch class is not the same on every SQL Server version, so only the name in the XML is used
-        var latchClassName = e.GetText("class");
+        e.TryGetTextSpan("class", out var latchClassText);
 
-        if (latchClassName.Length == 0)
-        {
-            latchClassName = nameof(LatchClass.UNKNOWN);
-        }
-
-        var latchClass = Enum.TryParse<LatchClass>(latchClassName, out var parsed) && !char.IsDigit(latchClassName[0])
-            ? parsed
-            : LatchClass.UNKNOWN;
+        var latchClass = LatchClassExtensions.Resolve(latchClassText, out var latchClassName);
 
         var latchEvent = new LatchEvent
         {

@@ -19,7 +19,6 @@ public sealed partial record LatchEvent : PageEngineEvent
     /// <see cref="LatchClass"/> is only a convenience for the classes the enum knows. An event that sets only
     /// <see cref="LatchClass"/> reports that enum's name.
     /// </remarks>
-    [EventProperty("Latch Class")]
     public string LatchClassName
     {
         get => _latchClassName ?? LatchClass.ToString();
@@ -30,6 +29,12 @@ public sealed partial record LatchEvent : PageEngineEvent
     /// <see cref="LatchClassName"/> as an enum, or <see cref="Latches.LatchClass.UNKNOWN"/> for a name the enum does not have
     /// </summary>
     public LatchClass LatchClass { get; init; }
+
+    /// <summary>
+    /// What the property pane shows: the enum's friendly description where it has one, otherwise the server's name
+    /// </summary>
+    [EventProperty("Latch Class")]
+    public string LatchClassText => LatchClass == LatchClass.UNKNOWN ? LatchClassName : EventPropertyFormatter.Enum(LatchClass);
 
     //public override string Name => "Latch";
 

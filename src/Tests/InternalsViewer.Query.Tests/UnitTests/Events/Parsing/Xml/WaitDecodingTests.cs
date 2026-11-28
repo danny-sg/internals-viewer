@@ -157,4 +157,46 @@ public class WaitDecodingTests
         Assert.Equal(LatchClass.METADATA_CLONE_ACCESS_TICKET, latch.LatchClass);
         Assert.Equal("METADATA_CLONE_ACCESS_TICKET", latch.LatchClassName);
     }
+
+    [Fact]
+    public void Property_Pane_Shows_The_Friendly_Description_For_A_Wait_The_Enum_Describes()
+    {
+        var wait = Assert.IsType<WaitEvent>(Parse(XeCaptures.Sql2022LckMS));
+
+        Assert.StartsWith("Waiting for a Shared lock", wait.WaitTypeText);
+        Assert.Equal("LCK_M_S", wait.WaitTypeName);
+    }
+
+    [Fact]
+    public void Property_Pane_Shows_The_Server_Name_For_A_Wait_The_Enum_Does_Not_Know()
+    {
+        var wait = Assert.IsType<WaitEvent>(Parse(XeCaptures.Sql2025HashTableBuildAgg));
+
+        Assert.Equal("HASH_TABLE_BUILD_AGG", wait.WaitTypeText);
+    }
+
+    [Fact]
+    public void Property_Pane_Shows_The_Friendly_Description_For_A_Latch_Class_The_Enum_Describes()
+    {
+        var xml = XeCaptures.Sql2022LatchSuspendEnd.Replace(
+            "<value>1</value><text><![CDATA[DATASET_PARENT]]>",
+            "<value>28</value><text><![CDATA[BUF]]>");
+
+        var latch = Assert.IsType<LatchEvent>(Parse(xml));
+
+        Assert.Equal(LatchClass.BUF, latch.LatchClass);
+        Assert.Equal("Buffer", latch.LatchClassText);
+    }
+
+    [Fact]
+    public void Property_Pane_Shows_The_Server_Name_For_A_Latch_Class_The_Enum_Does_Not_Know()
+    {
+        var xml = XeCaptures.Sql2022LatchSuspendEnd.Replace("DATASET_PARENT", "SOME_NEW_CLASS");
+
+        var latch = Assert.IsType<LatchEvent>(Parse(xml));
+
+        Assert.Equal(LatchClass.UNKNOWN, latch.LatchClass);
+        Assert.Equal("SOME_NEW_CLASS", latch.LatchClassName);
+        Assert.Equal("SOME_NEW_CLASS", latch.LatchClassText);
+    }
 }

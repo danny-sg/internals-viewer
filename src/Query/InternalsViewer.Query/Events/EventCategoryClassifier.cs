@@ -20,8 +20,6 @@ public static class EventCategoryClassifier
         _ => null,
     };
 
-    public static EventCategory Categorise(WaitType waitType) => Categorise(waitType.ToString());
-
     public static EventCategory Categorise(string name)
     {
         if (IsParallelism(name))

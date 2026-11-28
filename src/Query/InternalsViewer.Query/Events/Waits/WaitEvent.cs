@@ -21,7 +21,6 @@ public sealed partial record WaitEvent : PageEngineEvent
     /// wait newer than the build it came from, so <see cref="WaitType"/> is only a convenience for the waits the enum knows.
     /// An event that sets only <see cref="WaitType"/> reports that enum's name.
     /// </remarks>
-    [EventProperty("Wait Type")]
     public string WaitTypeName
     {
         get => _waitTypeName ?? WaitType.ToString();
@@ -38,6 +37,12 @@ public sealed partial record WaitEvent : PageEngineEvent
     /// </summary>
     [EventProperty("Resource", Type = EventPropertyType.Address)]
     public ulong? WaitResource { get; set; }
+
+    /// <summary>
+    /// What the property pane shows: the enum's friendly description where it has one, otherwise the server's name
+    /// </summary>
+    [EventProperty("Wait Type")]
+    public string WaitTypeText => WaitType == WaitType.UNKNOWN ? WaitTypeName : EventPropertyFormatter.Enum(WaitType);
 
     public override string Description => $"Wait: {WaitTypeName}";
 
