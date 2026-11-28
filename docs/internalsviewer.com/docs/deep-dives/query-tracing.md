@@ -16,7 +16,7 @@ When you press Execute, Internals Viewer runs a sequence of steps on its connect
 
 5. **Start the session and run the query.** The rows are read and counted but discarded - the interest is in what the engine did, not the results.
 
-6. **Stop and drop the session.** This runs even if the query fails or is cancelled, so no orphaned sessions are left on the server.
+6. **Stop and drop the session.** This runs even if the query fails or is cancelled. If the query's connection is lost, the session is dropped on a new connection. If the app is closed in the middle of a trace, the session stays on the server until the next trace on that server, which first drops any `QueryReplay_` session whose connection no longer exists.
 
 ## The events captured
 

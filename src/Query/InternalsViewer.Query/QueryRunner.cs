@@ -609,62 +609,65 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
             Logger.LogDebug("Pre-Commands executed in {Duration}", Stopwatch.GetElapsedTime(preStart));
         }
 
-        var spid = await connection.ExecuteScalar<short>("SELECT @@SPID", cancellationToken, Logger);
+        await DropLeftoverSessions(connection, progress, cancellationToken);
 
-        var availability = await GetEventAvailability(connection, cancellationToken);
-
-        var omitted = EventSql.GetOmitted(isReplayMode, eventOptions, availability);
-
-        if (omitted.Count > 0)
-        {
-            Logger.LogWarning("Not available on this server, left out of the trace: {Omitted}", omitted);
-
-            progress?.Report($"Not available on this server, left out of the trace: {string.Join(", ", omitted)}");
-        }
-
-        var createSessionSql = EventSql.GetCreateSessionSql(sessionName,
-                                                            filePath,
-                                                            spid,
-                                                            isReplayMode,
-                                                            eventOptions,
-                                                            availability);
-
-        await connection.ExecuteSql(createSessionSql, cancellationToken, Logger);
-
-        if (queryOptions.ClearBufferPool | isReplayMode)
-        {
-            // Flush dirty pages either for DROPCLEANBUFFERS or to write the transaction log to disk 
-            await connection.ExecuteSql("CHECKPOINT", cancellationToken, Logger);
-        }
-
-        if (queryOptions.ClearBufferPool)
-        {
-            // Removes all pages from the buffer pool so pages will come from I/O rather than the cache
-            await connection.ExecuteSql("DBCC DROPCLEANBUFFERS", cancellationToken, Logger);
-        }
-
-        if (recording is not null)
-        {
-            await connection.ExecuteSql(ClearPlanCacheSql, cancellationToken, Logger);
-        }
-
-        if (queryOptions.DisableReadAhead)
-        {
-            // Disable pre-fetching page scans for the session
-            await connection.ExecuteSql("DBCC TRACEON(652)", cancellationToken, Logger);
-        }
-
-        if (isReplayMode)
-        {
-            startLsn = await connection.ExecuteScalar<string?>(
-                "SELECT MAX([Current LSN]) FROM fn_dblog(NULL, NULL);", cancellationToken, Logger);
-
-            Logger.LogInformation("Start LSN: {StartLsn}", startLsn);
-        }
-
-        // Session try/catch block that should stop the session if there is any failure
+        // Session try/catch block that should stop and drop the session if there is any failure, including a failure
+        // or cancel of the CREATE itself or of the setup between the CREATE and the start
         try
         {
+            var spid = await connection.ExecuteScalar<short>("SELECT @@SPID", cancellationToken, Logger);
+
+            var availability = await GetEventAvailability(connection, cancellationToken);
+
+            var omitted = EventSql.GetOmitted(isReplayMode, eventOptions, availability);
+
+            if (omitted.Count > 0)
+            {
+                Logger.LogWarning("Not available on this server, left out of the trace: {Omitted}", omitted);
+
+                progress?.Report($"Not available on this server, left out of the trace: {string.Join(", ", omitted)}");
+            }
+
+            var createSessionSql = EventSql.GetCreateSessionSql(sessionName,
+                                                                filePath,
+                                                                spid,
+                                                                isReplayMode,
+                                                                eventOptions,
+                                                                availability);
+
+            await connection.ExecuteSql(createSessionSql, cancellationToken, Logger);
+
+            if (queryOptions.ClearBufferPool | isReplayMode)
+            {
+                // Flush dirty pages either for DROPCLEANBUFFERS or to write the transaction log to disk
+                await connection.ExecuteSql("CHECKPOINT", cancellationToken, Logger);
+            }
+
+            if (queryOptions.ClearBufferPool)
+            {
+                // Removes all pages from the buffer pool so pages will come from I/O rather than the cache
+                await connection.ExecuteSql("DBCC DROPCLEANBUFFERS", cancellationToken, Logger);
+            }
+
+            if (recording is not null)
+            {
+                await connection.ExecuteSql(ClearPlanCacheSql, cancellationToken, Logger);
+            }
+
+            if (queryOptions.DisableReadAhead)
+            {
+                // Disable pre-fetching page scans for the session
+                await connection.ExecuteSql("DBCC TRACEON(652)", cancellationToken, Logger);
+            }
+
+            if (isReplayMode)
+            {
+                startLsn = await connection.ExecuteScalar<string?>(
+                    "SELECT MAX([Current LSN]) FROM fn_dblog(NULL, NULL);", cancellationToken, Logger);
+
+                Logger.LogInformation("Start LSN: {StartLsn}", startLsn);
+            }
+
             await connection.ExecuteSql(EventSql.GetStartSessionSql(sessionName), cancellationToken, Logger);
 
             if (isReplayMode)
@@ -738,24 +741,12 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         finally
         {
             // Cleanup must run even when the query was cancelled, so it must not observe the (now cancelled) token - otherwise the
-            // Extended Events session is left running on the server.
-            try
-            {
-                await connection.ExecuteSql(EventSql.GetStopSessionSql(sessionName), CancellationToken.None, Logger);
-            }
-            catch
-            {
-                // No-op
-            }
-
-            try
-            {
-                await connection.ExecuteSql(EventSql.GetDropSessionSql(sessionName), CancellationToken.None, Logger);
-            }
-            catch
-            {
-                // No-op
-            }
+            // Extended Events session is left running on the server. If the query's connection is gone, it is dropped on a new one.
+            await EventSessionCleanup.StopAndDrop(sessionName,
+                                                  sql => connection.ExecuteSql(sql, CancellationToken.None, Logger),
+                                                  () => connection.State == System.Data.ConnectionState.Open,
+                                                  sql => ExecuteOnNewConnection(connectionString, sql),
+                                                  Logger);
         }
 
         if (postCommandSql.Length > 0)
@@ -798,6 +789,79 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
             return null;
         }
+    }
+
+    /// <summary>
+    /// Drops sessions an earlier run left on the server, see <see cref="EventSessionCleanup.FindOrphans"/>
+    /// </summary>
+    private async Task DropLeftoverSessions(SqlConnection connection,
+                                            IProgress<ProgressDetail>? progress,
+                                            CancellationToken cancellationToken)
+    {
+        try
+        {
+            var sessions = new List<LeftoverSession>();
+
+            await using (var command = new SqlCommand(EventSessionCleanup.GetLeftoverSessionsSql, connection))
+            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    sessions.Add(new LeftoverSession(reader.GetString(0),
+                                                     reader.IsDBNull(1) ? null : reader.GetString(1),
+                                                     reader.IsDBNull(2) ? null : reader.GetDateTime(2)));
+                }
+            }
+
+            if (sessions.Count == 0)
+            {
+                return;
+            }
+
+            var loginTimes = new Dictionary<int, DateTime>();
+
+            await using (var command = new SqlCommand(EventSessionCleanup.GetLoginTimesSql, connection))
+            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    loginTimes[reader.GetInt16(0)] = reader.GetDateTime(1);
+                }
+            }
+
+            foreach (var name in EventSessionCleanup.FindOrphans(sessions, loginTimes))
+            {
+                await connection.ExecuteSql(EventSql.GetDropSessionSql(name), cancellationToken, Logger);
+
+                Logger.LogInformation("Dropped event session {Session} left by an earlier run", name);
+
+                progress?.Report($"Dropped event session {name} left by an earlier run");
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Logger.LogWarning(exception, "Event sessions left by an earlier run could not be checked");
+        }
+    }
+
+    private static async Task ExecuteOnNewConnection(string connectionString, string sql)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        var builder = new SqlConnectionStringBuilder(connectionString)
+        {
+            ConnectTimeout = 5,
+            ConnectRetryCount = 0,
+            Pooling = false
+        };
+
+        await using var connection = new SqlConnection(builder.ConnectionString);
+
+        await connection.OpenAsync(timeout.Token);
+
+        await using var command = new SqlCommand(sql, connection) { CommandTimeout = 10 };
+
+        await command.ExecuteNonQueryAsync(timeout.Token);
     }
 
     private static async Task<long> ReadCommand(SqlConnection connection,
