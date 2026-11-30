@@ -8,19 +8,19 @@ internal static class EngineLayoutReader
 {
     internal const string VersionKey = "Version";
 
-    internal const string HeaderLine = "Type|Name|Offset|Length|Kind|Count|Writers";
+    internal const string HeaderLine = "Type|Name|Offset|Length|Field Type|Count|Writers";
 
-    internal const string PointerKind = "Pointer";
+    internal const string PointerFieldType = "Pointer";
 
-    internal const string NumberKind = "Number";
+    internal const string NumberFieldType = "Number";
 
-    internal const string HexKind = "Hex";
+    internal const string HexFieldType = "Hex";
 
-    internal const string FunctionKind = "Function";
+    internal const string FunctionFieldType = "Function";
 
-    internal const string TextKind = "Text";
+    internal const string TextFieldType = "Text";
 
-    internal const string LiteralKind = "Literal";
+    internal const string LiteralFieldType = "Literal";
 
     internal const string HexPrefix = "0x";
 
@@ -36,7 +36,7 @@ internal static class EngineLayoutReader
 
     internal const int FieldColumnCount = 7;
 
-    private const string LayoutKind = "Layout";
+    private const string LayoutFileType = "Layout";
 
     private const string BaseKey = "Base";
 
@@ -68,7 +68,7 @@ internal static class EngineLayoutReader
     {
         var layouts = new List<EngineLayout>();
 
-        foreach (var (name, reader) in DefinitionFile.OpenAll(LayoutKind))
+        foreach (var (name, reader) in DefinitionFile.OpenAll(LayoutFileType))
         {
             using (reader)
             {
@@ -144,7 +144,7 @@ internal static class EngineLayoutReader
         {
             if (structure.Fields.FirstOrDefault(f => f.Structure is { } embedded && !structures.ContainsKey(embedded)) is { } unknown)
             {
-                throw new InvalidDataException($"{name} has an unknown kind {unknown.Structure} on {structure.Name} {unknown.Name}");
+                throw new InvalidDataException($"{name} has an unknown field type {unknown.Structure} on {structure.Name} {unknown.Name}");
             }
 
             if (structure.Fields.FirstOrDefault(f => f.Target is { } target && !structures.ContainsKey(target)) is { } missing)
@@ -186,7 +186,7 @@ internal static class EngineLayoutReader
     internal static string GetRangeText(EngineLayout layout)
         => $"{GetVersionText(layout.MinimumVersion)}{RangeSeparator}{GetVersionText(layout.MaximumVersion)}";
 
-    internal static string GetKind(MemoryField field)
+    internal static string GetFieldType(MemoryField field)
         => field.Target is { } target
             ? field.IsArray
                 ? $"{ArrayPrefix}{target}{ArrayStart}{field.CountField}{ArrayEnd}"
@@ -200,38 +200,39 @@ internal static class EngineLayoutReader
                 : field.Decoder is { } decoder
                 ? decoder.ToString()
                 : field.IsFunction
-                    ? FunctionKind
+                    ? FunctionFieldType
                     : field.IsText
-                        ? TextKind
+                        ? TextFieldType
                         : field.IsLiteral
-                        ? LiteralKind
+                        ? LiteralFieldType
                         : field.IsHex
-                        ? HexKind
+                        ? HexFieldType
                         : field.IsNumber
-                            ? NumberKind
-                            : field.Structure ?? PointerKind;
+                            ? NumberFieldType
+                            : field.Structure ?? PointerFieldType;
 
-    private static (string Target, string? CountField, bool IsPointers)? ReadArray(string name, string kind)
+    private static (string Target, string? CountField, bool IsPointers)? ReadArray(string name, string fieldType)
     {
-        var isPointers = kind.StartsWith(ArrayPrefix, StringComparison.Ordinal);
+        var isPointers = fieldType.StartsWith(ArrayPrefix, StringComparison.Ordinal);
 
-        if (!isPointers && (kind.Length < 2 || kind[0] != TargetPrefix || kind[^1] != ArrayEnd))
+        if (!isPointers && (fieldType.Length < 2 || fieldType[0] != TargetPrefix || fieldType[^1] != ArrayEnd))
         {
             return null;
         }
 
         var prefix = isPointers ? ArrayPrefix.Length : 1;
 
-        var start = kind.IndexOf(ArrayStart);
+        var start = fieldType.IndexOf(ArrayStart);
 
-        if (start <= prefix || kind[^1] != ArrayEnd)
+        if (start <= prefix || fieldType[^1] != ArrayEnd)
         {
-            throw new InvalidDataException($"{name} has an array kind that is not **Type[Count Field] or *Type[Count Field]: {kind}");
+            throw new InvalidDataException($"{name} has an array field type that is not **Type[Count Field] or "
+                                           + $"*Type[Count Field]: {fieldType}");
         }
 
-        var count = kind[(start + 1)..^1];
+        var count = fieldType[(start + 1)..^1];
 
-        return (kind[prefix..start], count.Length == 0 ? null : count, isPointers);
+        return (fieldType[prefix..start], count.Length == 0 ? null : count, isPointers);
     }
 
     internal static (MemoryField Field, int Count) ReadField(string name, string[] columns)
@@ -241,52 +242,53 @@ internal static class EngineLayoutReader
             throw new InvalidDataException($"{name} has a line with {columns.Length} columns: {string.Join(Separator, columns)}");
         }
 
-        var kind = columns[4];
+        var fieldType = columns[4];
 
-        var bitmapCount = ReadBitmapCount(kind);
+        var bitmapCount = ReadBitmapCount(fieldType);
 
         MemoryFieldDecoder? decoder = bitmapCount is not null
             ? MemoryFieldDecoder.Bitmap
-            : Enum.TryParse<MemoryFieldDecoder>(kind, out var found) && found != MemoryFieldDecoder.Bitmap
+            : Enum.TryParse<MemoryFieldDecoder>(fieldType, out var found) && found != MemoryFieldDecoder.Bitmap
                 ? found
                 : null;
 
-        var array = ReadArray(name, kind);
+        var array = ReadArray(name, fieldType);
 
-        var format = MemoryFieldFormat.IsFormat(kind) ? MemoryFieldFormat.Parse(kind) : null;
+        var format = MemoryFieldFormat.IsFormat(fieldType) ? MemoryFieldFormat.Parse(fieldType) : null;
 
-        var target = array?.Target ?? (kind.Length > 1 && kind[0] == TargetPrefix ? kind[1..] : null);
+        var target = array?.Target ?? (fieldType.Length > 1 && fieldType[0] == TargetPrefix ? fieldType[1..] : null);
 
-        var field = new MemoryField(columns[1], ReadNumber(columns[2]), ReadNumber(columns[3]), kind == HexKind)
+        var field = new MemoryField(columns[1], ReadNumber(columns[2]), ReadNumber(columns[3]), fieldType == HexFieldType)
         {
             IsArray = array is { IsPointers: true },
             IsObjectArray = array is { IsPointers: false },
             CountField = array?.CountField ?? bitmapCount,
             Writers = columns[6].Length == 0 ? [] : columns[6].Split(WriterSeparator),
-            IsNumber = kind is NumberKind or HexKind || decoder is not null || format is not null,
+            IsNumber = fieldType is NumberFieldType or HexFieldType || decoder is not null || format is not null,
             Format = format,
             Decoder = decoder,
             Target = target,
-            IsFunction = kind == FunctionKind,
-            IsText = kind == TextKind,
-            IsLiteral = kind == LiteralKind,
-            Structure = kind is PointerKind or FunctionKind or NumberKind or HexKind or TextKind or LiteralKind
+            IsFunction = fieldType == FunctionFieldType,
+            IsText = fieldType == TextFieldType,
+            IsLiteral = fieldType == LiteralFieldType,
+            Structure = fieldType is PointerFieldType or FunctionFieldType or NumberFieldType or HexFieldType or TextFieldType
+                                  or LiteralFieldType
                         || decoder is not null
                         || target is not null
                         || format is not null
                 ? null
-                : kind
+                : fieldType
         };
 
         return (field, columns[5].Length == 0 ? 1 : ReadNumber(columns[5]));
     }
 
-    private static string? ReadBitmapCount(string kind)
+    private static string? ReadBitmapCount(string fieldType)
     {
         var prefix = $"{MemoryFieldDecoder.Bitmap}{ArrayStart}";
 
-        return kind.StartsWith(prefix, StringComparison.Ordinal) && kind.Length > prefix.Length + 1 && kind[^1] == ArrayEnd
-            ? kind[prefix.Length..^1]
+        return fieldType.StartsWith(prefix, StringComparison.Ordinal) && fieldType.Length > prefix.Length + 1 && fieldType[^1] == ArrayEnd
+            ? fieldType[prefix.Length..^1]
             : null;
     }
 

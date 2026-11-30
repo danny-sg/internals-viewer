@@ -127,7 +127,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private Dictionary<long, List<double>>? Junctions { get; set; }
 
-    private (long Source, int Row, long Target) Current { get; set; }
+    private (long Source, int Row, long Target, int TargetRow) Current { get; set; }
 
     public void Add(QueryTreeConnection connection, bool isLink)
     {
@@ -189,7 +189,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     public (int Crossings, double Cost) GetCost(QueryTreeConnection connection, IReadOnlyList<QueryTreeLine> lines)
     {
-        Current = (connection.Source, connection.Row, connection.Target);
+        Current = (connection.Source, connection.Row, connection.Target, connection.TargetRow);
 
         Crossing = AvoidingCrossingCost;
 
@@ -214,7 +214,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             return false;
         }
 
-        Current = (connection.Source, connection.Row, connection.Target);
+        Current = (connection.Source, connection.Row, connection.Target, connection.TargetRow);
 
         var areas = GetObstacles(source, target);
 
@@ -244,7 +244,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
             foreach (var (other, compilationTreeConnection, _, _) in isHorizontal ? VerticalLines : HorizontalLines)
             {
-                if (compilationTreeConnection.Target == connection.Target)
+                if (compilationTreeConnection.IsSameTarget(connection))
                 {
                     continue;
                 }
@@ -283,7 +283,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             return null;
         }
 
-        Current = (source.Id, row, target.Id);
+        Current = (source.Id, row, target.Id, targetRow);
 
         var arrow = GetArrow(source.Id, target.Id, from, to, target.IsOutside);
 
@@ -512,10 +512,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                    RoundUp(node.Y + node.Height + clearance));
     }
 
-    private static double GetHeaderMiddle(QueryTreeNode node) => node.Y + QueryTreeNode.HeaderHeight / 2;
-
-    private static double GetRowMiddle(QueryTreeNode node, int row)
-        => row < 0 ? GetHeaderMiddle(node) : node.Y + node.RowsTop + (row + 0.5) * QueryTreeNode.RowHeight;
+    private static double GetRowMiddle(QueryTreeNode node, int row) => node.Y + QueryTreeGeometry.GetRowMiddle(node, row);
 
     private static double GetPort(int index) => index == 0 ? 0 : (index % 2 == 1 ? -1 : 1) * ((index + 1) / 2) * PortGap;
 
@@ -837,7 +834,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         return false;
     }
 
-    private bool IsOwn(in RoutedLine line) => line.IsLink && line.Connection.Target == Current.Target;
+    private bool IsOwn(in RoutedLine line)
+        => line.IsLink && line.Connection.Target == Current.Target && line.Connection.TargetRow == Current.TargetRow;
 
     private List<QueryTreeLine> Straighten(List<QueryTreeLine> lines,
                                            QueryTreeNode source,
@@ -959,8 +957,11 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
             var (start, end) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
 
-            var isOverlapping = Math.Abs((isHorizontal ? line.Y1 : line.X1) - at) <= 1
-                                && Math.Min(end, high) - Math.Max(start, low) > -CollinearGap;
+            var distance = Math.Abs((isHorizontal ? line.Y1 : line.X1) - at);
+
+            var shared = Math.Min(end, high) - Math.Max(start, low);
+
+            var isOverlapping = distance < LaneGap - Tolerance && shared > -CollinearGap;
 
             if (!IsOwn(routed) && isOverlapping)
             {
@@ -1037,17 +1038,19 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
             var isMixed = !isOwn && routed.IsLink && isData != Flow.IsData(routed.Connection.Source, routed.Connection.Target);
 
-            var cost = isOwn ? NearbyCost : distance <= 1 ? OverlapCost : isMixed ? MixedNearbyCost : distance < LaneGap ? NearbyCost : 0;
+            var cost = isOwn ? NearbyCost : distance <= 1 ? OverlapCost : distance < LaneGap ? NearbyCost : isMixed ? MixedNearbyCost : 0;
 
             var (start, end) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
 
             var shared = Math.Min(end, high) - Math.Max(start, low);
 
+            var isEndClose = distance <= 1 || (routed.IsLink && !isOwn && distance < LaneGap);
+
             if (shared > 0)
             {
                 penalty += shared * cost;
             }
-            else if (distance <= 1 && shared > -CollinearGap)
+            else if (isEndClose && shared > -CollinearGap)
             {
                 penalty += CollinearCost;
             }

@@ -72,6 +72,8 @@ public sealed partial class QueryTreeControl
 
     private const string Ellipsis = "\u2026";
 
+    private const float StepWidthShare = 0.9f;
+
     private const int TrimmedLimit = 20000;
 
     private Dictionary<(string Text, float Size, float Width), string> Trimmed { get; } = [];
@@ -97,8 +99,6 @@ public sealed partial class QueryTreeControl
         var view = GetView();
 
         DrawContainers(canvas, scene, view);
-
-        DrawPanels(canvas, scene, view);
 
         DrawLines(canvas, scene, view);
 
@@ -133,10 +133,10 @@ public sealed partial class QueryTreeControl
 
     private void DrawContainers(SKCanvas canvas, QueryTreeScene scene, SceneView view)
     {
-        Paints.Fill.Color = Paints.Container;
-
         foreach (var container in scene.Containers)
         {
+            Paints.Fill.Color = container.IsPanel ? Paints.Panel : Paints.Container;
+
             canvas.DrawRect(new SKRect(MathF.Round(view.ToX(container.X)),
                                        MathF.Round(view.ToY(container.Y)),
                                        MathF.Round(view.ToX(container.X + container.Width)),
@@ -161,7 +161,7 @@ public sealed partial class QueryTreeControl
                                   MathF.Round(view.ToX(container.X + container.Width)),
                                   MathF.Round(view.ToY(container.Y + QueryTreeNode.OperatorHeight)));
 
-            Paints.Fill.Color = Paints.Container;
+            Paints.Fill.Color = container.IsPanel ? Paints.Panel : Paints.Container;
 
             canvas.DrawRect(rect, Paints.Fill);
 
@@ -294,20 +294,6 @@ public sealed partial class QueryTreeControl
     }
 
     private bool IsData(QueryTreeConnection connection) => Flow.IsData(connection.Source, connection.Target);
-
-    private void DrawPanels(SKCanvas canvas, QueryTreeScene scene, SceneView view)
-    {
-        Paints.Fill.Color = Paints.Panel;
-
-        foreach (var panel in scene.Panels)
-        {
-            canvas.DrawRect(new SKRect(MathF.Round(view.ToX(panel.X)),
-                                       MathF.Round(view.ToY(panel.Y)),
-                                       MathF.Round(view.ToX(panel.X + panel.Width)),
-                                       MathF.Round(view.ToY(panel.Y + panel.Height))),
-                            Paints.Fill);
-        }
-    }
 
     private void DrawLines(SKCanvas canvas, QueryTreeScene scene, SceneView view)
     {
@@ -709,12 +695,27 @@ public sealed partial class QueryTreeControl
 
         var nameRight = isDetailed ? DrawBadges(canvas, node, right, (right - left) * BadgeShare, titleTop, unit) : right;
 
+        var nameLeft = left;
+
+        if (node.IsSteppable)
+        {
+            var middle = titleTop + HeaderHeight * unit / 2;
+
+            var advance = (float)(QueryTreeNode.StepSize + QueryTreeNode.StepGap) * unit;
+
+            DrawStep(canvas, left, middle, node.StepBack is not null && hasValues, true, unit);
+
+            DrawStep(canvas, left + advance, middle, node.Step is not null && hasValues, false, unit);
+
+            nameLeft += (float)QueryTreeNode.StepButtonsWidth * unit;
+        }
+
         Paints.NameFont.Size = NameSize * unit;
 
         Paints.TextPaint.Color = Paints.Text;
 
-        canvas.DrawText(Trim(node.Name, Paints.NameFont, nameRight - left),
-                        left,
+        canvas.DrawText(Trim(node.Name, Paints.NameFont, nameRight - nameLeft),
+                        nameLeft,
                         MathF.Round(titleTop + NameBaseline * unit),
                         SKTextAlign.Left,
                         Paints.NameFont,
@@ -741,6 +742,29 @@ public sealed partial class QueryTreeControl
         canvas.Restore();
     }
 
+    private void DrawStep(SKCanvas canvas, float left, float middle, bool isEnabled, bool isBack, float unit)
+    {
+        var height = (float)QueryTreeNode.StepSize * unit;
+
+        var (back, point) = isBack ? (left + height * StepWidthShare, left) : (left, left + height * StepWidthShare);
+
+        var builder = Paints.PathBuilder;
+
+        builder.MoveTo(back, middle - height / 2);
+
+        builder.LineTo(point, middle);
+
+        builder.LineTo(back, middle + height / 2);
+
+        builder.Close();
+
+        using var path = builder.Detach();
+
+        Paints.Shape.Color = isEnabled ? Paints.Step : Paints.Heading;
+
+        canvas.DrawPath(path, Paints.Shape);
+    }
+
     private void DrawOperator(SKCanvas canvas, string? icon, string name, SKRect rect, float unit)
     {
         var size = (float)QueryTreeNode.IconSize * unit;
@@ -764,7 +788,7 @@ public sealed partial class QueryTreeControl
             canvas.DrawPicture(picture, in matrix);
         }
 
-        var textLeft = left + size + (float)QueryTreeNode.IconGap * unit;
+        var textLeft = icon is null ? left : left + size + (float)QueryTreeNode.IconGap * unit;
 
         Paints.OperatorFont.Size = NameSize * unit;
 

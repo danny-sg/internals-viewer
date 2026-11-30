@@ -1,6 +1,6 @@
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures.Enums;
 
-public enum CallSignaturePartKind
+public enum CallSignaturePartType
 {
     Function,
     Punctuation,

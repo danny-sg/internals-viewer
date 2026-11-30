@@ -48,6 +48,20 @@ public static class SqlTypeHelpers
 
     public static bool TryGetSqlType(byte type, out SqlDbType sqlType) => Types.TryGetValue((SqlType)type, out sqlType);
 
+    public static int? GetMaximumFixedSize(SqlDbType type) => type switch
+    {
+        SqlDbType.TinyInt or SqlDbType.Bit => 1,
+        SqlDbType.SmallInt => 2,
+        SqlDbType.Date => 3,
+        SqlDbType.Int or SqlDbType.SmallDateTime or SqlDbType.SmallMoney or SqlDbType.Real => 4,
+        SqlDbType.Time => 5,
+        SqlDbType.BigInt or SqlDbType.DateTime or SqlDbType.Money or SqlDbType.Float or SqlDbType.DateTime2 or SqlDbType.Timestamp => 8,
+        SqlDbType.DateTimeOffset => 10,
+        SqlDbType.UniqueIdentifier => 16,
+        SqlDbType.Decimal => 17,
+        _ => null
+    };
+
     public static bool IsVariableLength(SqlDbType type)
     {
         return !IsFixedLength(type);

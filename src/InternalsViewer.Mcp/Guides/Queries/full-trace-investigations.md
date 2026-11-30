@@ -24,7 +24,7 @@ is which.
 | Every method of its class, how often, with what arguments | the call log | `calls --grep "CQScanHash"`, `calls --function "CQScanHash::GetRow" --instance <this>` |
 | Which call handled a given pointer, key or page | the call log registers and locators | `calls --function X --value 0x295C5810060`, `locators --page 1:384` |
 | What it allocated and what those blocks are | the memory map (class, allocation site, memory object, bytes) | `memorymap --grep CQScanHash`, `memorymap --by site`, `memorymap --by memoryobject`, `memorymap --address <hex>` |
-| How its state changed, field by field, and who changed it | memory history (writes with writers) | `memoryhistory --kind iterator`, `--block N`, `--block N --field 0x3B8` |
+| How its state changed, field by field, and who changed it | memory history (writes with writers) | `memoryhistory --block-type iterator`, `--block N`, `--block N --field 0x3B8` |
 | Which blocks belong to an iterator, or were made by one function | memory history filters | `memoryhistory --iterator <this>`, `--allocated-in "CBpBatch::"`, `--address <hex>` |
 | How much work a call or an operator was | the timeline in instructions | `timeline --node <entry node id>`, `timeline --top 20` |
 | The memory grant against what was used | the plan's `MemoryGrantInfo`, the workspace curve | `query_plan`, `query_memory` |
@@ -48,7 +48,7 @@ Positions are hex `Sequence:Steps` everywhere, and instructions are the only mea
 4. **Map its memory.** `memorymap --grep <Class>` finds the object itself and anything else labelled with that
    class. `memorymap --by site` groups blocks by the source file and line that allocated them, which is how raw
    buffers with no class are told apart (`bpbatch.cpp:265` is a vector buffer, `qshashwf.cpp:2437` a hash workfile
-   buffer). `memoryhistory --kind iterator` lists the operator objects that were written to, and `--iterator <this>`
+   buffer). `memoryhistory --block-type iterator` lists the operator objects that were written to, and `--iterator <this>`
    every block belonging to one.
 5. **Follow its state.** `memoryhistory --block N` summarises the writers of a block and its most written fields,
    then lists each write with position, offset, bytes, decoded value and writer. `--field 0x3B8` follows one field
@@ -86,7 +86,7 @@ and probe keys, reading the name), and `CValExec` expression executors at `qshas
 when `CValRefJoin::PvalInvokeSpecific` ran them (the join's key and residual expressions). `query_memory`: workspace peak
 704.0 KB, which is the plan's `MaxUsedMemory` of 704 KB.
 
-**State.** `memoryhistory --kind iterator` lists the object as block 61 with 13,161 writes. `memoryhistory --block
+**State.** `memoryhistory --block-type iterator` lists the object as block 61 with 13,161 writes. `memoryhistory --block
 61`: the writers are `CQScanHash::ReadRow` (8,396), `CValConstXVar::GetDataX` (2,101), `ConsumeBuild` (2,011),
 `ConsumeProbe` (414), and the hottest fields are `+0x138` (4,000 single-byte writes, two per build row), `+0x2F0`
 (2,100, one per `ReadRow`), `+0x118` and `+0x90` (about one per build row). `--field 0x3B8` shows the constructor
@@ -116,7 +116,7 @@ An object a function keeps on its own stack is in the memory history when the fu
 to a member, or as an argument or return value declared as a pointer to a class. It is read as it is handed over and again
 when that call returns, so a change is attributed to the caller as it handed the object over, or to the function it was
 handed to. It is one block per site, the same local of the same function at the same place in its frame, so a per-row
-`CXVariant` in `CEsExec::GeneralEval4` is one block with a call for every row. `memoryhistory --kind stack` lists them with
+`CXVariant` in `CEsExec::GeneralEval4` is one block with a call for every row. `memoryhistory --block-type stack` lists them with
 their call counts. The block is live only while one of those calls is running, and its writes run on from call to call,
 so a change is what differed from the previous call. The Trace menu's Capture options switch heap reads, heap writes and
 stack memory on or off for the next Full Trace, so a run can leave any of them out.

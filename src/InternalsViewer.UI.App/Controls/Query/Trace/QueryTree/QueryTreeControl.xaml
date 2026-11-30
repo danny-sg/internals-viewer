@@ -65,6 +65,7 @@
             <Border x:Name="RouteSourceLineProbe" Width="0" Height="0" Background="{ThemeResource CompilationRouteSourceLineBrush}"/>
             <Border x:Name="DataLineProbe" Width="0" Height="0" Background="{ThemeResource CompilationDataLineBrush}"/>
             <Border x:Name="HoverProbe" Width="0" Height="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+            <Border x:Name="StepProbe" Width="0" Height="0" Background="{ThemeResource SystemFillColorSuccessBrush}"/>
         </StackPanel>
 
         <skiaSharp:SKXamlCanvas Grid.Row="0" 

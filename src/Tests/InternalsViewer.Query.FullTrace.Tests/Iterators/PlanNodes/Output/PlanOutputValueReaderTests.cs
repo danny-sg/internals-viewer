@@ -82,6 +82,14 @@ public class PlanOutputValueReaderTests
     }
 
     [Fact]
+    public void A_Fixed_Variant_Result_Is_Read_Inline_Whatever_Length_An_Earlier_Value_Left()
+    {
+        var variant = new VariantLocator(VariantLocator.Create(1, VariantStatus.Value, 10000, 2));
+
+        Assert.Equal("10000", PlanOutputValueReader.ReadVariant(new FakeTraceReplay(), variant, SqlDbType.Int));
+    }
+
+    [Fact]
     public void A_Fixed_Buffer_Entry_Is_Read_Inline()
     {
         var memory = new FakeTraceReplay().Write(Entry, (byte)0).Write(Entry + 0x08, 42);

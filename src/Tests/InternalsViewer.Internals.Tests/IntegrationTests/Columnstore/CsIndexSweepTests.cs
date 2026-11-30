@@ -161,11 +161,11 @@ public sealed class CsIndexSweepTests(ITestOutputHelper testOutput) : ProviderTe
                 await Execute(connection, $"SELECT TOP (1) * FROM {dictionary.Table} WITH (NOLOCK)");
 
                 // Kind 2 reads a global dictionary and kind 4 a local one, the id meaning a dictionary either way
-                var kind = dictionary.Dictionary == 0 ? 2 : 4;
+                var objectType = dictionary.Dictionary == 0 ? 2 : 4;
 
                 await Execute(connection,
                               $"DBCC CSINDEX({databaseId}, {dictionary.Hobt}, {dictionary.Column + 1}, "
-                              + $"{dictionary.Dictionary}, {kind}, 0)");
+                              + $"{dictionary.Dictionary}, {objectType}, 0)");
             }
             catch (Exception exception)
             {

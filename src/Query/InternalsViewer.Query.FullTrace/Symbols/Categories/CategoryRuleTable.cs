@@ -128,23 +128,23 @@ public sealed class CategoryRuleTable
     /// </summary>
     public static CategoryRuleTable Default => DefaultLazy.Value;
 
-    private const string ModulesKind = "ModuleCategories";
+    private const string ModulesFileType = "ModuleCategories";
 
-    private const string SymbolsKind = "SymbolCategories";
+    private const string SymbolsFileType = "SymbolCategories";
 
-    private const string OperatorsKind = "Operators";
+    private const string OperatorsFileType = "Operators";
 
-    private const string FallbacksKind = "FallbackCategories";
+    private const string FallbacksFileType = "FallbackCategories";
 
     private static CategoryRuleTable LoadDefault()
     {
-        using var modules = DefinitionFile.Open(ModulesKind);
+        using var modules = DefinitionFile.Open(ModulesFileType);
 
-        using var symbols = DefinitionFile.Open(SymbolsKind);
+        using var symbols = DefinitionFile.Open(SymbolsFileType);
 
-        using var operators = DefinitionFile.Open(OperatorsKind);
+        using var operators = DefinitionFile.Open(OperatorsFileType);
 
-        using var fallbacks = DefinitionFile.Open(FallbacksKind);
+        using var fallbacks = DefinitionFile.Open(FallbacksFileType);
 
         return Load(modules, symbols, operators, fallbacks: fallbacks);
     }

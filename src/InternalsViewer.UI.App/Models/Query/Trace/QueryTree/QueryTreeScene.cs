@@ -29,8 +29,6 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public int Focus { get; } = focus;
 
-    public List<QueryTreePanel> Panels { get; init; } = [];
-
     public List<QueryTreeContainer> Containers { get; init; } = [];
 
     public List<QueryTreeLabel> Labels { get; init; } = [];

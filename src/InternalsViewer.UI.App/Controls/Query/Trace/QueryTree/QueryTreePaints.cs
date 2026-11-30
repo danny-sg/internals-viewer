@@ -51,6 +51,8 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
+    public SKColor Step { get; set; } = new(0x0F, 0x7B, 0x0F);
+
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
 
     public SKPaint Stroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };

@@ -556,13 +556,13 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         GraphDocuments.Clear();
 
-        foreach (var (kind, treeDocument) in TreeDocuments.ToList())
+        foreach (var (treeMode, treeDocument) in TreeDocuments.ToList())
         {
             Query.Layout.Close(treeDocument);
 
             Query.Layout.RemoveDocument(treeDocument.Key, out _);
 
-            TreeDocuments.Remove(kind);
+            TreeDocuments.Remove(treeMode);
 
             ReleaseCompilation((QueryTreeViewModel)treeDocument.Content);
 

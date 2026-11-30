@@ -12,7 +12,14 @@ public sealed partial class TraceTimelineControl
 {
     private const float PlayheadHalfWidth = 9f;
 
-    public TracePosition? GetPlayheadPosition() => _playhead is { } value ? GetPosition(value) : null;
+    private TracePoint? RequestedPoint { get; set; }
+
+    public TracePosition? GetPlayheadPosition()
+        => _playhead is not { } value
+            ? null
+            : RequestedPoint is { } point && TraceScale.GetValue(point, _axis) == value
+                ? point.Position
+                : GetPosition(value);
 
     public TraceViewRange? GetViewRange()
         => _visible is null ? null : new TraceViewRange(_axis, _viewStart, _viewEnd, GetPosition(_viewStart), GetPosition(_viewEnd));

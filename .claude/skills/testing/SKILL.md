@@ -15,10 +15,18 @@ dotnet test src/Tests/InternalsViewer.Internals.Tests -p:Platform=x64
 ```
 
 `InternalsViewer.UI.App.Tests` targets `net11.0-windows` and references the app project, so it needs the MSIX
-opt-out as well — without it the reference build runs the app's packaging step, which fails on most machines:
+opt-out as well — without it the reference build runs the app's packaging step, which fails on most machines.
+
+Run it in Release and into separate output folders. A test run defaults to Debug, and a Debug build of the app without
+MSIX tooling deletes the `.appxrecipe` Visual Studio deploys from. The app then fails at startup until it is rebuilt and
+deployed in Visual Studio. Keep `OutDir` relative and keep the single quotes in Git Bash:
 
 ```bash
-dotnet test src/Tests/InternalsViewer.UI.App.Tests -p:Platform=x64 -p:EnableMsixTooling=false
+dotnet build src/Tests/InternalsViewer.UI.App.Tests -c Release -p:Platform=x64 -p:EnableMsixTooling=false '-p:OutDir=bin\verify\' '-p:IntermediateOutputPath=obj\verify\'
+```
+
+```bash
+dotnet test src/Tests/InternalsViewer.UI.App.Tests -c Release -p:Platform=x64 -p:EnableMsixTooling=false '-p:OutDir=bin\verify\' '-p:IntermediateOutputPath=obj\verify\' --no-build
 ```
 
 A single class or method:
@@ -39,7 +47,10 @@ it compiles, batch the remaining work, and run the suite once at the end.
 | Project | Covers |
 | --- | --- |
 | `InternalsViewer.Internals.Tests` | Storage engine internals. Split into `UnitTests/` and `IntegrationTests/`, with shared helpers in `Helpers/` |
-| `InternalsViewer.Query.Tests` | Event parsing, plan parsing, callstack projection |
+| `InternalsViewer.Query.Tests` | Event parsing, plan parsing, query export, log records |
+| `InternalsViewer.Query.FullTrace.Tests` | Full Trace replay and hooks, call log, memory, timeline, compilation, export and symbols |
+| `InternalsViewer.Query.FullTrace.InstructionHistory.Tests` | The Instruction History plugin |
+| `InternalsViewer.Mcp.Tests` | The MCP server's tools, documents, prompts and hosting |
 | `InternalsViewer.Connection.BackupFile.Tests` | Backup file reading. Has its own `RequiresFileFact`/`RequiresFileTheory` |
 | `InternalsViewer.UI.App.Tests` | Extracted UI logic plus headless SkiaSharp pixel tests that render into an `SKBitmap` |
 | `InternalsViewer.Internals.Tests.VerificationTool` | Console tool, not a test project |
@@ -67,13 +78,31 @@ Several tests are gated on resources that are not in the repo, and skip or fail 
 
 ## Baselines — failures that are already on main
 
-Check against these before treating a red test as something you broke:
+Check against these before treating a red test as something you broke. Counts grow as tests are added, so compare
+the failing test names where they are listed.
 
-- `InternalsViewer.Internals.Tests` — 14 unit failures on a clean main (`DateTimeConverter` locale
-  sensitivity, allocation chain tests) plus 3 tests pinned to hardcoded values that have since changed.
-  Baseline is roughly 600 of 617 passing with a lab server attached.
-- `InternalsViewer.UI.App.Tests` — `DockLayoutSerializer.Round_Trips_A_Split_Layout` fails on clean main.
-  Baseline 88 of 89.
+| Project | Last count | Known failures |
+| --- | --- | --- |
+| `InternalsViewer.Internals.Tests` | 736 of 749 (2026-11-19) | See below |
+| `InternalsViewer.Query.Tests` | 433 of 434 (2026-11-19) | `QueryRunnerTests.Can_Run_Simple_Query` without a live server |
+| `InternalsViewer.Query.FullTrace.Tests` | 1888 of 1897 (2026-11-30, Debug) | 9 tests under `Timeline\Tracks` |
+| `InternalsViewer.Connection.BackupFile.Tests` | 53 of 59 (2026-11-19) | Not yet named |
+| `InternalsViewer.UI.App.Tests` | 962 of 964 (2026-11-30) | Two `TraceMemoryPaneTests` click tests, off by 3 bytes |
+| `InternalsViewer.Mcp.Tests` | 247 of 249 (2026-11-30) | `MemoryToolsTests.Memory_Map_Groups_By_The_Memory_Object_An_Allocation_Came_From` and `Memory_Map_Groups_By_Class_And_Lists_The_Matching_Entries` |
+| `InternalsViewer.Query.FullTrace.InstructionHistory.Tests` | 49 (2026-11-19) | None |
 
-A "test host process crashed" abort has been seen once after all tests had already passed, and did not
-reproduce on rerun.
+`InternalsViewer.Internals.Tests` failures:
+
+- 8 `DateTimeConverterTests` cases and the sql_variant `DataConverterTests` case (locale formatting).
+- `AllocationUnitProviderTests.Can_Get_AllocationUnit`.
+- Three tests pinned to values that have since changed: `TableStructureProviderTests.Can_Get_TableStructure_With_Uniqueifier`,
+  `QueryPageReaderTests.Can_Read_Database_Page` and `RecordReaderTests.Can_Read_Objects_Table`.
+- Without the lab server, the live-server integration tests also fail on timeouts.
+
+A "Test host process crashed" abort after every test has reported is common in `InternalsViewer.Query.Tests`. The
+counts printed before it are valid.
+
+Run `InternalsViewer.Query.FullTrace.Tests` in Debug. The preview layouts are only embedded in Debug builds, so a
+Release run adds 7 failures in `EngineLayoutTests` and `TraceCompileTreeTests`. While Visual Studio is open, build
+into separate folders (`'-p:OutDir=bin\verify-debug\' '-p:IntermediateOutputPath=obj\verify-debug\'`) so the two
+builds do not write the same `obj` files.

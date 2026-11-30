@@ -16,4 +16,6 @@ public sealed record QueryTreeConnection(long Source,
     public const double ArrowLength = 7;
 
     public const double ArrowHalfWidth = 3.5;
+
+    public bool IsSameTarget(QueryTreeConnection other) => Target == other.Target && TargetRow == other.TargetRow;
 }

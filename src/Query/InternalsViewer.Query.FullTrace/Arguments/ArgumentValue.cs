@@ -115,7 +115,7 @@ public static class ArgumentValue
     {
         var buffer = type.Length <= MaximumStackType ? stackalloc char[type.Length] : new char[type.Length];
 
-        return TypeNameText.GetPrimitive(TypeNameText.Normalise(type, buffer)) is { Kind: PrimitiveTypeKind.Float };
+        return TypeNameText.GetPrimitive(TypeNameText.Normalise(type, buffer)) is { ValueType: PrimitiveValueType.Float };
     }
 
     public static bool IsAddressSized(string type)
@@ -158,7 +158,7 @@ public static class ArgumentValue
             ? KnownEnumLookup.ContainsKey(normalised[FunctionSignature.EnumPrefix.Length..])
               || KnownFlagLookup.ContainsKey(normalised[FunctionSignature.EnumPrefix.Length..])
             : normalised is HoBtIdType
-              || TypeNameText.GetPrimitive(normalised) is { IsCharacter: false, Kind: not PrimitiveTypeKind.Void };
+              || TypeNameText.GetPrimitive(normalised) is { IsCharacter: false, ValueType: not PrimitiveValueType.Void };
     }
 
     public static string? GetUnknownEnum(string type)
@@ -224,9 +224,9 @@ public static class ArgumentValue
 
         return TypeNameText.GetPrimitive(normalised) switch
         {
-            { Kind: PrimitiveTypeKind.Bool } => (byte)raw,
-            { Kind: PrimitiveTypeKind.SignedInteger } primitive => ToSigned(raw, primitive.Size),
-            { Kind: PrimitiveTypeKind.UnsignedInteger } primitive => ToUnsigned(raw, primitive.Size),
+            { ValueType: PrimitiveValueType.Bool } => (byte)raw,
+            { ValueType: PrimitiveValueType.SignedInteger } primitive => ToSigned(raw, primitive.Size),
+            { ValueType: PrimitiveValueType.UnsignedInteger } primitive => ToUnsigned(raw, primitive.Size),
             _ => raw
         };
     }
@@ -271,12 +271,12 @@ public static class ArgumentValue
 
         return TypeNameText.GetPrimitive(normalised) switch
         {
-            { Kind: PrimitiveTypeKind.Bool } => (raw & 0xFF) != 0 ? "true" : "false",
-            { Kind: PrimitiveTypeKind.SignedInteger } primitive => ToNumber(ToSigned(raw, primitive.Size), withHex),
-            { Kind: PrimitiveTypeKind.UnsignedInteger } primitive => ToNumber(ToUnsigned(raw, primitive.Size), withHex),
-            { Kind: PrimitiveTypeKind.Float, Size: sizeof(float) }
+            { ValueType: PrimitiveValueType.Bool } => (raw & 0xFF) != 0 ? "true" : "false",
+            { ValueType: PrimitiveValueType.SignedInteger } primitive => ToNumber(ToSigned(raw, primitive.Size), withHex),
+            { ValueType: PrimitiveValueType.UnsignedInteger } primitive => ToNumber(ToUnsigned(raw, primitive.Size), withHex),
+            { ValueType: PrimitiveValueType.Float, Size: sizeof(float) }
                 => BitConverter.Int32BitsToSingle((int)raw).ToString(CultureInfo.InvariantCulture),
-            { Kind: PrimitiveTypeKind.Float } => BitConverter.Int64BitsToDouble((long)raw).ToString(CultureInfo.InvariantCulture),
+            { ValueType: PrimitiveValueType.Float } => BitConverter.Int64BitsToDouble((long)raw).ToString(CultureInfo.InvariantCulture),
             null when normalised is FunctionSignature.EnumKeyword => ToNumber((int)raw, withHex),
             _ => null
         };

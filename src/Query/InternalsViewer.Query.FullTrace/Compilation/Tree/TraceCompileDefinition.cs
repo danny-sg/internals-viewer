@@ -13,7 +13,7 @@ internal sealed partial class TraceCompileDefinition
 
     public const string ObjectNameField = "Object Name";
 
-    private const string TreeKind = "CompilationTree";
+    private const string TreeFileType = "CompilationTree";
 
     private const string StagesKey = "Stages";
 
@@ -48,8 +48,6 @@ internal sealed partial class TraceCompileDefinition
 
     private const string OwnKey = "Own";
 
-    private const string WrapperKey = "Wrapper";
-
     private const string CollapseKey = "Collapse";
 
     private const string OptionalKey = "Optional";
@@ -75,6 +73,8 @@ internal sealed partial class TraceCompileDefinition
     private const string FillWriterKey = "Fill Writer";
 
     private const int HeadingsColumnCount = 4;
+
+    private const int TextHeadingsColumnCount = 6;
 
     private const int FillValuesColumnCount = 4;
 
@@ -113,6 +113,18 @@ internal sealed partial class TraceCompileDefinition
     private const string ListKey = "List";
 
     private const string StackKey = "Stack";
+
+    private const string StepKey = "Step";
+
+    private const string OnKey = "On";
+
+    private const string ListedFieldsKey = "Listed Fields";
+
+    private const string EvaluationStackKey = "Evaluation Stack";
+
+    private const int EvaluationStackColumnCount = 5;
+
+    private const int ThirdHeading = 2;
 
     private const int OptionalGroup = 1;
 
@@ -265,7 +277,6 @@ internal sealed partial class TraceCompileDefinition
                                    Dictionary<string, string[]> headings,
                                    Dictionary<string, string> currents,
                                    HashSet<(string Class, string Field)> owned,
-                                   HashSet<(string Class, string Field)> wrappers,
                                    HashSet<(string Class, string Field)> collapsedFields,
                                    HashSet<(string Class, string Field)> optionalFields,
                                    Dictionary<string, List<OutputRule>> outputs,
@@ -327,8 +338,6 @@ internal sealed partial class TraceCompileDefinition
         Currents = currents;
 
         Owned = owned;
-
-        Wrappers = wrappers;
 
         CollapsedFields = collapsedFields;
 
@@ -446,8 +455,6 @@ internal sealed partial class TraceCompileDefinition
     private Dictionary<string, string> Currents { get; }
 
     private HashSet<(string Class, string Field)> Owned { get; }
-
-    private HashSet<(string Class, string Field)> Wrappers { get; }
 
     private HashSet<(string Class, string Field)> CollapsedFields { get; }
 
@@ -567,6 +574,16 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<(string Class, string Field)> ObjectLinkFields { get; init; } = [];
 
+    private Dictionary<string, StepRule> Steps { get; init; } = [];
+
+    private HashSet<string> ListedStages { get; init; } = [];
+
+    private HashSet<(string Class, string Field)> NamedFields { get; init; } = [];
+
+    private Dictionary<string, EvaluationStackRule> EvaluationStacks { get; init; } = [];
+
+    private Dictionary<string, string> HeadingTexts { get; init; } = [];
+
     private Dictionary<string, NodeRule?> Matches { get; } = new(StringComparer.Ordinal);
 
     public TraceCompileNodeType? GetNodeType(string? className) => className is null ? null : GetRule(className)?.Type;
@@ -602,6 +619,9 @@ internal sealed partial class TraceCompileDefinition
     public bool IsShown(string? stage, TraceCompileNodeType type)
         => stage is null || !Shown.TryGetValue(stage, out var types) || types.Contains(type);
 
+    public bool IsHiddenType(string? stage, string? className)
+        => GetNodeType(className) is { } type and not (TraceCompileNodeType.Memo or TraceCompileNodeType.Group) && !IsShown(stage, type);
+
     public bool IsRoot(string? stage, TraceCompileNodeType type)
         => stage is null || type == TraceCompileNodeType.Stage || !Roots.TryGetValue(stage, out var types) || types.Contains(type);
 
@@ -625,8 +645,6 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsOwned(IEnumerable<string> classNames, string field) => classNames.Any(c => Owned.Contains((c, field)));
 
-    public bool IsWrapper(IEnumerable<string> classNames, string field) => classNames.Any(c => Wrappers.Contains((c, field)));
-
     public bool IsCollapsed(IEnumerable<string> classNames, string field) => classNames.Any(c => CollapsedFields.Contains((c, field)));
 
     public bool IsOptional(IEnumerable<string> classNames, string field) => classNames.Any(c => OptionalFields.Contains((c, field)));
@@ -634,6 +652,17 @@ internal sealed partial class TraceCompileDefinition
     public string? GetAlign(IEnumerable<string> classNames) => Find(Aligns, classNames);
 
     public string? GetStackField(IEnumerable<string> classNames) => Find(Stacks, classNames);
+
+    public StepRule? GetStep(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(Steps.ContainsKey) is { } className ? Steps[className] : null;
+
+    public EvaluationStackRule? GetEvaluationStack(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(EvaluationStacks.ContainsKey) is { } className ? EvaluationStacks[className] : null;
+
+    public bool IsEvaluationStack(IEnumerable<string> classNames, string field) => GetEvaluationStack(classNames)?.StackField == field;
+
+    public bool IsStartedOff(string? stage, IEnumerable<string> classNames, string field)
+        => stage is not null && ListedStages.Contains(stage) && !classNames.Any(c => NamedFields.Contains((c, field)));
 
     public FillValuesRule? GetFillValues(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(FillValues.ContainsKey) is { } className ? FillValues[className] : null;
@@ -690,6 +719,8 @@ internal sealed partial class TraceCompileDefinition
 
     public IReadOnlyList<string> GetHeadings(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(Headings.ContainsKey) is { } className ? Headings[className] : [];
+
+    public string? GetThirdText(IEnumerable<string> classNames) => Find(HeadingTexts, classNames);
 
     public bool IsSkipped(string? stage, IEnumerable<string> classNames, string field)
         => classNames.Any(c => Skipped.Contains((c, field, null)) || stage is not null && Skipped.Contains((c, field, stage)));
@@ -798,8 +829,6 @@ internal sealed partial class TraceCompileDefinition
 
         var owned = new HashSet<(string Class, string Field)>();
 
-        var wrappers = new HashSet<(string Class, string Field)>();
-
         var collapsedFields = new HashSet<(string Class, string Field)>();
 
         var optionalFields = new HashSet<(string Class, string Field)>();
@@ -811,6 +840,16 @@ internal sealed partial class TraceCompileDefinition
         var aligns = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var stacks = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var steps = new Dictionary<string, StepRule>(StringComparer.Ordinal);
+
+        var evaluationStacks = new Dictionary<string, EvaluationStackRule>(StringComparer.Ordinal);
+
+        var headingTexts = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var listedStages = new HashSet<string>(StringComparer.Ordinal);
+
+        var namedFields = new HashSet<(string Class, string Field)>();
 
         var fillValues = new Dictionary<string, FillValuesRule>(StringComparer.Ordinal);
 
@@ -972,16 +1011,41 @@ internal sealed partial class TraceCompileDefinition
                                                               columns[3],
                                                               columns[4],
                                                               columns.Length == DirectRunValuesColumnCount ? columns[5] : null);
+
+                    namedFields.Add((columns[1], columns[2]));
+
+                    namedFields.Add((columns[1], columns[3]));
+                    break;
+
+                case ListedFieldsKey when columns.Length == KeyColumnCount:
+                    listedStages.Add(columns[1]);
                     break;
 
                 case HeadingsKey when columns.Length is HeadingsColumnCount or HeadingsColumnCount + 1:
                     headings[columns[1]] = [.. columns.Skip(2)];
                     break;
 
+                case HeadingsKey when columns.Length == TextHeadingsColumnCount:
+                    headings[columns[1]] = [.. columns.Skip(2).Take(ThirdHeading + 1)];
+
+                    headingTexts[columns[1]] = columns[^1];
+                    break;
+
+                case EvaluationStackKey when columns.Length == EvaluationStackColumnCount:
+                    evaluationStacks[columns[1]] = new EvaluationStackRule(columns[2], columns[3], columns[4]);
+                    break;
+
                 case FieldKey when columns.Length == FieldRuleColumnCount:
-                    foreach (var rule in columns[3].Split(PartSeparator, StringSplitOptions.TrimEntries))
+                    var rules = columns[3].Split(PartSeparator, StringSplitOptions.TrimEntries);
+
+                    foreach (var rule in rules)
                     {
                         AddFieldRule(line, columns[1], columns[2], rule.Split(RuleValueSeparator, StringSplitOptions.TrimEntries));
+                    }
+
+                    if (rules.Any(r => r.Split(RuleValueSeparator)[0] is not (SkipKey or OptionalKey)))
+                    {
+                        namedFields.Add((columns[1], columns[2]));
                     }
 
                     break;
@@ -1080,6 +1144,8 @@ internal sealed partial class TraceCompileDefinition
                                        && columns[6] is AllIndex or RemainingIndex:
                     references.TryAdd(columns[1], []);
 
+                    namedFields.Add((columns[1], columns[2]));
+
                     references[columns[1]].Add(new ReferenceRule(columns[2],
                                                                  columns[3],
                                                                  columns[4],
@@ -1166,14 +1232,20 @@ internal sealed partial class TraceCompileDefinition
 
                 case RecordKey when columns.Length == FieldColumnCount:
                     records[columns[1]] = new RecordRule(columns[2], null);
+
+                    namedFields.Add((columns[1], columns[2]));
                     break;
 
                 case RecordKey when columns.Length == SlotRecordColumnCount:
                     records[columns[1]] = new RecordRule(columns[2], columns[3]);
+
+                    namedFields.Add((columns[1], columns[2]));
                     break;
 
                 case HashRowKey when columns.Length == FieldColumnCount:
                     hashRows[columns[1]] = columns[2];
+
+                    namedFields.Add((columns[1], columns[2]));
                     break;
 
                 case ReadKey when columns.Length == FieldColumnCount:
@@ -1221,7 +1293,6 @@ internal sealed partial class TraceCompileDefinition
                                           headings,
                                           currents,
                                           owned,
-                                          wrappers,
                                           collapsedFields,
                                           optionalFields,
                                           outputs,
@@ -1286,7 +1357,12 @@ internal sealed partial class TraceCompileDefinition
             NoRowFields = noRowFields,
             InputFields = inputFields,
             NoFillLineFields = noFillLineFields,
-            ObjectLinkFields = objectLinkFields
+            ObjectLinkFields = objectLinkFields,
+            Steps = steps,
+            EvaluationStacks = evaluationStacks,
+            HeadingTexts = headingTexts,
+            ListedStages = listedStages,
+            NamedFields = namedFields
         };
 
         void AddFieldRule(string line, string className, string field, string[] rule)
@@ -1341,10 +1417,6 @@ internal sealed partial class TraceCompileDefinition
                     objectLinkFields.Add((className, field));
                     break;
 
-                case [WrapperKey]:
-                    wrappers.Add((className, field));
-                    break;
-
                 case [ContainerKey]:
                     containerFields.Add((className, field));
                     break;
@@ -1369,6 +1441,17 @@ internal sealed partial class TraceCompileDefinition
 
                 case [StackKey]:
                     stacks[className] = field;
+                    break;
+
+                case [StepKey]:
+                    steps[className] = new StepRule(field, null);
+                    break;
+
+                case [OnKey]:
+                    break;
+
+                case [StepKey, var turnedOn]:
+                    steps[className] = new StepRule(field, turnedOn);
                     break;
 
                 case [VariantKey]:
@@ -1444,11 +1527,11 @@ internal sealed partial class TraceCompileDefinition
     private static string? GetOptional(string text) => text.Length == 0 ? null : text;
 
     private static InvalidDataException Refuse(string line)
-        => new($"{DefinitionFile.GetFileName(TreeKind)} has a line it cannot read: {line}");
+        => new($"{DefinitionFile.GetFileName(TreeFileType)} has a line it cannot read: {line}");
 
     private static TraceCompileDefinition ReadDefault()
     {
-        using var reader = DefinitionFile.Open(TreeKind);
+        using var reader = DefinitionFile.Open(TreeFileType);
 
         return Read(reader);
     }
@@ -1520,6 +1603,10 @@ internal sealed partial class TraceCompileDefinition
     internal sealed record RecordRule(string Field, string? SlotField);
 
     internal sealed record CachedValueRule(string VariantField, string TypeField, string ValueField);
+
+    internal sealed record EvaluationStackRule(string StackField, string ProgramField, string DepthField);
+
+    internal sealed record StepRule(string Field, string? TurnedOn);
 
     internal sealed record NoResultRule(string ConditionField, GlobPattern Condition, bool IsAbsent)
     {

@@ -86,7 +86,7 @@ internal static partial class PlanIconParts
             return string.Equals(icon, PageIcon, StringComparison.OrdinalIgnoreCase) ? [] : [ActivePart];
         }
 
-        return [.. (GetIcon(icon)?.Parts ?? []).Where(p => p == name || GetKind(p) == name)];
+        return [.. (GetIcon(icon)?.Parts ?? []).Where(p => p == name || GetPartType(p) == name)];
     }
 
     public static bool IsActiveBinding(string? binding)
@@ -241,7 +241,7 @@ internal static partial class PlanIconParts
 
             List<string> iconParts = [ActivePart, .. loaded.Parts, .. loaded.HasPage ? pageParts : []];
 
-            foreach (var part in iconParts.SelectMany(p => GetKind(p) is { } kind ? [kind, p] : new[] { p }))
+            foreach (var part in iconParts.SelectMany(p => GetPartType(p) is { } partType ? [partType, p] : new[] { p }))
             {
                 parts.Add(part);
 
@@ -319,7 +319,7 @@ internal static partial class PlanIconParts
         return true;
     }
 
-    private static string? GetKind(string part) => NumberedPart().Match(part) is { Success: true } match ? match.Groups[1].Value : null;
+    private static string? GetPartType(string part) => NumberedPart().Match(part) is { Success: true } match ? match.Groups[1].Value : null;
 
     private static PlanIcon? GetIcon(string icon)
     {

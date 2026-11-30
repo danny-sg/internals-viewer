@@ -5,7 +5,7 @@ namespace InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;
 
 public sealed class MemoryTabTable(List<MemoryTab> tabs)
 {
-    private const string TabsKind = "Tabs";
+    private const string TabsFileType = "Tabs";
 
     private const string Header = "Header|Type|Layout|Trailing";
 
@@ -42,7 +42,7 @@ public sealed class MemoryTabTable(List<MemoryTab> tabs)
 
             if (columns.Length != ColumnCount || !Enum.TryParse<MemoryTabLayout>(columns[2], out var layout))
             {
-                throw new InvalidDataException($"{DefinitionFile.GetFileName(TabsKind)} has a line that is not {Header}: {line}");
+                throw new InvalidDataException($"{DefinitionFile.GetFileName(TabsFileType)} has a line that is not {Header}: {line}");
             }
 
             tabs.Add(new MemoryTab(columns[0], columns[1], layout, columns[3].Length == 0 ? null : columns[3]));
@@ -53,7 +53,7 @@ public sealed class MemoryTabTable(List<MemoryTab> tabs)
 
     private static MemoryTabTable ReadResource()
     {
-        using var reader = DefinitionFile.Open(TabsKind);
+        using var reader = DefinitionFile.Open(TabsFileType);
 
         return Read(reader);
     }

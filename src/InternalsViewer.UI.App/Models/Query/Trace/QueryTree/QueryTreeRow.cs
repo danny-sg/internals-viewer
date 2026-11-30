@@ -63,7 +63,7 @@ public sealed class QueryTreeRow
 
     public Action<bool>? Hover { get; init; }
 
-    public bool IsNameOnly => Headings.Count == 0 && Detail == Name;
+    public bool IsNameOnly => Headings.Count == 0 && Cells.Count == 0 && Detail == Name;
 
     public int TableCellCount => Math.Max(0, Headings.Count - FirstCellHeading);
 

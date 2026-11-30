@@ -137,8 +137,8 @@ public static class ArgumentRowBuilder
     {
         var parts = new List<CallSignaturePart>
         {
-            new(function, CallSignaturePartKind.Function),
-            new("(", CallSignaturePartKind.Punctuation)
+            new(function, CallSignaturePartType.Function),
+            new("(", CallSignaturePartType.Punctuation)
         };
 
         if (layout is null)
@@ -150,11 +150,11 @@ public static class ArgumentRowBuilder
                 parts.Add(RawPart(call.GetSlot(index), ArgumentLayout.Registers[index]));
             }
 
-            parts.Add(new CallSignaturePart(")", CallSignaturePartKind.Punctuation));
+            parts.Add(new CallSignaturePart(")", CallSignaturePartType.Punctuation));
 
             if (includeReturn && ReturnOf(layout, call, describe, includeTypes) is { } returned)
             {
-                parts.Add(new CallSignaturePart(ReturnArrow, CallSignaturePartKind.Punctuation));
+                parts.Add(new CallSignaturePart(ReturnArrow, CallSignaturePartType.Punctuation));
 
                 parts.Add(returned);
             }
@@ -177,29 +177,29 @@ public static class ArgumentRowBuilder
             var part = call.GetValue(slot) is { } value
                 ? ValuePart(slot, value, call, describe, includeTypes, label)
                 : new CallSignaturePart(TypeNameText.Tidy(slot.Type),
-                                        CallSignaturePartKind.NotCaptured,
+                                        CallSignaturePartType.NotCaptured,
                                         toolTip: $"Not Captured ({slot.Source})");
 
             if (!showThisAddress && slot.Type == ThisType && (part.Decoded is null || part.Decoded == part.Text))
             {
-                parts.Add(new CallSignaturePart(slot.Name, CallSignaturePartKind.Name));
+                parts.Add(new CallSignaturePart(slot.Name, CallSignaturePartType.Name));
 
                 continue;
             }
 
             if (slot.Name.Length > 0)
             {
-                parts.Add(new CallSignaturePart($"{slot.Name} ", CallSignaturePartKind.Name));
+                parts.Add(new CallSignaturePart($"{slot.Name} ", CallSignaturePartType.Name));
             }
 
             parts.Add(part);
         }
 
-        parts.Add(new CallSignaturePart(")", CallSignaturePartKind.Punctuation));
+        parts.Add(new CallSignaturePart(")", CallSignaturePartType.Punctuation));
 
         if (includeReturn && ReturnOf(layout, call, describe, includeTypes) is { } returnValue)
         {
-            parts.Add(new CallSignaturePart(ReturnArrow, CallSignaturePartKind.Punctuation));
+            parts.Add(new CallSignaturePart(ReturnArrow, CallSignaturePartType.Punctuation));
 
             parts.Add(returnValue);
         }
@@ -257,7 +257,7 @@ public static class ArgumentRowBuilder
         var type = TypeNameText.Tidy(slot.Type);
 
         return new CallSignaturePart($"0x{value:X}",
-                                     CallSignaturePartKind.Value,
+                                     CallSignaturePartType.Value,
                                      value,
                                      $"{type} ({slot.Source})",
                                      CanFind(slot.Type, value),
@@ -312,12 +312,12 @@ public static class ArgumentRowBuilder
     {
         if (index > 0)
         {
-            parts.Add(new CallSignaturePart(", ", CallSignaturePartKind.Punctuation));
+            parts.Add(new CallSignaturePart(", ", CallSignaturePartType.Punctuation));
         }
     }
 
     private static CallSignaturePart RawPart(ulong value, string register)
-        => new($"0x{value:X}", CallSignaturePartKind.Value, value, register, value >= SmallestAddress, location: register);
+        => new($"0x{value:X}", CallSignaturePartType.Value, value, register, value >= SmallestAddress, location: register);
 
     private static Locator? AddressAt(TraceArgumentCall call, int register)
         => call.GetLocator(register) is { ValueType: LocatorValueType.Page or LocatorValueType.Row or LocatorValueType.ColumnStoreObject } locator

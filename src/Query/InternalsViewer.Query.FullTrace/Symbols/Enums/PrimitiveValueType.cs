@@ -1,6 +1,6 @@
 namespace InternalsViewer.Query.FullTrace.Symbols.Enums;
 
-public enum PrimitiveTypeKind
+public enum PrimitiveValueType
 {
     Void,
     Bool,

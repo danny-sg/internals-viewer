@@ -29,6 +29,11 @@ internal sealed class QueryTreeLayoutTree
             if (ById.TryGetValue(items[index].Parent, out var parent) && parent != node)
             {
                 parent.Children.Add(node);
+
+                node.IsShared = isLeftRight
+                                && !node.IsOwned
+                                && node.Node.Container is { } container
+                                && parent.Node.Container == container;
             }
             else
             {

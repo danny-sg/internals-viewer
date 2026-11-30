@@ -14,9 +14,10 @@ Version|17.0.0.0-17.*.*.*
 # When|<Class>|<Field>|<Condition Field>         Field only holds its kind when Condition Field of the same object is not 0.
 #                                               Otherwise it is not followed, such as one meaning of a union that a flag
 #                                               chooses. Both fields must be declared on Class
-# Type|Name|Offset|Length|Kind|Count|Writers    the column header for field lines
-# <Class>|<Field>|<0xOffset>|<Length>|<Kind>|<Count>|<Writers>
-#   Kind is one of:
+# Type|Name|Offset|Length|Field Type|Count|Writers
+#                                               the column header for field lines
+# <Class>|<Field>|<0xOffset>|<Length>|<Field Type>|<Count>|<Writers>
+#   Field Type is one of:
 #     Pointer, Number, Hex, Function        a pointer, a number, a hex number, or a pointer to code
 #     Text                                  a pointer to UTF-16 text, read until unknown memory or a control character
 #     Literal                               a pointer to text in a module's image, such as a built-in function's
@@ -153,7 +154,7 @@ Value|CQScanNew|Fake Row Status|0x4FFFF
 Value|BUF|Latch Exclusive Flag|0x02
 Value|BUF|Latch Waiters Flag|0x08
 Value|BUF|Latch Shared Shift|12
-Type|Name|Offset|Length|Kind|Count|Writers
+Type|Name|Offset|Length|Field Type|Count|Writers
 CQScanNew|Inputs|0x08|8|**CQScanNew[]||CQScan*
 CQScanNew|Plan Object|0x10|8|*CXte||
 CQScanNew|Execution Context|0x18|8|Pointer||::PqsWrapQScan,CXte*,CQScan*

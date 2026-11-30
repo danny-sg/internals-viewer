@@ -2,7 +2,7 @@ using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Evidence;
 
-internal sealed class MatchEvidence(int offset, int size, string name, KnownValueKind kind)
+internal sealed class MatchEvidence(int offset, int size, string name, KnownValueType valueType)
 {
     private const int MaximumSamples = 4;
 
@@ -12,7 +12,7 @@ internal sealed class MatchEvidence(int offset, int size, string name, KnownValu
 
     public string Name { get; } = name;
 
-    public KnownValueKind Kind { get; } = kind;
+    public KnownValueType ValueType { get; } = valueType;
 
     public int InstanceCount { get; set; }
 

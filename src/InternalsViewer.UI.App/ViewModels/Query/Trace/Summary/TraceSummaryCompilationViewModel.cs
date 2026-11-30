@@ -112,7 +112,7 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
     }
 
     private static TraceSummaryNode CreateToken(TraceToken token, int index)
-        => new(token.Text.Length > 0 ? token.Text : token.KindName, string.Empty, $"{KeyPrefix}/tokens/{index}")
+        => new(token.Text.Length > 0 ? token.Text : token.TokenTypeName, string.Empty, $"{KeyPrefix}/tokens/{index}")
         {
             Call = token.Node,
             CallIndex = token.CallIndex,

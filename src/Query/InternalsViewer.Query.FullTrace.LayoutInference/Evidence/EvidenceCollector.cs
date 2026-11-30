@@ -174,12 +174,12 @@ internal sealed class EvidenceCollector(TraceResult result,
 
                 slot.Add(observation);
 
-                if (observation is { Kind: ValueKind.Text, Text: { } text } && !Matcher.IsEmpty)
+                if (observation is { ValueType: ObservedValueType.Text, Text: { } text } && !Matcher.IsEmpty)
                 {
                     MatchText(item, structure, offset, text, writer, counted);
                 }
 
-                if (observation is { Kind: ValueKind.VirtualTable, ClassName: { } vtableClass } && !closed.Contains(offset))
+                if (observation is { ValueType: ObservedValueType.VirtualTable, ClassName: { } vtableClass } && !closed.Contains(offset))
                 {
                     AddToChain(chains, closed, offset, vtableClass);
                 }
@@ -341,7 +341,7 @@ internal sealed class EvidenceCollector(TraceResult result,
 
     private void Follow(ClassEvidence item, int offset, int block, int depth, ValueObservation observation)
     {
-        if (observation is not { Kind: ValueKind.Block, Offset: 0, Block: >= 0 } || depth >= MaximumDepth)
+        if (observation is not { ValueType: ObservedValueType.Block, Offset: 0, Block: >= 0 } || depth >= MaximumDepth)
         {
             return;
         }

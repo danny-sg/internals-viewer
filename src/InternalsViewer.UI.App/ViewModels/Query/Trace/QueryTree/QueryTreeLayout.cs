@@ -18,8 +18,6 @@ internal sealed class QueryTreeLayout
 
     public const double LaneGap = 6;
 
-    public const double HatGap = 6;
-
     public const double OwnedIndent = 24;
 
     public const double OwnedLaneGap = 12;
@@ -137,7 +135,6 @@ internal sealed class QueryTreeLayout
                                   laidOut.Height,
                                   laidOut.Focus)
         {
-            Panels = laidOut.Panels,
             Containers = laidOut.Containers,
             Labels = laidOut.Labels,
             ValuesHidden = hidden,
@@ -221,7 +218,7 @@ internal sealed class QueryTreeLayout
 
         var linkLayout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links);
 
-        var spacer = new QueryTreeSpacer(Tree, Scene, Placer);
+        var spacer = new QueryTreeSpacer(Tree, Scene);
 
         var isMoved = spacer.AddSpace(linkLayout.Lines);
 
@@ -256,8 +253,6 @@ internal sealed class QueryTreeLayout
     private (double Width, double Height) ArrangeNodes()
     {
         Scene.Clear();
-
-        Placer.SideLanes.Clear();
 
         var size = Tree.IsLeftRight ? ArrangeDown() : ArrangeAcross();
 

@@ -11,5 +11,5 @@ public sealed record TraceToken(string Text,
                                 int CallIndex,
                                 TracePosition Position)
 {
-    public string KindName => Enum.IsDefined(TokenType) ? TokenType.ToString() : $"Type {(int)TokenType}";
+    public string TokenTypeName => Enum.IsDefined(TokenType) ? TokenType.ToString() : $"Type {(int)TokenType}";
 }

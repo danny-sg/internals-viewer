@@ -248,6 +248,36 @@ public sealed partial class MemoryHistoryStore
 
     public MemoryHistoryWrite GetWrite(int index) => GetWrite(index, Writes[index]);
 
+    public bool IsChanged(int block, int offset, int length) => GetChanges(block, offset, length, null, true).Any();
+
+    public IEnumerable<MemoryHistoryWrite> GetChanges(int block, int offset, int length, TracePosition? position, bool isNext)
+    {
+        if (block < 0 || block >= BlockArray.Length)
+        {
+            yield break;
+        }
+
+        using var writes = GetBlockWrites(block);
+
+        var step = isNext ? 1 : -1;
+
+        var start = position is not { } from
+            ? isNext ? 0 : writes.Length - 1
+            : isNext ? writes.GetFirstAfter(from) : writes.GetFirstAtOrAfter(from) - 1;
+
+        for (var index = start; index >= 0 && index < writes.Length; index += step)
+        {
+            var write = writes[index];
+
+            if (write.Type == MemoryHistoryAccessType.Changed && write.Offset < offset + length && offset < write.Offset + write.Length)
+            {
+                yield return GetWrite(BlockArray[block].FirstWrite + index, write);
+            }
+        }
+    }
+
+    public string? GetWriterSymbol(MemoryHistoryWrite write) => Timeline?.GetNode(write.ReplayNodeIndex)?.Symbol;
+
     public (int First, int Count) GetChangedWriteRange(int block, TracePosition from, TracePosition to)
     {
         using var writes = GetBlockWrites(block);

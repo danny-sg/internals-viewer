@@ -20,8 +20,6 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 
     public Dictionary<long, QueryTreeContainer> Containers { get; } = [];
 
-    private Dictionary<long, QueryTreePanel> Panels { get; } = [];
-
     public void Clear()
     {
         Lines.Clear();
@@ -35,33 +33,14 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
     {
         Containers.Clear();
 
-        Panels.Clear();
-
         foreach (var members in Nodes.Where(n => n.Container is not null).GroupBy(n => n.Container!.Value))
         {
-            var (left, top, right, bottom) = GetBounds([.. members]);
-
-            var header = members.FirstOrDefault(n => n.Operator is not null);
-
-            var root = members.FirstOrDefault(n => n.Id == members.Key);
-
-            Containers[members.Key] = new QueryTreeContainer(left,
-                                                             top,
-                                                             right - left,
-                                                             bottom - top,
-                                                             header?.Operator,
-                                                             header?.OperatorIcon,
-                                                             root?.ExpandAll,
-                                                             root?.CollapseAll,
-                                                             root?.ToggleContainer,
-                                                             root?.IsContainerCollapsed == true);
+            Containers[members.Key] = CreateContainer(members, false);
         }
 
         foreach (var members in Nodes.Where(n => n.Panel is not null).GroupBy(n => n.Panel!.Value))
         {
-            var (left, top, right, bottom) = GetBounds([.. members]);
-
-            Panels[members.Key] = new QueryTreePanel(left, top, right - left, bottom - top);
+            Containers.TryAdd(members.Key, CreateContainer(members, true));
         }
     }
 
@@ -79,10 +58,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
     }
 
     public Dictionary<long, QueryTreePanel> GetContainerAreas()
-        => Containers.Select(c => (c.Key, Area: new QueryTreePanel(c.Value.X, c.Value.Y, c.Value.Width, c.Value.Height)))
-                     .Concat(Panels.Select(p => (p.Key, Area: p.Value)))
-                     .DistinctBy(g => g.Key)
-                     .ToDictionary(g => g.Key, g => g.Area);
+        => Containers.ToDictionary(c => c.Key, c => new QueryTreePanel(c.Value.X, c.Value.Y, c.Value.Width, c.Value.Height));
 
     public QueryTreeScene Build(double width,
                                 double height,
@@ -105,17 +81,37 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                   Math.Max(height, bottom),
                                   focus)
         {
-            Panels = [.. Panels.Values],
             Containers = [.. Containers.Values],
             Labels = [.. Labels],
             Lineage = lineage
         };
     }
 
+    private QueryTreeContainer CreateContainer(IGrouping<long, QueryTreeNode> members, bool isPanel)
+    {
+        var (left, top, right, bottom) = GetBounds([.. members]);
+
+        var header = members.FirstOrDefault(n => n.Operator is not null);
+
+        var root = members.FirstOrDefault(n => n.Id == members.Key);
+
+        return new QueryTreeContainer(left,
+                                      top,
+                                      right - left,
+                                      bottom - top,
+                                      header?.Operator,
+                                      header?.OperatorIcon,
+                                      root?.ExpandAll,
+                                      root?.CollapseAll,
+                                      root?.ToggleContainer,
+                                      root?.IsContainerCollapsed == true,
+                                      isPanel);
+    }
+
     private static (long X, long Y) GetPoint(double x, double y) => ((long)Math.Round(x * 2), (long)Math.Round(y * 2));
 
     private static bool IsShared(QueryTreeConnection first, QueryTreeConnection second, HashSet<QueryTreeConnection> links)
-        => first.Target == second.Target
+        => first.IsSameTarget(second)
            || (first.Source == second.Source && first.Row == second.Row && !links.Contains(first) && !links.Contains(second));
 
     private QueryTreeHop[] GetHops(HashSet<QueryTreeConnection> links)

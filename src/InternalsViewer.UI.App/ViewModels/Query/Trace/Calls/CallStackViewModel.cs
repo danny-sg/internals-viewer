@@ -175,7 +175,7 @@ public partial class CallStackViewModel(QueryViewModel query) : ObservableObject
 
         if (HighlightedRow is { } row)
         {
-            row.Highlighted = row.Signature.FirstOrDefault(p => p.Kind == CallSignaturePartKind.Function);
+            row.Highlighted = row.Signature.FirstOrDefault(p => p.PartType == CallSignaturePartType.Function);
         }
     }
 
@@ -281,7 +281,7 @@ public partial class CallStackViewModel(QueryViewModel query) : ObservableObject
 
     private void SetMemoryBlock(CallSignaturePart? part, TracePosition position)
     {
-        if (part is not { Kind: CallSignaturePartKind.Value, Value: { } value and not 0 })
+        if (part is not { PartType: CallSignaturePartType.Value, Value: { } value and not 0 })
         {
             return;
         }
@@ -315,7 +315,7 @@ public partial class CallStackViewModel(QueryViewModel query) : ObservableObject
 
         var signature = lookup is null ? null : await lookup.GetSignatureAsync(node, index);
 
-        signature ??= new CallSignature([new CallSignaturePart(node.Symbol, CallSignaturePartKind.Function)], null, null);
+        signature ??= new CallSignature([new CallSignaturePart(node.Symbol, CallSignaturePartType.Function)], null, null);
 
         var (from, to) = lookup?.GetPositions(node, index) ?? (TracePosition.Unknown, TracePosition.Unknown);
 

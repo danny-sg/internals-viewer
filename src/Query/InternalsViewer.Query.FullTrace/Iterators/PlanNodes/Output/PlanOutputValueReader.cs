@@ -80,7 +80,7 @@ public static class PlanOutputValueReader
             return numeric;
         }
 
-        if (variant.Length == 0)
+        if (variant.Length == 0 || SqlTypeHelpers.GetMaximumFixedSize(sqlType) is <= InlineSize)
         {
             return SqlTypeHelpers.IsVariableLength(sqlType)
                 ? string.Empty

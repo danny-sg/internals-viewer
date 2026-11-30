@@ -25,18 +25,21 @@ public class TypeNameTextTests
         => Assert.Equal(expected, TypeNameText.Shorten(type));
 
     [Theory]
-    [InlineData("wchar_t", 2, PrimitiveTypeKind.UnsignedInteger, true)]
-    [InlineData("WCHAR", 2, PrimitiveTypeKind.UnsignedInteger, true)]
-    [InlineData("long", 4, PrimitiveTypeKind.SignedInteger, false)]
-    [InlineData("ULONGLONG", 8, PrimitiveTypeKind.UnsignedInteger, false)]
-    [InlineData("double", 8, PrimitiveTypeKind.Float, false)]
-    public void A_Primitive_Or_Windows_Alias_Has_A_Size_And_Kind(string name, int size, PrimitiveTypeKind kind, bool isCharacter)
+    [InlineData("wchar_t", 2, PrimitiveValueType.UnsignedInteger, true)]
+    [InlineData("WCHAR", 2, PrimitiveValueType.UnsignedInteger, true)]
+    [InlineData("long", 4, PrimitiveValueType.SignedInteger, false)]
+    [InlineData("ULONGLONG", 8, PrimitiveValueType.UnsignedInteger, false)]
+    [InlineData("double", 8, PrimitiveValueType.Float, false)]
+    public void A_Primitive_Or_Windows_Alias_Has_A_Size_And_Value_Type(string name,
+                                                                       int size,
+                                                                       PrimitiveValueType valueType,
+                                                                       bool isCharacter)
     {
         var primitive = TypeNameText.GetPrimitive(name);
 
         Assert.NotNull(primitive);
 
-        Assert.Equal((size, kind, isCharacter), (primitive.Size, primitive.Kind, primitive.IsCharacter));
+        Assert.Equal((size, valueType, isCharacter), (primitive.Size, primitive.ValueType, primitive.IsCharacter));
     }
 
     [Fact]

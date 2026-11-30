@@ -8,6 +8,16 @@ namespace InternalsViewer.Internals.Tests.UnitTests.Helpers;
 public class SqlTypeHelpersTests
 {
     [Theory]
+    [InlineData(SqlDbType.Int, 4)]
+    [InlineData(SqlDbType.BigInt, 8)]
+    [InlineData(SqlDbType.Time, 5)]
+    [InlineData(SqlDbType.DateTimeOffset, 10)]
+    [InlineData(SqlDbType.UniqueIdentifier, 16)]
+    [InlineData(SqlDbType.VarChar, null)]
+    public void A_Fixed_Type_Has_Its_Largest_Storage_Size_And_A_Variable_Type_None(SqlDbType type, int? expected)
+        => Assert.Equal(expected, SqlTypeHelpers.GetMaximumFixedSize(type));
+
+    [Theory]
     [InlineData(48, SqlDbType.TinyInt)]
     [InlineData(52, SqlDbType.SmallInt)]
     [InlineData(56, SqlDbType.Int)]

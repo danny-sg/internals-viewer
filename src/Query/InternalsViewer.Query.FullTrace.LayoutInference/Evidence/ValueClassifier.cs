@@ -56,12 +56,12 @@ internal sealed class ValueClassifier(TraceResult result)
     {
         if (value == 0)
         {
-            return new ValueObservation(ValueKind.Null);
+            return new ValueObservation(ObservedValueType.Null);
         }
 
         if (value is < LowestAddress or > HighestAddress)
         {
-            return new ValueObservation(ValueKind.Number, Number: value);
+            return new ValueObservation(ObservedValueType.Number, Number: value);
         }
 
         if (result.IsVtable(value))
@@ -70,12 +70,12 @@ internal sealed class ValueClassifier(TraceResult result)
 
             var className = vtable?.ClassName ?? result.VtableClasses.GetValueOrDefault(value);
 
-            return new ValueObservation(ValueKind.VirtualTable, className, Interface: vtable?.Interface);
+            return new ValueObservation(ObservedValueType.VirtualTable, className, Interface: vtable?.Interface);
         }
 
         if (value >= ModuleStart)
         {
-            return new ValueObservation(ValueKind.Code);
+            return new ValueObservation(ObservedValueType.Code);
         }
 
         var block = Store.GetBlock(value, position);
@@ -84,29 +84,29 @@ internal sealed class ValueClassifier(TraceResult result)
 
         if (block >= 0 && block == instanceBlock)
         {
-            return new ValueObservation(ValueKind.Self, Offset: offset, Block: block);
+            return new ValueObservation(ObservedValueType.Self, Offset: offset, Block: block);
         }
 
         if (block >= 0 && block == ownerBlock)
         {
-            return new ValueObservation(ValueKind.Owner, Offset: offset, Block: block);
+            return new ValueObservation(ObservedValueType.Owner, Offset: offset, Block: block);
         }
 
         if (GetObject(value, position) is { } found)
         {
             var face = found.Offset > 0 ? GetInterface(value, position) : null;
 
-            return new ValueObservation(ValueKind.Object, found.ClassName, found.Offset, Block: block, Interface: face);
+            return new ValueObservation(ObservedValueType.Object, found.ClassName, found.Offset, Block: block, Interface: face);
         }
 
         if (block >= 0 && offset == 0 && GetElements(block, position) is { Count: > 0 } elements)
         {
-            return new ValueObservation(ValueKind.List, Elements: elements, Block: block);
+            return new ValueObservation(ObservedValueType.List, Elements: elements, Block: block);
         }
 
         if (ReadText(value, position) is { } text)
         {
-            return new ValueObservation(ValueKind.Text, Text: text);
+            return new ValueObservation(ObservedValueType.Text, Text: text);
         }
 
         if (block >= 0)
@@ -115,12 +115,12 @@ internal sealed class ValueClassifier(TraceResult result)
 
             var site = result.AddressMap.GetSite(item.Address, item.FromPosition, item.ToPosition);
 
-            return new ValueObservation(ValueKind.Block, Offset: offset, Site: site, Block: block);
+            return new ValueObservation(ObservedValueType.Block, Offset: offset, Site: site, Block: block);
         }
 
         return value % PointerSize == 0 && value >= HeapRange.Lowest && value <= HeapRange.Highest
-            ? new ValueObservation(ValueKind.Address, Number: value)
-            : new ValueObservation(ValueKind.Number, Number: value);
+            ? new ValueObservation(ObservedValueType.Address, Number: value)
+            : new ValueObservation(ObservedValueType.Number, Number: value);
     }
 
     private (ulong Lowest, ulong Highest) GetHeapRange()

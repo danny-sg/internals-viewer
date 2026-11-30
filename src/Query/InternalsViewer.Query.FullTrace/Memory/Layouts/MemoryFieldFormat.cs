@@ -77,7 +77,7 @@ public sealed class MemoryFieldFormat
 
     private List<Segment> Segments { get; }
 
-    public static bool IsFormat(string kind) => kind.Contains(Start);
+    public static bool IsFormat(string fieldType) => fieldType.Contains(Start);
 
     public static MemoryFieldFormat Parse(string text)
     {

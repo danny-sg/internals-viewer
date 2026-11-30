@@ -2,7 +2,7 @@ using System.ComponentModel;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 
-public enum ValueKind
+public enum ObservedValueType
 {
     [Description("Null")]
     Null,

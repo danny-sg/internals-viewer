@@ -3,8 +3,8 @@ using System.Data;
 using System.Data.SqlTypes;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using InternalsViewer.Internals.Helpers;
-using static System.Text.RegularExpressions.Regex;
 
 namespace InternalsViewer.Internals.Converters;
 
@@ -185,8 +185,7 @@ public static partial class DataConverter
                 case SqlDbType.DateTimeOffset:
                     return DateTimeConverters.DecodeDateTimeOffset(data, scale);
 
-                // Binary types
-                // Types with no decoder show as hex
+                // Binary types (types with no decoder show as hex)
                 case SqlDbType.VarBinary:
                 case SqlDbType.Binary:
                 case SqlDbType.Udt:
@@ -228,16 +227,26 @@ public static partial class DataConverter
         {
             return Type.GetTypeCode(type) switch
             {
-                TypeCode.Byte => data[0].ToString(CultureInfo.CurrentCulture),
-                TypeCode.SByte => ((sbyte)data[0]).ToString(CultureInfo.CurrentCulture),
-                TypeCode.Int16 => BinaryPrimitives.ReadInt16LittleEndian(data).ToString(CultureInfo.CurrentCulture),
-                TypeCode.UInt16 => BinaryPrimitives.ReadUInt16LittleEndian(data).ToString(CultureInfo.CurrentCulture),
-                TypeCode.Int32 => BinaryPrimitives.ReadInt32LittleEndian(data).ToString(CultureInfo.CurrentCulture),
-                TypeCode.UInt32 => BinaryPrimitives.ReadUInt32LittleEndian(data).ToString(CultureInfo.CurrentCulture),
-                TypeCode.Int64 => BinaryPrimitives.ReadInt64LittleEndian(data).ToString(CultureInfo.CurrentCulture),
-                TypeCode.UInt64 => BinaryPrimitives.ReadUInt64LittleEndian(data).ToString(CultureInfo.CurrentCulture),
-                TypeCode.Single => BinaryPrimitives.ReadSingleLittleEndian(data).ToString(CultureInfo.InvariantCulture),
-                TypeCode.Double => BinaryPrimitives.ReadDoubleLittleEndian(data).ToString(CultureInfo.InvariantCulture),
+                TypeCode.Byte 
+                    => data[0].ToString(CultureInfo.CurrentCulture),
+                TypeCode.SByte 
+                    => ((sbyte)data[0]).ToString(CultureInfo.CurrentCulture),
+                TypeCode.Int16 
+                    => BinaryPrimitives.ReadInt16LittleEndian(data).ToString(CultureInfo.CurrentCulture),
+                TypeCode.UInt16 
+                    => BinaryPrimitives.ReadUInt16LittleEndian(data).ToString(CultureInfo.CurrentCulture),
+                TypeCode.Int32 
+                    => BinaryPrimitives.ReadInt32LittleEndian(data).ToString(CultureInfo.CurrentCulture),
+                TypeCode.UInt32 
+                    => BinaryPrimitives.ReadUInt32LittleEndian(data).ToString(CultureInfo.CurrentCulture),
+                TypeCode.Int64 
+                    => BinaryPrimitives.ReadInt64LittleEndian(data).ToString(CultureInfo.CurrentCulture),
+                TypeCode.UInt64 
+                    => BinaryPrimitives.ReadUInt64LittleEndian(data).ToString(CultureInfo.CurrentCulture),
+                TypeCode.Single 
+                    => BinaryPrimitives.ReadSingleLittleEndian(data).ToString(CultureInfo.InvariantCulture),
+                TypeCode.Double 
+                    => BinaryPrimitives.ReadDoubleLittleEndian(data).ToString(CultureInfo.InvariantCulture),
                 _ => string.Format(CultureInfo.CurrentCulture, "not yet supported ({0})", type.Name)
             };
         }
@@ -282,29 +291,52 @@ public static partial class DataConverter
         {
             return sqlType switch
             {
-                SqlDbType.BigInt => BinaryPrimitives.ReadInt64LittleEndian(data),
-                SqlDbType.Int => BinaryPrimitives.ReadInt32LittleEndian(data),
-                SqlDbType.TinyInt => data[0],
-                SqlDbType.SmallInt => BinaryPrimitives.ReadInt16LittleEndian(data),
-                SqlDbType.Char => Encoding.UTF8.GetString(data),
-                SqlDbType.VarChar => Encoding.UTF8.GetString(data),
-                SqlDbType.NChar => Encoding.Unicode.GetString(data),
-                SqlDbType.NVarChar => Encoding.Unicode.GetString(data),
-                SqlDbType.DateTime => DateTimeConverters.DecodeDateTime(data),
-                SqlDbType.SmallDateTime => DateTimeConverters.DecodeSmallDateTime(data),
-                SqlDbType.VarBinary => data.ToArray(),
-                SqlDbType.Binary => data.ToArray(),
-                SqlDbType.UniqueIdentifier => new Guid(data),
-                SqlDbType.Decimal => DecodeDecimal(data, precision, scale),
-                SqlDbType.Money => BinaryPrimitives.ReadInt64LittleEndian(data) / 10000M,
-                SqlDbType.SmallMoney => BinaryPrimitives.ReadInt32LittleEndian(data) / 10000M,
-                SqlDbType.Real => BinaryPrimitives.ReadSingleLittleEndian(data),
-                SqlDbType.Float => BinaryPrimitives.ReadDoubleLittleEndian(data),
-                SqlDbType.Variant => VariantBinaryToString(data),
-                SqlDbType.Date => DateTimeConverters.DecodeDate(data),
-                SqlDbType.Time => DateTimeConverters.DecodeTime(data, scale),
-                SqlDbType.DateTime2 => DateTimeConverters.DecodeDateTime2(data, scale),
-                SqlDbType.DateTimeOffset => DateTimeConverters.DecodeDateTimeOffsetValue(data, scale),
+                SqlDbType.BigInt 
+                    => BinaryPrimitives.ReadInt64LittleEndian(data),
+                SqlDbType.Int 
+                    => BinaryPrimitives.ReadInt32LittleEndian(data),
+                SqlDbType.TinyInt 
+                    => data[0],
+                SqlDbType.SmallInt 
+                    => BinaryPrimitives.ReadInt16LittleEndian(data),
+                SqlDbType.Char 
+                    => Encoding.UTF8.GetString(data),
+                SqlDbType.VarChar 
+                    => Encoding.UTF8.GetString(data),
+                SqlDbType.NChar 
+                    => Encoding.Unicode.GetString(data),
+                SqlDbType.NVarChar 
+                    => Encoding.Unicode.GetString(data),
+                SqlDbType.DateTime 
+                    => DateTimeConverters.DecodeDateTime(data),
+                SqlDbType.SmallDateTime 
+                    => DateTimeConverters.DecodeSmallDateTime(data),
+                SqlDbType.VarBinary 
+                    => data.ToArray(),
+                SqlDbType.Binary 
+                    => data.ToArray(),
+                SqlDbType.UniqueIdentifier 
+                    => new Guid(data),
+                SqlDbType.Decimal 
+                    => DecodeDecimal(data, precision, scale),
+                SqlDbType.Money 
+                    => BinaryPrimitives.ReadInt64LittleEndian(data) / 10000M,
+                SqlDbType.SmallMoney 
+                    => BinaryPrimitives.ReadInt32LittleEndian(data) / 10000M,
+                SqlDbType.Real 
+                    => BinaryPrimitives.ReadSingleLittleEndian(data),
+                SqlDbType.Float 
+                    => BinaryPrimitives.ReadDoubleLittleEndian(data),
+                SqlDbType.Variant 
+                    => VariantBinaryToString(data),
+                SqlDbType.Date 
+                    => DateTimeConverters.DecodeDate(data),
+                SqlDbType.Time 
+                    => DateTimeConverters.DecodeTime(data, scale),
+                SqlDbType.DateTime2 
+                    => DateTimeConverters.DecodeDateTime2(data, scale),
+                SqlDbType.DateTimeOffset 
+                    => DateTimeConverters.DecodeDateTimeOffsetValue(data, scale),
                 _ => string.Format(CultureInfo.CurrentCulture, "not yet supported ({0:G})", sqlType)
             };
         }
@@ -415,6 +447,6 @@ public static partial class DataConverter
         return stringBuilder.ToString();
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"[^\t -~]")]
-    private static partial System.Text.RegularExpressions.Regex VarcharRegEx();
+    [GeneratedRegex(@"[^\t -~]")]
+    private static partial Regex VarcharRegEx();
 }

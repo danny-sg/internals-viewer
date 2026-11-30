@@ -27,13 +27,13 @@ internal static class ReportWriter
 
     private const int NameWidth = 34;
 
-    private const int KindWidth = 34;
+    private const int FieldTypeWidth = 34;
 
     private const int ConfidenceWidth = 8;
 
     private static readonly FieldStatus[] CandidateStatuses = [FieldStatus.New, FieldStatus.Typed, FieldStatus.Conflict];
 
-    private static readonly ValueKind[] UnnamedKinds = [ValueKind.Number, ValueKind.Address];
+    private static readonly ObservedValueType[] UnnamedValueTypes = [ObservedValueType.Number, ObservedValueType.Address];
 
     private static readonly UTF8Encoding TextEncoding = new(false);
 
@@ -151,11 +151,13 @@ internal static class ReportWriter
             ? existing.Name + (inferred is null || inferred.Name == existing.Name ? string.Empty : $" ({inferred.Name})")
             : inferred!.Name;
 
-        var layoutKind = row.Existing is { } field ? LayoutText.GetKind(field) : null;
+        var layoutFieldType = row.Existing is { } field ? LayoutText.GetFieldType(field) : null;
 
-        var kind = layoutKind is not null
-            ? layoutKind + (inferred is null || inferred.LayoutKind == layoutKind ? string.Empty : $" -> {inferred.LayoutKind}")
-            : inferred!.LayoutKind;
+        var fieldType = layoutFieldType is not null
+            ? layoutFieldType + (inferred is null || inferred.LayoutFieldType == layoutFieldType
+                                     ? string.Empty
+                                     : $" -> {inferred.LayoutFieldType}")
+            : inferred!.LayoutFieldType;
 
         var details = new List<string>();
 
@@ -182,15 +184,15 @@ internal static class ReportWriter
 
         var confidence = inferred?.Confidence.GetDescription() ?? string.Empty;
 
-        return $"  {LayoutText.Hex(row.Offset),-OffsetWidth}{row.Status.GetDescription(),-StatusWidth}{name,-NameWidth} {kind,-KindWidth} "
-               + $"{confidence,-ConfidenceWidth}{string.Join(" | ", details.Where(d => d.Length > 0))}";
+        return $"  {LayoutText.Hex(row.Offset),-OffsetWidth}{row.Status.GetDescription(),-StatusWidth}{name,-NameWidth} "
+               + $"{fieldType,-FieldTypeWidth} {confidence,-ConfidenceWidth}{string.Join(" | ", details.Where(d => d.Length > 0))}";
     }
 
     private static string GetMatchRow(MatchComparison row)
     {
         var found = row.Found;
 
-        var kind = $"{found.LayoutKind} ({found.Size})";
+        var fieldType = $"{found.LayoutFieldType} ({found.Size})";
 
         var details = new List<string> { found.Evidence, string.Join(Separator, found.Writers.Take(MaximumWriters)), row.Note };
 
@@ -205,7 +207,7 @@ internal static class ReportWriter
         }
 
         return $"    {LayoutText.Hex(found.Offset),-OffsetWidth}{row.Status.GetDescription(),-StatusWidth}{found.Name,-NameWidth} "
-               + $"{kind,-KindWidth} {found.Confidence.GetDescription(),-ConfidenceWidth}"
+               + $"{fieldType,-FieldTypeWidth} {found.Confidence.GetDescription(),-ConfidenceWidth}"
                + string.Join(" | ", details.Where(d => d.Length > 0));
     }
 
@@ -250,7 +252,7 @@ internal static class ReportWriter
 
         var rows = comparisons.Where(c => CandidateStatuses.Contains(c.Status) && c.Inferred is not null)
                               .Where(c => c.Inferred!.Confidence != InferenceConfidence.Low)
-                              .Where(c => !UnnamedKinds.Contains(c.Inferred!.Kind))
+                              .Where(c => !UnnamedValueTypes.Contains(c.Inferred!.ValueType))
                               .Select(c => (ClassName: FieldInferrer.GetStructureName(c.Inferred!.DeclaredIn ?? c.ClassName), Row: c))
                               .GroupBy(r => (r.ClassName, r.Row.Offset))
                               .Select(g => g.OrderByDescending(r => r.Row.Inferred!.Confidence)
@@ -267,7 +269,7 @@ internal static class ReportWriter
 
             var writers = string.Join(",", inferred.Writers.Take(MaximumWriters));
 
-            var line = $"{className}|{name}|{LayoutText.Hex(row.Offset)}|8|{inferred.LayoutKind}||{writers}";
+            var line = $"{className}|{name}|{LayoutText.Hex(row.Offset)}|8|{inferred.LayoutFieldType}||{writers}";
 
             text.Append($"# {row.Status.GetDescription()}, {inferred.Confidence.GetDescription()}: {inferred.Evidence}{NewLine}");
 
@@ -300,7 +302,7 @@ internal static class ReportWriter
 
             var writers = string.Join(",", found.Writers.Take(MaximumWriters));
 
-            var line = $"{className}|{found.Name}|{LayoutText.Hex(row.Offset)}|{found.Size}|{found.LayoutKind}||{writers}";
+            var line = $"{className}|{found.Name}|{LayoutText.Hex(row.Offset)}|{found.Size}|{found.LayoutFieldType}||{writers}";
 
             var note = row.Note.Length > 0 ? $", {row.Note}" : string.Empty;
 

@@ -337,6 +337,44 @@ public sealed class TraceCompileTree
         return Stages[stage].Span.To;
     }
 
+    public TracePoint? GetLayoutPoint(TracePosition position)
+    {
+        if (Stages.FirstOrDefault(s => s.Role == TraceStageRole.Run) is not { } run)
+        {
+            return RunPoint;
+        }
+
+        var writes = Writers.Where(w => run.Span.From.Position <= w.Position && w.Position <= run.Span.To.Position)
+                            .OrderBy(w => w.Position)
+                            .ToList();
+
+        var wanted = GetFirstWriters(writes);
+
+        foreach (var write in writes.TakeWhile(w => w.Position <= position))
+        {
+            wanted[write.Target] = write.Writer;
+        }
+
+        var latest = GetFirstWriters(writes);
+
+        var next = 0;
+
+        foreach (var point in RowPoints)
+        {
+            for (; next < writes.Count && writes[next].Position <= point.Position; next++)
+            {
+                latest[writes[next].Target] = writes[next].Writer;
+            }
+
+            if (latest.All(w => wanted[w.Key] == w.Value))
+            {
+                return point;
+            }
+        }
+
+        return RunPoint;
+    }
+
     public int GetLatestStage(TracePosition position)
     {
         if (GetStage(position) is >= 0 and var stage)
@@ -385,6 +423,8 @@ public sealed class TraceCompileTree
 
         var current = Definition.GetCurrentField(classes);
 
+        var isHiddenType = Definition.IsHiddenType(stage, className);
+
         var headings = Definition.GetHeadings(classes);
 
         var names = new HashSet<string>(headings);
@@ -402,7 +442,10 @@ public sealed class TraceCompileTree
 
                 var isDefault = field.Name == TraceCompileFields.ValueField
                                 || (isFollowed
-                                        ? !Definition.IsSkipped(stage, classes, field.Name) && !Definition.IsOptional(classes, field.Name)
+                                        ? !isHiddenType
+                                          && !Definition.IsSkipped(stage, classes, field.Name)
+                                          && !Definition.IsOptional(classes, field.Name)
+                                          && !Definition.IsStartedOff(stage, classes, field.Name)
                                         : properties.Contains(field.Name) || field.Name == current);
 
                 choices.Add(new TraceCompileFieldChoice(field.Name, isDefault));
@@ -468,6 +511,9 @@ public sealed class TraceCompileTree
 
         return next?.Role == TraceStageRole.Shutdown ? next : null;
     }
+
+    private static Dictionary<ulong, ulong> GetFirstWriters(List<(ulong Writer, ulong Target, TracePosition Position)> writes)
+        => writes.GroupBy(w => w.Target).ToDictionary(g => g.Key, g => g.First().Writer);
 
     private static TracePosition GetStart(TraceStage compile, IReadOnlyList<TraceStage> stages)
         => stages.Where(s => s.Role == TraceStageRole.Parse

@@ -373,7 +373,7 @@ public class TimelineDefinitionBuilderTests
     }
 
     [Fact]
-    public void Widens_Filter_Ticks_Only_When_That_Kind_Is_Sparse()
+    public void Widens_Filter_Ticks_Only_When_That_Type_Is_Sparse()
     {
         EngineEvent[] events =
         [

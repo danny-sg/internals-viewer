@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed record TraceStageDefinition(string Type, string Function, string Name, TraceStageRole Role, int? LevelSlot, string? Colour)
 {
-    private const string StagesKind = "Stages";
+    private const string StagesFileType = "Stages";
 
     private const string HeaderKey = "Type";
 
@@ -43,7 +43,7 @@ public sealed record TraceStageDefinition(string Type, string Function, string N
 
             if (columns.Length != ColumnCount || !TryReadRole(columns[3], out var role))
             {
-                throw new InvalidDataException($"{DefinitionFile.GetFileName(StagesKind)} has a line that is not {Header}: {line}");
+                throw new InvalidDataException($"{DefinitionFile.GetFileName(StagesFileType)} has a line that is not {Header}: {line}");
             }
 
             definitions.Add(new TraceStageDefinition(columns[0],
@@ -68,7 +68,7 @@ public sealed record TraceStageDefinition(string Type, string Function, string N
 
     private static List<TraceStageDefinition> ReadDefault()
     {
-        using var reader = DefinitionFile.Open(StagesKind);
+        using var reader = DefinitionFile.Open(StagesFileType);
 
         return Read(reader);
     }

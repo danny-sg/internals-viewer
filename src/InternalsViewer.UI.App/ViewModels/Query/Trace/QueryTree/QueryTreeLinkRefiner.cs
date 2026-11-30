@@ -351,7 +351,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
     {
         var lines = route.Lines.Skip(segment - 1).Take(3).ToList();
 
-        return Routes.Exists(r => r.Link.Target == route.Link.Target
+        return Routes.Exists(r => r.Connection.IsSameTarget(route.Connection)
                                   && r.Link != route.Link
                                   && r.Connection.Lines.Any(l => lines.Exists(m => IsTouching(l, m))));
     }

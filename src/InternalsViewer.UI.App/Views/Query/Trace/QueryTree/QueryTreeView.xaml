@@ -47,23 +47,65 @@
                               SelectionChanged="OnRootSelectionChanged"/>
                 </AppBarElementContainer>
 
-                <AppBarButton Label="Previous"
-                              ToolTipService.ToolTip="Previous Row"
-                              Command="{x:Bind ViewModel.PreviousRowCommand, Mode=OneWay}"
-                              Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
-                    <AppBarButton.Icon>
-                        <FontIcon Glyph="&#xE892;"/>
-                    </AppBarButton.Icon>
-                </AppBarButton>
+                <AppBarElementContainer VerticalContentAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
+                    <SplitButton Command="{x:Bind ViewModel.PreviousRowCommand, Mode=OneWay}"
+                                 Margin="4,0,0,0"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ToolTipService.ToolTip="Previous Row">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE892;" FontSize="16"/>
+                            <TextBlock Text="Previous Row"/>
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="Previous Row"
+                                                Command="{x:Bind ViewModel.PreviousRowCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE892;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Previous Instruction"
+                                                Command="{x:Bind ViewModel.PreviousInstructionCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE76B;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                </AppBarElementContainer>
 
-                <AppBarButton Label="Next"
-                              ToolTipService.ToolTip="Next Row"
-                              Command="{x:Bind ViewModel.NextRowCommand, Mode=OneWay}"
-                              Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
-                    <AppBarButton.Icon>
-                        <FontIcon Glyph="&#xE893;"/>
-                    </AppBarButton.Icon>
-                </AppBarButton>
+                <AppBarElementContainer VerticalContentAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
+                    <SplitButton Command="{x:Bind ViewModel.NextRowCommand, Mode=OneWay}"
+                                 Margin="4,0,0,0"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ToolTipService.ToolTip="Next Row">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE893;" FontSize="16"/>
+                            <TextBlock Text="Next Row"/>
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="Next Row"
+                                                Command="{x:Bind ViewModel.NextRowCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE893;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Next Instruction"
+                                                Command="{x:Bind ViewModel.NextInstructionCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE76C;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                </AppBarElementContainer>
 
                 <AppBarSeparator Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}"/>
 

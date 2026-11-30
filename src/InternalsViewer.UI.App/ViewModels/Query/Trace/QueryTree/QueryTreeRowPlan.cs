@@ -30,7 +30,7 @@ internal sealed class QueryTreeRowPlan
         Titles = snapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
 
         Expressions = [.. snapshots.Where(n => n.Type == TraceCompileNodeType.CompiledExpression)
-                                   .SelectMany(n => n.IsWrapped || n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
+                                   .SelectMany(n => n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
 
         CreateRow = createRow;
 
@@ -115,7 +115,7 @@ internal sealed class QueryTreeRowPlan
     private static bool IsEmbedded(TraceCompileSnapshotNode snapshot) => snapshot.Type == TraceCompileNodeType.EmbeddedObject;
 
     private static bool IsContainerField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
-        => owner.Container is { } container && children.Exists(c => c.Field == field && !c.IsWrapped && c.Container == container);
+        => owner.Container is { } container && children.Exists(c => c.Field == field && c.Container == container);
 
     private static string? GetIndex(TraceCompileSnapshotNode snapshot)
         => snapshot.Index >= 0 ? snapshot.Index.ToString(CultureInfo.InvariantCulture) : null;
@@ -262,12 +262,12 @@ internal sealed class QueryTreeRowPlan
                             List<QueryTreeRow> rows,
                             int depth)
     {
-        foreach (var wrapped in members.Where(m => m.IsWrapped || m.IsFromHeader))
+        foreach (var header in members.Where(m => m.IsFromHeader))
         {
-            Anchors[wrapped.Key] = HeaderRow;
+            Anchors[header.Key] = HeaderRow;
         }
 
-        members = [.. members.Where(m => !m.IsWrapped && !m.IsFromHeader)];
+        members = [.. members.Where(m => !m.IsFromHeader)];
 
         if (members.Count + targets.Count == 0)
         {
@@ -326,7 +326,7 @@ internal sealed class QueryTreeRowPlan
                 Index = (member.Index >= 0 ? member.Index : position).ToString(CultureInfo.InvariantCulture),
                 Label = position == 0 ? field : string.Empty,
                 Name = member.Title,
-                Detail = member.Detail.Length > 0 ? member.Detail : GetOperatorName(member) ?? string.Empty,
+                Detail = GetOperatorName(member) ?? member.Detail,
                 Depth = depth + 1,
                 IsExpression = Expressions.Contains(member.Key),
                 IsData = IsData(member),

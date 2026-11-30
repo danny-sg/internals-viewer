@@ -23,9 +23,9 @@ public sealed partial class ColumnstoreMetadataTabView : ICellLinkNavigator, IDi
 
     public ColumnstoreTabViewModel ViewModel => (ColumnstoreTabViewModel)DataContext;
 
-    public void OnLinkInvoked(string kind, object? parameter)
+    public void OnLinkInvoked(string linkType, object? parameter)
     {
-        switch (kind)
+        switch (linkType)
         {
             case "Segment" when parameter is SegmentSummary segment:
                 ViewModel.OpenSegment(segment);

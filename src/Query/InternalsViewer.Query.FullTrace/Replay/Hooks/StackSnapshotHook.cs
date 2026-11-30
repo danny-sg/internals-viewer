@@ -75,7 +75,8 @@ namespace InternalsViewer.Query.FullTrace.Replay.Hooks;
 /// to StackObjects, and the Chunks are converted to DataChunks of StackSnapshotRun, with each run clipped to the final object size and
 /// remapped to the surviving StackObject indexes.
 /// </remarks>
-internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> operations) : ITraceHook
+internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> operations, Func<string, int>? getClassSize = null)
+    : ITraceHook
 {
     private const int InstanceArgument = 0;
 
@@ -90,6 +91,10 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
                      .Select(o => new TraceHookFunction(o.Key, TraceHookEvents.Entry | TraceHookEvents.Return));
 
     private Dictionary<ulong, AddressMapFunction> Operations { get; } = operations;
+
+    private Func<string, int> GetClassSize { get; } = getClassSize ?? (_ => 0);
+
+    private Dictionary<string, int> ClassSizes { get; } = [];
 
     private List<Candidate> Candidates { get; } = [];
 
@@ -120,20 +125,20 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
 
         if (function.Operation is AddressMapOperation.Constructed or AddressMapOperation.Visited)
         {
-            Track(call.Arguments[InstanceArgument], call, replay, isReturned: false);
+            Track(call.Arguments[InstanceArgument], call, replay, isReturned: false, 0);
         }
 
         foreach (var declared in function.DeclaredClasses)
         {
             if (declared.ArgumentSlot < ArgumentLayout.RegisterCount)
             {
-                Track(call.Arguments[declared.ArgumentSlot], call, replay, isReturned: false);
+                Track(call.Arguments[declared.ArgumentSlot], call, replay, isReturned: false, GetSize(declared.Name));
             }
         }
 
         foreach (var slot in function.Pointers)
         {
-            Track(TraceHookArgumentReader.GetArgument(replay, call, slot), call, replay, isReturned: false);
+            Track(TraceHookArgumentReader.GetArgument(replay, call, slot), call, replay, isReturned: false, 0);
         }
     }
 
@@ -145,7 +150,7 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
 
             foreach (var index in pending)
             {
-                Snapshot(index, position, replay);
+                SnapshotObject(index, position, replay);
             }
 
             Lists.Return(pending);
@@ -160,7 +165,7 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
         {
             if (declared.ArgumentSlot == ArgumentLayout.ReturnArgumentSlot)
             {
-                Track(call.ReturnValue, call, replay, isReturned: true);
+                Track(call.ReturnValue, call, replay, isReturned: true, GetSize(declared.Name));
             }
         }
     }
@@ -270,7 +275,19 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
 
     private int GetClippedLength(StackSnapshotRun run) => Math.Min(run.Length, Candidates[run.Object].Size - run.Offset);
 
-    private void Track(ulong address, in TraceHookCall call, ITraceReplay replay, bool isReturned)
+    private int GetSize(string className)
+    {
+        if (!ClassSizes.TryGetValue(className, out var size))
+        {
+            size = GetClassSize(className);
+
+            ClassSizes[className] = size;
+        }
+
+        return size;
+    }
+
+    private void Track(ulong address, in TraceHookCall call, ITraceReplay replay, bool isReturned, int extent)
     {
         if (address < TraceAddress.MinimumAddress || address < call.StackPointer)
         {
@@ -290,7 +307,9 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
 
         var index = GetCandidateIndex(frames[owner], address, position, call.Thread, replay);
 
-        Snapshot(index, position, replay);
+        Candidates[index].Extent = Math.Max(Candidates[index].Extent, extent);
+
+        SnapshotObject(index, position, replay);
 
         if (isReturned)
         {
@@ -348,9 +367,31 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
 
         owned.Add(index);
 
-        Candidates.Add(new Candidate(address, size, thread, frame.ReplayNodeIndex, position));
+        Candidates.Add(new Candidate(address, size, thread, frame.CallId, frame.ReplayNodeIndex, position));
 
         return index;
+    }
+
+    private void SnapshotObject(int index, TracePosition position, ITraceReplay replay)
+    {
+        Snapshot(index, position, replay);
+
+        var target = Candidates[index];
+
+        if (target.Extent <= target.Size || !FrameCandidates.TryGetValue(target.Frame, out var owned))
+        {
+            return;
+        }
+
+        var end = target.Address + (ulong)target.Extent;
+
+        foreach (var other in owned)
+        {
+            if (Candidates[other].Address > target.Address && Candidates[other].Address < end)
+            {
+                Snapshot(other, position, replay);
+            }
+        }
     }
 
     private void Snapshot(int index, TracePosition position, ITraceReplay replay)
@@ -447,13 +488,22 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
         DataLength = 0;
     }
 
-    private sealed class Candidate(ulong address, int size, uint thread, int ownerReplayNodeIndex, TracePosition fromPosition)
+    private sealed class Candidate(ulong address,
+                                   int size,
+                                   uint thread,
+                                   ulong frame,
+                                   int ownerReplayNodeIndex,
+                                   TracePosition fromPosition)
     {
         public ulong Address { get; } = address;
 
         public int Size { get; set; } = size;
 
+        public int Extent { get; set; }
+
         public uint Thread { get; } = thread;
+
+        public ulong Frame { get; } = frame;
 
         public int OwnerReplayNodeIndex { get; } = ownerReplayNodeIndex;
 

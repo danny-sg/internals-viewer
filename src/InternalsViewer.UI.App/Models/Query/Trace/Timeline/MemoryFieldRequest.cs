@@ -9,5 +9,5 @@ public sealed record MemoryFieldRequest(EngineLayout Layout,
                                         int Offset,
                                         int Length,
                                         string Name,
-                                        string Kind,
+                                        string FieldType,
                                         int Count);

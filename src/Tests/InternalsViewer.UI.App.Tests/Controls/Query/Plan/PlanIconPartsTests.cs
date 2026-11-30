@@ -186,7 +186,7 @@ public class PlanIconPartsTests
     }
 
     [Fact]
-    public void A_Kind_Without_A_Number_Binds_To_Every_Part_Of_That_Kind()
+    public void A_Part_Type_Without_A_Number_Binds_To_Every_Part_Of_That_Type()
     {
         Assert.Equal(["Leaf Node 1", "Leaf Node 2", "Leaf Node 3"], PlanIconParts.GetParts("IndexScan", "Leaf Node"));
     }

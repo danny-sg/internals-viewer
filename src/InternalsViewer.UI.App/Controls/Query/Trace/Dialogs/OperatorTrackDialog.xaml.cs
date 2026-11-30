@@ -211,7 +211,7 @@ public sealed partial class OperatorTrackDialog
                          .DistinctBy(t => t.Label)];
 
     private static (string Label, TraceConditionOperator Operator)[] GetOperators(ConditionTarget target)
-        => target.Kind is TraceConditionTarget.Argument or TraceConditionTarget.Return ? Operators : Operators[..2];
+        => target.TargetType is TraceConditionTarget.Argument or TraceConditionTarget.Return ? Operators : Operators[..2];
 
     private static bool IsFactor(double value) => !double.IsNaN(value) && value > 0;
 
@@ -281,7 +281,7 @@ public sealed partial class OperatorTrackDialog
     {
         TraceConditionTarget.Return => ReturnLabel,
         TraceConditionTarget.Argument => Targets.FirstOrDefault(t => t.Slot?.Name == condition.Argument?.Name)?.Label ?? string.Empty,
-        _ => PatternTargets.First(t => t.Kind == condition.Target).Label
+        _ => PatternTargets.First(t => t.TargetType == condition.Target).Label
     };
 
     private void SetTargets(ConditionRow row, string? selected)
@@ -306,7 +306,7 @@ public sealed partial class OperatorTrackDialog
 
         row.Comparison.SelectedIndex = Math.Max(Array.FindIndex(operators, o => o.Label == selected), 0);
 
-        row.Value.PlaceholderText = target.Kind switch
+        row.Value.PlaceholderText = target.TargetType switch
         {
             TraceConditionTarget.CalledBy or TraceConditionTarget.CalledDirectlyBy 
                 => FunctionPlaceholder,
@@ -320,7 +320,7 @@ public sealed partial class OperatorTrackDialog
     {
         var target = Targets[row.Target.SelectedIndex];
 
-        return new TraceCallCondition(target.Kind,
+        return new TraceCallCondition(target.TargetType,
                                       target.Slot,
                                       target.Type,
                                       GetOperators(target)[row.Comparison.SelectedIndex].Operator,
@@ -604,7 +604,7 @@ public sealed partial class OperatorTrackDialog
             ? $"#{colour.R:X2}{colour.G:X2}{colour.B:X2}"
             : $"#{colour.A:X2}{colour.R:X2}{colour.G:X2}{colour.B:X2}";
 
-    private sealed record ConditionTarget(string Label, TraceConditionTarget Kind, ArgumentSlot? Slot, string Type);
+    private sealed record ConditionTarget(string Label, TraceConditionTarget TargetType, ArgumentSlot? Slot, string Type);
 
     private sealed record ConditionRow(ComboBox Target, ComboBox Comparison, TextBox Value);
 }

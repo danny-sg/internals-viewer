@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;
 [Trait("Category", "Unit")]
 public class PreviewLayoutFileTests
 {
-    private const string Preview = "Version|17.0.0.0-17.*.*.*\nType|Name|Offset|Length|Kind|Count|Writers\n";
+    private const string Preview = "Version|17.0.0.0-17.*.*.*\nType|Name|Offset|Length|Field Type|Count|Writers\n";
 
     private const string Range = "CQScanRangeNew";
 

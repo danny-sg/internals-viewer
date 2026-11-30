@@ -394,7 +394,7 @@ internal static class ReaderGrouper
 
     private static ReadEventGroup BuildGroup(EngineEvent spine, List<EngineEvent> members)
     {
-        var kind = spine is FileEvent || members.Any(IsFileReadMarker) ? ReadType.NonCached : ReadType.Cached;
+        var readType = spine is FileEvent || members.Any(IsFileReadMarker) ? ReadType.NonCached : ReadType.Cached;
 
         var completion = spine.TimeUs + spine.DurationUs;
 
@@ -424,7 +424,7 @@ internal static class ReaderGrouper
         {
             Name = "Page Read",
             Events = ordered,
-            ReadType = kind,
+            ReadType = readType,
             Pages = pages,
             SequenceId = spine.SequenceId,
             TimeUs = spine.TimeUs,

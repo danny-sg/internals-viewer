@@ -200,7 +200,7 @@ internal sealed class ReplaySession : IDisposable
 
         var bufferPoolHook = new BufferPoolHook(functions.BufferPoolFunctions);
 
-        var stackSnapshotHook = isStackCaptured ? new StackSnapshotHook(operations) : null;
+        var stackSnapshotHook = isStackCaptured ? new StackSnapshotHook(operations, Layout.GetKnownSize) : null;
 
         var hooks = new TraceHookDispatcher([
                                                 planNodeHook,

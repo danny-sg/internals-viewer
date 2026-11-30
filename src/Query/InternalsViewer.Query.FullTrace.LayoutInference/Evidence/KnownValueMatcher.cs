@@ -23,9 +23,9 @@ internal sealed class KnownValueMatcher
         {
             var entry = new KnownEntry(value, GlobPattern.Parse(value.ClassPattern));
 
-            switch (value.Kind)
+            switch (value.ValueType)
             {
-                case KnownValueKind.Number:
+                case KnownValueType.Number:
                     Add(Wide, value.Number, entry);
 
                     if (value.Number <= uint.MaxValue)
@@ -35,11 +35,11 @@ internal sealed class KnownValueMatcher
 
                     break;
 
-                case KnownValueKind.Page:
+                case KnownValueType.Page:
                     Add(Pages, value.Number, entry);
                     break;
 
-                case KnownValueKind.Text:
+                case KnownValueType.Text:
                     Texts.Add(entry);
                     break;
             }

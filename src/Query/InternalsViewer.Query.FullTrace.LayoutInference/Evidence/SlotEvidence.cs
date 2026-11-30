@@ -10,7 +10,7 @@ internal sealed class SlotEvidence(int offset)
 
     public int InstanceCount { get; set; }
 
-    public Dictionary<ValueKind, int> Kinds { get; } = [];
+    public Dictionary<ObservedValueType, int> ValueTypeCounts { get; } = [];
 
     public Dictionary<string, int> Targets { get; } = new(StringComparer.Ordinal);
 
@@ -34,7 +34,7 @@ internal sealed class SlotEvidence(int offset)
 
     public Dictionary<string, int> FirstWriters { get; } = new(StringComparer.Ordinal);
 
-    public int GetCount(ValueKind kind) => Kinds.GetValueOrDefault(kind);
+    public int GetCount(ObservedValueType valueType) => ValueTypeCounts.GetValueOrDefault(valueType);
 
     public void AddWriter(string writer) => Writers[writer] = Writers.GetValueOrDefault(writer) + 1;
 
@@ -44,22 +44,22 @@ internal sealed class SlotEvidence(int offset)
 
     public void Add(ValueObservation observation)
     {
-        Kinds[observation.Kind] = GetCount(observation.Kind) + 1;
+        ValueTypeCounts[observation.ValueType] = GetCount(observation.ValueType) + 1;
 
         if (observation.Interface is { } face)
         {
             Interfaces[face] = Interfaces.GetValueOrDefault(face) + 1;
         }
 
-        switch (observation.Kind)
+        switch (observation.ValueType)
         {
-            case ValueKind.Object or ValueKind.VirtualTable when observation.ClassName is { } className:
+            case ObservedValueType.Object or ObservedValueType.VirtualTable when observation.ClassName is { } className:
                 Targets[className] = Targets.GetValueOrDefault(className) + 1;
 
                 TargetOffsets.Add(observation.Offset);
                 break;
 
-            case ValueKind.List:
+            case ObservedValueType.List:
                 foreach (var element in observation.Elements ?? [])
                 {
                     Elements[element] = Elements.GetValueOrDefault(element) + 1;
@@ -67,19 +67,19 @@ internal sealed class SlotEvidence(int offset)
 
                 break;
 
-            case ValueKind.Text:
+            case ObservedValueType.Text:
                 AddSample(Texts, observation.Text!);
                 break;
 
-            case ValueKind.Self or ValueKind.Owner:
+            case ObservedValueType.Self or ObservedValueType.Owner:
                 TargetOffsets.Add(observation.Offset);
                 break;
 
-            case ValueKind.Number or ValueKind.Address:
+            case ObservedValueType.Number or ObservedValueType.Address:
                 AddSample(Numbers, observation.Number);
                 break;
 
-            case ValueKind.Block when observation.Site is { } site:
+            case ObservedValueType.Block when observation.Site is { } site:
                 AddSample(Sites, site);
                 break;
         }

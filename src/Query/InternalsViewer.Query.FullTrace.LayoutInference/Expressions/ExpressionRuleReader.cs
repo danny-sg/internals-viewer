@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.LayoutInference.Expressions;
 
 internal static class ExpressionRuleReader
 {
-    private const string Kind = "CompilationTree";
+    private const string TreeFileType = "CompilationTree";
 
     public const string MatchKey = "Match";
 
@@ -26,7 +26,7 @@ internal static class ExpressionRuleReader
     {
         var rules = new List<ExistingExpressionRule>();
 
-        using var reader = DefinitionFile.Open(Kind);
+        using var reader = DefinitionFile.Open(TreeFileType);
 
         while (reader.ReadLine() is { } line)
         {

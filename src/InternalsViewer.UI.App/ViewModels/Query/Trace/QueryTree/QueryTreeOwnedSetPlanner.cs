@@ -30,7 +30,7 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
 
         foreach (var node in Tree.Nodes)
         {
-            if (node.Hat is not null || node.GetBelow().Count == 0)
+            if (node.GetBelow().Count == 0)
             {
                 continue;
             }
@@ -69,7 +69,7 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
 
         foreach (var node in Tree.Nodes)
         {
-            if (node.Hat is not null || node.GetBelow().Count == 0)
+            if (node.GetBelow().Count == 0)
             {
                 continue;
             }
@@ -149,7 +149,7 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
             {
                 var below = sets[order[lower]];
 
-                if (above[0].IsRight == below[0].IsRight && above[0].Row < below[0].Row)
+                if (above[0].IsOnRight == below[0].IsOnRight && above[0].Row < below[0].Row)
                 {
                     cost += TreeCrossingWeight;
                 }
@@ -159,7 +159,7 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
                     continue;
                 }
 
-                cost += below[0].IsRight ? LaneCrossingWeight : 0;
+                cost += below[0].IsOnRight ? LaneCrossingWeight : 0;
 
                 cost += tops[order[lower]] is { } lowerTop && upperTop > lowerTop ? LinkCrossingWeight : 0;
             }

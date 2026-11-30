@@ -90,7 +90,7 @@ public class MemoryFieldFormatTests
                          EngineLayout.Latest.GetStructure("CValRefComp").Get("Type Details").Format?.Text));
 
     [Fact]
-    public void A_Field_Whose_Kind_Is_A_Format_Is_A_Number()
+    public void A_Field_Whose_Type_Is_A_Format_Is_A_Number()
         => Assert.Equal((true, null), (EngineLayout.Latest.GetStructure("BUF").Get("Latch State").IsNumber,
                                        EngineLayout.Latest.GetStructure("BUF").Get("Latch State").Structure));
 

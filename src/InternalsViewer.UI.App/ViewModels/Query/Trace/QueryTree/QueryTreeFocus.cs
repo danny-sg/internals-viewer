@@ -106,7 +106,6 @@ internal static class QueryTreeFocus
             Offset = -1,
             IsOwned = false,
             IsInput = false,
-            IsWrapped = false,
             IsCollapsed = false
         };
     }

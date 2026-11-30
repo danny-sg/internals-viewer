@@ -133,12 +133,11 @@ public class QueryTreeRowPlanTests
     }
 
     [Fact]
-    public void A_Wrapped_Object_Has_No_Row_And_Hangs_From_The_Header()
+    public void A_Profiling_Iterator_Leads_To_Its_Iterator_From_An_Inputs_Row()
     {
-        var plan = Build(Node(1, -1, Linked, "CQScanProfileNew"),
-                         Node(2, 1, Linked, "CQScanTopNew", "Inputs", 0) with { IsWrapped = true });
+        var plan = Build(Node(1, -1, Linked, "CQScanProfileNew"), Node(2, 1, Linked, "CQScanTopNew", "Inputs", 0));
 
-        Assert.Equal((0, -1), (plan.Rows[1].Count, plan.Anchors[2]));
+        Assert.Equal(("Inputs", 0), (plan.Rows[1][0].Name, plan.Anchors[2]));
     }
 
     [Fact]
@@ -169,6 +168,24 @@ public class QueryTreeRowPlanTests
 
         Assert.Equal("Inputs|0|Clustered Index Seek|False; |1|Index Seek|False; Build Input Values|0|18|True; |1|Operand 1|False",
                      string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Index}|{r.Detail}|{r.IsData}")));
+    }
+
+    [Fact]
+    public void Several_Inputs_Are_Each_Named_By_Their_Operator_Rather_Than_By_The_Field()
+    {
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, TraceCompileNodeType.Iterator, "CQScanNLJoinNew"),
+            Node(2, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 0) with { Detail = "Inputs" },
+            Node(3, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 1) with { Detail = "Inputs" }
+        ];
+
+        var plan = QueryTreeRowPlan.Build(nodes,
+                                          (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                          n => n.Key == 2 ? "Clustered Index Scan (Node 2)" : n.Key == 3 ? "Index Seek (Node 3)" : null);
+
+        Assert.Equal("0|Clustered Index Scan (Node 2); 1|Index Seek (Node 3)",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.Index}|{r.Detail}")));
     }
 
     [Fact]

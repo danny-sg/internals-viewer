@@ -134,7 +134,7 @@ public sealed class MemoryTools(McpDocumentResolver documents)
                                             [Description("Hex address: only the block containing it")] string? address = null,
                                             [Description("Regex over the allocating function, for example CBpBatch::")]
                                             string? allocatedIn = null,
-                                            [Description("Only blocks of this kind: iterator, inline or stack")] string? kind = null,
+                                            [Description("Only blocks of this type: iterator, inline or stack")] string? blockType = null,
                                             [Description("Block order: index or writes")] string sort = "index",
                                             [Description("With block, only writes at this offset, decimal or 0x hex")] string? field = null,
                                             [Description("With block, first write to show")] int offset = 0,
@@ -159,11 +159,11 @@ public sealed class MemoryTools(McpDocumentResolver documents)
             return "no memory history in the trace";
         }
 
-        var wantedKind = kind?.ToLowerInvariant();
+        var wantedBlockType = blockType?.ToLowerInvariant();
 
-        if (wantedKind is not (null or "iterator" or "inline" or "stack"))
+        if (wantedBlockType is not (null or "iterator" or "inline" or "stack"))
         {
-            throw new McpException($"kind must be iterator, inline or stack, not '{kind}'.");
+            throw new McpException($"blockType must be iterator, inline or stack, not '{blockType}'.");
         }
 
         var byWrites = sort.ToLowerInvariant() switch
@@ -184,13 +184,13 @@ public sealed class MemoryTools(McpDocumentResolver documents)
         builder.AppendLine($"memory history: {Format.Number(history.Blocks.Count)} watched blocks, " +
                            $"{Format.Number(history.WriteCount)} writes");
 
-        builder.AppendLine("A block is memory the query allocated and wrote to. Kind iterator = an operator object, inline = " +
+        builder.AppendLine("A block is memory the query allocated and wrote to. Type iterator = an operator object, inline = " +
                            "carved from a larger");
 
         builder.AppendLine("block. Iterator = the operator object the block belongs to (0 when none). Writes are byte changes, " +
                            "each with its writer.");
 
-        builder.AppendLine("Kind stack = a local of the allocating function handed to another function, one block for every call " +
+        builder.AppendLine("Type stack = a local of the allocating function handed to another function, one block for every call " +
                            "of it, read as it");
 
         builder.AppendLine("is handed over and when that call returns. From and To span all of its calls.");
@@ -218,9 +218,9 @@ public sealed class MemoryTools(McpDocumentResolver documents)
             selected = selected.Where(b => pattern.IsMatch(GetFunctionName(scope, timeline, b.Block.ReplayNodeIndex)));
         }
 
-        if (wantedKind is not null)
+        if (wantedBlockType is not null)
         {
-            selected = selected.Where(b => GetKind(b.Block) == wantedKind);
+            selected = selected.Where(b => GetBlockType(b.Block) == wantedBlockType);
         }
 
         if (fromPosition is { } alive)
@@ -242,14 +242,14 @@ public sealed class MemoryTools(McpDocumentResolver documents)
 
         builder.AppendLine($"{blocks.Count} blocks selected");
 
-        var table = new TextTable("#", "Address", "Size", "Kind", "Iterator", "Thread", "From", "To", "Writes", "Allocated in");
+        var table = new TextTable("#", "Address", "Size", "Type", "Iterator", "Thread", "From", "To", "Writes", "Allocated in");
 
         foreach (var (index, entry) in blocks.Take(limit))
         {
             table.Add(index,
                       Format.Hex(entry.Address),
                       entry.Size,
-                      entry.IsStack ? $"stack, {Format.Number(entry.InstanceCount)} calls" : GetKind(entry),
+                      entry.IsStack ? $"stack, {Format.Number(entry.InstanceCount)} calls" : GetBlockType(entry),
                       Format.Hex(entry.Iterator),
                       entry.Thread,
                       Format.Position(entry.FromPosition),
@@ -260,7 +260,7 @@ public sealed class MemoryTools(McpDocumentResolver documents)
 
         table.Write(builder);
 
-        builder.AppendIfNotEmpty(Format.More(blocks.Count, limit, "raise limit or filter with iterator, address, allocatedIn, kind"));
+        builder.AppendIfNotEmpty(Format.More(blocks.Count, limit, "raise limit or filter with iterator, address, allocatedIn, blockType"));
 
         if (block is { } blockIndex)
         {
@@ -485,7 +485,7 @@ public sealed class MemoryTools(McpDocumentResolver documents)
     private static string GetFunctionName(McpDocumentScope scope, TraceTimeline timeline, int replayNodeIndex)
         => timeline.GetNode(replayNodeIndex) is { } node ? scope.Context.GetFunctionName(node) : $"raw node {replayNodeIndex}";
 
-    private static string GetKind(MemoryHistoryBlock block)
+    private static string GetBlockType(MemoryHistoryBlock block)
         => block.IsIterator ? "iterator" : block.IsInline ? "inline" : block.IsStack ? "stack" : string.Empty;
 
     private sealed class Group

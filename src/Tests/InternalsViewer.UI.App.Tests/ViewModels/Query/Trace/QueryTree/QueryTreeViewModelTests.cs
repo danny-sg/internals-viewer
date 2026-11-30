@@ -54,6 +54,30 @@ public class QueryTreeViewModelTests
     }
 
     [Fact]
+    public void An_Instruction_Step_Goes_To_The_Nearest_Step_Of_Any_Executor()
+    {
+        TraceCompileSnapshotNode Executor(long key, ulong previous, ulong next)
+            => Node(key, 0, TraceCompileNodeType.LinkedObject, "CEsExec") with
+            {
+                IsSteppable = true,
+                PreviousStep = Row(previous),
+                NextStep = Row(next)
+            };
+
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Executor(1, 12, 40),
+            Executor(2, 18, 25),
+            Executor(3, 5, 22),
+            Node(4, 0, TraceCompileNodeType.LinkedObject, "CEsComp")
+        ];
+
+        var (previous, next) = QueryTreeViewModel.GetNearestSteps(nodes, p => p != At(18));
+
+        Assert.Equal((1L, 3L), (previous?.Key, next?.Key));
+    }
+
+    [Fact]
     public void There_Is_No_Row_Past_The_First_Or_Last()
     {
         TracePoint[] rows = [Row(10), Row(20)];

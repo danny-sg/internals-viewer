@@ -51,8 +51,8 @@
                         CornerRadius="2"
                         Padding="4,1"
                         VerticalAlignment="Center"
-                        Visibility="{x:Bind ViewModel.Details.HasMemoryKind, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock Text="{x:Bind ViewModel.Details.MemoryKind, Mode=OneWay}" Style="{StaticResource TagTextBlockStyle}"/>
+                        Visibility="{x:Bind ViewModel.Details.HasMemoryType, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="{x:Bind ViewModel.Details.MemoryType, Mode=OneWay}" Style="{StaticResource TagTextBlockStyle}"/>
                 </Border>
             </StackPanel>
             <controls:CopyButton Grid.Row="0"

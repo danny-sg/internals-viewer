@@ -11,4 +11,5 @@ public readonly record struct QueryTreeContainer(double X,
                                                  Action? ExpandAll,
                                                  Action? CollapseAll,
                                                  Action? Toggle = null,
-                                                 bool IsCollapsed = false);
+                                                 bool IsCollapsed = false,
+                                                 bool IsPanel = false);

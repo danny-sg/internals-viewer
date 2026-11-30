@@ -81,12 +81,17 @@ Version|All
 #     left out, such as a statement's output program when a direct select sends every row itself. Stage is optional:
 #     with it, the rule only applies when that stage is selected. When several objects write the same row, such as a
 #     scan's client row and the output program a statement falls back to, only the one that wrote it last is shown, or
-#     before the first row is written, the one that writes it first.
+#     before the first row is written, the one that writes it first. The rule only decides whether the field starts on
+#     for that object. Turned on from the field menu, it is shown even when the run does not use it, and turned off, it
+#     is left out even when the run does.
 #   No Row
 #     what Field leads to hangs from the Class object's header rather than from a row for Field, such as the program an
 #     executor runs, so the program is not named twice.
 #   Collapse
 #     the row for Field of a Class object starts collapsed: what it leads to is hidden until its chevron is clicked.
+#   On
+#     the field starts on when the stage selected has a Listed Fields line, and needs no other rule, such as the inputs of
+#     an iterator.
 #   Optional
 #     the row for Field, and what it leads to, is left out of the tree until it is turned on from the field menu of a
 #     Class box. It is still followed, so what it leads to can still give values, names and lines, such as the row sent
@@ -101,13 +106,9 @@ Version|All
 #     the line to what Field leads to only shows that the Class object holds it, and a data path never runs along it,
 #     such as a scan's prefetch buffer and the client row the scan sends a direct select through. The values reach them
 #     along fill lines instead.
-#   Wrapper
-#     a Class object wraps the object it reaches through Field, such as a profiling iterator around the operator's own
-#     iterator, or an executor around the program it runs. It is drawn just above the object it wraps at the same width,
-#     joined by a short line, with no detail line.
 #   Container
 #     the object Field of a Class object leads to joins the container that Class object is in, such as the iterator a
-#     profiling iterator wraps and the iterator's prefetch buffer.
+#     profiling iterator leads to through Inputs and the iterator's prefetch buffer.
 #   Property, Property:<Replaces>
 #     a box for an object of Class, or of a class derived from it, lists Field and its value as a row, above the rows for
 #     the fields it links from. Use it for a value worth reading on the box itself, such as a plan object's Node Id.
@@ -117,6 +118,14 @@ Version|All
 #   Current
 #     Field of a Class object points at the list element it is working on, such as the instruction an executor is running.
 #     That element's row is highlighted, and the object lists Field with the element's index.
+#   Step, Step:<Turned On>
+#     a box for a Class object has step buttons before its title that move the playhead to the previous or the next time
+#     Field changes, such as an executor moving between its instructions. A button is greyed out when Field does not
+#     change again that way, and an object whose Field never changes has no buttons. When Field points at an element a
+#     Jump line matches and the function that line matches changes Field, such as a jump moving its executor to the
+#     instruction before the target, that change is passed over, so a step goes from the jump to its target. Turned On
+#     is optional: it names a field of Class that a step turns on in the field menu, such as the evaluation stack of an
+#     executor.
 #   Stack
 #     Field holds how many values an object of Class removes from the expression stack, less the values it leaves, so a
 #     negative number adds that many. An object leaves one value unless a No Result line matches it. Its rows show the
@@ -138,6 +147,11 @@ Version|All
 #     the box a Class object leads to through Field, and everything below it, is drawn on a shaded panel named Name. The
 #     panel stops at the boxes reached through End Field, which are on it without what they lead to, such as a
 #     statement's output program and its operands.
+# Listed Fields|<Stage>
+#     when Stage is selected, a field of the Layout files starts off unless a line here names it: a Field line with any
+#     rule other than Skip and Optional, or a Reference, Hash Row, Record or Run Values line. Every field is still in the
+#     field menu, so a field added to the Layout files is shown only once it is turned on there or named here. A field
+#     that starts off is still followed, so what it leads to can still give values, names and lines.
 # List|<Class>
 #     a box for an object of Class holds a list: each element is a row with its index, and an element shown as a box of
 #     its own is connected from its row. Without it a field that leads to several boxes is one row connected to them all.
@@ -238,9 +252,19 @@ Version|All
 # Align|<Class>|<Name>
 #     boxes of Class line up in one column named Name in Left Right stages, right of every other box, such as the
 #     rowsets, the interface into the storage engine.
-# Headings|<Class>|<Title Heading>|<Detail Heading>|<Third Heading>
+# Headings|<Class>|<Title Heading>|<Detail Heading>|<Third Heading>|<Third Text>
 #     a list of Class objects nested in a box is drawn as a table: each item's index is the table's first column, and the
-#     row naming the list carries these headings over the items' title and detail.
+#     row naming the list carries these headings over the items' title and detail. Third Text is optional and written like
+#     the Text detail. It is what the third column shows, such as a stack value's {Value Type}. Without it the third
+#     column shows the counts of a Stack field.
+# Evaluation Stack|<Class>|<Stack Field>|<Program Field>|<Depth Field>
+#     Stack Field of a Class object points at the evaluation stack of the program its Program Field leads to, and Depth
+#     Field of that program holds how many values the stack can hold. The box lists the stack as a table named Stack
+#     Field, one Evaluation Stack Slot row per value it can hold, and the rows of the values on the stack when the
+#     current instruction starts show their status, type and value, such as an executor running its program. The table
+#     starts off until Stack Field is turned on from the field menu or by a step. A value
+#     takes its own SQL type, or else the type of the operand loaded by the instruction that pushed it. Its route leads
+#     back to that instruction and, when the value points into memory a box holds, such as a workfile page, to that box.
 # Reference Value|<Class>
 #     a bound value of Class with no value of its own takes the value of the reference it was bound for, so a value read
 #     straight from a row is named by its column.
@@ -430,15 +454,20 @@ Used|Query Run|Compiled Expression
 Hide|Query Run|CBndOutputs
 Direction|Query Run|Left Right
 Start|Query Run|Statement
+Listed Fields|Query Run
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
 Field|AccBindings|HoBt Name|Property
+Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
+Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
 Field|CEsExec|Program|Own,No Row,Container
 Field|CEsExec|Operand Values|Container
 Field|CEsComp|Instructions|Container
-Field|CEsExec|Current Instruction|Current
+Field|CEsExec|Current Instruction|Current,Step:Evaluation Stack
 Field|CEsCompFull|Collations|Used
+Field|CEsCompFull|Fast Functions|On
+Field|CExecContext|Query Execution Context|On
 Field|CFmtTds|Column Metadata|Own
 Field|CHashWorkfilePartitionGroup|Scan Columns|Skip
 Field|CHashWorkfilePartitionGroup|Alternate Insert Expression|Skip
@@ -468,33 +497,38 @@ Field|CQScanHash|Build Hash Expression|Own,Collapse,Container
 Field|CQScanHash|Probe Hash Expression|Own,Collapse,Container
 Field|CQScanHash|Probe Input Values|Own,Input,Container
 Field|CQScanHash|Probe Output Values|Own,Container
-Field|CQScanLightProfileNew|Inputs|Wrapper,Container
+Field|CQScanLightProfileNew|Inputs|Container
 Field|CQScanMergeJoinNew|Outer Status|Property
 Field|CQScanMergeJoinNew|Inner Status|Property
 Field|CQScanMergeJoinNew|Key Comparison|Property
 Field|CQScanNLJoinNew|Outer Status|Property
 Field|CQScanNLJoinNew|Inner Status|Property
 Field|CQScanNew|Plan Object|Optional,Container
-Field|CQScanProfileNew|Inputs|Wrapper,Container
+Field|CQScanNew|Inputs|On
+Field|CQScanProfileNew|Inputs|Container
 Field|CQScanRangeNew|Current Range|Property
 Field|CQScanRangeNew|Range Is Set|Property
 Field|CQScanRangeNew|Range Enumerator|Own,Collapse,Container
 Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link
 Field|CQScanRowsetNew|Row Bindings|Own,Collapse,Optional
 Field|CQScanRowsetNew|Client Row|Own,Used:Query Run,Object Link
+Field|CQScanRowsetNew|Rowset|On
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
 Field|CQScanTopNew|Top Count Expression|Own,Collapse
+Field|CQueryExecContext|Query Scan|On
 Field|CQueryScan|Query Scan Context|Skip
+Field|CQueryScan|Root Iterator|On
 Field|CQueryScan|Execution Context|Collapse
 Field|CQueryScan|Query Execution Context|Collapse
 Field|CQueryScan|Query|Collapse
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
 Field|CRangeEnumeratorSingle|Executor|Own,Container
 Field|CRangeEnumeratorSingle|Range Interval|Container
+Field|CRangeInterval|Program|On
 Field|CScaOp_Const|Value|Variant
 Field|CStmtSelect|Output Format|Optional
-Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Output:Operands
+Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Query Output:Operands
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
 Field|CValHash|Accessor|Own,Collapse,Container
@@ -514,7 +548,9 @@ Field|CXCodeInst|Stack Change|Stack
 Field|CXCodeInst|Operands|Container
 Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
 Field|CXStmtQuery|Output Executor|Own,Used:Query Run
-Field|CXStmtSelect|Output Executor|Panel:Output:Operands
+Field|CXStmtQuery|Query Scan|On
+Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands
+Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
 Field|HeapRowObject|HoBt Id|Property
 Field|HeapRowObject|HoBt Name|Property
@@ -523,8 +559,11 @@ Field|RowsetNewSS|Data Set Session|Skip
 Field|RowsetNewSS|HoBt Name|Property
 Field|RowsetNewSS|Predicate|Collapse
 Field|RowsetNewSS|Row|Own
+Field|RowsetNewSS|First Accessor|On
+Field|RowsetNewSS|Last Accessor|On
 Field|SingleColAccessor|Bindings|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
+Evaluation Stack|CEsExec|Evaluation Stack|Program|Maximum Stack Depth
 Owner Name|RowsetNewSS|Plan Object.Table Alias
 Value From|CRangeEnumeratorMult::CRangeElem|Range.Executor.Program.Instructions
 Name|CVRTableComp::Append|1|3
@@ -596,11 +635,13 @@ Class Text|CEsExec|{Field?Name}|
 Class Text|FastFunction|{Function}|{Match}
 Class Text|COneColMD|{Column}|{Value}
 Class Text|Prefetch Buffer Slot|{Name}|{Value}
+Class Text|Evaluation Stack Slot|{Name}|{Value}
 Class Text|Hash Table Page|{Name}|{Name}
 Class Text|CHashWorkfilePartitionInstance|Partition {Index}|
 Class Text|ColumnBinding|{Value?Ordinal}|{Type},{Record Offset}
 Headings|CXCodeInst|Handler|Operand|Stack
 Headings|FastFunction|Function|Match
+Headings|Evaluation Stack Slot|Status|Value|Type|{Value Type}
 Jump|CXCodeInst|Parameter 2|Handler|BranchPopXcXcBl|true →
 Jump|CXCodeInst|Parameter 2|Handler|ESJump|→
 No Result|CXCodeInst|Handler|!

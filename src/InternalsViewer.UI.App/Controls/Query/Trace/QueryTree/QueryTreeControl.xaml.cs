@@ -39,6 +39,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const string ResetAllFieldsText = "Reset All";
 
+    private const string StepBackText = "Step Back";
+
+    private const string StepForwardText = "Step Forward";
+
     private const float FocusMargin = 24;
 
     public static readonly DependencyProperty SceneProperty =
@@ -188,6 +192,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         Paints.RouteSourceLine = GetColour(RouteSourceLineProbe, Paints.RouteSourceLine);
         Paints.DataLine = GetColour(DataLineProbe, Paints.DataLine);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
+        Paints.Step = GetColour(StepProbe, Paints.Step);
     }
 
     private static SKColor GetColour(Border probe, SKColor fallback)
@@ -347,6 +352,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                     row.Open?.Invoke();
                 }
             }
+            else if (HitStep(node, position) is { } step)
+            {
+                step.Step?.Invoke();
+            }
             else if (IsOnValue(node, position))
             {
                 SelectRoute(node.Id);
@@ -423,15 +432,19 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetHoveredConnection(node is null ? HitConnection(position) : null);
 
-        var open = row is null ? node?.Open : node is not null && HitCell(node, row, position) is { Open: { } cell } ? cell : row.Open;
+        var step = node is not null && row is null ? HitStep(node, position) : null;
+
+        var open = step is { } hit
+            ? hit.Step
+            : row is null ? node?.Open : node is not null && HitCell(node, row, position) is { Open: { } cell } ? cell : row.Open;
 
         var isValue = row is { IsData: true, Node: not null }
-                      || node is not null && row is null && IsOnValue(node, position)
+                      || node is not null && row is null && step is null && IsOnValue(node, position)
                       || HitListLabel(node, row, position) is not null;
 
         SetCursor(open is not null || isValue || HoveredConnection is not null ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
 
-        var toolTip = row?.ToolTip ?? node?.ToolTip;
+        var toolTip = step?.ToolTip ?? row?.ToolTip ?? node?.ToolTip;
 
         if (toolTip is { Length: > 0 })
         {
@@ -621,6 +634,31 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         RouteChanged?.Invoke(this, RouteStart);
     }
+
+    private (Action? Step, string ToolTip)? HitStep(QueryTreeNode node, Point position)
+    {
+        if (!node.IsSteppable)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        var top = node.Y + (node.Operator is null ? 0 : QueryTreeNode.OperatorHeight);
+
+        var back = node.X + TextPadding + QueryTreeNode.StepSize + QueryTreeNode.StepGap / 2;
+
+        var forward = back + QueryTreeNode.StepSize + QueryTreeNode.StepGap;
+
+        if (point.Y < top || point.Y >= top + QueryTreeNode.HeaderHeight || point.X < node.X || point.X >= forward)
+        {
+            return null;
+        }
+
+        return point.X < back ? (GetStep(node, node.StepBack), StepBackText) : (GetStep(node, node.Step), StepForwardText);
+    }
+
+    private Action? GetStep(QueryTreeNode node, Action? step) => Scene?.ValuesHidden.Contains(node.Id) == true ? null : step;
 
     private bool IsOnValue(QueryTreeNode node, Point position)
         => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }

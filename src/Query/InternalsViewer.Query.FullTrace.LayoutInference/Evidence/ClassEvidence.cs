@@ -20,7 +20,7 @@ internal sealed class ClassEvidence(string className)
     {
         if (!Matches.TryGetValue((offset, size, value.Name), out var match))
         {
-            match = new MatchEvidence(offset, size, value.Name, value.Kind);
+            match = new MatchEvidence(offset, size, value.Name, value.ValueType);
 
             Matches[(offset, size, value.Name)] = match;
         }

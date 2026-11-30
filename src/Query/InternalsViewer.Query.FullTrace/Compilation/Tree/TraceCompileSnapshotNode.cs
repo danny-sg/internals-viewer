@@ -37,6 +37,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyList<TraceCompileProperty> Properties { get; init; } = [];
 
+    public IReadOnlyList<string> UnusedFields { get; init; } = [];
+
     public bool IsList { get; init; }
 
     public bool IsNested { get; init; }
@@ -45,11 +47,17 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsCurrent { get; init; }
 
+    public bool IsSteppable { get; init; }
+
+    public TracePoint? PreviousStep { get; init; }
+
+    public TracePoint? NextStep { get; init; }
+
+    public string? StepTurnsOn { get; init; }
+
     public bool IsOwned { get; init; }
 
     public bool IsInput { get; init; }
-
-    public bool IsWrapped { get; init; }
 
     public bool IsCollapsed { get; init; }
 

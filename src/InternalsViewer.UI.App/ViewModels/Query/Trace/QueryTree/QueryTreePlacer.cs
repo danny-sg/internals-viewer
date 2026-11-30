@@ -10,8 +10,6 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBuilder scene)
 {
-    public List<(QueryTreeLayoutNode Node, QueryTreeLine Lane)> SideLanes { get; } = [];
-
     private QueryTreeLayoutTree Tree { get; } = tree;
 
     private QueryTreeSceneBuilder Scene { get; } = scene;
@@ -31,13 +29,7 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
         node.Node.Y = top;
 
-        var hat = node.Hat;
-
-        if (hat is not null)
-        {
-            PlaceHat(node, hat, left);
-        }
-        else if (node.GetBelow() is { Count: > 0 } below)
+        if (node.GetBelow() is { Count: > 0 } below)
         {
             if (Tree.IsLeftRight)
             {
@@ -49,7 +41,7 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             }
         }
 
-        if (hat is null && node.GetNear() is { Count: > 0 } near)
+        if (node.GetNear() is { Count: > 0 } near)
         {
             PlaceSide(node, near, left + node.GetNearColumn(near));
         }
@@ -64,7 +56,7 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
     public T PlaceTrial<T>(QueryTreeLayoutNode node, Func<T> read)
     {
-        var (lineCount, connectionCount, laneCount) = (Scene.Lines.Count, Scene.Connections.Count, SideLanes.Count);
+        var (lineCount, connectionCount) = (Scene.Lines.Count, Scene.Connections.Count);
 
         Place(node, 0, 0);
 
@@ -73,8 +65,6 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
         Scene.Lines.RemoveRange(lineCount, Scene.Lines.Count - lineCount);
 
         Scene.Connections.RemoveRange(connectionCount, Scene.Connections.Count - connectionCount);
-
-        SideLanes.RemoveRange(laneCount, SideLanes.Count - laneCount);
 
         return result;
     }
@@ -91,25 +81,6 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
             y += output.Height + RowGap;
         }
-    }
-
-    private void PlaceHat(QueryTreeLayoutNode node, QueryTreeLayoutNode hat, double left)
-    {
-        var wrapper = node.Node;
-
-        var centre = wrapper.X + wrapper.Width / 2;
-
-        var childLeft = centre - hat.NodeOffset - hat.Node.Width / 2;
-
-        var childTop = wrapper.Y + wrapper.Height + HatGap;
-
-        Place(hat, Math.Max(left, childLeft), childTop);
-
-        var line = new QueryTreeLine(centre, wrapper.Y + wrapper.Height, centre, childTop, hat.IsNew);
-
-        Scene.Lines.Add(line);
-
-        AddConnection(wrapper, -1, hat.Node, line);
     }
 
     private void PlaceOwned(QueryTreeLayoutNode node, double top)
@@ -130,28 +101,37 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
             var isInside = node.IsInside(members);
 
-            var isRight = members[0].IsRight;
+            var isRight = members[0].IsOnRight;
 
             var row = members[0].Row;
 
+            var isBottom = IsFromBottom(members);
+
             var edge = isRight ? owner.X + owner.Width : owner.X;
 
-            var lane = isRight ? edge + node.GetOwnedLaneOffset(sets, index) : edge - node.GetOwnedLaneOffset(sets, index);
+            var lane = isBottom
+                ? owner.X + OwnedIndent / 2
+                : isRight ? edge + node.GetOwnedLaneOffset(sets, index) : edge - node.GetOwnedLaneOffset(sets, index);
 
-            var fromY = owner.Y + GetRowMiddle(owner, row);
+            var fromY = isBottom ? owner.Y + owner.Height : owner.Y + GetRowMiddle(owner, row);
 
             var isNew = members.All(m => m.IsNew);
 
-            var stub = new QueryTreeLine(edge, fromY, lane, fromY, isNew);
+            var stub = new QueryTreeLine(isBottom ? lane : edge, fromY, lane, fromY, isNew);
 
             double GetLeft(QueryTreeLayoutNode child)
                 => isRight
                     ? Math.Max(owner.X + OwnedIndent, owner.X + owner.Width - OwnedIndent - child.Width) + child.Before
                     : owner.X + OwnedIndent + child.Before;
 
-            Scene.Lines.Add(stub);
+            if (!isBottom)
+            {
+                Scene.Lines.Add(stub);
+            }
 
             var bottom = fromY;
+
+            var isStraight = false;
 
             foreach (var child in members)
             {
@@ -176,9 +156,39 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
                 var target = child.Node;
 
+                if (target.Operator is not null)
+                {
+                    var titleY = target.Y + GetTitleMiddle(target);
+
+                    var entry = new QueryTreeLine(lane, titleY, lane < target.X ? target.X : target.X + target.Width, titleY, child.IsNew);
+
+                    Scene.Lines.Add(entry);
+
+                    AddConnection(owner, row, target, stub, new QueryTreeLine(lane, fromY, lane, titleY, child.IsNew), entry);
+
+                    bottom = titleY;
+
+                    continue;
+                }
+
                 var aboveY = target.Y - (child.IsEntering(isInside) ? PanelPadding + ContainerMargin : Tree.EndLead);
 
                 var centre = target.X + target.Width / 2;
+
+                var isUnder = centre > owner.X && centre < owner.X + owner.Width;
+
+                if (isBottom && (isInside || target.IsOutside) && index == 0 && members.Count == 1 && isUnder)
+                {
+                    var straight = new QueryTreeLine(centre, fromY, centre, target.Y, child.IsNew);
+
+                    Scene.Lines.Add(straight);
+
+                    AddConnection(owner, row, target, straight);
+
+                    isStraight = true;
+
+                    continue;
+                }
 
                 var branch = new QueryTreeLine(lane, aboveY, centre, aboveY, child.IsNew);
 
@@ -193,7 +203,10 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                 bottom = aboveY;
             }
 
-            Scene.Lines.Add(new QueryTreeLine(lane, fromY, lane, bottom, isNew));
+            if (!isStraight)
+            {
+                Scene.Lines.Add(new QueryTreeLine(lane, fromY, lane, bottom, isNew));
+            }
         }
     }
 
@@ -256,22 +269,15 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
         {
             var row = members[0].Row;
 
-            if (members[0].Node.IsOutside)
-            {
-                PlaceOutsideLines(parent, row, members);
-
-                continue;
-            }
-
             lanes++;
 
-            var lane = column - node.GetFirstLane() - (lanes - 1) * node.LaneGap;
+            var lane = column - node.GetFirstLane() - (lanes - 1) * LinkGap;
 
             var fromY = parent.Y + GetRowMiddle(parent, row);
 
             var isNew = members.All(m => m.IsNew);
 
-            if (members is [var only] && Math.Abs(only.Node.Y + HeaderHeight / 2 - fromY) <= Tolerance)
+            if (members is [var only] && Math.Abs(only.Node.Y + GetTitleMiddle(only.Node) - fromY) <= Tolerance)
             {
                 var straight = new QueryTreeLine(parent.X + parent.Width, fromY, only.Node.X, fromY, isNew);
 
@@ -284,7 +290,7 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
             var stub = new QueryTreeLine(parent.X + parent.Width, fromY, lane, fromY, isNew);
 
-            var bottom = members.Max(m => m.Node.Y + HeaderHeight / 2);
+            var bottom = members.Max(m => m.Node.Y + GetTitleMiddle(m.Node));
 
             Scene.Lines.Add(stub);
 
@@ -293,15 +299,13 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                 var trunk = new QueryTreeLine(lane, fromY, lane, bottom, isNew);
 
                 Scene.Lines.Add(trunk);
-
-                SideLanes.Add((node, trunk));
             }
 
             foreach (var member in members)
             {
                 var target = member.Node;
 
-                var toY = target.Y + HeaderHeight / 2;
+                var toY = target.Y + GetTitleMiddle(target);
 
                 var branch = new QueryTreeLine(lane, toY, target.X, toY, member.IsNew);
 
@@ -309,30 +313,6 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
                 AddConnection(parent, row, target, stub, new QueryTreeLine(lane, fromY, lane, toY, isNew), branch);
             }
-        }
-    }
-
-    private void PlaceOutsideLines(QueryTreeNode parent, int row, List<QueryTreeLayoutNode> members)
-    {
-        var fromX = parent.X + parent.Width / 2;
-
-        var fromY = parent.Y + parent.Height;
-
-        foreach (var member in members)
-        {
-            var target = member.Node;
-
-            var toY = target.Y + HeaderHeight / 2;
-
-            var drop = new QueryTreeLine(fromX, fromY, fromX, toY, member.IsNew);
-
-            var branch = new QueryTreeLine(fromX, toY, target.X, toY, member.IsNew);
-
-            Scene.Lines.Add(drop);
-
-            Scene.Lines.Add(branch);
-
-            AddConnection(parent, row, target, drop, branch);
         }
     }
 

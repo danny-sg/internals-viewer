@@ -62,4 +62,23 @@ SkiaSharp resoures are unmanaged so care must be taken to dispose correctly.
 
 ## Display strings
 
-UI labels are Title Case — "Bit Pack Entries", not "Bit pack entries". Never use "..." — write "etc.".
+UI labels are Title Case — "Bit Pack Entries", not "Bit pack entries".
+
+A label made from a type or class name is split into words: "Heap Fragment", not "HeapFragment".
+
+Never show a count ("n items", "(n)", "n hidden") in a header, collapsed box, tab title or status text unless one was
+asked for.
+
+## Values
+
+- A value has at most two parts, the hex and one translation: `0x1F3A0040 (Clustered Index Seek (Node 3) Iterator)`.
+  A plain number may be `decimal (0xhex)`, with no description added.
+- Memory field values are plain numbers (`$"{value}"`, not `$"{value:N0}"`). Hex fields stay `0x`.
+- An array is an indexed list, one row per element. Never collapse it into a "Multiple" row.
+- String values are drawn maroon, without quotes. Read them with `TextLabel.GetString` and draw them with
+  `StringText.AddRuns`. Plain text such as a tab header keeps the quotes.
+
+## Shared helpers
+
+Use the shared helpers in `Helpers/` rather than a private copy: `AppResources.Get<T>`, `MenuItems.Create`,
+`KeyboardState`, `LayoutHelpers`, `ColourHelpers`, `TextLabel`, etc. Check there before writing a new one.

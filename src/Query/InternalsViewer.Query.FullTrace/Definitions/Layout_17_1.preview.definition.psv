@@ -1,5 +1,5 @@
 Version|17.0.0.0-17.*.*.*
-Type|Name|Offset|Length|Kind|Count|Writers
+Type|Name|Offset|Length|Field Type|Count|Writers
 CQScanRangeNew|Current Range|0x220|4|{0:int:names[-1=None]}||CQScanRangeNew::CQScanRangeNew,CQScanRangeNew::Open,CQScanRangeNew::SetRange
 CQScanRangeNew|Range Is Set|0x224|1|{0:byte:names[0=No;1=Yes]}||CQScanRangeNew::SetRange,CQScanNew::GetRowOrReQualifyHelper
 CQScanHash|Build Output Values|0x58|8|**CVal[]||CQScanHash::CreateInputAndOutput
@@ -144,6 +144,7 @@ CRelOp_Query|Database And Set Options|0x180|8|Pointer||CRelOp_Query::FAlgebrizeQ
 CRelOp_Query|Imprecise Column Name|0x1E8|8|Text||CRelOp_Query::SetImpreciseColumnName
 CRelOp_Query|Parameter Columns|0x2A8|8|*DRgCId||CRelOp_Query::RecordQueryParameter
 Base|RowsetNewSS|IRowsetSS
+Base|KeyRangeObject|RangeObject
 RowsetNewSS|Task|0xD0|8|Pointer||RowsetNewSS::WakeUpInternal
 RowsetNewSS|Transaction|0xE0|8|Pointer||RowsetNewSS::Init
 RowsetNewSS|Database Id|0xD8|4|Number||RowsetNewSS::Init
@@ -155,16 +156,18 @@ RowsetNewSS|Memory Object|0x130|8|Pointer||RowsetNewSS::Init
 RowsetNewSS|First Accessor|0x140|8|*SingleColAccessor||RowsetNewSS::CreateInRowExprAccessor,RowsetNewSS::ReleaseInRowExprAccessor
 RowsetNewSS|Last Accessor|0x148|8|*SingleColAccessor||RowsetNewSS::CreateInRowExprAccessor,RowsetNewSS::ReleaseInRowExprAccessor
 DatasetSession|Execution Context|0x10|0x80|DatasetExecContext||DatasetExecContext::DatasetExecContext
-DatasetSession|Usage Descriptor|0xD0|8|Pointer||DatasetSession::DatasetSession,DatasetSession::Create,HeapDataSetSession::Init
+DatasetSession|Usage Descriptor|0xD0|8|*DatasetUsageDescriptor||DatasetSession::DatasetSession,DatasetSession::Create,HeapDataSetSession::Init
 DatasetSession|Memory Object|0x1B0|8|Pointer||DatasetSession::Create,HeapDataSetSession::Init
 DatasetSession|HoBt Lock|0x1C0|8|Hex||GetHoBtLockInternal
 DatasetSession|Lock Resource|0x1C8|8|Hex||HoBtFactory::GetCacheLockResourceId,IndexDataSetSession::WakeUpInternal
 DatasetSession|Rowset|0x220|8|*RowsetNewSS||DatasetSession::Create,HeapDataSetSession::Init
+DatasetSession|HoBt Access|0xD8|0x48|HoBtAccess||DatasetSession::DatasetSession
+DatasetSession|Predicate|0x120|8|*CEsExec||DatasetSession::SetExprFilter,DatasetSession::Create,RowsetNewSS::FetchNextRow
+DatasetSession|Statistics|0x1A0|8|Pointer||DatasetSession::Create,HeapDataSetSession::Init,IndexDataSetSession::InitializeCommon
 DatasetExecContext|HoBt Access|0x00|8|*HoBtAccess||DatasetExecContext::DatasetExecContext,DatasetExecContext::WakeUp
 DatasetExecContext|Transaction|0x08|8|Pointer||DatasetExecContext::DatasetExecContext,HeapDataSetSession::WakeUpInternal
 HoBtAccess|Shared HoBt|0x08|8|Pointer||HoBtFactory::GetHoBtAccess
 HoBtAccess|Rowset Id|0x14|8|Number||HoBtAccess::Init
-HeapDataSetSession|Statistics|0x1A0|8|Pointer||HeapDataSetSession::Init,HeapDataSetSession::NullifyForInit
 HeapDataSetSession|Heap Parameters|0x318|8|Pointer||HeapDataSetSession::Init,HeapDataSetSession::NullifyForInit
 HeapDataSetSession|Scan Flags|0x328|4|Hex||HeapDataSetSession::SetRangeInternal,HeapDataSetSession::SetupNextSubScan
 HeapDataSetSession|Row Scanner|0x330|0x38|HeapRowScanner||HeapDataSetSession::HeapDataSetSession
@@ -180,3 +183,67 @@ HeapRowObject|Lock Owner|0xD8|8|Pointer||HeapFragment::LockResource,LockReferenc
 HeapRowObject|Usage Descriptor|0x100|8|Pointer||HeapDataSetSession::WakeUpInternal
 HeapRowObject|Record|0x110|8|Pointer||HeapFragment::SetupCachedRowInfo
 HeapRowObject|Page|0x288|8|Pointer||HeapDataSetSession::GetNextRowValuesInternal,HeapFragment::ReleasePageAccess
+IndexRowScanner|Execution Context|0x18|8|*DatasetExecContext||IndexDataSetSession::StartScan,IndexRowScanner::IndexRowScanner
+IndexRowScanner|B-Tree Parameters|0x20|8|*BTreeParams||IndexRowScanner::Initialize,IndexRowScanner::IndexRowScanner
+IndexRowScanner|Lock Info|0x28|8|*LckInfo||IndexRowScanner::StartScan
+IndexRowScanner|Mode 4 Lock Info|0x30|8|*LckInfo||IndexRowScanner::StartScan
+IndexRowScanner|Key Range|0x58|8|*KeyRangeObject||IndexRowScanner::StartScan,IndexRowScanner::IndexRowScanner
+IndexRowScanner|Bindings|0x60|8|*SEBindings||IndexRowScanner::SeekInternal,IndexRowScanner::IndexRowScanner
+IndexRowScanner|Read Ahead|0x98|8|Pointer||IndexRowScanner::Initialize,IndexRowScanner::StartScan,IndexRowScanner::GoDormant
+IndexRowScanner|Current Row|0xA8|8|Pointer||IndexRowScanner::EstablishInitialKeyOrderPosition,IndexDataSetSession::GetNextRowValuesInternal
+IndexRowScanner|Row Factory|0xD50|8|*BTreeRowFactory||IndexRowScanner::Initialize,IndexRowScanner::IndexRowScanner
+BTreeRow|Page Context|0x18|8|*PageContext||IndexDataSetSession::GetRowByKeyValue,IndexDataSetSession::GetNextRowValuesInternal
+BTreeRow|Page|0x20|8|Pointer||IndexDataSetSession::GetRowByKeyValue,IndexRowScanner::MoveKeyOrderToRowOnNextPage
+BTreeRow|Execution Context|0x28|8|*DatasetExecContext||BTreeRowFactory::AllocateNewBTreeRow,BTreeRow::WakeUp
+BTreeRow|B-Tree Parameters|0xF8|8|*BTreeParams||BTreeRowFactory::AllocateNewBTreeRow,IndexRowScanner::Initialize
+BTreeRow|Lock Class|0x120|8|*LockClass||BTreeRow::AcquireLock
+BTreeRow|Lock Owner|0x130|8|Pointer||BTreeRow::AcquireLock,BTreeRow::ReleaseLock,BTreeRow::BTreeRow
+BTreeRow|Transaction|0x138|8|Pointer||BTreeRow::AcquireLock
+BTreeRow|Row Factory|0x160|8|*BTreeRowFactory||BTreeRowFactory::AllocateNewBTreeRow,IndexRowScanner::Initialize
+LckInfo|Lock Class|0x10|8|*LockClass||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+LockClass|Transaction|0x08|8|Pointer||CRemotableQueryCtxt::InitLockClasses,LockClass::Allocate
+DatasetUsageDescriptor|Lock Class|0x10|8|*LockClass||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|Execution Context|0x20|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|HoBt Access|0x48|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|User Information|0x50|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|HoBt Id|0x58|8|Number||IndexDataSetSession::WakeUpInternal,HeapDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|Lock Info|0x70|0x30|LckInfo||LckInfo::PopulateLockInfo
+DatasetUsageDescriptor|Mode 4 Lock Info|0x1A0|0x30|LckInfo||LckInfo::PopulateLockInfo
+BTreeParams|Memory Object|0x08|8|Pointer||IndexDataSetSession::InitializeCommon
+BTreeParams|Page Manager|0x10|8|*IndexPageManager||IndexDataSetSession::InitializeCommon
+BTreeParams|Usage Descriptor|0x18|8|Pointer||IndexDataSetSession::InitializeCommon
+BTreeParams|Lock Count|0x20|4|Number||BTreeRow::AcquireLock,BTreeRow::ReleaseLock,PageContext::AcquireLock,PageContext::ReleaseLock
+IndexPageManager|Data Set Session|0x08|8|Pointer||IndexDataSetSession::WakeUpInternal
+IndexPageManager|B-Tree Manager|0x10|8|Pointer||IndexDataSetSession::InitializeCommon
+IndexPageManager|Statistics|0x18|8|Pointer||IndexDataSetSession::InitializeCommon
+IndexPageManager|Read Ahead|0x50|8|Pointer||IndexDataSetSession::InitializeCommon,IndexRowScanner::StartScan,IndexRowScanner::GoDormant
+IndexPageManager|Memory Object|0x90|8|Pointer||IndexDataSetSession::InitializeCommon
+IndexPageManager|User Information|0x98|8|Pointer||IndexDataSetSession::InitializeCommon
+PageContext|Execution Context|0x10|8|*DatasetExecContext||BTreeRowFactory::AllocateNewPageContext
+PageContext|B-Tree Parameters|0x18|8|*BTreeParams||BTreeRowFactory::AllocateNewPageContext
+PageContext|Page Handle|0x20|8|*PageHandle||PageContext::SetUp,IndexPageManager::ReleaseHPage
+PageContext|Buffer|0x30|8|*BUF||PageContext::SetUp,IndexRowScanner::MoveKeyOrderToRowOnNextPage
+PageContext|Page Reference Handle|0x48|8|*PageHandle||PageContext::SetUp,IndexRowScanner::MoveKeyOrderToRowOnNextPage
+PageContext|Page Manager|0x58|8|*IndexPageManager||PageContext::SetUp,IndexRowScanner::MoveKeyOrderToRowOnNextPage
+PageContext|Lock Class|0x80|8|*LockClass||PageContext::AcquireLock
+PageContext|Lock Owner|0x90|8|Pointer||PageContext::AcquireLock,PageContext::ReleaseLock
+PageContext|Transaction|0x98|8|Pointer||PageContext::AcquireLock
+KeyRangeObject|Start Key|0x08|8|*SEBindings||KeyRangeObject::CreateKeyRangeObject
+KeyRangeObject|End Key|0x10|8|*SEBindings||KeyRangeObject::CreateKeyRangeObject
+SEBindings|Column Bindings|0x00|8|Pointer||KeyRangeObject::CreateKeyRangeObject,SEBindings::CreateSEBindings
+BTreeRowFactory|First Page Context|0x00|8|Pointer||BTreeRowFactory::AllocateNewPageContext,BTreeRowFactory::~BTreeRowFactory
+BTreeRowFactory|Last Page Context|0x08|8|Pointer||BTreeRowFactory::AllocateNewPageContext,BTreeRowFactory::~BTreeRowFactory
+BTreeRowFactory|First Row|0x10|8|Pointer||BTreeRowFactory::AllocateNewBTreeRow,BTreeRowFactory::~BTreeRowFactory
+BTreeRowFactory|Last Row|0x18|8|Pointer||BTreeRowFactory::AllocateNewBTreeRow,BTreeRowFactory::~BTreeRowFactory
+BTreeRowFactory|B-Tree Parameters|0x28|8|*BTreeParams||IndexDataSetSession::InitializeCommon
+BTreeRowFactory|Execution Context|0x30|8|*DatasetExecContext||IndexDataSetSession::WakeUpInternal
+IndexDataSetSession|B-Tree Parameters|0x320|8|*BTreeParams||IndexDataSetSession::InitializeCommon,DatasetSession::Create
+IndexDataSetSession|User Information|0x328|8|Pointer||DatasetSession::Create
+IndexDataSetSession|B-Tree Manager|0x338|8|Pointer||IndexDataSetSession::InitializeCommon,DatasetSession::Create
+IndexDataSetSession|Row Scanner|0x340|8|*IndexRowScanner||IndexDataSetSession::StartScan,DatasetSession::Create
+IndexDataSetSession|Active Row Scanner|0x350|8|*IndexRowScanner||IndexDataSetSession::StartScan,IndexDataSetSession::~IndexDataSetSession
+IndexDataSetSession|Current Row|0x360|8|*BTreeRow||IndexDataSetSession::GetNextRowValuesInternal
+IndexDataSetSession|Bindings|0x368|8|*SEBindings||IndexDataSetSession::FetchRowByKeyValueInternal,SEBindings::CreateSEBindings
+IndexDataSetSession|Row Factory|0x380|0x38|BTreeRowFactory||DatasetSession::Create
+IndexDataSetSession|Lookup Row|0x3B8|8|*BTreeRow||IndexDataSetSession::GetRowByKeyValue,IndexDataSetSession::ReleaseRow
+IndexDataSetSession|Key Range|0x3C8|8|*KeyRangeObject||IndexDataSetSession::SetRangeInternal

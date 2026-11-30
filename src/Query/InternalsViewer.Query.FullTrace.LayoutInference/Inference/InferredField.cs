@@ -4,7 +4,7 @@ namespace InternalsViewer.Query.FullTrace.LayoutInference.Inference;
 
 internal sealed record InferredField(string ClassName,
                                      int Offset,
-                                     ValueKind Kind,
+                                     ObservedValueType ValueType,
                                      string? Target,
                                      string Name,
                                      InferenceConfidence Confidence,
@@ -14,14 +14,14 @@ internal sealed record InferredField(string ClassName,
                                      string? Interface = null,
                                      string? DeclaredIn = null)
 {
-    public string LayoutKind => Kind switch
+    public string LayoutFieldType => ValueType switch
     {
-        ValueKind.Object when Target is not null => $"*{Target}",
-        ValueKind.Embedded when Target is not null => Target,
-        ValueKind.List when Target is not null => $"**{Target}[]",
-        ValueKind.Text => "Text",
-        ValueKind.VirtualTable or ValueKind.Code => "Function",
-        ValueKind.Number => "Number",
+        ObservedValueType.Object when Target is not null => $"*{Target}",
+        ObservedValueType.Embedded when Target is not null => Target,
+        ObservedValueType.List when Target is not null => $"**{Target}[]",
+        ObservedValueType.Text => "Text",
+        ObservedValueType.VirtualTable or ObservedValueType.Code => "Function",
+        ObservedValueType.Number => "Number",
         _ => "Pointer"
     };
 }

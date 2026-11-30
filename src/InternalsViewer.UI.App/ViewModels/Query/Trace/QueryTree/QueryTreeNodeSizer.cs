@@ -41,25 +41,6 @@ internal static class QueryTreeNodeSizer
 
             item.Node.Height = GetHeight(item.Node);
         }
-
-        MatchHatWidths(items);
-    }
-
-    private static void MatchHatWidths(IReadOnlyList<QueryTreeLayoutItem> items)
-    {
-        var nodes = items.ToDictionary(i => i.Node.Id, i => i.Node);
-
-        foreach (var item in items.Where(i => i.IsWrapped))
-        {
-            if (nodes.TryGetValue(item.Parent, out var wrapper))
-            {
-                var width = Math.Max(wrapper.Width, item.Node.Width);
-
-                wrapper.Width = width;
-
-                item.Node.Width = width;
-            }
-        }
     }
 
     private static void SetVertical(QueryTreeNode node)
@@ -96,6 +77,7 @@ internal static class QueryTreeNodeSizer
     {
         var title = node.Name.Length * NameCharacterWidth
                     + node.Badges.Sum(b => b.Name.Length * BadgeCharacterWidth + BadgeSpace)
+                    + (node.IsSteppable ? QueryTreeNode.StepButtonsWidth : 0)
                     + TextPadding * 2;
 
         if (node.Operator is { } name)

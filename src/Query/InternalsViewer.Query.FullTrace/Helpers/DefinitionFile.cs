@@ -20,7 +20,7 @@ public static class DefinitionFile
 
     private static string Prefix { get; } = $"{typeof(DefinitionFile).Assembly.GetName().Name}.{Folder}.";
 
-    public static string GetFileName(string kind, string scope = AllVersions) => $"{kind}{ScopeSeparator}{scope}{Extension}";
+    public static string GetFileName(string fileType, string scope = AllVersions) => $"{fileType}{ScopeSeparator}{scope}{Extension}";
 
     public static string GetPreviewFileName(string name) => $"{name}{PreviewExtension}";
 
@@ -35,9 +35,9 @@ public static class DefinitionFile
 
     public static bool IsVersion(string line) => line.StartsWith($"{VersionKey}{Separator}", StringComparison.Ordinal);
 
-    public static TextReader Open(string kind)
+    public static TextReader Open(string fileType)
     {
-        var fileName = GetFileName(kind);
+        var fileName = GetFileName(fileType);
 
         var text = ReadText(fileName);
 
@@ -46,9 +46,9 @@ public static class DefinitionFile
             : throw new InvalidDataException($"{fileName} does not start with {GetVersionLine(AllVersions)}");
     }
 
-    public static IEnumerable<(string Name, TextReader Reader)> OpenAll(string kind)
+    public static IEnumerable<(string Name, TextReader Reader)> OpenAll(string fileType)
     {
-        var start = $"{kind}{ScopeSeparator}";
+        var start = $"{fileType}{ScopeSeparator}";
 
         foreach (var fileName in GetFileNames().Where(n => n.StartsWith(start, StringComparison.Ordinal)))
         {

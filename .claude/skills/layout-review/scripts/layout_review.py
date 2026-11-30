@@ -122,10 +122,10 @@ def describe_field(field):
     if layout := field.get("layout"):
         declared = f" from {layout['declaredIn']}" if layout.get("declaredIn") else ""
 
-        parts.append(f"layout {layout['name']} {layout['kind']}{declared}")
+        parts.append(f"layout {layout['name']} {layout['fieldType']}{declared}")
 
     if inferred := field.get("inferred"):
-        parts.append(f"inferred {inferred['name']} {inferred['kind']} {inferred['confidence']} x{inferred['instances']}")
+        parts.append(f"inferred {inferred['name']} {inferred['fieldType']} {inferred['confidence']} x{inferred['instances']}")
 
         if inferred.get("declaredIn"):
             parts.append(f"set by {inferred['declaredIn']} constructor")
@@ -149,12 +149,12 @@ def describe_match(match):
     parts = [f"{match['offset']:<7}{match['status']:<10}"]
 
     if layout := match.get("layout"):
-        parts.append(f"layout {layout['name']} {layout['kind']}")
+        parts.append(f"layout {layout['name']} {layout['fieldType']}")
 
     if match.get("embeddedIn"):
         parts.append(f"embedded {match['embeddedIn']} {match['embeddedOffset']}")
 
-    parts.append(f"known {match['name']} {match['kind']} ({match['size']}) {match['confidence']} x{match['instances']}")
+    parts.append(f"known {match['name']} {match['fieldType']} ({match['size']}) {match['confidence']} x{match['instances']}")
 
     if match["writers"]:
         parts.append("writers " + ", ".join(match["writers"][:MAXIMUM_WRITERS]))

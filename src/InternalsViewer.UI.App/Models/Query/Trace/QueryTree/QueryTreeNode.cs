@@ -25,6 +25,12 @@ public sealed class QueryTreeNode
 
     public const double VerticalNameWidth = 14;
 
+    public const double StepSize = 10;
+
+    public const double StepGap = 5;
+
+    public const double StepButtonsWidth = 2 * (StepSize + StepGap);
+
     public required long Id { get; init; }
 
     public required string Name { get; init; }
@@ -71,6 +77,8 @@ public sealed class QueryTreeNode
 
     public bool IsContainerCollapsed { get; init; }
 
+    public bool IsSteppable { get; init; }
+
     public IReadOnlyList<QueryTreeBadge> Badges { get; init; } = [];
 
     public IReadOnlyList<QueryTreeRow> Rows { get; init; } = [];
@@ -86,6 +94,10 @@ public sealed class QueryTreeNode
     public Action? CollapseAll { get; init; }
 
     public Action? ToggleContainer { get; init; }
+
+    public Action? StepBack { get; init; }
+
+    public Action? Step { get; init; }
 
     public Action<bool>? Hover { get; init; }
 }

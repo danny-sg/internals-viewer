@@ -69,7 +69,7 @@ public sealed class EventPropertyGenerator : IIncrementalGenerator
             }
         }
 
-        var link = LinkKind(property.Type);
+        var link = GetLinkType(property.Type);
 
         if (link is not null)
         {
@@ -99,7 +99,7 @@ public sealed class EventPropertyGenerator : IIncrementalGenerator
                                  property.Locations.FirstOrDefault()?.SourceSpan.Start ?? 0);
     }
 
-    private static string? LinkKind(ITypeSymbol type)
+    private static string? GetLinkType(ITypeSymbol type)
     {
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } named)
         {

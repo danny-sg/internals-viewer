@@ -4,7 +4,7 @@ using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Known;
 
 internal sealed record KnownValue(string Name,
-                                  KnownValueKind Kind,
+                                  KnownValueType ValueType,
                                   ulong Number,
                                   string? Text,
                                   string? ClassPattern,
@@ -18,10 +18,10 @@ internal sealed record KnownValue(string Name,
 
     private const int FileShift = 32;
 
-    public string Value => Kind switch
+    public string Value => ValueType switch
     {
-        KnownValueKind.Text => $"{Quote}{Text}{Quote}",
-        KnownValueKind.Page => GetPageText(Number),
+        KnownValueType.Text => $"{Quote}{Text}{Quote}",
+        KnownValueType.Page => GetPageText(Number),
         _ => Number.ToString(CultureInfo.InvariantCulture)
     };
 
@@ -31,18 +31,18 @@ internal sealed record KnownValue(string Name,
 
         if (text.Length >= 2 && text[0] == Quote && text[^1] == Quote)
         {
-            return new KnownValue(name, KnownValueKind.Text, 0, text[1..^1], classPattern, source);
+            return new KnownValue(name, KnownValueType.Text, 0, text[1..^1], classPattern, source);
         }
 
         if (text.Split(PageSeparator) is [var file, var page]
             && ushort.TryParse(file, NumberStyles.None, CultureInfo.InvariantCulture, out var fileId)
             && uint.TryParse(page, NumberStyles.None, CultureInfo.InvariantCulture, out var pageId))
         {
-            return new KnownValue(name, KnownValueKind.Page, GetPage(fileId, pageId), null, classPattern, source);
+            return new KnownValue(name, KnownValueType.Page, GetPage(fileId, pageId), null, classPattern, source);
         }
 
         return TryParseNumber(text, out var number)
-            ? new KnownValue(name, KnownValueKind.Number, number, null, classPattern, source)
+            ? new KnownValue(name, KnownValueType.Number, number, null, classPattern, source)
             : null;
     }
 

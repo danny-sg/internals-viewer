@@ -5,7 +5,7 @@ namespace InternalsViewer.Query.FullTrace.LayoutInference.Inference;
 internal sealed record MatchedField(string ClassName,
                                     int Offset,
                                     int Size,
-                                    KnownValueKind Kind,
+                                    KnownValueType ValueType,
                                     string Name,
                                     InferenceConfidence Confidence,
                                     int InstanceCount,
@@ -17,10 +17,10 @@ internal sealed record MatchedField(string ClassName,
 {
     private const string PageFormat = "{4:ushort}:{0:uint}";
 
-    public string LayoutKind => Kind switch
+    public string LayoutFieldType => ValueType switch
     {
-        KnownValueKind.Page => PageFormat,
-        KnownValueKind.Text => "Text",
+        KnownValueType.Page => PageFormat,
+        KnownValueType.Text => "Text",
         _ => "Number"
     };
 }

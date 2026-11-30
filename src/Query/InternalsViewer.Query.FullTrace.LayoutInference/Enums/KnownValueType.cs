@@ -2,7 +2,7 @@ using System.ComponentModel;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 
-public enum KnownValueKind
+public enum KnownValueType
 {
     [Description("Number")]
     Number,

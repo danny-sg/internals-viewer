@@ -5,13 +5,13 @@ namespace InternalsViewer.Query.FullTrace.Compilation;
 
 internal sealed class TraceCompilationDefinition
 {
-    private const string SummaryKind = "CompilationSummary";
+    private const string SummaryFileType = "CompilationSummary";
 
     private const string TextKey = "Text";
 
     private const string TokenKey = "Token";
 
-    private const string TokenKindKey = "Token Kind";
+    private const string TokenTypeKey = "Token Type";
 
     private const string TokenOffsetKey = "Token Offset";
 
@@ -35,7 +35,7 @@ internal sealed class TraceCompilationDefinition
 
     public string TokenFunction { get; private set; } = string.Empty;
 
-    public string TokenKindFunction { get; private set; } = string.Empty;
+    public string TokenTypeFunction { get; private set; } = string.Empty;
 
     public string TokenOffsetFunction { get; private set; } = string.Empty;
 
@@ -77,8 +77,8 @@ internal sealed class TraceCompilationDefinition
                     definition.TokenFunction = function;
                     break;
 
-                case [TokenKindKey, var function]:
-                    definition.TokenKindFunction = function;
+                case [TokenTypeKey, var function]:
+                    definition.TokenTypeFunction = function;
                     break;
 
                 case [TokenOffsetKey, var function, var slot, var lead]:
@@ -116,11 +116,11 @@ internal sealed class TraceCompilationDefinition
         => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : throw Refuse(line);
 
     private static InvalidDataException Refuse(string line)
-        => new($"{DefinitionFile.GetFileName(SummaryKind)} has a line it cannot read: {line}");
+        => new($"{DefinitionFile.GetFileName(SummaryFileType)} has a line it cannot read: {line}");
 
     private static TraceCompilationDefinition ReadDefault()
     {
-        using var reader = DefinitionFile.Open(SummaryKind);
+        using var reader = DefinitionFile.Open(SummaryFileType);
 
         return Read(reader);
     }

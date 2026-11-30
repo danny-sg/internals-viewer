@@ -9,7 +9,7 @@ Version|All
 #     the query text is the longest text block allocated under Function, at most Depth frames above the allocation
 # Token|<Function>
 #     each call reads one token, and returns the token's id
-# Token Kind|<Function>
+# Token Type|<Function>
 #     a call inside a token call that returns the token's kind
 # Token Offset|<Function>|<Slot>|<Lead>
 #     a call inside a token call whose integer argument Slot holds the token's byte offset into the text, Lead bytes ahead
@@ -35,7 +35,7 @@ Version|All
 #
 Text|CSql::Init|4
 Token|CLexer::LGetToken
-Token Kind|CLexer::GetTokenType
+Token Type|CLexer::GetTokenType
 Token Offset|CParser::Event_GettingTokenType|1|2
 Grammar|SqlSemantics::DoSemantics__|__
 Bind|Bind

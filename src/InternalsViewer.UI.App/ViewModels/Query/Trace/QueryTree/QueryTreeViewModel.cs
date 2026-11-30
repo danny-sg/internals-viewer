@@ -153,6 +153,10 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
     private TraceCompileTree? ShownTree { get; set; }
 
+    private Action? PreviousInstructionStep { get; set; }
+
+    private Action? NextInstructionStep { get; set; }
+
     private TracePosition? ShownPosition { get; set; }
 
     private IReadOnlyDictionary<long, string> ShownNames { get; set; } = new Dictionary<long, string>();
@@ -219,6 +223,16 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         Loader.Cancel();
 
         Scene = QueryTreeScene.Empty;
+    }
+
+    internal static (TraceCompileSnapshotNode? Previous, TraceCompileSnapshotNode? Next) GetNearestSteps(
+        IEnumerable<TraceCompileSnapshotNode> snapshots,
+        Func<TracePosition, bool> isAllowed)
+    {
+        var steppable = snapshots.Where(s => s.IsSteppable).ToList();
+
+        return (steppable.Where(s => s.PreviousStep is { } point && isAllowed(point.Position)).MaxBy(s => s.PreviousStep!.Value.Position),
+                steppable.Where(s => s.NextStep is { } point && isAllowed(point.Position)).MinBy(s => s.NextStep!.Value.Position));
     }
 
     internal static TracePoint? GetRow(IReadOnlyList<TracePoint> rows, TracePosition current, bool isNext)
@@ -298,16 +312,23 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         var hasValue = snapshot.Headings.Count == 0 && (snapshot.IsData || snapshot.Properties.Any(p => p.IsValue));
 
-        return new QueryTreeFieldMenu(() => GetFieldChoices(tree, root, snapshot.LayoutClass, hasValue),
-                                      field => ToggleField(tree, root, snapshot.LayoutClass, hasValue, field),
+        return new QueryTreeFieldMenu(() => GetFieldChoices(tree, root, snapshot, hasValue),
+                                      field => ToggleField(tree, root, snapshot, hasValue, field),
                                       () => ResetFields(snapshot.LayoutClass));
     }
 
-    private List<QueryTreeFieldChoice> GetFieldChoices(TraceCompileTree tree, int root, string layoutClass, bool hasValue)
+    private List<QueryTreeFieldChoice> GetFieldChoices(TraceCompileTree tree,
+                                                       int root,
+                                                       TraceCompileSnapshotNode snapshot,
+                                                       bool hasValue)
     {
+        var layoutClass = snapshot.LayoutClass;
+
         var setting = FieldSettings.GetValueOrDefault(layoutClass);
 
-        var choices = tree.GetFieldChoices(layoutClass, root).ToList();
+        var choices = tree.GetFieldChoices(layoutClass, root)
+                          .Select(c => snapshot.UnusedFields.Contains(c.Name) ? c with { IsDefault = false } : c)
+                          .ToList();
 
         if ((hasValue || setting?.Hidden.Contains(TraceCompileFields.ValueField) == true)
             && choices.TrueForAll(c => c.Name != TraceCompileFields.ValueField))
@@ -323,12 +344,14 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                                 c.IsDefault))];
     }
 
-    private void ToggleField(TraceCompileTree tree, int root, string layoutClass, bool hasValue, string field)
+    private void ToggleField(TraceCompileTree tree, int root, TraceCompileSnapshotNode snapshot, bool hasValue, string field)
     {
-        if (GetFieldChoices(tree, root, layoutClass, hasValue).FirstOrDefault(c => c.Name == field) is not { } choice)
+        if (GetFieldChoices(tree, root, snapshot, hasValue).FirstOrDefault(c => c.Name == field) is not { } choice)
         {
             return;
         }
+
+        var layoutClass = snapshot.LayoutClass;
 
         var setting = FieldSettings.GetValueOrDefault(layoutClass) ?? new QueryTreeFieldSetting();
 
@@ -337,6 +360,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         if (!changes.Remove(field))
         {
             changes.Add(field);
+
+            (choice.IsDefault ? setting.Shown : setting.Hidden).Remove(field);
         }
 
         if (setting.Shown.Count + setting.Hidden.Count == 0)
@@ -401,6 +426,12 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
     [RelayCommand]
     private void NextRow() => MoveRow(true);
+
+    [RelayCommand]
+    private void PreviousInstruction() => PreviousInstructionStep?.Invoke();
+
+    [RelayCommand]
+    private void NextInstruction() => NextInstructionStep?.Invoke();
 
     private void MoveRow(bool isNext)
     {
@@ -510,6 +541,10 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         KeepFixedLayout(load.Fixed, isNewTree);
 
         ShownFields = load.Fields;
+
+        PreviousInstructionStep = load.PreviousInstruction;
+
+        NextInstructionStep = load.NextInstruction;
 
         Scene = load.Scene;
 
@@ -627,7 +662,11 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                  GetStatus(tree, parts.At),
                                  IsCompilation ? GetChange(tree, parts.At) : null,
                                  fixedLayout,
-                                 parts.Fields);
+                                 parts.Fields)
+        {
+            PreviousInstruction = parts.PreviousInstruction,
+            NextInstruction = parts.NextInstruction
+        };
     }
 
     private void KeepFixedLayout(QueryTreeFixedLayout? layout, bool isNewTree)
@@ -668,7 +707,10 @@ public sealed partial class QueryTreeViewModel : ObservableObject
             return null;
         }
 
+        var position = tree.GetLayoutPoint(at)?.Position ?? run.Span.From.Position;
+
         if (known.FirstOrDefault(f => f.FieldsVersion == fieldsVersion
+                                      && f.Position == position
                                       && f.Matches(tree, root, collapsedNodes, toggledRows, toggledLists, collapsedContainers)) is { } found)
         {
             return found;
@@ -676,7 +718,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         var parts = BuildParts(tree,
                                root,
-                               tree.RunPoint?.Position ?? run.Span.From.Position,
+                               position,
                                null,
                                new Dictionary<long, string>(),
                                collapsedNodes,
@@ -689,7 +731,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         return new QueryTreeFixedLayout(tree, root, collapsedNodes, toggledRows, toggledLists, collapsedContainers, scene)
         {
-            FieldsVersion = fieldsVersion
+            FieldsVersion = fieldsVersion,
+            Position = position
         };
     }
 
@@ -789,7 +832,6 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                               false,
                                               isMoved ? -1 : plan.Anchors.GetValueOrDefault(snapshot.Key, -1),
                                               !isMoved && snapshot.IsOwned,
-                                              !isMoved && snapshot.IsWrapped,
                                               !isMoved && snapshot.IsOwned && snapshot.IsInput));
         }
 
@@ -808,7 +850,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                 node = GetParent(snapshot);
             }
 
-            return (node, row);
+            return (node, collapsedContainers.Contains(node) ? -1 : row);
         }
 
         var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
@@ -824,7 +866,23 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                     .DistinctBy(n => n.Key)
                                                     .ToDictionary(n => n.Key, n => n.Via));
 
-        return new QueryTreeParts(items, links, names, treeSnapshot.Unit, at, lineage, GetFields(snapshots));
+        var (previousInstruction, nextInstruction) = GetInstructionSteps(tree, root, nodeSnapshots);
+
+        return new QueryTreeParts(items, links, names, treeSnapshot.Unit, at, lineage, GetFields(snapshots))
+        {
+            PreviousInstruction = previousInstruction,
+            NextInstruction = nextInstruction
+        };
+    }
+
+    private (Action? Previous, Action? Next) GetInstructionSteps(TraceCompileTree tree,
+                                                                 int root,
+                                                                 List<TraceCompileSnapshotNode> snapshots)
+    {
+        var (previous, next) = GetNearestSteps(snapshots, p => IsInRun(tree, p));
+
+        return (previous is null ? null : GetStep(tree, previous, previous.PreviousStep, GetFieldMenu(tree, root, previous)),
+                next is null ? null : GetStep(tree, next, next.NextStep, GetFieldMenu(tree, root, next)));
     }
 
     private static Dictionary<long, string> GetFields(IReadOnlyList<TraceCompileSnapshotNode> snapshots)
@@ -834,7 +892,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         return snapshots.Where(n => detached.Contains(n.Parent)).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
     }
 
-    private static bool IsContainerRoot(TraceCompileSnapshotNode snapshot) => snapshot.Container == snapshot.Key;
+    private static bool IsContainerRoot(TraceCompileSnapshotNode snapshot)
+        => (snapshot.Container ?? snapshot.PanelRoot) == snapshot.Key;
 
     private static List<(long Node, int Row)> GetLinkedRows(ILookup<(long Node, int Row), long> anchored,
                                                             QueryTreeRowPlan plan,
@@ -1002,7 +1061,6 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     private static QueryTreeScene WithoutValues(QueryTreeScene scene)
         => new(scene.Nodes, scene.Lines, scene.Connections, scene.Hops, scene.Width, scene.Height, scene.Focus)
         {
-            Panels = scene.Panels,
             Containers = scene.Containers,
             Labels = scene.Labels,
             ValuesHidden = scene.Nodes.Select(n => n.Id).ToHashSet()
@@ -1049,7 +1107,11 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     }
 
     private string? GetOperatorName(TraceCompileSnapshotNode snapshot)
-        => snapshot.Type == TraceCompileNodeType.Iterator ? History.GetPlanNode(snapshot.Address)?.PhysicalOperator : null;
+        => snapshot.Type == TraceCompileNodeType.Iterator && History.GetPlanNode(snapshot.Address) is { } plan
+            ? GetOperatorName(plan)
+            : null;
+
+    private static string GetOperatorName(PlanNode plan) => $"{plan.PhysicalOperator} (Node {plan.NodeId})";
 
     private PlanNode? GetProfiledOperator(ulong address)
         => History.GetIteratorBlock(address) is >= 0 and var block
@@ -1095,14 +1157,14 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                     || rows.Any(r => r.IsNew)
                     || (isCollapsed && collapse.HasNewInside(snapshot.Key));
 
-        var plan = rows.Count == 0 ? GetProfiledOperator(snapshot.Address) : null;
+        var plan = GetProfiledOperator(snapshot.Address);
 
         return new QueryTreeNode
         {
             Id = snapshot.Key,
             Name = snapshot.Title,
             Detail = snapshot.Detail,
-            Operator = plan?.PhysicalOperator,
+            Operator = plan is not null ? GetOperatorName(plan) : snapshot.PanelRoot == snapshot.Key ? snapshot.Panel : null,
             OperatorIcon = plan is null ? null : PlanIconResolver.GetAssetName(plan),
             Rows = rows,
             Panel = snapshot.PanelRoot,
@@ -1122,10 +1184,31 @@ public sealed partial class QueryTreeViewModel : ObservableObject
             CollapseAll = expander.HasToggles(snapshot.Key) ? () => SetNodeExpanded(expander, snapshot.Key, false) : null,
             ToggleContainer = IsContainerRoot(snapshot) ? () => ToggleContainer(snapshot.Key) : null,
             IsContainerCollapsed = collapsedContainers.Contains(snapshot.Key),
+            IsSteppable = IsExecution && snapshot.IsSteppable,
+            StepBack = GetStep(tree, snapshot, snapshot.PreviousStep, fieldMenu),
+            Step = GetStep(tree, snapshot, snapshot.NextStep, fieldMenu),
             Hover = block >= 0 ? h => Navigator.HighlightMemory(h ? block : null) : null,
             FieldMenu = fieldMenu
         };
     }
+
+    private Action? GetStep(TraceCompileTree tree, TraceCompileSnapshotNode snapshot, TracePoint? point, QueryTreeFieldMenu? fieldMenu)
+        => IsExecution && point is { } found && IsInRun(tree, found.Position)
+            ? () => StepTo(found, snapshot.StepTurnsOn, fieldMenu)
+            : null;
+
+    private void StepTo(TracePoint point, string? turnsOn, QueryTreeFieldMenu? fieldMenu)
+    {
+        if (turnsOn is not null && fieldMenu?.GetChoices().FirstOrDefault(c => c.Name == turnsOn) is { IsShown: false })
+        {
+            fieldMenu.Toggle(turnsOn);
+        }
+
+        Navigator.MovePlayhead(point);
+    }
+
+    private static bool IsInRun(TraceCompileTree tree, TracePosition position)
+        => GetRunStage(tree) is >= 0 and var run && position >= tree.Stages[run].Span.From.Position;
 
     private static string[] GetToolTipLines(TraceCompileSnapshotNode snapshot, string? wasName)
         =>
@@ -1191,7 +1274,12 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                         string Status,
                                         QueryTreeChange? Change,
                                         QueryTreeFixedLayout? Fixed,
-                                        IReadOnlyDictionary<long, string> Fields);
+                                        IReadOnlyDictionary<long, string> Fields)
+    {
+        public Action? PreviousInstruction { get; init; }
+
+        public Action? NextInstruction { get; init; }
+    }
 
     private sealed record QueryTreeParts(List<QueryTreeLayoutItem> Items,
                                          List<QueryTreeLink> Links,
@@ -1199,7 +1287,12 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                          int Unit,
                                          TracePosition At,
                                          QueryTreeLineage Lineage,
-                                         Dictionary<long, string> Fields);
+                                         Dictionary<long, string> Fields)
+    {
+        public Action? PreviousInstruction { get; init; }
+
+        public Action? NextInstruction { get; init; }
+    }
 
     private sealed record QueryTreeFixedLayout(TraceCompileTree Tree,
                                                int Root,
@@ -1210,6 +1303,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                QueryTreeScene Scene)
     {
         public int FieldsVersion { get; init; }
+
+        public TracePosition Position { get; init; }
 
         public bool Matches(TraceCompileTree tree,
                             int root,

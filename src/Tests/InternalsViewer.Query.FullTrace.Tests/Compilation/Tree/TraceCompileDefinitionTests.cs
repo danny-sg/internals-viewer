@@ -32,8 +32,8 @@ public class TraceCompileDefinitionTests
     [InlineData("CQScanProfileNew", true)]
     [InlineData("CQScanLightProfileNew", true)]
     [InlineData("CQScanTopNew", false)]
-    public void A_Profiling_Iterator_Wraps_The_Iterator_It_Times(string className, bool expected)
-        => Assert.Equal(expected, TraceCompileDefinition.Default.IsWrapper([className], "Inputs"));
+    public void A_Profiling_Iterator_Keeps_The_Iterator_It_Times_In_Its_Container(string className, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainerField([className], "Inputs"));
 
     [Theory]
     [InlineData("CQScanProfileNew", true)]
@@ -48,6 +48,33 @@ public class TraceCompileDefinitionTests
     [InlineData("CQScanRowsetNew", "Rowset", false)]
     public void Some_Fields_Start_Off_Until_They_Are_Turned_On(string className, string field, bool expected)
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsOptional([className], field));
+
+    [Fact]
+    public void An_Executor_Steps_Between_Its_Instructions_And_Turns_On_Its_Evaluation_Stack()
+        => Assert.Equal(new TraceCompileDefinition.StepRule("Current Instruction", "Evaluation Stack"),
+                        TraceCompileDefinition.Default.GetStep(["CEsExec"]));
+
+    [Fact]
+    public void An_Executor_Lists_The_Evaluation_Stack_Of_Its_Program()
+        => Assert.Equal(new TraceCompileDefinition.EvaluationStackRule("Evaluation Stack", "Program", "Maximum Stack Depth"),
+                        TraceCompileDefinition.Default.GetEvaluationStack(["CEsExec"]));
+
+    [Fact]
+    public void A_Stack_Value_Shows_Its_Type_In_The_Third_Column()
+        => Assert.Equal(("Status,Value,Type", "{Value Type}"),
+                        (string.Join(",", TraceCompileDefinition.Default.GetHeadings(["Evaluation Stack Slot"])),
+                         TraceCompileDefinition.Default.GetThirdText(["Evaluation Stack Slot"])));
+
+    [Theory]
+    [InlineData("Query Run", "BTreeRow", "Page Context", true)]
+    [InlineData("Query Run", "CQScanNew", "Inputs", false)]
+    [InlineData("Query Run", "CEsExec", "Program", false)]
+    [InlineData("Query Run", "CXCodeInst", "Parameter 1", false)]
+    [InlineData("Query Run", "CValHash", "Partition", false)]
+    [InlineData("Execution Setup", "BTreeRow", "Page Context", false)]
+    [InlineData(null, "BTreeRow", "Page Context", false)]
+    public void In_A_Listed_Stage_A_Field_Starts_Off_Unless_A_Line_Names_It(string? stage, string className, string field, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsStartedOff(stage, [className], field));
 
     [Fact]
     public void A_Hash_Partition_Lists_Only_Its_Row_Count()
@@ -147,7 +174,7 @@ public class TraceCompileDefinitionTests
     [InlineData("CXStmtSelect", "Output Executor")]
     [InlineData("CStmtSelect", "Output Program")]
     public void A_Statement_Output_Is_A_Panel_That_Ends_At_The_Operands(string className, string field)
-        => Assert.Equal(("Output", "Operands"),
+        => Assert.Equal(("Query Output", "Operands"),
                         TraceCompileDefinition.Default.GetPanel([className], field) is { } panel ? (panel.Name, panel.EndField) : default);
 
     [Fact]
@@ -159,10 +186,7 @@ public class TraceCompileDefinitionTests
     {
         var definition = TraceCompileDefinition.Default;
 
-        Assert.Equal((false, true, true),
-                     (definition.IsWrapper(["CEsExec"], "Program"),
-                      definition.IsOwned(["CEsExec"], "Program"),
-                      definition.IsFromHeader(["CEsExec"], "Program")));
+        Assert.Equal((true, true), (definition.IsOwned(["CEsExec"], "Program"), definition.IsFromHeader(["CEsExec"], "Program")));
     }
 
     [Fact]

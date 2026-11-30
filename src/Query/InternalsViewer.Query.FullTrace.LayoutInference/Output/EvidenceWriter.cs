@@ -55,7 +55,7 @@ internal static class EvidenceWriter
         var found = row.Found;
 
         var existing = row.Existing is { } field
-            ? new EvidenceLayoutField(field.Name, LayoutText.GetKind(field), row.DeclaredIn, field.Writers)
+            ? new EvidenceLayoutField(field.Name, LayoutText.GetFieldType(field), row.DeclaredIn, field.Writers)
             : null;
 
         return new EvidenceMatch(found.ClassName,
@@ -67,8 +67,8 @@ internal static class EvidenceWriter
                                  row.Status.GetDescription(),
                                  existing,
                                  found.Name,
-                                 found.LayoutKind,
-                                 found.Kind.GetDescription(),
+                                 found.LayoutFieldType,
+                                 found.ValueType.GetDescription(),
                                  found.Values,
                                  found.Sources,
                                  found.Confidence.GetDescription(),
@@ -99,13 +99,13 @@ internal static class EvidenceWriter
     private static EvidenceField GetField(FieldComparison row)
     {
         var existing = row.Existing is { } field
-            ? new EvidenceLayoutField(field.Name, LayoutText.GetKind(field), row.DeclaredIn, field.Writers)
+            ? new EvidenceLayoutField(field.Name, LayoutText.GetFieldType(field), row.DeclaredIn, field.Writers)
             : null;
 
         var inferred = row.Inferred is { } found
             ? new EvidenceInferredField(found.Name,
-                                        found.LayoutKind,
-                                        found.Kind.GetDescription(),
+                                        found.LayoutFieldType,
+                                        found.ValueType.GetDescription(),
                                         found.Target,
                                         found.Confidence.GetDescription(),
                                         found.InstanceCount,
@@ -137,7 +137,7 @@ internal static class EvidenceWriter
                                         string Status,
                                         EvidenceLayoutField? Layout,
                                         string Name,
-                                        string Kind,
+                                        string FieldType,
                                         string Value,
                                         IReadOnlyList<string> Values,
                                         IReadOnlyList<string> Sources,
@@ -163,10 +163,10 @@ internal static class EvidenceWriter
                                         EvidenceInferredField? Inferred,
                                         string? Note);
 
-    private sealed record EvidenceLayoutField(string Name, string Kind, string? DeclaredIn, IReadOnlyList<string> Writers);
+    private sealed record EvidenceLayoutField(string Name, string FieldType, string? DeclaredIn, IReadOnlyList<string> Writers);
 
     private sealed record EvidenceInferredField(string Name,
-                                                string Kind,
+                                                string FieldType,
                                                 string Value,
                                                 string? Target,
                                                 string Confidence,

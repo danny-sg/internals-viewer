@@ -822,10 +822,10 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
             return offset == 0 ? type : GetFieldLabel(type, pointer.Block, pointer.Value, offset, position);
         }
 
-        return offset == 0 ? GetPointerKind(pointer.Block) : null;
+        return offset == 0 ? GetPointerType(pointer.Block) : null;
     }
 
-    private string? GetPointerKind(int block) => GetLastArray(block) is null ? null : GetPointerShape(block, PointerLabel);
+    private string? GetPointerType(int block) => GetLastArray(block) is null ? null : GetPointerShape(block, PointerLabel);
 
     private string GetPointerShape(int block, string pointer)
         => Store.Blocks[block].Size == MemoryHistoryPointerReader.PointerSize ? pointer : pointer + ArraySuffix;

@@ -5,7 +5,7 @@ namespace InternalsViewer.Query.FullTrace.Symbols.Categories;
 
 public sealed class ObjectCategoryTable
 {
-    private const string ObjectsKind = "ObjectCategories";
+    private const string ObjectsFileType = "ObjectCategories";
 
     private static readonly Lazy<ObjectCategoryTable> DefaultLazy = new(LoadDefault);
 
@@ -47,7 +47,7 @@ public sealed class ObjectCategoryTable
 
     private static ObjectCategoryTable LoadDefault()
     {
-        using var reader = DefinitionFile.Open(ObjectsKind);
+        using var reader = DefinitionFile.Open(ObjectsFileType);
 
         return Load(reader);
     }

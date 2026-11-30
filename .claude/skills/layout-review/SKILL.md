@@ -132,9 +132,9 @@ Each field has a status against the layout file:
 | New | The layout has nothing at that offset |
 | Not Seen | The layout has the field but no export wrote it |
 
-The inferred value kinds:
+The inferred value types:
 
-| Kind | What the slot held |
+| Value Type | What the slot held |
 | --- | --- |
 | Object | A pointer to an object of a known class. `Into +0x70` means it points inside the object |
 | Self | A pointer into its own object. A pointer to its own slot is a list link |
@@ -154,7 +154,7 @@ Other evidence terms:
   `CreateBuffer`. `Type Hint` follows when that type is a known class.
 - `Set By <class> Constructor`: the first write came from that constructor, so the field belongs to that class.
 - `From <class>`: the layout declares the field in that base class.
-- `(Object 12, Number 2)`: the slot held several kinds. A small minority usually means stale or reused memory.
+- `(Object 12, Number 2)`: the slot held several value types. A small minority usually means stale or reused memory.
 - `<Writer Class> Slot n`: the slot is written by another class's methods, so it is probably part of an embedded object
   of that class.
 - The construction chain (`constructed as A > B > C`) lists the vtables stamped at +0x00, base first.
@@ -190,7 +190,7 @@ Work down the queue. For each class:
    missing layout base is not a conflict on its own. Check class names exactly: the engine's `DatasetSession` is not
    the layout's `DataSetSession`.
 3. **Conflicts.** Decide who is wrong. A minority of other classes is stale or reused memory, and the layout is right.
-   Small numbers mixed with pointers suggest a union, so keep the layout's kind and say so. When the evidence is
+   Small numbers mixed with pointers suggest a union, so keep the layout's field type and say so. When the evidence is
    consistent and the layout is not, the layout is wrong.
 4. **Typed.** Accept the type when one class or class family holds the slot. Prefer the base class the code works
    with.

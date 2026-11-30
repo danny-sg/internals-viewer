@@ -85,6 +85,29 @@ public class StackSnapshotHookTests
     }
 
     [Fact]
+    public void An_Object_Handed_Over_As_Its_Class_Is_Read_Across_The_Objects_Inside_It()
+    {
+        var (hook, replay) = Create();
+
+        replay.Write(StackObject, new byte[0x40]);
+
+        hook.OnEntry(Call(Filler, 10, At(10, 4), [0, StackObject + 0x08, 0, 0]), replay);
+
+        hook.OnEntry(Call(Consumer, 11, At(11, 4), [0, StackObject, 0, 0]), replay);
+
+        replay.Write(StackObject + 0x10, [7, 7]);
+
+        hook.OnReturn(Call(Consumer, 11, At(20, 6)), replay);
+
+        var snapshots = hook.Build();
+
+        Assert.Equal([(StackObject + 0x08, 0, 8, 2)],
+                     snapshots.Chunks.SelectMany(c => c.Hits)
+                                     .Where(r => r.Position == At(20, 5))
+                                     .Select(r => (snapshots.Objects[r.Object].Address, r.Object, r.Offset, (int)r.Length)));
+    }
+
+    [Fact]
     public void Only_Objects_On_The_Stack_Handed_To_A_Tracked_Argument_Are_Read()
     {
         var (hook, replay) = Create();
@@ -126,7 +149,8 @@ public class StackSnapshotHookTests
                                                                 new AddressMapFunction(Filler, AddressMapOperation.Declared)
                                                                 {
                                                                     Pointers = [1, 4]
-                                                                }])),
+                                                                }]),
+                                  c => c == "BaseXact" ? 0x20 : 0),
             new FakeTraceReplay { Frames = Frames });
 
     private static TraceHookCall Call(ulong function, ulong id, TracePosition position, ulong[]? arguments = null)
