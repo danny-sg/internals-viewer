@@ -92,6 +92,7 @@ internal sealed class PageDisplayBuilder(ILogger logger, IRecordService recordSe
                     AllocationLayer = BuildIamLayer(iamPage),
                     // IAMs are not necessarily in the same file as where they are tracking. The Start Page file determines the file
                     AllocationFileId = iamPage.StartPage.FileId,
+                    AllocationStartPage = iamPage.StartPage.PageId,
                     IsRowDataTabVisible = true,
                     IsAllocationsTabVisible = true,
                     IsPfsTabVisible = false,
@@ -103,6 +104,7 @@ internal sealed class PageDisplayBuilder(ILogger logger, IRecordService recordSe
                 {
                     AllocationLayer = BuildAllocationLayer(allocationPage),
                     AllocationFileId = allocationPage.PageAddress.FileId,
+                    AllocationStartPage = GetIntervalStartPage(allocationPage.PageAddress.PageId),
                     IsAllocationsTabVisible = true,
                     IsRowDataTabVisible = true,
                     IsPfsTabVisible = false,
@@ -174,9 +176,19 @@ internal sealed class PageDisplayBuilder(ILogger logger, IRecordService recordSe
         return slots;
     }
 
+    internal static int GetIntervalStartPage(int pageId)
+    {
+        return pageId / AllocationPage.AllocationPageCount * AllocationPage.AllocationPageCount;
+    }
+
+    internal static PageAddress ToAbsoluteAddress(short fileId, int relativePageId, int startPage)
+    {
+        return new PageAddress(fileId, relativePageId + startPage);
+    }
+
     private static AllocationLayer BuildIamLayer(IamPage iamPage)
     {
-        var layer = AllocationLayerBuilder.GenerateLayer(iamPage, iamPage.StartPage.PageId);
+        var layer = AllocationLayerBuilder.GenerateLayer(iamPage, iamPage.StartPage.FileId);
 
         layer.Name = $"IAM Page {iamPage.PageAddress}";
         layer.Colour = System.Drawing.Color.Brown;
@@ -188,7 +200,7 @@ internal sealed class PageDisplayBuilder(ILogger logger, IRecordService recordSe
 
     private static AllocationLayer BuildAllocationLayer(AllocationPage allocationPage)
     {
-        var layer = AllocationLayerBuilder.GenerateLayer(allocationPage, 0);
+        var layer = AllocationLayerBuilder.GenerateLayer(allocationPage, allocationPage.PageAddress.FileId);
 
         layer.Name = $"Allocation Page {allocationPage.PageAddress}";
         layer.Colour = System.Drawing.Color.Brown;
