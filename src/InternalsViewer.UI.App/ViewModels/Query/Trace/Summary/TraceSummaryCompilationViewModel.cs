@@ -141,7 +141,7 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
 
                 position = end;
 
-                nodes.AddRange(CreateSnapshot(history, tree.GetSnapshot(end, index), end, stageKey));
+                nodes.AddRange(CreateSnapshot(history, tree.GetSnapshot(end, index, labels: history.Labels), end, stageKey));
             }
 
             if (stage.IsSection && nodes.Count == 0)

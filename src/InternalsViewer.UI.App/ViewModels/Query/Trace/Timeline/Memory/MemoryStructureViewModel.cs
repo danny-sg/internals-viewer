@@ -429,7 +429,8 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
                                                               HexAddress + (ulong)ShownBase,
                                                               [.. ShownFields.Select(f => f.Field)],
                                                               [.. values],
-                                                              [.. ShownFields.Select(f => colours[f.Colour])]);
+                                                              [.. ShownFields.Select(f => colours[f.Colour])],
+                                                              names: History.Labels);
 
         SelectedFieldRow = FieldTable.Rows.FirstOrDefault(r => r.Id == selected);
     }
@@ -923,7 +924,7 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
     }
 
     protected object GetValueCell(MemoryField field, ulong? value)
-        => MemoryFieldTableBuilder.GetValueCell(Layout, (_, p) => GetPointerCell(p), field, null, value);
+        => MemoryFieldTableBuilder.GetValueCell(Layout, (_, p) => GetPointerCell(p), field, null, value, names: History.Labels);
 
     private MemoryUsageChart? CreateChart(IReadOnlyList<TraceMemoryUsage> usage, IReadOnlyList<Colour> colours, TracePosition position)
     {

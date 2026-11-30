@@ -456,7 +456,7 @@ Direction|Query Run|Left Right
 Start|Query Run|Statement
 Listed Fields|Query Run
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
-Field|AccBindings|HoBt Name|Property
+Field|AccBindings|HoBt Id|Property
 Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|CColMetaDataCached|Columns|On
@@ -553,10 +553,9 @@ Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
 Field|HeapRowObject|HoBt Id|Property
-Field|HeapRowObject|HoBt Name|Property
 Field|HeapRowObject|Execution Context|Optional
 Field|RowsetNewSS|Data Set Session|Skip
-Field|RowsetNewSS|HoBt Name|Property
+Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse
 Field|RowsetNewSS|Row|Own
 Field|RowsetNewSS|First Accessor|On
@@ -610,20 +609,11 @@ Fill Writer|CColMetaData::CCols|0|SetMultData|0
 Fill Inside|memcpy|0|IndexDataSetSession::FetchRowByKeyValueInternal|3
 Fill Inside|memcpy|0|HeapDataSetSession::FetchRowByKeyValueInternal|3
 Fill Values|COneColMD|Type Id|0x20|Type Details
-Text|Stage|{Name}|
-Text|Statement|{Name}|
 Role|CRelOp_QuerySpec|3|Top
 Text|Expression|{Name}|{Role},{Operation?Value?Value Type}
 Text|Memo|Memo|
 Text|Group|Group {Group Id}|
 Text|Group Expression|{Name}|Groups {Child Groups},{Operation?Value?Value Type}
-Text|Plan Object|{Name}|Input {Index}
-Text|Plan Template|{Name}|{Slot}
-Text|Compiled Expression|{Name}|{Slot}
-Text|Iterator|{Name}|{Field}
-Text|Linked Object|{Name}|{Value?Field}
-Text|Embedded Object|{Name}|{Value?Field}
-Text|Bound Value|{Name}|{Value?Field}
 Class Text|DRgCId|{Field}|{Value}
 Class Text|CXCodeInst|{Handler?'End'}|{Jump},{Match},{Value},{!Value}{Role},{!Value}{!Role}Operand {Parameter 1}
 Class Text|CValEsConstXVar|{Name}|{Value},{!Value}Operand {Index},{!Value}{Value Type}
@@ -661,8 +651,6 @@ Record|BTreeRow|Record
 Record|HeapRowObject|Buffer|Slot
 Hash Row|CValHash|Partition
 HoBt Name|CTableAlias|HoBt Id
-Name Field|HoBt Name|HoBt Id
-Name Field|Object Name|Object Id
 Column Name|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Same Column|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Hash Table|CHashWorkfilePartitionGroup

@@ -161,7 +161,7 @@ CQScanNew|Execution Context|0x18|8|Pointer||::PqsWrapQScan,CXte*,CQScan*
 CBpQScan|Plan Object|0x10|8|Pointer||
 CBpXte|Plan Object|0x10|8|Pointer||
 CQScanRowsetNew|Rowset|0x48|8|*RowsetNewSS||OpenRowsetSS::OpenRowset,::CreateRowsetSort
-CQScanRowsetNew|HoBt Id|0x60|8|Number||CQScanRowsetNew::StandardGetRowset
+CQScanRowsetNew|HoBt Id|0x60|8|{0:ulong:hobt}||CQScanRowsetNew::StandardGetRowset
 CQScanRowsetNew|Prefetch Manager|0x70|8|Pointer||
 CQScanRowsetNew|Prefetch Buffer|0x80|8|Pointer||CPrefetchMgr::CreateBuffer,CQScanRowsetNew::CQScanRowsetNew
 CQScanRowsetNew|Row Bindings|0x88|8|*AccBindings||
@@ -222,12 +222,12 @@ CXteRowset|Direct Select|0x88|1|Number||CXteRowset::EnableDirectSelect
 CXteTableScan|Rowset Id|0xB0|8|*SERowsetId||
 CXteTableScan|Predicate|0x180|8|*CNonSargPred||
 CXteRange|Rowset Id|0xB0|8|*SERowsetId||
-SERowsetId|HoBt Id|0x00|8|Number||CMEDProxyIndex::GetNthRowsetId,CXteRowset::CXteRowset
+SERowsetId|HoBt Id|0x00|8|{0:ulong:hobt}||CMEDProxyIndex::GetNthRowsetId,CXteRowset::CXteRowset
 CXteRowset|Table Alias|0x170|8|Pointer||
 CXteTopSort|Top Count|0x248|8|Number||CXteTopSort::CXteTopSort
-CTableAlias|HoBt Id|0x18|8|Number||CTableAlias::CTableAlias
+CTableAlias|HoBt Id|0x18|8|{0:ulong:hobt}||CTableAlias::CTableAlias
 CTableAlias|Index Id|0x28|4|Number||CTableAlias::CTableAlias
-CTableAlias|Object Id|0x2C|4|Number||CTableAlias::CTableAlias
+CTableAlias|Object Id|0x2C|4|{0:int:object}||CTableAlias::CTableAlias
 CTableAlias|Database|0x58|8|Text||
 CTableAlias|Table|0x68|8|Text||
 CTableAlias|Index|0x70|8|Text||
@@ -376,7 +376,7 @@ CLogOp_GbAgg|Group By|0x20|8|*DRgCId||
 DRgCId|Count|0x1C|4|Number||
 DRgCId|Capacity|0x20|4|Number||
 DRgCId|Columns|0x28|8|**CValRef[Count]||
-CAlgTableMetadata|Object Id|0x84|4|Number||MDObjectVersion::GetObjectVersion
+CAlgTableMetadata|Object Id|0x84|4|{0:int:object}||MDObjectVersion::GetObjectVersion
 CAlgTableMetadata|Name Binding|0xE0|8|*CObjName||
 CAlgTableMetadata|Name|0xF0|8|*CObjName||
 CObjName|Database|0x10|8|Text||
@@ -388,12 +388,12 @@ CPhyOp_Range|Table|0x40|8|*CTableMetadata||
 CPhyOp_TableScan|Table|0x40|8|*CTableMetadata||
 CTableMetadata|Index|0xA8|8|*CIndex||
 CTableMetadata|Name|0x270|8|*CObjName||
-CTableMetadata|Object Id|0x2E8|4|Number||CAlgTableMetadata::PrepareForQP
+CTableMetadata|Object Id|0x2E8|4|{0:int:object}||CAlgTableMetadata::PrepareForQP
 CIndex|Name|0x68|8|Text||
 CIndex|Table|0x50|8|*CTableMetadata||
 CVal|Virtual Table|0x00|8|Function||
 CValConstXVar|Value|0x08|8|Pointer||
-CValSSInRow|HoBt Id|0x48|8|Number||CValSSInRow::CValSSInRow
+CValSSInRow|HoBt Id|0x48|8|{0:ulong:hobt}||CValSSInRow::CValSSInRow
 CValSSInRow|Accessor|0x70|8|*SingleColAccessor||
 CValSSInRow|Rowset|0x78|8|Pointer||
 SingleColAccessor|Bindings|0x28|8|*AccBindings||
@@ -404,20 +404,20 @@ CValExec|Entry|0x08|8|Pointer||CValRefOrdinal::PvalInvokeSpecific
 RowsetNewSS|Interface|0x70|8|Pointer||
 RowsetNewSS|Data Set Session|0xB0|8|*DatasetSession||
 RowsetNewSS|Row|0xB8|8|Pointer||RowsetNewSS::FetchNextRow,IndexDataSetSession::FetchRowByKeyValueInternal,HeapDataSetSession::GetRowByRID
-RowsetNewSS|HoBt Id|0xC8|8|Number||RowsetNewSS::Init
+RowsetNewSS|HoBt Id|0xC8|8|{0:ulong:hobt}||RowsetNewSS::Init
 RowsetNewSS|Predicate|0xE8|8|*CEsExec||
 BTreeRow|Record|0x50|8|Pointer||IndexRowScanner::*,IndexDataSetSession::GetNextRowValuesInternal,IndexDataSetSession::GetRowByKeyValue
 BTreeRow|Saved Page|0x100|6|{4:ushort}:{0:uint}||BTreeRow::SaveCurrentPosition
 HeapRowObject|Page Handle|0x40|8|Pointer||
 HeapRowObject|Slot|0x50|4|Number||HeapDataSetSession::GetNextRowValuesInternal,HeapDataSetSession::GetRowByRID
-HeapRowObject|HoBt Id|0x70|8|Number||HeapPageManager::GetPageRef
-DatasetSession|HoBt Id|0x1B8|8|Number||DatasetSession::Create,HeapDataSetSession::Init
+HeapRowObject|HoBt Id|0x70|8|{0:ulong:hobt}||HeapPageManager::GetPageRef
+DatasetSession|HoBt Id|0x1B8|8|{0:ulong:hobt}||DatasetSession::Create,HeapDataSetSession::Init
 DatasetSession|Lock Resource HoBt Id|0x1D8|8|Number||HoBtFactory::GetCacheLockResourceId,IndexDataSetSession::WakeUpInternal
 HeapDataSetSession|Heap Row|0x368|0x658|HeapRowObject||
 IndexDataSetSession|Range Start Key|0x478|8|Pointer||IndexDataSetSession::SetRangeInternal
 IndexDataSetSession|Range End Key|0x480|8|Pointer||IndexDataSetSession::SetRangeInternal
 IndexRowScanner|Row|0xB0|0xBD0|BTreeRow||
-IndexRowScanner|HoBt Id|0xC88|8|Number||IndexRowScanner::StartScan
+IndexRowScanner|HoBt Id|0xC88|8|{0:ulong:hobt}||IndexRowScanner::StartScan
 IndexRowScanner|Root Page|0xD20|6|{4:ushort}:{0:uint}||IndexPageManager::GetPageWithKey
 CXVariant|Entry|0x00|0x20|Number||
 CXVariant|Status|0x00|1|Number||
@@ -533,7 +533,7 @@ BatchVector|First Deep Page|0x18|8|Pointer||
 DeepDataPage|Next Page|0x08|8|Pointer||
 DeepDataPage|Magic|0x10|4|Hex||
 DeepDataPage|Capacity|0x14|2|Number||
-AccBindings|HoBt Id|0x00|8|Number||AccBindings::ComputeProperties
+AccBindings|HoBt Id|0x00|8|{0:ulong:hobt}||AccBindings::ComputeProperties
 AccBindings|Column Count|0x60|2|Number||
 AccBindings|Memory Object|0x68|8|Pointer||
 AccBindings|Column Bindings|0x70|8|*ColumnBinding[Column Count]||
@@ -555,7 +555,7 @@ CBpSoftPartitionPageHeader|Magic|0x1C|4|Hex||
 CBpOverflowBucketPage|Magic|0x48|4|Hex||
 ColumnStoreObjectKey|HoBt Id|0x04|6|Hex||
 ColumnStoreObjectKey|Column Id|0x0C|4|Number||
-ColumnStoreObjectKey|Object Id|0x10|4|Number||
+ColumnStoreObjectKey|Object Id|0x10|4|{0:int:object}||
 ColumnStoreObjectKey|Object Type|0x14|2|Number||
 tagDBBINDING|Ordinal|0x00|8|Number||
 tagDBBINDING|Value Offset|0x08|8|Number||

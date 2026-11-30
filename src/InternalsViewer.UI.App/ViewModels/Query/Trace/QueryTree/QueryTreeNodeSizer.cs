@@ -7,7 +7,7 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal static class QueryTreeNodeSizer
 {
-    public const double NodeWidth = 190;
+    public const double NodeWidth = QueryTreeNode.MinimumWidth;
 
     public const double MaximumNodeWidth = 360;
 
@@ -37,7 +37,7 @@ internal static class QueryTreeNodeSizer
         {
             SetVertical(item.Node);
 
-            item.Node.Width = GetWidth(item.Node);
+            item.Node.Width = item.Node.DraggedWidth is { } dragged ? Math.Max(NodeWidth, dragged) : GetWidth(item.Node);
 
             item.Node.Height = GetHeight(item.Node);
         }

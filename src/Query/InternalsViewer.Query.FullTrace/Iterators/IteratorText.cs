@@ -1,6 +1,4 @@
-using InternalsViewer.Query.FullTrace.Iterators;
-
-namespace InternalsViewer.UI.App.Helpers;
+namespace InternalsViewer.Query.FullTrace.Iterators;
 
 public static class IteratorText
 {

@@ -9,10 +9,6 @@ namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
 internal sealed partial class TraceCompileDefinition
 {
-    public const string HoBtNameField = "HoBt Name";
-
-    public const string ObjectNameField = "Object Name";
-
     private const string TreeFileType = "CompilationTree";
 
     private const string StagesKey = "Stages";
@@ -190,8 +186,6 @@ internal sealed partial class TraceCompileDefinition
 
     private const string ColumnNameKey = "Column Name";
 
-    private const string NameFieldKey = "Name Field";
-
     private const string SameColumnKey = "Same Column";
 
     private const string HashTableKey = "Hash Table";
@@ -265,6 +259,8 @@ internal sealed partial class TraceCompileDefinition
     private const char PlaceholderStart = '{';
 
     private const string DetailSeparator = " · ";
+
+    private static readonly (string Title, string Detail) DefaultText = ("{Name}", "{Value?Field}");
 
     private TraceCompileDefinition(string stageType,
                                    int linkDepth,
@@ -546,8 +542,6 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, ColumnNameRule> ColumnNames { get; init; } = [];
 
-    private Dictionary<string, string> NameFields { get; init; } = [];
-
     private Dictionary<string, ColumnNameRule> SameColumns { get; init; } = [];
 
     private HashSet<string> HashTables { get; init; } = [];
@@ -685,10 +679,6 @@ internal sealed partial class TraceCompileDefinition
 
     public string? GetObjectNameField(IEnumerable<string> classNames) => Find(ObjectNames, classNames);
 
-    public string? GetIdField(string nameField) => NameFields.GetValueOrDefault(nameField);
-
-    public IEnumerable<string> GetNameFields(string idField) => NameFields.Where(n => n.Value == idField).Select(n => n.Key);
-
     public ColumnNameRule? GetColumnName(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(ColumnNames.ContainsKey) is { } className ? ColumnNames[className] : null;
 
@@ -780,7 +770,7 @@ internal sealed partial class TraceCompileDefinition
         => type is TraceCompileNodeType.LinkedObject or TraceCompileNodeType.EmbeddedObject
            && classNames.FirstOrDefault(ClassTexts.ContainsKey) is { } className
             ? ClassTexts[className]
-            : Texts.GetValueOrDefault(type, (string.Empty, string.Empty));
+            : Texts.GetValueOrDefault(type, DefaultText);
 
     public static string Format(string template, Func<string, string?> getKey)
     {
@@ -936,8 +926,6 @@ internal sealed partial class TraceCompileDefinition
         var hobtNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var objectNames = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        var nameFields = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var columnNames = new Dictionary<string, ColumnNameRule>(StringComparer.Ordinal);
 
@@ -1214,10 +1202,6 @@ internal sealed partial class TraceCompileDefinition
                     objectNames[columns[1]] = columns[2];
                     break;
 
-                case NameFieldKey when columns.Length == FieldColumnCount && columns[1] is HoBtNameField or ObjectNameField:
-                    nameFields[columns[1]] = columns[2];
-                    break;
-
                 case ColumnNameKey when columns.Length == ColumnNameColumnCount:
                     columnNames[columns[1]] = new ColumnNameRule(columns[2], columns[3], columns[4]);
                     break;
@@ -1341,7 +1325,6 @@ internal sealed partial class TraceCompileDefinition
             Writers = writers,
             HoBtNames = hobtNames,
             ObjectNames = objectNames,
-            NameFields = nameFields,
             ColumnNames = columnNames,
             SameColumns = sameColumns,
             HashTables = hashTables,

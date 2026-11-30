@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using InternalsViewer.UI.App.Controls.Query.Timeline;
@@ -21,6 +22,8 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
         TreeControl.RouteChanged += OnRouteChanged;
 
         TreeControl.FieldsReset += OnFieldsReset;
+
+        TreeControl.NodeWidthsChanged += OnNodeWidthsChanged;
     }
 
     public QueryTreeViewModel? ViewModel => DataContext as QueryTreeViewModel;
@@ -36,6 +39,8 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
         TreeControl.RouteChanged -= OnRouteChanged;
 
         TreeControl.FieldsReset -= OnFieldsReset;
+
+        TreeControl.NodeWidthsChanged -= OnNodeWidthsChanged;
 
         Subscribe(null);
 
@@ -109,6 +114,8 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
     }
 
     private void OnRouteChanged(object? sender, long? node) => ViewModel?.SelectPath(node);
+
+    private void OnNodeWidthsChanged(object? sender, IReadOnlyDictionary<long, double?> widths) => ViewModel?.SetNodeWidths(widths);
 
     private void OnFieldsReset(object? sender, EventArgs e) => ViewModel?.ResetAllFields();
 

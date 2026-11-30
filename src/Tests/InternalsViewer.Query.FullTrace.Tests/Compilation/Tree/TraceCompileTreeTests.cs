@@ -1,7 +1,10 @@
+using InternalsViewer.Internals.Engine.Address;
+using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Replay;
@@ -2235,7 +2238,7 @@ public class TraceCompileTreeTests
 
         var properties = nodes.Single(n => n.Address == Bindings).Properties;
 
-        Assert.Equal(("TextField", "HoBt Name=dbo.HeapTable"),
+        Assert.Equal(("TextField", $"HoBt Id={BindingsHoBtId} (dbo.HeapTable)"),
                      (nodes.Single(n => n.Name == "ColumnBinding").Title, string.Join(",", properties.Select(p => $"{p.Name}={p.Value}"))));
     }
 
@@ -2254,7 +2257,7 @@ public class TraceCompileTreeTests
                                             },
                                             new Dictionary<string, IReadOnlySet<string>>
                                             {
-                                                ["AccBindings"] = new HashSet<string> { "HoBt Name", "Column Bindings" }
+                                                ["AccBindings"] = new HashSet<string> { "HoBt Id", "Column Bindings" }
                                             });
 
         var nodes = BuildBindings().GetSnapshot(At(160), 1, fields).Nodes;
@@ -2324,7 +2327,7 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Field_Ticked_By_Default_For_A_Listed_Object_Is_A_Column_Until_It_Is_Turned_Off()
+    public void A_Field_Ticked_By_Default_For_A_Listed_Object_Is_A_Column_Described_As_In_The_Memory_View_Until_It_Is_Turned_Off()
     {
         var store = Build([Block(Iterator, 0xE8, 140),
                            Block(Operator, 0x1E8, 140),
@@ -2358,7 +2361,9 @@ public class TraceCompileTreeTests
                                     .Nodes.Single(n => n.Address == Column)
                                     .Cells.Select(c => $"{c.Name}={c.Value}"));
 
-        Assert.Equal(("Producer=CXteRange", string.Empty),
+        var producer = $"0x{Operator:X16} {tree.Labels.GetPointerDescription(Operator, At(160))}";
+
+        Assert.Equal(($"Producer={producer}", string.Empty),
                      (GetCells(new HashSet<string> { "Name" }), GetCells(new HashSet<string> { "Name", "Producer" })));
     }
 
@@ -2438,29 +2443,12 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Rowset_Shows_The_Name_Of_Its_HoBt()
+    public void A_Rowset_Shows_Its_HoBt_Id_With_The_Name_Of_Its_HoBt()
     {
         var rowset = BuildRowset().GetSnapshot(At(160), 1).Nodes.Single(n => n.Name == "RowsetNewSS");
 
-        Assert.Equal("HoBt Name=dbo.ClusteredTable.pk_ClusteredTable",
+        Assert.Equal($"HoBt Id={RowsetHoBtId} (dbo.ClusteredTable.pk_ClusteredTable)",
                      string.Join(",", rowset.Properties.Select(p => $"{p.Name}={p.Value}")));
-    }
-
-    [Fact]
-    public void A_Rowset_Can_Show_Its_HoBt_Id_In_Place_Of_Its_Name()
-    {
-        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
-                                            {
-                                                ["RowsetNewSS"] = new HashSet<string> { "HoBt Id" }
-                                            },
-                                            new Dictionary<string, IReadOnlySet<string>>
-                                            {
-                                                ["RowsetNewSS"] = new HashSet<string> { "HoBt Name" }
-                                            });
-
-        var rowset = BuildRowset().GetSnapshot(At(160), 1, fields).Nodes.Single(n => n.Name == "RowsetNewSS");
-
-        Assert.Equal($"HoBt Id={RowsetHoBtId}", string.Join(",", rowset.Properties.Select(p => $"{p.Name}={p.Value}")));
     }
 
     [Fact]
@@ -2474,13 +2462,11 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Name_Field_Is_Offered_Beside_The_Id_It_Looks_Up()
+    public void An_Id_Is_One_Field_In_The_Menu_With_No_Name_Field_Beside_It()
     {
         var choices = BuildRowset().GetFieldChoices("RowsetNewSS", 1).ToList();
 
-        var id = choices.FindIndex(c => c.Name == "HoBt Id");
-
-        Assert.Equal(("HoBt Name", true, false), (choices[id + 1].Name, choices[id + 1].IsDefault, choices[id].IsDefault));
+        Assert.Equal((true, false), (choices.Single(c => c.Name == "HoBt Id").IsDefault, choices.Exists(c => c.Name == "HoBt Name")));
     }
 
     [Fact]
@@ -2492,7 +2478,7 @@ public class TraceCompileTreeTests
 
         var choices = tree.GetFieldChoices("HeapRowObject", 1).ToDictionary(c => c.Name, c => c.IsDefault);
 
-        Assert.Equal(($"HoBt Id={RowsetHoBtId},HoBt Name=dbo.ClusteredTable.pk_ClusteredTable", false),
+        Assert.Equal(($"HoBt Id={RowsetHoBtId} (dbo.ClusteredTable.pk_ClusteredTable)", false),
                      (string.Join(",", row.Properties.Select(p => $"{p.Name}={p.Value}")), choices["Execution Context"]));
     }
 
@@ -2588,11 +2574,25 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Pointer_Into_A_Buffer_Page_Shows_The_Page_Beside_Its_Address()
+    public void A_Pointer_Into_A_Buffer_Page_Is_Described_As_The_Memory_View_Describes_It()
     {
-        var row = BuildIndexRow().GetSnapshot(At(160), 1, IndexRowFields).Nodes.Single(n => n.Name == "BTreeRow");
+        var tree = BuildIndexRow();
 
-        Assert.Equal($"0x{PageFrame:X16} (1:312)", row.Properties.Single(p => p.Name == "Page").Value);
+        var pages = new ReplayBufferPool();
+
+        pages.AddSighting(new TraceBufferPage(PageFrame, new PageAddress(1, 312), (ushort)QueryDatabase, At(100)));
+
+        var trace = new TraceResult(new CallTree(), new TraceStore(new ReplayCallLog().Build(), new ReplaySpans().Build([], [])))
+        {
+            BufferPool = pages.Build()
+        };
+
+        var labels = new MemoryHistoryLabelResolver(tree.Store, trace, QueryDatabase);
+
+        var row = tree.GetSnapshot(At(160), 1, IndexRowFields, labels).Nodes.Single(n => n.Name == "BTreeRow");
+
+        Assert.Equal($"0x{PageFrame:X16} {labels.GetPointerDescription(PageFrame, At(160))}",
+                     row.Properties.Single(p => p.Name == "Page").Value);
     }
 
     [Fact]
@@ -2604,6 +2604,8 @@ public class TraceCompileTreeTests
     }
 
     private const ulong PageFrame = 0x1F5_0000_2000;
+
+    private const short QueryDatabase = 5;
 
     private static TraceCompileFields IndexRowFields { get; } = new(new Dictionary<string, IReadOnlySet<string>>
                                                                     {
@@ -2625,8 +2627,7 @@ public class TraceCompileTreeTests
                                       Compile,
                                       [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                       [Construct(Iterator, "CQScanTableScanNew", 140)],
-                                      (a, _) => classes.GetValueOrDefault(a),
-                                      getPageLocation: (a, _) => a == PageFrame ? "(1:312)" : null);
+                                      (a, _) => classes.GetValueOrDefault(a));
     }
 
     private const ulong RowsetHoBtId = 72057594047234048;

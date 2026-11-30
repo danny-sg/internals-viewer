@@ -27,6 +27,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const double LineHitDistance = 4;
 
+    private const double ResizeInside = 2;
+
+    private const double ResizeOutside = 4;
+
     private const string ExpandText = "Expand";
 
     private const string CollapseText = "Collapse";
@@ -38,6 +42,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private const string DefaultFieldsText = "Default";
 
     private const string ResetAllFieldsText = "Reset All";
+
+    private const string ResetWidthText = "Reset Width";
+
+    private const string ResetAllWidthsText = "Reset All Widths";
 
     private const string StepBackText = "Step Back";
 
@@ -69,6 +77,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         TreeCanvas.PointerExited += OnPointerExited;
         TreeCanvas.PointerWheelChanged += OnPointerWheelChanged;
         TreeCanvas.RightTapped += OnRightTapped;
+        TreeCanvas.DoubleTapped += OnDoubleTapped;
         TreeCanvas.SizeChanged += OnCanvasSizeChanged;
 
         ActualThemeChanged += OnActualThemeChanged;
@@ -79,6 +88,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     public event EventHandler<long?>? RouteChanged;
 
     public event EventHandler? FieldsReset;
+
+    public event EventHandler<IReadOnlyDictionary<long, double?>>? NodeWidthsChanged;
 
     private QueryTreePaints Paints { get; } = new();
 
@@ -99,6 +110,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private QueryTreeRow? PressRow { get; set; }
 
     private Action? PressToggle { get; set; }
+
+    private QueryTreeNode? ResizeNode { get; set; }
+
+    private double ResizeWidth { get; set; }
 
     private QueryTreeNode? HoveredNode { get; set; }
 
@@ -140,6 +155,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         TreeCanvas.PointerExited -= OnPointerExited;
         TreeCanvas.PointerWheelChanged -= OnPointerWheelChanged;
         TreeCanvas.RightTapped -= OnRightTapped;
+        TreeCanvas.DoubleTapped -= OnDoubleTapped;
         TreeCanvas.SizeChanged -= OnCanvasSizeChanged;
 
         ActualThemeChanged -= OnActualThemeChanged;
@@ -276,9 +292,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         PressOffset = new SKPoint(Viewport.OffsetX, Viewport.OffsetY);
 
-        PressToggle = HitContainerToggle(point.Position);
+        ResizeNode = HitResizeEdge(point.Position);
 
-        PressNode = PressToggle is null ? HitTest(point.Position) : null;
+        ResizeWidth = ResizeNode?.Width ?? 0;
+
+        PressToggle = ResizeNode is null ? HitContainerToggle(point.Position) : null;
+
+        PressNode = PressToggle is null && ResizeNode is null ? HitTest(point.Position) : null;
 
         PressRow = HitRow(PressNode, point.Position);
 
@@ -296,6 +316,17 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         if (!IsPressed)
         {
             UpdateHover(position);
+
+            return;
+        }
+
+        if (ResizeNode is { } resized)
+        {
+            ResizeWidth = Math.Max(QueryTreeNode.MinimumWidth, resized.Width + (position.X - PressPoint.X) / Viewport.Zoom);
+
+            TreeCanvas.Invalidate();
+
+            e.Handled = true;
 
             return;
         }
@@ -327,7 +358,14 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var position = e.GetCurrentPoint(TreeCanvas).Position;
 
-        if (!IsPanning && PressNode is { } node && ReferenceEquals(HitTest(position), node))
+        if (ResizeNode is { } resized)
+        {
+            if (Math.Abs(ResizeWidth - resized.Width) >= 1)
+            {
+                SetWidths(new Dictionary<long, double?> { [resized.Id] = ResizeWidth });
+            }
+        }
+        else if (!IsPanning && PressNode is { } node && ReferenceEquals(HitTest(position), node))
         {
             if (PressRow is { } row && ReferenceEquals(HitRow(node, position), row))
             {
@@ -399,6 +437,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         PressToggle = null;
 
+        if (ResizeNode is not null)
+        {
+            ResizeNode = null;
+
+            TreeCanvas.Invalidate();
+        }
+
         SetCursor(InputSystemCursorShape.Arrow);
     }
 
@@ -442,7 +487,11 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                       || node is not null && row is null && step is null && IsOnValue(node, position)
                       || HitListLabel(node, row, position) is not null;
 
-        SetCursor(open is not null || isValue || HoveredConnection is not null ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
+        SetCursor(HitResizeEdge(position) is not null
+                      ? InputSystemCursorShape.SizeWestEast
+                      : open is not null || isValue || HoveredConnection is not null
+                          ? InputSystemCursorShape.Hand
+                          : InputSystemCursorShape.Arrow);
 
         var toolTip = step?.ToolTip ?? row?.ToolTip ?? node?.ToolTip;
 
@@ -486,6 +535,55 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return scene.Nodes.FirstOrDefault(n => point.X >= n.X
                                                && point.X < n.X + n.Width
                                                && point.Y >= n.Y
+                                               && point.Y < n.Y + n.Height);
+    }
+
+    private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        var position = e.GetPosition(TreeCanvas);
+
+        if (HitResizeEdge(position) is { } edge)
+        {
+            SetWidths(new Dictionary<long, double?> { [edge.Id] = GetFitWidth(edge) });
+        }
+        else if (HitTest(position) is { } node
+                 && IsResizable(node)
+                 && Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.RowsTop
+                 && !IsOnChevron(node, position))
+        {
+            var width = GetFitWidth(node, HitRow(node, position));
+
+            if (width > node.Width)
+            {
+                SetWidths(new Dictionary<long, double?> { [node.Id] = width });
+            }
+        }
+        else
+        {
+            return;
+        }
+
+        e.Handled = true;
+    }
+
+    private void SetWidths(Dictionary<long, double?> widths) => NodeWidthsChanged?.Invoke(this, widths);
+
+    private static bool IsResizable(QueryTreeNode node)
+        => node is { IsStage: false } and not { IsContainerCollapsed: true, Operator: not null };
+
+    private QueryTreeNode? HitResizeEdge(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        return scene.Nodes.FirstOrDefault(n => IsResizable(n)
+                                               && point.X >= n.X + n.Width - ResizeInside / Viewport.Zoom
+                                               && point.X <= n.X + n.Width + ResizeOutside / Viewport.Zoom
+                                               && point.Y >= (n.Operator is null ? n.Y : n.Y + QueryTreeNode.OperatorHeight)
                                                && point.Y < n.Y + n.Height);
     }
 
@@ -832,6 +930,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         else if (node is not null)
         {
             AddCollapseItems(menu, node.IsCollapsed, node.Toggle, node.ExpandAll, node.CollapseAll);
+
+            if (node.DraggedWidth is not null)
+            {
+                menu.Items.Add(MenuItems.Create(ResetWidthText, () => SetWidths(new Dictionary<long, double?> { [node.Id] = null })));
+
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
         }
         else if (container is { } found)
         {
@@ -854,6 +959,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 menu.Items.Add(new MenuFlyoutSeparator());
 
                 menu.Items.Add(MenuItems.Create(ResetAllFieldsText, () => FieldsReset?.Invoke(this, EventArgs.Empty)));
+            }
+
+            if (Scene?.Nodes.Where(n => n.DraggedWidth is not null).Select(n => n.Id).ToList() is { Count: > 0 } dragged)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+
+                menu.Items.Add(MenuItems.Create(ResetAllWidthsText, () => SetWidths(dragged.ToDictionary(n => n, _ => (double?)null))));
             }
         }
 

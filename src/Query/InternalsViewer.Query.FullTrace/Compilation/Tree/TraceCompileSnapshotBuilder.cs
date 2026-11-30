@@ -18,7 +18,11 @@ using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
-internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePosition at, int root, TraceCompileFields fields)
+internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
+                                                  TracePosition at,
+                                                  int root,
+                                                  TraceCompileFields fields,
+                                                  MemoryHistoryLabelResolver labels)
 {
     private const int MaximumElements = 64;
 
@@ -3073,9 +3077,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
         => item.Type == TraceCompileNodeType.Stage || item is { Type: TraceCompileNodeType.EmbeddedObject, IsNested: false }
             ? []
             : [.. Definition.GetProperties(classes).Concat(fields.GetShown(item.LayoutClass)
-                                                                 .Where(f => (FindField(item.LayoutClass, f) is { Target: null }
-                                                                              && !Definition.IsLinkOnly(classes, f))
-                                                                             || GetIdField(item, f) is not null))
+                                                                 .Where(f => FindField(item.LayoutClass, f) is { Target: null }
+                                                                             && !Definition.IsLinkOnly(classes, f)))
                                                    .Distinct()
                                                    .Where(f => !fields.IsHidden(item.LayoutClass, f)
                                                                && IsListed(item, classes, f)
@@ -3088,11 +3091,6 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
     private string? GetPropertyText(Item item, string field)
     {
-        if (GetIdField(item, field) is { } idField)
-        {
-            return GetNameText(item, field, idField);
-        }
-
         if (GetPointerField(item, field) is { } pointerField)
         {
             if (item.Address == 0 || !Memory.TryRead(item.Address + (ulong)pointerField.Offset, out ulong pointer))
@@ -3100,7 +3098,9 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 return null;
             }
 
-            return tree.GetPageLocation(pointer, at) is { } location ? $"0x{pointer:X16} {location}" : $"0x{pointer:X16}";
+            var address = MemoryValueText.GetAddressText(pointer);
+
+            return labels.GetPointerDescription(pointer, at) is { } description ? $"{address} {description}" : address;
         }
 
         return field != ValueKey && FindField(item.LayoutClass, field) is not null
@@ -3109,7 +3109,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     }
 
     private MemoryField? GetPointerField(Item item, string field)
-        => FindField(item.LayoutClass, field) is { Target: null, IsPointer: true, IsFunction: false, IsLiteral: false } pointerField
+        => FindField(item.LayoutClass, field) is { IsPointer: true, IsFunction: false, IsLiteral: false, IsText: false } pointerField
             ? pointerField
             : null;
 
@@ -3118,28 +3118,14 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             ? item.Address != 0 ? ReadPointer(item.Address + (ulong)pointerField.Offset) : 0
             : null;
 
-    private MemoryField? GetIdField(Item item, string nameField)
-        => Definition.GetIdField(nameField) is { } idField ? FindField(item.LayoutClass, idField) : null;
-
-    private string? GetNameText(Item item, string nameField, MemoryField idField)
-    {
-        if (!TryReadNumber(item.Address + (ulong)idField.Offset, idField.Length, out var id))
-        {
-            return null;
-        }
-
-        return nameField == TraceCompileDefinition.HoBtNameField ? tree.GetHoBtName(id) : tree.GetObjectName((int)id);
-    }
-
     private List<string> GetColumns(Item item, IReadOnlyList<string> headings)
         => headings.Count == 0 && item is not { Type: TraceCompileNodeType.EmbeddedObject, IsNested: false }
             ? []
             : [.. GetTickedFields(item)
                         .Where(f => f != TraceCompileFields.ValueField && !headings.Contains(f))
-                        .Select(f => (Name: f, Field: FindField(item.LayoutClass, f), Id: GetIdField(item, f)))
-                        .Where(f => f.Field is not null || f.Id is not null)
-                        .OrderBy(f => f.Field?.Offset ?? f.Id!.Offset)
-                        .ThenBy(f => f.Id is not null)
+                        .Select(f => (Name: f, Field: FindField(item.LayoutClass, f)))
+                        .Where(f => f.Field is not null)
+                        .OrderBy(f => f.Field!.Offset)
                         .Select(f => f.Name)];
 
     private bool IsHeadingShown(Item item, IReadOnlyList<string> headings, int heading)
@@ -3170,7 +3156,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         return [.. cells,
                 .. columns.Select(c => new TraceCompileProperty(c,
-                                                                GetPropertyText(item, c) ?? GetTargetClass(item, c) ?? string.Empty,
+                                                                GetPropertyText(item, c) ?? string.Empty,
                                                                 Address: GetPointerAddress(item, c)))];
     }
 
@@ -3190,12 +3176,6 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         return found;
     }
-
-    private string? GetTargetClass(Item item, string field)
-        => FindField(item.LayoutClass, field) is { Target: { } target, IsPointer: true } pointerField
-           && ReadPointer(item.Address + (ulong)pointerField.Offset) is > 0 and var pointer
-            ? GetClassName(pointer, target)
-            : null;
 
     private bool IsColumn(IReadOnlyList<string> classes, string className, string field)
         => fields.IsShown(className, field) && Definition.GetHeadings(classes).Count > 0;
@@ -3529,16 +3509,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
             return null;
         }
 
-        return field.Format is { } format
-            ? format.GetText(Layout, value)
-            : field.IsHex
-                ? $"0x{value:X}"
-                : field.Length switch
-                {
-                    sizeof(int) => $"{(int)value}",
-                    sizeof(long) => $"{(long)value}",
-                    _ => $"{value}"
-                };
+        return MemoryValueText.GetText(Layout, field, value, tree);
     }
 
     private string? GetTargetText(ulong address, string target)

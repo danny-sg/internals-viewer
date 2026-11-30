@@ -5,6 +5,8 @@ namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
 public sealed class QueryTreeNode
 {
+    public const double MinimumWidth = 190;
+
     public const double HeaderHeight = 22;
 
     public const double RowHeight = 20;
@@ -50,6 +52,8 @@ public sealed class QueryTreeNode
     public double Y { get; set; }
 
     public double Width { get; set; }
+
+    public double? DraggedWidth { get; set; }
 
     public long? Panel { get; init; }
 

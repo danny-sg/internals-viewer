@@ -1022,6 +1022,36 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Dragged_Width_Sets_The_Width_Of_Its_Box_And_The_Box_Beside_It_Keeps_Its_Gap()
+    {
+        var before = Build([Item(0, -1), Item(1, 0), Item(2, 0)]);
+
+        var dragged = Node(1);
+
+        dragged.DraggedWidth = 500;
+
+        var after = Build([Item(0, -1), new QueryTreeLayoutItem(dragged, 0, false), Item(2, 0)]);
+
+        static double GetGap(QueryTreeScene scene) => scene.Nodes[2].X - scene.Nodes[1].X - scene.Nodes[1].Width;
+
+        Assert.Equal((500, GetGap(before)), (after.Nodes[1].Width, GetGap(after)));
+    }
+
+    [Fact]
+    public void A_Box_Dragged_Narrower_Than_Its_Text_Stops_At_The_Smallest_Box_Width()
+    {
+        var node = new QueryTreeNode { Id = 0, Name = "A Box Title Long Enough To Need More Room", Detail = string.Empty };
+
+        var natural = Build([new QueryTreeLayoutItem(node, -1, false)]).Nodes[0].Width;
+
+        node.DraggedWidth = 50;
+
+        var dragged = Build([new QueryTreeLayoutItem(node, -1, false)]).Nodes[0].Width;
+
+        Assert.Equal((true, QueryTreeNode.MinimumWidth), (natural > QueryTreeNode.MinimumWidth, dragged));
+    }
+
+    [Fact]
     public void A_Node_With_A_Data_Value_Grows_Past_The_Usual_Width_To_Fit_It()
     {
         QueryTreeNode Hash(bool isData) => new()

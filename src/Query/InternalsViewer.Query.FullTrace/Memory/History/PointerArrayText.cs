@@ -1,7 +1,4 @@
-using System.Collections.Generic;
-using System.Linq;
-
-namespace InternalsViewer.UI.App.Helpers;
+namespace InternalsViewer.Query.FullTrace.Memory.History;
 
 public static class PointerArrayText
 {

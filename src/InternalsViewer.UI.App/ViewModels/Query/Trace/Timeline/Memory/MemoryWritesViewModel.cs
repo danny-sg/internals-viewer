@@ -401,7 +401,8 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
                                                         field,
                                                         null,
                                                         value,
-                                                        getFunction: Owner.History.GetFunctionLabel);
+                                                        getFunction: Owner.History.GetFunctionLabel,
+                                                        names: Owner.History.Labels);
 
         if (change is not { } changed)
         {

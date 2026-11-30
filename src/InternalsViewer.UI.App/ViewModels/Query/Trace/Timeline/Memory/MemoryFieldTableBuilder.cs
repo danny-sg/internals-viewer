@@ -66,7 +66,8 @@ internal static class MemoryFieldTableBuilder
                                                   Func<ulong, int, string>? getBytes = null,
                                                   Func<ulong, string?>? getFunction = null,
                                                   Func<ulong, object>? getTextCell = null,
-                                                  Func<MemoryField, ulong, ulong?, object?>? getCell = null)
+                                                  Func<MemoryField, ulong, ulong?, object?>? getCell = null,
+                                                  IMemoryNameLookup? names = null)
     {
         var columns = new List<ResultColumn>
         {
@@ -85,7 +86,8 @@ internal static class MemoryFieldTableBuilder
                                                                                  values[i],
                                                                                  getBytes,
                                                                                  getFunction,
-                                                                                 getTextCell)])
+                                                                                 getTextCell,
+                                                                                 names)])
         {
             Id = i
         });
@@ -100,7 +102,8 @@ internal static class MemoryFieldTableBuilder
                                                 Func<ulong, int, string>? getBytes = null,
                                                 Func<ulong, string?>? getFunction = null,
                                                 Func<MemoryField, ulong, ulong?, object?>? getCell = null,
-                                                Func<ulong, object>? getTextCell = null)
+                                                Func<ulong, object>? getTextCell = null,
+                                                IMemoryNameLookup? names = null)
     {
         var columns = new List<ResultColumn>
         {
@@ -125,7 +128,8 @@ internal static class MemoryFieldTableBuilder
                                                             r[j],
                                                             getBytes,
                                                             getFunction,
-                                                            getTextCell))
+                                                            getTextCell,
+                                                            names))
         ])
         {
             Id = i
@@ -161,54 +165,24 @@ internal static class MemoryFieldTableBuilder
                                       ulong? value,
                                       Func<ulong, int, string>? getBytes = null,
                                       Func<ulong, string?>? getFunction = null,
-                                      Func<ulong, object>? getTextCell = null)
+                                      Func<ulong, object>? getTextCell = null,
+                                      IMemoryNameLookup? names = null)
     {
         if (value is not { } found)
         {
             return string.Empty;
         }
 
-        if (field.IsBytes)
+        return MemoryValueText.GetValueType(field) switch
         {
-            return getBytes?.Invoke(found, field.Length) ?? string.Empty;
-        }
-
-        if (field.Format is { } format)
-        {
-            return format.GetText(layout, found);
-        }
-
-        if (field.Decoder == MemoryFieldDecoder.Operand)
-        {
-            return $"{(int)(uint)found}";
-        }
-
-        if (field.Decoder == MemoryFieldDecoder.Bitmap)
-        {
-            return getPointerCell(slot, found);
-        }
-
-        if (field.Structure is not null)
-        {
-            return getPointerCell(null, found);
-        }
-
-        if (field.IsHex)
-        {
-            return $"0x{found:X8}";
-        }
-
-        if (field.IsFunction || field.IsLiteral)
-        {
-            return getFunction?.Invoke(found) ?? $"0x{found:X16}";
-        }
-
-        if (field.IsText && getTextCell is not null)
-        {
-            return getTextCell(found);
-        }
-
-        return field.IsPointer ? getPointerCell(slot, found) : $"{found}";
+            MemoryValueType.Bytes => getBytes?.Invoke(found, field.Length) ?? string.Empty,
+            MemoryValueType.Bitmap => getPointerCell(slot, found),
+            MemoryValueType.Structure => getPointerCell(null, found),
+            MemoryValueType.Function => getFunction?.Invoke(found) ?? MemoryValueText.GetAddressText(found),
+            MemoryValueType.Text when getTextCell is not null => getTextCell(found),
+            MemoryValueType.Text or MemoryValueType.Pointer => getPointerCell(slot, found),
+            _ => MemoryValueText.GetText(layout, field, found, names)
+        };
     }
 
     public static string GetStructure(List<MemoryObjectTab> tabs)

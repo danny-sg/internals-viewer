@@ -580,7 +580,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                              GetBytes,
                              owner.History.GetFunctionLabel,
                              (field, slot, value) => GetOperandCell(owner, field, slot, value),
-                             GetTextCell)
+                             GetTextCell,
+                             owner.History.Labels)
             : PutInfrastructureLast(CreateFieldTable(owner.History.Store.Layout,
                                                      GetPointerCell,
                                                      item.Address,
@@ -590,7 +591,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                                      GetBytes,
                                                      owner.History.GetFunctionLabel,
                                                      GetTextCell,
-                                                     (field, _, value) => GetBitmapCell(owner, item, field, value)),
+                                                     (field, _, value) => GetBitmapCell(owner, item, field, value),
+                                                     owner.History.Labels),
                                     item.Fields);
 
         if (IsInstructionArray(owner, item))
@@ -651,7 +653,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                    GetBytes,
                                    owner.History.GetFunctionLabel,
                                    null,
-                                   GetTextCell);
+                                   GetTextCell,
+                                   owner.History.Labels);
 
         var key = string.Join(";", slots.Rows.Select(r => string.Join(",", r)));
 

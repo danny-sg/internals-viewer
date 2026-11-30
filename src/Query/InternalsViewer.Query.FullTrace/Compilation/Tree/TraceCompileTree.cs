@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline;
@@ -8,7 +9,7 @@ using InternalsViewer.Query.FullTrace.Timeline.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
-public sealed class TraceCompileTree
+public sealed class TraceCompileTree : IMemoryNameLookup
 {
     public const int AllStages = -1;
 
@@ -94,7 +95,7 @@ public sealed class TraceCompileTree
 
     internal Func<ulong, int, TracePosition, string?> GetBufferRecord { get; private init; } = (_, _, _) => null;
 
-    internal Func<ulong, TracePosition, string?> GetPageLocation { get; private init; } = (_, _) => null;
+    internal MemoryHistoryLabelResolver Labels => field ??= new MemoryHistoryLabelResolver(Store, null, 0);
 
     internal ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition> HashPartitions { get; } = new();
 
@@ -147,8 +148,7 @@ public sealed class TraceCompileTree
                                              iteratorWrappers = null,
                                          Func<ulong, string?>? getHoBtName = null,
                                          Func<int, string?>? getObjectName = null,
-                                         Func<ulong, int, string?>? getColumnName = null,
-                                         Func<ulong, TracePosition, string?>? getPageLocation = null)
+                                         Func<ulong, int, string?>? getColumnName = null)
     {
         var thread = compile.ThreadId;
 
@@ -225,8 +225,7 @@ public sealed class TraceCompileTree
             IteratorWrappers = iteratorWrappers ?? new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>(),
             GetHoBtName = getHoBtName ?? (_ => null),
             GetObjectName = getObjectName ?? (_ => null),
-            GetColumnName = getColumnName ?? ((_, _) => null),
-            GetPageLocation = getPageLocation ?? ((_, _) => null)
+            GetColumnName = getColumnName ?? ((_, _) => null)
         };
     }
 
@@ -414,8 +413,15 @@ public sealed class TraceCompileTree
         return position < span.From.Position ? span.From.Position : position > span.To.Position ? span.To.Position : position;
     }
 
-    public TraceCompileSnapshot GetSnapshot(TracePosition position, int root = AllStages, TraceCompileFields? fields = null)
-        => new TraceCompileSnapshotBuilder(this, Clamp(position, root), root, fields ?? TraceCompileFields.Default).Build();
+    public TraceCompileSnapshot GetSnapshot(TracePosition position,
+                                            int root = AllStages,
+                                            TraceCompileFields? fields = null,
+                                            MemoryHistoryLabelResolver? labels = null)
+        => new TraceCompileSnapshotBuilder(this,
+                                           Clamp(position, root),
+                                           root,
+                                           fields ?? TraceCompileFields.Default,
+                                           labels ?? Labels).Build();
 
     public IReadOnlyList<TraceCompileFieldChoice> GetFieldChoices(string className, int root = AllStages)
     {
@@ -453,11 +459,6 @@ public sealed class TraceCompileTree
                                         : properties.Contains(field.Name) || field.Name == current);
 
                 choices.Add(new TraceCompileFieldChoice(field.Name, isDefault));
-
-                foreach (var name in Definition.GetNameFields(field.Name).Where(names.Add))
-                {
-                    choices.Add(new TraceCompileFieldChoice(name, properties.Contains(name)));
-                }
             }
         }
 
@@ -477,6 +478,10 @@ public sealed class TraceCompileTree
         => BoundReferences.TryGetValue(value, out var reference) && GetBoundValue(reference, at) == value ? reference : 0;
 
     internal string? GetName(ulong address) => Names.GetValueOrDefault(address);
+
+    string? IMemoryNameLookup.GetHoBtName(ulong hobtId) => GetHoBtName(hobtId);
+
+    string? IMemoryNameLookup.GetObjectName(int objectId) => GetObjectName(objectId);
 
     internal string? GetVtableClass(ulong vtable)
         => VtableClasses.GetOrAdd(vtable, v => GetSymbol(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null);

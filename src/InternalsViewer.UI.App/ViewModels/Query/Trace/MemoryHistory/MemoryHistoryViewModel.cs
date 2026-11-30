@@ -47,54 +47,13 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 
 public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> openCall) : ObservableObject
 {
-    private const string IteratorObject = "Iterator";
-
     private const int BitsPerByte = 8;
 
     private const int MaximumBitmapBits = 0x400;
 
-    private const string StringObject = "String";
-
     private const int StatementNodeId = -1;
 
     private const string UnknownWriter = "Unknown Writer";
-
-    private const string UnknownObject = "Unknown Object";
-
-    private const string AllocationSuffix = " Allocation";
-
-    private const string MemoryObjectPageSuffix = " Page";
-
-    private const string BufferPoolPrefix = "Buffer Pool: ";
-
-    private const string BufferFramePrefix = "Buffer Pool Frame: ";
-
-    private const string BufferSuffix = " BUF";
-
-    private const string BufferObject = "BUF";
-
-    private const string SortPageObject = "Sort Page";
-
-    private const string WorkfilePageObject = "Workfile Page";
-
-    private const string LinkedListLabel = "Linked List";
-
-    private const string PointerLabel = "Pointer";
-
-    private const string ArraySuffix = "[]";
-
-    private const string PageObject = "Page";
-
-    private const string FreedSuffix = " (Freed)";
-
-    private static readonly Dictionary<ushort, string> SystemDatabases = new()
-    {
-        [1] = "master",
-        [2] = "tempdb",
-        [3] = "model",
-        [4] = "msdb",
-        [32767] = "Resource"
-    };
 
     [ObservableProperty]
     private IReadOnlyList<TraceMemoryBlock>? _memoryBlocks;
@@ -119,7 +78,9 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public TraceTimeline? QueryTimeline => Trace?.QueryTimeline;
 
-    public MemoryHistoryBatchResolver? Batches { get; private set; }
+    public MemoryHistoryLabelResolver Labels { get; private set; } = MemoryHistoryLabelResolver.Empty;
+
+    public MemoryHistoryBatchResolver? Batches => Labels.Batches;
 
     public TracePosition WindowStart
         => ScopeStart is { } start && start > (Window?.Start.Position ?? default) ? start : Window?.Start.Position ?? default;
@@ -145,10 +106,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     private TracePosition? ScopeEnd { get; set; }
 
-    private IReadOnlyDictionary<ulong, IteratorTarget> Iterators { get; set; } = new Dictionary<ulong, IteratorTarget>();
-
-    private Dictionary<ulong, int> IteratorBlocks { get; set; } = [];
-
     private HexWatchStore WatchStore { get; } = new();
 
     private Dictionary<(ulong Batch, int Vector), SqlDbType> VectorTypes { get; } = [];
@@ -157,34 +114,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     private Func<PlanNodeIdentifier, PlanNode?>? ResolvePlanNode { get; set; }
 
-    private Dictionary<int, string?> PointerTargets { get; } = [];
-
-    private Dictionary<(int Block, ulong Offset), string> PointerFields { get; } = [];
-
-    private Dictionary<int, bool> UnnamedBlocks { get; } = [];
-
-    private Dictionary<int, bool> PointerArrayTypes { get; } = [];
-
-    private Dictionary<int, (List<MemoryHistoryPointer> Pointers, TracePosition Position)?> LastArrays { get; } = [];
-
-    private Dictionary<int, string?> PointerArrayLabels { get; } = [];
-
-    private HashSet<int> UnresolvedBlocks { get; } = [];
-
     private Dictionary<int, List<ObjectBadge>> ObjectBadges { get; } = [];
-
-    private TraceTablePartResolver? LoadedTableParts { get; set; }
-
-    private TraceTablePartResolver TableParts
-        => LoadedTableParts ??= Trace is { } trace
-            ? TraceTablePartResolver.Build(Store, trace.AddressMap, trace.Store.Calls)
-            : TraceTablePartResolver.Empty;
-
-    private MagicBytesMatcher? MagicBytes { get; set; }
-
-    private AddressMap? Map { get; set; }
-
-    private short DatabaseId { get; set; }
 
     public void SetTrace(TraceResult? trace,
                          IReadOnlyList<EngineEvent> events,
@@ -195,43 +125,19 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
         ResolvePlanNode = resolvePlanNode;
 
-        DatabaseId = database.DatabaseId;
-
         VectorTypes.Clear();
-
-        PointerTargets.Clear();
-
-        PointerFields.Clear();
-
-        UnnamedBlocks.Clear();
-
-        PointerArrayTypes.Clear();
-
-        LastArrays.Clear();
-
-        PointerArrayLabels.Clear();
-
-        UnresolvedBlocks.Clear();
 
         ObjectBadges.Clear();
 
         IsAvailable = Store.Blocks.Count > 0;
 
-        IteratorBlocks = GetIteratorBlocks();
-
-        Iterators = trace is null
-            ? new Dictionary<ulong, IteratorTarget>()
-            : IteratorTarget.Build(trace.CallTree, events, trace.PlanLink, trace.OperatorFrames);
-
-        Batches = trace is null
-            ? null
-            : new MemoryHistoryBatchResolver(Store, b => GetMapLabel(Store.Blocks[b]), b => GetAllocatingCall(b)?.Symbol);
-
-        MagicBytes = trace is null ? null : new MagicBytesMatcher(Store);
-
-        LoadedTableParts = null;
-
-        Map = trace?.AddressMap;
+        Labels = new MemoryHistoryLabelResolver(Store,
+                                                trace,
+                                                database.DatabaseId,
+                                                trace is null
+                                                    ? null
+                                                    : IteratorTarget.Build(trace.CallTree, events, trace.PlanLink, trace.OperatorFrames),
+                                                Logger);
 
         Workfiles = trace is null ? null : new WorkfileLayoutResolver(database, GetPlanNode);
 
@@ -276,13 +182,9 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
             ? (block, writes[^1].Position)
             : null;
 
-    public string GetFreedLabel(int block, ulong address)
-        => TextLabel.GetOffsetText(GetObjectName(block), (long)(address - Store.Blocks[block].Address)) + FreedSuffix;
+    public string GetFreedLabel(int block, ulong address) => Labels.GetFreedLabel(block, address);
 
-    public string? GetPointerTarget(ulong address, TracePosition position)
-        => GetPointerArray(address, position) is { } array
-            ? GetPointerArrayText(array, position)
-            : GetPointerLabel(address, position) ?? GetUntrackedLabel(address, position);
+    public string? GetPointerTarget(ulong address, TracePosition position) => Labels.GetPointerTarget(address, position);
 
     public bool IsVtable(ulong value) => Trace?.IsVtable(value) == true;
 
@@ -328,46 +230,25 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     public TraceEvaluationStack? GetEvaluationStack(ulong executor, TracePosition position)
         => Trace?.GetEvaluationStack(executor, position);
 
-    public string? GetUntrackedLabel(ulong address, TracePosition position)
-    {
-        if (Trace is not { } trace || Store.GetBlock(address, position) >= 0)
-        {
-            return null;
-        }
+    public string? GetUntrackedLabel(ulong address, TracePosition position) => Labels.GetUntrackedLabel(address, position);
 
-        if (GetBufferPage(address, position) is null && trace.AddressMap.GetEntry(address, position) is { } entry)
-        {
-            return TextLabel.Shorten(entry.VtableClassName ?? entry.ClassName ?? TraceReferenceFinder.GetAllocationName(entry));
-        }
+    public string? GetPointerDetail(ulong address) => Labels.GetPointerDetail(address);
 
-        return trace.GetModuleLabel(address);
-    }
+    public string GetPointerName(MemoryHistoryPointer pointer, TracePosition position) => Labels.GetPointerName(pointer, position);
 
-    public string? GetPointerDetail(ulong address) => IteratorText.GetDetail(Iterators.GetValueOrDefault(address));
-
-    public string GetPointerName(MemoryHistoryPointer pointer, TracePosition position)
-        => pointer.Page is { } page
-            ? GetBufferPageLabel(page)
-            : GetPointerDetail(pointer.Value) ?? GetPointerLabel(pointer.Value, position) ?? $"0x{pointer.Value:X16}";
-
-    public List<(string Name, MemoryHistoryPointer Pointer)> GetListedPointers(int block)
-        => GetLastArray(block) is { } array && GetElementNames(array) is { } names && names.Distinct().Count() > 1
-            ? [.. names.Select((name, index) => (name, array.Pointers[index]))]
-            : [];
+    public List<(string Name, MemoryHistoryPointer Pointer)> GetListedPointers(int block) => Labels.GetListedPointers(block);
 
     public List<MemoryHistoryPointer>? GetPointerArray(ulong address, TracePosition position)
-        => Store.GetBlock(address, position) is >= 0 and var block && (IsUnnamed(block) || IsPointerArrayType(block))
-            ? MemoryHistoryPointerReader.ReadArray(Store, BufferPool, address, position)
-            : null;
+        => Labels.GetPointerArray(address, position);
 
     public List<EmbeddedObject> GetEmbeddedObjects(int block, TracePosition position)
         => Trace is { } trace ? EmbeddedObjectReader.Read(AddressMap, Store, CallStore, trace.VtableClasses, block, position) : [];
 
     public TraceBufferPool BufferPool => Trace?.BufferPool ?? TraceBufferPool.Empty;
 
-    public AddressMap AddressMap => Map ?? AddressMap.Empty;
+    public AddressMap AddressMap => Trace?.AddressMap ?? AddressMap.Empty;
 
-    public IReadOnlyDictionary<ulong, IteratorTarget> IteratorTargets => Iterators;
+    public IReadOnlyDictionary<ulong, IteratorTarget> IteratorTargets => Labels.Iterators;
 
     public PlanOutputRecordReader? Records { get; init; }
 
@@ -401,30 +282,22 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public PlanNode? GetPlanNode(ulong iterator)
         => ResolvePlanNode is { } resolve
-           && Iterators.TryGetValue(iterator, out var target)
+           && Labels.Iterators.TryGetValue(iterator, out var target)
            && target.Operator?.PlanNodeIdentifier is { } identifier
             ? resolve(identifier)
             : null;
 
-    public TraceBufferReference? GetBufferPage(ulong address, TracePosition position) => Trace?.BufferPool.GetReference(address, position);
+    public TraceBufferReference? GetBufferPage(ulong address, TracePosition position) => Labels.GetBufferPage(address, position);
 
-    public string GetBufferPageLabel(TraceBufferReference reference)
-    {
-        var buffer = reference.IsBuffer ? BufferSuffix : string.Empty;
+    public string GetBufferPageLabel(TraceBufferReference reference) => Labels.GetBufferPageLabel(reference);
 
-        var prefix = reference.IsBuffer ? BufferPoolPrefix : BufferFramePrefix;
+    public bool IsQueryDatabase(TraceBufferReference reference) => Labels.IsQueryDatabase(reference);
 
-        return TextLabel.GetOffsetText($"{prefix}{GetDatabasePrefix(reference)}{reference.Page}{buffer}", reference.Offset);
-    }
+    public string GetBufferPageName(TraceBufferReference reference) => Labels.GetBufferPageName(reference);
 
-    public bool IsQueryDatabase(TraceBufferReference reference) => reference.DatabaseId == DatabaseId;
+    public bool IsBuffer(int block) => Labels.IsBuffer(block);
 
-    public string GetBufferPageName(TraceBufferReference reference) => $"{GetDatabasePrefix(reference)}{reference.Page}";
-
-    public bool IsBuffer(int block) => Trace?.BufferPool.IsBuffer(Store.Blocks[block].Address) == true;
-
-    public bool IsPage(int block)
-        => Store.Blocks[block].Size == PageData.Size && GetMapLabel(Store.Blocks[block]) == WorkfilePageReader.ClassName;
+    public bool IsPage(int block) => Labels.IsPage(block);
 
     public ScanBindingReference? FindScan(int block, TracePosition position)
     {
@@ -476,7 +349,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         }
     }
 
-    public string GetObjectName(int block) => GetDisplayLabel(block) is { Length: > 0 } name ? name : UnknownObject;
+    public string GetObjectName(int block) => Labels.GetObjectName(block);
 
     public TraceCompilation GetCompilation() => Trace?.GetCompilation() ?? TraceCompilation.Empty;
 
@@ -484,14 +357,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public string? GetCreatedTypeName(int block) => Trace?.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex);
 
-    public void ClearNames()
-    {
-        PointerTargets.Clear();
-
-        PointerArrayLabels.Clear();
-
-        UnnamedBlocks.Clear();
-    }
+    public void ClearNames() => Labels.ClearNames();
 
     public IReadOnlyList<TraceExecutor> GetExecutors() => Trace?.GetExecutors() ?? [];
 
@@ -499,7 +365,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     {
         if (!ObjectBadges.TryGetValue(block, out var badges))
         {
-            badges = ObjectCategoryTable.Default.GetBadges(GetClassName(block));
+            badges = ObjectCategoryTable.Default.GetBadges(Labels.GetClassName(block));
 
             ObjectBadges[block] = badges;
         }
@@ -507,71 +373,17 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         return badges;
     }
 
-    public int GetIteratorBlock(ulong address) => IteratorBlocks.GetValueOrDefault(address, -1);
+    public int GetIteratorBlock(ulong address) => Labels.GetIteratorBlock(address);
 
-    public IteratorTarget? GetIteratorTarget(int block)
-        => Store.Blocks[block] is var info
-           && Iterators.TryGetValue(info.Address, out var target)
-           && (GetIteratorBlock(info.Address) == block || target.Type == IteratorTargetType.PlanObject)
-            ? target
-            : null;
+    public IteratorTarget? GetIteratorTarget(int block) => Labels.GetIteratorTarget(block);
 
-    public string? GetOperatorName(int block)
-        => Store.Blocks[block] is var info
-           && Iterators.TryGetValue(info.Address, out var target)
-           && target.Operator is { PlanNodeIdentifier: not null }
-           && (GetIteratorBlock(info.Address) == block || target.Type == IteratorTargetType.PlanObject)
-            ? $"{target.TypeName} › {target.Label}"
-            : null;
+    public string? GetOperatorName(int block) => Labels.GetOperatorName(block);
 
-    public string? GetArrayElementType(int block)
-    {
-        if (Store.Blocks[block].Size <= MemoryHistoryPointerReader.PointerSize)
-        {
-            return null;
-        }
+    public string? GetArrayElementType(int block) => Labels.GetArrayElementType(block);
 
-        if (Trace?.GetDeclaredType(block) is { } declared)
-        {
-            return Store.Layout.GetKnownSize(declared) == MemoryHistoryPointerReader.PointerSize ? declared : null;
-        }
+    public string? GetLayoutType(int block) => Labels.GetLayoutType(block);
 
-        return GetLastArray(block) is { } array
-            ? array.Pointers.Select(p => GetElementType(p, array.Position)).Distinct().ToList() is [{ } type] ? type : PointerLabel
-            : null;
-    }
-
-    public string? GetLayoutType(int block)
-    {
-        if (IsBuffer(block))
-        {
-            return BufferObject;
-        }
-
-        var vtableClass = GetVtableLabel(Store.Blocks[block]) ?? (IsUnclassified(block) ? Trace?.GetVtableClass(block) : null);
-
-        var type = Trace?.GetDeclaredType(block)
-                   ?? GetLayoutAllocationName(block)
-                   ?? Store.Layout.ResolveClass(GetMapLabel(Store.Blocks[block]), vtableClass)
-                   ?? vtableClass;
-
-        return GetIteratorTarget(block) is { } target ? IteratorLayout.GetLayoutType(Store.Layout, type, target.Type) : type;
-    }
-
-    public string GetTypeName(int block)
-    {
-        if (IsBuffer(block))
-        {
-            return BufferObject;
-        }
-
-        if (IsPage(block))
-        {
-            return WorkfilePageReader.GetPageType(Store, block) == PageType.Sort ? SortPageObject : WorkfilePageObject;
-        }
-
-        return GetObjectName(block);
-    }
+    public string GetTypeName(int block) => Labels.GetTypeName(block);
 
     public CallTreeNode? GetWriter(int replayNodeIndex) => replayNodeIndex >= 0 ? Trace?.Store.Timeline.GetNode(replayNodeIndex) : null;
 
@@ -605,30 +417,15 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
             : new TraceCallLink(point, node, -1);
     }
 
-    public CallTreeNode? GetAllocatingCall(int block)
-    {
-        if (Trace is not { } trace)
-        {
-            return null;
-        }
-
-        if (!Store.Blocks[block].IsInline)
-        {
-            return Store.GetAllocatingCall(block, trace.Store.Timeline);
-        }
-
-        var writes = Store.GetWrites(block);
-
-        return writes.Count > 0 ? trace.Store.Timeline.GetNode(writes[0].ReplayNodeIndex) : null;
-    }
+    public CallTreeNode? GetAllocatingCall(int block) => Labels.GetAllocatingCall(block);
 
     public ObservableCollection<HexWatch> GetWatches(int block) => WatchStore.GetWatches(GetWatchName(block));
 
     public string GetWatchName(int block)
     {
-        var label = GetObjectLabel(block);
+        var label = Labels.GetObjectLabel(block);
 
-        return label.Length > 0 && label != IteratorObject ? label : $"0x{Store.Blocks[block].Address:X16}";
+        return label.Length > 0 && label != MemoryHistoryLabelResolver.IteratorObject ? label : $"0x{Store.Blocks[block].Address:X16}";
     }
 
     public Dictionary<string, HexWatch[]> GetWatchSnapshot() => WatchStore.GetSnapshot();
@@ -662,10 +459,10 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
                 continue;
             }
 
-            var label = GetDisplayLabel(index);
+            var label = Labels.GetDisplayLabel(index);
 
             blocks.Add(new TraceMemoryBlock(index,
-                                            label.Length > 0 ? label : UnknownObject,
+                                            label.Length > 0 ? label : MemoryHistoryLabelResolver.UnknownObject,
                                             block.Address,
                                             block.Size,
                                             block.From,
@@ -723,282 +520,12 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     private bool IsTracked(int block)
         => Store.IsCreatedWithin(block, Window?.Start.Position ?? default, Window?.End.Position ?? TracePosition.Unknown);
 
-    private Dictionary<ulong, int> GetIteratorBlocks()
-    {
-        var blocks = new Dictionary<ulong, int>();
-
-        for (var block = 0; block < Store.Blocks.Count; block++)
-        {
-            if (Store.Blocks[block] is { IsIterator: true } info
-                && (!blocks.TryGetValue(info.Address, out var current) || Store.Blocks[current].FromPosition < info.FromPosition))
-            {
-                blocks[info.Address] = block;
-            }
-        }
-
-        return blocks;
-    }
-
-    private string GetDisplayLabel(int block)
-        => GetObjectLabel(block) is { Length: > 0 } label
-            ? TextLabel.Shorten(label)
-            : GetAllocatingCall(block)?.Symbol is { Length: > 0 } symbol
-                ? Store.Blocks[block].IsStack ? symbol : symbol + AllocationSuffix
-                : string.Empty;
-
-    private string GetObjectLabel(int block) => GetTypeLabel(block) ?? GetPointerArrayLabel(block) ?? GetUnresolvedLabel(block);
-
-    private string? GetTypeLabel(int block)
-        => GetBufferLabel(block)
-           ?? Batches?.GetPart(block)?.Name
-           ?? MagicBytes?.GetClassName(block)
-           ?? GetArrayLabel(block)
-           ?? GetTablePartName(block)
-           ?? GetMemoryObjectPageLabel(Store.Blocks[block])
-           ?? GetVtableLabel(Store.Blocks[block])
-           ?? GetDeclaredLabel(block)
-           ?? GetAllocationLabel(block)
-           ?? GetContentLabel(block)
-           ?? GetListLabel(block)
-           ?? GetAllocationTypeLabel(Store.Blocks[block])
-           ?? GetMapClassName(Store.Blocks[block]);
-
-    private string GetUnresolvedLabel(int block)
-    {
-        var info = Store.Blocks[block];
-
-        var site = GetMapLabel(info);
-
-        if (!info.IsStack && Logger.IsEnabled(LogLevel.Trace) && UnresolvedBlocks.Add(block))
-        {
-            Logger.LogTrace("No type for block {Block} at 0x{Address:X16} ({Size} bytes), allocated at {Site} in {Function}",
-                            block,
-                            info.Address,
-                            info.Size,
-                            site,
-                            GetAllocatingCall(block)?.Symbol);
-        }
-
-        return site ?? (info.IsIterator ? IteratorObject : string.Empty);
-    }
-
-    private string? GetPointerArrayLabel(int block)
-    {
-        if (PointerArrayLabels.TryGetValue(block, out var label))
-        {
-            return label;
-        }
-
-        if (GetLastArray(block) is { } array)
-        {
-            label = GetElementNames(array) is { } names
-                ? PointerArrayText.GetLabel(names, Store.Blocks[block].Size != MemoryHistoryPointerReader.PointerSize)
-                : GetPointerShape(block, PointerLabel);
-        }
-
-        PointerArrayLabels[block] = label;
-
-        return label;
-    }
-
-    private List<string>? GetElementNames((List<MemoryHistoryPointer> Pointers, TracePosition Position) array)
-    {
-        var types = array.Pointers.Select(p => GetElementType(p, array.Position)).ToList();
-
-        return types.TrueForAll(t => t is null) ? null : [.. types.Select((t, i) => t ?? $"0x{array.Pointers[i].Value:X}")];
-    }
-
-    private string? GetElementType(MemoryHistoryPointer pointer, TracePosition position)
-    {
-        if (pointer.Page is { } page)
-        {
-            return page.IsBuffer ? BufferObject : PageObject;
-        }
-
-        var offset = pointer.Value - Store.Blocks[pointer.Block].Address;
-
-        if (TextLabel.Shorten(GetTypeLabel(pointer.Block)) is { } type)
-        {
-            return offset == 0 ? type : GetFieldLabel(type, pointer.Block, pointer.Value, offset, position);
-        }
-
-        return offset == 0 ? GetPointerType(pointer.Block) : null;
-    }
-
-    private string? GetPointerType(int block) => GetLastArray(block) is null ? null : GetPointerShape(block, PointerLabel);
-
-    private string GetPointerShape(int block, string pointer)
-        => Store.Blocks[block].Size == MemoryHistoryPointerReader.PointerSize ? pointer : pointer + ArraySuffix;
-
-    private (List<MemoryHistoryPointer> Pointers, TracePosition Position)? GetLastArray(int block)
-    {
-        if (!LastArrays.TryGetValue(block, out var array))
-        {
-            array = IsUnnamed(block) ? MemoryHistoryPointerReader.ReadLastArray(Store, BufferPool, block) : null;
-
-            LastArrays[block] = array;
-        }
-
-        return array;
-    }
-
-    private string? GetListLabel(int block)
-        => GetListNode(block) is { } node
-            ? node.ItemClass is { } itemClass ? $"{LinkedListLabel}: {TypeNameText.Shorten(itemClass)}" : LinkedListLabel
-            : null;
-
-    private string? GetAllocationName(int block)
-        => Trace is { } trace && IsUnclassified(block) ? trace.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex) : null;
-
-    private string? GetContentLabel(int block)
-        => Trace is { } trace && IsUnclassified(block)
-            ? trace.GetVtableClass(block) ?? (trace.GetTextLabel(block) is null ? null : StringObject)
-            : null;
-
-    private bool IsUnclassified(int block)
-        => Store.Blocks[block] is var item
-           && Trace?.AddressMap.GetClassName(item.Address, item.FromPosition, item.ToPosition) is null
-           && !item.IsStack;
-
-    private string? GetAllocationTypeLabel(MemoryHistoryBlock block)
-        => Trace is { } trace
-           && !block.IsStack
-           && trace.AddressMap.GetClassName(block.Address, block.FromPosition, block.ToPosition) is null
-            ? AllocationTypeReader.GetLabel(trace.Store.Calls, block.ReplayNodeIndex, block.Size)
-            : null;
-
-    private bool IsUnnamed(int block)
-    {
-        if (!UnnamedBlocks.TryGetValue(block, out var isUnnamed))
-        {
-            var info = Store.Blocks[block];
-
-            isUnnamed = !info.IsIterator && GetTypeLabel(block) is null;
-
-            UnnamedBlocks[block] = isUnnamed;
-        }
-
-        return isUnnamed;
-    }
-
-    private bool IsPointerArrayType(int block)
-    {
-        if (!PointerArrayTypes.TryGetValue(block, out var isPointerArray))
-        {
-            isPointerArray = !Store.Blocks[block].IsIterator
-                             && AllocationTypeReader.IsPointerArray(GetAllocationTypeLabel(Store.Blocks[block]));
-
-            PointerArrayTypes[block] = isPointerArray;
-        }
-
-        return isPointerArray;
-    }
-
-    private string? GetPointerLabel(ulong address, TracePosition position)
-    {
-        var block = Store.GetBlock(address, position);
-
-        if (block < 0)
-        {
-            return null;
-        }
-
-        if (!PointerTargets.TryGetValue(block, out var label))
-        {
-            label = GetDisplayLabel(block) is { Length: > 0 } name ? name : null;
-
-            PointerTargets[block] = label;
-        }
-
-        var offset = address - Store.Blocks[block].Address;
-
-        if (label is null)
-        {
-            return null;
-        }
-
-        if (!PointerFields.TryGetValue((block, offset), out var target))
-        {
-            target = offset == 0 ? GetStringLabel(block, label) : GetFieldLabel(label, block, address, offset, position);
-
-            PointerFields[(block, offset)] = target;
-        }
-
-        return target;
-    }
-
-    private string GetStringLabel(int block, string label)
-        => label == StringObject && Trace?.GetTextLabel(block) is { } text ? $"{label} {text}" : label;
-
-    private string GetFieldLabel(string label, int block, ulong address, ulong offset, TracePosition position)
-        => TextLabel.GetFieldText(label,
-                                  GetInterfaceName(address, position) ?? Store.Layout.GetFieldPath(GetLayoutType(block), (int)offset),
-                                  (long)offset);
-
-    private string GetPointerArrayText(List<MemoryHistoryPointer> pointers, TracePosition position)
-        => PointerArrayText.Get([.. pointers.Select(p => GetPointerName(p, position))]);
-
-    private string? GetTablePartName(int block)
-    {
-        var info = Store.Blocks[block];
-
-        if (GetVtableLabel(info) is not null
-            || Trace?.AddressMap.GetClassName(info.Address, info.FromPosition, info.ToPosition) is not null)
-        {
-            return null;
-        }
-
-        return TableParts.GetHashPart(block) is { } hash
-            ? hash.GetDescription()
-            : TableParts.GetSortPart(block) is { } sort
-                ? sort.GetDescription()
-                : null;
-    }
-
-    private string? GetDeclaredLabel(int block) => Trace?.GetDeclaredType(block) is { } type ? GetSizedLabel(block, type) : null;
-
-    private string? GetAllocationLabel(int block) => GetAllocationName(block) is { } name ? GetSizedLabel(block, name) : null;
-
-    private string? GetLayoutAllocationName(int block)
-        => GetAllocationName(block) is { } name && Store.Layout.GetFields(name).Count > 0 ? name : null;
-
-    private string GetSizedLabel(int block, string type)
-    {
-        var size = Store.Layout.GetKnownSize(type);
-
-        var bytes = Store.Blocks[block].Size;
-
-        return size > 0 && bytes > size && bytes % size == 0 ? $"{type}[{bytes / size}]" : type;
-    }
-
-    private string? GetArrayLabel(int block)
-        => Store.GetArray(block) is { } array
-           && Store.Blocks[block] is var allocation
-           && (Map?.GetVtableClassName(array.FirstElement, allocation.FromPosition, allocation.ToPosition)
-               ?? Map?.GetClassName(array.FirstElement, allocation.FromPosition, allocation.ToPosition)) is { } element
-            ? $"{element}[{array.Count}]"
-            : null;
-
     private PageAddress[] GetBufferPages(ulong buffer)
         => Trace is { } trace ? [.. trace.BufferPool.GetResidencies(buffer).Select(r => r.Page).Distinct()] : [];
 
-    private string? GetBufferLabel(int block)
-    {
-        if (!IsBuffer(block))
-        {
-            return null;
-        }
+    private bool IsAccessorBindings(int block) => Labels.GetMapLabel(Store.Blocks[block]) == AccessorBindingLayout.ClassName;
 
-        var buffer = Store.Blocks[block];
-
-        return GetBufferPage(buffer.Address, buffer.FromPosition) is { } reference
-            ? $"{BufferObject} {GetBufferPageName(reference)}"
-            : BufferObject;
-    }
-
-    private bool IsAccessorBindings(int block) => GetMapLabel(Store.Blocks[block]) == AccessorBindingLayout.ClassName;
-
-    private bool IsColumnBindings(int block) => GetMapLabel(Store.Blocks[block]) == AccessorBindingLayout.ColumnsClassName;
+    private bool IsColumnBindings(int block) => Labels.GetMapLabel(Store.Blocks[block]) == AccessorBindingLayout.ColumnsClassName;
 
     private IEnumerable<TracePosition> GetScanPositions(MemoryHistoryBlock block, TracePosition position)
     {
@@ -1014,28 +541,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
             yield return Store.GetPoint(found.FirstWrite + found.WriteCount - 1).Position;
         }
     }
-
-    private string? GetMapLabel(MemoryHistoryBlock block) => Trace?.AddressMap.GetLabel(block.Address, block.FromPosition, block.ToPosition);
-
-    private string? GetMapClassName(MemoryHistoryBlock block)
-        => Trace?.AddressMap.GetClassName(block.Address, block.FromPosition, block.ToPosition);
-
-    private string? GetClassName(int block)
-        => GetVtableLabel(Store.Blocks[block])
-           ?? GetMapClassName(Store.Blocks[block])
-           ?? (IsUnclassified(block) ? Trace?.GetVtableClass(block) : null);
-
-    private string? GetVtableLabel(MemoryHistoryBlock block)
-        => Trace?.AddressMap.GetVtableClassName(block.Address, block.FromPosition, block.ToPosition);
-
-    private string? GetMemoryObjectPageLabel(MemoryHistoryBlock block)
-        => Trace is { } trace
-           && trace.MemoryObjects.GetOwner(block.Address, block.FromPosition) is { } owner
-           && block.Size == owner.PageSize
-           && block.Address % (ulong)owner.PageSize == 0
-           && (owner.Name ?? trace.AddressMap.GetEntry(owner.Address, block.FromPosition)?.ClassName) is { } memoryObject
-            ? $"{memoryObject}{MemoryObjectPageSuffix}"
-            : null;
 
     private List<ColumnBinding> ReadScanBindings(ulong iterator, int block)
     {
@@ -1061,9 +566,4 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     private static string GetWriterLabel(CallTreeNode? writer) => writer?.Symbol ?? UnknownWriter;
 
-    private string GetDatabasePrefix(TraceBufferReference reference)
-        => IsQueryDatabase(reference) ? string.Empty : $"{GetDatabaseName(reference.DatabaseId)} ";
-
-    private static string GetDatabaseName(ushort databaseId)
-        => SystemDatabases.TryGetValue(databaseId, out var name) ? name : $"Database {databaseId}";
 }

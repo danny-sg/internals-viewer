@@ -206,7 +206,7 @@ DatasetUsageDescriptor|Lock Class|0x10|8|*LockClass||DatasetUsageDescriptor::Dat
 DatasetUsageDescriptor|Execution Context|0x20|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
 DatasetUsageDescriptor|HoBt Access|0x48|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
 DatasetUsageDescriptor|User Information|0x50|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
-DatasetUsageDescriptor|HoBt Id|0x58|8|Number||IndexDataSetSession::WakeUpInternal,HeapDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|HoBt Id|0x58|8|{0:ulong:hobt}||IndexDataSetSession::WakeUpInternal,HeapDataSetSession::WakeUpInternal
 DatasetUsageDescriptor|Lock Info|0x70|0x30|LckInfo||LckInfo::PopulateLockInfo
 DatasetUsageDescriptor|Mode 4 Lock Info|0x1A0|0x30|LckInfo||LckInfo::PopulateLockInfo
 BTreeParams|Memory Object|0x08|8|Pointer||IndexDataSetSession::InitializeCommon

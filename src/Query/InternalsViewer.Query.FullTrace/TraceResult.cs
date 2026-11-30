@@ -338,8 +338,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              wrappers,
                                                              h => StorageIds.GetHoBt(h)?.Name,
                                                              o => StorageIds.GetObjectName(o),
-                                                             (h, c) => StorageIds.GetColumnName(h, c),
-                                                             GetPageLocationText))];
+                                                             (h, c) => StorageIds.GetColumnName(h, c)))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
@@ -390,9 +389,6 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
            && BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
             ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
             : null;
-
-    private string? GetPageLocationText(ulong address, TracePosition position)
-        => GetRecordText(address, position) ?? BufferPool.GetFrameReference(address, position)?.Page.ToString();
 
     private string? GetBufferRecordText(ulong buffer, int slot, TracePosition position)
         => slot >= 0 && BufferPool.GetReference(buffer, position) is { IsBuffer: true } reference

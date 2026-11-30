@@ -163,6 +163,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
     private List<QueryTreeFixedLayout> FixedLayouts { get; } = [];
 
+    private Dictionary<long, double> DraggedWidths { get; } = [];
+
     private IReadOnlyDictionary<long, string> ShownFields { get; set; } = new Dictionary<long, string>();
 
     private HashSet<long> CollapsedNodes { get; } = [];
@@ -201,9 +203,34 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                            [.. FixedLayouts],
                                            IsFocused ? PathStart : null,
                                            GetFields(),
-                                           FieldsVersion);
+                                           FieldsVersion,
+                                           new Dictionary<long, double>(DraggedWidths));
 
         Loader.Request(() => Load(request));
+    }
+
+    public void SetNodeWidths(IReadOnlyDictionary<long, double?> widths)
+    {
+        var isChanged = false;
+
+        foreach (var (node, width) in widths)
+        {
+            if (width is { } dragged)
+            {
+                isChanged |= !DraggedWidths.TryGetValue(node, out var current) || current != dragged;
+
+                DraggedWidths[node] = dragged;
+            }
+            else
+            {
+                isChanged |= DraggedWidths.Remove(node);
+            }
+        }
+
+        if (isChanged)
+        {
+            Refresh();
+        }
     }
 
     public void SelectRoot(QueryTreeRoot root)
@@ -528,6 +555,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
             ToggledLists.Clear();
 
             CollapsedContainers.Clear();
+
+            DraggedWidths.Clear();
         }
 
         var isNewTree = !ReferenceEquals(ShownTree, load.Tree);
@@ -605,6 +634,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         var collapsedContainers = isSameTree ? request.CollapsedContainers : [];
 
+        var draggedWidths = isSameTree ? request.DraggedWidths : new Dictionary<long, double>();
+
         var previous = isSameTree ? request.Position : null;
 
         var previousNames = isSameTree ? request.Names : new Dictionary<long, string>();
@@ -633,6 +664,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                request.Fields,
                                request.Focus);
 
+        SetDraggedWidths(parts.Items, draggedWidths);
+
         var fixedLayout = Mode == QueryTreeMode.Execution && request.Focus is null
             ? GetFixedLayout(tree,
                              root,
@@ -643,7 +676,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                              toggledLists,
                              collapsedContainers,
                              request.Fields,
-                             request.FieldsVersion)
+                             request.FieldsVersion,
+                             draggedWidths)
             : null;
 
         var scene = fixedLayout is null
@@ -700,7 +734,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                  HashSet<(long Owner, string Field)> toggledLists,
                                                  HashSet<long> collapsedContainers,
                                                  TraceCompileFields fields,
-                                                 int fieldsVersion)
+                                                 int fieldsVersion,
+                                                 IReadOnlyDictionary<long, double> draggedWidths)
     {
         if (tree.Stages.FirstOrDefault(s => s.Role == TraceStageRole.Run) is not { } run || at < run.Span.From.Position)
         {
@@ -710,6 +745,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         var position = tree.GetLayoutPoint(at)?.Position ?? run.Span.From.Position;
 
         if (known.FirstOrDefault(f => f.FieldsVersion == fieldsVersion
+                                      && IsSameWidths(f.DraggedWidths, draggedWidths)
                                       && f.Position == position
                                       && f.Matches(tree, root, collapsedNodes, toggledRows, toggledLists, collapsedContainers)) is { } found)
         {
@@ -727,14 +763,28 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                collapsedContainers,
                                fields);
 
+        SetDraggedWidths(parts.Items, draggedWidths);
+
         var scene = QueryTreeLayout.Build(parts.Items, parts.Unit, parts.Links, tree.GetDirection(root), parts.Lineage);
 
         return new QueryTreeFixedLayout(tree, root, collapsedNodes, toggledRows, toggledLists, collapsedContainers, scene)
         {
             FieldsVersion = fieldsVersion,
+            DraggedWidths = draggedWidths,
             Position = position
         };
     }
+
+    private static void SetDraggedWidths(List<QueryTreeLayoutItem> items, IReadOnlyDictionary<long, double> draggedWidths)
+    {
+        foreach (var item in items)
+        {
+            item.Node.DraggedWidth = draggedWidths.TryGetValue(item.Node.Id, out var width) ? width : null;
+        }
+    }
+
+    private static bool IsSameWidths(IReadOnlyDictionary<long, double> first, IReadOnlyDictionary<long, double> second)
+        => first.Count == second.Count && first.All(w => second.TryGetValue(w.Key, out var width) && width == w.Value);
 
     private QueryTreeParts BuildParts(TraceCompileTree tree,
                                       int root,
@@ -748,7 +798,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                       TraceCompileFields fields,
                                       long? focus = null)
     {
-        var treeSnapshot = tree.GetSnapshot(position, root, fields);
+        var treeSnapshot = tree.GetSnapshot(position, root, fields, History.Labels);
 
         var at = treeSnapshot.Position;
 
@@ -1265,7 +1315,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                            IReadOnlyList<QueryTreeFixedLayout> Fixed,
                                            long? Focus,
                                            TraceCompileFields Fields,
-                                           int FieldsVersion);
+                                           int FieldsVersion,
+                                           IReadOnlyDictionary<long, double> DraggedWidths);
 
     private sealed record QueryTreeLoad(TraceCompileTree? Tree,
                                         TracePosition? Position,
@@ -1303,6 +1354,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                QueryTreeScene Scene)
     {
         public int FieldsVersion { get; init; }
+
+        public IReadOnlyDictionary<long, double> DraggedWidths { get; init; } = new Dictionary<long, double>();
 
         public TracePosition Position { get; init; }
 

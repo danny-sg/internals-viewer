@@ -42,6 +42,10 @@ public sealed class MemoryFieldFormat
 
     private const string NamesConverter = "names";
 
+    private const string HoBtConverter = "hobt";
+
+    private const string ObjectConverter = "object";
+
     private const char NameSeparator = ';';
 
     private const char NameValueSeparator = '=';
@@ -146,16 +150,16 @@ public sealed class MemoryFieldFormat
         return new MemoryFieldFormat(text, segments);
     }
 
-    public string GetText(EngineLayout layout, ulong value)
+    public string GetText(EngineLayout layout, ulong value, IMemoryNameLookup? names = null)
     {
         var text = new StringBuilder();
 
-        Append(text, Segments, layout, value);
+        Append(text, Segments, layout, value, names);
 
         return text.ToString();
     }
 
-    private static void Append(StringBuilder text, List<Segment> segments, EngineLayout layout, ulong value)
+    private static void Append(StringBuilder text, List<Segment> segments, EngineLayout layout, ulong value, IMemoryNameLookup? names)
     {
         foreach (var segment in segments)
         {
@@ -165,11 +169,11 @@ public sealed class MemoryFieldFormat
             }
             else if (segment.Placeholder is { } placeholder)
             {
-                text.Append(placeholder.GetText(layout, value));
+                text.Append(placeholder.GetText(layout, value, names));
             }
             else if (segment.Optional is { } optional && optional.Exists(s => s.Placeholder?.Read(value) is not (0 or null)))
             {
-                Append(text, optional, layout, value);
+                Append(text, optional, layout, value, names);
             }
         }
     }
@@ -196,7 +200,8 @@ public sealed class MemoryFieldFormat
         var type = name is EnumConverter or FlagsConverter ? FindEnum(argument) ?? throw Refuse(text) : null;
 
         if (name is not (null or EnumConverter or FlagsConverter or BitmapConverter or HexConverter or NegativeConverter
-                         or LatchConverter or TypeInfoConverter or SqlTypeConverter or NamesConverter))
+                         or LatchConverter or TypeInfoConverter or SqlTypeConverter or NamesConverter or HoBtConverter
+                         or ObjectConverter))
         {
             throw Refuse(text);
         }
@@ -304,7 +309,7 @@ public sealed class MemoryFieldFormat
             };
         }
 
-        public string GetText(EngineLayout layout, ulong value)
+        public string GetText(EngineLayout layout, ulong value, IMemoryNameLookup? names)
         {
             var number = Read(value);
 
@@ -325,6 +330,8 @@ public sealed class MemoryFieldFormat
                     ? $"{sqlType}"
                     : $"{HexPrefix}{unsigned:X2}",
                 NamesConverter => Names!.TryGetValue(number, out var found) ? found : $"{number}",
+                HoBtConverter => names?.GetHoBtName(unsigned) is { } hobt ? $"{unsigned} ({hobt})" : $"{unsigned}",
+                ObjectConverter => names?.GetObjectName((int)number) is { } name ? $"{number} ({name})" : $"{number}",
                 _ => IsSigned ? $"{number}" : $"{unsigned}"
             };
         }
