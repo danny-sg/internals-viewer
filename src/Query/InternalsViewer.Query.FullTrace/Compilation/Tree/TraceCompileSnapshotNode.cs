@@ -53,7 +53,7 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsCollapsed { get; init; }
 
-    public bool IsNameOnly { get; init; }
+    public bool IsFromHeader { get; init; }
 
     public bool IsObjectLink { get; init; }
 

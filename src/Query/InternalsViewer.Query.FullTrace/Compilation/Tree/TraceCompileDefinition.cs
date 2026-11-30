@@ -54,7 +54,7 @@ internal sealed partial class TraceCompileDefinition
 
     private const string OptionalKey = "Optional";
 
-    private const string NameOnlyKey = "Name Only";
+    private const string NoRowKey = "No Row";
 
     private const string InputKey = "Input";
 
@@ -559,7 +559,7 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, string> SendsTo { get; init; } = [];
 
-    private HashSet<(string Class, string Field)> NameOnlyFields { get; init; } = [];
+    private HashSet<(string Class, string Field)> NoRowFields { get; init; } = [];
 
     private HashSet<(string Class, string Field)> InputFields { get; init; } = [];
 
@@ -694,7 +694,7 @@ internal sealed partial class TraceCompileDefinition
     public bool IsSkipped(string? stage, IEnumerable<string> classNames, string field)
         => classNames.Any(c => Skipped.Contains((c, field, null)) || stage is not null && Skipped.Contains((c, field, stage)));
 
-    public bool IsNameOnly(IEnumerable<string> classNames, string field) => classNames.Any(c => NameOnlyFields.Contains((c, field)));
+    public bool IsFromHeader(IEnumerable<string> classNames, string field) => classNames.Any(c => NoRowFields.Contains((c, field)));
 
     public bool IsInput(IEnumerable<string> classNames, string field) => classNames.Any(c => InputFields.Contains((c, field)));
 
@@ -820,7 +820,7 @@ internal sealed partial class TraceCompileDefinition
 
         var usedFields = new HashSet<(string Class, string Field, string? Stage)>();
 
-        var nameOnlyFields = new HashSet<(string Class, string Field)>();
+        var noRowFields = new HashSet<(string Class, string Field)>();
 
         var inputFields = new HashSet<(string Class, string Field)>();
 
@@ -1283,7 +1283,7 @@ internal sealed partial class TraceCompileDefinition
             FillWriters = fillWriters,
             InsideFills = insideFills,
             SendsTo = sendsTo,
-            NameOnlyFields = nameOnlyFields,
+            NoRowFields = noRowFields,
             InputFields = inputFields,
             NoFillLineFields = noFillLineFields,
             ObjectLinkFields = objectLinkFields
@@ -1325,8 +1325,8 @@ internal sealed partial class TraceCompileDefinition
                     optionalFields.Add((className, field));
                     break;
 
-                case [NameOnlyKey]:
-                    nameOnlyFields.Add((className, field));
+                case [NoRowKey]:
+                    noRowFields.Add((className, field));
                     break;
 
                 case [InputKey]:

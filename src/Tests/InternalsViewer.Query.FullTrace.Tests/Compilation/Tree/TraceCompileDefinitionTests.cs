@@ -155,14 +155,14 @@ public class TraceCompileDefinitionTests
         => Assert.Equal("Storage Engine", TraceCompileDefinition.Default.GetAlign(["RowsetNewSS"]));
 
     [Fact]
-    public void An_Executor_Owns_The_Program_It_Runs_From_A_Row_Named_Program()
+    public void An_Executor_Owns_The_Program_It_Runs_From_Its_Header()
     {
         var definition = TraceCompileDefinition.Default;
 
         Assert.Equal((false, true, true),
                      (definition.IsWrapper(["CEsExec"], "Program"),
                       definition.IsOwned(["CEsExec"], "Program"),
-                      definition.IsNameOnly(["CEsExec"], "Program")));
+                      definition.IsFromHeader(["CEsExec"], "Program")));
     }
 
     [Fact]

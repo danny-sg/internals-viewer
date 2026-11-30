@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+
+namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+
+public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
+                                   List<QueryTreeLine> lines,
+                                   List<QueryTreeConnection> connections,
+                                   QueryTreeHop[] hops,
+                                   double width,
+                                   double height,
+                                   int focus)
+{
+    private const double Tolerance = 0.5;
+
+    public static QueryTreeScene Empty { get; } = new([], [], [], [], 0, 0, -1);
+
+    public List<QueryTreeNode> Nodes { get; } = nodes;
+
+    public List<QueryTreeLine> Lines { get; } = lines;
+
+    public List<QueryTreeConnection> Connections { get; } = connections;
+
+    public QueryTreeHop[] Hops { get; } = hops;
+
+    public double Width { get; } = width;
+
+    public double Height { get; } = height;
+
+    public int Focus { get; } = focus;
+
+    public List<QueryTreePanel> Panels { get; init; } = [];
+
+    public List<QueryTreeContainer> Containers { get; init; } = [];
+
+    public List<QueryTreeLabel> Labels { get; init; } = [];
+
+    public IReadOnlySet<long> ValuesHidden { get; init; } = new HashSet<long>();
+
+    public QueryTreeLineage Lineage { get; init; } = QueryTreeLineage.Empty;
+
+    public ReadOnlySpan<QueryTreeHop> GetHops(QueryTreeLine line)
+    {
+        if (Math.Abs(line.Y1 - line.Y2) >= Tolerance || Hops.Length == 0)
+        {
+            return [];
+        }
+
+        var (left, right) = (Math.Min(line.X1, line.X2), Math.Max(line.X1, line.X2));
+
+        var (low, high) = (0, Hops.Length);
+
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+
+            if (Hops[middle].Y < line.Y1 - Tolerance)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        while (low < Hops.Length && Hops[low].Y <= line.Y1 + Tolerance && Hops[low].Left < left)
+        {
+            low++;
+        }
+
+        var end = low;
+
+        while (end < Hops.Length && Hops[end].Y <= line.Y1 + Tolerance && Hops[end].Right <= right)
+        {
+            end++;
+        }
+
+        return Hops.AsSpan(low, end - low);
+    }
+}

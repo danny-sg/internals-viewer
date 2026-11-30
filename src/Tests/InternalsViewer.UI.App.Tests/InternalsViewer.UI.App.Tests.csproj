@@ -38,7 +38,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="ViewModels\Query\Trace\Compilation\Test Data\*.json">
+    <None Update="ViewModels\Query\Trace\QueryTree\Test Data\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

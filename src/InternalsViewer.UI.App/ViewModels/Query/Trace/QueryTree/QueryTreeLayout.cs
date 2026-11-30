@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+
+internal sealed class QueryTreeLayout
+{
+    public const double HeaderHeight = QueryTreeNode.HeaderHeight;
+
+    public const double RowGap = 12;
+
+    public const double ColumnGap = 20;
+
+    public const double Margin = 16;
+
+    public const double LaneGap = 6;
+
+    public const double HatGap = 6;
+
+    public const double OwnedIndent = 24;
+
+    public const double OwnedLaneGap = 12;
+
+    public const double PanelPadding = 6;
+
+    public const double ContainerMargin = 8;
+
+    public const double LinkGap = 12;
+
+    private QueryTreeLayout(IReadOnlyList<QueryTreeLayoutItem> items,
+                            IReadOnlyList<QueryTreeLink> links,
+                            TraceCompileDirection direction,
+                            QueryTreeLineage lineage,
+                            HashSet<long> outputs)
+    {
+        Links = links;
+
+        Lineage = lineage;
+
+        Flow = new QueryTreeFlow([.. items.Select(i => i.Node)], lineage);
+
+        Tree = new QueryTreeLayoutTree(items, direction == TraceCompileDirection.LeftRight, outputs, Flow.HasData);
+
+        Scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]);
+
+        Placer = new QueryTreePlacer(Tree, Scene);
+
+        Measurer = new QueryTreeMeasurer(Tree, Placer, Scene);
+    }
+
+    private IReadOnlyList<QueryTreeLink> Links { get; }
+
+    private QueryTreeLineage Lineage { get; }
+
+    private QueryTreeFlow Flow { get; }
+
+    private QueryTreeLayoutTree Tree { get; }
+
+    private QueryTreeSceneBuilder Scene { get; }
+
+    private QueryTreePlacer Placer { get; }
+
+    private QueryTreeMeasurer Measurer { get; }
+
+    public static QueryTreeScene Build(IReadOnlyList<QueryTreeLayoutItem> items,
+                                       int focus = -1,
+                                       IReadOnlyList<QueryTreeLink>? links = null,
+                                       TraceCompileDirection direction = TraceCompileDirection.TopDown,
+                                       QueryTreeLineage? lineage = null)
+    {
+        if (items.Count == 0)
+        {
+            return QueryTreeScene.Empty;
+        }
+
+        QueryTreeNodeSizer.Size(items);
+
+        links ??= [];
+
+        var outputs = direction == TraceCompileDirection.LeftRight ? FindOutputs(items, links) : new Dictionary<long, long>();
+
+        if (outputs.Count > 0)
+        {
+            links = [.. items.Where(i => outputs.ContainsKey(i.Node.Id)).Select(i => new QueryTreeLink(i.Parent, i.Row, i.Node.Id)),
+                     .. links];
+
+            items = [.. items.Select(i => outputs.TryGetValue(i.Node.Id, out var root) ? i with { Parent = root } : i)];
+
+            foreach (var item in items.Where(i => outputs.ContainsKey(i.Node.Id)))
+            {
+                item.Node.Container = outputs[item.Node.Id];
+            }
+        }
+
+        var layout = new QueryTreeLayout(items, links, direction, lineage ?? QueryTreeLineage.Empty, [.. outputs.Keys]);
+
+        return layout.BuildScene(focus);
+    }
+
+    public static QueryTreeScene Place(QueryTreeScene laidOut,
+                                       IEnumerable<QueryTreeNode> nodes,
+                                       QueryTreeLineage? lineage = null)
+    {
+        var current = new Dictionary<long, QueryTreeNode>();
+
+        foreach (var node in nodes)
+        {
+            current.TryAdd(node.Id, node);
+        }
+
+        var placed = new List<QueryTreeNode>();
+
+        var hidden = new HashSet<long>();
+
+        foreach (var laidOutNode in laidOut.Nodes)
+        {
+            if (current.TryGetValue(laidOutNode.Id, out var node) && IsSameShape(laidOutNode, node))
+            {
+                placed.Add(MoveTo(node, laidOutNode));
+            }
+            else
+            {
+                placed.Add(laidOutNode);
+
+                hidden.Add(laidOutNode.Id);
+            }
+        }
+
+        return new QueryTreeScene(placed,
+                                  laidOut.Lines,
+                                  laidOut.Connections,
+                                  laidOut.Hops,
+                                  laidOut.Width,
+                                  laidOut.Height,
+                                  laidOut.Focus)
+        {
+            Panels = laidOut.Panels,
+            Containers = laidOut.Containers,
+            Labels = laidOut.Labels,
+            ValuesHidden = hidden,
+            Lineage = lineage ?? laidOut.Lineage
+        };
+    }
+
+    private static bool IsSameShape(QueryTreeNode laidOut, QueryTreeNode node)
+        => node.Rows.Count == laidOut.Rows.Count && node.IsCollapsed == laidOut.IsCollapsed && node.IsStage == laidOut.IsStage;
+
+    private static QueryTreeNode MoveTo(QueryTreeNode node, QueryTreeNode laidOut)
+    {
+        node.X = laidOut.X;
+
+        node.Y = laidOut.Y;
+
+        node.Width = laidOut.Width;
+
+        node.Height = laidOut.Height;
+
+        for (var index = 0; index < node.Rows.Count; index++)
+        {
+            node.Rows[index].IsVertical = laidOut.Rows[index].IsVertical;
+        }
+
+        return node;
+    }
+
+    private static Dictionary<long, long> FindOutputs(IReadOnlyList<QueryTreeLayoutItem> items,
+                                                      IReadOnlyList<QueryTreeLink> links)
+    {
+        var nodes = items.DistinctBy(i => i.Node.Id).ToDictionary(i => i.Node.Id, i => i.Node);
+
+        var parents = items.DistinctBy(i => i.Node.Id).ToDictionary(i => i.Node.Id, i => i.Parent);
+
+        var parentNodes = items.Select(i => i.Parent).ToHashSet();
+
+        bool IsUnder(long node, long ancestor)
+        {
+            for (var depth = 0; depth < items.Count && parents.TryGetValue(node, out var parent); depth++)
+            {
+                if (parent == ancestor)
+                {
+                    return true;
+                }
+
+                node = parent;
+            }
+
+            return false;
+        }
+
+        var outputs = new Dictionary<long, long>();
+
+        foreach (var item in items.Where(i => i is { IsOwned: true, IsRight: true, Row: >= 0 } && !parentNodes.Contains(i.Node.Id)))
+        {
+            var containers = links.Where(l => l.Source == item.Node.Id && nodes.ContainsKey(l.Target))
+                                  .Select(l => nodes[l.Target].Container)
+                                  .Distinct()
+                                  .ToList();
+
+            if (containers is [{ } container]
+                && container != item.Node.Container
+                && nodes.ContainsKey(container)
+                && IsUnder(container, item.Parent))
+            {
+                outputs[item.Node.Id] = container;
+            }
+        }
+
+        return outputs;
+    }
+
+    private QueryTreeScene BuildScene(int focus)
+    {
+        var planner = new QueryTreeOwnedSetPlanner(Tree, Links);
+
+        planner.SetRightPlaced();
+
+        var size = ArrangeNodes();
+
+        var linkLayout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links);
+
+        var spacer = new QueryTreeSpacer(Tree, Scene, Placer);
+
+        var isMoved = spacer.AddSpace(linkLayout.Lines);
+
+        if (isMoved)
+        {
+            ArrangeNodes();
+        }
+
+        if (spacer.AlignColumns())
+        {
+            isMoved = true;
+
+            ArrangeNodes();
+        }
+
+        isMoved |= planner.Order();
+
+        if (isMoved)
+        {
+            size = ArrangeNodes();
+
+            linkLayout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links);
+        }
+
+        new QueryTreeLinkRefiner(linkLayout, Flow, Tree.EndLead).Refine();
+
+        Scene.SetContainers();
+
+        return Scene.Build(size.Width, size.Height, focus, Lineage, linkLayout.GetConnections());
+    }
+
+    private (double Width, double Height) ArrangeNodes()
+    {
+        Scene.Clear();
+
+        Placer.SideLanes.Clear();
+
+        var size = Tree.IsLeftRight ? ArrangeDown() : ArrangeAcross();
+
+        Scene.SetContainers();
+
+        return size;
+    }
+
+    private (double Width, double Height) ArrangeAcross()
+    {
+        var left = Margin;
+
+        var height = 0d;
+
+        foreach (var root in Tree.Roots)
+        {
+            left += root.Before;
+
+            Measurer.Measure(root);
+
+            Placer.Place(root, left, Margin + root.Above);
+
+            left += root.Width + ColumnGap;
+
+            height = Math.Max(height, root.Above + root.Height);
+        }
+
+        return (left - ColumnGap + Margin, height + Margin * 2);
+    }
+
+    private (double Width, double Height) ArrangeDown()
+    {
+        var top = Margin;
+
+        var width = 0d;
+
+        foreach (var root in Tree.Roots)
+        {
+            top += root.Above;
+
+            Measurer.Measure(root);
+
+            Placer.Place(root, Margin + root.Before, top);
+
+            top += root.Height + ColumnGap;
+
+            width = Math.Max(width, root.Before + root.Width);
+        }
+
+        return (width + Margin * 2, top - ColumnGap + Margin);
+    }
+}

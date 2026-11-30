@@ -2607,6 +2607,13 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         foreach (var item in Items.Values.Where(i => i.Parent == root && i != start).ToList())
         {
+            if (item.Type == type || item.Type == TraceCompileNodeType.CompiledExpression)
+            {
+                RemoveTree(item);
+
+                continue;
+            }
+
             item.Parent = start.Key;
 
             item.Edge = null;
@@ -2705,7 +2712,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
                 IsInput = field is not null && Definition.IsInput(parentClasses, field),
                 IsWrapped = field is not null && Definition.IsWrapper(parentClasses, field),
                 IsCollapsed = field is not null && Definition.IsCollapsed(parentClasses, field),
-                IsNameOnly = field is not null && Definition.IsNameOnly(parentClasses, field),
+                IsFromHeader = field is not null && Definition.IsFromHeader(parentClasses, field),
                 IsObjectLink = field is not null && Definition.IsObjectLink(parentClasses, field),
                 IsOutput = item.IsOutput,
                 IsOutside = item.IsOutside,

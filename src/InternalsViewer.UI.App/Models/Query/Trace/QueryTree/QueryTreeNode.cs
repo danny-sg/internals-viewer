@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+
+namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+
+public sealed class QueryTreeNode
+{
+    public const double HeaderHeight = 22;
+
+    public const double RowHeight = 20;
+
+    public const double ChevronSpace = 12;
+
+    public const double IconSize = 16;
+
+    public const double OperatorHeight = 28;
+
+    public const double IconGap = 6;
+
+    public const double CellWidth = 56;
+
+    public const double DataValueWidth = 220;
+
+    public const double ExpressionIconSize = 12;
+
+    public const double VerticalNameWidth = 14;
+
+    public required long Id { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Detail { get; init; }
+
+    public string ToolTip { get; init; } = string.Empty;
+
+    public string? Operator { get; init; }
+
+    public double RowsTop => (Operator is null ? 0 : OperatorHeight) + HeaderHeight;
+
+    public string? OperatorIcon { get; init; }
+
+    public double X { get; set; }
+
+    public double Y { get; set; }
+
+    public double Width { get; set; }
+
+    public long? Panel { get; init; }
+
+    public long? Container { get; set; }
+
+    public string? Align { get; init; }
+
+    public double Height { get; set; }
+
+    public bool IsStage { get; init; }
+
+    public bool IsActive { get; init; }
+
+    public bool IsNew { get; init; }
+
+    public bool IsCollapsed { get; init; }
+
+    public bool IsOutside { get; init; }
+
+    public bool IsObjectLink { get; init; }
+
+    public bool IsData { get; init; }
+
+    public bool IsHeld { get; init; }
+
+    public bool IsContainerCollapsed { get; init; }
+
+    public IReadOnlyList<QueryTreeBadge> Badges { get; init; } = [];
+
+    public IReadOnlyList<QueryTreeRow> Rows { get; init; } = [];
+
+    public QueryTreeFieldMenu? FieldMenu { get; init; }
+
+    public Action? Open { get; init; }
+
+    public Action? Toggle { get; init; }
+
+    public Action? ExpandAll { get; init; }
+
+    public Action? CollapseAll { get; init; }
+
+    public Action? ToggleContainer { get; init; }
+
+    public Action<bool>? Hover { get; init; }
+}

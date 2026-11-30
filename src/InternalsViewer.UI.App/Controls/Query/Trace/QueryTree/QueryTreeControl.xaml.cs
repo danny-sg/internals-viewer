@@ -1,0 +1,955 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using SkiaSharp;
+using Windows.Foundation;
+using Windows.System;
+using Windows.UI.Core;
+
+namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
+
+public sealed partial class QueryTreeControl : UserControl, IDisposable
+{
+    private const double DragThreshold = 3;
+
+    private const double ToolTipGap = 14;
+
+    private const double ToolTipPadding = 12;
+
+    private const double ChevronMargin = 8;
+
+    private const double LineHitDistance = 4;
+
+    private const string ExpandText = "Expand";
+
+    private const string CollapseText = "Collapse";
+
+    private const string ExpandAllText = "Expand All";
+
+    private const string CollapseAllText = "Collapse All";
+
+    private const string DefaultFieldsText = "Default";
+
+    private const string ResetAllFieldsText = "Reset All";
+
+    private const float FocusMargin = 24;
+
+    public static readonly DependencyProperty SceneProperty =
+        DependencyProperty.Register(nameof(Scene),
+                                    typeof(QueryTreeScene),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(null, OnSceneChanged));
+
+    public QueryTreeScene? Scene
+    {
+        get => (QueryTreeScene?)GetValue(SceneProperty);
+        set => SetValue(SceneProperty, value);
+    }
+
+    public QueryTreeControl()
+    {
+        InitializeComponent();
+
+        TreeCanvas.PaintSurface += OnPaintSurface;
+        TreeCanvas.PointerPressed += OnPointerPressed;
+        TreeCanvas.PointerMoved += OnPointerMoved;
+        TreeCanvas.PointerReleased += OnPointerReleased;
+        TreeCanvas.PointerCaptureLost += OnPointerCaptureLost;
+        TreeCanvas.PointerExited += OnPointerExited;
+        TreeCanvas.PointerWheelChanged += OnPointerWheelChanged;
+        TreeCanvas.RightTapped += OnRightTapped;
+        TreeCanvas.SizeChanged += OnCanvasSizeChanged;
+
+        ActualThemeChanged += OnActualThemeChanged;
+
+        Loaded += OnLoaded;
+    }
+
+    public event EventHandler<long?>? RouteChanged;
+
+    public event EventHandler? FieldsReset;
+
+    private QueryTreePaints Paints { get; } = new();
+
+    private CanvasViewport Viewport { get; } = new();
+
+    private bool IsThemeDirty { get; set; } = true;
+
+    private bool IsPressed { get; set; }
+
+    private bool IsPanning { get; set; }
+
+    private Point PressPoint { get; set; }
+
+    private SKPoint PressOffset { get; set; }
+
+    private QueryTreeNode? PressNode { get; set; }
+
+    private QueryTreeRow? PressRow { get; set; }
+
+    private Action? PressToggle { get; set; }
+
+    private QueryTreeNode? HoveredNode { get; set; }
+
+    private QueryTreeRow? HoveredRow { get; set; }
+
+    private QueryTreeConnection? HoveredConnection { get; set; }
+
+    private QueryTreeConnection? SelectedConnection { get; set; }
+
+    private long? RouteStart { get; set; }
+
+    private IReadOnlySet<long> Route { get; set; } = new HashSet<long>();
+
+    private IReadOnlySet<long> RouteNodes { get; set; } = new HashSet<long>();
+
+    private IReadOnlySet<long> RouteSourced { get; set; } = new HashSet<long>();
+
+    private IReadOnlySet<long> RouteActualNodes { get; set; } = new HashSet<long>();
+
+    private Dictionary<long, QueryTreeNode> RouteNodesById { get; set; } = [];
+
+    private IReadOnlySet<long> RouteVia { get; set; } = new HashSet<long>();
+
+    private QueryTreeFlow Flow { get; set; } = QueryTreeFlow.Empty;
+
+    private Point? HoverPoint { get; set; }
+
+    private int FocusNode { get; set; } = -1;
+
+    private InputSystemCursorShape CursorShape { get; set; } = InputSystemCursorShape.Arrow;
+
+    public void Dispose()
+    {
+        TreeCanvas.PaintSurface -= OnPaintSurface;
+        TreeCanvas.PointerPressed -= OnPointerPressed;
+        TreeCanvas.PointerMoved -= OnPointerMoved;
+        TreeCanvas.PointerReleased -= OnPointerReleased;
+        TreeCanvas.PointerCaptureLost -= OnPointerCaptureLost;
+        TreeCanvas.PointerExited -= OnPointerExited;
+        TreeCanvas.PointerWheelChanged -= OnPointerWheelChanged;
+        TreeCanvas.RightTapped -= OnRightTapped;
+        TreeCanvas.SizeChanged -= OnCanvasSizeChanged;
+
+        ActualThemeChanged -= OnActualThemeChanged;
+
+        Loaded -= OnLoaded;
+
+        SetHover(null, null);
+
+        Paints.Dispose();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        IsThemeDirty = true;
+
+        UpdateExtent();
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        IsThemeDirty = true;
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void ApplyTheme()
+    {
+        Paints.Line = GetColour(LineProbe, Paints.Line);
+        Paints.Node = GetColour(NodeProbe, Paints.Node);
+        Paints.Value = GetColour(ValueProbe, Paints.Value);
+        Paints.Stage = GetColour(StageProbe, Paints.Stage);
+        Paints.Border = GetColour(BorderProbe, Paints.Border);
+        Paints.Accent = GetColour(AccentProbe, Paints.Accent);
+        Paints.Link = GetColour(LinkProbe, Paints.Link);
+        Paints.Text = GetColour(TextProbe, Paints.Text);
+        Paints.Heading = GetColour(HeadingProbe, Paints.Heading);
+        Paints.Current = GetColour(CurrentProbe, Paints.Current);
+        Paints.Output = GetColour(OutputProbe, Paints.Output);
+        Paints.OutputRow = GetColour(OutputRowProbe, Paints.OutputRow);
+        Paints.Panel = GetColour(PanelProbe, Paints.Panel);
+
+        Paints.Container = GetColour(ContainerProbe, Paints.Container);
+        Paints.Outside = GetColour(OutsideProbe, Paints.Outside);
+        Paints.Reference = GetColour(ReferenceProbe, Paints.Reference);
+        Paints.Route = GetColour(RouteProbe, Paints.Route);
+        Paints.RouteLine = GetColour(RouteLineProbe, Paints.RouteLine);
+        Paints.RouteSource = GetColour(RouteSourceProbe, Paints.RouteSource);
+        Paints.RouteSourceLine = GetColour(RouteSourceLineProbe, Paints.RouteSourceLine);
+        Paints.DataLine = GetColour(DataLineProbe, Paints.DataLine);
+        Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
+    }
+
+    private static SKColor GetColour(Border probe, SKColor fallback)
+        => probe.Background is SolidColorBrush brush
+            ? new SKColor(brush.Color.R, brush.Color.G, brush.Color.B, brush.Color.A)
+            : fallback;
+
+    private void SetScene(QueryTreeScene? scene)
+    {
+        Trimmed.Clear();
+
+        var hovered = HoveredNode is { } node ? scene?.Nodes.FirstOrDefault(n => n.Id == node.Id) : null;
+
+        if (hovered is null)
+        {
+            SetHover(null, null);
+        }
+        else
+        {
+            HoveredNode = hovered;
+
+            HoveredRow = null;
+        }
+
+        KeepPress(scene);
+
+        HoveredConnection = FindConnection(scene, HoveredConnection);
+
+        SelectedConnection = FindConnection(scene, SelectedConnection);
+
+        Flow = scene is null ? QueryTreeFlow.Empty : new QueryTreeFlow(scene.Nodes, scene.Lineage);
+
+        UpdateRoute(scene);
+
+        UpdateExtent();
+
+        ShowFocus(scene);
+
+        if (HoverPoint is { } point)
+        {
+            UpdateHover(point);
+        }
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void ShowFocus(QueryTreeScene? scene)
+    {
+        if (scene is null || scene.Focus < 0 || scene.Focus == FocusNode)
+        {
+            return;
+        }
+
+        FocusNode = scene.Focus;
+
+        if (scene.Nodes.FirstOrDefault(n => n.Id == scene.Focus) is not { } node)
+        {
+            return;
+        }
+
+        if (Viewport.SetOffset((float)node.X * Viewport.Zoom - FocusMargin, (float)node.Y * Viewport.Zoom - FocusMargin))
+        {
+            SyncScrollBars();
+        }
+    }
+
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(TreeCanvas);
+
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        IsPressed = true;
+
+        IsPanning = false;
+
+        PressPoint = point.Position;
+
+        PressOffset = new SKPoint(Viewport.OffsetX, Viewport.OffsetY);
+
+        PressToggle = HitContainerToggle(point.Position);
+
+        PressNode = PressToggle is null ? HitTest(point.Position) : null;
+
+        PressRow = HitRow(PressNode, point.Position);
+
+        HideToolTip();
+
+        TreeCanvas.CapturePointer(e.Pointer);
+
+        e.Handled = true;
+    }
+
+    private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var position = e.GetCurrentPoint(TreeCanvas).Position;
+
+        if (!IsPressed)
+        {
+            UpdateHover(position);
+
+            return;
+        }
+
+        if (!IsPanning && Distance(PressPoint, position) > DragThreshold)
+        {
+            IsPanning = true;
+
+            SetCursor(InputSystemCursorShape.SizeAll);
+        }
+
+        if (IsPanning && Viewport.SetOffset(PressOffset.X - (float)(position.X - PressPoint.X),
+                                            PressOffset.Y - (float)(position.Y - PressPoint.Y)))
+        {
+            SyncScrollBars();
+
+            TreeCanvas.Invalidate();
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!IsPressed)
+        {
+            return;
+        }
+
+        var position = e.GetCurrentPoint(TreeCanvas).Position;
+
+        if (!IsPanning && PressNode is { } node && ReferenceEquals(HitTest(position), node))
+        {
+            if (PressRow is { } row && ReferenceEquals(HitRow(node, position), row))
+            {
+                if (HitListLabel(node, row, position) is { ToggleList: { } toggleList })
+                {
+                    toggleList();
+                }
+                else if (row.Toggle is { } toggle && IsOnChevron(node, position))
+                {
+                    toggle();
+                }
+                else if (HitCell(node, row, position) is { Open: { } openCell })
+                {
+                    openCell();
+                }
+                else if (row is { IsData: true, Node: { } rowNode })
+                {
+                    SelectRoute(rowNode);
+                }
+                else
+                {
+                    row.Open?.Invoke();
+                }
+            }
+            else if (IsOnValue(node, position))
+            {
+                SelectRoute(node.Id);
+            }
+            else
+            {
+                node.Open?.Invoke();
+            }
+        }
+        else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerToggle(position), toggle))
+        {
+            toggle();
+        }
+        else if (!IsPanning && PressNode is null && PressToggle is null)
+        {
+            SelectedConnection = HitConnection(position);
+
+            SelectRoute(null);
+        }
+
+        EndPointer();
+
+        TreeCanvas.ReleasePointerCapture(e.Pointer);
+
+        UpdateHover(e.GetCurrentPoint(TreeCanvas).Position);
+
+        e.Handled = true;
+    }
+
+    private void OnPointerCaptureLost(object sender, PointerRoutedEventArgs e) => EndPointer();
+
+    private void EndPointer()
+    {
+        IsPressed = false;
+
+        IsPanning = false;
+
+        PressNode = null;
+
+        PressRow = null;
+
+        PressToggle = null;
+
+        SetCursor(InputSystemCursorShape.Arrow);
+    }
+
+    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (IsPressed)
+        {
+            return;
+        }
+
+        HoverPoint = null;
+
+        SetHover(null, null);
+
+        SetHoveredConnection(null);
+
+        HideToolTip();
+
+        SetCursor(InputSystemCursorShape.Arrow);
+    }
+
+    private void UpdateHover(Point position)
+    {
+        HoverPoint = position;
+
+        var node = HitTest(position);
+
+        var row = HitRow(node, position);
+
+        SetHover(node, row);
+
+        SetHoveredConnection(node is null ? HitConnection(position) : null);
+
+        var open = row is null ? node?.Open : node is not null && HitCell(node, row, position) is { Open: { } cell } ? cell : row.Open;
+
+        var isValue = row is { IsData: true, Node: not null }
+                      || node is not null && row is null && IsOnValue(node, position)
+                      || HitListLabel(node, row, position) is not null;
+
+        SetCursor(open is not null || isValue || HoveredConnection is not null ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
+
+        var toolTip = row?.ToolTip ?? node?.ToolTip;
+
+        if (toolTip is { Length: > 0 })
+        {
+            OpenToolTip(toolTip, position);
+        }
+        else
+        {
+            HideToolTip();
+        }
+    }
+
+    private void SetHover(QueryTreeNode? node, QueryTreeRow? row)
+    {
+        if (ReferenceEquals(node, HoveredNode) && ReferenceEquals(row, HoveredRow))
+        {
+            return;
+        }
+
+        (HoveredRow is null ? HoveredNode?.Hover : HoveredRow.Hover)?.Invoke(false);
+
+        HoveredNode = node;
+
+        HoveredRow = row;
+
+        (HoveredRow is null ? HoveredNode?.Hover : HoveredRow.Hover)?.Invoke(true);
+
+        TreeCanvas.Invalidate();
+    }
+
+    private QueryTreeNode? HitTest(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        return scene.Nodes.FirstOrDefault(n => point.X >= n.X
+                                               && point.X < n.X + n.Width
+                                               && point.Y >= n.Y
+                                               && point.Y < n.Y + n.Height);
+    }
+
+    private QueryTreeContainer? HitContainer(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        var index = scene.Containers.FindLastIndex(c => point.X >= c.X
+                                                        && point.X < c.X + c.Width
+                                                        && point.Y >= c.Y
+                                                        && point.Y < c.Y + c.Height);
+
+        return index >= 0 ? scene.Containers[index] : null;
+    }
+
+    private static QueryTreeConnection? FindConnection(QueryTreeScene? scene, QueryTreeConnection? connection)
+        => connection is null
+            ? null
+            : scene?.Connections.FirstOrDefault(c => c.Source == connection.Source
+                                                     && c.Row == connection.Row
+                                                     && c.Target == connection.Target);
+
+    private static double GetDistance(double x, double y, QueryTreeLine line)
+    {
+        var (dx, dy) = (line.X2 - line.X1, line.Y2 - line.Y1);
+
+        var length = dx * dx + dy * dy;
+
+        var along = length == 0 ? 0 : Math.Clamp(((x - line.X1) * dx + (y - line.Y1) * dy) / length, 0, 1);
+
+        var (nearX, nearY) = (line.X1 + along * dx, line.Y1 + along * dy);
+
+        return Math.Sqrt((x - nearX) * (x - nearX) + (y - nearY) * (y - nearY));
+    }
+
+    private QueryTreeConnection? HitConnection(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        var nearest = LineHitDistance / Viewport.Zoom;
+
+        QueryTreeConnection? found = null;
+
+        foreach (var connection in scene.Connections)
+        {
+            foreach (var line in connection.Lines)
+            {
+                var distance = GetDistance(point.X, point.Y, line);
+
+                if (distance <= nearest)
+                {
+                    nearest = distance;
+
+                    found = connection;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private void SetHoveredConnection(QueryTreeConnection? connection)
+    {
+        if (ReferenceEquals(connection, HoveredConnection))
+        {
+            return;
+        }
+
+        HoveredConnection = connection;
+
+        TreeCanvas.Invalidate();
+    }
+
+    private Action? HitContainerToggle(Point position)
+    {
+        if (Scene is not { } scene)
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        return scene.Containers.FindLast(c => c.Toggle is not null
+                                              && point.Y >= c.Y
+                                              && point.Y < c.Y + QueryTreeNode.OperatorHeight
+                                              && point.X >= c.X + c.Width - QueryTreeNode.ChevronSpace - ChevronMargin
+                                              && point.X < c.X + c.Width).Toggle;
+    }
+
+    private void KeepPress(QueryTreeScene? scene)
+    {
+        var index = PressNode is { } pressed && PressRow is { } row ? GetRowIndex(pressed, row) : -1;
+
+        var node = PressNode is { } previous ? scene?.Nodes.FirstOrDefault(n => n.Id == previous.Id) : null;
+
+        PressNode = node;
+
+        PressRow = node is not null && index >= 0 && index < node.Rows.Count ? node.Rows[index] : null;
+    }
+
+    private void SelectRoute(long? node)
+    {
+        RouteStart = node;
+
+        if (node is not null)
+        {
+            SelectedConnection = null;
+        }
+
+        UpdateRoute(Scene);
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void UpdateRoute(QueryTreeScene? scene)
+    {
+        Route = RouteStart is { } start && scene is not null ? scene.Lineage.GetRoute(start) : new HashSet<long>();
+
+        RouteNodes = scene is null
+            ? new HashSet<long>()
+            : scene.Nodes.Where(n => Route.Contains(n.Id) || n.Rows.Any(r => r.Node is { } node && Route.Contains(node)))
+                         .Select(n => n.Id)
+                         .ToHashSet();
+
+        RouteSourced = scene is null ? new HashSet<long>() : scene.Lineage.GetSourced(Route, scene.Nodes);
+
+        RouteActualNodes = scene is null
+            ? new HashSet<long>()
+            : scene.Nodes.Where(n => IsActualNode(n.Id) || n.Rows.Any(r => r.Node is { } node && IsActualNode(node)))
+                         .Select(n => n.Id)
+                         .ToHashSet();
+
+        RouteNodesById = scene is null ? [] : scene.Nodes.DistinctBy(n => n.Id).ToDictionary(n => n.Id);
+
+        RouteVia = scene is null ? new HashSet<long>() : scene.Lineage.GetVia(Route);
+
+        RouteChanged?.Invoke(this, RouteStart);
+    }
+
+    private bool IsOnValue(QueryTreeNode node, Point position)
+        => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }
+           && Viewport.ToContent(position.X, position.Y).Y >= node.Y + HeaderHeight;
+
+    private QueryTreeRow? HitListLabel(QueryTreeNode? node, QueryTreeRow? row, Point position)
+    {
+        if (node is null || row is null || GetListRow(node, row) is not { } labelled)
+        {
+            return null;
+        }
+
+        var view = GetView();
+
+        var rect = GetNodeRect(node, view);
+
+        var columns = GetRowColumns(node, rect, view.Zoom * view.Scale);
+
+        var x = (float)(position.X * view.Scale);
+
+        var left = labelled.Depth > 1 ? columns.GetLine(labelled.Depth - 2) : rect.Left;
+
+        return x >= left && x < columns.GetLine(labelled.Depth - 1) ? labelled : null;
+    }
+
+    private QueryTreeCell? HitCell(QueryTreeNode node, QueryTreeRow row, Point position)
+    {
+        if (row.Cells.Count == 0)
+        {
+            return null;
+        }
+
+        var view = GetView();
+
+        var columns = GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
+
+        var x = (float)(position.X * view.Scale);
+
+        for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
+        {
+            if (x >= columns.Cells[row.Depth][cell] && x < columns.GetCellRight(row.Depth, cell))
+            {
+                return row.Cells[cell];
+            }
+        }
+
+        return null;
+    }
+
+    private static QueryTreeRow? GetListRow(QueryTreeNode node, QueryTreeRow row)
+    {
+        if (GetRowIndex(node, row) is not (>= 0 and var index))
+        {
+            return null;
+        }
+
+        var start = index;
+
+        while (start > 0 && node.Rows[start].Label.Length == 0 && node.Rows[start - 1].Depth >= row.Depth)
+        {
+            start--;
+        }
+
+        return node.Rows[start] is { ToggleList: not null, Depth: > 0 } labelled && labelled.Depth == row.Depth ? labelled : null;
+    }
+
+    private bool IsOnChevron(QueryTreeNode node, Point position)
+        => Viewport.ToContent(position.X, position.Y).X >= node.X + node.Width - QueryTreeNode.ChevronSpace - ChevronMargin;
+
+    private QueryTreeRow? HitRow(QueryTreeNode? node, Point position)
+    {
+        if (node is not { Rows.Count: > 0 })
+        {
+            return null;
+        }
+
+        var point = Viewport.ToContent(position.X, position.Y);
+
+        var offset = point.Y - node.Y - node.RowsTop;
+
+        var index = (int)Math.Floor(offset / QueryTreeNode.RowHeight);
+
+        return offset >= 0 && index < node.Rows.Count ? node.Rows[index] : null;
+    }
+
+    private void OpenToolTip(string text, Point position)
+    {
+        ToolTipText.Text = text;
+
+        ToolTipPopup.IsOpen = true;
+
+        ToolTipText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+        var width = ToolTipText.DesiredSize.Width + ToolTipPadding;
+
+        var left = position.X + ToolTipGap + width > TreeCanvas.ActualWidth
+            ? position.X - ToolTipGap - width
+            : position.X + ToolTipGap;
+
+        ToolTipPopup.HorizontalOffset = Math.Max(0, left);
+
+        ToolTipPopup.VerticalOffset = position.Y + ToolTipGap;
+    }
+
+    private void HideToolTip() => ToolTipPopup.IsOpen = false;
+
+    private void SetCursor(InputSystemCursorShape shape)
+    {
+        if (shape == CursorShape)
+        {
+            return;
+        }
+
+        CursorShape = shape;
+
+        ProtectedCursor = InputSystemCursor.Create(shape);
+    }
+
+    private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(TreeCanvas);
+
+        var delta = point.Properties.MouseWheelDelta;
+
+        HideToolTip();
+
+        var changed = point.Properties.IsHorizontalMouseWheel
+            ? Viewport.SetOffset(Viewport.OffsetX + delta, Viewport.OffsetY)
+            : IsKeyDown(VirtualKey.Control)
+                ? Viewport.ZoomAt(delta, point.Position.X, point.Position.Y, point.Timestamp)
+                : IsKeyDown(VirtualKey.Shift)
+                    ? Viewport.SetOffset(Viewport.OffsetX - delta, Viewport.OffsetY)
+                    : Viewport.SetOffset(Viewport.OffsetX, Viewport.OffsetY - delta);
+
+        if (changed)
+        {
+            SyncScrollBars();
+
+            TreeCanvas.Invalidate();
+        }
+
+        e.Handled = true;
+    }
+
+    private static bool IsKeyDown(VirtualKey key)
+        => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+
+    private void OnRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        var point = e.GetPosition(TreeCanvas);
+
+        var menu = new MenuFlyout();
+
+        var node = HitTest(point);
+
+        var row = HitRow(node, point);
+
+        var container = node is null ? HitContainer(point) : null;
+
+        if (node is not null && row is not null)
+        {
+            if (row.Toggle is { } toggle)
+            {
+                AddCollapseItems(menu, row.IsCollapsed, toggle, null, null);
+            }
+            else if (GetListRow(node, row) is { ToggleList: { } toggleList } list)
+            {
+                AddCollapseItems(menu, list.IsListCollapsed, toggleList, null, null);
+            }
+        }
+        else if (node is not null)
+        {
+            AddCollapseItems(menu, node.IsCollapsed, node.Toggle, node.ExpandAll, node.CollapseAll);
+        }
+        else if (container is { } found)
+        {
+            AddCollapseItems(menu, found.IsCollapsed, found.Toggle, found.ExpandAll, found.CollapseAll);
+        }
+
+        if ((row?.FieldMenu ?? node?.FieldMenu) is { } fields)
+        {
+            AddFieldItems(menu, fields);
+        }
+
+        if (node is null && container is null)
+        {
+            menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
+
+            menu.Items.Add(MenuItems.Create("Zoom to Fit", ZoomToFit));
+
+            if (FieldsReset is not null)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+
+                menu.Items.Add(MenuItems.Create(ResetAllFieldsText, () => FieldsReset?.Invoke(this, EventArgs.Empty)));
+            }
+        }
+
+        while (menu.Items.Count > 0 && menu.Items[^1] is MenuFlyoutSeparator)
+        {
+            menu.Items.RemoveAt(menu.Items.Count - 1);
+        }
+
+        HideToolTip();
+
+        if (menu.Items.Count > 0)
+        {
+            menu.ShowAt(TreeCanvas, point);
+        }
+
+        e.Handled = true;
+    }
+
+    private static void AddCollapseItems(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)
+    {
+        if (toggle is not null)
+        {
+            menu.Items.Add(MenuItems.Create(isCollapsed ? ExpandText : CollapseText, toggle));
+        }
+
+        if (expandAll is not null)
+        {
+            menu.Items.Add(MenuItems.Create(ExpandAllText, expandAll));
+        }
+
+        if (collapseAll is not null)
+        {
+            menu.Items.Add(MenuItems.Create(CollapseAllText, collapseAll));
+        }
+
+        if (menu.Items.Count > 0)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
+    }
+
+    private static void AddFieldItems(MenuFlyout menu, QueryTreeFieldMenu fields)
+    {
+        var choices = fields.GetChoices();
+
+        if (choices.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var choice in choices)
+        {
+            menu.Items.Add(MenuItems.Toggle(choice.Name, choice.IsShown, _ => fields.Toggle(choice.Name)));
+        }
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+
+        menu.Items.Add(MenuItems.Create(DefaultFieldsText, fields.Reset));
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+    }
+
+    private void ZoomTo(float zoom)
+    {
+        if (Viewport.ZoomTo(zoom, TreeCanvas.ActualWidth / 2, TreeCanvas.ActualHeight / 2))
+        {
+            SyncScrollBars();
+
+            TreeCanvas.Invalidate();
+        }
+    }
+
+    private void ZoomToFit()
+    {
+        if (Scene is not { } scene)
+        {
+            return;
+        }
+
+        Viewport.Fit(new SKRect(0, 0, (float)scene.Width, (float)scene.Height));
+
+        SyncScrollBars();
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void OnScrollBarScroll(object sender, ScrollEventArgs e)
+    {
+        var horizontal = ReferenceEquals(sender, HorizontalScrollBar) ? (float)e.NewValue : Viewport.OffsetX;
+
+        var vertical = ReferenceEquals(sender, VerticalScrollBar) ? (float)e.NewValue : Viewport.OffsetY;
+
+        if (Viewport.SetOffset(horizontal, vertical))
+        {
+            SyncScrollBars();
+
+            TreeCanvas.Invalidate();
+        }
+    }
+
+    private void OnCanvasSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateExtent();
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void UpdateExtent()
+    {
+        var scene = Scene;
+
+        Viewport.SetExtent((float)(scene?.Width ?? 0),
+                           (float)(scene?.Height ?? 0),
+                           (float)TreeCanvas.ActualWidth,
+                           (float)TreeCanvas.ActualHeight);
+
+        SyncScrollBars();
+    }
+
+    private void SyncScrollBars()
+    {
+        VerticalScrollBar.Maximum = Viewport.MaximumOffsetY;
+        VerticalScrollBar.ViewportSize = TreeCanvas.ActualHeight;
+        VerticalScrollBar.Visibility = Viewport.MaximumOffsetY > 0 ? Visibility.Visible : Visibility.Collapsed;
+        VerticalScrollBar.Value = Viewport.OffsetY;
+
+        HorizontalScrollBar.Maximum = Viewport.MaximumOffsetX;
+        HorizontalScrollBar.ViewportSize = TreeCanvas.ActualWidth;
+        HorizontalScrollBar.Visibility = Viewport.MaximumOffsetX > 0 ? Visibility.Visible : Visibility.Collapsed;
+        HorizontalScrollBar.Value = Viewport.OffsetX;
+    }
+
+    private static double Distance(Point a, Point b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+    private static void OnSceneChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((QueryTreeControl)d).SetScene(e.NewValue as QueryTreeScene);
+}

@@ -1,0 +1,76 @@
+using InternalsViewer.Query.FullTrace;
+using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+
+namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
+
+public class QueryTreeViewModelTests
+{
+    [Fact]
+    public void A_Link_Ends_On_The_Row_Of_The_Field_It_Reads()
+    {
+        var instruction = Node(4, 0, TraceCompileNodeType.EmbeddedObject, "GetData") with { Sources = [3] };
+
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, 0, TraceCompileNodeType.LinkedObject, "Prefetch Buffer"),
+            Node(2, 1, TraceCompileNodeType.EmbeddedObject, "Column 1", "Slots", 0),
+            Node(3, 1, TraceCompileNodeType.EmbeddedObject, "Column 2", "Slots", 1)
+        ];
+
+        var plan = QueryTreeRowPlan.Build(nodes,
+                                          (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
+
+        Dictionary<long, (long Box, int Depth)> owners = new() { [2] = (1, 0), [3] = (1, 0) };
+
+        Assert.Equal((plan.EmbeddedRows[3], 3L), QueryTreeViewModel.GetTargetRow(instruction, 1, owners, plan));
+    }
+
+    [Fact]
+    public void A_Link_To_A_Collapsed_Node_Ends_On_The_Row_It_Is_Collapsed_Under()
+    {
+        static (long Box, int Row) GetShown(long node, int row) => node == 5 ? (1, 3) : (node, row);
+
+        Assert.Equal(new QueryTreeLink(2, 0, 1, TargetRow: 3),
+                     QueryTreeViewModel.GetShownLink(new QueryTreeLink(2, 0, 5, TargetRow: 0), GetShown));
+    }
+
+    [Fact]
+    public void A_Link_Collapsed_Into_One_Node_Is_Not_Drawn()
+        => Assert.Null(QueryTreeViewModel.GetShownLink(new QueryTreeLink(5, 0, 6), (_, _) => (1, 3)));
+
+    [Fact]
+    public void Next_And_Previous_Row_Step_From_The_Playhead()
+    {
+        TracePoint[] rows = [Row(10), Row(20), Row(30)];
+
+        Assert.Equal((Row(30), Row(10), Row(20), Row(10)),
+                     (QueryTreeViewModel.GetRow(rows, At(20), true),
+                      QueryTreeViewModel.GetRow(rows, At(20), false),
+                      QueryTreeViewModel.GetRow(rows, At(15), true),
+                      QueryTreeViewModel.GetRow(rows, At(15), false)));
+    }
+
+    [Fact]
+    public void There_Is_No_Row_Past_The_First_Or_Last()
+    {
+        TracePoint[] rows = [Row(10), Row(20)];
+
+        Assert.Equal(((TracePoint?)null, (TracePoint?)null),
+                     (QueryTreeViewModel.GetRow(rows, At(20), true), QueryTreeViewModel.GetRow(rows, At(10), false)));
+    }
+
+    private static TracePosition At(ulong sequence) => new(sequence, 0);
+
+    private static TracePoint Row(ulong sequence) => new(At(sequence), sequence);
+
+    private static TraceCompileSnapshotNode Node(long key,
+                                                 long parent,
+                                                 TraceCompileNodeType type,
+                                                 string title,
+                                                 string? field = null,
+                                                 int index = -1)
+        => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
+}

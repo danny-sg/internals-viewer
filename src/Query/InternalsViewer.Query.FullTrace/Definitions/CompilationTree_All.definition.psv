@@ -51,7 +51,8 @@ Version|All
 #     when Stage is selected, the tree starts at its node of Node Type rather than at a box for the stage, and everything
 #     else that would hang from the stage hangs from that node, such as a run that starts at its statement. The node is
 #     the earliest one that leads to an iterator, so a run starts at the statement that runs the plan rather than at a
-#     statement before it, or the earliest one when none does.
+#     statement before it, or the earliest one when none does. Other nodes of Node Type, and compiled expressions nothing
+#     leads to, are left out, such as a prepared statement and the program that works out its parameters.
 # Tokens|<Stage>|<Title>
 #     when Stage is selected, the query's tokens are listed in a box titled Title, one row per token as it is read, and each
 #     node built while the stage runs is connected from the last token read before it.
@@ -81,9 +82,9 @@ Version|All
 #     with it, the rule only applies when that stage is selected. When several objects write the same row, such as a
 #     scan's client row and the output program a statement falls back to, only the one that wrote it last is shown, or
 #     before the first row is written, the one that writes it first.
-#   Name Only
-#     the row for Field shows only the field's name, across the box, rather than the field and the name of what it leads
-#     to, such as an executor's Program row.
+#   No Row
+#     what Field leads to hangs from the Class object's header rather than from a row for Field, such as the program an
+#     executor runs, so the program is not named twice.
 #   Collapse
 #     the row for Field of a Class object starts collapsed: what it leads to is hidden until its chevron is clicked.
 #   Optional
@@ -433,7 +434,7 @@ Interface|CValComp|CValRef|CValRefComp|Interface|Owner
 Field|AccBindings|HoBt Name|Property
 Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|CEsExec|Evaluator|Property
-Field|CEsExec|Program|Own,Name Only,Container
+Field|CEsExec|Program|Own,No Row,Container
 Field|CEsExec|Operand Values|Container
 Field|CEsComp|Instructions|Container
 Field|CEsExec|Current Instruction|Current

@@ -1336,7 +1336,7 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Run_Starts_At_The_Statement_That_Runs_The_Plan_Rather_Than_An_Earlier_One()
+    public void A_Run_Starts_At_The_Statement_That_Runs_The_Plan_And_Leaves_Out_Other_Statements_And_Loose_Programs()
     {
         const ulong Statement = Top;
 
@@ -1344,7 +1344,7 @@ public class TraceCompileTreeTests
 
         const ulong Scan = Iterator;
 
-        var store = BuildWithReads([Block(Statement, 0x100, 1), Block(Prepared, 0x100, 1), Block(Scan, 0x200, 1)],
+        var store = BuildWithReads([Block(Statement, 0x100, 1), Block(Prepared, 0x100, 1), Block(Scan, 0x200, 1), Block(Compiled, 0x80, 1)],
                                    [(130, Statement + 0xC0, BitConverter.GetBytes(Scan)),
                                     (160, Statement + 0x0C, [1]),
                                     (160, Prepared + 0x0C, [1])],
@@ -1369,14 +1369,17 @@ public class TraceCompileTreeTests
         var tree = TraceCompileTree.Build(store,
                                           Compile,
                                           stages,
-                                          [Construct(Prepared, "CXStmtPrepQuery", 100), Construct(Statement, "CXStmtSelect", 110)],
+                                          [Construct(Compiled, "CEsComp", 50),
+                                           Construct(Prepared, "CXStmtPrepQuery", 100),
+                                           Construct(Statement, "CXStmtSelect", 110)],
                                           (a, _) => classes.GetValueOrDefault(a));
 
         var nodes = tree.GetSnapshot(At(160), 2).Nodes;
 
-        var statement = nodes.Single(n => n.Address == Statement);
-
-        Assert.Equal((-1L, statement.Key), (statement.Parent, nodes.Single(n => n.Address == Prepared).Parent));
+        Assert.Equal((-1L, false, false),
+                     (nodes.Single(n => n.Address == Statement).Parent,
+                      nodes.Any(n => n.Address == Prepared),
+                      nodes.Any(n => n.Address == Compiled)));
     }
 
     [Theory]

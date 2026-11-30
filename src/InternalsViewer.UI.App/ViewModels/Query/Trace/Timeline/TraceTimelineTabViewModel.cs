@@ -12,12 +12,12 @@ using InternalsViewer.Query.Recording;
 using InternalsViewer.UI.App.Controls.Query.Trace.Calls;
 using InternalsViewer.UI.App.Controls.Docking;
 using InternalsViewer.UI.App.Controls.HexView;
-using InternalsViewer.UI.App.Models.Query.Trace.Compilation.Enums;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.ViewModels.Docking;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.Compilation;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
-using InternalsViewer.UI.App.Views.Query.Trace.Compilation;
+using InternalsViewer.UI.App.Views.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory;
 using InternalsViewer.UI.Plugins.Documents;
 using InternalsViewer.UI.Plugins.FullTrace;
@@ -119,7 +119,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private List<DocumentViewModel> PluginDocuments { get; } = [];
 
-    private Dictionary<CompilationTreeKind, DocumentViewModel> TreeDocuments { get; } = [];
+    private Dictionary<QueryTreeMode, DocumentViewModel> TreeDocuments { get; } = [];
 
     private (TraceResult Trace, TraceMemoryWrites Marks)? RowReturnMarks { get; set; }
 
@@ -322,9 +322,9 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         AddGraph(key, new MemoryReferenceGraphViewModel(Query.MemoryHistory, start, this));
     }
 
-    public void OpenCompilationTree() => OpenTree(CompilationTreeKind.Compilation);
+    public void OpenCompilationTree() => OpenTree(QueryTreeMode.Compilation);
 
-    public void OpenExecutionTree() => OpenTree(CompilationTreeKind.Execution);
+    public void OpenExecutionTree() => OpenTree(QueryTreeMode.Execution);
 
     public void OpenHashTable(ulong group, TraceHashPart? part)
     {
@@ -496,7 +496,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         foreach (var document in TreeDocuments.Values)
         {
-            ((CompilationTreeViewModel)document.Content).SetPlayhead(position);
+            ((QueryTreeViewModel)document.Content).SetPlayhead(position);
         }
 
         foreach (var document in StructureDocuments)
@@ -564,7 +564,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
             TreeDocuments.Remove(kind);
 
-            ReleaseCompilation((CompilationTreeViewModel)treeDocument.Content);
+            ReleaseCompilation((QueryTreeViewModel)treeDocument.Content);
 
             DisposeCompilation(treeDocument);
         }
@@ -903,7 +903,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
             DisposeGraph(document);
         }
-        else if (document.Content is CompilationTreeViewModel closedTree && TreeDocuments.Remove(closedTree.Kind))
+        else if (document.Content is QueryTreeViewModel closedTree && TreeDocuments.Remove(closedTree.Mode))
         {
             ReleaseCompilation(closedTree);
 
@@ -992,16 +992,16 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private void OnCompilationChangesChanged(object? sender, EventArgs e) => ShowCompilationChanges();
 
-    private void OpenTree(CompilationTreeKind kind)
+    private void OpenTree(QueryTreeMode mode)
     {
-        if (TreeDocuments.TryGetValue(kind, out var existing))
+        if (TreeDocuments.TryGetValue(mode, out var existing))
         {
             Query.Layout.Show(existing);
 
             return;
         }
 
-        var tree = new CompilationTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory, kind, Query.Settings);
+        var tree = new QueryTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory, mode, Query.Settings);
 
         tree.ChangesChanged += OnCompilationChangesChanged;
 
@@ -1009,11 +1009,11 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         tree.Refresh();
 
-        var key = kind == CompilationTreeKind.Execution ? ExecutionTreeKey : CompilationTreeKey;
+        var key = mode == QueryTreeMode.Execution ? ExecutionTreeKey : CompilationTreeKey;
 
         var document = new DocumentViewModel(tree.Title,
                                              tree,
-                                             static () => new CompilationTreeView(),
+                                             static () => new QueryTreeView(),
                                              keepAlive: true,
                                              key: key,
                                              persist: false);
@@ -1022,14 +1022,14 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         Query.Layout.ShowBesideTraceTimeline(document);
 
-        TreeDocuments[kind] = document;
+        TreeDocuments[mode] = document;
 
         ShowCompilationChanges();
     }
 
     private void ShowCompilationChanges()
     {
-        if (GetShownTree(CompilationTreeKind.Compilation) is { Changes.Count: > 0 } compilation)
+        if (GetShownTree(QueryTreeMode.Compilation) is { Changes.Count: > 0 } compilation)
         {
             var changes = compilation.Changes;
 
@@ -1044,7 +1044,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         Chart?.SetCompilationSteps(null);
 
-        if (GetShownTree(CompilationTreeKind.Execution) is { } execution && GetRowReturnMarks() is { } returns)
+        if (GetShownTree(QueryTreeMode.Execution) is { } execution && GetRowReturnMarks() is { } returns)
         {
             Chart?.ShowMemoryUpdates(returns, execution.Title);
 
@@ -1054,10 +1054,10 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         ShowActiveMemoryUpdates();
     }
 
-    private CompilationTreeViewModel? GetShownTree(CompilationTreeKind kind)
-        => TreeDocuments.TryGetValue(kind, out var document)
+    private QueryTreeViewModel? GetShownTree(QueryTreeMode mode)
+        => TreeDocuments.TryGetValue(mode, out var document)
            && ReferenceEquals(Query.Layout.Dock.FindGroup(document)?.SelectedDocument, document)
-            ? document.Content as CompilationTreeViewModel
+            ? document.Content as QueryTreeViewModel
             : null;
 
     private TraceMemoryWrites? GetRowReturnMarks()
@@ -1084,7 +1084,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         return writes;
     }
 
-    private void ReleaseCompilation(CompilationTreeViewModel tree)
+    private void ReleaseCompilation(QueryTreeViewModel tree)
     {
         tree.ChangesChanged -= OnCompilationChangesChanged;
 
@@ -1095,7 +1095,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     {
         document.DisposeView();
 
-        ((CompilationTreeViewModel)document.Content).Close();
+        ((QueryTreeViewModel)document.Content).Close();
     }
 
     private void DisposeMemory(DocumentViewModel document)
