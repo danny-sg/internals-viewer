@@ -64,7 +64,7 @@ internal sealed class CdRecordField(ColumnStructure columnStructure, CdRecord pa
             return default;
         }
 
-        var (expanded, dataType) = CompressedDataConverter.Expand(source.Span, ColumnStructure.DataType);
+        var (expanded, dataType) = CompressedDataConverter.Expand(source.Span, ColumnStructure.DataType, ColumnStructure.Scale);
 
         return DataConverter.GetValue<T>(expanded,
                                          dataType,
