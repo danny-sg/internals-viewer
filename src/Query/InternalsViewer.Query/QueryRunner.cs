@@ -611,12 +611,9 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
         await DropLeftoverSessions(connection, progress, cancellationToken);
 
-        // Set just before the CREATE is sent, so a failure or cancel during it still reaches the cleanup, while a
-        // failure before it (nothing exists to drop) does not open a second connection
         var createStarted = false;
 
-        // Session try/catch block that should stop and drop the session if there is any failure, including a failure
-        // or cancel of the CREATE itself or of the setup between the CREATE and the start
+        // Session try/catch block that should stop the session if there is any failure
         try
         {
             var spid = await connection.ExecuteScalar<short>("SELECT @@SPID", cancellationToken, Logger);
@@ -747,7 +744,7 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         finally
         {
             // Cleanup must run even when the query was cancelled, so it must not observe the (now cancelled) token - otherwise the
-            // Extended Events session is left running on the server. If the query's connection is gone, it is dropped on a new one.
+            // Extended Events session is left running on the server.
             if (createStarted)
             {
                 await EventSessionCleanup.StopAndDrop(sessionName,
@@ -777,9 +774,6 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         return (filePath, rowCount, logRecords, resultSets, timeTravelTrace);
     }
 
-    /// <summary>
-    /// Which of the events and wait types a trace names the server has; null (no filtering) if that cannot be read
-    /// </summary>
     private async Task<EventAvailability?> GetEventAvailability(SqlConnection connection,
                                                                 CancellationToken cancellationToken)
     {
@@ -799,9 +793,6 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         }
     }
 
-    /// <summary>
-    /// Drops sessions an earlier run left on the server, see <see cref="EventSessionCleanup.FindOrphans"/>
-    /// </summary>
     private async Task DropLeftoverSessions(SqlConnection connection,
                                             IProgress<ProgressDetail>? progress,
                                             CancellationToken cancellationToken)

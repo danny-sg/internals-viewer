@@ -1,9 +1,5 @@
 ﻿namespace InternalsViewer.Query.Tests.UnitTests;
 
-/// <summary>
-/// The trace session only asks for events and wait types the connected server has, and is removed even when the
-/// query's connection is gone
-/// </summary>
 [Trait("Category", "Unit")]
 public class EventSessionCompatibilityTests
 {
@@ -22,11 +18,9 @@ public class EventSessionCompatibilityTests
         .. EventConstants.LatchEvents
     ];
 
-    // What SQL Server 2019 CU29 returned: no column_store_fast_string_equals, no CXSYNC_PORT or CXSYNC_CONSUMER
     private static EventAvailability Sql2019() =>
         new(AllEventNames.Where(e => e != MissingOn2019).ToHashSet(), new HashSet<string> { "CXPACKET", "CXCONSUMER" });
 
-    // What SQL Server 2022 and 2025 returned: everything
     private static EventAvailability Sql2022() =>
         new(AllEventNames.ToHashSet(), EventConstants.TimeTravelWaitTypes.ToHashSet());
 

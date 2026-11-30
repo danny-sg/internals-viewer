@@ -2,9 +2,6 @@
 
 namespace InternalsViewer.Query.Tests.UnitTests;
 
-/// <summary>
-/// The trace session is removed even when the query's connection is gone, and sessions left by an earlier run are found
-/// </summary>
 [Trait("Category", "Unit")]
 public class EventSessionCleanupTests
 {
@@ -35,7 +32,6 @@ public class EventSessionCleanupTests
                                                isSessionMissing);
     }
 
-    // A SqlException cannot be built in a test, so the "no such session" decision is passed in
     private static bool IsMsg15151(Exception exception) => exception.Message.Contains("Msg 15151");
 
     [Fact]
@@ -124,11 +120,8 @@ public class EventSessionCleanupTests
         Assert.Single(recorder.OnNew);
     }
 
-    // Leftover sessions
-
     private static readonly DateTime Started = new(2026, 11, 27, 10, 0, 0);
 
-    // The predicate text is what SQL Server 2022 returned for a session with this filter
     private static LeftoverSession Running(string name, int spid) =>
         new(name, $"([sqlserver].[session_id]=({spid}) AND NOT [sqlserver].[sql_text] like '%{name}%')", Started);
 
@@ -143,7 +136,6 @@ public class EventSessionCleanupTests
     [Fact]
     public void Sweep_Keeps_A_Session_Another_Copy_Of_The_App_Is_Tracing_With()
     {
-        // The connection logged in before the session started: it is the session's own connection
         var logins = new Dictionary<int, DateTime> { [77] = Started.AddMinutes(-5) };
 
         Assert.Empty(EventSessionCleanup.FindOrphans([Running("QueryReplay_live", 77)], logins));

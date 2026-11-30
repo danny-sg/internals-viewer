@@ -29,9 +29,6 @@ internal static class EventSql
         return $"ALTER EVENT SESSION [{sessionName}] ON SERVER STATE = STOP;";
     }
 
-    /// <summary>
-    /// Which of the events a trace can ask for the server has. See <see cref="EventAvailability"/>
-    /// </summary>
     internal static string GetAvailableEventsSql()
     {
         var names = EventConstants.Events
@@ -54,9 +51,6 @@ internal static class EventSql
                 AND    p.name + N'.' + o.name IN ({QuotedList(names)});";
     }
 
-    /// <summary>
-    /// Which of the wait types a trace can name in a predicate the server has
-    /// </summary>
     internal static string GetAvailableWaitTypesSql()
     {
         return $@"
@@ -68,9 +62,6 @@ internal static class EventSql
 
     private static string QuotedList(IEnumerable<string> names) => string.Join(", ", names.Select(n => $"N'{n}'"));
 
-    /// <summary>
-    /// The events a session records. Events the server does not have are left out, when the server's list is known
-    /// </summary>
     internal static List<string> GetSessionEvents(bool isReplayMode,
                                                   EventOptions eventOptions,
                                                   EventAvailability? availability)
@@ -85,7 +76,6 @@ internal static class EventSql
 
             if (eventOptions.RecordTimeTravel && GetWaitTypes(availability).Count == 0)
             {
-                // A wait_info predicate with no wait types is not valid, and every wait would be noise
                 sessionEvents.Remove(EventConstants.WaitInfoEvent);
             }
         }
@@ -93,9 +83,6 @@ internal static class EventSql
         return sessionEvents;
     }
 
-    /// <summary>
-    /// The events and wait types left out of the session because the server does not have them, for telling the user
-    /// </summary>
     internal static List<string> GetOmitted(bool isReplayMode, EventOptions eventOptions, EventAvailability? availability)
     {
         var requested = GetSessionEvents(isReplayMode, eventOptions, null);

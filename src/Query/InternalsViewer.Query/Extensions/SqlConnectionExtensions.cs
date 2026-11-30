@@ -23,9 +23,6 @@ internal static class SqlConnectionExtensions
         return (T?)result;
     }
 
-    /// <summary>
-    /// Reads the first column of every row as a string
-    /// </summary>
     internal static async Task<List<string>> ReadStrings(this SqlConnection connection,
                                                          string sql,
                                                          CancellationToken cancellationToken,

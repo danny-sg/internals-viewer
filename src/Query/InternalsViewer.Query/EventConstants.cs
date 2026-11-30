@@ -38,10 +38,6 @@ internal static class EventConstants
 
     public const string WaitInfoEvent = "sqlos.wait_info";
 
-    /// <summary>
-    /// The waits Full Trace records. CXSYNC_PORT and CXSYNC_CONSUMER are not wait types on SQL Server 2019, and a
-    /// predicate naming a wait type the server does not know is rejected, so these are checked against the server
-    /// </summary>
     public static readonly string[] TimeTravelWaitTypes =
         ["CXPACKET", "CXCONSUMER", "CXSYNC_PORT", "CXSYNC_CONSUMER"];
 
