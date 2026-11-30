@@ -60,7 +60,7 @@ public sealed class IamChain : IAllocationPageChain<IamPage>
             _pages[i] = page;
 
             _startExtents[i] = page.StartPage.PageId / 8;
-            _endExtents[i] = (page.StartPage.PageId + (AllocationPage.AllocationExtentInterval * 8)) / 8;
+            _endExtents[i] = _startExtents[i] + AllocationPage.AllocationExtentInterval;
         }
     }
 
@@ -189,7 +189,7 @@ public sealed class IamChain : IAllocationPageChain<IamPage>
 
         for (var i = 0; i < pages.Length; i++)
         {
-            if (pages[i].StartPage.FileId == fileId && extent >= starts[i] && extent <= ends[i])
+            if (pages[i].StartPage.FileId == fileId && extent >= starts[i] && extent < ends[i])
             {
                 var relIndex = extent - starts[i];
 

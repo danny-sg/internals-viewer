@@ -32,28 +32,41 @@ public sealed class AllocationChainService(ILogger<AllocationChainService> logge
                                                  PageType pageType, 
                                                  CancellationToken cancellationToken)
     {
-        var startPage = pageType switch
+        if (pageType is not (PageType.Gam or PageType.Sgam or PageType.Dcm or PageType.Bcm))
         {
-            PageType.Gam => 2,
-            PageType.Sgam => 3,
-            PageType.Dcm => 6,
-            PageType.Bcm => 7,
-            _ => throw new InvalidOperationException("Page type is not a database allocation page")
-        };
+            throw new InvalidOperationException("Page type is not a database allocation page");
+        }
 
-        var startPageAddress = new PageAddress(fileId, startPage);
+        var startPageAddress = new PageAddress(fileId, AllocationPage.GetPageId(pageType, 0));
 
         Logger.LogDebug("Loading allocation chain ({Type}) starting at {PageAddress}", pageType, startPageAddress);
 
-        return await LoadChain(database, startPageAddress, cancellationToken);
+        return await LoadChain(database, startPageAddress, pageType, cancellationToken);
     }
 
     /// <summary>
     /// Load a Chain from a start page address
     /// </summary>
-    public async Task<AllocationChain> LoadChain(DatabaseSource database, 
+    public async Task<AllocationChain> LoadChain(DatabaseSource database,
                                                  PageAddress startPageAddress,
                                                  CancellationToken cancellationToken)
+    {
+        var pageType = startPageAddress.PageId switch
+        {
+            AllocationPage.FirstGamPage => PageType.Gam,
+            AllocationPage.FirstSgamPage => PageType.Sgam,
+            AllocationPage.FirstDcmPage => PageType.Dcm,
+            AllocationPage.FirstBcmPage => PageType.Bcm,
+            _ => throw new InvalidOperationException("Page is not the first page of an allocation chain")
+        };
+
+        return await LoadChain(database, startPageAddress, pageType, cancellationToken);
+    }
+
+    private async Task<AllocationChain> LoadChain(DatabaseSource database,
+                                                  PageAddress startPageAddress,
+                                                  PageType pageType,
+                                                  CancellationToken cancellationToken)
     {
         var allocation = new AllocationChain
         {
@@ -77,8 +90,7 @@ public sealed class AllocationChainService(ILogger<AllocationChainService> logge
 
         for (var i = 0; i < allocationPageCount; i++)
         {
-            var address = new PageAddress(startPageAddress.FileId,
-                                          startPageAddress.PageId + (i * AllocationPage.AllocationPageCount));
+            var address = new PageAddress(startPageAddress.FileId, AllocationPage.GetPageId(pageType, i));
 
             Logger.LogDebug("Page {Index}: {PageAddress}", i, address);
 

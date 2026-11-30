@@ -57,11 +57,13 @@ public static class PageHelpers
         };
     }
 
-    public static bool IsGam(int pageId) 
-        => (pageId - AllocationPage.FirstGamPage) % AllocationPage.AllocationPageCount == 0;
-    
-    public static bool IsSgam(int pageId) 
-        => (pageId - AllocationPage.FirstSgamPage) % AllocationPage.AllocationPageCount == 0;
+    public static bool IsGam(int pageId)
+        => pageId > 0
+           && pageId == AllocationPage.GetPageId(PageType.Gam, pageId / AllocationPage.AllocationPageCount);
+
+    public static bool IsSgam(int pageId)
+        => pageId > 0
+           && pageId == AllocationPage.GetPageId(PageType.Sgam, pageId / AllocationPage.AllocationPageCount);
     
     public static bool IsDcm(int pageId) 
         => (pageId - AllocationPage.FirstDcmPage) % AllocationPage.AllocationPageCount == 0;

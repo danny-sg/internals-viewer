@@ -232,8 +232,9 @@
                                                   Visibility="{x:Bind GetTabContentVisibility(ViewModel.SelectedTabIndex,
                                                                       ViewModel.IsAllocationsTabVisible, 1), 
                                                                       Mode=OneWay}"
-                                                  ExtentCount="63903"
+                                                  ExtentCount="63904"
                                                   IsTooltipEnabled="True"
+                                                  StartPage="{x:Bind ViewModel.AllocationStartPage, Mode=OneWay}"
                                                   BorderColor="{ThemeResource CardStrokeColorDefault}"
                                                   GridColor="{ThemeResource AllocationBorderColor}"
                                                   FileId="{x:Bind ViewModel.AllocationFileId, Mode=OneWay}"

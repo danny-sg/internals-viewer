@@ -1486,21 +1486,20 @@ public sealed partial class AllocationControl : IDisposable
         var pageId = GetPageAtPosition((int)canvasPosition.X, (int)canvasPosition.Y);
         var extentId = GetExtentAtPosition((int)canvasPosition.X, (int)canvasPosition.Y);
 
+        if (extentId >= ExtentCount)
+        {
+            TooltipPopup.IsOpen = false;
+
+            return;
+        }
+
         var layer = Layers.FirstOrDefault(
             l => l.AllocationChains.Any(a => a.IsExtentAllocated(extentId, FileId, l.IsInverted))
                  || l.SinglePages.Any(p => p.PageId == pageId && p.FileId == FileId));
 
-        var layerName = (pageId, FileId) switch
-        {
-            (0, _) => "File Header",
-            (1, _) => "PFS",
-            (2, _) => "GAM",
-            (3, _) => "SGAM",
-            (6, _) => "DCM",
-            (7, _) => "BCM",
-            (9, 1) => "Boot Page",
-            _ => $"{layer?.Name ?? string.Empty}",
-        };
+        var layerName = AllocationLayerBuilder.GetSystemPageName(FileId, pageId + StartPage)
+                        ?? layer?.Name
+                        ?? string.Empty;
 
         if (StartPage > 0)
         {
@@ -1550,7 +1549,7 @@ public sealed partial class AllocationControl : IDisposable
 
         var pageId = GetPageAtPosition((int)position.X, (int)position.Y);
 
-        if (pageId <= PageCount)
+        if (pageId < PageCount)
         {
             PageClicked?.Invoke(this, new PageAddressEventArgs(FileId, pageId, null));
         }

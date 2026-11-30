@@ -28,7 +28,7 @@ public sealed partial class PageView : IDisposable
 
         PageAddressTextBox.AddressChanged += PageAddressTextBox_Changed;
         MarkerTreeView.PageClicked += Control_PageClicked;
-        AllocationControl.PageClicked += Control_PageClicked;
+        AllocationControl.PageClicked += AllocationControl_PageClicked;
         LogRecordTreeView.RecordClicked += OnLogRecordClicked;
         ResultsGrid.PageClicked += Control_PageClicked;
     }
@@ -46,7 +46,7 @@ public sealed partial class PageView : IDisposable
     {
         PageAddressTextBox.AddressChanged -= PageAddressTextBox_Changed;
         MarkerTreeView.PageClicked -= Control_PageClicked;
-        AllocationControl.PageClicked -= Control_PageClicked;
+        AllocationControl.PageClicked -= AllocationControl_PageClicked;
         LogRecordTreeView.RecordClicked -= OnLogRecordClicked;
         ResultsGrid.PageClicked -= Control_PageClicked;
 
@@ -101,7 +101,7 @@ public sealed partial class PageView : IDisposable
 
         if (isShiftPressed)
         {
-            var pageAddress = new PageAddress(e.FileId, e.PageId + ViewModel.AllocationStartPage);
+            var pageAddress = PageDisplayBuilder.ToAbsoluteAddress(e.FileId, e.PageId, ViewModel.AllocationStartPage);
 
             var request = new OpenPageRequest(ViewModel.Database, pageAddress) { Slot = e.Slot };
 
@@ -115,6 +115,13 @@ public sealed partial class PageView : IDisposable
 
             ViewModel.SelectPfsPageCommand.Execute(pageAddress);
         }
+    }
+
+    private void AllocationControl_PageClicked(object? sender, PageAddressEventArgs e)
+    {
+        var pageAddress = PageDisplayBuilder.ToAbsoluteAddress(e.FileId, e.PageId, ViewModel.AllocationStartPage);
+
+        Control_PageClicked(sender, new PageAddressEventArgs(pageAddress.FileId, pageAddress.PageId, e.Slot));
     }
 
     private void Control_PageClicked(object? sender, PageAddressEventArgs e)

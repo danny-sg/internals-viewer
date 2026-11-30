@@ -151,6 +151,62 @@ public class IamChainTests
     }
 
     [Fact]
+    public void IsExtentAllocated_Last_Extent_Of_Interval_Is_Read_From_The_Map()
+    {
+        var last = AllocationPage.AllocationExtentInterval - 1;
+
+        var chain = BuildChain(BuildPage(fileId: 1, last));
+
+        Assert.True(chain.IsExtentAllocated(last, fileId: 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(last - 1, fileId: 1, invert: false));
+    }
+
+    [Fact]
+    public void IsExtentAllocated_First_Extent_After_Interval_Does_Not_Throw_And_Is_Not_Allocated()
+    {
+        var chain = BuildChain(BuildPage(fileId: 1, 5));
+
+        var next = AllocationPage.AllocationExtentInterval;
+
+        Assert.False(chain.IsExtentAllocated(next, fileId: 1, invert: false));
+        Assert.True(chain.IsExtentAllocated(next, fileId: 1, invert: true));
+    }
+
+    [Fact]
+    public void IsExtentAllocated_Two_Pages_Split_At_The_Interval_Boundary()
+    {
+        var first = BuildPage(fileId: 1, AllocationPage.AllocationExtentInterval - 1);
+
+        var second = new IamPage { StartPage = new PageAddress(1, AllocationPage.AllocationPageCount) };
+
+        second.AllocationMap[0] = 1;
+
+        var chain = BuildChain(first, second);
+
+        var lastOfFirst = AllocationPage.AllocationExtentInterval - 1;
+        var firstOfSecond = AllocationPage.AllocationExtentInterval;
+        var lastOfSecond = (AllocationPage.AllocationExtentInterval * 2) - 1;
+
+        Assert.True(chain.IsExtentAllocated(lastOfFirst, fileId: 1, invert: false));
+        Assert.True(chain.IsExtentAllocated(firstOfSecond, fileId: 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(firstOfSecond + 1, fileId: 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(lastOfSecond, fileId: 1, invert: false));
+    }
+
+    [Fact]
+    public void IsExtentAllocated_Past_The_End_Of_The_Last_Page_Does_Not_Throw()
+    {
+        var second = new IamPage { StartPage = new PageAddress(1, AllocationPage.AllocationPageCount) };
+
+        var chain = BuildChain(second);
+
+        var end = AllocationPage.AllocationExtentInterval * 2;
+
+        Assert.False(chain.IsExtentAllocated(end, fileId: 1, invert: false));
+        Assert.False(chain.AnyExtentsAllocated(end - 2, end + 2, fileId: 1, isInverted: true));
+    }
+
+    [Fact]
     public void SinglePageSlots_Defaults_To_Empty()
     {
         var chain = new IamChain();
