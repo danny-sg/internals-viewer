@@ -15,7 +15,9 @@ internal class LatchEventParser
 
         var pageId = e.GetInt("page_id") ?? 0;
 
-        var latchClass = (LatchClass)(e.GetInt("class") ?? 0);
+        e.TryGetTextSpan("class", out var latchClassText);
+
+        var latchClass = LatchClassExtensions.Resolve(latchClassText, out var latchClassName);
 
         var latchEvent = new LatchEvent
         {
@@ -23,6 +25,7 @@ internal class LatchEventParser
             Timestamp = e.Timestamp,
             DatabaseId = e.GetDatabaseId(),
             LatchMode = latchMode,
+            LatchClassName = latchClassName,
             LatchClass = latchClass,
             LatchAddress = address,
             DurationUs = e.GetLong("duration") ?? 0,

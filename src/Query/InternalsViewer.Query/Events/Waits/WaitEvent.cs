@@ -11,7 +11,14 @@ namespace InternalsViewer.Query.Events.Waits;
 /// </remarks>
 public sealed partial record WaitEvent : PageEngineEvent
 {
-    [EventProperty("Wait Type")]
+    private string? _waitTypeName;
+
+    public string WaitTypeName
+    {
+        get => _waitTypeName ?? WaitType.ToString();
+        set => _waitTypeName = value;
+    }
+
     public WaitType WaitType { get; set; }
 
     /// <summary>
@@ -20,7 +27,10 @@ public sealed partial record WaitEvent : PageEngineEvent
     [EventProperty("Resource", Type = EventPropertyType.Address)]
     public ulong? WaitResource { get; set; }
 
-    public override string Description => $"Wait: {WaitType}";
+    [EventProperty("Wait Type")]
+    public string WaitTypeText => WaitType == WaitType.UNKNOWN ? WaitTypeName : EventPropertyFormatter.Enum(WaitType);
+
+    public override string Description => $"Wait: {WaitTypeName}";
 
     [EventProperty("End")]
     public bool IsEnd { get; set; }

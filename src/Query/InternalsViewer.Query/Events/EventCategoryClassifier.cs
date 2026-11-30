@@ -16,14 +16,12 @@ public static class EventCategoryClassifier
         LockEvent 
             => EventCategory.Concurrency,
         WaitEvent wait 
-            => Categorise(wait.WaitType),
+            => Categorise(wait.WaitTypeName),
         _ => null,
     };
 
-    public static EventCategory Categorise(WaitType waitType)
+    public static EventCategory Categorise(string name)
     {
-        var name = waitType.ToString();
-
         if (IsParallelism(name))
         {
             return EventCategory.Parallelism;

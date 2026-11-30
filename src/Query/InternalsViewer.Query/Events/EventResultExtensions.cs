@@ -5,6 +5,12 @@ namespace InternalsViewer.Query.Events;
 
 public static class EventResultExtensions
 {
+    public static string GetText(this EventResult e, string key)
+        => TryGetSpan(e.Texts, e.Buffer, key, out var span) ? string.Intern(Decode(span)) : string.Empty;
+
+    public static bool TryGetTextSpan(this EventResult e, string key, out ReadOnlySpan<char> span)
+        => TryGetSpan(e.Texts, e.Buffer, key, out span);
+
     public static short? GetShort(this EventResult e, string key)
         => TryGetSpan(e.Data, e.Buffer, key, out var span) && short.TryParse(span, out var i) ? i : null;
 
