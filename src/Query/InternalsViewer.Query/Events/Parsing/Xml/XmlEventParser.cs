@@ -222,12 +222,6 @@ internal sealed class XmlEventParser
         return new ValueRange(contentStart + tagEndPosition + 1, endOffset);
     }
 
-    /// <summary>
-    /// Reads the name of a map value, <c>&lt;text&gt;</c> beside the <c>&lt;value&gt;</c> key
-    /// </summary>
-    /// <remarks>
-    /// The file target wraps the text in CDATA, which is not part of the name.
-    /// </remarks>
     private static ValueRange ReadTextRange(ReadOnlySpan<char> content, int contentStart)
     {
         const string open = "<text>";

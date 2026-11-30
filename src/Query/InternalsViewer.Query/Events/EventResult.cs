@@ -32,8 +32,5 @@ public sealed record EventResult
 
     public Dictionary<string, ValueRange> Actions { get; set; } = new();
 
-    /// <summary>
-    /// The &lt;text&gt; of a map-typed data field, which is the name behind the map key in the value
-    /// </summary>
     public Dictionary<string, ValueRange> Texts { get; set; } = new();
 }

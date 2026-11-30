@@ -1,13 +1,5 @@
 namespace InternalsViewer.Query.Tests.UnitTests.Events.Parsing.Xml;
 
-/// <summary>
-/// Event XML captured from the file target (sys.fn_xe_file_target_read_file) on real servers
-/// </summary>
-/// <remarks>
-/// One wait_info of each kind and one latch_suspend_end per server. A map-typed field carries the map key in &lt;value&gt; and the
-/// name in &lt;text&gt;, wrapped in CDATA. The keys differ between versions: CXCONSUMER is 265, 285 and 295 on SQL Server 2019 CU29,
-/// 2022 CU25 and 2025 CU10. wait_info.duration is in milliseconds, latch_suspend_end.duration is in microseconds.
-/// </remarks>
 internal static class XeCaptures
 {
     public const string Sql2019LckMS =

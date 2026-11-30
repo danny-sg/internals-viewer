@@ -6,7 +6,6 @@ internal class WaitEventParser
 {
     public static WaitEvent? Map(DatabaseSource? databaseSource, EventResult e)
     {
-        // The map key behind wait_type is not the same on every SQL Server version, so only the name in the XML is used
         e.TryGetTextSpan("wait_type", out var waitTypeText);
 
         var waitType = WaitTypeExtensions.Resolve(waitTypeText, out var waitTypeName);
@@ -20,7 +19,6 @@ internal class WaitEventParser
 
         var waitResource = e.GetUlong("wait_resource");
 
-        // wait_info reports its duration in milliseconds
         var duration = (e.GetLong("duration") ?? 0) * 1000;
 
         var waitEvent = new WaitEvent

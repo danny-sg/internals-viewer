@@ -6,17 +6,8 @@ internal static class WaitTypeExtensions
                                                                       .GroupBy(w => w.ToString())
                                                                       .ToDictionary(g => g.Key, g => g.First());
 
-    /// <summary>
-    /// The enum member with this name, or <see cref="WaitType.UNKNOWN"/>
-    /// </summary>
-    /// <remarks>
-    /// Matches names only, so a number that happens to be in the enum is not a match.
-    /// </remarks>
     public static WaitType FromName(string name) => ByName.GetValueOrDefault(name, WaitType.UNKNOWN);
 
-    /// <summary>
-    /// Looks a name up without allocating. Returns the shared name string for a wait the enum knows, otherwise a new string.
-    /// </summary>
     public static WaitType Resolve(ReadOnlySpan<char> name, out string waitTypeName)
     {
         if (name.IsEmpty)

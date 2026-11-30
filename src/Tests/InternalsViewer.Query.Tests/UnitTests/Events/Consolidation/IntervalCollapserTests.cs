@@ -196,8 +196,6 @@ public class IntervalCollapserTests
     [Fact]
     public void A_Wait_End_With_No_Begin_Starts_At_Its_End_Time_Less_Its_Duration()
     {
-        // Full Trace captures only the end of some waits. The end is stamped when the wait finished (t=2s) and carries the whole
-        // duration (1s), so the wait occupies [1s, 2s], not [2s, 3s].
         var end = Wait(task: 1, resource: 900, isEnd: true, timeUs: 2_000_000, durationUs: 1_000_000);
 
         var result = IntervalCollapser.Collapse([end]);

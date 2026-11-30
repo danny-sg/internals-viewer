@@ -7,13 +7,6 @@ using InternalsViewer.Query.Plans.Model;
 
 namespace InternalsViewer.Query.Tests.UnitTests.Events.Parsing.Xml;
 
-/// <summary>
-/// Wait and latch events decoded from real event XML
-/// </summary>
-/// <remarks>
-/// The map keys behind wait_type and latch class change between SQL Server versions, so the name in the XML is the only thing that
-/// can be trusted. The captures are in <see cref="XeCaptures"/>.
-/// </remarks>
 [Trait("Category", "Unit")]
 public class WaitDecodingTests
 {
@@ -50,7 +43,6 @@ public class WaitDecodingTests
     [Fact]
     public void Key_265_With_Text_CXCONSUMER_Is_CXCONSUMER()
     {
-        // 265 is CXCONSUMER on SQL Server 2019 but BROKER_SERVICE in the enum, which BROKER_ filtering would then drop
         var wait = Assert.IsType<WaitEvent>(Parse(
             """
             <event name="wait_info" timestamp="2026-11-28T00:28:22.477Z">
@@ -80,14 +72,12 @@ public class WaitDecodingTests
     [Fact]
     public void Wait_Filtered_By_Its_Wrong_Name_Is_Kept_When_Its_Real_Name_Is_Not_Filtered()
     {
-        // 2019 key 264 is CXPACKET, but the enum calls 264 BROKER_TRANSMITTER, which WaitEventFilter ignores
         Assert.NotNull(Parse(XeCaptures.Sql2019CxPacket));
     }
 
     [Fact]
     public void Wait_Type_The_Enum_Does_Not_Know_Is_Unknown_Not_A_Wrong_Name()
     {
-        // HASH_TABLE_BUILD_AGG is key 298 on SQL Server 2025, and the enum has no such name
         var wait = Assert.IsType<WaitEvent>(Parse(XeCaptures.Sql2025HashTableBuildAgg));
 
         Assert.Equal(WaitType.UNKNOWN, wait.WaitType);
@@ -144,8 +134,6 @@ public class WaitDecodingTests
     [Fact]
     public void Latch_Class_Key_That_Moved_Between_Versions_Is_Decoded_From_The_Name()
     {
-        // Key 141 is METADATA_CLONE_ACCESS_TICKET on SQL Server 2022 (sys.dm_xe_map_values), but the enum has it at 140. Real
-        // 2022 capture with the class field swapped for that map pair.
         var xml = XeCaptures.Sql2022LatchSuspendEnd.Replace(
             "<data name=\"class\"><value>1</value><text><![CDATA[DATASET_PARENT]]></text></data>",
             "<data name=\"class\"><value>141</value><text><![CDATA[METADATA_CLONE_ACCESS_TICKET]]></text></data>");

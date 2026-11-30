@@ -5,18 +5,9 @@ namespace InternalsViewer.Query.Events;
 
 public static class EventResultExtensions
 {
-    /// <summary>
-    /// The name behind a map-typed field's key (wait_type, latch class), or empty if the XML has no text for it
-    /// </summary>
-    /// <remarks>
-    /// Map keys are not stable between SQL Server versions so the name is the only part of the field that can be relied on.
-    /// </remarks>
     public static string GetText(this EventResult e, string key)
         => TryGetSpan(e.Texts, e.Buffer, key, out var span) ? string.Intern(Decode(span)) : string.Empty;
 
-    /// <summary>
-    /// <see cref="GetText"/> without allocating, for hot paths that look the name up in a table
-    /// </summary>
     public static bool TryGetTextSpan(this EventResult e, string key, out ReadOnlySpan<char> span)
         => TryGetSpan(e.Texts, e.Buffer, key, out span);
 

@@ -6,12 +6,6 @@ internal static class LatchClassExtensions
                                                                         .GroupBy(l => l.ToString())
                                                                         .ToDictionary(g => g.Key, g => g.First());
 
-    /// <summary>
-    /// Looks a latch class name up without allocating. Returns the shared name string for a class the enum knows, otherwise a new string.
-    /// </summary>
-    /// <remarks>
-    /// Matches names only, so a number that happens to be in the enum is not a match.
-    /// </remarks>
     public static LatchClass Resolve(ReadOnlySpan<char> name, out string latchClassName)
     {
         if (name.IsEmpty)

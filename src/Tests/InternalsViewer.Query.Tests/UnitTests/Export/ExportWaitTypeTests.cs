@@ -5,13 +5,6 @@ using InternalsViewer.Query.Export;
 
 namespace InternalsViewer.Query.Tests.UnitTests.Export;
 
-/// <summary>
-/// Wait and latch names in an export
-/// </summary>
-/// <remarks>
-/// The export keeps the name the server gave, so a wait the WaitType enum does not know survives a round trip. An export from before
-/// the name was kept holds only the enum value and still reads.
-/// </remarks>
 [Trait("Category", "Unit")]
 public class ExportWaitTypeTests
 {
