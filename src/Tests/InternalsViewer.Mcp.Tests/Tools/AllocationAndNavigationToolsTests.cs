@@ -47,6 +47,42 @@ public class AllocationAndNavigationToolsTests
         Assert.Contains("Sales_Data", text);
     }
 
+    [Theory]
+    [InlineData("1:2", "GAM page")]
+    [InlineData("1:3", "SGAM page")]
+    [InlineData("1:6", "DCM page")]
+    [InlineData("1:7", "BCM page")]
+    [InlineData("1:511232", "GAM page")]
+    [InlineData("1:511233", "SGAM page")]
+    [InlineData("1:511238", "DCM page")]
+    [InlineData("1:511239", "BCM page")]
+    [InlineData("1:1022464", "GAM page")]
+    [InlineData("1:1022465", "SGAM page")]
+    [InlineData("1:1022470", "DCM page")]
+    [InlineData("1:1022471", "BCM page")]
+    public async Task Allocations_Page_Names_The_Allocation_Page_Of_Every_Interval(string page, string role)
+    {
+        var tab = CreateAllocationsTab();
+
+        var text = await new AllocationTools(new McpDocumentResolver(tab)).Page(page, null, CancellationToken.None);
+
+        Assert.Contains($"System page: {role}", text);
+    }
+
+    [Theory]
+    [InlineData("1:511234")]
+    [InlineData("1:511235")]
+    [InlineData("1:1022466")]
+    [InlineData("1:1022467")]
+    public async Task Allocations_Page_Does_Not_Name_A_Page_Between_The_Maps_As_A_System_Page(string page)
+    {
+        var tab = CreateAllocationsTab();
+
+        var text = await new AllocationTools(new McpDocumentResolver(tab)).Page(page, null, CancellationToken.None);
+
+        Assert.DoesNotContain("System page:", text);
+    }
+
     [Fact]
     public async Task Show_Page_From_An_Area_Tab_Opens_A_New_Tab_Through_The_Workspace()
     {

@@ -45,9 +45,15 @@ public class PageHelpersTests
     // GAM pages: 2, 2 + 63904, 2 + 2*63904, ...
     [Theory]
     [InlineData(AllocationPage.FirstGamPage, true)]
-    [InlineData(AllocationPage.FirstGamPage + AllocationPage.AllocationPageCount, true)]
+    [InlineData(AllocationPage.AllocationPageCount, true)]
+    [InlineData(AllocationPage.AllocationPageCount * 2, true)]
+    [InlineData(AllocationPage.FirstGamPage + AllocationPage.AllocationPageCount, false)]
+    [InlineData(AllocationPage.FirstSgamPage + AllocationPage.AllocationPageCount, false)]
+    [InlineData(AllocationPage.AllocationPageCount + 1, false)]
+    [InlineData((AllocationPage.AllocationPageCount * 2) + AllocationPage.FirstGamPage, false)]
     [InlineData(AllocationPage.FirstGamPage + 1, false)]
     [InlineData(0, false)]
+    [InlineData(-AllocationPage.AllocationPageCount, false)]
     [InlineData(AllocationPage.FirstSgamPage, false)]
     public void IsGam_Returns_Correct_For_Boundary_Pages(int pageId, bool expected)
     {
@@ -56,9 +62,17 @@ public class PageHelpersTests
 
     [Theory]
     [InlineData(AllocationPage.FirstSgamPage, true)]
-    [InlineData(AllocationPage.FirstSgamPage + AllocationPage.AllocationPageCount, true)]
+    [InlineData(AllocationPage.AllocationPageCount + 1, true)]
+    [InlineData((AllocationPage.AllocationPageCount * 2) + 1, true)]
+    [InlineData(AllocationPage.FirstSgamPage + AllocationPage.AllocationPageCount, false)]
+    [InlineData(AllocationPage.FirstGamPage + AllocationPage.AllocationPageCount, false)]
+    [InlineData(AllocationPage.AllocationPageCount, false)]
+    [InlineData((AllocationPage.AllocationPageCount * 2) + AllocationPage.FirstSgamPage, false)]
     [InlineData(AllocationPage.FirstSgamPage + 1, false)]
     [InlineData(AllocationPage.FirstGamPage, false)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(1 - AllocationPage.AllocationPageCount, false)]
     public void IsSgam_Returns_Correct_For_Boundary_Pages(int pageId, bool expected)
     {
         Assert.Equal(expected, PageHelpers.IsSgam(pageId));
@@ -67,6 +81,8 @@ public class PageHelpersTests
     [Theory]
     [InlineData(AllocationPage.FirstDcmPage, true)]
     [InlineData(AllocationPage.FirstDcmPage + AllocationPage.AllocationPageCount, true)]
+    [InlineData((AllocationPage.AllocationPageCount * 2) + AllocationPage.FirstDcmPage, true)]
+    [InlineData(AllocationPage.AllocationPageCount + 2, false)]
     [InlineData(AllocationPage.FirstDcmPage + 1, false)]
     public void IsDcm_Returns_Correct_For_Boundary_Pages(int pageId, bool expected)
     {
@@ -76,6 +92,8 @@ public class PageHelpersTests
     [Theory]
     [InlineData(AllocationPage.FirstBcmPage, true)]
     [InlineData(AllocationPage.FirstBcmPage + AllocationPage.AllocationPageCount, true)]
+    [InlineData((AllocationPage.AllocationPageCount * 2) + AllocationPage.FirstBcmPage, true)]
+    [InlineData(AllocationPage.AllocationPageCount + 3, false)]
     [InlineData(AllocationPage.FirstBcmPage + 1, false)]
     public void IsBcm_Returns_Correct_For_Boundary_Pages(int pageId, bool expected)
     {

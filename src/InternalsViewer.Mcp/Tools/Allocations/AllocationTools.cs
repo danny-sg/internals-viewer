@@ -8,6 +8,7 @@ using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Engine.Database.Enums;
 using InternalsViewer.Internals.Engine.Pages;
 using InternalsViewer.Internals.Extensions;
+using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Mcp.Documents;
 using InternalsViewer.Mcp.Formatting;
 using InternalsViewer.Mcp.Models.Context.Allocations;
@@ -315,14 +316,27 @@ public sealed class AllocationTools(McpDocumentResolver documents)
             return "PFS page";
         }
 
-        return (page % AllocationPage.AllocationPageCount) switch
+        if (PageHelpers.IsGam(page))
         {
-            AllocationPage.FirstGamPage => "GAM page",
-            AllocationPage.FirstSgamPage => "SGAM page",
-            AllocationPage.FirstDcmPage => "DCM page",
-            AllocationPage.FirstBcmPage => "BCM page",
-            _ => null
-        };
+            return "GAM page";
+        }
+
+        if (PageHelpers.IsSgam(page))
+        {
+            return "SGAM page";
+        }
+
+        if (PageHelpers.IsDcm(page))
+        {
+            return "DCM page";
+        }
+
+        if (PageHelpers.IsBcm(page))
+        {
+            return "BCM page";
+        }
+
+        return null;
     }
 
     private Task<AllocationsContext> GetContextAsync(string? tab, CancellationToken cancellationToken)
