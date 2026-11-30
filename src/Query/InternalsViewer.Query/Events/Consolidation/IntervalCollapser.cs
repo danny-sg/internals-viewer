@@ -29,6 +29,9 @@ namespace InternalsViewer.Query.Events.Consolidation;
 /// waits and latches key on the owning task as well as the resource; file offsets repeat across database files, so file events key on
 /// file, offset and direction; locks key on the full resource identity.
 ///
+/// A wait End with no Begin (Full Trace captures only the End of some waits) stays in the stream but is moved back to the time the wait
+/// started, so it reads as the interval [start, start + duration] like a folded one.
+///
 /// Duration is taken from the End's SQL-measured value rather than a timestamp delta, so the fold is immune to the quantised, out-of-order
 /// capture timestamps.
 /// </remarks>
@@ -45,6 +48,8 @@ internal static class IntervalCollapser
             dropped,
             begin: e => e is WaitEvent { IsEnd: false, WaitResource: { } resource } w ? (w.TaskAddress ?? 0, resource) : null,
             end: e => e is WaitEvent { IsEnd: true, WaitResource: { } resource } w ? (w.TaskAddress ?? 0, resource) : null);
+
+        PlaceUnpairedWaitEnds(events, dropped);
 
         FoldByKey<(ulong TaskAddress, ulong LatchAddress)>(
             events,
@@ -107,6 +112,25 @@ internal static class IntervalCollapser
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Moves a wait End that found no Begin back to the time the wait started
+    /// </summary>
+    /// <remarks>
+    /// Some captures record only the End of a wait (Full Trace filters the parallel exchange waits to opcode 1). The End is stamped when the
+    /// wait finished but carries the whole wait's duration, and every consumer reads an event as [TimeUs, TimeUs + DurationUs], so left alone
+    /// the wait is drawn one duration too late. A paired Begin is already at the start, so only Ends that survived the fold move.
+    /// </remarks>
+    private static void PlaceUnpairedWaitEnds(IReadOnlyList<EngineEvent> events, HashSet<EngineEvent> dropped)
+    {
+        foreach (var e in events)
+        {
+            if (e is WaitEvent { IsEnd: true } wait && !dropped.Contains(wait))
+            {
+                wait.TimeUs -= wait.DurationUs;
+            }
+        }
     }
 
     private static void FoldByKey<TKey>(IReadOnlyList<EngineEvent> events,
