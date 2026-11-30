@@ -8,10 +8,16 @@ public static class TypeInfoExtensions
     /// <remarks>
     ///     Adapted from
     ///     https://improve.dk/creating-a-type-aware-parser-for-the-sys-system_internals_partition_columns-ti-field/
+    ///
+    ///     A type the viewer does not know is read as varbinary, so the column shows as hex and does not stop the
+    ///     rest of the table being read.
     /// </remarks>
     public static TypeInfo ToTypeInfo(this int value)
     {
-        var sqlType = SqlTypeHelpers.ToSqlType((byte)(value & 0xFF));
+        if (!SqlTypeHelpers.TryGetSqlType((byte)(value & 0xFF), out var sqlType))
+        {
+            return Get(SqlDbType.VarBinary, value);
+        }
 
         return sqlType switch
         {
@@ -44,6 +50,10 @@ public static class TypeInfoExtensions
 
             SqlDbType.Xml => Get(SqlDbType.Xml, value),
 
+            // CLR types (no decoder, shown as hex) and json
+            SqlDbType.Udt => Get(SqlDbType.Udt, value),
+            SqlDbType.Json => Get(SqlDbType.Json, value),
+
             // Date/Time Types
             SqlDbType.Date => GetDate(),
             SqlDbType.Time => GetTime(value),
@@ -56,7 +66,7 @@ public static class TypeInfoExtensions
             SqlDbType.Variant => GetSqlVariant(),
 
             SqlDbType.UniqueIdentifier => GetUniqueIdentifier(),
-            _ => throw new ArgumentException("Unimplemented type - " + sqlType)
+            _ => Get(SqlDbType.VarBinary, value)
         };
     }
 

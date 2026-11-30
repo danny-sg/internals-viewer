@@ -36,7 +36,9 @@ public static class SqlTypeHelpers
         { SqlType.Timestamp, SqlDbType.Timestamp },
         { SqlType.NVarChar, SqlDbType.NVarChar },
         { SqlType.NChar, SqlDbType.NChar },
-        { SqlType.Xml, SqlDbType.Xml }
+        { SqlType.Xml, SqlDbType.Xml },
+        { SqlType.Clr, SqlDbType.Udt },
+        { SqlType.Json, SqlDbType.Json }
     };
 
     public static SqlDbType ToSqlType(byte type)

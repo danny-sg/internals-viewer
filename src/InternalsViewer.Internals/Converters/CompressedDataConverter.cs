@@ -1,6 +1,7 @@
 ﻿using System.Buffers.Binary;
 using System.Data;
 using System.Globalization;
+using System.Numerics;
 
 namespace InternalsViewer.Internals.Converters;
 
@@ -17,7 +18,7 @@ public static class CompressedDataConverter
     {
         if (data.IsEmpty)
         {
-            return ZeroLengthValue(sqlType);
+            return ZeroLengthValue(sqlType, precision, scale);
         }
 
         try
@@ -37,6 +38,9 @@ public static class CompressedDataConverter
 
                 case SqlDbType.Int:
                     return DecodeInt(data, unsigned);
+
+                case SqlDbType.Decimal:
+                    return DataConverter.BinaryToString(ExpandDecimal(data, scale), sqlType, precision, scale);
 
                 case SqlDbType.Money:
                     return DataConverter.BinaryToString(DecodeInt(data, unsigned, 8), sqlType, precision, scale);
@@ -79,7 +83,7 @@ public static class CompressedDataConverter
     /// little-endian form and reports the type to decode it as, which is not always the column
     /// type - compressed unicode is stored as single byte characters.
     /// </remarks>
-    public static (byte[] Data, SqlDbType DataType) Expand(ReadOnlySpan<byte> data, SqlDbType sqlType)
+    public static (byte[] Data, SqlDbType DataType) Expand(ReadOnlySpan<byte> data, SqlDbType sqlType, byte scale = 0)
     {
         if (data.IsEmpty)
         {
@@ -93,6 +97,7 @@ public static class CompressedDataConverter
             SqlDbType.BigInt => ([.. DecodeInt(data, unsigned, 8)], sqlType),
             SqlDbType.SmallInt => ([.. DecodeInt(data, unsigned, 2)], sqlType),
             SqlDbType.Int => ([.. DecodeInt(data, unsigned, 4)], sqlType),
+            SqlDbType.Decimal => (ExpandDecimal(data, scale), sqlType),
             SqlDbType.Money => ([.. DecodeInt(data, unsigned, 8)], sqlType),
             SqlDbType.SmallMoney => ([.. DecodeInt(data, unsigned, 4)], sqlType),
             SqlDbType.NChar or SqlDbType.NVarChar => ([.. data], SqlDbType.VarChar),
@@ -114,11 +119,14 @@ public static class CompressedDataConverter
         return data[startPosition];
     }
 
-    private static string ZeroLengthValue(SqlDbType sqlType)
+    private static string ZeroLengthValue(SqlDbType sqlType, byte precision, byte scale)
         => sqlType switch
         {
             SqlDbType.BigInt or SqlDbType.Int or SqlDbType.SmallInt or SqlDbType.TinyInt => "0",
-            SqlDbType.Decimal or SqlDbType.Money or SqlDbType.SmallMoney => "0",
+            SqlDbType.Money or SqlDbType.SmallMoney => "0",
+            SqlDbType.Decimal => DataConverter.BinaryToString(ExpandDecimal([], scale), sqlType, precision, scale),
+            SqlDbType.DateTime => DataConverter.BinaryToString(new byte[8], sqlType, precision, scale),
+            SqlDbType.SmallDateTime => DataConverter.BinaryToString(new byte[4], sqlType, precision, scale),
             SqlDbType.Float or SqlDbType.Real => "0",
             SqlDbType.Bit => "0",
             _ => string.Empty
@@ -189,33 +197,73 @@ public static class CompressedDataConverter
         return DataConverter.BinaryToString(ExpandDateTime(data, unsigned), SqlDbType.DateTime);
     }
 
+    /// <remarks>
+    /// A datetime is stored as one big-endian 8 byte integer (days in the high 4 bytes, time ticks in the low 4) with only the
+    /// sign bit of the first byte flipped. Little-endian, that is the same layout the uncompressed datetime uses.
+    /// </remarks>
     private static byte[] ExpandDateTime(ReadOnlySpan<byte> data, bool unsigned)
     {
-        var expandedDateTime = new byte[8];
+        return DecodeInt(data, unsigned, 8).ToArray();
+    }
 
-        if (data.Length < 5)
+    /// <summary>
+    /// Expands a compressed decimal / numeric to the uncompressed layout: a sign byte (1 is positive) then the unscaled value as
+    /// four little-endian integers
+    /// </summary>
+    /// <remarks>
+    /// The first byte holds the sign in the top bit (set is positive) and a power of ten in the low 7 bits, biased by 64.
+    /// 
+    /// The rest is the digits as groups of 10 bits, most significant first, each group holding three digits (000 to 999).
+    /// The decimal point is after the first digit, the last group is padded with zero bits and trailing zero bytes are cut off.
+    ///
+    /// 83.99 is C1 D1 F8 40: positive, power 1, groups 839 and 900, which is 8.399 x 10^1. Zero takes no bytes at all.
+    /// </remarks>
+    private static byte[] ExpandDecimal(ReadOnlySpan<byte> data, byte scale)
+    {
+        var expanded = new byte[17];
+
+        if (data.IsEmpty)
         {
-            DecodeInt(data, unsigned, 4).CopyTo(expandedDateTime);
+            expanded[0] = 1;
+
+            return expanded;
         }
-        else
+
+        var mantissa = BigInteger.Zero;
+
+        var groups = ((data.Length - 1) * 8 + 9) / 10;
+
+        for (var group = 0; group < groups; group++)
         {
-            var timePart = data[^4..];
-            var datePart = data[..^4];
+            var value = 0;
 
-            DecodeInt(timePart, (timePart[0] & 0x80) == 0x80, 4).CopyTo(expandedDateTime);
-
-            Span<byte> dateDecoded = stackalloc byte[datePart.Length];
-            datePart.CopyTo(dateDecoded);
-
-            if (!unsigned)
+            for (var bit = group * 10; bit < group * 10 + 10; bit++)
             {
-                dateDecoded[0] ^= 0x80;
+                var index = 1 + bit / 8;
+
+                value = (value << 1) | (index < data.Length ? (data[index] >> (7 - bit % 8)) & 1 : 0);
             }
 
-            DecodeInt(dateDecoded, unsigned, 4).CopyTo(expandedDateTime.AsSpan(4));
+            if (value > 999)
+            {
+                throw new FormatException("Compressed decimal group out of range");
+            }
+
+            mantissa = mantissa * 1000 + value;
         }
 
-        return expandedDateTime;
+        // Unscaled value = digits x 10^(power - digits after the first one + scale)
+        var shift = (data[0] & 0x7F) - 64 - (groups * 3 - 1) + scale;
+
+        var unscaled = shift >= 0
+            ? mantissa * BigInteger.Pow(10, shift)
+            : mantissa / BigInteger.Pow(10, -shift);
+
+        expanded[0] = (byte)((data[0] & 0x80) != 0 ? 1 : 0);
+
+        unscaled.ToByteArray(isUnsigned: true).CopyTo(expanded, 1);
+
+        return expanded;
     }
 
     /// <summary>

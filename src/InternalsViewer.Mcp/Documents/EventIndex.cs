@@ -15,6 +15,8 @@ public sealed class EventIndex
         {
             Add(engineEvent);
         }
+
+        Folded = FindFolded();
     }
 
     public int Count => Events.Count;
@@ -26,6 +28,10 @@ public sealed class EventIndex
     private List<EngineEvent> Events { get; } = [];
 
     private HashSet<EngineEvent> TopLevel { get; }
+
+    // Events reachable only through a FoldedFrom link (and what hangs off them): the End event a collapser folded into its Begin.
+    // The Begin already carries the pair's duration, so a summary that counts both counts the interval twice.
+    private HashSet<EngineEvent> Folded { get; }
 
     public int GetId(EngineEvent engineEvent)
     {
@@ -45,17 +51,26 @@ public sealed class EventIndex
 
     public bool IsTopLevel(EngineEvent engineEvent) => TopLevel.Contains(engineEvent);
 
-    public EngineEvent[] GetEvents(bool includeChildren)
+    public bool IsFolded(EngineEvent engineEvent) => Folded.Contains(engineEvent);
+
+    public EngineEvent[] GetEvents(bool includeChildren, bool includeFolded = true)
     {
         lock (Sync)
         {
             var events = includeChildren ? Events : Events.Where(TopLevel.Contains);
 
+            if (!includeFolded)
+            {
+                events = events.Where(e => !Folded.Contains(e));
+            }
+
             return [.. events.OrderBy(e => e.TimeUs).ThenBy(Ids.GetValueOrDefault)];
         }
     }
 
-    public static IEnumerable<EngineEvent> GetChildren(EngineEvent engineEvent)
+    public static IEnumerable<EngineEvent> GetChildren(EngineEvent engineEvent) => GetChildren(engineEvent, true);
+
+    private static IEnumerable<EngineEvent> GetChildren(EngineEvent engineEvent, bool includeFolded)
     {
         if (engineEvent is IEventGroup group)
         {
@@ -65,7 +80,7 @@ public sealed class EventIndex
             }
         }
 
-        if (engineEvent.FoldedFrom is { } folded)
+        if (includeFolded && engineEvent.FoldedFrom is { } folded)
         {
             yield return folded;
         }
@@ -74,6 +89,26 @@ public sealed class EventIndex
         {
             yield return lookup;
         }
+    }
+
+    private HashSet<EngineEvent> FindFolded()
+    {
+        var reachable = new HashSet<EngineEvent>(TopLevel, ReferenceEqualityComparer.Instance);
+
+        var pending = new Stack<EngineEvent>(TopLevel);
+
+        while (pending.Count > 0)
+        {
+            foreach (var child in GetChildren(pending.Pop(), false))
+            {
+                if (reachable.Add(child))
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+
+        return new HashSet<EngineEvent>(Events.Where(e => !reachable.Contains(e)), ReferenceEqualityComparer.Instance);
     }
 
     private void Add(EngineEvent root)

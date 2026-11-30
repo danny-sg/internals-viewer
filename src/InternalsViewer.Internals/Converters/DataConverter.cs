@@ -186,8 +186,11 @@ public static partial class DataConverter
                     return DateTimeConverters.DecodeDateTimeOffset(data, scale);
 
                 // Binary types
+                // Types with no decoder show as hex
                 case SqlDbType.VarBinary:
                 case SqlDbType.Binary:
+                case SqlDbType.Udt:
+                case SqlDbType.Json:
                     return "0x" + Convert.ToHexString(data);
 
                 case SqlDbType.UniqueIdentifier:
