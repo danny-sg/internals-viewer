@@ -41,9 +41,6 @@ public class AllocationPage : Page
 
     public const int FirstBcmPage = 7;
 
-    /// <summary>
-    /// Page id of the GAM, SGAM, DCM or BCM page for an allocation interval
-    /// </summary>
     public static int GetPageId(PageType pageType, int interval)
     {
         return pageType switch

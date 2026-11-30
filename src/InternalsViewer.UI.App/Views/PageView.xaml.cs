@@ -117,9 +117,6 @@ public sealed partial class PageView : IDisposable
         }
     }
 
-    /// <summary>
-    /// The allocation map reports pages relative to the start of its interval, unlike the marker tree and results grid
-    /// </summary>
     private void AllocationControl_PageClicked(object? sender, PageAddressEventArgs e)
     {
         var pageAddress = PageDisplayBuilder.ToAbsoluteAddress(e.FileId, e.PageId, ViewModel.AllocationStartPage);

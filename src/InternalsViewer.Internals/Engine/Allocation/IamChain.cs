@@ -60,7 +60,6 @@ public sealed class IamChain : IAllocationPageChain<IamPage>
             _pages[i] = page;
 
             _startExtents[i] = page.StartPage.PageId / 8;
-            // Exclusive: the page covers AllocationExtentInterval extents, so the first extent of the next page is the end
             _endExtents[i] = _startExtents[i] + AllocationPage.AllocationExtentInterval;
         }
     }

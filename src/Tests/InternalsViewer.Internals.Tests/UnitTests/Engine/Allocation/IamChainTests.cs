@@ -177,7 +177,6 @@ public class IamChainTests
     {
         var first = BuildPage(fileId: 1, AllocationPage.AllocationExtentInterval - 1);
 
-        // The second IAM page starts one interval (63,904 extents, 511,232 pages) after the first
         var second = new IamPage { StartPage = new PageAddress(1, AllocationPage.AllocationPageCount) };
 
         second.AllocationMap[0] = 1;

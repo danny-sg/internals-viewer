@@ -13,7 +13,6 @@ public class PageDisplayBuilderAllocationTests
 {
     private static PageDisplayBuilder Builder() => new(NullLogger.Instance, null!);
 
-    // IAM page stored in file 2, tracking the second interval of file 1
     private static IamPage IamPageForSecondInterval()
     {
         var page = new IamPage
@@ -22,10 +21,8 @@ public class PageDisplayBuilderAllocationTests
             StartPage = new PageAddress(1, AllocationPage.AllocationPageCount)
         };
 
-        // First extent of the interval
         page.AllocationMap[0] = 1;
 
-        // Last extent of the interval
         page.AllocationMap[AllocationPage.AllocationMapBytes - 1] = 0x80;
 
         return page;

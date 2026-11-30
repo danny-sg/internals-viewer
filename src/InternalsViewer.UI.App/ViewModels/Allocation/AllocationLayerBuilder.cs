@@ -8,6 +8,8 @@ using InternalsViewer.Internals.Engine.Allocation;
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Engine.Database.Enums;
 using InternalsViewer.Internals.Engine.Pages;
+using InternalsViewer.Internals.Engine.Pages.Enums;
+using InternalsViewer.Internals.Helpers;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Allocations;
@@ -165,11 +167,6 @@ internal static class AllocationLayerBuilder
         return layers;
     }
 
-    /// <summary>
-    /// Builds a layer for a single allocation page. Extents are relative to the start of the page's map
-    /// </summary>
-    /// <param name="allocationPage">The allocation page</param>
-    /// <param name="fileId">The file the map describes. For an IAM page this is the Start Page file, not the file the IAM is stored in</param>
     public static AllocationLayer GenerateLayer(AllocationPage allocationPage, short fileId)
     {
         var layer = new AllocationLayer();
@@ -179,6 +176,46 @@ internal static class AllocationLayerBuilder
         layer.AllocationChains = [map];
 
         return layer;
+    }
+
+    internal static string? GetSystemPageName(short fileId, int pageId)
+    {
+        if (pageId == 0)
+        {
+            return "File Header";
+        }
+
+        if (fileId == 1 && pageId == BootPage.BootPageAddress.PageId)
+        {
+            return "Boot Page";
+        }
+
+        if (PageHelpers.IsPfs(pageId))
+        {
+            return "PFS";
+        }
+
+        if (PageHelpers.IsGam(pageId))
+        {
+            return "GAM";
+        }
+
+        if (PageHelpers.IsSgam(pageId))
+        {
+            return "SGAM";
+        }
+
+        if (PageHelpers.IsDcm(pageId))
+        {
+            return "DCM";
+        }
+
+        if (PageHelpers.IsBcm(pageId))
+        {
+            return "BCM";
+        }
+
+        return null;
     }
 
     public static Color GetObjectColour(DatabaseSource database, AllocationUnit allocationUnit, bool separateIndexes = true)
@@ -283,19 +320,13 @@ internal static class AllocationLayerBuilder
 
         var allocationPageCount = Math.Max(1, (int)Math.Ceiling(extentCount / (decimal)AllocationPage.AllocationExtentInterval));
 
-        int[] firstAllocationPages =
-        [
-            AllocationPage.FirstGamPage,
-            AllocationPage.FirstSgamPage,
-            AllocationPage.FirstDcmPage,
-            AllocationPage.FirstBcmPage
-        ];
+        PageType[] allocationPageTypes = [PageType.Gam, PageType.Sgam, PageType.Dcm, PageType.Bcm];
 
-        foreach (var firstPage in firstAllocationPages)
+        foreach (var pageType in allocationPageTypes)
         {
             for (var i = 0; i < allocationPageCount; i++)
             {
-                layer.SinglePages.Add(new PageAddress(fileId, firstPage + (i * AllocationPage.AllocationPageCount)));
+                layer.SinglePages.Add(new PageAddress(fileId, AllocationPage.GetPageId(pageType, i)));
             }
         }
 
