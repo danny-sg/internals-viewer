@@ -164,6 +164,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
     private Dictionary<string, List<MemoryField>> LinkFieldsByClass { get; } = [];
 
+    private Dictionary<string, HashSet<string>> DefaultFields { get; } = [];
+
     private Dictionary<ulong, Item> Elements
         => field ??= Items.Values.Where(i => i is { Type: TraceCompileNodeType.EmbeddedObject, Address: not 0 })
                                  .GroupBy(i => i.Address)
@@ -3130,9 +3132,9 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     }
 
     private List<string> GetColumns(Item item, IReadOnlyList<string> headings)
-        => headings.Count == 0
+        => headings.Count == 0 && item is not { Type: TraceCompileNodeType.EmbeddedObject, IsNested: false }
             ? []
-            : [.. fields.GetShown(item.LayoutClass)
+            : [.. GetTickedFields(item)
                         .Where(f => f != TraceCompileFields.ValueField && !headings.Contains(f))
                         .Select(f => (Name: f, Field: FindField(item.LayoutClass, f), Id: GetIdField(item, f)))
                         .Where(f => f.Field is not null || f.Id is not null)
@@ -3168,9 +3170,32 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         return [.. cells,
                 .. columns.Select(c => new TraceCompileProperty(c,
-                                                                GetPropertyText(item, c) ?? string.Empty,
+                                                                GetPropertyText(item, c) ?? GetTargetClass(item, c) ?? string.Empty,
                                                                 Address: GetPointerAddress(item, c)))];
     }
+
+    private IEnumerable<string> GetTickedFields(Item item)
+        => GetDefaultFields(item.LayoutClass).Where(f => !item.UnusedFields.Contains(f) && !fields.IsHidden(item.LayoutClass, f))
+                                             .Concat(fields.GetShown(item.LayoutClass))
+                                             .Distinct();
+
+    private HashSet<string> GetDefaultFields(string className)
+    {
+        if (!DefaultFields.TryGetValue(className, out var found))
+        {
+            found = [.. tree.GetFieldChoices(className, root).Where(c => c.IsDefault).Select(c => c.Name)];
+
+            DefaultFields[className] = found;
+        }
+
+        return found;
+    }
+
+    private string? GetTargetClass(Item item, string field)
+        => FindField(item.LayoutClass, field) is { Target: { } target, IsPointer: true } pointerField
+           && ReadPointer(item.Address + (ulong)pointerField.Offset) is > 0 and var pointer
+            ? GetClassName(pointer, target)
+            : null;
 
     private bool IsColumn(IReadOnlyList<string> classes, string className, string field)
         => fields.IsShown(className, field) && Definition.GetHeadings(classes).Count > 0;

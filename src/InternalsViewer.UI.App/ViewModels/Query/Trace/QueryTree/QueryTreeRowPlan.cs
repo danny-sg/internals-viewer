@@ -120,6 +120,68 @@ internal sealed class QueryTreeRowPlan
     private static string? GetIndex(TraceCompileSnapshotNode snapshot)
         => snapshot.Index >= 0 ? snapshot.Index.ToString(CultureInfo.InvariantCulture) : null;
 
+    private static string GetListDetail(TraceCompileSnapshotNode item) => item.Detail == item.Field ? string.Empty : item.Detail;
+
+    private static List<string> GetHeadings(List<TraceCompileSnapshotNode> items)
+    {
+        if (items[0].Headings.Count > 0)
+        {
+            return [.. items[0].Headings];
+        }
+
+        var cells = items.SelectMany(i => i.Cells.Select(c => c.Name)).Distinct().ToList();
+
+        var hasDetail = items.Exists(i => GetListDetail(i).Length > 0);
+
+        if ((hasDetail ? 1 : 0) + cells.Count < 2)
+        {
+            return [];
+        }
+
+        var isValue = items.Exists(i => i.Value is not null && i.Detail == i.Value);
+
+        return [string.Empty, isValue ? TraceCompileFields.ValueField : string.Empty, .. cells];
+    }
+
+    private static void ClearRepeatedField(List<QueryTreeRow> rows, int first, string field)
+    {
+        for (var index = first; index < rows.Count; index++)
+        {
+            if (rows[index].Depth == rows[first].Depth && rows[index].Detail == field)
+            {
+                rows[index].Detail = string.Empty;
+            }
+        }
+    }
+
+    private static void AlignCells(List<QueryTreeRow> rows, int first, List<TraceCompileSnapshotNode> items, List<string> headings)
+    {
+        var columns = headings.Skip(QueryTreeRow.FirstCellHeading).ToList();
+
+        var keyed = items.DistinctBy(i => i.Key).ToDictionary(i => i.Key);
+
+        for (var index = first; index < rows.Count; index++)
+        {
+            if (rows[index].Depth != rows[first].Depth || rows[index].Node is not { } key || !keyed.TryGetValue(key, out var item))
+            {
+                continue;
+            }
+
+            var names = item.Cells.Select(c => c.Name).ToList();
+
+            if (names.SequenceEqual(columns))
+            {
+                continue;
+            }
+
+            var cells = rows[index].Cells;
+
+            rows[index].Cells = [.. columns.Select(c => names.IndexOf(c) is >= 0 and var cell && cell < cells.Count
+                                                        ? cells[cell]
+                                                        : new QueryTreeCell(string.Empty))];
+        }
+    }
+
     private void AddFields(TraceCompileSnapshotNode owner, List<QueryTreeRow> rows, int depth, int anchor)
     {
         var children = Children[owner.Key].ToList();
@@ -142,7 +204,14 @@ internal sealed class QueryTreeRowPlan
             }
             else if (owner.IsList && members.Count > 0 && members.TrueForAll(m => m.Index >= 0))
             {
-                AddItems(members.OrderBy(m => m.Index), depth, rows);
+                if (members.TrueForAll(IsEmbedded) && GetHeadings(members) is { Count: > 0 } headings)
+                {
+                    AddTable(string.Empty, members, headings, depth, rows);
+                }
+                else
+                {
+                    AddItems(members.OrderBy(m => m.Index), depth, rows);
+                }
 
                 AddTargets(owner, field, [], targets, rows, depth);
             }
@@ -154,17 +223,13 @@ internal sealed class QueryTreeRowPlan
                 {
                     AddEmbedded(single, depth, null, field, rows);
                 }
-                else if (embedded.Count > 0 && embedded[0].Headings.Count > 0)
+                else if (embedded.Count > 0 && !IsListCollapsed(owner, field, embedded) && GetHeadings(embedded) is { Count: > 0 } headings)
                 {
-                    rows.Add(new QueryTreeRow
-                    {
-                        Name = field,
-                        Depth = depth,
-                        Headings = embedded[0].Headings,
-                        FieldMenu = CreateRow(embedded[0], depth + 1, null, null).FieldMenu
-                    });
+                    var first = rows.Count + 1;
 
-                    AddItems(embedded.OrderBy(m => m.Index), depth + 1, rows);
+                    AddTable(field, embedded, headings, depth, rows);
+
+                    rows[first].ToggleList = ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
                 }
                 else if (embedded.Count > 0)
                 {
@@ -227,6 +292,31 @@ internal sealed class QueryTreeRowPlan
         }
     }
 
+    private bool IsListCollapsed(TraceCompileSnapshotNode owner, string field, List<TraceCompileSnapshotNode> items)
+        => items[0].IsCollapsed != ToggledLists.Contains((owner.Key, field));
+
+    private void AddTable(string name, List<TraceCompileSnapshotNode> items, List<string> headings, int depth, List<QueryTreeRow> rows)
+    {
+        rows.Add(new QueryTreeRow
+        {
+            Name = name,
+            Depth = depth,
+            Headings = headings,
+            FieldMenu = CreateRow(items[0], depth + 1, null, null).FieldMenu
+        });
+
+        var first = rows.Count;
+
+        AddItems(items.OrderBy(m => m.Index), depth + 1, rows);
+
+        ClearRepeatedField(rows, first, items[0].Field ?? string.Empty);
+
+        if (items[0].Headings.Count == 0)
+        {
+            AlignCells(rows, first, items, headings);
+        }
+    }
+
     private void AddLabelledItems(TraceCompileSnapshotNode owner,
                                   string field,
                                   List<TraceCompileSnapshotNode> items,
@@ -235,7 +325,7 @@ internal sealed class QueryTreeRowPlan
     {
         var first = rows.Count;
 
-        var isCollapsed = items[0].IsCollapsed != ToggledLists.Contains((owner.Key, field));
+        var isCollapsed = IsListCollapsed(owner, field, items);
 
         if (isCollapsed)
         {
@@ -246,6 +336,8 @@ internal sealed class QueryTreeRowPlan
         else
         {
             AddItems(items.OrderBy(m => m.Index), depth + 1, rows);
+
+            ClearRepeatedField(rows, first, field);
         }
 
         rows[first].Label = field;
@@ -326,7 +418,7 @@ internal sealed class QueryTreeRowPlan
                 Index = (member.Index >= 0 ? member.Index : position).ToString(CultureInfo.InvariantCulture),
                 Label = position == 0 ? field : string.Empty,
                 Name = member.Title,
-                Detail = GetOperatorName(member) ?? member.Detail,
+                Detail = GetOperatorName(member) ?? GetListDetail(member),
                 Depth = depth + 1,
                 IsExpression = Expressions.Contains(member.Key),
                 IsData = IsData(member),

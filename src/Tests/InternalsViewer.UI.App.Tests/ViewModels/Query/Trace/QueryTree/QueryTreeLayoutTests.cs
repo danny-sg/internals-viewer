@@ -1630,6 +1630,23 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Table_Heading_With_No_Name_Is_Never_Written_Upright()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "ODS Row",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = string.Empty, Headings = [string.Empty, "Value", "Type Id"] },
+                    .. Enumerable.Range(0, 4).Select(i => new QueryTreeRow { Index = $"{i}", Name = "Id", Depth = 1 })]
+        };
+
+        Build([new(node, -1, false)]);
+
+        Assert.False(node.Rows[0].IsVertical);
+    }
+
+    [Fact]
     public void A_Link_Leaving_A_Container_Keeps_Eight_Pixels_Clear_Of_It_Once_Outside()
     {
         var profile = new QueryTreeNode { Id = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };

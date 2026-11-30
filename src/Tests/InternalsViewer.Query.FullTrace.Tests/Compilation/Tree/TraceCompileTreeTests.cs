@@ -2310,6 +2310,59 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Field_Turned_On_For_A_Listed_Object_Without_Headings_Is_A_Column()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["COneColMD"] = new HashSet<string> { "Type Id" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>());
+
+        var column = BuildSentRow().GetSnapshot(At(180), fields: fields).Nodes.Single(n => n.Name == "COneColMD");
+
+        Assert.Equal(("Type Id=56", 0), (string.Join(",", column.Cells.Select(c => $"{c.Name}={c.Value}")), column.Headings.Count));
+    }
+
+    [Fact]
+    public void A_Field_Ticked_By_Default_For_A_Listed_Object_Is_A_Column_Until_It_Is_Turned_Off()
+    {
+        var store = Build([Block(Iterator, 0xE8, 140),
+                           Block(Operator, 0x1E8, 140),
+                           Block(Columns, 0x10, 140),
+                           Block(Column, 0x70, 140)],
+                          [(150, Iterator + 0x10, BitConverter.GetBytes(Operator)),
+                           (150, Operator + 0x80, BitConverter.GetBytes(Columns)),
+                           (150, Columns, BitConverter.GetBytes(Column)),
+                           (150, Column + 0x20, [1]),
+                           (150, Column + 0x30, BitConverter.GetBytes(Operator))]);
+
+        Dictionary<ulong, string> classes = new() { [Operator] = "CXteRange", [Column] = "CValRefSS" };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        Dictionary<string, IReadOnlySet<string>> shown = new()
+        {
+            ["CQScanTableScanNew"] = new HashSet<string> { "Plan Object" },
+            ["CXteRange"] = new HashSet<string> { "Rowset Columns" }
+        };
+
+        string GetCells(IReadOnlySet<string> hidden)
+            => string.Join(",", tree.GetSnapshot(At(160), 1, new TraceCompileFields(shown, new Dictionary<string, IReadOnlySet<string>>
+                                                                                            {
+                                                                                                ["CValRefSS"] = hidden
+                                                                                            }))
+                                    .Nodes.Single(n => n.Address == Column)
+                                    .Cells.Select(c => $"{c.Name}={c.Value}"));
+
+        Assert.Equal(("Producer=CXteRange", string.Empty),
+                     (GetCells(new HashSet<string> { "Name" }), GetCells(new HashSet<string> { "Name", "Producer" })));
+    }
+
+    [Fact]
     public void A_Table_Type_Lists_Its_Columns_Before_Its_Other_Fields()
     {
         var choices = BuildBindings().GetFieldChoices("ColumnBinding", 1);

@@ -329,6 +329,77 @@ public class QueryTreeRowPlanTests
         Assert.Equal((true, 0x1F400026000UL), (row.IsAddress, opened));
     }
 
+    [Fact]
+    public void A_List_With_More_Than_One_Column_Names_Them_On_A_Heading_Row_And_A_List_With_One_Does_Not()
+    {
+        var plan = BuildTable(Node(1, -1, Linked, "CXteRange"),
+                              Listed(2, "CValRefSS", "Rowset Columns", 0, "Id", ("Producer", "CXteRange")),
+                              Listed(3, "CValRefSS", "Rowset Columns", 1, "TextField", ("Producer", "CXteRange")),
+                              Listed(4, "CValRefSS", "Output Columns", 0, "Id"));
+
+        Assert.Equal("||Rowset Columns|||0|,Value,Producer; |0|CValRefSS|Id|CXteRange|1|; |1|CValRefSS|TextField|CXteRange|1|; "
+                     + "Output Columns|0|CValRefSS|Id||1|",
+                     DescribeTable(plan, 1));
+    }
+
+    [Fact]
+    public void Each_Row_Of_A_Table_Lines_Its_Cells_Up_Under_The_Headings()
+    {
+        var plan = BuildTable(Node(1, -1, Linked, "CXteRange"),
+                              Listed(2, "CValRefSS", "Rowset Columns", 0, "Id", ("Producer", "CXteRange")),
+                              Listed(3, "CValRefSS", "Rowset Columns", 1, "TextField", ("Name", "TextField"), ("Producer", "CXteRange")));
+
+        Assert.Equal("||Rowset Columns|||0|,Value,Producer,Name; |0|CValRefSS|Id|CXteRange/|1|; "
+                     + "|1|CValRefSS|TextField|CXteRange/TextField|1|",
+                     DescribeTable(plan, 1));
+    }
+
+    [Fact]
+    public void A_Box_That_Is_A_List_Heads_Its_Columns_With_A_Row_Of_No_Name()
+    {
+        var plan = BuildTable(Node(1, -1, Linked, "ODS Row") with { IsList = true },
+                              Listed(2, "Id", "Columns", 0, "20", ("Type Id", "56")),
+                              Listed(3, "TextField", "Columns", 1, "Row 20", ("Type Id", "167")));
+
+        Assert.Equal("|||||0|,Value,Type Id; |0|Id|20|56|1|; |1|TextField|Row 20|167|1|", DescribeTable(plan, 1));
+    }
+
+    [Fact]
+    public void A_Listed_Row_Leaves_Out_A_Detail_That_Only_Repeats_Its_Field()
+    {
+        var plan = Build(Node(1, -1, Linked, "CXteTop"),
+                         Node(2, 1, Linked, "CXteRange", "Inputs", 0) with { Detail = "Inputs" },
+                         Node(3, 1, Linked, "CQteScalar", "Inputs", 1) with { Detail = "Inputs" },
+                         Node(4, 1, Embedded, "CValRefSS", "Rowset Columns", 0) with { Detail = "Rowset Columns" },
+                         Node(5, 1, Embedded, "CValRefSS", "Rowset Columns", 1) with { Detail = "Rowset Columns" });
+
+        Assert.Equal("0|CXteRange||1; 1|CQteScalar||1; 0|CValRefSS||1; 1|CValRefSS||1", Describe(plan, 1));
+    }
+
+    [Fact]
+    public void A_Table_With_A_Heading_Row_Collapses_From_Its_Rows_To_A_Labelled_Count()
+    {
+        (long Owner, string Field)? toggled = null;
+
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Linked, "CXteRange"),
+            Listed(2, "CValRefSS", "Rowset Columns", 0, "Id", ("Producer", "CXteRange")),
+            Listed(3, "CValRefSS", "Rowset Columns", 1, "TextField", ("Producer", "CXteRange"))
+        ];
+
+        var open = QueryTreeRowPlan.Build(nodes, CreateTableRow, toggleList: (owner, field) => toggled = (owner, field));
+
+        open.Rows[1][1].ToggleList?.Invoke();
+
+        var closed = QueryTreeRowPlan.Build(nodes,
+                                            CreateTableRow,
+                                            toggledLists: new HashSet<(long Owner, string Field)> { (1, "Rowset Columns") });
+
+        Assert.Equal(((1L, "Rowset Columns"), "Rowset Columns|2 Columns|True"),
+                     (toggled, string.Join("; ", closed.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.IsListCollapsed}"))));
+    }
+
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,
                                                  TraceCompileNodeType type,
@@ -346,6 +417,37 @@ public class QueryTreeRowPlanTests
                                             Detail = name is null ? n.Detail : n.Value ?? n.Title,
                                             Depth = depth
                                         });
+
+    private static TraceCompileSnapshotNode Listed(long key,
+                                                   string title,
+                                                   string field,
+                                                   int index,
+                                                   string value,
+                                                   params (string Name, string Value)[] cells)
+        => Node(key, 1, Embedded, title, field, index) with
+        {
+            Value = value,
+            Detail = value,
+            Cells = [.. cells.Select(c => new TraceCompileProperty(c.Name, c.Value))]
+        };
+
+    private static QueryTreeRowPlan BuildTable(params TraceCompileSnapshotNode[] nodes) => QueryTreeRowPlan.Build(nodes, CreateTableRow);
+
+    private static QueryTreeRow CreateTableRow(TraceCompileSnapshotNode node, int depth, string? index, string? name)
+        => new()
+        {
+            Index = index ?? string.Empty,
+            Name = name ?? node.Title,
+            Detail = name is null ? node.Detail : node.Value ?? node.Title,
+            Cells = [.. node.Cells.Select(c => new QueryTreeCell(c.Value))],
+            Depth = depth,
+            Node = node.Key
+        };
+
+    private static string DescribeTable(QueryTreeRowPlan plan, long node)
+        => string.Join("; ",
+                       plan.Rows[node].Select(r => $"{r.Label}|{r.Index}|{r.Name}|{r.Detail}|{string.Join("/", r.Cells.Select(c => c.Text))}"
+                                                   + $"|{r.Depth}|{string.Join(",", r.Headings)}"));
 
     private static string Describe(QueryTreeRowPlan plan, long node)
         => string.Join("; ", plan.Rows[node].Select(r => $"{r.Index}|{r.Name}|{r.Detail}|{r.Depth}"));

@@ -57,6 +57,7 @@ internal static class QueryTreeNodeSizer
             }
 
             row.IsVertical = row.Headings.Count > 0
+                             && row.Name.Length > 0
                              && span > 1
                              && row.Name.Length * RowNameCharacterWidth <= span * QueryTreeNode.RowHeight;
         }

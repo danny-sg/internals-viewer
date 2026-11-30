@@ -13,9 +13,9 @@ public sealed class QueryTreeRow
 
     public required string Name { get; init; }
 
-    public string Detail { get; init; } = string.Empty;
+    public string Detail { get; set; } = string.Empty;
 
-    public IReadOnlyList<QueryTreeCell> Cells { get; init; } = Array.Empty<QueryTreeCell>();
+    public IReadOnlyList<QueryTreeCell> Cells { get; set; } = Array.Empty<QueryTreeCell>();
 
     public int Depth { get; init; }
 

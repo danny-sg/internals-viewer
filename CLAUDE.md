@@ -130,6 +130,8 @@ Additional conventions for this repository:
 - Published material (docs, skills, MCP instructions) has no personal details such as user names or machine paths, and
   never mentions decompiling, disassembly or reverse engineering. Engine knowledge comes from Microsoft's public symbols,
   the names themselves and observed behaviour.
+- The Contributors section of the README names the people who contributed, on purpose. It is the exception to the rule
+  above, so keep the names and add each new contributor when their first pull request is merged.
 
 ## Line endings and encoding
 
