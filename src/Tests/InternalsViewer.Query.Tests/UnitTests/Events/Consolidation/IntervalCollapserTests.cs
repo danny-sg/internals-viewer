@@ -194,6 +194,64 @@ public class IntervalCollapserTests
     }
 
     [Fact]
+    public void A_Wait_End_With_No_Begin_Starts_At_Its_End_Time_Less_Its_Duration()
+    {
+        var end = Wait(task: 1, resource: 900, isEnd: true, timeUs: 2_000_000, durationUs: 1_000_000);
+
+        var result = IntervalCollapser.Collapse([end]);
+
+        var wait = Assert.IsType<WaitEvent>(Assert.Single(result));
+
+        Assert.Equal(1_000_000, wait.TimeUs);
+        Assert.Equal(1_000_000, wait.DurationUs);
+    }
+
+    [Fact]
+    public void A_Paired_Wait_Keeps_The_Begin_Time()
+    {
+        var begin = Wait(task: 1, resource: 900, isEnd: false, timeUs: 1_000_000, durationUs: 0);
+
+        var end = Wait(task: 1, resource: 900, isEnd: true, timeUs: 2_000_000, durationUs: 1_000_000);
+
+        var result = IntervalCollapser.Collapse([begin, end]);
+
+        var wait = Assert.IsType<WaitEvent>(Assert.Single(result));
+
+        Assert.Equal(1_000_000, wait.TimeUs);
+        Assert.Equal(1_000_000, wait.DurationUs);
+    }
+
+    [Fact]
+    public void Only_The_Surplus_Wait_End_Is_Moved_When_Ends_Outnumber_Begins()
+    {
+        var begin = Wait(task: 1, resource: 900, isEnd: false, timeUs: 1_000, durationUs: 0);
+
+        var pairedEnd = Wait(task: 1, resource: 900, isEnd: true, timeUs: 1_500, durationUs: 500);
+
+        var surplusEnd = Wait(task: 1, resource: 900, isEnd: true, timeUs: 5_000, durationUs: 2_000);
+
+        var result = IntervalCollapser.Collapse([begin, pairedEnd, surplusEnd]);
+
+        var waits = result.OfType<WaitEvent>().OrderBy(w => w.TimeUs).ToList();
+
+        Assert.Equal(2, waits.Count);
+        Assert.Equal(1_000, waits[0].TimeUs);
+        Assert.Equal(500, waits[0].DurationUs);
+        Assert.Equal(3_000, waits[1].TimeUs);
+        Assert.Equal(2_000, waits[1].DurationUs);
+    }
+
+    [Fact]
+    public void A_Wait_End_Without_A_Resource_Is_Also_Moved_To_Its_Start()
+    {
+        var end = new WaitEvent { Name = "Wait", IsEnd = true, TimeUs = 10_000, DurationUs = 4_000 };
+
+        var result = IntervalCollapser.Collapse([end]);
+
+        Assert.Equal(6_000, Assert.Single(result).TimeUs);
+    }
+
+    [Fact]
     public void Concurrent_Shared_Holds_On_One_Latch_Pair_Per_Task()
     {
         // Shared-mode latches are held by several tasks at once on one address, so acquire/release pair per owning

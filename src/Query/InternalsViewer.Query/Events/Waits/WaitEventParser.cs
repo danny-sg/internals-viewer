@@ -6,9 +6,11 @@ internal class WaitEventParser
 {
     public static WaitEvent? Map(DatabaseSource? databaseSource, EventResult e)
     {
-        var waitType = (WaitType)(e.GetInt("wait_type") ?? 0);
+        e.TryGetTextSpan("wait_type", out var waitTypeText);
 
-        if (WaitEventFilter.CanIgnore(waitType.ToString()))
+        var waitType = WaitTypeExtensions.Resolve(waitTypeText, out var waitTypeName);
+
+        if (WaitEventFilter.CanIgnore(waitTypeName))
         {
             return null;
         }
@@ -17,13 +19,14 @@ internal class WaitEventParser
 
         var waitResource = e.GetUlong("wait_resource");
 
-        var duration = e.GetLong("duration") ?? 0;
+        var duration = (e.GetLong("duration") ?? 0) * 1000;
 
         var waitEvent = new WaitEvent
         {
             Name = "Wait",
             Timestamp = e.Timestamp,
             DatabaseId = e.GetDatabaseId(),
+            WaitTypeName = waitTypeName,
             WaitType = waitType,
             IsEnd = isEnd,
             WaitResource = waitResource,

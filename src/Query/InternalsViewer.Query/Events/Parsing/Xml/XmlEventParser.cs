@@ -22,13 +22,15 @@ internal sealed class XmlEventParser
 
     private readonly Dictionary<string, ValueRange> _actions = new();
 
+    private readonly Dictionary<string, ValueRange> _texts = new();
+
     private readonly EventResult _result;
 
     private readonly StringInternPool _names = new();
 
     public XmlEventParser()
     {
-        _result = new EventResult { Name = string.Empty, Data = _data, Actions = _actions };
+        _result = new EventResult { Name = string.Empty, Data = _data, Actions = _actions, Texts = _texts };
     }
 
     /// <summary>
@@ -45,6 +47,7 @@ internal sealed class XmlEventParser
     {
         _data.Clear();
         _actions.Clear();
+        _texts.Clear();
 
         var eventStart = xml.IndexOf("<event".AsSpan(), StringComparison.Ordinal);
 
@@ -135,6 +138,7 @@ internal sealed class XmlEventParser
             var fieldName = XmlEventAttributeParser.GetAttribute(xml[i..(tagEnd + 1)], "name");
 
             ValueRange range = default;
+            ValueRange text = default;
             int next;
 
             if (xml[tagEnd - 1] == '/')
@@ -155,12 +159,26 @@ internal sealed class XmlEventParser
 
                 var fullEndPosition = tagEnd + 1 + relativeEndPosition;
 
-                range = ReadValueRange(xml[(tagEnd + 1)..fullEndPosition], tagEnd + 1);
+                var content = xml[(tagEnd + 1)..fullEndPosition];
+
+                range = ReadValueRange(content, tagEnd + 1);
+
+                if (isData)
+                {
+                    text = ReadTextRange(content, tagEnd + 1);
+                }
 
                 next = fullEndPosition + endTag.Length;
             }
 
-            (isData ? _data : _actions)[_names.Intern(fieldName)] = range;
+            var internedName = _names.Intern(fieldName);
+
+            (isData ? _data : _actions)[internedName] = range;
+
+            if (text.Length > 0)
+            {
+                _texts[internedName] = text;
+            }
 
             i = next;
         }
@@ -202,6 +220,42 @@ internal sealed class XmlEventParser
         }
 
         return new ValueRange(contentStart + tagEndPosition + 1, endOffset);
+    }
+
+    private static ValueRange ReadTextRange(ReadOnlySpan<char> content, int contentStart)
+    {
+        const string open = "<text>";
+        const string close = "</text>";
+        const string cdataOpen = "<![CDATA[";
+        const string cdataClose = "]]>";
+
+        var textStart = content.IndexOf(open.AsSpan(), StringComparison.Ordinal);
+
+        if (textStart < 0)
+        {
+            return default;
+        }
+
+        var start = textStart + open.Length;
+
+        var length = content[start..].IndexOf(close.AsSpan(), StringComparison.Ordinal);
+
+        if (length < 0)
+        {
+            return default;
+        }
+
+        var inner = content.Slice(start, length);
+
+        if (inner.StartsWith(cdataOpen.AsSpan(), StringComparison.Ordinal)
+            && inner.EndsWith(cdataClose.AsSpan(), StringComparison.Ordinal))
+        {
+            start += cdataOpen.Length;
+
+            length -= cdataOpen.Length + cdataClose.Length;
+        }
+
+        return length > 0 ? new ValueRange(contentStart + start, length) : default;
     }
 
     private static bool IsElementName(ReadOnlySpan<char> xml, int nameStart, string element)

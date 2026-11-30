@@ -46,6 +46,8 @@ internal static class IntervalCollapser
             begin: e => e is WaitEvent { IsEnd: false, WaitResource: { } resource } w ? (w.TaskAddress ?? 0, resource) : null,
             end: e => e is WaitEvent { IsEnd: true, WaitResource: { } resource } w ? (w.TaskAddress ?? 0, resource) : null);
 
+        PlaceUnpairedWaitEnds(events, dropped);
+
         FoldByKey<(ulong TaskAddress, ulong LatchAddress)>(
             events,
             dropped,
@@ -107,6 +109,17 @@ internal static class IntervalCollapser
         }
 
         return result;
+    }
+
+    private static void PlaceUnpairedWaitEnds(IReadOnlyList<EngineEvent> events, HashSet<EngineEvent> dropped)
+    {
+        foreach (var e in events)
+        {
+            if (e is WaitEvent { IsEnd: true } wait && !dropped.Contains(wait))
+            {
+                wait.TimeUs -= wait.DurationUs;
+            }
+        }
     }
 
     private static void FoldByKey<TKey>(IReadOnlyList<EngineEvent> events,

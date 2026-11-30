@@ -9,12 +9,22 @@ public sealed partial record LatchEvent : PageEngineEvent
     [EventProperty("Mode")]
     public LatchMode LatchMode { get; init; }
 
-    [EventProperty("Latch Class")]
+    private readonly string? _latchClassName;
+
+    public string LatchClassName
+    {
+        get => _latchClassName ?? LatchClass.ToString();
+        init => _latchClassName = value;
+    }
+
     public LatchClass LatchClass { get; init; }
+
+    [EventProperty("Latch Class")]
+    public string LatchClassText => LatchClass == LatchClass.UNKNOWN ? LatchClassName : EventPropertyFormatter.Enum(LatchClass);
 
     //public override string Name => "Latch";
 
-    public override string Description => $"Latch: {LatchClass} {LatchMode} - {PageAddress}";
+    public override string Description => $"Latch: {LatchClassName} {LatchMode} - {PageAddress}";
 
     public override string Detail
     {
@@ -22,7 +32,7 @@ public sealed partial record LatchEvent : PageEngineEvent
         {
             var name = EventItemName.Get(GetType());
 
-            var latchClassName = EventItemName.Get(LatchClass);
+            var latchClassName = LatchClass == LatchClass.UNKNOWN ? LatchClassName : EventItemName.Get(LatchClass);
 
             var latchModeName = EventItemName.Get(LatchMode);
 
