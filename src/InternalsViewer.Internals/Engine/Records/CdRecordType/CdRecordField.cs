@@ -26,6 +26,12 @@ internal sealed class CdRecordField(ColumnStructure columnStructure, CdRecord pa
     {
         get
         {
+            // A NULL reads as an empty string, the same as in an uncompressed record
+            if (IsNull)
+            {
+                return string.Empty;
+            }
+
             if (IsPageSymbol)
             {
                 return GetPageSymbolValue();
