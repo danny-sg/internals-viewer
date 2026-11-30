@@ -1,16 +1,13 @@
 ﻿using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Internals.Services.Loaders.Compression;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;
-using InternalsViewer.Internals.Tests.Helpers;
 
 namespace InternalsViewer.Internals.Tests.UnitTests.Services.Loaders.Compression;
 
 [Trait("Category", "Unit")]
 [Trait("Area", "Loaders")]
-public class CompressionInfoLoaderTests(ITestOutputHelper testOutputHelper)
+public class CompressionInfoLoaderTests
 {
-    private ITestOutputHelper TestOutputHelper { get; } = testOutputHelper;
-
     [Fact]
     public void Can_Load_Ci_Structure()
     {
@@ -18,7 +15,7 @@ public class CompressionInfoLoaderTests(ITestOutputHelper testOutputHelper)
 
         page.Data = ciStructure;
 
-        var loader = new CompressionInfoLoader(new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutputHelper)));
+        var loader = new CompressionInfoLoader(new CdDataRecordLoader());
 
         var ci = loader.Load(page, 0);
     }

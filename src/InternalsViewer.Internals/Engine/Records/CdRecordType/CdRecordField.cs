@@ -18,8 +18,6 @@ internal sealed class CdRecordField(ColumnStructure columnStructure, CdRecord pa
 
     public CdRecord Record { get; set; } = parentRecord;
 
-    public short SymbolOffset { get; set; }
-
     public bool IsPageSymbol { get; set; }
 
     public override string Value

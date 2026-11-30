@@ -11,7 +11,7 @@ namespace InternalsViewer.Internals.Services.Pages.Parsers;
 /// <summary>
 /// Parser for the Boot page
 /// </summary>
-public sealed class BootPageParser : PageParser, IPageParser<BootPage>
+public sealed class BootPageParser : PageParser, IPageParser
 {
     private const int GuidSize = 16;
     private const int DateTimeSize = 8;

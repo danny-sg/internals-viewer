@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.Extensions;
@@ -3092,9 +3093,12 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
 
         if (GetPointerField(item, field) is { } pointerField)
         {
-            return item.Address != 0 && Memory.TryRead(item.Address + (ulong)pointerField.Offset, out ulong pointer)
-                ? $"0x{pointer:X16}"
-                : null;
+            if (item.Address == 0 || !Memory.TryRead(item.Address + (ulong)pointerField.Offset, out ulong pointer))
+            {
+                return null;
+            }
+
+            return tree.GetPageLocation(pointer, at) is { } location ? $"0x{pointer:X16} {location}" : $"0x{pointer:X16}";
         }
 
         return field != ValueKey && FindField(item.LayoutClass, field) is not null
@@ -3684,27 +3688,12 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree, TracePo
     {
         value = 0;
 
-        switch (length)
+        if (length is <= 0 or > sizeof(ulong))
         {
-            case sizeof(byte) when Memory.TryRead(address, out byte found):
-                value = found;
-                return true;
-
-            case sizeof(ushort) when Memory.TryRead(address, out ushort found):
-                value = found;
-                return true;
-
-            case sizeof(uint) when Memory.TryRead(address, out uint found):
-                value = found;
-                return true;
-
-            case sizeof(ulong) when Memory.TryRead(address, out ulong found):
-                value = found;
-                return true;
-
-            default:
-                return false;
+            return false;
         }
+
+        return Memory.Read(address, MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref value, 1))[..length]) == length;
     }
 
     private sealed record Edge(long Parent, long Child, int Order)

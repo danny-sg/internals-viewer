@@ -28,7 +28,7 @@ public class RecordReaderTests(ITestOutputHelper testOutput)
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(testOutput),
                                           service,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         var database = new DatabaseSource(Connection) { Name = "TestDatabase" };
 
@@ -51,7 +51,7 @@ public class RecordReaderTests(ITestOutputHelper testOutput)
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(testOutput),
                                           service,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         var database = new DatabaseSource(Connection) { Name = "TestDatabase" };
 
@@ -74,7 +74,7 @@ public class RecordReaderTests(ITestOutputHelper testOutput)
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(testOutput),
                                           service,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         var database = new DatabaseSource(Connection) { Name = "TestDatabase" };
 
@@ -97,7 +97,7 @@ public class RecordReaderTests(ITestOutputHelper testOutput)
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(testOutput),
                                           service,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         var database = new DatabaseSource(Connection) { Name = "TestDatabase" };
 

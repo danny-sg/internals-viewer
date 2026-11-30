@@ -14,8 +14,6 @@ public sealed class FixedVarRecordField(ColumnStructure columnStructure) : Recor
 
     public ushort VariableOffset { get; set; }
 
-    public bool IsSparse { get; set; }
-
     public override string Value => BlobInlineRoot != null 
                                     ? string.Empty
                                     : DataConverter.BinaryToString(Data.Span,

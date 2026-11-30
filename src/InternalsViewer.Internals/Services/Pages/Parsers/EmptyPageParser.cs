@@ -4,7 +4,7 @@ using InternalsViewer.Internals.Interfaces.Services.Loaders.Pages;
 
 namespace InternalsViewer.Internals.Services.Pages.Parsers;
 
-public sealed class EmptyPageParser : PageParser, IPageParser<EmptyPage>
+public sealed class EmptyPageParser : PageParser, IPageParser
 {
     public PageType[] SupportedPageTypes => [PageType.None];
 

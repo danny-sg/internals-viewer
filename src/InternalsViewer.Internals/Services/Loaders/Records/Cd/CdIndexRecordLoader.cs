@@ -2,5 +2,4 @@
 
 namespace InternalsViewer.Internals.Services.Loaders.Records.Cd;
 
-public sealed class CdIndexRecordLoader(ILogger<CdIndexRecordLoader> logger) 
-    : CdRecordLoader<IndexColumnStructure>(logger);
+public sealed class CdIndexRecordLoader : CdRecordLoader<IndexColumnStructure>;

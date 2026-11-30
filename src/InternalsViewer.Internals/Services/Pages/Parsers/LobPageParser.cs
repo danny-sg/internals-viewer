@@ -8,7 +8,7 @@ namespace InternalsViewer.Internals.Services.Pages.Parsers;
 /// <summary>
 /// Parser for LOB (Large Object Data) pages
 /// </summary>
-public sealed class LobPageParser : PageParser, IPageParser<LobPage>
+public sealed class LobPageParser : PageParser, IPageParser
 {
     public PageType[] SupportedPageTypes => [PageType.Lob3, PageType.Lob4];
 

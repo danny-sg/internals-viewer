@@ -170,7 +170,7 @@ public sealed class OrderedColumnstoreProbeTests(ITestOutputHelper testOutput) :
         var reader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                       pageService,
                                       new FixedVarDataRecordLoader(TestLogger.GetLogger<FixedVarDataRecordLoader>(TestOutput)),
-                                      new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                      new CdDataRecordLoader());
 
         return new ColumnstoreService(reader, new LobDataService(pageService));
     }

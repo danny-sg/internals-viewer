@@ -28,7 +28,7 @@ public sealed class ColumnstoreServiceTests(ITestOutputHelper testOutput) : Prov
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                           pageService,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         var lobDataService = new LobDataService(pageService);
 
@@ -57,7 +57,7 @@ public sealed class ColumnstoreServiceTests(ITestOutputHelper testOutput) : Prov
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                           pageService,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         var lobDataService = new LobDataService(pageService);
 
@@ -209,7 +209,7 @@ public sealed class ColumnstoreServiceTests(ITestOutputHelper testOutput) : Prov
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                           pageService,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         return (new ColumnstoreService(dataReader, new LobDataService(pageService)), database);
     }

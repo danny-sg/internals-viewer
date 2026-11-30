@@ -32,67 +32,6 @@ public static partial class DataConverter
         return new Guid(data);
     }
 
-    public static List<string> DecodeDataString(string data)
-    {
-        var decodedData = new List<string>();
-
-        var binaryData = new byte[data.Length / 2];
-
-        for (var i = 0; i < binaryData.Length; i++)
-        {
-            binaryData[i] = byte.Parse(data.AsSpan(i * 2, 2),
-                NumberStyles.AllowHexSpecifier,
-                CultureInfo.InvariantCulture);
-        }
-
-        switch (binaryData.Length)
-        {
-            case 1:
-                decodedData.Add(DataString(binaryData, SqlDbType.TinyInt));
-                break;
-            case 2:
-                decodedData.Add(DataString(binaryData, SqlDbType.SmallInt));
-                break;
-            case 4:
-                decodedData.Add(DataString(binaryData, SqlDbType.Int));
-                break;
-            case 8:
-                decodedData.Add(DataString(binaryData, SqlDbType.BigInt));
-                break;
-        }
-
-        if (binaryData.Length == 1)
-        {
-            var b = binaryData[0];
-            var binaryString = string.Create(10, b, static (span, v) =>
-            {
-                span[0] = 'b';
-                span[1] = 'i';
-                span[2] = 'n';
-                span[3] = 'a';
-                span[4] = 'r';
-                span[5] = 'y';
-                span[6] = ':';
-                span[7] = ' ';
-                for (var i = 0; i < 8; i++)
-                {
-                    span[9 - i] = (v & (1 << i)) != 0 ? '1' : '0';
-                }
-            });
-
-            decodedData.Add(binaryString);
-        }
-
-        var varcharData = DataString(binaryData, SqlDbType.VarChar);
-
-        if (!string.IsNullOrEmpty(varcharData))
-        {
-            decodedData.Add(DataString(binaryData, SqlDbType.VarChar));
-        }
-
-        return decodedData;
-    }
-
     /// <summary>
     /// Converts a byte array to a value
     /// </summary>
@@ -428,23 +367,6 @@ public static partial class DataConverter
         }
 
         return new SqlDecimal(precision, scale, positive, bits);
-    }
-
-    private static string DataString(byte[] data, SqlDbType sqlType)
-    {
-        var stringBuilder = new StringBuilder(sqlType.ToString().ToLower(CultureInfo.CurrentCulture));
-
-        stringBuilder.Append(": ");
-        try
-        {
-            stringBuilder.Append(BinaryToString(data, sqlType));
-        }
-        catch
-        {
-            stringBuilder.Append("(Error)");
-        }
-
-        return stringBuilder.ToString();
     }
 
     [GeneratedRegex(@"[^\t -~]")]

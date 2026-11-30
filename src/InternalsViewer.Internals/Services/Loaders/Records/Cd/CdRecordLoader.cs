@@ -66,15 +66,13 @@ namespace InternalsViewer.Internals.Services.Loaders.Records.Cd;
 ///     
 ///         Indicated by the header byte. It could be a forwarding pointer, back pointer, or version info.
 /// </remarks>
-public class CdRecordLoader<TStructure>(ILogger<CdRecordLoader<TStructure>> logger)
+public class CdRecordLoader<TStructure>
     where TStructure : ColumnStructure
 {
     /// <summary>
     /// Columns are grouped into clusters of 30 in the short and long data regions
     /// </summary>
     private const int ClusterSize = 30;
-
-    private ILogger<CdRecordLoader<TStructure>> Logger { get; } = logger;
 
     public CdIndexRecord Load(AllocationUnitPage page, ushort slotOffset, Structure<TStructure> structure)
     {

@@ -31,8 +31,6 @@ public sealed class AllocationNameMap
         Types = types;
     }
 
-    public static AllocationNameMap Empty { get; } = new(_ => null, [], AllocationTypeTable.Default);
-
     private Func<int, FrameFunction?> GetRequester { get; }
 
     private Dictionary<string, string> Names { get; }

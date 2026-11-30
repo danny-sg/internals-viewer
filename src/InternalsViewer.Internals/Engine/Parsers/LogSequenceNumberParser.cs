@@ -30,11 +30,6 @@ public static class LogSequenceNumberParser
         throw new ArgumentException("Invalid Log Sequence Number format", nameof(value));
     }
 
-    public static LogSequenceNumber Parse(byte[] data, int startIndex)
-    {
-        return Parse(data.AsSpan(startIndex));
-    }
-
     public static LogSequenceNumber Parse(ReadOnlySpan<byte> data)
     {
         var virtualLogFile = BinaryPrimitives.ReadInt32LittleEndian(data);

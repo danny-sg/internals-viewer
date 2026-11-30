@@ -15,14 +15,7 @@ public sealed class LobRecord : FixedVarRecord
     public const short RootChildOffset = 24;
     public const short RootLevelOffset = 18;
     public const short SmallDataOffset = 20;
-    public const short SmallSizeOffset = 14;
     public const short TypeOffset = 12;
-
-    [DataStructureItem(ItemType.StatusBitsA)]
-    public string StatusBitsADescription => "TODO";
-
-    [DataStructureItem(ItemType.StatusBitsB)]
-    public string StatusBitsBDescription => string.Empty;
 
     [DataStructureItem(ItemType.BlobId)]
     public long BlobId { get; set; }
@@ -31,9 +24,6 @@ public sealed class LobRecord : FixedVarRecord
     public int Length { get; set; }
 
     public BlobType BlobType { get; set; }
-
-    [DataStructureItem(ItemType.BlobType)]
-    public string BlobTypeDescription => BlobType.ToString();
 
     [DataStructureItem(ItemType.MaxLinks)]
     public int MaxLinks { get; set; }
@@ -51,6 +41,4 @@ public sealed class LobRecord : FixedVarRecord
     public byte[] Data { get; set; } = []; 
 
     public List<BlobChildLink> BlobChildren { get; set; } = [];
-
-    public BlobChildLink[] BlobChildrenArray => [.. BlobChildren];
 }

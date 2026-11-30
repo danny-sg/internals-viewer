@@ -90,12 +90,6 @@ public sealed class HuffmanStringPage : StringPage
     /// </summary>
     public IReadOnlyList<HuffmanCode> GetCodes() => _table.GetCodes();
 
-    /// <summary>
-    /// What one symbol stands for, a narrow page coding characters where a byte page codes raw bytes
-    /// </summary>
-    public static string DescribeSymbol(int symbol)
-        => symbol is >= 0x20 and < 0x7F ? ((char)symbol).ToString() : string.Empty;
-
     public override void Mark()
     {
         base.Mark();

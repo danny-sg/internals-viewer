@@ -69,14 +69,6 @@ public record LogRecord
     public long? TransactionId { get; set; }
 
     /// <summary>
-    /// Sequence number assigned when correlating log records with query events
-    /// </summary>
-    /// <remarks>
-    /// Not part of the on-disk record - populated by consumers to order records alongside captured events.
-    /// </remarks>
-    public int? SequenceId { get; set; }
-
-    /// <summary>
     /// Size in bytes of the fixed length portion of the record
     /// </summary>
     /// <remarks>

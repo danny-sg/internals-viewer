@@ -108,6 +108,29 @@ public class StackSnapshotHookTests
     }
 
     [Fact]
+    public void What_Was_Read_Into_An_Object_Before_Another_Object_Was_Found_Inside_It_Belongs_To_That_Object()
+    {
+        var (hook, replay) = Create();
+
+        replay.Write(StackObject, new byte[0x40]);
+
+        hook.OnEntry(Call(Filler, 10, At(10, 4), [0, StackObject, 0, 0]), replay);
+
+        replay.Write(StackObject + 0x10, [7, 7]);
+
+        hook.OnReturn(Call(Filler, 10, At(20, 6)), replay);
+
+        hook.OnEntry(Call(Filler, 11, At(30, 4), [0, StackObject + 0x08, 0, 0]), replay);
+
+        var snapshots = hook.Build();
+
+        Assert.Equal([(StackObject + 0x08, 8, 2)],
+                     snapshots.Chunks.SelectMany(c => c.Hits)
+                                     .Where(r => r.Position == At(20, 5))
+                                     .Select(r => (snapshots.Objects[r.Object].Address, r.Offset, (int)r.Length)));
+    }
+
+    [Fact]
     public void Only_Objects_On_The_Stack_Handed_To_A_Tracked_Argument_Are_Read()
     {
         var (hook, replay) = Create();

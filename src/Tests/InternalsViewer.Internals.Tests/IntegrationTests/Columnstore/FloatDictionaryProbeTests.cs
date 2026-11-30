@@ -32,7 +32,7 @@ public sealed class FloatDictionaryProbeTests(ITestOutputHelper testOutput) : Pr
         var reader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                       pageService,
                                       new FixedVarDataRecordLoader(TestLogger.GetLogger<FixedVarDataRecordLoader>(TestOutput)),
-                                      new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                      new CdDataRecordLoader());
 
         var service = new ColumnstoreService(reader, new LobDataService(pageService));
 

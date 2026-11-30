@@ -6,7 +6,6 @@ using InternalsViewer.Internals.Engine.Records;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Internals.Metadata.Structures;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InternalsViewer.Internals.Tests.UnitTests.Converters;
 
@@ -179,7 +178,7 @@ public class CompressedDecimalTests
             ]
         };
 
-        var loader = new CdDataRecordLoader(NullLogger<CdDataRecordLoader>.Instance);
+        var loader = new CdDataRecordLoader();
 
         var record = loader.Load(page, page.OffsetTable[slot], structure);
 

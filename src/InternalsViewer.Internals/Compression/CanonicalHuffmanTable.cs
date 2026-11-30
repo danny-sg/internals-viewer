@@ -27,8 +27,6 @@ public sealed class CanonicalHuffmanTable(int maximumSymbolCount)
 
     public int SymbolCount { get; private set; }
 
-    public ReadOnlySpan<byte> CodeLengths => _codeLengths.AsSpan(0, SymbolCount);
-
     /// <summary>
     /// Checks whether the packed code lengths form a complete canonical Huffman code
     /// </summary>

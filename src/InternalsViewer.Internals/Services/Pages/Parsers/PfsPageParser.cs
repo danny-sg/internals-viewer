@@ -7,7 +7,7 @@ namespace InternalsViewer.Internals.Services.Pages.Parsers;
 /// <summary>
 /// Parser for PFS (Page Free Space) pages
 /// </summary>
-public sealed class PfsPageParser : PageParser, IPageParser<PfsPage>
+public sealed class PfsPageParser : PageParser, IPageParser
 {
     public const int PfsOffset = 100; // PFS byte array starts at offset 100
     public const int PfsSize = 8088;  // PFS byte array is 8088 bytes/pages

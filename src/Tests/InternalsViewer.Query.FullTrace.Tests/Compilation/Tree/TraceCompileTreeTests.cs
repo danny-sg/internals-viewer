@@ -2534,6 +2534,48 @@ public class TraceCompileTreeTests
         Assert.Equal("7", row.Properties.Single(p => p.Name == "Slot").Value);
     }
 
+    [Fact]
+    public void A_Pointer_Into_A_Buffer_Page_Shows_The_Page_Beside_Its_Address()
+    {
+        var row = BuildIndexRow().GetSnapshot(At(160), 1, IndexRowFields).Nodes.Single(n => n.Name == "BTreeRow");
+
+        Assert.Equal($"0x{PageFrame:X16} (1:312)", row.Properties.Single(p => p.Name == "Page").Value);
+    }
+
+    [Fact]
+    public void A_Page_Field_Shows_Its_File_And_Page()
+    {
+        var row = BuildIndexRow().GetSnapshot(At(160), 1, IndexRowFields).Nodes.Single(n => n.Name == "BTreeRow");
+
+        Assert.Equal("1:312", row.Properties.Single(p => p.Name == "Saved Page").Value);
+    }
+
+    private const ulong PageFrame = 0x1F5_0000_2000;
+
+    private static TraceCompileFields IndexRowFields { get; } = new(new Dictionary<string, IReadOnlySet<string>>
+                                                                    {
+                                                                        ["BTreeRow"] = new HashSet<string> { "Page", "Saved Page" }
+                                                                    },
+                                                                    new Dictionary<string, IReadOnlySet<string>>());
+
+    private static TraceCompileTree BuildIndexRow()
+    {
+        var store = Build([Block(Iterator, 0xE8, 140), Block(Rowset, 0x110, 140), Block(Bindings, 0x170, 140)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
+                           (150, Rowset + 0xB8, BitConverter.GetBytes(Bindings)),
+                           (150, Bindings + 0x20, BitConverter.GetBytes(PageFrame)),
+                           (150, Bindings + 0x100, [.. BitConverter.GetBytes(312), .. BitConverter.GetBytes((ushort)1)])]);
+
+        Dictionary<ulong, string> classes = new() { [Rowset] = "RowsetNewSS", [Bindings] = "BTreeRow" };
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      getPageLocation: (a, _) => a == PageFrame ? "(1:312)" : null);
+    }
+
     private const ulong RowsetHoBtId = 72057594047234048;
 
     private static TraceCompileTree BuildRowset()

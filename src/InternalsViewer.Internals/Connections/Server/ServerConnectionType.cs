@@ -6,8 +6,6 @@ namespace InternalsViewer.Internals.Connections.Server;
 public sealed class ServerConnectionType(IPageReader pageReader, string name, string connectionString) 
     : IConnectionType
 {
-    public string Identifier => "Server";
-
     public string Name { get; set; } = name;
 
     public IPageReader PageReader { get; } = pageReader;

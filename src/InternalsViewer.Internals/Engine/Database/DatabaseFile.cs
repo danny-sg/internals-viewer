@@ -24,8 +24,6 @@ public sealed record DatabaseFile(short FileId)
 
     public double TotalMb => TotalPages * PageData.Size / 1024d / 1024d;
 
-    public double UsedMb => UsedPages * PageData.Size / 1024d / 1024d;
-
     public string FileName => PhysicalName[(PhysicalName.LastIndexOf('\\') + 1)..];
 
     public int Size { get; set; }

@@ -28,8 +28,6 @@ internal readonly record struct ChunkHeader(ChunkType Type,
                                 BinaryPrimitives.ReadUInt32LittleEndian(data[ChecksumOffset..]));
     }
 
-    public bool IsKnownType => Type is ChunkType.Compressed or ChunkType.Raw;
-
     /// <summary>
     /// Number of bytes this chunk contributes to the MTF stream
     /// </summary>

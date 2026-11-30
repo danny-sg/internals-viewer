@@ -28,7 +28,7 @@ public sealed class ColumnstoreEncodingScopeTests(ITestOutputHelper testOutput) 
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                           pageService,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         var service = new ColumnstoreService(dataReader, new LobDataService(pageService));
 

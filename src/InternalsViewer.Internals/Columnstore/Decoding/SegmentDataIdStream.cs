@@ -1,5 +1,4 @@
-﻿using InternalsViewer.Internals.Columnstore.Blobs;
-using InternalsViewer.Internals.Columnstore.Segments;
+﻿using InternalsViewer.Internals.Columnstore.Segments;
 
 namespace InternalsViewer.Internals.Columnstore.Decoding;
 
@@ -48,30 +47,6 @@ public sealed class SegmentDataIdStream(SegmentBlob blob)
         var bitpackIndex = entry.BitpackIndex + (rowOrdinal - (endRow - entry.Count));
 
         return new SegmentDataIdSource(Blob.Bitpack[bitpackIndex], SegmentValueOrigin.BitPack, entryIndex, bitpackIndex);
-    }
-
-    /// <summary>
-    /// Bit address of the row within the blob, which is byte aligned for a literal run
-    /// </summary>
-    public BitSpan GetSpan(int rowOrdinal)
-    {
-        if (Blob.VariableLengthData is not null)
-        {
-            return BitSpan.FromBytes(Blob.Header.VariableLengthDataOffset, Blob.Data.Length - Blob.Header.VariableLengthDataOffset);
-        }
-
-        var (entryIndex, endRow) = Seek(rowOrdinal);
-
-        var entry = Blob.RleEntries[entryIndex];
-
-        if (entry.IsPureValue)
-        {
-            return BitSpan.FromBytes(Blob.Header.RleArrayOffset + (entryIndex * Blob.Header.RleEntrySize), Blob.Header.RleValueSize);
-        }
-
-        var span = Blob.Bitpack.GetBitSpan(entry.BitpackIndex + (rowOrdinal - (endRow - entry.Count)));
-
-        return span with { BitOffset = (Blob.Header.BitpackArrayOffset * 8) + span.BitOffset };
     }
 
     public IEnumerable<SegmentRun> GetRuns(int fromRow, int count)

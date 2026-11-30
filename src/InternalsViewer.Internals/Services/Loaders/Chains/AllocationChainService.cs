@@ -44,25 +44,6 @@ public sealed class AllocationChainService(ILogger<AllocationChainService> logge
         return await LoadChain(database, startPageAddress, pageType, cancellationToken);
     }
 
-    /// <summary>
-    /// Load a Chain from a start page address
-    /// </summary>
-    public async Task<AllocationChain> LoadChain(DatabaseSource database,
-                                                 PageAddress startPageAddress,
-                                                 CancellationToken cancellationToken)
-    {
-        var pageType = startPageAddress.PageId switch
-        {
-            AllocationPage.FirstGamPage => PageType.Gam,
-            AllocationPage.FirstSgamPage => PageType.Sgam,
-            AllocationPage.FirstDcmPage => PageType.Dcm,
-            AllocationPage.FirstBcmPage => PageType.Bcm,
-            _ => throw new InvalidOperationException("Page is not the first page of an allocation chain")
-        };
-
-        return await LoadChain(database, startPageAddress, pageType, cancellationToken);
-    }
-
     private async Task<AllocationChain> LoadChain(DatabaseSource database,
                                                   PageAddress startPageAddress,
                                                   PageType pageType,

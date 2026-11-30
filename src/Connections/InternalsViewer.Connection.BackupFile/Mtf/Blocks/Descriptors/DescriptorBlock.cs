@@ -58,8 +58,6 @@ internal abstract class DescriptorBlock
 
     public List<DataStream> Streams { get; set; } = [];
 
-    public List<DescriptorBlock> Children { get; set; } = [];
-
     protected DescriptorBlock(MtfReader reader)
     {
         ReadCommonHeader(reader);

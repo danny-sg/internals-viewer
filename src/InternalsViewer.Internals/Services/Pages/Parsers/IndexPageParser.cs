@@ -8,7 +8,7 @@ namespace InternalsViewer.Internals.Services.Pages.Parsers;
 /// <summary>
 /// Parser for Index pages
 /// </summary>
-public sealed class IndexPageParser : PageParser, IPageParser<IndexPage>
+public sealed class IndexPageParser : PageParser, IPageParser
 {
     public PageType[] SupportedPageTypes => [PageType.Index];
 

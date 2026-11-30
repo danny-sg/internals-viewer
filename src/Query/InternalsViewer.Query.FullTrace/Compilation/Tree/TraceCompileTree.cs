@@ -94,6 +94,8 @@ public sealed class TraceCompileTree
 
     internal Func<ulong, int, TracePosition, string?> GetBufferRecord { get; private init; } = (_, _, _) => null;
 
+    internal Func<ulong, TracePosition, string?> GetPageLocation { get; private init; } = (_, _) => null;
+
     internal ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition> HashPartitions { get; } = new();
 
     internal Func<ulong, string?> GetHoBtName { get; private init; } = _ => null;
@@ -145,7 +147,8 @@ public sealed class TraceCompileTree
                                              iteratorWrappers = null,
                                          Func<ulong, string?>? getHoBtName = null,
                                          Func<int, string?>? getObjectName = null,
-                                         Func<ulong, int, string?>? getColumnName = null)
+                                         Func<ulong, int, string?>? getColumnName = null,
+                                         Func<ulong, TracePosition, string?>? getPageLocation = null)
     {
         var thread = compile.ThreadId;
 
@@ -222,7 +225,8 @@ public sealed class TraceCompileTree
             IteratorWrappers = iteratorWrappers ?? new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>(),
             GetHoBtName = getHoBtName ?? (_ => null),
             GetObjectName = getObjectName ?? (_ => null),
-            GetColumnName = getColumnName ?? ((_, _) => null)
+            GetColumnName = getColumnName ?? ((_, _) => null),
+            GetPageLocation = getPageLocation ?? ((_, _) => null)
         };
     }
 

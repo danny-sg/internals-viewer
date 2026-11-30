@@ -2,16 +2,13 @@
 using InternalsViewer.Internals.Engine.Records.CdRecordType;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;
-using InternalsViewer.Internals.Tests.Helpers;
 
 namespace InternalsViewer.Internals.Tests.UnitTests.Services.Loaders.Records.Cd;
 
 [Trait("Category", "Unit")]
 [Trait("Area", "Loaders")]
-public class CdDataRecordLoaderTests(ITestOutputHelper testOutputHelper)
+public class CdDataRecordLoaderTests
 {
-    private ITestOutputHelper TestOutputHelper { get; } = testOutputHelper;
-
     //[Theory]
     //[InlineData(0x00, false, false, RecordType.Primary, false)]
     //[InlineData(01, true, false, RecordType.Primary, false)]
@@ -38,7 +35,7 @@ public class CdDataRecordLoaderTests(ITestOutputHelper testOutputHelper)
     [Fact]
     public void Can_Load_Record()
     {
-        var loader = new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutputHelper));
+        var loader = new CdDataRecordLoader();
 
         var page = new DataPage();
 
@@ -134,7 +131,7 @@ public class CdDataRecordLoaderTests(ITestOutputHelper testOutputHelper)
     [Fact]
     public void Can_Load_Long_Field_Using_Correct_Anchor_Column()
     {
-        var loader = new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutputHelper));
+        var loader = new CdDataRecordLoader();
 
         var anchorStructure = new TableStructure(0);
 

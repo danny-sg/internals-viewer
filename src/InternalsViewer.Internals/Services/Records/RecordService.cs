@@ -17,8 +17,7 @@ namespace InternalsViewer.Internals.Services.Records;
 public sealed class RecordService(FixedVarIndexRecordLoader fixedVarIndexRecordLoader,
                                   FixedVarDataRecordLoader fixedVarDataRecordLoader,
                                   CdDataRecordLoader cdDataRecordLoader,
-                                  CdIndexRecordLoader cdIndexRecordLoader, 
-                                  LobRecordLoader lobRecordLoader) : IRecordService
+                                  CdIndexRecordLoader cdIndexRecordLoader) : IRecordService
 {
     private FixedVarIndexRecordLoader FixedVarIndexRecordLoader { get; } = fixedVarIndexRecordLoader;
 
@@ -27,8 +26,6 @@ public sealed class RecordService(FixedVarIndexRecordLoader fixedVarIndexRecordL
     private CdDataRecordLoader CdDataRecordLoader { get; } = cdDataRecordLoader;
 
     private CdIndexRecordLoader CdIndexRecordLoader { get; } = cdIndexRecordLoader;
-
-    private LobRecordLoader LobRecordLoader { get; } = lobRecordLoader;
 
     public IEnumerable<IRecord> GetRecords(Page page)
     {

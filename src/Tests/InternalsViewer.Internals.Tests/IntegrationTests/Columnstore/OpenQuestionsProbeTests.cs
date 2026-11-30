@@ -25,7 +25,7 @@ public sealed class OpenQuestionsProbeTests(ITestOutputHelper testOutput) : Prov
         var reader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                       pageService,
                                       new FixedVarDataRecordLoader(TestLogger.GetLogger<FixedVarDataRecordLoader>(TestOutput)),
-                                      new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                      new CdDataRecordLoader());
 
         var service = new ColumnstoreService(reader, new LobDataService(pageService));
 

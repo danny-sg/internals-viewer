@@ -29,7 +29,7 @@ namespace InternalsViewer.Internals.Engine.Allocation;
 /// If the allocation unit spans more than 64,000 extents additional IAM pages are linked via the page header Next Page and Previous Page 
 /// pointers to create a chain.
 /// </remarks>
-public sealed class IamChain : IAllocationPageChain<IamPage>
+public sealed class IamChain : IAllocationChain
 {
     private IamPage[] _pages = [];
 

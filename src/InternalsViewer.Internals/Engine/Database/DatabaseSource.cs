@@ -37,8 +37,6 @@ public sealed class DatabaseSource(IConnectionType connection) : DatabaseSummary
     /// </summary>
     public Dictionary<int, PfsChain> Pfs { get; set; } = [];
 
-    public bool IsCompatible => CompatibilityLevel >= 90 && State == 0;
-
     public List<DatabaseFile> Files { get; set; } = [];
 
     public Dictionary<long, AllocationUnit> AllocationUnits { get; set; } = [];

@@ -8,8 +8,6 @@ public sealed class IamPage : AllocationPage
 {
     public static readonly int StartPageOffset = 136;
 
-    public ushort SequenceNumber { get; set; }
-
     public byte Status { get; set; }
 
     public int ObjectId { get; set; }

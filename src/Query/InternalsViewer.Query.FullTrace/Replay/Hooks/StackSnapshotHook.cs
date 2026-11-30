@@ -233,33 +233,22 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
 
         var chunks = new List<DataChunk<StackSnapshotRun>>(Chunks.Count);
 
+        var frames = Enumerable.Range(0, Candidates.Count)
+                               .GroupBy(i => Candidates[i].Frame)
+                               .ToDictionary(g => g.Key, g => g.OrderBy(i => Candidates[i].Address).ToArray());
+
+        var split = new List<StackSnapshotRun>();
+
         foreach (var (data, runs) in Chunks)
         {
-            var count = 0;
+            split.Clear();
 
             for (var index = 0; index < runs.Count; index++)
             {
-                if (GetClippedLength(runs[index]) > 0)
-                {
-                    count++;
-                }
+                Split(runs[index], frames[Candidates[runs[index].Object].Frame], kept, split);
             }
 
-            var clipped = new StackSnapshotRun[count];
-
-            var next = 0;
-
-            for (var index = 0; index < runs.Count; index++)
-            {
-                var run = runs[index];
-
-                if (GetClippedLength(run) is > 0 and var length)
-                {
-                    clipped[next++] = run with { Object = kept[run.Object], Length = (ushort)length };
-                }
-            }
-
-            chunks.Add(new DataChunk<StackSnapshotRun>(clipped, data));
+            chunks.Add(new DataChunk<StackSnapshotRun>([.. split], data));
         }
 
         return new StackSnapshotResult(objects, [.. chunks], SnapshotCount);
@@ -273,7 +262,32 @@ internal sealed class StackSnapshotHook(Dictionary<ulong, AddressMapFunction> op
     private static TracePosition GetPositionBefore(TracePosition position)
         => position.Steps > 0 ? new TracePosition(position.Sequence, position.Steps - 1) : position;
 
-    private int GetClippedLength(StackSnapshotRun run) => Math.Min(run.Length, Candidates[run.Object].Size - run.Offset);
+    private void Split(StackSnapshotRun run, int[] frame, int[] kept, List<StackSnapshotRun> split)
+    {
+        var start = Candidates[run.Object].Address + (ulong)run.Offset;
+
+        var end = start + run.Length;
+
+        foreach (var index in frame)
+        {
+            var target = Candidates[index];
+
+            var from = Math.Max(start, target.Address);
+
+            var to = Math.Min(end, target.Address + (ulong)Math.Max(target.Size, 0));
+
+            if (kept[index] < 0 || from >= to)
+            {
+                continue;
+            }
+
+            split.Add(new StackSnapshotRun(kept[index],
+                                           run.Position,
+                                           (int)(from - target.Address),
+                                           run.DataOffset + (int)(from - start),
+                                           (ushort)(to - from)));
+        }
+    }
 
     private int GetSize(string className)
     {
