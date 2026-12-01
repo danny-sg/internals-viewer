@@ -571,8 +571,8 @@ Field|RowsetNewSS|Data Set Session|Skip
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse
 Field|RowsetNewSS|Row|Own
-Field|RowsetNewSS|First Accessor|On
-Field|RowsetNewSS|Last Accessor|On
+Field|RowsetNewSS|First Accessor|Optional
+Field|RowsetNewSS|Last Accessor|Optional
 Field|SingleColAccessor|Bindings|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
 Evaluation Stack|CEsExec|Evaluation Stack|Program|Maximum Stack Depth
