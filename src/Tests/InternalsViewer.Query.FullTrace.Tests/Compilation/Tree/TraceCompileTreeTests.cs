@@ -3104,7 +3104,7 @@ public class TraceCompileTreeTests
 
     private static EngineLayout FastLayout
         => field ??= EngineLayoutReader.Read("Test",
-                                             new StringReader(DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_1"))
+                                             new StringReader(DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"))
                                                               + "\nCEsCompFull|Fast Evaluation|0x80|1|Number||"
                                                               + "\nCEsCompFull|Fast Column Count|0x90|4|Number||"
                                                               + "\nCEsCompFull|Fast Functions|0x98|8|*FastFunction[Fast Column Count]||"

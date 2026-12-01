@@ -45,12 +45,7 @@ public sealed class ObjectCategoryTable
         return new ObjectCategoryTable([.. rows.Select(r => new ObjectCategoryRule(r.Class, badges[(r.Stage, r.Badge)]))]);
     }
 
-    private static ObjectCategoryTable LoadDefault()
-    {
-        using var reader = DefinitionFile.Open(ObjectsFileType);
-
-        return Load(reader);
-    }
+    private static ObjectCategoryTable LoadDefault() => DefinitionFile.Read(ObjectsFileType, Load);
 
     private sealed record ObjectCategoryRule(GlobPattern Class, ObjectBadge Badge);
 }

@@ -126,7 +126,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public OleDbBindingLayout OleDbBinding { get; } = new(Get(structures, "tagDBBINDING"));
 
-    internal static IReadOnlyList<EngineLayout> All { get; } = EngineLayoutReader.ReadAll();
+    internal static IReadOnlyList<EngineLayout> All => AllLazy.Value;
+
+    private static Lazy<IReadOnlyList<EngineLayout>> AllLazy { get; } = new(EngineLayoutReader.ReadAll);
 
     private Dictionary<string, MemoryStructure> Structures { get; set; } = new(structures);
 

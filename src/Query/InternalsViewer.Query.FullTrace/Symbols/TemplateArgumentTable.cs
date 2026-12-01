@@ -147,10 +147,5 @@ public sealed class TemplateArgumentTable
     private static InvalidDataException Refuse(string line)
         => new($"{DefinitionFile.GetFileName(TemplatesFileType)} has a line it cannot read: {line}");
 
-    private static TemplateArgumentTable LoadDefault()
-    {
-        using var reader = DefinitionFile.Open(TemplatesFileType);
-
-        return Load(reader);
-    }
+    private static TemplateArgumentTable LoadDefault() => DefinitionFile.Read(TemplatesFileType, Load);
 }

@@ -68,11 +68,13 @@ internal static class EngineLayoutReader
     {
         var layouts = new List<EngineLayout>();
 
-        foreach (var (name, reader) in DefinitionFile.OpenAll(LayoutFileType))
+        foreach (var (name, file) in DefinitionFile.OpenAll(LayoutFileType))
         {
-            using (reader)
+            using (file)
             {
-                layouts.Add(Read(name, new StringReader(PreviewLayoutFile.Apply(name, reader.ReadToEnd()))));
+                using var reader = PreviewLayoutFile.Apply(name, file);
+
+                layouts.Add(DefinitionFile.Read(() => Read(name, reader), reader));
             }
         }
 

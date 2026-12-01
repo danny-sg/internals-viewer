@@ -15,9 +15,11 @@ public sealed class MemoryTabTable(List<MemoryTab> tabs)
 
     private const int ColumnCount = 4;
 
-    public static MemoryTabTable Default { get; } = ReadResource();
+    public static MemoryTabTable Default => DefaultLazy.Value;
 
     public List<MemoryTab> Tabs { get; } = tabs;
+
+    private static Lazy<MemoryTabTable> DefaultLazy { get; } = new(ReadResource);
 
     public MemoryTab? Find(EngineLayout layout, string? type)
         => type is null ? null : Tabs.Find(t => layout.IsA(type, t.Type));
@@ -51,10 +53,5 @@ public sealed class MemoryTabTable(List<MemoryTab> tabs)
         return new MemoryTabTable(tabs);
     }
 
-    private static MemoryTabTable ReadResource()
-    {
-        using var reader = DefinitionFile.Open(TabsFileType);
-
-        return Read(reader);
-    }
+    private static MemoryTabTable ReadResource() => DefinitionFile.Read(TabsFileType, Read);
 }

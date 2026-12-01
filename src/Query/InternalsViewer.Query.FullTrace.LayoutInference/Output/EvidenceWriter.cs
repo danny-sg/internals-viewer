@@ -93,10 +93,10 @@ internal static class EvidenceWriter
                                  LayoutText.Hex(item.Size),
                                  [.. item.Origins],
                                  chain,
-                                 [.. comparisons.OrderBy(c => c.Offset).Select(GetField)]);
+                                 [.. comparisons.OrderBy(c => c.Offset).Select(c => GetField(c, item.Slots.GetValueOrDefault(c.Offset)))]);
     }
 
-    private static EvidenceField GetField(FieldComparison row)
+    private static EvidenceField GetField(FieldComparison row, SlotEvidence? slot)
     {
         var existing = row.Existing is { } field
             ? new EvidenceLayoutField(field.Name, LayoutText.GetFieldType(field), row.DeclaredIn, field.Writers)
@@ -115,9 +115,19 @@ internal static class EvidenceWriter
                                         found.DeclaredIn)
             : null;
 
+        var readers = slot is { Readers.Count: > 0 }
+            ? slot.Readers.OrderByDescending(r => r.Value).Select(r => r.Key).ToList()
+            : null;
+
+        var readSizes = slot is { ReadSizes.Count: > 0 }
+            ? slot.ReadSizes.OrderByDescending(s => s.Value)
+                            .Select(s => new EvidenceReadSize(LayoutText.Hex(s.Key.Offset), s.Key.Size, s.Value))
+                            .ToList()
+            : null;
+
         var note = row.Note.Length > 0 ? row.Note : null;
 
-        return new EvidenceField(LayoutText.Hex(row.Offset), row.Status.GetDescription(), existing, inferred, note);
+        return new EvidenceField(LayoutText.Hex(row.Offset), row.Status.GetDescription(), existing, inferred, readers, readSizes, note);
     }
 
     private sealed record EvidenceDocument(string Layout,
@@ -161,7 +171,11 @@ internal static class EvidenceWriter
                                         string Status,
                                         EvidenceLayoutField? Layout,
                                         EvidenceInferredField? Inferred,
+                                        IReadOnlyList<string>? Readers,
+                                        IReadOnlyList<EvidenceReadSize>? ReadSizes,
                                         string? Note);
+
+    private sealed record EvidenceReadSize(string Offset, int Size, int Count);
 
     private sealed record EvidenceLayoutField(string Name, string FieldType, string? DeclaredIn, IReadOnlyList<string> Writers);
 

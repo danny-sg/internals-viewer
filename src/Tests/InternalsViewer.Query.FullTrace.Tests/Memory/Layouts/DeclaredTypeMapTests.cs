@@ -67,7 +67,7 @@ public class DeclaredTypeMapTests
     [InlineData(0, null)]
     public void A_Field_With_A_Condition_Declares_Its_Type_Only_When_The_Condition_Is_Set(int flag, string? expected)
     {
-        var text = DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_1"))
+        var text = DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"))
                    + "\nProgram|Flag|0x08|1|Number||"
                    + "\nProgram|Entries|0x18|8|*Entry||"
                    + "\nWhen|Program|Entries|Flag"

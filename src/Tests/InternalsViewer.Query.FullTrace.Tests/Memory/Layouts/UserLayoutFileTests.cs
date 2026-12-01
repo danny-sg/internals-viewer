@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;
 [Trait("Category", "Unit")]
 public sealed class UserLayoutFileTests : IDisposable
 {
-    private const string LayoutName = "Layout_17_1";
+    private const string LayoutName = "layout_17_0_0_0";
 
     private string Folder { get; } = Path.Combine(Path.GetTempPath(), $"UserLayoutFileTests-{Guid.NewGuid():N}");
 

@@ -19,6 +19,8 @@ internal static class ReportWriter
 
     private const int MaximumWriters = 3;
 
+    private const int MaximumReaders = 3;
+
     private const int MaximumOrigins = 3;
 
     private const int OffsetWidth = 8;
@@ -134,7 +136,7 @@ internal static class ReportWriter
 
             foreach (var row in rows)
             {
-                text.Append(GetRow(row));
+                text.Append(GetRow(row, item.Slots.GetValueOrDefault(row.Offset)));
 
                 text.Append(NewLine);
             }
@@ -143,7 +145,7 @@ internal static class ReportWriter
         return text.ToString();
     }
 
-    private static string GetRow(FieldComparison row)
+    private static string GetRow(FieldComparison row, SlotEvidence? slot)
     {
         var inferred = row.Inferred;
 
@@ -175,6 +177,20 @@ internal static class ReportWriter
             details.Add(inferred.Evidence);
 
             details.Add(string.Join(Separator, inferred.Writers.Take(MaximumWriters)));
+        }
+
+        if (slot is { Readers.Count: > 0 })
+        {
+            var readers = slot.Readers.OrderByDescending(r => r.Value).Select(r => r.Key).Take(MaximumReaders);
+
+            details.Add($"Read By {string.Join(Separator, readers)}");
+        }
+
+        if (slot is { ReadSizes.Count: > 0 })
+        {
+            var sizes = slot.ReadSizes.OrderByDescending(s => s.Value).Select(s => $"{s.Key.Size} Bytes At {LayoutText.Hex(s.Key.Offset)}");
+
+            details.Add($"Read As {string.Join(Separator, sizes)}");
         }
 
         if (row.Note.Length > 0)

@@ -11,6 +11,8 @@ MAXIMUM_EVIDENCE = 180
 
 MAXIMUM_WRITERS = 3
 
+MAXIMUM_READERS = 3
+
 
 def load(path):
     with open(path, encoding="utf-8") as stream:
@@ -138,6 +140,12 @@ def describe_field(field):
 
         if inferred["evidence"]:
             parts.append(inferred["evidence"][:MAXIMUM_EVIDENCE])
+
+    if field.get("readers"):
+        parts.append("readers " + ", ".join(field["readers"][:MAXIMUM_READERS]))
+
+    if field.get("readSizes"):
+        parts.append("read as " + ", ".join(f"{s['size']} at {s['offset']} x{s['count']}" for s in field["readSizes"]))
 
     if field.get("note"):
         parts.append(field["note"])

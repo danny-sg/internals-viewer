@@ -13,14 +13,14 @@ public class EngineLayoutTests
 
     private const ulong PlanObject = 0x1F4_0000_2000;
 
-    private const string LayoutPrefix = "Layout_";
+    private const string LayoutPrefix = "layout_";
 
-    private const string Latest = "Layout_17_1";
+    private const string Latest = "layout_17_0_0_0";
 
     [Theory]
-    [InlineData(16, 0, 1210, 3, "Layout_16_1")]
-    [InlineData(17, 0, 5015, 4, "Layout_17_1")]
-    [InlineData(18, 0, 100, 1, "Layout_17_1")]
+    [InlineData(16, 0, 1210, 3, "layout_16_0_0_0")]
+    [InlineData(17, 0, 5015, 4, "layout_17_0_0_0")]
+    [InlineData(18, 0, 100, 1, "layout_17_0_0_0")]
     public void A_Server_Version_Uses_The_Layout_Whose_Range_Holds_It(int major, int minor, int build, int revision, string expected)
         => Assert.Equal(expected, EngineLayout.Get(new Version(major, minor, build, revision)).Name);
 
@@ -148,8 +148,8 @@ public class EngineLayoutTests
         => Assert.Null(EngineLayout.Latest.FindField("CQScanUnknown", 0));
 
     [Theory]
-    [InlineData("Layout_16_1", 0x30, 0x40, 0x50)]
-    [InlineData("Layout_17_1", 0x38, 0x48, 0x58)]
+    [InlineData("layout_16_0_0_0", 0x30, 0x40, 0x50)]
+    [InlineData("layout_17_0_0_0", 0x38, 0x48, 0x58)]
     public void A_Storage_Column_Reads_Its_Type_And_Column_Id_Through_Its_Column_Info(string name,
                                                                                       int type,
                                                                                       int details,
@@ -275,7 +275,7 @@ public class EngineLayoutTests
 
         var layout = EngineLayout.Find(store, [new IteratorPlanNode(Iterator, PlanObject, 0, 0, 0)]);
 
-        Assert.Equal("Layout_16_1", layout.Name);
+        Assert.Equal("layout_16_0_0_0", layout.Name);
     }
 
     [Fact]

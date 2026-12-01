@@ -73,7 +73,7 @@ files in that folder are read, so keep project-specific detail there rather than
 - **The app is display only.** Code that traces, records, parses or drives a debugger goes in `InternalsViewer.Query` or
   `InternalsViewer.Query.FullTrace`, even when only the app calls it.
 - **Engine names and offsets are data, not code.** Class and function names, offsets, field formats and stage markers go
-  in the `.definition.psv` files under `InternalsViewer.Query.FullTrace/Definitions`. Code keeps only the mechanics.
+  in the `.definition.psv` files under `definitions/` at the repository root. Code keeps only the mechanics.
 - **Version detail lives with the data.** A reader gets offsets from the store's `Layout`. Never add a version, shift or
   offset parameter to a reader, and never compute an offset in the app.
 - **Storage engine sizes come from `InternalsViewer.Internals`** (`PageData.Size`, `PageAddress.Size`, etc.), not from

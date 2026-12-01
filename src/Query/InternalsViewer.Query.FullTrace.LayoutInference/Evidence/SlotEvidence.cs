@@ -34,11 +34,23 @@ internal sealed class SlotEvidence(int offset)
 
     public Dictionary<string, int> FirstWriters { get; } = new(StringComparer.Ordinal);
 
+    public Dictionary<string, int> Readers { get; } = new(StringComparer.Ordinal);
+
+    public Dictionary<string, int> SoleReaders { get; } = new(StringComparer.Ordinal);
+
+    public Dictionary<(int Offset, int Size), int> ReadSizes { get; } = [];
+
     public int GetCount(ObservedValueType valueType) => ValueTypeCounts.GetValueOrDefault(valueType);
 
     public void AddWriter(string writer) => Writers[writer] = Writers.GetValueOrDefault(writer) + 1;
 
     public void AddFirstWriter(string writer) => FirstWriters[writer] = FirstWriters.GetValueOrDefault(writer) + 1;
+
+    public void AddReader(string reader) => Readers[reader] = Readers.GetValueOrDefault(reader) + 1;
+
+    public void AddSoleReader(string reader) => SoleReaders[reader] = SoleReaders.GetValueOrDefault(reader) + 1;
+
+    public void AddReadSize(int offset, int size) => ReadSizes[(offset, size)] = ReadSizes.GetValueOrDefault((offset, size)) + 1;
 
     public void AddChain(string chain) => Chains[chain] = Chains.GetValueOrDefault(chain) + 1;
 

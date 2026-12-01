@@ -146,7 +146,7 @@ public sealed class CategoryRuleTable
 
         using var fallbacks = DefinitionFile.Open(FallbacksFileType);
 
-        return Load(modules, symbols, operators, fallbacks: fallbacks);
+        return DefinitionFile.Read(() => Load(modules, symbols, operators, fallbacks: fallbacks), modules, symbols, operators, fallbacks);
     }
 
     private static SymbolCategory? Classify(IReadOnlyList<SymbolCategoryRule> rules,

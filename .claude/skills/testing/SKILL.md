@@ -102,7 +102,7 @@ the failing test names where they are listed.
 A "Test host process crashed" abort after every test has reported is common in `InternalsViewer.Query.Tests`. The
 counts printed before it are valid.
 
-Run `InternalsViewer.Query.FullTrace.Tests` in Debug. The preview layouts are only embedded in Debug builds, so a
+Run `InternalsViewer.Query.FullTrace.Tests` in Debug. The preview layouts are only copied to the output in Debug builds, so a
 Release run adds 7 failures in `EngineLayoutTests` and `TraceCompileTreeTests`. While Visual Studio is open, build
 into separate folders (`'-p:OutDir=bin\verify-debug\' '-p:IntermediateOutputPath=obj\verify-debug\'`) so the two
 builds do not write the same `obj` files.

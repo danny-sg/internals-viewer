@@ -18,7 +18,13 @@ internal sealed class InferenceDefinition
 
     private const string VerbKey = "Verb";
 
+    private const string ReadVerbKey = "Read Verb";
+
     private const string NoiseWordKey = "Noise Word";
+
+    private const string StopWordKey = "Stop Word";
+
+    private const string AllowedPhraseKey = "Allowed Phrase";
 
     private const string AbbreviationKey = "Abbreviation";
 
@@ -50,7 +56,10 @@ internal sealed class InferenceDefinition
                                 List<string> classPrefixes,
                                 List<string> functionPrefixes,
                                 List<string> verbs,
+                                List<string> readVerbs,
                                 HashSet<string> noiseWords,
+                                HashSet<string> stopWords,
+                                List<string> allowedPhrases,
                                 Dictionary<string, string> abbreviations,
                                 List<GlobPattern> operators,
                                 string batchFunction)
@@ -67,7 +76,13 @@ internal sealed class InferenceDefinition
 
         Verbs = [.. verbs.OrderByDescending(v => v.Length)];
 
+        ReadVerbs = [.. readVerbs.OrderByDescending(v => v.Length)];
+
         NoiseWords = noiseWords;
+
+        StopWords = stopWords;
+
+        AllowedPhrases = [.. allowedPhrases.Select(p => GetWords(p).Split(WordSeparator)).OrderByDescending(p => p.Length)];
 
         Abbreviations = abbreviations;
 
@@ -92,7 +107,13 @@ internal sealed class InferenceDefinition
 
     private List<string> Verbs { get; }
 
+    private List<string> ReadVerbs { get; }
+
     private HashSet<string> NoiseWords { get; }
+
+    private HashSet<string> StopWords { get; }
+
+    private List<string[]> AllowedPhrases { get; }
 
     private Dictionary<string, string> Abbreviations { get; }
 
@@ -112,7 +133,13 @@ internal sealed class InferenceDefinition
 
         var verbs = new List<string>();
 
+        var readVerbs = new List<string>();
+
         var noiseWords = new HashSet<string>(StringComparer.Ordinal);
+
+        var stopWords = new HashSet<string>(StringComparer.Ordinal);
+
+        var allowedPhrases = new List<string>();
 
         var abbreviations = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -155,8 +182,20 @@ internal sealed class InferenceDefinition
                     verbs.Add(columns[1]);
                     break;
 
+                case ReadVerbKey when columns.Length == WordColumnCount:
+                    readVerbs.Add(columns[1]);
+                    break;
+
                 case NoiseWordKey when columns.Length == WordColumnCount:
                     noiseWords.Add(columns[1]);
+                    break;
+
+                case StopWordKey when columns.Length == WordColumnCount:
+                    stopWords.Add(columns[1]);
+                    break;
+
+                case AllowedPhraseKey when columns.Length == WordColumnCount:
+                    allowedPhrases.Add(columns[1]);
                     break;
 
                 case AbbreviationKey when columns.Length == AbbreviationColumnCount:
@@ -182,7 +221,10 @@ internal sealed class InferenceDefinition
                                        classPrefixes,
                                        functionPrefixes,
                                        verbs,
+                                       readVerbs,
                                        noiseWords,
+                                       stopWords,
+                                       allowedPhrases,
                                        abbreviations,
                                        operators,
                                        batchFunction);
@@ -233,7 +275,19 @@ internal sealed class InferenceDefinition
     public string Expand(string words)
         => string.Join(WordSeparator, words.Split(WordSeparator).Select(w => Abbreviations.GetValueOrDefault(w, w)));
 
-    public string? GetActedType(string function)
+    public string? GetActedType(string function) => GetActedType(function, Verbs);
+
+    public string? GetReadType(string function) => GetActedType(function, ReadVerbs);
+
+    public string? GetName(IEnumerable<string> classNames) => Find(Names, classNames);
+
+    public string? GetListName(IEnumerable<string> classNames) => Find(Lists, classNames);
+
+    public bool IsSkippedWriter(string symbol) => SkippedWriters.Exists(p => p.Matches(symbol));
+
+    public bool IsOperator(string className) => Operators.Exists(p => p.Matches(className));
+
+    private string? GetActedType(string function, List<string> verbs)
     {
         var name = GetLastScope(function);
 
@@ -242,12 +296,16 @@ internal sealed class InferenceDefinition
             name = name[prefix.Length..];
         }
 
-        if (Verbs.Find(v => HasPrefix(name, v)) is not { } verb)
+        if (verbs.Find(v => HasPrefix(name, v)) is not { } verb)
         {
             return null;
         }
 
         var words = GetWords(name[verb.Length..]).Split(WordSeparator).ToList();
+
+        var end = GetTypeEnd(words);
+
+        words.RemoveRange(end, words.Count - end);
 
         while (words.Count > 0 && NoiseWords.Contains(words[^1]))
         {
@@ -257,13 +315,46 @@ internal sealed class InferenceDefinition
         return words.Count == 0 ? null : Expand(string.Join(WordSeparator, words));
     }
 
-    public string? GetName(IEnumerable<string> classNames) => Find(Names, classNames);
+    private int GetTypeEnd(List<string> words)
+    {
+        for (var index = 0; index < words.Count; index++)
+        {
+            if (!StopWords.Contains(words[index]))
+            {
+                continue;
+            }
 
-    public string? GetListName(IEnumerable<string> classNames) => Find(Lists, classNames);
+            if (GetAllowedEnd(words, index) is not { } end)
+            {
+                return index;
+            }
 
-    public bool IsSkippedWriter(string symbol) => SkippedWriters.Exists(p => p.Matches(symbol));
+            index = end - 1;
+        }
 
-    public bool IsOperator(string className) => Operators.Exists(p => p.Matches(className));
+        return words.Count;
+    }
+
+    private int? GetAllowedEnd(List<string> words, int index)
+    {
+        foreach (var phrase in AllowedPhrases)
+        {
+            for (var position = 0; position < phrase.Length; position++)
+            {
+                var start = index - position;
+
+                if (start >= 0 && IsPhraseAt(words, start, phrase))
+                {
+                    return start + phrase.Length;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsPhraseAt(List<string> words, int index, string[] phrase)
+        => index + phrase.Length <= words.Count && words.GetRange(index, phrase.Length).SequenceEqual(phrase, StringComparer.Ordinal);
 
     private static bool IsWordStart(string text, int index)
         => char.IsLower(text[index - 1])

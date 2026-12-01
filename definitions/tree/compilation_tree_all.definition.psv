@@ -112,6 +112,8 @@ Version|All
 #   Property, Property:<Replaces>
 #     a box for an object of Class, or of a class derived from it, lists Field and its value as a row, above the rows for
 #     the fields it links from. Use it for a value worth reading on the box itself, such as a plan object's Node Id.
+#     A Field that points to an object of a class with a Cached Value line lists that object's value while its memory
+#     can be read, and its address otherwise, such as a key a seek takes from the evaluation stack.
 #     Replaces is optional: it names a field whose result Field holds, such as an iterator's count worked out from an
 #     expression. Once Field is written after Replaces was last set, Field is listed in its place: that field is not
 #     followed, and what it leads to is not shown on its own. Until then the field is followed and Field is not listed.
@@ -276,7 +278,8 @@ Version|All
 #     a Class object holds a copy of a value in the variant that starts at Variant Field. The object shows the copy, read
 #     with the SQL type of the reference Type Field points to when the variant has no type of its own, and the object
 #     Value Field points to takes the same value when it has none, such as a hash join's cached switch and the table
-#     value it reads.
+#     value it reads. Type Field and Value Field are optional: without them the variant is read with its own type, such
+#     as a statement's parameter.
 # Arguments|<Function Pattern>|<Names>
 #     an instruction whose handler matches Function takes the values left on the evaluation stack before it as its
 #     arguments, named by Names, separated by commas, the first pushed first. The instruction that left each value shows
@@ -468,6 +471,8 @@ Field|CEsExec|Current Instruction|Current,Step:Evaluation Stack
 Field|CEsCompFull|Collations|Used
 Field|CEsCompFull|Fast Functions|On
 Field|CExecContext|Query Execution Context|On
+Field|CExecParamTbl|Parameters|Own
+Field|CExecParamTbl|Parameter Types|Own
 Field|CFmtTds|Column Metadata|Own
 Field|CHashWorkfilePartitionGroup|Scan Columns|Skip
 Field|CHashWorkfilePartitionGroup|Alternate Insert Expression|Skip
@@ -522,6 +527,8 @@ Field|CQueryScan|Root Iterator|On
 Field|CQueryScan|Execution Context|Collapse
 Field|CQueryScan|Query Execution Context|Collapse
 Field|CQueryScan|Query|Collapse
+Field|CRangeArgs|Start Key|Link,Property
+Field|CRangeArgs|End Key|Link,Property
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
 Field|CRangeEnumeratorSingle|Executor|Own,Container
 Field|CRangeEnumeratorSingle|Range Interval|Container
@@ -531,11 +538,14 @@ Field|CStmtSelect|Output Format|Optional
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Query Output:Operands
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
+Field|CValFetchByKey|Fetch Rowset|Link
+Field|CValFetchByKey|Range Arguments|Own
 Field|CValHash|Accessor|Own,Collapse,Container
 Field|CValHashCachedSwitch|Reference|Skip:Query Run
 Field|CValHashCachedSwitch|Value|Container
 Field|CValHashSwitch|Input|Link,Skip:Query Run
 Field|CValHashSwitch|Reader|Link
+Field|CValParamNth|Parameter Table|On
 Field|CValRefPrefetch|Producer|Skip
 Field|CValRefPrefetch|Storage Reference|Name From
 Field|CValRowHash|Bindings|Own,Container
@@ -573,6 +583,7 @@ Reference|CXCodeInst|Parameter 1|Operands|Handler|SetMultData|All
 Type|CScaOpArg|Type|Type Details
 Type|CValEsConstXVar|Type|Type Details
 Type|CValRefComp|Type|Type Details
+Type|ParamID|Type|Type Details
 Value|CScaOp_Identifier|Column
 Value|CValRef|Name
 Value|DRgCId|Columns
@@ -644,7 +655,9 @@ No Result|CXCodeInst|Handler|SetNthData*
 Match|CXCodeInst|Parameter 1|Handler|*::BlCompareXcArgArg|{0:int:names[1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal]}
 Reference Value|CValSSInRow
 Loaded Value|CValHashSwitch
+Loaded Value|CValParamNth
 Cached Value|CValHashCachedSwitch|Cached Status|Reference|Value
+Cached Value|CXVariant|Entry||
 Read|CValSSInRow|Record
 Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
