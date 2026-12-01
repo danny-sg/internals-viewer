@@ -1,5 +1,3 @@
-using System;
-
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
 
 public sealed partial class TimeTravelLicenceDialog

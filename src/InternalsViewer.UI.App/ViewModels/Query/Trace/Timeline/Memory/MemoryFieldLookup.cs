@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Helpers.Trace;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 

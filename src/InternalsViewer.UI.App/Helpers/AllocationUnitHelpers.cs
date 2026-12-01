@@ -1,6 +1,5 @@
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Extensions;
-using IndexType = InternalsViewer.Internals.Engine.Database.Enums.IndexType;
 
 namespace InternalsViewer.UI.App.Helpers;
 

@@ -1,7 +1,5 @@
-using System;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.UI.App.Controls.Query.Trace.Calls;
 using InternalsViewer.UI.App.Controls;
 using InternalsViewer.UI.App.Controls.Docking;
@@ -12,8 +10,6 @@ using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.ViewModels.Query;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;
 using Microsoft.UI.Xaml.Controls;
-using System.Threading.Tasks;
-using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
 
 namespace InternalsViewer.UI.App.Views.Query.Trace.Calls;

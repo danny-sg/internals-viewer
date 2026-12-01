@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Internals.Columnstore.Dictionaries;
 
 namespace InternalsViewer.UI.App.Models.Columnstore.Dictionary;

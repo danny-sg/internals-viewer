@@ -7,6 +7,7 @@
     xmlns:local="using:InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory"
     xmlns:categories="using:InternalsViewer.Query.FullTrace.Symbols.Categories"
     xmlns:helpers="using:InternalsViewer.UI.App.Helpers"
+    xmlns:trace="using:InternalsViewer.UI.App.Helpers.Trace"
     SizeChanged="OnSizeChanged">
 
     <Grid>
@@ -109,7 +110,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="categories:ObjectBadge">
                                 <Border Style="{StaticResource ObjectBadgeStyle}"
-                                        Background="{x:Bind helpers:ObjectBadgeBrush.Get(Stage, Index, Count)}"
+                                        Background="{x:Bind trace:ObjectBadgeBrush.Get(Stage, Index, Count)}"
                                         Padding="5,2,5,3"
                                         ToolTipService.ToolTip="{x:Bind StageName}">
                                     <TextBlock Style="{StaticResource ObjectBadgeTextStyle}" Text="{x:Bind Name}"/>

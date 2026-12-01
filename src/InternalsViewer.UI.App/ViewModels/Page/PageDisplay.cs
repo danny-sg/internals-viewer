@@ -5,6 +5,7 @@ using InternalsViewer.Internals.Interfaces.Engine;
 using InternalsViewer.Query.Results;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Page;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.ViewModels.Page;
 

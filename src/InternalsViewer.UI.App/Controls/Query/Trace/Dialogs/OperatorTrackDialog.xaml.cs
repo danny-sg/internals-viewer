@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -14,7 +13,6 @@ using InternalsViewer.Query.FullTrace.Timeline.Tracks.Enums;
 using InternalsViewer.UI.App.Controls.Query.Plan;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
-using InternalsViewer.UI.App.Services.Query.Trace;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -200,7 +198,7 @@ public sealed partial class OperatorTrackDialog
                                                               TraceConditionTarget.Argument,
                                                               new ArgumentSlot(r, RegisterType, ArgumentLocation.Register, i, r),
                                                               RegisterType)),
-            new ConditionTarget(ReturnLabel, TraceConditionTarget.Return, null, RegisterType)
+            new(ReturnLabel, TraceConditionTarget.Return, null, RegisterType)
         ];
 
     private static List<ConditionTarget> GetSavedTargets(IReadOnlyList<TraceCallCondition> conditions)

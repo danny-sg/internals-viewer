@@ -55,6 +55,11 @@ it compiles, batch the remaining work, and run the suite once at the end.
 Each benchmark runs a batch and reports per symbol or per event, so the Allocated column is the figure to compare. A zero
 must stay zero. A figure that grows means a new allocation on the path.
 
+The zeros are also guarded by tests in `InternalsViewer.Query.FullTrace.Tests`, which CI runs with the unit tests. They
+are the `*_Does_Not_Allocate` tests and `LocatorHookTests.Following_A_Page_Handle_Allocates_The_Same_As_A_Direct_Read`.
+`AllocationHelper.GetAllocatedBytes` runs an action three times to warm it, then counts the bytes one more run allocates
+on the current thread. Build what the action needs, such as argument arrays, outside it.
+
 ```bash
 dotnet run -c Release --project src/Tests/InternalsViewer.Query.FullTrace.Benchmarks -- --filter "*"
 ```
@@ -64,6 +69,26 @@ dotnet run -c Release --project src/Tests/InternalsViewer.Query.FullTrace.Benchm
 - It uses BenchmarkDotNet 0.16.0-preview.2. The 0.15 releases do not recognise .NET 11 and fail in their SDK validator.
   Move to a stable release once one supports .NET 11.
 - Results go to `BenchmarkDotNet.Artifacts` in the current folder unless `--artifacts <folder>` is given.
+- Compare timings only between runs on the same machine with nothing else running. On 2026-12-01 an unchanged benchmark
+  moved from 42 ns to 78 ns between two runs on one machine.
+
+Allocated per symbol or per event, from full runs on 2026-12-01:
+
+| Benchmark | Allocated |
+| --- | --- |
+| `SymbolTableBenchmarks` | Build 119 B, read names 3 B, read parsed signatures 65 B |
+| `FunctionSignatureBenchmarks` | 0 for parse, hash parameters and function type |
+| `ReplayFunctionScanBenchmarks.Scan_Functions` | 349 B |
+| `FunctionClassificationBenchmarks` | 0, except `Classify_Allocation_Function` 12 B for the allocator records it returns |
+| `CategoryRuleTableBenchmarks`, `TypeNameTextBenchmarks`, `ArgumentValueBenchmarks`, `LocatorTypeBenchmarks` | 0 |
+| `TraceHookDispatcherBenchmarks`, `PlanNodeHookBenchmarks` | 0 |
+| `AddressMapHookBenchmarks` | Visit 0, map heap objects 429 B, map stack objects 192 B |
+| `LocatorHookBenchmarks` | 20 B for entry, return and page handle reads |
+| `StackArgumentHookBenchmarks.Capture_Stack_Arguments` | 40 B |
+| `ReplayCallLogBenchmarks` | Call ends 65 B, locators 34 B, stack arguments 43 B |
+| `ReplaySpansBenchmarks.Add_Call_Spans` | 38 B |
+| `WatchHitStoreBenchmarks.Add_Watch_Hits` | 16 B |
+| `TraceCallStoreBenchmarks.Compress_Call_Blocks` | 1 B |
 
 ## Test projects
 
@@ -99,6 +124,10 @@ Several tests are gated on resources that are not in the repo, and skip or fail 
 - `QueryRunnerTests.Can_Run_Simple_Query` is a genuine integration test: it needs a live SQL Server and
   symbols in `C:\Symbols`. Without a server it fails after roughly a 15-second timeout. That is
   environmental, not a regression. `Invalid_Query_Gives_IsSuccess_False` passes trivially in the same case.
+- `QueryPageReaderTests.Reading_A_Page_Stays_Within_Its_Allocation_Budget` in the Internals integration tests reads 32
+  pages of `master` through `QueryPageReader` with the `Local` connection string, and fails above 8 KB a page. It measured
+  6.0 KB a page on 2026-12-01. Reading the value with `GetString` put it at 94 KB, and reading rows with `ReadAsync` at
+  80 KB. It counts every thread, because SqlClient continues on pool threads, so its collection runs on its own.
 
 ## Baselines — failures that are already on main
 
@@ -109,7 +138,7 @@ the failing test names where they are listed.
 | --- | --- | --- |
 | `InternalsViewer.Internals.Tests` | 736 of 749 (2026-11-19) | See below |
 | `InternalsViewer.Query.Tests` | 433 of 434 (2026-11-19) | `QueryRunnerTests.Can_Run_Simple_Query` without a live server |
-| `InternalsViewer.Query.FullTrace.Tests` | 1935 of 1935 (2026-12-01, Debug) | None |
+| `InternalsViewer.Query.FullTrace.Tests` | 1955 of 1955 (2026-12-01, Debug) | None |
 | `InternalsViewer.Connection.BackupFile.Tests` | 53 of 59 (2026-11-19) | Not yet named |
 | `InternalsViewer.UI.App.Tests` | 962 of 964 (2026-11-30) | Two `TraceMemoryPaneTests` click tests, off by 3 bytes |
 | `InternalsViewer.Mcp.Tests` | 247 of 249 (2026-11-30) | `MemoryToolsTests.Memory_Map_Groups_By_The_Memory_Object_An_Allocation_Came_From` and `Memory_Map_Groups_By_Class_And_Lists_The_Matching_Entries` |

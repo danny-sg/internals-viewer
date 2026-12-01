@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Query.Events;
 using InternalsViewer.Query.Events.Locks;
 

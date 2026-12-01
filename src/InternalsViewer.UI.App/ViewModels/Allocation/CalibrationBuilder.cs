@@ -2,6 +2,7 @@
 using System.Drawing;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.UI.App.Models;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.ViewModels.Allocation;
 

@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Helpers.Trace;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;

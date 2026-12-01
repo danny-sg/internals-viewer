@@ -1,6 +1,5 @@
 ﻿using InternalsViewer.UI.App.Messages;
 using CommunityToolkit.Mvvm.Messaging;
-using System;
 using System.Linq;
 using Windows.Storage.Pickers;
 using InternalsViewer.UI.App.ViewModels.Connections;

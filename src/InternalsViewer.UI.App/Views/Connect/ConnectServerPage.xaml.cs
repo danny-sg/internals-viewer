@@ -1,6 +1,5 @@
 ﻿using InternalsViewer.UI.App.Messages;
 using CommunityToolkit.Mvvm.Messaging;
-using System;
 using System.ComponentModel;
 using InternalsViewer.UI.App.ViewModels.Connections;
 using Microsoft.UI.Xaml.Navigation;

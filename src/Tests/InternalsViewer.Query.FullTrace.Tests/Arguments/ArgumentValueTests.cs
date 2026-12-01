@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Arguments;
+using InternalsViewer.Query.Events.Parsing;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Arguments;
 
@@ -154,5 +155,31 @@ public class ArgumentValueTests
                      (ArgumentValue.Decode("enum AccessorFlagEx", 0xFFFF_FFFF_0000_0005),
                       ArgumentValue.Format("enum AccessorFlagEx", 5),
                       ArgumentValue.GetUnknownEnum("enum AccessorFlagEx")));
+    }
+
+    [Fact]
+    public void Reading_A_Pointee_Class_Into_A_Pool_That_Holds_It_Does_Not_Allocate()
+    {
+        var strings = new StringInternPool();
+
+        string? className = null;
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() => className = ArgumentValue.GetPointeeClass("LckInfo const *", strings));
+
+        Assert.Equal("LckInfo", className);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void Checking_Whether_A_Type_Is_Readable_Does_Not_Allocate()
+    {
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            ArgumentValue.IsReadable("unsigned __int64");
+
+            ArgumentValue.IsReadable("enum LatchBase::LATCH_TYPE");
+        });
+
+        Assert.Equal(0, allocated);
     }
 }

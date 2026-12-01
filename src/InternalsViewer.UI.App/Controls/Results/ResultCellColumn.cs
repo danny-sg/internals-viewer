@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -14,6 +13,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using WinUI.TableView;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.UI.App.Helpers.Trace;
 
 namespace InternalsViewer.UI.App.Controls.Results;
 

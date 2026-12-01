@@ -1,4 +1,5 @@
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Helpers.Trace;
 using InternalsViewer.UI.App.Models;
 
 namespace InternalsViewer.UI.App.Tests.Helpers;

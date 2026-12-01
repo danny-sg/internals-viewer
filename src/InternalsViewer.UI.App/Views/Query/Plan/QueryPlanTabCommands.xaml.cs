@@ -1,6 +1,5 @@
 using InternalsViewer.UI.App.ViewModels.Query;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml;
 
 namespace InternalsViewer.UI.App.Views.Query.Plan;
 

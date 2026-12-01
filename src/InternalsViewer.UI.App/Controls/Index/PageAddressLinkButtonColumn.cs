@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Internals.Engine.Address;
 using Microsoft.UI.Xaml.Controls;
 using WinUI.TableView;

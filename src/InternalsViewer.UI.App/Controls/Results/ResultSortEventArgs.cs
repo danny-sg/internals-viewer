@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Query.Results.Enums;
 
 namespace InternalsViewer.UI.App.Controls.Results;

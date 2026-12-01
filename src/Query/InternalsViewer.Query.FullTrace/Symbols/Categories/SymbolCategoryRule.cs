@@ -3,7 +3,7 @@ using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 namespace InternalsViewer.Query.FullTrace.Symbols.Categories;
 
 /// <summary>
-/// One symbol-category rule: matches a frame by module/class/function glob and assigns a category and optional iterator
+/// One symbol-category rule: matches a frame by module/class/function glob and assigns a category
 /// </summary>
 public sealed record SymbolCategoryRule
 {

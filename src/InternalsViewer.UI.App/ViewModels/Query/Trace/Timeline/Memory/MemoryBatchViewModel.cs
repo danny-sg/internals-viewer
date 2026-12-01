@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
@@ -7,7 +6,6 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Batches;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Batches.Enums;

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -7,6 +6,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.Results;
 using InternalsViewer.Query.Results.Enums;
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Helpers.Trace;
 using InternalsViewer.UI.App.Models;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;

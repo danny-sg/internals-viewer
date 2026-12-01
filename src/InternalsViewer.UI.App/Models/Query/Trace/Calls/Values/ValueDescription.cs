@@ -1,5 +1,4 @@
 using InternalsViewer.Query.FullTrace.Memory.Address;
-using InternalsViewer.Query.FullTrace.Memory;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
 

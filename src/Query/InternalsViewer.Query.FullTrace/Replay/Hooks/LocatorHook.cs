@@ -165,27 +165,27 @@ internal sealed class LocatorHook : ITraceHook
             _ => 0
         };
 
-    private static bool TryFollow(ITraceReplay replay, LocatorPageSource source, ref ulong pointer)
+    private static bool TryFollow(ITraceReplay replay, LocatorPageSource source, ref ulong pointer) => source switch
     {
-        foreach (var hop in GetPath(replay.Layout, source))
-        {
-            if (!replay.TryRead(pointer + (uint)hop, out ulong next) || next == 0)
-            {
-                return false;
-            }
+        LocatorPageSource.PageHandle
+            => TryFollow(replay, 0, ref pointer)
+               && TryFollow(replay, replay.Layout.PageLocation.PageHandleBufferField.Offset, ref pointer),
+        LocatorPageSource.PageReference
+            => TryFollow(replay, 0, ref pointer),
+        _ => true
+    };
 
-            pointer = next;
+    private static bool TryFollow(ITraceReplay replay, int offset, ref ulong pointer)
+    {
+        if (!replay.TryRead(pointer + (uint)offset, out ulong next) || next == 0)
+        {
+            return false;
         }
+
+        pointer = next;
 
         return true;
     }
-
-    private static int[] GetPath(EngineLayout layout, LocatorPageSource source) => source switch
-    {
-        LocatorPageSource.PageHandle => [0, layout.PageLocation.PageHandleBufferField.Offset],
-        LocatorPageSource.PageReference => [0],
-        _ => []
-    };
 
     private static ulong GetOffset(EngineLayout layout, LocatorPageSource source) => source switch
     {

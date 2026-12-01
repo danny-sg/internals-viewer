@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel;
-using System;
 using CommunityToolkit.WinUI;
 using CommunityToolkit.WinUI.Controls;
 using InternalsViewer.Query.Plans.Model;

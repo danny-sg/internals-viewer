@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.UI.App.Controls.Query.Timeline.Definition;

@@ -1,8 +1,6 @@
-using System;
 using System.Collections.Generic;
 using InternalsViewer.UI.App.Models.Query.Timeline;
 using InternalsViewer.UI.App.Models.Query.Timeline.Enums;
-using Microsoft.UI.Xaml;
 
 namespace InternalsViewer.UI.App.ViewModels.Query;
 

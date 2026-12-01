@@ -1,5 +1,3 @@
-using System;
-
 namespace InternalsViewer.UI.App.Controls.Query.Instructions;
 
 public enum InstructionsLinkType

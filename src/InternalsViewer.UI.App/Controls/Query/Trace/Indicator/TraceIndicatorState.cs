@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;

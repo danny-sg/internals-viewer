@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using InternalsViewer.Internals.Columnstore.Segments;

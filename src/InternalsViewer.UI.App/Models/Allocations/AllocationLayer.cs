@@ -6,10 +6,9 @@ using InternalsViewer.Internals.Engine.Database.Enums;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Internals.Interfaces.Engine;
 using InternalsViewer.UI.App.Helpers;
-using InternalsViewer.UI.App.Models.Allocations;
 using SkiaSharp;
 
-namespace InternalsViewer.UI.App.Models;
+namespace InternalsViewer.UI.App.Models.Allocations;
 
 public sealed partial class AllocationLayer : ObservableObject
 {
@@ -87,7 +86,7 @@ public sealed partial class AllocationLayer : ObservableObject
     {
         get
         {
-            _rendererColour ??= Colour.ToSkColor();
+            _rendererColour ??= ColourHelpers.ToSkColor((Color) Colour);
 
             return _rendererColour.Value;
         }

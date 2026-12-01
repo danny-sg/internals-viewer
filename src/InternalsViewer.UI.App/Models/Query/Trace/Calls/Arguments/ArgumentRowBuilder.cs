@@ -1,5 +1,4 @@
 using InternalsViewer.Query.FullTrace.Memory.Address;
-using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -10,7 +9,6 @@ using InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.Results;
 using InternalsViewer.Query.FullTrace.Arguments;
-using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Arguments.Enums;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;

@@ -45,6 +45,27 @@ public class InstanceMethodLookupTests
         Assert.False(InstanceMethodLookup.IsInstanceMethod("CQScanSortNew::BuildSortTable"));
     }
 
+    [Fact]
+    public void Checking_A_Symbol_Name_Does_Not_Allocate()
+    {
+        string[] names = ["CQScanTableScanNew::GetRow", "CXteTableScan::QScanGet", "BPool::Get", "operator new"];
+
+        var count = 0;
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            count = 0;
+
+            foreach (var name in names)
+            {
+                count += InstanceMethodLookup.IsInstanceMethod(name) ? 1 : 0;
+            }
+        });
+
+        Assert.Equal(2, count);
+        Assert.Equal(0, allocated);
+    }
+
     private static int? Register(string signature, string decoratedName)
         => InstanceMethodLookup.GetInstanceRegister(FunctionSignatureHelper.Parse(signature, decoratedName));
 }

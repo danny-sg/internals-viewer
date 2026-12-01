@@ -1,4 +1,3 @@
-using System;
 using System.ComponentModel;
 using InternalsViewer.UI.App.Controls.Query.Trace.Calls.Signatures;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;

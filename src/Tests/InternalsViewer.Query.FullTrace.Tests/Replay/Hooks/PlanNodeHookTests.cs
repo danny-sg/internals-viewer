@@ -220,6 +220,37 @@ public class PlanNodeHookTests
         Assert.Equal((1, 1), (Assert.Single(columns[0]).ProducerNodeId, Assert.Single(columns[1]).ProducerNodeId));
     }
 
+    [Fact]
+    public void Entering_A_Known_Iterator_Does_Not_Allocate()
+    {
+        var replay = PlanObjects().Write(Parent + 0x10, PlanObject);
+
+        var hook = CreateHook();
+
+        ulong[] arguments = [Parent, Context, 0, 0];
+
+        hook.OnEntry(Call(GetRow, 1, Parent), replay);
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            var call = new TraceHookCall
+            {
+                FunctionAddress = GetRow,
+                InstanceAddress = Parent,
+                CallId = 2,
+                CallIndex = 2,
+                Position = At(2),
+                Thread = Thread,
+                Arguments = arguments
+            };
+
+            hook.OnEntry(call, replay);
+        });
+
+        Assert.Single(hook.GetPlanNodes());
+        Assert.Equal(0, allocated);
+    }
+
     private static FakeTraceReplay Slots(ulong first, ulong second, EngineLayout? layout = null)
         => new FakeTraceReplay { Layout = layout ?? EngineLayout.Latest }.Write(Context, first).Write(Context + sizeof(ulong), second);
 

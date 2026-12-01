@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.UI.App.ViewModels.Connections;
 
 namespace InternalsViewer.UI.App.Controls.Connections;

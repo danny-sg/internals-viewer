@@ -20,7 +20,6 @@ namespace InternalsViewer.Query.FullTrace.Replay.Functions;
 ///     - Locator reads
 ///     - Memory map functions
 ///     - Plan node functions
-///     - Output functions
 ///     - Vtables
 ///
 /// Results are prepared and cached per module as the derivation of the function sets is expensive, but won't change from run to run.
@@ -65,11 +64,6 @@ namespace InternalsViewer.Query.FullTrace.Replay.Functions;
 ///
 ///     The iterator, batch helper, batch factory, constructor and teardown functions the plan node hook watches, with the plan object
 ///     vtables, found by PlanNodeFunctions.Collector.
-///
-/// Output Functions
-///
-///     The expression evaluation, value read, variant read and send functions the output hook watches to find where each output column
-///     reads from, found by OutputFunctions.Collector.
 ///
 /// Vtables
 ///

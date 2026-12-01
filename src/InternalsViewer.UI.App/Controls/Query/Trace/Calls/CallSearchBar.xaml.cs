@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using InternalsViewer.UI.App.Helpers;
 using Microsoft.UI.Dispatching;

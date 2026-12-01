@@ -50,5 +50,26 @@ public class PlanNodeFunctionLookupTests
         Assert.Equal(PlanObjectClass.Row, PlanNodeFunctionLookup.GetPlanObjects(vtables)[0x7000]);
     }
 
+    [Fact]
+    public void Looking_Up_A_Function_Type_Does_Not_Allocate()
+    {
+        string[] names = ["CQScanHash::GetRow", "CBpQScanFilter::BpGetBatchData", "CQScanSortNew::CQScanSortNew", "BPool::Get"];
+
+        var count = 0;
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            count = 0;
+
+            foreach (var name in names)
+            {
+                count += PlanNodeFunctionLookup.GetFunctionType(name) is null ? 0 : 1;
+            }
+        });
+
+        Assert.Equal(3, count);
+        Assert.Equal(0, allocated);
+    }
+
     private static PlanNodeFunctionType?[] Types(params string[] names) => [.. names.Select(n => PlanNodeFunctionLookup.GetFunctionType(n))];
 }

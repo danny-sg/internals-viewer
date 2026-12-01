@@ -1,4 +1,3 @@
-using System;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace InternalsViewer.UI.App.Controls.Connections;

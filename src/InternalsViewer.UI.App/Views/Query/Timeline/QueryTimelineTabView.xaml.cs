@@ -1,5 +1,4 @@
-﻿using System;
-using InternalsViewer.Query.Events;
+﻿using InternalsViewer.Query.Events;
 using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.UI.App.Controls.Docking;

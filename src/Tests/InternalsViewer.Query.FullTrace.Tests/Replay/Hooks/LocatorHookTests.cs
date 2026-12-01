@@ -259,6 +259,45 @@ public class LocatorHookTests
         Assert.Equal("1: I4 Value +0x0", locator?.ToString());
     }
 
+    [Fact]
+    public void Following_A_Page_Handle_Allocates_The_Same_As_A_Direct_Read()
+    {
+        var layout = EngineLayout.Latest;
+
+        var handle = Inner + 0x1000;
+
+        var buffer = Inner + 0x2000;
+
+        var replay = new FakeTraceReplay().Write(Pointer, Page336)
+                                          .Write(Inner, handle)
+                                          .Write(handle + (ulong)layout.PageLocation.PageHandleBufferField.Offset, buffer)
+                                          .Write(buffer + (ulong)layout.Buffer.PageIdField.Offset, Page336);
+
+        var direct = new LocatorRead(Function, 0, false, LocatorValueType.Page);
+
+        var pageHandle = direct with { PageSource = LocatorPageSource.PageHandle };
+
+        Assert.Equal(Page336, Replay(pageHandle, replay, [Inner, 0, 0, 0]).GetLocator(0)?.Value);
+        Assert.Equal(GetAllocatedBytes(direct, [Pointer, 0, 0, 0], replay), GetAllocatedBytes(pageHandle, [Inner, 0, 0, 0], replay));
+    }
+
+    private static long GetAllocatedBytes(LocatorRead read, ulong[] arguments, FakeTraceReplay replay)
+    {
+        const int callCount = 64;
+
+        LocatorRead[] reads = [read];
+
+        return AllocationHelper.GetAllocatedBytes(() =>
+        {
+            var hook = new LocatorHook(reads, new ReplayCallLog());
+
+            for (var index = 0; index < callCount; index++)
+            {
+                hook.OnEntry(Call(arguments), replay);
+            }
+        });
+    }
+
     private static byte[] Binding(ulong ordinal, ushort type, uint parts, ulong value, ulong length = 0, ulong status = 0)
     {
         var bytes = new byte[BindingSize];

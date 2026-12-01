@@ -2,7 +2,6 @@
 using InternalsViewer.UI.App.ViewModels.Query;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using System;
 
 namespace InternalsViewer.UI.App.Controls.Query.SqlEditor;
 

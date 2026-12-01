@@ -1,6 +1,5 @@
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -15,7 +14,6 @@ using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.Results;
 using Microsoft.Extensions.Logging;
 using InternalsViewer.Query.FullTrace.Arguments;
-using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Arguments;

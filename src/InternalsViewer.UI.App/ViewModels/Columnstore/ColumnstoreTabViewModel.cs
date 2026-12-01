@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,6 +16,7 @@ using InternalsViewer.UI.App.Controls.Columnstore.Structure;
 using InternalsViewer.UI.App.Models.Columnstore;
 using InternalsViewer.UI.App.ViewModels.Tabs;
 using Microsoft.Extensions.Logging;
+using DictionarySummary = InternalsViewer.UI.App.Models.Columnstore.Dictionary.DictionarySummary;
 using SegmentSummary = InternalsViewer.UI.App.Models.Columnstore.Segment.SegmentSummary;
 
 namespace InternalsViewer.UI.App.ViewModels.Columnstore;

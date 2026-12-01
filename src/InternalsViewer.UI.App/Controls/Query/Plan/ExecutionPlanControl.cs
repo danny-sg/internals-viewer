@@ -1,10 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using System;
 using CommunityToolkit.WinUI.Controls;
 using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.Events;
-using InternalsViewer.Query.Interfaces.Events;
 using InternalsViewer.Query.Plans.Joins;
 using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.Query.Plans.Operators;

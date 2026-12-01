@@ -1,5 +1,4 @@
-﻿using System;
-using CommunityToolkit.Mvvm.Messaging.Messages;
+﻿using CommunityToolkit.Mvvm.Messaging.Messages;
 using InternalsViewer.UI.App.Models.Connections;
 using InternalsViewer.Internals.Engine.Loading;
 

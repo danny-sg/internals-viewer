@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Query.Events;
 
 namespace InternalsViewer.UI.App.Controls.Query.Timeline;

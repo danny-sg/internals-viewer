@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using InternalsViewer.UI.App.Models;
 
 namespace InternalsViewer.UI.App.Controls.Columnstore.Segment;

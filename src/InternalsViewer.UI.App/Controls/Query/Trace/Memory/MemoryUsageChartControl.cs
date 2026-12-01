@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;

@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Internals.Engine.Address;
 
 namespace InternalsViewer.UI.App.ViewModels.Index;

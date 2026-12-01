@@ -1,5 +1,4 @@
-﻿using System;
-using InternalsViewer.UI.App.Controls.Columnstore;
+﻿using InternalsViewer.UI.App.Controls.Columnstore;
 using InternalsViewer.Internals.Columnstore.Metadata;
 
 namespace InternalsViewer.UI.App.Models.Columnstore;

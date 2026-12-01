@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace InternalsViewer.UI.App.Models.Query;
+﻿namespace InternalsViewer.UI.App.Models.Query;
 
 /// <summary>
 /// A query that has been executed against a database

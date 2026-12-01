@@ -9,6 +9,7 @@
     xmlns:controlsColumnstore="using:InternalsViewer.UI.App.Controls.Columnstore"
     xmlns:columnstore="using:InternalsViewer.UI.App.Models.Columnstore"
     xmlns:segment="using:InternalsViewer.UI.App.Models.Columnstore.Segment"
+    xmlns:dictionary="using:InternalsViewer.UI.App.Models.Columnstore.Dictionary"
     mc:Ignorable="d">
     <Grid>
         <Grid.RowDefinitions>
@@ -162,7 +163,7 @@
                                                CellStyle="{StaticResource TableViewCellRightStyle}"/>
                 <tableView:TableViewTemplateColumn Header="Dictionary" Width="90" CanSort="False">
                     <tableView:TableViewTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="columnstore:DictionarySummary">
+                        <DataTemplate x:DataType="dictionary:DictionarySummary">
                             <TextBlock controlsColumnstore:CellLink.Text="View"
                                        controlsColumnstore:CellLink.LinkType="Dictionary"
                                        controlsColumnstore:CellLink.Parameter="{x:Bind}"
@@ -195,7 +196,7 @@
                                                CellStyle="{StaticResource TableViewCellRightStyle}"/>
                 <tableView:TableViewTemplateColumn Header="Data Pointer" Width="130" CanSort="False">
                     <tableView:TableViewTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="columnstore:DictionarySummary">
+                        <DataTemplate x:DataType="dictionary:DictionarySummary">
                             <TextBlock controlsColumnstore:CellLink.Text="{x:Bind DataPointerDescription}"
                                        controlsColumnstore:CellLink.LinkType="DictionaryDataPointer"
                                        controlsColumnstore:CellLink.Parameter="{x:Bind}"

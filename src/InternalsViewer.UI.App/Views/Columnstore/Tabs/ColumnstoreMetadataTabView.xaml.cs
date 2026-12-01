@@ -1,10 +1,10 @@
-﻿using System;
-using CommunityToolkit.Mvvm.Messaging;
+﻿using CommunityToolkit.Mvvm.Messaging;
 using InternalsViewer.UI.App.Controls.Columnstore;
 using InternalsViewer.UI.App.Messages;
 using InternalsViewer.UI.App.Models.Columnstore;
 using InternalsViewer.UI.App.ViewModels.Columnstore;
 using InternalsViewer.Internals.Engine.Address;
+using DictionarySummary = InternalsViewer.UI.App.Models.Columnstore.Dictionary.DictionarySummary;
 using SegmentSummary = InternalsViewer.UI.App.Models.Columnstore.Segment.SegmentSummary;
 
 namespace InternalsViewer.UI.App.Views.Columnstore.Tabs;

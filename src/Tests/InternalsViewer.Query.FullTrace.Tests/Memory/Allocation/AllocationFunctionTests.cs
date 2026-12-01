@@ -184,6 +184,27 @@ public class AllocationFunctionTests
         Assert.Equal(isGrant, AllocationFunction.IsGrantFrame(frame));
     }
 
+    [Fact]
+    public void Classifying_A_Function_That_Is_Not_An_Allocator_Does_Not_Allocate()
+    {
+        string[] names = ["CQScanTableScanNew::GetRow", "CMemObj::GetSize", "BPool::Get", "CompareVariants"];
+
+        var count = 0;
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            count = 0;
+
+            foreach (var name in names)
+            {
+                count += AllocationFunction.Classify(0x1000, name) is null ? 0 : 1;
+            }
+        });
+
+        Assert.Equal(0, count);
+        Assert.Equal(0, allocated);
+    }
+
     private static AllocationFunction TrackingNew() => AllocationFunction.Classify(0x1000, "operator new")! with { FileSlot = 2, LineSlot = 3 };
 
     private static TraceArgumentCall Site(string file, bool isTruncated)

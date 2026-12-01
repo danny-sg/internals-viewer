@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Stack;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;
 

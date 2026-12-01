@@ -73,15 +73,12 @@ namespace InternalsViewer.Query.FullTrace.Replay.Native;
 ///      each event so the managed side can route it. One event is dispatched per address; the managed side fans out to every hook
 ///      registered for that address.
 ///
-///      The hook callback receives a HookEvent with one of six types:
+///      The hook callback receives a HookEvent with one of four types:
 ///
-///          Call         - A call instruction to the address was found, before any tracking. No call id or instance yet
 ///          Entry        - The call was tracked, logged and added to the call tree, with its call id, log row and instance
 ///          Return       - A tracked frame was popped with a confirmed return, including the return value (RAX)
 ///          Abandoned    - A tracked frame was popped without a confirmed return (e.g. exception unwinding), no return value
 ///          FrameEnded   - A frame marked with WatchFrame left the stack, whether it returned or not. Sent to every hook
-///          StackUnwound - The stack pointer passed a value registered with WatchStack. The managed side no longer imports
-///                         WatchStack, so no hook receives this event
 ///
 ///      The callback also receives a view handle for ReadTraceMemory, and a session handle for WatchFrame and GetHookFrames. Both
 ///      handles are only valid for the duration of the callback.

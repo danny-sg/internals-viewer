@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Data;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Batches;

@@ -1,5 +1,4 @@
 using InternalsViewer.Query.FullTrace.Iterators;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace.Calls.Tree;

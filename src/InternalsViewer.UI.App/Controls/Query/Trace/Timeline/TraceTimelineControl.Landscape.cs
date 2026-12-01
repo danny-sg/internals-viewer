@@ -1,8 +1,6 @@
 using InternalsViewer.Query.FullTrace.Memory.Allocation;
-using System;
 using System.Collections.Generic;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using SkiaSharp;
