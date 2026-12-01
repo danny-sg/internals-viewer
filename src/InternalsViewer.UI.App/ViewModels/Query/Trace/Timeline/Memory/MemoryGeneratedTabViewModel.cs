@@ -614,14 +614,14 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
     {
         var layout = owner.History.Store.Layout;
 
-        return item.Layout == MemoryTabLayout.Row && layout.IsA(item.Type, layout.CodeInstruction.Name);
+        return item.Layout == MemoryTabLayout.Row && layout.IsClass(item.Type, layout.CodeInstruction.Name);
     }
 
     private static bool IsExecutor(PlayheadMemoryViewModel owner, LayoutObject item)
     {
         var layout = owner.History.Store.Layout;
 
-        return item.Layout == MemoryTabLayout.Column && layout.IsA(item.Type, layout.Executor.Name);
+        return item.Layout == MemoryTabLayout.Column && layout.IsClass(item.Type, layout.Executor.Name);
     }
 
     private static QueryResultSet InsertDepthColumn(EngineLayout.CodeInstructionLayout code, LayoutObject item, QueryResultSet table)

@@ -42,13 +42,13 @@ public class EngineLayoutTests
     [Fact]
     public void A_Template_Instance_Uses_The_Lines_For_Its_Template()
         => Assert.Equal((true, "Virtual Table,HoBt Id,Accessor,Rowset"),
-                        (EngineLayout.Latest.IsA("TCValSSInRowExprFilter<165,0,0>", "CVal"),
+                        (EngineLayout.Latest.IsClass("TCValSSInRowExprFilter<165,0,0>", "CVal"),
                          string.Join(",", EngineLayout.Latest.GetFields("TCValSSInRowExprFilter<165,0,0>").Select(f => f.Name))));
 
     [Fact]
     public void A_Count_Star_Iterator_Is_A_Stream_Aggregate_With_The_Iterator_Inputs()
         => Assert.Equal((true, true),
-                        (EngineLayout.Latest.IsA("CQScanCountStarNew", "CQScanStreamAggregateNew"),
+                        (EngineLayout.Latest.IsClass("CQScanCountStarNew", "CQScanStreamAggregateNew"),
                          EngineLayout.Latest.GetFields("CQScanCountStarNew").Any(f => f.Name == "Inputs")));
 
     [Theory]
@@ -56,7 +56,7 @@ public class EngineLayoutTests
     [InlineData("IndexDataSetSession")]
     public void A_Base_Class_Named_Only_By_Its_Derived_Classes_Is_A_Class(string className)
         => Assert.Equal((true, "DatasetSession"),
-                        (EngineLayout.Latest.IsA(className, "DatasetSession"),
+                        (EngineLayout.Latest.IsClass(className, "DatasetSession"),
                          EngineLayout.Latest.GetFields("RowsetNewSS").Single(f => f.Name == "Data Set Session").Target));
 
     [Theory]

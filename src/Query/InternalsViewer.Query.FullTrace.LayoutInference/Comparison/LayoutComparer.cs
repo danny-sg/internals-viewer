@@ -145,8 +145,8 @@ internal sealed class LayoutComparer(LayoutEvidence evidence)
         var status = layoutBase switch
         {
             null => FieldStatus.New,
-            _ when layoutBase == baseName || Layout.IsA(structure, baseName) => FieldStatus.Confirmed,
-            _ when Layout.IsA(baseName, layoutBase) => FieldStatus.New,
+            _ when layoutBase == baseName || Layout.IsClass(structure, baseName) => FieldStatus.Confirmed,
+            _ when Layout.IsClass(baseName, layoutBase) => FieldStatus.New,
             _ when found.Ancestors.Any(a => FieldInferrer.GetStructureName(a) == layoutBase) => FieldStatus.New,
             _ when Layout.GetClassNames(baseName).Count == 0 => FieldStatus.New,
             _ => FieldStatus.Conflict
@@ -189,7 +189,7 @@ internal sealed class LayoutComparer(LayoutEvidence evidence)
     private bool IsCompatible(string? inferred, string declared)
         => inferred is not null
            && FieldInferrer.GetStructureName(inferred) is var structure
-           && (structure == declared || Layout.IsA(structure, declared) || Layout.IsA(declared, structure));
+           && (structure == declared || Layout.IsClass(structure, declared) || Layout.IsClass(declared, structure));
 
     private static bool IsUntypedPointer(MemoryField field)
         => field is { IsPointer: true, Target: null, IsText: false, IsFunction: false, IsArray: false };

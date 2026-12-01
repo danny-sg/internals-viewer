@@ -110,7 +110,7 @@ public class TraceTrackRuleTests
         var rules = TraceTrackRule.GetPredefined().Where(d => d.Name == "GetRow").ToList();
 
         Assert.All(rules, r => Assert.Equal(("{ParentOperatorName} → {OperatorName} `{RowCall}`", true),
-                                            (r.Description, r.ReturnDescription?.Contains("{OperatorName}") == true)));
+                                            (r.Description, r.ReturnDescription?.StartsWith("`{RowCall}` returns") == true)));
     }
 
     [Fact]

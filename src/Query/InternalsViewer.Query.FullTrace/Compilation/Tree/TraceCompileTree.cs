@@ -447,7 +447,7 @@ public sealed class TraceCompileTree : IMemoryNameLookup
             {
                 var isFollowed = field.Target is not null
                                  || Definition.IsLinkOnly(classes, field.Name)
-                                 || (Store.Layout.IsA(className, Store.Layout.RowsetIterator.ClassName)
+                                 || (Store.Layout.IsClass(className, Store.Layout.RowsetIterator.ClassName)
                                      && field.Name == Store.Layout.RowsetIterator.RowBufferField.Name);
 
                 var isDefault = field.Name == TraceCompileFields.ValueField
@@ -494,7 +494,7 @@ public sealed class TraceCompileTree : IMemoryNameLookup
                                    k => Writers.Where(w => w.Target == k.Target)
                                                .DistinctBy(w => w.Writer)
                                                .Any(w => GetClass(w.Writer, w.Position) is { } className
-                                                         && k.WriterClass.Split(',').Any(c => Store.Layout.IsA(className, c))));
+                                                         && k.WriterClass.Split(',').Any(c => Store.Layout.IsClass(className, c))));
 
     internal static TraceCompileNodeType? GetNodeType(string className) => TraceCompileDefinition.Default.GetNodeType(className);
 

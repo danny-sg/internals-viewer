@@ -22,7 +22,7 @@ public sealed class MemoryTabTable(List<MemoryTab> tabs)
     private static Lazy<MemoryTabTable> DefaultLazy { get; } = new(ReadResource);
 
     public MemoryTab? Find(EngineLayout layout, string? type)
-        => type is null ? null : Tabs.Find(t => layout.IsA(type, t.Type));
+        => type is null ? null : Tabs.Find(t => layout.IsClass(type, t.Type));
 
     internal static MemoryTabTable Read(TextReader reader)
     {

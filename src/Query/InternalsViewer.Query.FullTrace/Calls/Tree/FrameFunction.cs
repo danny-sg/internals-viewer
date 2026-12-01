@@ -25,8 +25,8 @@ public sealed class FrameFunction
     internal string? ModuleName { get; init; }
 
     internal string Symbol => field ??= ClassName is { Length: > 0 }
-        ? $"{ClassName}::{MethodName}"
-        : MethodName;
+                              ? $"{ClassName}::{MethodName}"
+                              : MethodName;
 
     internal static FrameFunction Parse(string module, string name)
     {

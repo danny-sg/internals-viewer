@@ -435,7 +435,7 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
 
         var layout = evidence.Layout;
 
-        if (layout.GetClassNames(structures[0]).FirstOrDefault(c => structures.TrueForAll(s => layout.IsA(s, c))) is { } shared)
+        if (layout.GetClassNames(structures[0]).FirstOrDefault(c => structures.TrueForAll(s => layout.IsClass(s, c))) is { } shared)
         {
             return shared;
         }

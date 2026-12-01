@@ -17,18 +17,18 @@ public static class IteratorLayout
 
     private const string PlanObjectClass = "CXte";
 
-    public static bool IsRowset(EngineLayout layout, string? className) => layout.IsA(className, RowsetClass);
+    public static bool IsRowset(EngineLayout layout, string? className) => layout.IsClass(className, RowsetClass);
 
     public static string GetLayoutType(EngineLayout layout, string? className, IteratorTargetType type)
     {
         var root = type == IteratorTargetType.PlanObject ? PlanObjectClass : IteratorClass;
 
-        return type != IteratorTargetType.ProfilingIterator && layout.IsA(className, root) ? className! : root;
+        return type != IteratorTargetType.ProfilingIterator && layout.IsClass(className, root) ? className! : root;
     }
 
     public static List<MemoryField> GetDerivedFields(EngineLayout layout, string? className)
     {
-        if (!layout.IsA(className, IteratorClass))
+        if (!layout.IsClass(className, IteratorClass))
         {
             return [];
         }

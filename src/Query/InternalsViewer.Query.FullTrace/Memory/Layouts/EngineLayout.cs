@@ -3,9 +3,8 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.Interfaces;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.Enums;
-using StructureTable = System.Collections.Generic.IReadOnlyDictionary<string,
-    InternalsViewer.Query.FullTrace.Memory.Layouts.MemoryStructure>;
+using StructureTable
+    = System.Collections.Generic.IReadOnlyDictionary<string, InternalsViewer.Query.FullTrace.Memory.Layouts.MemoryStructure>;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
@@ -153,7 +152,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
             ? structure.Size
             : GetFields(type).Select(f => f.Offset + f.Length).DefaultIfEmpty(0).Max();
 
-    public bool IsA(string? className, string baseClass) => GetClassChain(className).Any(s => s.Name == baseClass);
+    public bool IsClass(string? className, string baseClass) => GetClassChain(className).Any(s => s.Name == baseClass);
 
     public bool HasUserFields(string? className) => GetClassChain(className).Any(s => s.HasUserFields);
 

@@ -10,7 +10,7 @@ public class MemoryTabTableTests
     [Fact]
     public void Every_Tab_Names_A_Type_In_Every_Layout()
         => Assert.All(EngineLayout.All.SelectMany(l => MemoryTabTable.Default.Tabs.Select(t => (Layout: l, Tab: t))),
-                      p => Assert.True(p.Layout.IsA(p.Tab.Type, p.Tab.Type), $"{p.Layout.Name} has no {p.Tab.Type}"));
+                      p => Assert.True(p.Layout.IsClass(p.Tab.Type, p.Tab.Type), $"{p.Layout.Name} has no {p.Tab.Type}"));
 
     [Fact]
     public void A_Type_Uses_The_Tab_Of_Its_Base_Class()

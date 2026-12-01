@@ -44,8 +44,6 @@ public class EvaluationTrackTests
 
     private const string EvaluationsTrack = "Evaluations";
 
-    private const byte FalseValue = 0;
-
     private static TraceTickSeries FromDefinition(TraceTimeline timeline,
                                                   TraceCallStore calls,
                                                   TraceOperatorLifetimeList lifetimes,
@@ -79,6 +77,10 @@ public class EvaluationTrackTests
         new(0, Compare, 0, 2),
         new(1, Hash, 0, 1)
     ];
+
+    private static byte FalseValue => GetValue("False");
+
+    private static byte TrueValue => GetValue("True");
 
     [Fact]
     public void An_Evaluation_Spans_Its_Call_And_Keeps_Its_Result()
@@ -238,8 +240,8 @@ public class EvaluationTrackTests
         };
 
         Assert.Equal((1, 0),
-                     (TraceTrackBuilder.Build(trace, SourceRule(2, InOperator("Filter"))).Count,
-                      TraceTrackBuilder.Build(trace, SourceRule(0, InOperator("Filter"))).Count));
+                     (TraceTrackBuilder.Build(trace, SourceRule(TrueValue, InOperator("Filter"))).Count,
+                      TraceTrackBuilder.Build(trace, SourceRule(FalseValue, InOperator("Filter"))).Count));
     }
 
     private static TraceTickTrackSeries FromRules(TraceResult trace, params TraceTrackRule[] rules)
@@ -270,6 +272,9 @@ public class EvaluationTrackTests
 
     private static TraceTickSeries Evaluations(TraceResult trace)
         => FromRules(trace, [.. TraceTrackRule.GetPredefined().Where(d => d.Name == EvaluationsTrack)]).Series;
+
+    private static byte GetValue(string label)
+        => (byte)TraceTrackRule.GetPredefined().Where(d => d.Name == EvaluationsTrack).ToList().FindIndex(r => r.Label == label);
 
     private static TraceResult BuildResult()
     {

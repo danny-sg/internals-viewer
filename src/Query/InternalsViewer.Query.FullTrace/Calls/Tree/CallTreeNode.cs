@@ -12,7 +12,6 @@ public sealed class CallTreeNode
     /// </summary>
     public CallFrame? Frame { get; init; }
 
-    // Settable so a truncated stack's node can be re-parented onto the fuller path it belongs to.
     public CallTreeNode? Parent { get; set; }
 
     internal CallTree? Tree { get; init; }
@@ -23,17 +22,20 @@ public sealed class CallTreeNode
     public (ulong FunctionAddress, ulong InstanceAddress) Key => Frame is { } frame ? (frame.Address, frame.InstanceAddress) : default;
 
     /// <summary>
-    /// Creation order — nodes are created in first-seen order, so ordering by this shows the call sequence
+    /// Creation order
     /// </summary>
+    /// <remarks>
+    /// Nodes are created in first-seen order, so ordering by this shows the call sequence
+    /// </remarks>
     public int Order { get; init; }
 
     /// <summary>
-    /// Whether this frame is infrastructure (Extended Events, Tracing, scheduling…) rather than query code
+    /// Whether this frame is infrastructure (Extended Events, Tracing, scheduling etc.) rather than query code
     /// </summary>
     public bool IsInfrastructure => Frame?.Function?.SymbolMetadata?.IsInfrastructure ?? false;
 
     /// <summary>
-    /// The plan operator this frame implements if it is a query iterator, otherwise null
+    /// The plan operator this frame implements if it is a query iterator
     /// </summary>
     public string? OperatorName => Frame?.Function?.OperatorName;
 
@@ -179,15 +181,8 @@ public sealed class CallTreeNode
     public string CategoryColour => Frame?.Function?.SymbolMetadata?.ForegroundColor ?? "#606060";
 
     /// <summary>
-    /// The frames from this node up to (excluding) the root, innermost first — the call path of an event linked here
-    /// </summary>
-    /// <summary>
     /// This node and its ancestors up to (excluding) the root, innermost first
     /// </summary>
-    /// <remarks>
-    /// The node-level <see cref="Path()"/>, for callers that need to test the nodes themselves rather than their frames
-    /// — cutting the path at an operator boundary
-    /// </remarks>
     public static CallTreeNode Merge(List<CallTreeNode> nodes)
     {
         var first = nodes[0];

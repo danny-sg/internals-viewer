@@ -3,6 +3,9 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace InternalsViewer.Query.FullTrace.Helpers;
 
+/// <summary>
+/// Lookup table mapping address to object of T
+/// </summary>
 internal sealed class AddressTable<T>(Dictionary<ulong, T> entries) : IReadOnlyDictionary<ulong, T>
 {
     public AddressTable() : this(new Dictionary<ulong, T>())

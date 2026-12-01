@@ -2721,6 +2721,47 @@ public class TraceCompileTreeTests
 
     private const ulong RowsetHoBtId = 72057594047234048;
 
+    [Fact]
+    public void An_Object_Reached_Through_A_Field_That_Starts_Off_Hangs_From_Where_It_Is_Shown()
+    {
+        var nodes = BuildInRowAccessor().GetSnapshot(At(160), 1).Nodes;
+
+        Assert.Equal(nodes.Single(n => n.Name == "CValSSInRow").Key, nodes.Single(n => n.Name == "SingleColAccessor").Parent);
+    }
+
+    private static TraceCompileTree BuildInRowAccessor()
+    {
+        const ulong Accessor = Bindings;
+
+        const ulong Filter = RuntimeValue;
+
+        var store = Build([Block(Iterator, 0xE8, 140), Block(Rowset, 0x160, 140), Block(Accessor, 0x30, 140), Block(Filter, 0x80, 140)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
+                           (150, Rowset + 0x140, BitConverter.GetBytes(Accessor)),
+                           (150, Rowset + 0x150, BitConverter.GetBytes(Filter)),
+                           (150, Filter + 0x70, BitConverter.GetBytes(Accessor)),
+                           (150, Accessor + 0x08, [1])])
+            .WithLayout(FilterLayout);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "RowsetNewSS",
+            [Accessor] = "SingleColAccessor",
+            [Filter] = "CValSSInRow"
+        };
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a));
+    }
+
+    private static EngineLayout FilterLayout
+        => field ??= EngineLayoutReader.Read("Test",
+                                             new StringReader(DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"))
+                                                              + "\nRowsetNewSS|Test Filter|0x150|8|*CValSSInRow||\n"));
+
     private static TraceCompileTree BuildRowset()
     {
         var store = Build([Block(Iterator, 0xE8, 140), Block(Rowset, 0x110, 140), Block(Bindings, 0x80, 140)],

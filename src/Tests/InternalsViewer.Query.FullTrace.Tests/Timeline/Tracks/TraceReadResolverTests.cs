@@ -11,7 +11,6 @@ using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.Query.FullTrace.Timeline.Ticks;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks;
-using InternalsViewer.Query.FullTrace.Timeline.Tracks.Enums;
 using InternalsViewer.Query.Plans.Model;
 using static InternalsViewer.Query.FullTrace.Tests.TraceCallRowHelper;
 using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
@@ -28,7 +27,7 @@ public class TraceReadResolverTests
 {
     private const uint Thread = 7;
 
-    private const string ReadsTrack = "Reads";
+    private const string ReadTrack = "Read";
 
     private const ulong Helper = 0x1000;
 
@@ -69,12 +68,16 @@ public class TraceReadResolverTests
         new(2, GetFromDiskFunction, BufferPool, 1)
     ];
 
+    private static byte PageReadValue => GetValue("Page Read");
+
+    private static byte ReadAheadValue => GetValue("Read Ahead");
+
     [Fact]
     public void A_Buffer_Pool_Get_Is_A_One_Page_Read_Over_Its_Call()
     {
         var (reads, calls) = Build();
 
-        var read = Assert.Single(reads.GetAllTicks(), r => r.Value == (byte)TraceReadType.Page && r.Operator is not null);
+        var read = Assert.Single(reads.GetAllTicks(), r => r.Value == PageReadValue && r.Operator is not null);
 
         Assert.Equal(((new PageAddress(1, 1056), 1, false), At(20), At(25)),
                      (GetRead(calls, read), read.Span.From.Position, read.Span.To.Position));
@@ -85,7 +88,7 @@ public class TraceReadResolverTests
     {
         var (reads, calls) = Build();
 
-        var read = Assert.Single(reads.GetAllTicks(), r => r.Value == (byte)TraceReadType.ReadAhead);
+        var read = Assert.Single(reads.GetAllTicks(), r => r.Value == ReadAheadValue);
 
         Assert.Equal((new PageAddress(1, 1536), 40, true), GetRead(calls, read));
     }
@@ -95,9 +98,9 @@ public class TraceReadResolverTests
     {
         var reads = Build().Reads;
 
-        Assert.Same(Scan, reads.GetAllTicks().Single(r => r.Value == (byte)TraceReadType.Page && r.Operator is not null).Operator);
+        Assert.Same(Scan, reads.GetAllTicks().Single(r => r.Value == PageReadValue && r.Operator is not null).Operator);
 
-        Assert.Same(Join, reads.GetAllTicks().Single(r => r.Value == (byte)TraceReadType.ReadAhead).Operator);
+        Assert.Same(Join, reads.GetAllTicks().Single(r => r.Value == ReadAheadValue).Operator);
     }
 
     [Fact]
@@ -196,10 +199,13 @@ public class TraceReadResolverTests
             Lifetimes = new TraceOperatorLifetimeList(lifetimes)
         };
 
-        TraceTrackRule[] rules = [.. TraceTrackRule.GetPredefined().Where(d => d.Name == ReadsTrack)];
+        TraceTrackRule[] rules = [.. TraceTrackRule.GetPredefined().Where(d => d.Name == ReadTrack)];
 
         return (TraceTrackBuilder.BuildTrack(trace, rules, r => TraceTrackBuilder.Build(trace, r)).Series, calls);
     }
+
+    private static byte GetValue(string label)
+        => (byte)TraceTrackRule.GetPredefined().Where(d => d.Name == ReadTrack).ToList().FindIndex(r => r.Label == label);
 
     private static (PageAddress Page, int PageCount, bool IsReadAhead)? GetRead(TraceCallStore calls, TraceTick read)
         => TraceReadResolver.GetRead(read.Node.Frame!, calls.GetCallList(read.FunctionAddress, read.InstanceAddress)![read.CallIndex]);

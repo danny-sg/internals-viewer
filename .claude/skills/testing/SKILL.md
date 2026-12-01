@@ -85,7 +85,7 @@ the failing test names where they are listed.
 | --- | --- | --- |
 | `InternalsViewer.Internals.Tests` | 736 of 749 (2026-11-19) | See below |
 | `InternalsViewer.Query.Tests` | 433 of 434 (2026-11-19) | `QueryRunnerTests.Can_Run_Simple_Query` without a live server |
-| `InternalsViewer.Query.FullTrace.Tests` | 1888 of 1897 (2026-11-30, Debug) | 9 tests under `Timeline\Tracks` |
+| `InternalsViewer.Query.FullTrace.Tests` | 1935 of 1935 (2026-12-01, Debug) | None |
 | `InternalsViewer.Connection.BackupFile.Tests` | 53 of 59 (2026-11-19) | Not yet named |
 | `InternalsViewer.UI.App.Tests` | 962 of 964 (2026-11-30) | Two `TraceMemoryPaneTests` click tests, off by 3 bytes |
 | `InternalsViewer.Mcp.Tests` | 247 of 249 (2026-11-30) | `MemoryToolsTests.Memory_Map_Groups_By_The_Memory_Object_An_Allocation_Came_From` and `Memory_Map_Groups_By_Class_And_Lists_The_Matching_Entries` |
