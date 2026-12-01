@@ -169,9 +169,7 @@ internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirec
 
     private Process StartElevated(string executable)
     {
-        var modules = string.Join(' ', Modules.Select(m => $"--module {m}"));
-
-        var arguments = $"--ttd \"{ttdDirectory}\" --out \"{traceDirectory}\" --pid {ProcessId} --id {Id} {modules}";
+        var arguments = BuildArguments(ttdDirectory, traceDirectory, ProcessId, Id, Environment.ProcessId);
 
         try
         {
@@ -182,6 +180,13 @@ internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirec
         {
             throw new DebuggerException("Elevation was declined. TTD has to run as administrator to record SQL Server");
         }
+    }
+
+    internal static string BuildArguments(string ttdDirectory, string traceDirectory, int processId, string sessionId, int parentProcessId)
+    {
+        var modules = string.Join(' ', Modules.Select(m => $"--module {m}"));
+
+        return $"--ttd \"{ttdDirectory}\" --out \"{traceDirectory}\" --pid {processId} --id {sessionId} {modules} --parent {parentProcessId}";
     }
 
     private string CopyHost()
