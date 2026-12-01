@@ -55,7 +55,7 @@ public class MemoryToolsTests
         Assert.Contains("Class or site", text);
         Assert.Contains("CQScanRowsetNew", text);
         Assert.Contains("2 entries matching:", text);
-        Assert.Contains("0xA 100 B Allocated CQScanRowsetNew sqlmin!CQScanRowsetNew::GetRow from Internal Execution Plan (MXC) thread 7 "
+        Assert.Contains("0xA 100 B Allocated CQScanRowsetNew sqlmin!CQScanRowsetNew::GetRow from MEMOBJ_EXECUTE thread 7 "
                         + "16:0 to 1F:0 owner 0x0 in sqlmin!CQScanRowsetNew::GetRow", text);
         Assert.Contains("0xA 100 B Constructed CQScanRowsetNew", text);
     }
@@ -81,7 +81,7 @@ public class MemoryToolsTests
         var text = await new MemoryTools(resolver).AddressMap(by: "memoryobject", grep: "MEMOBJ_EXECUTE");
 
         Assert.Matches(@"Memory object\s+Entries\s+Blocks\s+Bytes", text);
-        Assert.Matches(@"Internal Execution Plan \(MXC\)\s+2\s+1\s+200 B", text);
+        Assert.Matches(@"MEMOBJ_EXECUTE\s+2\s+1\s+200 B", text);
         Assert.Contains("2 entries matching:", text);
     }
 

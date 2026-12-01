@@ -2,7 +2,7 @@
 using Microsoft.Extensions.Logging;
 using Xunit.Abstractions;
 
-namespace InternalsViewer.Internals.Tests.Helpers;
+namespace InternalsViewer.Query.Tests.Helpers;
 
 public class TestLogger
 {

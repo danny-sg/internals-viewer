@@ -9,7 +9,15 @@
     <File Path=".editorconfig" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="Tests/InternalsViewer.Connection.BackupFile.IntegrationTests/InternalsViewer.Connection.BackupFile.IntegrationTests.csproj">
+      <Build Solution="*|x64" Project="false" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
     <Project Path="Tests/InternalsViewer.Connection.BackupFile.Tests/InternalsViewer.Connection.BackupFile.Tests.csproj">
+      <Build Solution="*|x64" Project="false" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
+    <Project Path="Tests/InternalsViewer.Internals.IntegrationTests/InternalsViewer.Internals.IntegrationTests.csproj">
       <Build Solution="*|x64" Project="false" />
       <Build Solution="*|x86" Project="false" />
     </Project>
@@ -30,6 +38,10 @@
       <Build Solution="*|x86" Project="false" />
     </Project>
     <Project Path="Tests/InternalsViewer.Query.FullTrace.Tests/InternalsViewer.Query.FullTrace.Tests.csproj">
+      <Build Solution="*|x64" Project="false" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
+    <Project Path="Tests/InternalsViewer.Query.IntegrationTests/InternalsViewer.Query.IntegrationTests.csproj">
       <Build Solution="*|x64" Project="false" />
       <Build Solution="*|x86" Project="false" />
     </Project>

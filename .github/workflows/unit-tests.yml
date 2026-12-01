@@ -1,0 +1,63 @@
+name: Unit tests
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - src/Tests/InternalsViewer.Connection.BackupFile.Tests
+          - src/Tests/InternalsViewer.Internals.Tests
+          - src/Tests/InternalsViewer.Mcp.Tests
+          - src/Tests/InternalsViewer.Query.FullTrace.InstructionHistory.Tests
+          - src/Tests/InternalsViewer.Query.FullTrace.Tests
+          - src/Tests/InternalsViewer.Query.Tests
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Run unit tests
+        run: dotnet test ${{ matrix.project }} -p:Platform=x64
+
+  ui-tests:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build UI tests
+        run: >-
+          dotnet build src/Tests/InternalsViewer.UI.App.Tests
+          -c Release
+          -p:Platform=x64
+          -p:EnableMsixTooling=false
+          '-p:OutDir=bin\verify\'
+          '-p:IntermediateOutputPath=obj\verify\'
+
+      - name: Run UI tests
+        run: >-
+          dotnet test src/Tests/InternalsViewer.UI.App.Tests
+          -c Release
+          -p:Platform=x64
+          -p:EnableMsixTooling=false
+          '-p:OutDir=bin\verify\'
+          '-p:IntermediateOutputPath=obj\verify\'
+          --no-build

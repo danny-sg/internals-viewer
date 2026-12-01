@@ -13,9 +13,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <Compile Remove="UnitTests\Services\Records\**" />
-      <EmbeddedResource Remove="UnitTests\Services\Records\**" />
-      <None Remove="UnitTests\Services\Records\**" />
+      <Compile Remove="Services\Records\**" />
+      <EmbeddedResource Remove="Services\Records\**" />
+      <None Remove="Services\Records\**" />
     </ItemGroup>
 
     <ItemGroup>
@@ -39,32 +39,28 @@
     </ItemGroup>
 
     <ItemGroup>
-        <None Update="IntegrationTests\Test Data\TestDatabase\TestDatabase.mdf">
-          <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-          <Link>IntegrationTests\Test Data\TestDatabase.mdf</Link>
-        </None>
-        <None Update="UnitTests\Test Data\Test Pages\TestDatabase_1_100_IamPage.page">
+        <None Update="Test Data\Test Pages\TestDatabase_1_100_IamPage.page">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Update="UnitTests\Test Data\Test Pages\TestDatabase_1_1_PfsPage.page">
+        <None Update="Test Data\Test Pages\TestDatabase_1_1_PfsPage.page">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Update="UnitTests\Test Data\Test Pages\TestDatabase_1_25520_DataPage.page">
+        <None Update="Test Data\Test Pages\TestDatabase_1_25520_DataPage.page">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Update="UnitTests\Test Data\Test Pages\TestDatabase_1_2_GamPage.page">
+        <None Update="Test Data\Test Pages\TestDatabase_1_2_GamPage.page">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Update="UnitTests\Test Data\Test Pages\TestDatabase_1_3_SGamPage.page">
+        <None Update="Test Data\Test Pages\TestDatabase_1_3_SGamPage.page">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Update="UnitTests\Test Data\Test Pages\TestDatabase_1_6_DcmPage.page">
+        <None Update="Test Data\Test Pages\TestDatabase_1_6_DcmPage.page">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Update="UnitTests\Test Data\Test Pages\TestDatabase_1_7_BcmPage.page">
+        <None Update="Test Data\Test Pages\TestDatabase_1_7_BcmPage.page">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
-        <None Update="UnitTests\Test Data\Test Pages\TestDatabase_1_9_BootPage.page">
+        <None Update="Test Data\Test Pages\TestDatabase_1_9_BootPage.page">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
     </ItemGroup>
