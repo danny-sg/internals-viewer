@@ -58,6 +58,26 @@ public class QueryTreeLineageTests
         Assert.Equal("1>6,8>3", string.Join(",", lineage.GetNodeFlows(nodes).Order().Select(f => $"{f.From}>{f.To}")));
     }
 
+    [Fact]
+    public void Only_The_Flows_Into_A_Flowing_Node_Are_Flowing()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [5] = [2] },
+                                           new Dictionary<long, IReadOnlyList<long>> { [4] = [9] })
+        {
+            Flowing = new HashSet<long> { 5 }
+        };
+
+        QueryTreeNode[] nodes =
+        [
+        Node(1, new QueryTreeRow { Name = "Column 2", Node = 2 }),
+        Node(3, new QueryTreeRow { Name = "Text Field", Node = 4 }),
+        Node(6, new QueryTreeRow { Name = "Get Data", Node = 5 }),
+        Node(8, new QueryTreeRow { Name = "Row", Node = 9 })
+        ];
+
+        Assert.Equal("1>6", string.Join(",", lineage.GetFlowingNodeFlows(nodes).Order().Select(f => $"{f.From}>{f.To}")));
+    }
+
     private static QueryTreeNode Node(long node, params QueryTreeRow[] rows)
         => new() { Id = node, Name = $"Node {node}", Detail = string.Empty, Rows = rows };
 }

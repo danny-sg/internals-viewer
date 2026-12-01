@@ -9,6 +9,8 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
     public static QueryTreeLineage Empty { get; } = new(new Dictionary<long, IReadOnlyList<long>>(),
                                                         new Dictionary<long, IReadOnlyList<long>>());
 
+    public IReadOnlySet<long> Flowing { get; init; } = new HashSet<long>();
+
     public HashSet<long> GetRoute(long start)
     {
         var uses = Sources.SelectMany(s => s.Value.Select(v => (Source: v, Node: s.Key))).ToLookup(p => p.Source, p => p.Node);
@@ -70,7 +72,11 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
         return sourced;
     }
 
-    public HashSet<(long From, long To)> GetNodeFlows(IReadOnlyList<QueryTreeNode> nodes)
+    public HashSet<(long From, long To)> GetNodeFlows(IReadOnlyList<QueryTreeNode> nodes) => GetNodeFlows(nodes, false);
+
+    public HashSet<(long From, long To)> GetFlowingNodeFlows(IReadOnlyList<QueryTreeNode> nodes) => GetNodeFlows(nodes, true);
+
+    private HashSet<(long From, long To)> GetNodeFlows(IReadOnlyList<QueryTreeNode> nodes, bool isFlowingOnly)
     {
         var flows = new HashSet<(long From, long To)>();
 
@@ -89,6 +95,11 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
 
         foreach (var (node, sources) in Sources.Concat(Via))
         {
+            if (isFlowingOnly && !Flowing.Contains(node))
+            {
+                continue;
+            }
+
             foreach (var source in sources)
             {
                 if (owners.TryGetValue(node, out var target) && owners.TryGetValue(source, out var from) && target != from)

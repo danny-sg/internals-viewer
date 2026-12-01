@@ -22,7 +22,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                                                   TracePosition at,
                                                   int root,
                                                   TraceCompileFields fields,
-                                                  MemoryHistoryLabelResolver labels)
+                                                  MemoryHistoryLabelResolver labels,
+                                                  TracePosition? flowsAfter = null)
 {
     private const int MaximumElements = 64;
 
@@ -141,6 +142,12 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
     private HashSet<ulong> Replaced { get; } = [];
 
     private HashSet<long> Detached { get; } = [];
+
+    private HashSet<long> TimedNodes { get; } = [];
+
+    private HashSet<long> RunNodes { get; } = [];
+
+    private HashSet<long> FlowingNodes { get; } = [];
 
     private List<(Item Item, string Field, ulong Pointer)> PointerLinks { get; } = [];
 
@@ -281,6 +288,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
         HideFields();
 
         AddOutside();
+
+        MarkFlows();
 
         return new TraceCompileSnapshot(at, root == TraceCompileTree.AllStages ? tree.GetUnit(at) : root, Order());
     }
@@ -877,6 +886,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 continue;
             }
 
+            AddFlow(filled, position);
+
             var isLineShown = !IsFillLineHidden(filled);
 
             if (box is not null && isLineShown && !box.Fills.Contains(filled.Key))
@@ -968,15 +979,19 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
 
         var writes = tree.Writers.Where(w => w.Position <= at)
                                  .Concat(StageWrites.Where(w => StageWriters.GetValueOrDefault(w.Writer)))
-                                 .DistinctBy(w => (w.Writer, w.Target));
+                                 .ToList();
+
+        var lastWrites = GetLastWrites(writes);
 
         var sent = new List<(Item Sender, Item Written)>();
 
-        foreach (var (writer, target, _) in writes)
+        foreach (var (writer, target, _) in writes.DistinctBy(w => (w.Writer, w.Target)))
         {
             if (FindBox(writer, null) is { } box && FindBox(target, box) is { } written)
             {
                 box.Written = written.Key;
+
+                AddFlow(written, lastWrites[(writer, target)]);
 
                 sent.Add((GetSender(box, children), written));
             }
@@ -1024,6 +1039,159 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
         }
 
         return writer;
+    }
+
+    private static Dictionary<(ulong Writer, ulong Target), TracePosition> GetLastWrites(
+        List<(ulong Writer, ulong Target, TracePosition Position)> writes)
+    {
+        var last = new Dictionary<(ulong Writer, ulong Target), TracePosition>();
+
+        foreach (var (writer, target, position) in writes)
+        {
+            if (!last.TryGetValue((writer, target), out var found) || found < position)
+            {
+                last[(writer, target)] = position;
+            }
+        }
+
+        return last;
+    }
+
+    private void AddFlow(Item item, TracePosition position)
+    {
+        TimedNodes.Add(item.Key);
+
+        if (IsFlow(position))
+        {
+            FlowingNodes.Add(item.Key);
+        }
+    }
+
+    private bool IsFlow(TracePosition position) => flowsAfter is { } after && after < position && position <= at;
+
+    private void MarkFlows()
+    {
+        var children = Items.Values.Where(i => i.Parent != NoParent && i.Edge is not null).ToLookup(i => i.Parent);
+
+        foreach (var key in TimedNodes.ToList())
+        {
+            var isFlowing = FlowingNodes.Contains(key);
+
+            foreach (var element in children[key].Where(c => GetElementIndex(c) >= 0))
+            {
+                TimedNodes.Add(element.Key);
+
+                if (isFlowing)
+                {
+                    FlowingNodes.Add(element.Key);
+                }
+            }
+        }
+
+        MarkRuns(children);
+
+        if (FlowingNodes.Count == 0)
+        {
+            return;
+        }
+
+        var produced = Items.Values.Where(i => !TimedNodes.Contains(i.Key)
+                                               && GetSources(i).Any(s => RunNodes.Contains(s) && FlowingNodes.Contains(s)))
+                                   .Select(i => i.Key)
+                                   .ToList();
+
+        FlowingNodes.UnionWith(produced);
+
+        var pending = new Stack<long>(FlowingNodes);
+
+        while (pending.TryPop(out var key))
+        {
+            if (!Items.TryGetValue(key, out var item))
+            {
+                continue;
+            }
+
+            foreach (var source in GetSources(item))
+            {
+                if (!TimedNodes.Contains(source) && FlowingNodes.Add(source))
+                {
+                    pending.Push(source);
+                }
+            }
+        }
+    }
+
+    private void MarkRuns(ILookup<long, Item> children)
+    {
+        foreach (var executor in Items.Values.Where(i => i.Address != 0).ToList())
+        {
+            var classes = GetRuleClasses(executor.LayoutClass);
+
+            if (Definition.GetCurrentField(classes) is not { } name
+                || FindField(executor.LayoutClass, name) is not { } field
+                || Definition.GetRunValues(classes) is not { } rule
+                || children[executor.Key].FirstOrDefault(c => c.Edge!.Field == rule.ProgramField) is not { } program
+                || GetBlock(executor.Address) is not (>= 0 and var block))
+            {
+                continue;
+            }
+
+            var address = executor.Address + (ulong)field.Offset;
+
+            var offset = (int)(address - tree.Store.Blocks[block].Address);
+
+            if (!tree.Store.IsChanged(block, offset, field.Length))
+            {
+                continue;
+            }
+
+            var instructions = GetInstructions(children[program.Key]).OfType<Item>().Select(i => i.Key).ToHashSet();
+
+            TimedNodes.UnionWith(instructions);
+
+            RunNodes.UnionWith(instructions);
+
+            MarkRun(address, block, offset, field.Length, instructions);
+        }
+    }
+
+    private void MarkRun(ulong address, int block, int offset, int length, HashSet<long> instructions)
+    {
+        if (flowsAfter is not { } after || after >= at)
+        {
+            return;
+        }
+
+        var current = ReadPointer(address, after);
+
+        var remaining = instructions.Count;
+
+        foreach (var write in tree.Store.GetChanges(block, offset, length, after, true))
+        {
+            if (write.Position > at)
+            {
+                break;
+            }
+
+            var previous = current;
+
+            current = ReadPointer(address, write.Position);
+
+            if (IsJump(previous, write)
+                || !Elements.TryGetValue(current, out var run)
+                || !instructions.Contains(run.Key)
+                || !FlowingNodes.Add(run.Key))
+            {
+                continue;
+            }
+
+            remaining--;
+
+            if (remaining == 0)
+            {
+                break;
+            }
+        }
     }
 
     private string GetTitle(Item item)
@@ -2951,6 +3119,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 Value = item.Value,
                 IsData = item.IsData,
                 IsHeld = item.IsHeld,
+                IsFlowing = FlowingNodes.Contains(item.Key),
                 ObjectClass = item.ObjectClass,
                 LayoutClass = item.LayoutClass,
                 NamingAddress = item.NamingAddress,

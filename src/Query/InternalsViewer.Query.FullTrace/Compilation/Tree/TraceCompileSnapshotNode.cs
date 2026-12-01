@@ -95,6 +95,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsHeld { get; init; }
 
+    public bool IsFlowing { get; init; }
+
     public string? Value { get; init; }
 
     public ulong NamingAddress { get; init; }

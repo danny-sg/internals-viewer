@@ -62,6 +62,8 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKPaint HighlightStroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false, StrokeCap = SKStrokeCap.Square };
 
+    public SKPaint Layer { get; } = new();
+
     public SKPaint TextPaint { get; } = new() { IsAntialias = true };
 
     public SKPaint Shape { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
@@ -125,6 +127,8 @@ internal sealed class QueryTreePaints : IDisposable
         Stroke.Dispose();
 
         HighlightStroke.Dispose();
+
+        Layer.Dispose();
 
         TextPaint.Dispose();
 

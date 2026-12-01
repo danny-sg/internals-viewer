@@ -2102,6 +2102,89 @@ public class TraceCompileTreeTests
     [Fact]
     public void A_Row_Buffer_A_Fetch_Copied_Into_Comes_From_The_Rowset_With_No_Line_And_Its_Row_Shows_The_Record_Copied()
     {
+        var snapshot = BuildFetch().GetSnapshot(At(160));
+
+        var buffer = snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer");
+
+        var rowset = snapshot.Nodes.Single(n => n.Address == Rowset);
+
+        var row = snapshot.Nodes.Single(n => n.Address == Table);
+
+        Assert.Equal((true, false, "(1:100:3)", true),
+                     (buffer.Sources.Contains(rowset.Key), rowset.Fills.Contains(buffer.Key), row.Value, rowset.Sources.Contains(row.Key)));
+    }
+
+    [Fact]
+    public void A_Fill_Flows_Into_Its_Buffer_And_Back_Through_The_Row_It_Copied()
+    {
+        var tree = BuildFetch();
+
+        bool[] GetFlowing(TracePosition? after)
+        {
+            var snapshot = tree.GetSnapshot(At(160), flowsAfter: after);
+
+            return [snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer").IsFlowing,
+                    snapshot.Nodes.Single(n => n.Address == Rowset).IsFlowing,
+                    snapshot.Nodes.Single(n => n.Address == Table).IsFlowing];
+        }
+
+        Assert.Equal(("True,True,True", "False,False,False", "False,False,False"),
+                     (string.Join(",", GetFlowing(At(150))), string.Join(",", GetFlowing(At(155))), string.Join(",", GetFlowing(null))));
+    }
+
+    [Fact]
+    public void A_Row_Written_Again_Flows_When_Its_Latest_Write_Is_After_The_Previous_Position()
+    {
+        var tree = BuildSentRow(writers: [(Executor, Column, At(150)), (Executor, Column, At(175))]);
+
+        bool IsFlowing(ulong after) => tree.GetSnapshot(At(180), flowsAfter: At(after)).Nodes.Single(n => n.Name == "COneColMD").IsFlowing;
+
+        Assert.Equal((true, false), (IsFlowing(172), IsFlowing(176)));
+    }
+
+    [Fact]
+    public void An_Instruction_Flows_When_Its_Executor_Moves_On_To_It()
+    {
+        var tree = BuildInRowExecution();
+
+        (bool Load, bool Contains, bool Value) GetFlowing(ulong after)
+        {
+            var snapshot = tree.GetSnapshot(At(160), flowsAfter: At(after));
+
+            return (snapshot.Nodes.Single(n => n.Address == Instructions).IsFlowing,
+                    snapshot.Nodes.Single(n => n.Address == Instructions + 0x20).IsFlowing,
+                    GetNode(snapshot, RuntimeValue).IsFlowing);
+        }
+
+        Assert.Equal(((false, true, false), (true, true, true)), (GetFlowing(154), GetFlowing(150)));
+    }
+
+    [Fact]
+    public void A_Stack_Slot_Flows_With_The_Instruction_That_Pushed_It()
+    {
+        var tree = BuildInRowExecution();
+
+        bool IsFlowing(ulong after)
+            => tree.GetSnapshot(At(155), fields: ShowEvaluationStack, flowsAfter: At(after))
+                   .Nodes
+                   .Single(n => n.Field == "Evaluation Stack")
+                   .IsFlowing;
+
+        Assert.Equal((true, false), (IsFlowing(152), IsFlowing(153)));
+    }
+
+    [Fact]
+    public void An_Instruction_A_Jump_Passes_Over_Does_Not_Flow()
+    {
+        var snapshot = BuildJump().GetSnapshot(At(155), flowsAfter: At(151));
+
+        Assert.Equal((true, false),
+                     (snapshot.Nodes.Single(n => n.Address == Instructions).IsFlowing,
+                      snapshot.Nodes.Single(n => n.Address == Instructions + 0x20).IsFlowing));
+    }
+
+    private static TraceCompileTree BuildFetch()
+    {
         const ulong Row = Table;
 
         var column = new byte[0x50];
@@ -2137,24 +2220,13 @@ public class TraceCompileTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "RowsetNewSS", [Row] = "BTreeRow" };
 
-        var tree = TraceCompileTree.Build(store,
-                                          Compile,
-                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                          [Construct(Iterator, "CQScanRangeNew", 140)],
-                                          (a, _) => classes.GetValueOrDefault(a),
-                                          fills: [(Rowset + 0xB8, RowBuffer + 0x20, At(155), null)],
-                                          getRecord: (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null);
-
-        var snapshot = tree.GetSnapshot(At(160));
-
-        var buffer = snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer");
-
-        var rowset = snapshot.Nodes.Single(n => n.Address == Rowset);
-
-        var row = snapshot.Nodes.Single(n => n.Address == Row);
-
-        Assert.Equal((true, false, "(1:100:3)", true),
-                     (buffer.Sources.Contains(rowset.Key), rowset.Fills.Contains(buffer.Key), row.Value, rowset.Sources.Contains(row.Key)));
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Iterator, "CQScanRangeNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      fills: [(Rowset + 0xB8, RowBuffer + 0x20, At(155), null)],
+                                      getRecord: (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null);
     }
 
     [Fact]

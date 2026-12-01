@@ -416,12 +416,14 @@ public sealed class TraceCompileTree : IMemoryNameLookup
     public TraceCompileSnapshot GetSnapshot(TracePosition position,
                                             int root = AllStages,
                                             TraceCompileFields? fields = null,
-                                            MemoryHistoryLabelResolver? labels = null)
+                                            MemoryHistoryLabelResolver? labels = null,
+                                            TracePosition? flowsAfter = null)
         => new TraceCompileSnapshotBuilder(this,
                                            Clamp(position, root),
                                            root,
                                            fields ?? TraceCompileFields.Default,
-                                           labels ?? Labels).Build();
+                                           labels ?? Labels,
+                                           flowsAfter).Build();
 
     public IReadOnlyList<TraceCompileFieldChoice> GetFieldChoices(string className, int root = AllStages)
     {

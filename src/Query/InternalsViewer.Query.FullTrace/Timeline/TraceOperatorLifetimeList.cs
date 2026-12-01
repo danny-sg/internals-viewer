@@ -5,7 +5,7 @@ namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed class TraceOperatorLifetimeList(IReadOnlyList<TraceOperatorLifetime> lifetimes) : IReadOnlyList<TraceOperatorLifetime>
 {
-    public static TraceOperatorLifetimeList Empty { get; } = new([]);
+    public static TraceOperatorLifetimeList Empty { get; } = [with([])];
 
     public int Count => Lifetimes.Count;
 

@@ -86,6 +86,16 @@ public class QueryTreeViewModelTests
                      (QueryTreeViewModel.GetRow(rows, At(20), true), QueryTreeViewModel.GetRow(rows, At(10), false)));
     }
 
+    [Fact]
+    public void Flows_Start_After_The_Shown_Position_And_Are_Kept_When_The_Tree_Reloads_In_Place()
+    {
+        Assert.Equal((At(10), At(5), (TracePosition?)null, (TracePosition?)null),
+                     (QueryTreeViewModel.GetFlowsAfter(At(10), At(20), At(5)),
+                      QueryTreeViewModel.GetFlowsAfter(At(20), At(20), At(5)),
+                      QueryTreeViewModel.GetFlowsAfter(At(30), At(20), At(5)),
+                      QueryTreeViewModel.GetFlowsAfter(null, At(20), At(5))));
+    }
+
     private static TracePosition At(ulong sequence) => new(sequence, 0);
 
     private static TracePoint Row(ulong sequence) => new(At(sequence), sequence);

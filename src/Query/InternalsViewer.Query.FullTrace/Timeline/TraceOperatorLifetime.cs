@@ -4,6 +4,15 @@ using InternalsViewer.Query.FullTrace.Timeline.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Timeline;
 
+/// <summary>
+/// Lifetime for an operator
+/// </summary>
+/// <remarks>
+/// Includes when it was constructed, started running, ended running, and destroyed.
+///
+/// - Construction/destruction is based on allocation or defaults to calls
+/// - Start/end are based on first call/last call
+/// </remarks>
 public sealed record TraceOperatorLifetime(uint Thread,
                                            ExecutionOperatorEvent Operator,
                                            int ReplayNodeIndex,

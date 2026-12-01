@@ -124,6 +124,8 @@ public sealed partial class QueryTreeControl
 
         DrawRoute(canvas, scene, view);
 
+        DrawFlows(canvas, scene, view);
+
         if (HoveredNode is { } hovered)
         {
             DrawConnections(canvas, scene, hovered, view);
@@ -607,6 +609,83 @@ public sealed partial class QueryTreeControl
 
             DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color, true);
         }
+    }
+
+    private void DrawFlows(SKCanvas canvas, QueryTreeScene scene, SceneView view)
+    {
+        if (FlowFades.Count == 0)
+        {
+            return;
+        }
+
+        var now = Environment.TickCount64;
+
+        var thickness = Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
+
+        Paints.HighlightStroke.StrokeWidth = thickness;
+
+        foreach (var connection in scene.Connections)
+        {
+            if (connection.Lines.Count == 0
+                || !FlowFades.TryGetValue(GetFlowKey(connection), out var fade)
+                || fade.GetOpacity(now) is not (> 0 and var opacity))
+            {
+                continue;
+            }
+
+            var colour = GetFlowColour(connection);
+
+            Paints.HighlightStroke.Color = colour;
+
+            var isFading = opacity < 1;
+
+            if (isFading)
+            {
+                Paints.Layer.Color = SKColors.Black.WithAlpha((byte)Math.Round(opacity * byte.MaxValue));
+
+                canvas.SaveLayer(GetFlowBounds(connection, view, thickness), Paints.Layer);
+            }
+
+            foreach (var line in connection.Lines)
+            {
+                if (view.IsVisible(line))
+                {
+                    DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
+                }
+            }
+
+            DrawArrows(canvas, connection, view, thickness, colour);
+
+            if (isFading)
+            {
+                canvas.Restore();
+            }
+        }
+    }
+
+    private SKColor GetFlowColour(QueryTreeConnection connection)
+        => RouteNodes.Count > 0 && IsOnRoute(connection) && !IsObjectLink(connection) && !IsActual(connection)
+            ? Paints.RouteSourceLine
+            : Paints.RouteLine;
+
+    private static SKRect GetFlowBounds(QueryTreeConnection connection, SceneView view, float thickness)
+    {
+        var (left, top, right, bottom) = (float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+
+        foreach (var line in connection.Lines)
+        {
+            left = Math.Min(left, Math.Min(view.ToX(line.X1), view.ToX(line.X2)));
+
+            top = Math.Min(top, Math.Min(view.ToY(line.Y1), view.ToY(line.Y2)));
+
+            right = Math.Max(right, Math.Max(view.ToX(line.X1), view.ToX(line.X2)));
+
+            bottom = Math.Max(bottom, Math.Max(view.ToY(line.Y1), view.ToY(line.Y2)));
+        }
+
+        var margin = thickness + (float)(QueryTreeConnection.ArrowLength + QueryTreeHop.Radius) * view.Zoom * view.Scale;
+
+        return new SKRect(left - margin, top - margin, right + margin, bottom + margin);
     }
 
     private IEnumerable<QueryTreeConnection> GetMarkedConnections()

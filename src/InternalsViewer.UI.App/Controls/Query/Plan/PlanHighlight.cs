@@ -4,10 +4,6 @@ namespace InternalsViewer.UI.App.Controls.Query.Plan;
 
 internal sealed class PlanHighlight
 {
-    private static readonly TimeSpan MinimumFade = TimeSpan.FromMilliseconds(50);
-
-    private static readonly TimeSpan MaximumFade = TimeSpan.FromMilliseconds(250);
-
     public PlanHighlight(params UIElement[] elements)
     {
         Elements = elements;
@@ -24,11 +20,7 @@ internal sealed class PlanHighlight
 
     private Storyboard Fader { get; } = new();
 
-    private bool IsLit { get; set; }
-
-    private long? LitAt { get; set; }
-
-    private TimeSpan FadeDuration { get; set; } = MaximumFade;
+    private HighlightFade Timing { get; } = new();
 
     public void Light()
     {
@@ -36,41 +28,30 @@ internal sealed class PlanHighlight
 
         SetOpacity(1);
 
-        if (!IsLit)
-        {
-            var now = Environment.TickCount64;
-
-            FadeDuration = LitAt is { } previous
-                ? TimeSpan.FromMilliseconds(Math.Min(now - previous, MaximumFade.TotalMilliseconds))
-                : MaximumFade;
-
-            LitAt = now;
-        }
-
-        IsLit = true;
+        Timing.Light(Environment.TickCount64);
     }
 
     public void Fade()
     {
-        if (!IsLit)
+        if (!Timing.IsLit)
         {
             return;
         }
 
-        IsLit = false;
+        Timing.Fade(Environment.TickCount64);
 
         Fader.Stop();
 
         SetOpacity(0);
 
-        if (FadeDuration < MinimumFade)
+        if (!Timing.IsFadeVisible)
         {
             return;
         }
 
         foreach (var animation in Fader.Children)
         {
-            animation.Duration = new Duration(FadeDuration);
+            animation.Duration = new Duration(Timing.Duration);
         }
 
         Fader.Begin();

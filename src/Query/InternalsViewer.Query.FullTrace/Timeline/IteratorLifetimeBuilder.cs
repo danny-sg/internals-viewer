@@ -9,10 +9,10 @@ namespace InternalsViewer.Query.FullTrace.Timeline;
 internal static class IteratorLifetimeBuilder
 {
     public static TraceOperatorLifetimeList Build(TraceTimeline timeline,
-                                               AllocationIndex allocation,
-                                               IReadOnlyDictionary<ulong, ExecutionOperatorEvent> operators,
-                                               IReadOnlyList<IteratorPlanNode> planNodes,
-                                               IReadOnlyList<QueryTeardown> teardowns)
+                                                  AllocationIndex allocation,
+                                                  IReadOnlyDictionary<ulong, ExecutionOperatorEvent> operators,
+                                                  IReadOnlyList<IteratorPlanNode> planNodes,
+                                                  IReadOnlyList<QueryTeardown> teardowns)
     {
         var owners = new Dictionary<ulong, ExecutionOperatorEvent>(operators);
 

@@ -183,6 +183,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
     private TracePosition? ShownPosition { get; set; }
 
+    private TracePosition? ShownFlowsAfter { get; set; }
+
     private IReadOnlyDictionary<long, string> ShownNames { get; set; } = new Dictionary<long, string>();
 
     private List<QueryTreeFixedLayout> FixedLayouts { get; } = [];
@@ -234,7 +236,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                            FieldsVersion,
                                            new Dictionary<long, double>(DraggedWidths),
                                            IsActivityVisible ? GetActivityBuilder() : null,
-                                           IsOffsetVisible);
+                                           IsOffsetVisible,
+                                           ShownFlowsAfter);
 
         Loader.Request(() => Load(request));
     }
@@ -357,6 +360,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         return null;
     }
+
+    internal static TracePosition? GetFlowsAfter(TracePosition? shown, TracePosition at, TracePosition? shownFlowsAfter)
+        => shown is not { } previous || previous > at ? null : previous == at ? shownFlowsAfter : previous;
 
     public void SelectPath(long? node)
     {
@@ -707,6 +713,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         ShownPosition = load.Position;
 
+        ShownFlowsAfter = load.FlowsAfter;
+
         ShownNames = load.Names;
 
         KeepFixedLayout(load.Fixed, isNewTree);
@@ -796,6 +804,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
             position = end;
         }
 
+        var flowsAfter = IsExecution ? GetFlowsAfter(previous, tree.Clamp(position, root), request.FlowsAfter) : null;
+
         var parts = BuildParts(tree,
                                root,
                                position,
@@ -808,7 +818,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                request.Fields,
                                request.Activity,
                                request.IsOffsetVisible,
-                               request.Focus);
+                               request.Focus,
+                               flowsAfter);
 
         SetDraggedWidths(parts.Items, draggedWidths);
 
@@ -848,7 +859,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         {
             PreviousInstruction = parts.PreviousInstruction,
             NextInstruction = parts.NextInstruction,
-            Progress = request.Activity?.GetProgress(parts.At) ?? 0
+            Progress = request.Activity?.GetProgress(parts.At) ?? 0,
+            FlowsAfter = flowsAfter
         };
     }
 
@@ -957,9 +969,10 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                       TraceCompileFields fields,
                                       QueryTreeActivityBuilder? activity,
                                       bool isOffsetVisible,
-                                      long? focus = null)
+                                      long? focus = null,
+                                      TracePosition? flowsAfter = null)
     {
-        var treeSnapshot = tree.GetSnapshot(position, root, fields, History.Labels);
+        var treeSnapshot = tree.GetSnapshot(position, root, fields, History.Labels, flowsAfter);
 
         var at = treeSnapshot.Position;
 
@@ -1077,7 +1090,10 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                     .ToDictionary(n => n.Key, n => n.Sources),
                                            snapshots.Where(n => n.Via.Count > 0)
                                                     .DistinctBy(n => n.Key)
-                                                    .ToDictionary(n => n.Key, n => n.Via));
+                                                    .ToDictionary(n => n.Key, n => n.Via))
+        {
+            Flowing = snapshots.Where(n => n.IsFlowing).Select(n => n.Key).ToHashSet()
+        };
 
         var (previousInstruction, nextInstruction) = GetInstructionSteps(tree, root, nodeSnapshots);
 
@@ -1490,7 +1506,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                            int FieldsVersion,
                                            IReadOnlyDictionary<long, double> DraggedWidths,
                                            QueryTreeActivityBuilder? Activity,
-                                           bool IsOffsetVisible);
+                                           bool IsOffsetVisible,
+                                           TracePosition? FlowsAfter);
 
     private sealed record QueryTreeLoad(TraceCompileTree? Tree,
                                         TracePosition? Position,
@@ -1506,6 +1523,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         public Action? NextInstruction { get; init; }
 
         public double Progress { get; init; }
+
+        public TracePosition? FlowsAfter { get; init; }
     }
 
     private sealed record QueryTreeParts(List<QueryTreeLayoutItem> Items,

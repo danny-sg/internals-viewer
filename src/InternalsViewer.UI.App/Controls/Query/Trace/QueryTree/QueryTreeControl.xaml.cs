@@ -194,6 +194,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeFlow Flow { get; set; } = QueryTreeFlow.Empty;
 
+    private Dictionary<(long Source, int Row, long Target, int TargetRow), HighlightFade> FlowFades { get; } = [];
+
+    private bool IsFlowFrameAttached { get; set; }
+
     private Point? HoverPoint { get; set; }
 
     private int FocusNode { get; set; } = -1;
@@ -220,6 +224,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         SetHover(null, null);
 
         SetIndicator(null);
+
+        SetFlowFrameAttached(false);
 
         IndicatorOverlay.Dispose();
 
@@ -303,6 +309,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         SelectedConnection = FindConnection(scene, SelectedConnection);
 
         Flow = scene is null ? QueryTreeFlow.Empty : new QueryTreeFlow(scene.Nodes, scene.Lineage);
+
+        UpdateFlows(scene);
 
         UpdateRoute(scene);
 
@@ -844,6 +852,82 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         RouteVia = scene is null ? new HashSet<long>() : scene.Lineage.GetVia(Route);
 
         RouteChanged?.Invoke(this, RouteStart);
+    }
+
+    private void UpdateFlows(QueryTreeScene? scene)
+    {
+        var now = Environment.TickCount64;
+
+        var shown = new HashSet<(long Source, int Row, long Target, int TargetRow)>();
+
+        foreach (var connection in scene?.Connections ?? [])
+        {
+            if (!Flow.IsData(connection.Source, connection.Target))
+            {
+                continue;
+            }
+
+            var key = GetFlowKey(connection);
+
+            shown.Add(key);
+
+            if (Flow.IsFlowing(connection.Source, connection.Target))
+            {
+                if (!FlowFades.TryGetValue(key, out var lit))
+                {
+                    lit = new HighlightFade();
+
+                    FlowFades[key] = lit;
+                }
+
+                lit.Light(now);
+            }
+            else if (FlowFades.TryGetValue(key, out var fade))
+            {
+                fade.Fade(now);
+            }
+        }
+
+        foreach (var key in FlowFades.Keys.Where(k => !shown.Contains(k)).ToList())
+        {
+            FlowFades.Remove(key);
+        }
+
+        SetFlowFrameAttached(FlowFades.Values.Any(f => f.IsFading(now)));
+    }
+
+    private static (long Source, int Row, long Target, int TargetRow) GetFlowKey(QueryTreeConnection connection)
+        => (connection.Source, connection.Row, connection.Target, connection.TargetRow);
+
+    private void SetFlowFrameAttached(bool isAttached)
+    {
+        if (isAttached == IsFlowFrameAttached)
+        {
+            return;
+        }
+
+        IsFlowFrameAttached = isAttached;
+
+        if (isAttached)
+        {
+            CompositionTarget.Rendering += OnFlowFrame;
+        }
+        else
+        {
+            CompositionTarget.Rendering -= OnFlowFrame;
+        }
+    }
+
+    private void OnFlowFrame(object? sender, object e)
+    {
+        TreeCanvas.Invalidate();
+
+        var now = Environment.TickCount64;
+
+        if (!FlowFades.Values.Any(f => f.IsFading(now)))
+        {
+            SetFlowFrameAttached(false);
+        }
     }
 
     private (Action? Step, string ToolTip)? HitStep(QueryTreeNode node, Point position)
