@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGeometry;
+using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
+
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+
+internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLayoutItem item, bool isOutput)
+{
+    private const double LevelGap = 40;
+
+    private const double ContainerSideGap = 4 * LinkGap;
+
+    public QueryTreeNode Node { get; } = item.Node;
+
+    public int Row { get; } = item.Row;
+
+    public bool IsOwned { get; } = item.IsOwned;
+
+    public bool IsRight { get; } = item.IsRight;
+
+    public bool IsShared { get; set; }
+
+    public bool IsOnRight => IsRight || (IsShared && Row >= 0);
+
+    public bool IsNew { get; } = item.IsNewLink || item.Node.IsNew;
+
+    public bool IsOutput { get; } = isOutput;
+
+    public bool IsRightPlaced { get; set; }
+
+    public List<int>? OwnedOrder { get; set; }
+
+    public List<QueryTreeLayoutNode> Children { get; } = [];
+
+    public long? Container => Node.Container ?? Node.Panel;
+
+    public double OutputTop => Node.Operator is not null ? QueryTreeNode.OperatorHeight : 0;
+
+    public double Above { get; set; }
+
+    public double Before { get; set; }
+
+    public double Width { get; set; }
+
+    public double Height { get; set; }
+
+    public double MainWidth { get; set; }
+
+    public double ContainedWidth { get; set; }
+
+    public double OwnedWidth { get; set; }
+
+    public double OwnedHeight { get; set; }
+
+    public double OwnedTop { get; set; }
+
+    public double NodeOffset { get; set; }
+
+    public double Inset { get; set; }
+
+    public double SideShift { get; set; }
+
+    public double OutsideGap { get; set; }
+
+    public long? BottomContainer { get; set; }
+
+    private QueryTreeLayoutTree Tree { get; } = tree;
+
+    private bool IsBelowOrSide => !IsRightPlaced && !IsOutput;
+
+    public static HashSet<QueryTreeLayoutNode> GetSubtree(IEnumerable<QueryTreeLayoutNode> roots)
+    {
+        var subtree = new HashSet<QueryTreeLayoutNode>();
+
+        foreach (var root in roots)
+        {
+            root.AddSubtree(subtree);
+        }
+
+        return subtree;
+    }
+
+    public static List<List<QueryTreeLayoutNode>> GetRowSets(List<QueryTreeLayoutNode> side)
+        => [.. side.GroupBy(c => c.Row).Select(g => g.ToList())];
+
+    public static bool IsFromBottom(List<QueryTreeLayoutNode> members)
+        => members[0].Node.IsOutside || (!members[0].IsOnRight && members[0].Row < 0);
+
+    public static double GetLevelGap(List<QueryTreeLayoutNode> below) => LevelGap + below.Max(c => c.Above);
+
+    public static double GetRowWidth(List<QueryTreeLayoutNode> below)
+        => below.Sum(c => c.Before + c.Width) + (below.Count - 1) * ColumnGap;
+
+    public static double GetBranchGap(long? upper, long? lower) => GetEdges(upper, lower) * (PanelPadding + ContainerMargin - RowGap / 2);
+
+    public List<QueryTreeLayoutNode> GetBelow() => [.. Children.Where(c => c.IsBelowOrSide && IsBelow(c))];
+
+    public List<QueryTreeLayoutNode> GetSide() => [.. Children.Where(c => c.IsBelowOrSide && !IsBelow(c)).OrderBy(c => c.Row)];
+
+    public List<QueryTreeLayoutNode> GetNear() => [.. Children.Where(c => c.IsRightPlaced).OrderBy(c => c.Row)];
+
+    public List<QueryTreeLayoutNode> GetOutputs() => [.. Children.Where(c => c.IsOutput)];
+
+    public List<List<QueryTreeLayoutNode>> GetOwnedSets()
+    {
+        var sets = GetBelow().GroupBy(c => c.Row).OrderByDescending(g => g.Key).Select(g => g.ToList()).ToList();
+
+        List<List<QueryTreeLayoutNode>> ordered = OwnedOrder is { } order
+            ? [.. sets.OrderBy(s => order.IndexOf(s[0].Row))]
+            : sets;
+
+        return [.. ordered.OrderBy(s => IsInside(s) ? 0 : 1)];
+    }
+
+    public List<QueryTreeLayoutNode> GetOutside(List<List<QueryTreeLayoutNode>> sets)
+        => [.. sets.Where(s => !IsInside(s)).SelectMany(s => s)];
+
+    public bool IsInside(List<QueryTreeLayoutNode> members) => Container is { } container && members[0].Container == container;
+
+    public double GetOwnedLaneOffset(List<List<QueryTreeLayoutNode>> sets, int index)
+        => sets.Take(index + 1).Count(s => !IsFromBottom(s) && s[0].IsOnRight == sets[index][0].IsOnRight) * OwnedLaneGap
+           + (Container is not null && !IsInside(sets[index]) ? PanelPadding : 0);
+
+    public double GetLaneSpace(List<List<QueryTreeLayoutNode>> sets, bool isRight)
+        => sets.FindLastIndex(s => !IsFromBottom(s) && s[0].IsOnRight == isRight) is >= 0 and var last
+            ? GetOwnedLaneOffset(sets, last)
+            : 0;
+
+    public bool IsEntering(bool isInside) => !isInside && Container is not null;
+
+    public double GetDropLift(bool isInside) => IsEntering(isInside) ? 0 : Tree.EndLead - RowGap / 2;
+
+    public double GetFirstLane() => Math.Max(LinkGap, Tree.EndLead);
+
+    public double GetInsideLeft(QueryTreeLayoutNode child)
+        => NodeOffset + (child.IsOnRight ? Math.Max(OwnedIndent, Node.Width - OwnedIndent - child.Width) : OwnedIndent) + child.Before;
+
+    public List<double> GetSideTops(List<QueryTreeLayoutNode> side)
+    {
+        var tops = new List<double>();
+
+        var bottom = double.MinValue;
+
+        QueryTreeLayoutNode? previous = null;
+
+        foreach (var child in side)
+        {
+            var gap = previous is not null ? GetStackGap(previous.BottomContainer, child.Container) : 0;
+
+            var middle = GetRowMiddle(Node, child.Row);
+
+            var top = Math.Max(Math.Max(0, middle - GetTitleMiddle(child.Node)), bottom + RowGap + child.Above + gap);
+
+            tops.Add(top);
+
+            bottom = top + child.Height;
+
+            previous = child;
+        }
+
+        return tops;
+    }
+
+    public double GetSideGap(List<QueryTreeLayoutNode> side)
+    {
+        var lanes = GetRowSets(side).Count;
+
+        var laneSpace = lanes > 0 ? GetFirstLane() + (lanes - 1) * LinkGap : 0;
+
+        var isOtherContainer = side.Exists(c => c.Container is { } other && other != Container);
+
+        var containerGap = isOtherContainer ? ContainerSideGap : 0;
+
+        return ColumnGap + laneSpace + containerGap;
+    }
+
+    public double GetNearColumn(List<QueryTreeLayoutNode> near)
+        => NodeOffset + Node.Width + GetLaneSpace(GetOwnedSets(), true) + GetSideGap(near) + near.Max(c => c.Before);
+
+    private static int GetEdges(long? upper, long? lower)
+        => upper is not null && upper == lower ? 0 : (upper is null ? 0 : 1) + (lower is null ? 0 : 1);
+
+    private static double GetStackGap(long? upper, long? lower)
+        => GetEdges(upper, lower) is > 0 and var edges ? Math.Max(0, edges * PanelPadding + ContainerMargin - RowGap) : 0;
+
+    private bool IsBelow(QueryTreeLayoutNode child)
+        => child.IsOwned || child.IsShared || child.Node.IsOutside || (!Tree.IsLeftRight && child.Row < 0);
+
+    private void AddSubtree(HashSet<QueryTreeLayoutNode> subtree)
+    {
+        if (subtree.Add(this))
+        {
+            foreach (var child in Children)
+            {
+                child.AddSubtree(subtree);
+            }
+        }
+    }
+}

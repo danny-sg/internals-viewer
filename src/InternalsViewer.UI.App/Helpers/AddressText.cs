@@ -10,6 +10,17 @@ public static class AddressText
 
     private const char WinDbgSeparator = '`';
 
+    private const char DescriptionSeparator = ' ';
+
+    public static int GetAddressLength(string text)
+    {
+        var end = text.IndexOf(DescriptionSeparator);
+
+        var length = end < 0 ? text.Length : end;
+
+        return text.StartsWith(HexPrefix, StringComparison.OrdinalIgnoreCase) && Parse(text[..length]) is not null ? length : 0;
+    }
+
     public static ulong? Parse(string? text)
     {
         var digits = new string([.. (text ?? string.Empty).Where(c => !char.IsWhiteSpace(c) && c != WinDbgSeparator)]);

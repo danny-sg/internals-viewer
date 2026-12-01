@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;
 [Trait("Category", "Unit")]
 public sealed class UserLayoutFileTests : IDisposable
 {
-    private const string LayoutName = "Layout_17_1";
+    private const string LayoutName = "layout_17_0_0_0";
 
     private string Folder { get; } = Path.Combine(Path.GetTempPath(), $"UserLayoutFileTests-{Guid.NewGuid():N}");
 
@@ -25,7 +25,7 @@ public sealed class UserLayoutFileTests : IDisposable
 
         UserLayoutFile.Save(Folder, layout, new UserLayoutField("RowsetNewSS", "Flags", 0x78, 4, "Hex"));
 
-        Assert.Equal(["Version|17.0.0.0-17.*.*.*", "Type|Name|Offset|Length|Kind|Count|Writers", "RowsetNewSS|Flags|0x78|4|Hex||"],
+        Assert.Equal(["Version|17.0.0.0-17.*.*.*", "Type|Name|Offset|Length|Field Type|Count|Writers", "RowsetNewSS|Flags|0x78|4|Hex||"],
                      File.ReadAllLines(UserLayoutFile.GetPath(Folder, layout)));
     }
 
@@ -114,22 +114,23 @@ public sealed class UserLayoutFileTests : IDisposable
     [InlineData("RowContext", true)]
     [InlineData("*CMadeUpClass", false)]
     [InlineData("Text", false)]
-    public void A_Kind_Must_Be_A_Known_Kind_Or_Structure(string kind, bool isValid)
-        => Assert.Equal(isValid, UserLayoutFile.GetError(ReadLayout(), new UserLayoutField("RowsetNewSS", "Field", 0x10, 8, kind)) is null);
+    public void A_Field_Type_Must_Be_Known_Or_A_Structure(string fieldType, bool isValid)
+        => Assert.Equal(isValid,
+                        UserLayoutFile.GetError(ReadLayout(), new UserLayoutField("RowsetNewSS", "Field", 0x10, 8, fieldType)) is null);
 
     [Fact]
     public void A_Name_Cannot_Contain_The_Separator()
         => Assert.NotNull(UserLayoutFile.GetError(ReadLayout(), new UserLayoutField("RowsetNewSS", "A|B", 0x10, 8, "Pointer")));
 
     [Fact]
-    public void A_Built_In_Field_Gives_The_Kind_Written_In_Its_File()
+    public void A_Built_In_Field_Gives_The_Field_Type_Written_In_Its_File()
     {
         var layout = ReadLayout();
 
         Assert.Equal(("*CXCodeInst[]", "{0:int}", "Pointer"),
-                     (UserLayoutFile.GetKind(layout.GetStructure("CEsComp").Get("Instructions")),
-                      UserLayoutFile.GetKind(layout.GetStructure("CXCodeInst").Get("Stack Change")),
-                      UserLayoutFile.GetKind(layout.GetStructure("RowsetNewSS").Get("Row"))));
+                     (UserLayoutFile.GetFieldType(layout.GetStructure("CEsComp").Get("Instructions")),
+                      UserLayoutFile.GetFieldType(layout.GetStructure("CXCodeInst").Get("Stack Change")),
+                      UserLayoutFile.GetFieldType(layout.GetStructure("RowsetNewSS").Get("Row"))));
     }
 
     private static EngineLayout ReadLayout()

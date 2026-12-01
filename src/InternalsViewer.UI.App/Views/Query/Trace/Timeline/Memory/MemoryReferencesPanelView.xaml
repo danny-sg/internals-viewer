@@ -47,23 +47,11 @@
               ColumnSpacing="6"
               BorderThickness="0,0,0,1"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <TextBox Grid.Column="0"
-                     Margin="0,4,0,4"
+            <TextBox Margin="0,4,0,4"
                      VerticalAlignment="Center"
                      PlaceholderText="Name or Address"
                      Style="{StaticResource FilterTextBoxStyle}"
                      Text="{x:Bind ViewModel.References.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-
-            <Button Grid.Column="1"
-                    Content="Graph"
-                    Style="{StaticResource TabCommandButtonStyle}"
-                    ToolTipService.ToolTip="Open Reference Graph"
-                    Click="OnGraphClick"/>
         </Grid>
 
         <muxc:TreeView x:Name="ReferenceTree"

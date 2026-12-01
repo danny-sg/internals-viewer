@@ -5,7 +5,7 @@ namespace InternalsViewer.Query.FullTrace.Symbols;
 
 public sealed class TemplateArgumentTable
 {
-    private const string TemplatesKind = "TemplateArguments";
+    private const string TemplatesFileType = "TemplateArguments";
 
     private const string Header = "Template|Arguments";
 
@@ -145,12 +145,7 @@ public sealed class TemplateArgumentTable
     private static bool IsIdentifier(char character) => char.IsLetterOrDigit(character) || character == '_';
 
     private static InvalidDataException Refuse(string line)
-        => new($"{DefinitionFile.GetFileName(TemplatesKind)} has a line it cannot read: {line}");
+        => new($"{DefinitionFile.GetFileName(TemplatesFileType)} has a line it cannot read: {line}");
 
-    private static TemplateArgumentTable LoadDefault()
-    {
-        using var reader = DefinitionFile.Open(TemplatesKind);
-
-        return Load(reader);
-    }
+    private static TemplateArgumentTable LoadDefault() => DefinitionFile.Read(TemplatesFileType, Load);
 }

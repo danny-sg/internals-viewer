@@ -56,9 +56,6 @@ public sealed class ColumnstoreCache
             ? [.. reads.Values]
             : [];
 
-    public IReadOnlyCollection<ColumnstorePageRead> PageReads(DatabaseSource database)
-        => Entries.TryGetValue(database, out var entry) ? [.. entry.PageReads.Values.SelectMany(r => r.Values)] : [];
-
     public void Clear(DatabaseSource database) => Entries.Remove(database);
 
     private sealed class Entry

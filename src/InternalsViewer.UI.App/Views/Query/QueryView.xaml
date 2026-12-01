@@ -122,7 +122,7 @@
                                 <MenuFlyoutItem Text="Import from file"
                                                 Command="{x:Bind ViewModel.ImportRunCommand}"/>
                             </MenuBarItem>
-               
+
 
                             <MenuBarItem Title="Events">
                                 <MenuFlyoutSubItem Text="Locks">
@@ -141,7 +141,7 @@
                                        IsChecked="{x:Bind ViewModel.QueryOptions.ShowRangeLocks, Mode=TwoWay}"/>
                                     <ToggleMenuFlyoutItem Text="Bulk"
                                        IsChecked="{x:Bind ViewModel.QueryOptions.ShowBulkLocks, Mode=TwoWay}"/>
-                     
+
                                     <MenuFlyoutItem Text="Default"
                                  Command="{x:Bind ViewModel.QueryOptions.DefaultLockModeCategoriesCommand}"/>
                                 </MenuFlyoutSubItem>
@@ -185,9 +185,7 @@
                                                 Command="{x:Bind ViewModel.ShowOperatorTracksCommand}"
                                                 Visibility="{x:Bind ViewModel.Layout.IsTrace, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <MenuFlyoutSeparator Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                <MenuFlyoutItem Text="Object Graph"
-                                                Command="{x:Bind ViewModel.ShowObjectGraphCommand}"
-                                                Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
                                 <MenuFlyoutItem Text="Compilation Tree"
                                                 Command="{x:Bind ViewModel.ShowCompilationTreeCommand}"
                                                 Visibility="{x:Bind ViewModel.MemoryHistory.IsAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>

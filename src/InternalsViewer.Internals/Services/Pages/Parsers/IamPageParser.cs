@@ -11,7 +11,7 @@ namespace InternalsViewer.Internals.Services.Pages.Parsers;
 /// <summary>
 /// Parser for IAM (Index Allocation Map) pages
 /// </summary>
-public sealed class IamPageParser : PageParser, IPageParser<IamPage>
+public sealed class IamPageParser : PageParser, IPageParser
 {
     private static readonly string[] SinglePageSlotNames =
     [

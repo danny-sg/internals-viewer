@@ -257,7 +257,7 @@ public class ArgumentRowBuilderTests
 
         var parameter = ArgumentRowBuilder.GetSignature("F", layout, Call(0, 0))[2];
 
-        Assert.Equal(("double", CallSignaturePartKind.NotCaptured), (parameter.Text, parameter.Kind));
+        Assert.Equal(("double", CallSignaturePartType.NotCaptured), (parameter.Text, parameter.PartType));
     }
 
     [Fact]
@@ -335,7 +335,7 @@ public class ArgumentRowBuilderTests
 
         var parts = ArgumentRowBuilder.GetSignature("F", layout, call, includeTypes: true);
 
-        Assert.Equal([null, "bool", "int"], parts.Where(p => p.Kind == CallSignaturePartKind.Value).Select(p => p.TypeName));
+        Assert.Equal([null, "bool", "int"], parts.Where(p => p.PartType == CallSignaturePartType.Value).Select(p => p.TypeName));
     }
 
     [Theory]
@@ -375,7 +375,7 @@ public class ArgumentRowBuilderTests
 
         var parts = ArgumentRowBuilder.GetSignature("F", layout, call);
 
-        Assert.Equal(["this", "1", "2", "Return"], parts.Where(p => p.Kind == CallSignaturePartKind.Value).Select(p => p.Label));
+        Assert.Equal(["this", "1", "2", "Return"], parts.Where(p => p.PartType == CallSignaturePartType.Value).Select(p => p.Label));
     }
 
     [Fact]

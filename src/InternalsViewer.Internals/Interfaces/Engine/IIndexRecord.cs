@@ -11,8 +11,6 @@ public interface IIndexRecord : IRecord
 
     public RowIdentifier? Rid { get; }
 
-    public bool IncludeKey { get; }
-
     public NodeType NodeType { get; }
 }
 

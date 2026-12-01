@@ -5,7 +5,6 @@ using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Internals.Metadata.Structures;
 using InternalsViewer.Internals.Services.Loaders.Compression;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;
-using InternalsViewer.Internals.Tests.Helpers;
 
 namespace InternalsViewer.Internals.Tests.UnitTests.Services.Loaders.Records.Cd;
 
@@ -19,7 +18,7 @@ namespace InternalsViewer.Internals.Tests.UnitTests.Services.Loaders.Records.Cd;
 /// </remarks>
 [Trait("Category", "Unit")]
 [Trait("Area", "Loaders")]
-public class CdRecordNullAndBitTests(ITestOutputHelper testOutputHelper)
+public class CdRecordNullAndBitTests
 {
     // create table t (id int primary key, b1 bit, b2 bit, b3 bit, s varchar(20)) with (data_compression = row)
     // 5 rows: (1, NULL, 0, 1, 'a') (2, 1, NULL, 0, NULL) (3, 0, 1, NULL, 'ccc') (4, 1, 1, 1, 'dd') (5, 0, 0, 0, '')
@@ -97,8 +96,6 @@ public class CdRecordNullAndBitTests(ITestOutputHelper testOutputHelper)
         "644|24|~|name44",
     ];
 
-    private ITestOutputHelper TestOutputHelper { get; } = testOutputHelper;
-
     [Fact]
     public void Bit_Columns_In_Row_Compressed_Records_Read_As_Null_False_Or_True()
     {
@@ -162,7 +159,7 @@ public class CdRecordNullAndBitTests(ITestOutputHelper testOutputHelper)
         }
     }
 
-    private CdDataRecordLoader CreateLoader() => new(TestLogger.GetLogger<CdDataRecordLoader>(TestOutputHelper));
+    private CdDataRecordLoader CreateLoader() => new();
 
     private static DataPage CreatePage(string headHex, ushort[] offsets)
     {

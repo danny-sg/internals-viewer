@@ -4,8 +4,8 @@ using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Enums;
-using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Memory;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Operators;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.Plugins.FullTrace.Menus;
@@ -731,7 +731,7 @@ public sealed partial class TraceTimelineControl
         var flyout = hasPosition && _operators.Contains(position)
             ? CreateOperatorsMenu(_operators.GetOperator(position))
             : hasPosition && ShowsMemory && _memory.Contains(position)
-                ? CreateMemoryHistoryMenu(_memory.GetHit(position))
+                ? CreateMemoryHistoryMenu()
                 : CreateChartMenu(hasPosition ? HitTest(position) : _selected);
 
         if (hasPosition)
@@ -810,24 +810,9 @@ public sealed partial class TraceTimelineControl
         return flyout;
     }
 
-    private MenuFlyout CreateMemoryHistoryMenu(TraceMemoryHit? hit)
+    private MenuFlyout CreateMemoryHistoryMenu()
     {
         var flyout = new MenuFlyout();
-
-        if (hit is { } found && found.Block < _memory.Blocks.Count)
-        {
-            var block = _memory.Blocks[found.Block];
-
-            var position = GetPlayheadPosition() is { } playhead
-                           && playhead >= block.From.Position
-                           && (block.To is not { } to || playhead < to.Position)
-                ? playhead
-                : block.From.Position;
-
-            flyout.Items.Add(MenuItems.Create("Open Reference Graph", () => ReferenceGraphRequested?.Invoke(block.Block, position)));
-
-            flyout.Items.Add(new MenuFlyoutSeparator());
-        }
 
         flyout.Items.Add(CreatePaneMenu());
 

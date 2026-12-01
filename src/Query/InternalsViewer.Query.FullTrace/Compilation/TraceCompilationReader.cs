@@ -206,7 +206,7 @@ public static class TraceCompilationReader
 
     private static List<TraceToken> ReadTokens(TraceStore trace, string? text)
     {
-        var kinds = trace.Timeline.GetSpans(Definition.TokenKindFunction).ToList();
+        var tokenTypes = trace.Timeline.GetSpans(Definition.TokenTypeFunction).ToList();
 
         var offsets = trace.Timeline.GetSpans(Definition.TokenOffsetFunction).ToList();
 
@@ -232,11 +232,13 @@ public static class TraceCompilationReader
 
             var end = index + 1 < starts.Count ? starts[index + 1] : text?.Length ?? start;
 
-            var kind = FindInside(trace, kinds, calls[index]) is { } kindCall ? (TraceTokenType)kindCall.ReturnedValue : default;
+            var tokenType = FindInside(trace, tokenTypes, calls[index]) is { } tokenTypeCall
+                ? (TraceTokenType)tokenTypeCall.ReturnedValue
+                : default;
 
             tokens.Add(new TraceToken(GetText(text, start, end),
                                       start,
-                                      kind,
+                                      tokenType,
                                       (int)(trace.GetCall(node, span.CallIndex)?.ReturnedValue ?? 0),
                                       node,
                                       span.CallIndex,

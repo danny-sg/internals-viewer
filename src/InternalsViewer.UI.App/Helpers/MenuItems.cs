@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Models;
 using Microsoft.UI.Xaml.Controls;
+using InternalsViewer.Query.FullTrace.Memory.History;
 
 namespace InternalsViewer.UI.App.Helpers;
 

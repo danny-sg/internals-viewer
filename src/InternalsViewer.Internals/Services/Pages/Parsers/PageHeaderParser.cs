@@ -33,7 +33,6 @@ public static class PageHeaderParser
     private const byte InternalTransactionIdOffset = 52;
     private const byte GhostRecordCountOffset = 58;
     private const byte TornBitsOffset = 60;
-    private const byte UnusedOffset = 62;
 
     private static readonly (int Bit, string Name)[] FlagBitsNames =
     [

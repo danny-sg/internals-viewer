@@ -8,7 +8,7 @@ namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed partial class TraceTimeline
 {
-    public static string ShutdownSymbol { get; } = TraceStageDefinition.Find(Enums.TraceStageRole.Shutdown)?.Function ?? string.Empty;
+    public static string ShutdownSymbol => TraceStageDefinition.Find(Enums.TraceStageRole.Shutdown)?.Function ?? string.Empty;
 
     internal TraceTimeline(IReadOnlyList<TraceTimelineThread> threads, TraceNodeMap nodes, TraceScale scale)
     {
@@ -223,23 +223,6 @@ public sealed partial class TraceTimeline
     }
 
     public int GetParent(int replayNodeIndex) => Nodes.GetParent(replayNodeIndex);
-
-    public (TraceSpan Span, uint ThreadId)? GetFirstRootSpan()
-    {
-        (TraceSpan Span, uint ThreadId)? first = null;
-
-        foreach (var thread in Threads.Where(t => t.Rows.Count > 0 && t.Rows[0].Count > 0))
-        {
-            var span = thread.Rows[0].GetSpan(0);
-
-            if (first is not { } found || span.From.Position < found.Span.From.Position)
-            {
-                first = (span, thread.ThreadId);
-            }
-        }
-
-        return first;
-    }
 
     public TracePosition? GetFirstSpanStart(string symbol)
     {

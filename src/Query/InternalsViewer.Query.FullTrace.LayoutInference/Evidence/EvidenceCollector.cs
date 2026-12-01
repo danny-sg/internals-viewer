@@ -38,7 +38,7 @@ internal sealed class EvidenceCollector(TraceResult result,
 
     private List<(int Size, KnownValue Value)> Found { get; } = [];
 
-    private Dictionary<int, string?> Writers { get; } = [];
+    private Dictionary<int, string?> Functions { get; } = [];
 
     private Dictionary<(string Structure, int Offset), string> FollowedNames { get; } = [];
 
@@ -124,7 +124,7 @@ internal sealed class EvidenceCollector(TraceResult result,
                 continue;
             }
 
-            var writer = GetWriter(write.ReplayNodeIndex);
+            var writer = GetFunction(write.ReplayNodeIndex);
 
             if (!Matcher.IsEmpty)
             {
@@ -174,12 +174,12 @@ internal sealed class EvidenceCollector(TraceResult result,
 
                 slot.Add(observation);
 
-                if (observation is { Kind: ValueKind.Text, Text: { } text } && !Matcher.IsEmpty)
+                if (observation is { ValueType: ObservedValueType.Text, Text: { } text } && !Matcher.IsEmpty)
                 {
                     MatchText(item, structure, offset, text, writer, counted);
                 }
 
-                if (observation is { Kind: ValueKind.VirtualTable, ClassName: { } vtableClass } && !closed.Contains(offset))
+                if (observation is { ValueType: ObservedValueType.VirtualTable, ClassName: { } vtableClass } && !closed.Contains(offset))
                 {
                     AddToChain(chains, closed, offset, vtableClass);
                 }
@@ -188,9 +188,53 @@ internal sealed class EvidenceCollector(TraceResult result,
             }
         }
 
+        AddReads(item, block, size, limit);
+
         foreach (var (offset, chain) in chains)
         {
             item.GetSlot(offset).AddChain(string.Join(ChainSeparator, chain));
+        }
+    }
+
+    private void AddReads(ClassEvidence item, int block, int size, int limit)
+    {
+        foreach (var read in Store.GetReads(block))
+        {
+            if (read.Length <= 0 || read.Offset + read.Length > size)
+            {
+                continue;
+            }
+
+            var reader = GetFunction(read.ReplayNodeIndex);
+
+            var first = read.Offset / PointerSize * PointerSize;
+
+            var last = (read.Offset + read.Length - 1) / PointerSize * PointerSize;
+
+            for (var offset = first; offset <= last && offset + PointerSize <= limit; offset += PointerSize)
+            {
+                if (reader is not null && (read.Count == 1 || offset == first || offset == last))
+                {
+                    item.GetSlot(offset).AddReader(reader);
+                }
+            }
+
+            if (first != last || first + PointerSize > limit)
+            {
+                continue;
+            }
+
+            var slot = item.GetSlot(first);
+
+            if (reader is not null)
+            {
+                slot.AddSoleReader(reader);
+            }
+
+            if (read.Count == 1)
+            {
+                slot.AddReadSize(read.Offset, read.Length);
+            }
         }
     }
 
@@ -341,7 +385,7 @@ internal sealed class EvidenceCollector(TraceResult result,
 
     private void Follow(ClassEvidence item, int offset, int block, int depth, ValueObservation observation)
     {
-        if (observation is not { Kind: ValueKind.Block, Offset: 0, Block: >= 0 } || depth >= MaximumDepth)
+        if (observation is not { ValueType: ObservedValueType.Block, Offset: 0, Block: >= 0 } || depth >= MaximumDepth)
         {
             return;
         }
@@ -366,9 +410,9 @@ internal sealed class EvidenceCollector(TraceResult result,
         return name;
     }
 
-    private string? GetWriter(int replayNodeIndex)
+    private string? GetFunction(int replayNodeIndex)
     {
-        if (Writers.TryGetValue(replayNodeIndex, out var cached))
+        if (Functions.TryGetValue(replayNodeIndex, out var cached))
         {
             return cached;
         }
@@ -380,11 +424,11 @@ internal sealed class EvidenceCollector(TraceResult result,
             node = node.Parent;
         }
 
-        var writer = node?.Symbol is { Length: > 0 } symbol ? symbol : null;
+        var function = node?.Symbol is { Length: > 0 } symbol ? symbol : null;
 
-        Writers[replayNodeIndex] = writer;
+        Functions[replayNodeIndex] = function;
 
-        return writer;
+        return function;
     }
 
     private sealed class TrackedMatch(MatchEvidence evidence, ulong value)

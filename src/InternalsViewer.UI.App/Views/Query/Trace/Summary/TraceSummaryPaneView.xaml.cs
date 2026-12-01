@@ -203,12 +203,4 @@ public sealed partial class TraceSummaryPaneView : UserControl, IDisposable
             Pane.OpenHashTable(node);
         }
     }
-
-    private void OnObjectGraphClick(object sender, RoutedEventArgs e)
-    {
-        if (ContextNode?.Content is TraceSummaryNode node)
-        {
-            Pane.OpenGraph(node);
-        }
-    }
 }

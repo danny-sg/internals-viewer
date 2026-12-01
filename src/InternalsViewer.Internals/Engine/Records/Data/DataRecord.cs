@@ -8,9 +8,6 @@ public sealed class DataRecord : FixedVarRecord
 {
     public SparseVector? SparseVector { get; set; }
 
-    [DataStructureItem(ItemType.StatusBitsB)]
-    public string StatusBitsBDescription => string.Empty;
-
     [DataStructureItem(ItemType.ForwardingStub)]
     public RowIdentifier? ForwardingStub { get; set; }
 

@@ -14,8 +14,6 @@ internal sealed partial class TraceLocatorSet
         Count = tables.Values.Sum(t => (long)t.Count);
     }
 
-    public static TraceLocatorSet Empty { get; } = new([], []);
-
     public long Count { get; }
 
     public int ValueCount => Values.Length;

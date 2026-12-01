@@ -13,11 +13,11 @@ namespace InternalsViewer.UI.App.Models.Columnstore;
 /// </remarks>
 public static class CsIndexCommand
 {
-    private const int SegmentKind = 1;
+    private const int SegmentObjectType = 1;
 
-    private const int GlobalDictionaryKind = 2;
+    private const int GlobalDictionaryObjectType = 2;
 
-    private const int LocalDictionaryKind = 4;
+    private const int LocalDictionaryObjectType = 4;
 
     /// <summary>
     /// Whether the region is one CSINDEX can be asked about, which is a segment or a dictionary
@@ -38,7 +38,7 @@ public static class CsIndexCommand
                           dictionary.HobtId == 0 ? hobtId : dictionary.HobtId,
                           dictionary.ColumnId,
                           dictionary.IsGlobal ? 0 : dictionary.DictionaryId,
-                          dictionary.IsGlobal ? GlobalDictionaryKind : LocalDictionaryKind,
+                          dictionary.IsGlobal ? GlobalDictionaryObjectType : LocalDictionaryObjectType,
                           printMode);
         }
 
@@ -51,7 +51,7 @@ public static class CsIndexCommand
     }
 
     public static string Build(Segment.SegmentSummary segment, short databaseId, long hobtId, int printMode)
-        => Format(databaseId, hobtId, segment.ColumnId, segment.RowGroupId, SegmentKind, printMode);
+        => Format(databaseId, hobtId, segment.ColumnId, segment.RowGroupId, SegmentObjectType, printMode);
 
     /// <summary>
     /// The command for one dictionary, a global and a local being asked for by different kinds
@@ -61,10 +61,10 @@ public static class CsIndexCommand
                   dictionary.HobtId == 0 ? hobtId : dictionary.HobtId,
                   dictionary.ColumnId,
                   dictionary.IsGlobal ? 0 : dictionary.DictionaryId,
-                  dictionary.IsGlobal ? GlobalDictionaryKind : LocalDictionaryKind,
+                  dictionary.IsGlobal ? GlobalDictionaryObjectType : LocalDictionaryObjectType,
                   printMode);
 
-    private static string Format(short databaseId, long hobtId, int columnId, int target, int kind, int printMode)
+    private static string Format(short databaseId, long hobtId, int columnId, int target, int objectType, int printMode)
         => $"DBCC TRACEON (3604);{Environment.NewLine}"
-           + $"DBCC CSINDEX({databaseId}, {hobtId}, {columnId}, {target}, {kind}, {printMode});";
+           + $"DBCC CSINDEX({databaseId}, {hobtId}, {columnId}, {target}, {objectType}, {printMode});";
 }

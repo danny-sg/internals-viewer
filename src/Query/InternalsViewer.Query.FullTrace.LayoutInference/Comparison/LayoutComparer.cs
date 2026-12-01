@@ -100,11 +100,11 @@ internal sealed class LayoutComparer(LayoutEvidence evidence)
             return new MatchComparison(found, structure, offset, FieldStatus.New, null, null, string.Join(NoteSeparator, notes));
         }
 
-        var isValue = found.Kind == KnownValueKind.Text
+        var isValue = found.ValueType == KnownValueType.Text
             ? existing.IsText
             : existing is { IsPointer: false, IsText: false, IsFunction: false };
 
-        var status = isValue && (existing.Offset == offset || found.Kind != KnownValueKind.Text)
+        var status = isValue && (existing.Offset == offset || found.ValueType != KnownValueType.Text)
             ? FieldStatus.Confirmed
             : FieldStatus.Conflict;
 
@@ -166,19 +166,22 @@ internal sealed class LayoutComparer(LayoutEvidence evidence)
         return new FieldComparison(className, field.Offset, status, field, declaredIn, found, note);
     }
 
-    private FieldStatus GetStatus(MemoryField field, InferredField found) => found.Kind switch
+    private FieldStatus GetStatus(MemoryField field, InferredField found) => found.ValueType switch
     {
-        ValueKind.Embedded when field.Structure is { } embedded => IsCompatible(found.Target, embedded) ? FieldStatus.Confirmed
+        ObservedValueType.Embedded when field.Structure is { } embedded => IsCompatible(found.Target, embedded) ? FieldStatus.Confirmed
                                                                                                   : FieldStatus.Conflict,
-        ValueKind.Embedded => field.IsFunction || field.IsPointer ? FieldStatus.Confirmed : FieldStatus.Conflict,
-        ValueKind.Object or ValueKind.List when field.IsText || field.IsFunction || field.IsNumber => FieldStatus.Conflict,
-        ValueKind.Object or ValueKind.List when field.Target is null => found.Target is null ? FieldStatus.Confirmed : FieldStatus.Typed,
-        ValueKind.Object when field.IsArray => FieldStatus.Conflict,
-        ValueKind.List when !field.IsArray => FieldStatus.Conflict,
-        ValueKind.Object or ValueKind.List => IsCompatible(found.Target, field.Target!) ? FieldStatus.Confirmed : FieldStatus.Conflict,
-        ValueKind.Text => field.IsText ? FieldStatus.Confirmed : IsUntypedPointer(field) ? FieldStatus.Typed : FieldStatus.Conflict,
-        ValueKind.VirtualTable or ValueKind.Code => field.IsFunction || field.IsPointer ? FieldStatus.Confirmed : FieldStatus.Conflict,
-        ValueKind.Block or ValueKind.Self or ValueKind.Owner or ValueKind.Address
+        ObservedValueType.Embedded => field.IsFunction || field.IsPointer ? FieldStatus.Confirmed : FieldStatus.Conflict,
+        ObservedValueType.Object or ObservedValueType.List when field.IsText || field.IsFunction || field.IsNumber => FieldStatus.Conflict,
+        ObservedValueType.Object or ObservedValueType.List when field.Target is null
+            => found.Target is null ? FieldStatus.Confirmed : FieldStatus.Typed,
+        ObservedValueType.Object when field.IsArray => FieldStatus.Conflict,
+        ObservedValueType.List when !field.IsArray => FieldStatus.Conflict,
+        ObservedValueType.Object or ObservedValueType.List
+            => IsCompatible(found.Target, field.Target!) ? FieldStatus.Confirmed : FieldStatus.Conflict,
+        ObservedValueType.Text => field.IsText ? FieldStatus.Confirmed : IsUntypedPointer(field) ? FieldStatus.Typed : FieldStatus.Conflict,
+        ObservedValueType.VirtualTable or ObservedValueType.Code
+            => field.IsFunction || field.IsPointer ? FieldStatus.Confirmed : FieldStatus.Conflict,
+        ObservedValueType.Block or ObservedValueType.Self or ObservedValueType.Owner or ObservedValueType.Address
             => field.IsPointer && !field.IsText && !field.IsFunction ? FieldStatus.Confirmed : FieldStatus.Conflict,
         _ => field.IsNumber || !field.IsPointer ? FieldStatus.Confirmed : FieldStatus.Conflict
     };

@@ -13,14 +13,14 @@ public class EngineLayoutTests
 
     private const ulong PlanObject = 0x1F4_0000_2000;
 
-    private const string LayoutPrefix = "Layout_";
+    private const string LayoutPrefix = "layout_";
 
-    private const string Latest = "Layout_17_1";
+    private const string Latest = "layout_17_0_0_0";
 
     [Theory]
-    [InlineData(16, 0, 1210, 3, "Layout_16_1")]
-    [InlineData(17, 0, 5015, 4, "Layout_17_1")]
-    [InlineData(18, 0, 100, 1, "Layout_17_1")]
+    [InlineData(16, 0, 1210, 3, "layout_16_0_0_0")]
+    [InlineData(17, 0, 5015, 4, "layout_17_0_0_0")]
+    [InlineData(18, 0, 100, 1, "layout_17_0_0_0")]
     public void A_Server_Version_Uses_The_Layout_Whose_Range_Holds_It(int major, int minor, int build, int revision, string expected)
         => Assert.Equal(expected, EngineLayout.Get(new Version(major, minor, build, revision)).Name);
 
@@ -107,7 +107,7 @@ public class EngineLayoutTests
     }
 
     [Fact]
-    public void A_Field_Whose_Kind_Is_A_Structure_Embeds_That_Structure()
+    public void A_Field_Whose_Type_Is_A_Structure_Embeds_That_Structure()
     {
         var field = EngineLayout.Latest.GetStructure("HeapDataSetSession").Get("Heap Row");
 
@@ -148,8 +148,8 @@ public class EngineLayoutTests
         => Assert.Null(EngineLayout.Latest.FindField("CQScanUnknown", 0));
 
     [Theory]
-    [InlineData("Layout_16_1", 0x30, 0x40, 0x50)]
-    [InlineData("Layout_17_1", 0x38, 0x48, 0x58)]
+    [InlineData("layout_16_0_0_0", 0x30, 0x40, 0x50)]
+    [InlineData("layout_17_0_0_0", 0x38, 0x48, 0x58)]
     public void A_Storage_Column_Reads_Its_Type_And_Column_Id_Through_Its_Column_Info(string name,
                                                                                       int type,
                                                                                       int details,
@@ -162,7 +162,7 @@ public class EngineLayoutTests
     }
 
     [Fact]
-    public void A_Field_Whose_Kind_Is_Not_A_Structure_Is_Refused()
+    public void A_Field_Whose_Type_Is_Not_A_Structure_Is_Refused()
     {
         var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
 
@@ -172,7 +172,7 @@ public class EngineLayoutTests
     }
 
     [Fact]
-    public void A_Field_Whose_Kind_Starts_With_A_Star_Is_A_Pointer_To_That_Structure()
+    public void A_Field_Whose_Type_Starts_With_A_Star_Is_A_Pointer_To_That_Structure()
     {
         var field = EngineLayout.Latest.GetStructure("CEsComp").Get("Instructions");
 
@@ -180,7 +180,7 @@ public class EngineLayoutTests
     }
 
     [Fact]
-    public void A_Field_Whose_Kind_Is_Function_Is_A_Pointer_To_Code()
+    public void A_Field_Whose_Type_Is_Function_Is_A_Pointer_To_Code()
     {
         var field = EngineLayout.Latest.GetStructure("CXCodeInst").Get("Handler");
 
@@ -188,11 +188,11 @@ public class EngineLayoutTests
     }
 
     [Fact]
-    public void A_Field_Whose_Kind_Is_Text_Is_A_Pointer_To_Text()
+    public void A_Field_Whose_Type_Is_Text_Is_A_Pointer_To_Text()
     {
         var field = EngineLayout.Latest.GetStructure("CObjName").Get("Name");
 
-        Assert.Equal((true, true, null, "Text"), (field.IsText, field.IsPointer, field.Structure, EngineLayoutReader.GetKind(field)));
+        Assert.Equal((true, true, null, "Text"), (field.IsText, field.IsPointer, field.Structure, EngineLayoutReader.GetFieldType(field)));
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class EngineLayoutTests
                       instructions.IsArray,
                       instructions.Target,
                       instructions.CountField,
-                      EngineLayoutReader.GetKind(bindings)));
+                      EngineLayoutReader.GetFieldType(bindings)));
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public class EngineLayoutTests
         var field = EngineLayout.Latest.GetStructure("Expression").Get("Direct Operand Bitmap");
 
         Assert.Equal((MemoryFieldDecoder.Bitmap, "Operand Count", "Bitmap[Operand Count]", "01011000"),
-                     (field.Decoder, field.CountField, EngineLayoutReader.GetKind(field), MemoryFieldFormat.GetBitmapText([0x1A])));
+                     (field.Decoder, field.CountField, EngineLayoutReader.GetFieldType(field), MemoryFieldFormat.GetBitmapText([0x1A])));
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public class EngineLayoutTests
     [Fact]
     public void A_Layout_File_Without_A_Version_Is_Refused()
     {
-        var reader = new StringReader("Type|Name|Offset|Length|Kind|Writers");
+        var reader = new StringReader("Type|Name|Offset|Length|Field Type|Writers");
 
         Assert.Throws<InvalidDataException>(() => EngineLayoutReader.Read("Test", reader));
     }
@@ -275,7 +275,7 @@ public class EngineLayoutTests
 
         var layout = EngineLayout.Find(store, [new IteratorPlanNode(Iterator, PlanObject, 0, 0, 0)]);
 
-        Assert.Equal("Layout_16_1", layout.Name);
+        Assert.Equal("layout_16_0_0_0", layout.Name);
     }
 
     [Fact]

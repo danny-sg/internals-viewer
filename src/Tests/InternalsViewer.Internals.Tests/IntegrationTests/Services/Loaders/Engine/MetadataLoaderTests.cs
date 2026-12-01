@@ -30,7 +30,7 @@ public class MetadataLoaderTests(ITestOutputHelper testOutputHelper)
         var dataReader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                           pageService,
                                           loader,
-                                          new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                          new CdDataRecordLoader());
 
         var service = new MetadataLoader(TestLogger.GetLogger<MetadataLoader>(TestOutput), dataReader);
 

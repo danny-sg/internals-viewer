@@ -21,8 +21,6 @@ public class DataStructureItem
     /// </summary>
     public int BitLength { get; set; } = -1;
 
-    public bool IsBitAligned => BitOffset >= 0;
-
     public string Name { get; set; } = string.Empty;
 
     public int Index { get; set; } = -1;

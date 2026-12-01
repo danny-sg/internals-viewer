@@ -12,7 +12,6 @@
     <UserControl.Resources>
         <MenuFlyout x:Key="NodeMenu">
             <MenuFlyoutItem Text="Open Memory" Tag="Object" Click="OnOpenMemoryClick"/>
-            <MenuFlyoutItem Text="Object Graph" Tag="Object" Click="OnObjectGraphClick"/>
             <MenuFlyoutItem Text="Open Hash Table" Tag="HashTable" Click="OnHashTableClick"/>
         </MenuFlyout>
 

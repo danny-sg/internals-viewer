@@ -44,14 +44,6 @@ public sealed partial class MemoryReferencesViewModel(PlayheadMemoryViewModel ow
         ApplyFilter();
     }
 
-    public void OpenGraph()
-    {
-        if (Owner.IsOpen)
-        {
-            Owner.Navigator?.OpenReferenceGraph(Owner.Block, Owner.Position);
-        }
-    }
-
     public async Task<List<MemoryReferenceNode>> GetChildrenAsync(MemoryReferenceNode node)
     {
         if (!Owner.IsOpen || !node.CanExpand)

@@ -88,3 +88,9 @@ Internals Viewer is built with the following open source projects. Thanks to the
 | [WinUI.TableView](https://github.com/w-ahmad/WinUI.TableView)                      | Data grids                                                                               | MIT                     |
 | [WinUIEx](https://github.com/dotMorten/WinUIEx)                                    | Window management                                                                        | MIT                     |
 | [ZstdSharp](https://github.com/oleg-st/ZstdSharp)                                  | Reading zstd compressed backups, a port of [Zstandard](https://github.com/facebook/zstd) | MIT                     |
+
+## Contributors
+
+Thank you to everyone who has contributed to Internals Viewer.
+
+- [Erik Darling](https://github.com/erikdarlingdata) - compressed page values (NULL, bit, datetime and decimal, and pages with json columns), allocation maps in files over 4 GB, wait and latch names, wait durations and the MCP event summaries

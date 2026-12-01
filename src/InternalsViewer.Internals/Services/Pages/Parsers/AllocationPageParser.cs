@@ -7,7 +7,7 @@ namespace InternalsViewer.Internals.Services.Pages.Parsers;
 /// <summary>
 /// Parser for Allocation pages
 /// </summary>
-public sealed class AllocationPageParser : PageParser, IPageParser<AllocationPage>
+public sealed class AllocationPageParser : PageParser, IPageParser
 {
     public PageType[] SupportedPageTypes => [PageType.Gam, PageType.Sgam, PageType.Bcm, PageType.Dcm];
 

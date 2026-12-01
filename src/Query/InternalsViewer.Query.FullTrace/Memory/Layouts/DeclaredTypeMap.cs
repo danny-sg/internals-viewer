@@ -5,30 +5,32 @@ namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 internal sealed class DeclaredTypeMap
 {
-    private DeclaredTypeMap(Dictionary<int, (string Type, int Source)> types)
+    private DeclaredTypeMap(Dictionary<int, (string Type, int Source, bool IsArray)> types)
     {
         Types = types;
     }
 
     public static DeclaredTypeMap Empty { get; } = new([]);
 
-    private Dictionary<int, (string Type, int Source)> Types { get; }
+    private Dictionary<int, (string Type, int Source, bool IsArray)> Types { get; }
 
     public string? Get(int block) => Types.TryGetValue(block, out var found) ? found.Type : null;
 
     public int? GetSource(int block) => Types.TryGetValue(block, out var found) ? found.Source : null;
 
+    public bool IsArray(int block) => Types.TryGetValue(block, out var found) && found.IsArray;
+
     public static DeclaredTypeMap Build(MemoryHistoryStore store, Func<int, string?> getClass, Func<int, string?> getContentClass)
     {
-        var types = new Dictionary<int, (string Type, int Source)>();
+        var types = new Dictionary<int, (string Type, int Source, bool IsArray)>();
 
-        var pending = new Queue<(int Block, string Type)>();
+        var pending = new Queue<(int Block, string Type, bool IsArray)>();
 
         for (var block = 0; block < store.Blocks.Count; block++)
         {
             if (getClass(block) is { } type && HasTargets(store.Layout, type))
             {
-                pending.Enqueue((block, type));
+                pending.Enqueue((block, type, false));
             }
         }
 
@@ -38,7 +40,7 @@ internal sealed class DeclaredTypeMap
             {
                 if (!types.ContainsKey(target.Block) && getClass(target.Block) is null && getContentClass(target.Block) is null)
                 {
-                    types[target.Block] = (target.Type, source.Block);
+                    types[target.Block] = (target.Type, source.Block, target.IsArray);
 
                     pending.Enqueue(target);
                 }
@@ -51,7 +53,7 @@ internal sealed class DeclaredTypeMap
     private static bool HasTargets(EngineLayout layout, string type)
         => layout.GetFields(type).Exists(f => f is { Target: not null, IsArray: false });
 
-    private static IEnumerable<(int Block, string Type)> GetTargets(MemoryHistoryStore store, int block, string type)
+    private static IEnumerable<(int Block, string Type, bool IsArray)> GetTargets(MemoryHistoryStore store, int block, string type)
     {
         var fields = store.Layout.GetFields(type).FindAll(f => f is { Target: not null, IsArray: false });
 
@@ -74,7 +76,7 @@ internal sealed class DeclaredTypeMap
                     && store.Blocks[target] is { IsStack: false } found
                     && found.Address == value)
                 {
-                    yield return (target, field.Target!);
+                    yield return (target, field.Target!, field.IsObjectArray);
                 }
             }
         }

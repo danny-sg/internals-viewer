@@ -36,24 +36,6 @@ public class DataStructure : IDataStructure
         MarkItems.Add(dataStructureItem);
     }
 
-    public void MarkArray(string propertyName, int startPosition, int length, int index)
-    {
-        if (!IsMarkEnabled)
-        {
-            return;
-        }
-
-        var dataStructureItem = new PropertyItem
-        {
-            PropertyName = propertyName,
-            Offset = startPosition,
-            Length = length,
-            Index = index
-        };
-
-        MarkItems.Add(dataStructureItem);
-    }
-
     public void MarkProperty(string propertyName, string prefix, int index)
     {
         if (!IsMarkEnabled)
@@ -82,31 +64,6 @@ public class DataStructure : IDataStructure
         {
             PropertyName = propertyName
         };
-        MarkItems.Add(dataStructureItem);
-    }
-
-    /// <summary>
-    /// Adds a marker for a value that is not byte aligned, covering the bytes the bits fall within
-    /// </summary>
-    public void MarkBits(ItemType type, string name, object value, int bitOffset, int bitLength, string[]? tags = null)
-    {
-        if (!IsMarkEnabled)
-        {
-            return;
-        }
-
-        var dataStructureItem = new ValueItem
-        {
-            ItemType = type,
-            Name = name,
-            Value = value,
-            Offset = bitOffset >> 3,
-            Length = ((bitOffset & 7) + bitLength + 7) >> 3,
-            BitOffset = bitOffset,
-            BitLength = bitLength,
-            Tags = tags ?? []
-        };
-
         MarkItems.Add(dataStructureItem);
     }
 

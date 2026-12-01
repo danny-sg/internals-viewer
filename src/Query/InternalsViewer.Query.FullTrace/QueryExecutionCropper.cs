@@ -7,7 +7,9 @@ namespace InternalsViewer.Query.FullTrace;
 
 internal static class QueryExecutionCropper
 {
-    private static string? Function { get; } = TraceStageDefinition.Find(TraceStageRole.Query)?.Function;
+    private static Lazy<string?> FunctionLazy { get; } = new(() => TraceStageDefinition.Find(TraceStageRole.Query)?.Function);
+
+    private static string? Function => FunctionLazy.Value;
 
     public static bool IsQueryExecution(CallTreeNode node) => node.Frame is not null && node.Symbol == Function;
 

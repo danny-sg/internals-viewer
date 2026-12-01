@@ -306,7 +306,7 @@ public class TraceRowReturnMarkMapTests
     }
 
     [Fact]
-    public void Ended_Ticks_Are_The_Latest_Call_Of_Each_Kind_To_Return_In_The_Range()
+    public void Ended_Ticks_Are_The_Latest_Call_Of_Each_Type_To_Return_In_The_Range()
     {
         var marks = Build([(10, 100, RowStatus), (110, 120, RowStatus), (130, 140, EndStatus)],
                           [(12, 15, RowStatus), (20, 25, RowStatus), (30, 35, EndStatus)]);

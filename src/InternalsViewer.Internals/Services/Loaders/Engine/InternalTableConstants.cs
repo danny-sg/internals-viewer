@@ -8,8 +8,6 @@ public static class InternalTableConstants
 
     public static readonly (int ObjectId, int IndexId) RowsetId = (5, 0);
 
-    public static readonly (int ObjectId, int IndexId) AllocationUnitsId = (7, 0);
-
     public static readonly (int ObjectId, int IndexId) FilesId = (24, 1);
 
     public static readonly (int ObjectId, int IndexId) ObjectsId = (34, 1);

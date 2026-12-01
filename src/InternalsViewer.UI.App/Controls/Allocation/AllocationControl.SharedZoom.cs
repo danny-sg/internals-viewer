@@ -27,9 +27,16 @@ public sealed partial class AllocationControl
     private static Task<double?>? SavedZoom { get; set; }
 
     private void RegisterSharedZoom()
-        => WeakReferenceMessenger.Default.Register<AllocationControl, AllocationZoomChangedMessage>(
+    {
+        if (WeakReferenceMessenger.Default.IsRegistered<AllocationZoomChangedMessage>(this))
+        {
+            return;
+        }
+
+        WeakReferenceMessenger.Default.Register<AllocationControl, AllocationZoomChangedMessage>(
             this,
             static (r, m) => r.ApplySharedZoom(m.Value));
+    }
 
     private void UnregisterSharedZoom() => WeakReferenceMessenger.Default.Unregister<AllocationZoomChangedMessage>(this);
 

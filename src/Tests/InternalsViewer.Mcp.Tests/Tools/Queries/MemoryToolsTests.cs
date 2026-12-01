@@ -121,7 +121,7 @@ public class MemoryToolsTests
 
         Assert.Contains("memory history: 1 watched blocks, 2 writes", text);
         Assert.Contains("1 blocks selected", text);
-        Assert.Contains("#  Address  Size  Kind      Iterator  Thread  From  To    Writes  Allocated in", text);
+        Assert.Contains("#  Address  Size  Type      Iterator  Thread  From  To    Writes  Allocated in", text);
         Assert.Contains("0  0xA      16    iterator  0x9000    7       16:0  1F:0  2       sqlmin!CQScanRowsetNew::GetRow", text);
         Assert.DoesNotContain("block 0", text);
     }
@@ -133,14 +133,14 @@ public class MemoryToolsTests
 
         var tools = new MemoryTools(resolver);
 
-        Assert.Contains("0 blocks selected", await tools.MemoryHistory(kind: "inline"));
-        Assert.Contains("1 blocks selected", await tools.MemoryHistory(kind: "iterator", iterator: "0x9000"));
+        Assert.Contains("0 blocks selected", await tools.MemoryHistory(blockType: "inline"));
+        Assert.Contains("1 blocks selected", await tools.MemoryHistory(blockType: "iterator", iterator: "0x9000"));
         Assert.Contains("1 blocks selected", await tools.MemoryHistory(address: "0x12"));
         Assert.Contains("0 blocks selected", await tools.MemoryHistory(address: "0x1A"));
         Assert.Contains("1 blocks selected", await tools.MemoryHistory(allocatedIn: "CQScanRowsetNew::"));
         Assert.Contains("0 blocks selected", await tools.MemoryHistory(allocatedIn: "CBpBatch::"));
 
-        await Assert.ThrowsAsync<McpException>(() => tools.MemoryHistory(kind: "batch"));
+        await Assert.ThrowsAsync<McpException>(() => tools.MemoryHistory(blockType: "batch"));
     }
 
     [Fact]

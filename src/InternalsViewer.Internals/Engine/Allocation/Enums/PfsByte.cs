@@ -45,16 +45,6 @@ public readonly struct PfsByte(byte value) : IEquatable<PfsByte>
 
     public bool IsAllocated => (Value & 0x40) != 0;
 
-    public static bool operator ==(PfsByte left, PfsByte right)
-    {
-        return left.Equals(right);
-    }
-
-    public static bool operator !=(PfsByte left, PfsByte right)
-    {
-        return !(left == right);
-    }
-
     public override string ToString()
     {
         var stringBuilder = new StringBuilder("PFS Status: ");

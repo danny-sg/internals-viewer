@@ -22,8 +22,18 @@ Version|All
 # Verb|<Verb>
 #     a function named Verb then a type, such as CreateBuffer, acts on that type. A field such a function writes that has
 #     no name from what it points to is named after the type, such as Buffer. Longer verbs are tried first.
+# Read Verb|<Verb>
+#     a verb that names a field from a function that reads it, such as Get in GetBuffer. It is only used when no writer
+#     or target names the field, and only for a method of the object's class that reads that field alone.
 # Noise Word|<Word>
 #     a word dropped from the end of the type a function acts on, such as Helper in CloseHelper, so it names nothing.
+# Stop Word|<Word>
+#     a word that ends the type a function acts on, such as For in GenerateShowplanForQDS, which acts on a Showplan. A
+#     function whose type starts with one, such as PrepareForQP, changes the state of the object rather than acting on
+#     a type, so it names nothing.
+# Allowed Phrase|<Phrase>
+#     a phrase that holds a stop word but is part of a type, written as it appears in a function name, such as InRow in
+#     CreateInRowExprAccessor or GroupBy in InitGroupByBindings. The stop word in it does not end the type.
 # Abbreviation|<Short>|<Full>
 #     a word written out in full in every name the tool makes, such as Stats as Statistics.
 # Operator|<Class Pattern>
@@ -170,6 +180,8 @@ Verb|Resolve
 Verb|Track
 Verb|Cache
 Verb|Map
+Read Verb|Get
+Read Verb|Set
 Verb|Wrap
 Noise Word|Helper
 Noise Word|Internal
@@ -177,6 +189,22 @@ Noise Word|Common
 Noise Word|Impl
 Noise Word|Ex
 Noise Word|Imp
+Stop Word|For
+Stop Word|To
+Stop Word|From
+Stop Word|With
+Stop Word|In
+Stop Word|On
+Stop Word|Into
+Stop Word|At
+Stop Word|By
+Stop Word|As
+Stop Word|And
+Stop Word|Or
+Stop Word|This
+Allowed Phrase|InRow
+Allowed Phrase|GroupBy
+Allowed Phrase|OrderBy
 Abbreviation|Stats|Statistics
 Abbreviation|Stat|Statistic
 Abbreviation|Obj|Object

@@ -50,8 +50,4 @@ public sealed class RowGroup
     public long SizeInBytes => Segments.Sum(s => s.OnDiskSize);
 
     public bool IsCompressed => State == RowGroupState.Compressed;
-
-    public bool IsDeltaStore => State is RowGroupState.Open or RowGroupState.Closed;
-
-    public bool HasExpectedSegments => IsCompressed == Segments.Count > 0;
 }

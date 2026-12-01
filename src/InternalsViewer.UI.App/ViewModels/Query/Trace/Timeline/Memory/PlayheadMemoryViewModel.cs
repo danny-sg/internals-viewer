@@ -863,15 +863,15 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
         var existing = fields.FirstOrDefault(f => f.Offset == offset);
 
-        var kind = existing is not null
-            ? UserLayoutFile.GetKind(existing)
-            : length == sizeof(ulong) ? UserLayoutFile.PointerKind : UserLayoutFile.NumberKind;
+        var fieldType = existing is not null
+            ? UserLayoutFile.GetFieldType(existing)
+            : length == sizeof(ulong) ? UserLayoutFile.PointerFieldType : UserLayoutFile.NumberFieldType;
 
         IReadOnlyList<string> types = layout.GetClassNames(type) is { Count: > 0 } chain ? chain : [type];
 
         var name = existing?.Name ?? string.Empty;
 
-        FieldConfigureRequested?.Invoke(this, new MemoryFieldRequest(layout, type, types, offset, length, name, kind, 1));
+        FieldConfigureRequested?.Invoke(this, new MemoryFieldRequest(layout, type, types, offset, length, name, fieldType, 1));
     }
 
     partial void OnSelectedTabChanged(int value)

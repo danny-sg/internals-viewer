@@ -54,6 +54,10 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
 
     private const int MaximumMatchSamples = 3;
 
+    private const string NamedFromText = "Named From";
+
+    private const string NamedFromReadText = "Named From Read By";
+
     public static string GetStructureName(string className)
         => className.IndexOf(TemplateStart) is > 0 and var start ? className[..start] : className;
 
@@ -165,7 +169,7 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
         return new MatchedField(item.ClassName,
                                 primary.Offset,
                                 size,
-                                primary.Kind,
+                                primary.ValueType,
                                 name,
                                 confidence,
                                 held.Sum(m => m.InstanceCount),
@@ -186,9 +190,9 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
 
         var later = primary switch
         {
-            { Kind: KnownValueKind.Text } => string.Empty,
+            { ValueType: KnownValueType.Text } => string.Empty,
             { ChangedCount: 0 } => $", {ConstantName}",
-            _ => $", Then {string.Join(Separator, primary.LaterValues.Select(v => GetValueText(primary.Kind, v)))}"
+            _ => $", Then {string.Join(Separator, primary.LaterValues.Select(v => GetValueText(primary.ValueType, v)))}"
         };
 
         var upper = primary.UpperValues.Count > 0
@@ -206,8 +210,8 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
         return $"Holds {values} From {sources}{later}{upper}{supporting}{ambiguous}";
     }
 
-    private static string GetValueText(KnownValueKind kind, ulong value)
-        => kind == KnownValueKind.Page ? KnownValue.GetPageText(value) : value.ToString(CultureInfo.InvariantCulture);
+    private static string GetValueText(KnownValueType valueType, ulong value)
+        => valueType == KnownValueType.Page ? KnownValue.GetPageText(value) : value.ToString(CultureInfo.InvariantCulture);
 
     private static InferredField WithOrdinal(InferredField field, int ordinal)
         => field with
@@ -218,7 +222,7 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
 
     private InferredField? InferSlot(ClassEvidence item, SlotEvidence slot)
     {
-        var observed = slot.Kinds.Where(k => k.Key != ValueKind.Null).ToList();
+        var observed = slot.ValueTypeCounts.Where(k => k.Key != ObservedValueType.Null).ToList();
 
         if (observed.Count == 0)
         {
@@ -227,14 +231,14 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
 
         var total = observed.Sum(k => k.Value);
 
-        var (kind, count) = observed.MaxBy(k => k.Value);
+        var (valueType, count) = observed.MaxBy(k => k.Value);
 
         var share = (double)count / total;
 
-        var target = kind switch
+        var target = valueType switch
         {
-            ValueKind.Object or ValueKind.VirtualTable => GetCommonClass(slot.Targets),
-            ValueKind.List => GetCommonClass(slot.Elements),
+            ObservedValueType.Object or ObservedValueType.VirtualTable => GetCommonClass(slot.Targets),
+            ObservedValueType.List => GetCommonClass(slot.Elements),
             _ => null
         };
 
@@ -242,24 +246,21 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
 
         var face = slot.Interfaces.Count > 0 ? slot.Interfaces.MaxBy(i => i.Value).Key : null;
 
-        if (kind == ValueKind.VirtualTable && slot.Offset > 0 && face is null && target is not null && !chain.Contains(target))
+        if (valueType == ObservedValueType.VirtualTable && slot.Offset > 0 && face is null && target is not null && !chain.Contains(target))
         {
-            kind = ValueKind.Embedded;
+            valueType = ObservedValueType.Embedded;
         }
 
-        var actor = GetActor(slot);
+        var actor = GetActor(slot.Writers, definition.GetActedType);
 
-        var name = face is not null && kind == ValueKind.Object && slot.TargetOffsets.Any(o => o > 0)
-            ? GetInterfaceName(GetName(kind, target, slot), face)
-            : kind is ValueKind.Number or ValueKind.Address or ValueKind.Block or ValueKind.Code
-                ? GetSlotName(item, slot, chain, actor) ?? GetName(kind, target, slot, face)
-                : kind == ValueKind.Self && actor is not null
-                    ? actor.Value.Type
-                    : GetName(kind, target, slot, face);
+        var reader = GetActor(slot.SoleReaders.Where(r => IsOwnFunction(item, chain, r.Key)), definition.GetReadType);
+
+        var (name, isReadName) = GetFieldName(item, slot, valueType, target, face, chain, actor, reader);
 
         var confidence = share < Agreement
             ? InferenceConfidence.Low
-            : slot.InstanceCount >= ConfidentInstances && kind is not (ValueKind.Number or ValueKind.Block or ValueKind.Address)
+            : slot.InstanceCount >= ConfidentInstances
+              && valueType is not (ObservedValueType.Number or ObservedValueType.Block or ObservedValueType.Address)
                 ? InferenceConfidence.High
                 : InferenceConfidence.Medium;
 
@@ -267,13 +268,15 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
 
         return new InferredField(item.ClassName,
                                  slot.Offset,
-                                 kind,
+                                 valueType,
                                  target,
                                  name,
                                  confidence,
                                  slot.InstanceCount,
                                  writers,
-                                 GetEvidence(kind, slot, observed) + GetActorEvidence(actor),
+                                 GetEvidence(valueType, slot, observed)
+                                 + GetActorEvidence(actor, NamedFromText)
+                                 + (isReadName ? GetActorEvidence(reader, NamedFromReadText) : string.Empty),
                                  face,
                                  GetDeclaringClass(slot, chain));
     }
@@ -307,32 +310,77 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
                    .GroupBy(c => definition.GetDisplayName(c).Replace(" ", string.Empty, StringComparison.Ordinal))
                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
-    private (string Function, string Type)? GetActor(SlotEvidence slot)
-        => slot.Writers.OrderByDescending(w => w.Value)
-                       .Select(w => w.Key)
-                       .Where(w => !IsLifetimeFunction(w))
-                       .Select(w => definition.GetActedType(w) is { Length: > 0 } type ? (w, type) : ((string, string)?)null)
-                       .FirstOrDefault(a => a is not null);
+    private static (string Function, string Type)? GetActor(IEnumerable<KeyValuePair<string, int>> functions,
+                                                            Func<string, string?> getType)
+        => functions.OrderByDescending(f => f.Value)
+                    .Select(f => f.Key)
+                    .Where(f => !IsLifetimeFunction(f))
+                    .Select(f => getType(f) is { Length: > 0 } type ? (f, type) : ((string, string)?)null)
+                    .FirstOrDefault(a => a is not null);
 
-    private string? GetSlotName(ClassEvidence item, SlotEvidence slot, List<string> chain, (string Function, string Type)? actor)
+    private (string Name, bool IsRead) GetFieldName(ClassEvidence item,
+                                                    SlotEvidence slot,
+                                                    ObservedValueType valueType,
+                                                    string? target,
+                                                    string? face,
+                                                    List<string> chain,
+                                                    (string Function, string Type)? actor,
+                                                    (string Function, string Type)? reader)
+    {
+        if (face is not null && valueType == ObservedValueType.Object && slot.TargetOffsets.Any(o => o > 0))
+        {
+            return (GetInterfaceName(GetName(valueType, target, slot), face), false);
+        }
+
+        if (valueType is not (ObservedValueType.Number or ObservedValueType.Address or ObservedValueType.Block or ObservedValueType.Code))
+        {
+            return valueType switch
+            {
+                ObservedValueType.Self when actor is { } found => (found.Type, false),
+                ObservedValueType.Self or ObservedValueType.Text when reader is { } found => (found.Type, true),
+                _ => (GetName(valueType, target, slot, face), false)
+            };
+        }
+
+        var owner = GetWriterClass(slot);
+
+        if (owner is not null && !IsOwnClass(item, chain, owner))
+        {
+            return (GetSlotName(owner), false);
+        }
+
+        if (actor is { } writer)
+        {
+            return (writer.Type, false);
+        }
+
+        if (reader is { } read)
+        {
+            return (read.Type, true);
+        }
+
+        return (owner is null ? GetName(valueType, target, slot, face) : GetSlotName(owner), false);
+    }
+
+    private static string? GetWriterClass(SlotEvidence slot)
     {
         var writers = slot.Writers.OrderByDescending(w => w.Value)
                                   .Select(w => w.Key.Split(ScopeSeparator))
                                   .Where(p => p.Length >= 2)
                                   .ToList();
 
-        var owner = (writers.FirstOrDefault(p => !IsLifetimeFunction(string.Join(ScopeSeparator, p))) ?? writers.FirstOrDefault())?[^2];
-
-        var isForeign = owner is not null
-                        && !chain.Contains(owner)
-                        && GetStructureName(owner) != GetStructureName(item.ClassName);
-
-        return isForeign || actor is null
-            ? owner is null ? null : $"{definition.GetDisplayName(owner)} {SlotName}"
-            : actor.Value.Type;
+        return (writers.FirstOrDefault(p => !IsLifetimeFunction(string.Join(ScopeSeparator, p))) ?? writers.FirstOrDefault())?[^2];
     }
 
-    private string GetActorEvidence((string Function, string Type)? actor)
+    private string GetSlotName(string owner) => $"{definition.GetDisplayName(owner)} {SlotName}";
+
+    private static bool IsOwnFunction(ClassEvidence item, List<string> chain, string function)
+        => function.Split(ScopeSeparator) is { Length: >= 2 } parts && IsOwnClass(item, chain, parts[^2]);
+
+    private static bool IsOwnClass(ClassEvidence item, List<string> chain, string className)
+        => chain.Contains(className) || GetStructureName(className) == GetStructureName(item.ClassName);
+
+    private string GetActorEvidence((string Function, string Type)? actor, string source)
     {
         if (actor is not { } found)
         {
@@ -341,7 +389,7 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
 
         var hint = KnownTypes.GetValueOrDefault(found.Type.Replace(" ", string.Empty, StringComparison.Ordinal));
 
-        return hint is null ? $" Named From {found.Function}" : $" Named From {found.Function}, Type Hint {hint}";
+        return hint is null ? $" {source} {found.Function}" : $" {source} {found.Function}, Type Hint {hint}";
     }
 
     private static bool IsLifetimeFunction(string function)
@@ -352,22 +400,23 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
                && GetStructureName(parts[^1]).TrimStart(DestructorMark) == GetStructureName(parts[^2]);
     }
 
-    private string GetName(ValueKind kind, string? target, SlotEvidence slot, string? face = null) => kind switch
+    private string GetName(ObservedValueType valueType, string? target, SlotEvidence slot, string? face = null) => valueType switch
     {
-        ValueKind.VirtualTable when slot.Offset == 0 => VirtualTableName,
-        ValueKind.VirtualTable => face is null ? InterfaceName : $"{definition.GetDisplayName(face)} {InterfaceName}",
-        ValueKind.Embedded when target is not null => definition.GetName(GetClassChain(target)) ?? definition.GetDisplayName(target),
-        ValueKind.Object when target is not null => definition.GetName(GetClassChain(target)) ?? definition.GetDisplayName(target),
-        ValueKind.List when target is not null
+        ObservedValueType.VirtualTable when slot.Offset == 0 => VirtualTableName,
+        ObservedValueType.VirtualTable => face is null ? InterfaceName : $"{definition.GetDisplayName(face)} {InterfaceName}",
+        ObservedValueType.Embedded when target is not null
+            => definition.GetName(GetClassChain(target)) ?? definition.GetDisplayName(target),
+        ObservedValueType.Object when target is not null => definition.GetName(GetClassChain(target)) ?? definition.GetDisplayName(target),
+        ObservedValueType.List when target is not null
             => definition.GetListName(GetClassChain(target)) ?? $"{definition.GetDisplayName(target)} {ListName}",
-        ValueKind.List => ListName,
-        ValueKind.Text => TextName,
-        ValueKind.Code => FunctionName,
-        ValueKind.Number => NumberName,
-        ValueKind.Self when slot.TargetOffsets.All(o => o == slot.Offset || o == slot.Offset - PointerSize) => LinkName,
-        ValueKind.Self => SelfName,
-        ValueKind.Owner => OwnerName,
-        ValueKind.Address => AddressName,
+        ObservedValueType.List => ListName,
+        ObservedValueType.Text => TextName,
+        ObservedValueType.Code => FunctionName,
+        ObservedValueType.Number => NumberName,
+        ObservedValueType.Self when slot.TargetOffsets.All(o => o == slot.Offset || o == slot.Offset - PointerSize) => LinkName,
+        ObservedValueType.Self => SelfName,
+        ObservedValueType.Owner => OwnerName,
+        ObservedValueType.Address => AddressName,
         _ => BlockName
     };
 
@@ -416,21 +465,21 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
         return null;
     }
 
-    private static string GetEvidence(ValueKind kind, SlotEvidence slot, List<KeyValuePair<ValueKind, int>> observed)
+    private static string GetEvidence(ObservedValueType valueType, SlotEvidence slot, List<KeyValuePair<ObservedValueType, int>> observed)
     {
-        var detail = kind switch
+        var detail = valueType switch
         {
-            ValueKind.Object or ValueKind.VirtualTable or ValueKind.Embedded => Describe(slot.Targets)
+            ObservedValueType.Object or ObservedValueType.VirtualTable or ObservedValueType.Embedded => Describe(slot.Targets)
                                                           + (slot.TargetOffsets.Any(o => o != 0)
                                                               ? $" Into {string.Join(Separator, slot.TargetOffsets.Select(Hex))}"
                                                               : string.Empty),
-            ValueKind.List => Describe(slot.Elements),
-            ValueKind.Text => string.Join(Separator, slot.Texts.Select(t => $"'{t}'")),
-            ValueKind.Number or ValueKind.Address => string.Join(Separator, slot.Numbers.Select(n => $"0x{n:X}")),
-            ValueKind.Self or ValueKind.Owner => $"Into {string.Join(Separator, slot.TargetOffsets.Select(Hex))}",
-            ValueKind.Block when slot.Followed.Count > 0
+            ObservedValueType.List => Describe(slot.Elements),
+            ObservedValueType.Text => string.Join(Separator, slot.Texts.Select(t => $"'{t}'")),
+            ObservedValueType.Number or ObservedValueType.Address => string.Join(Separator, slot.Numbers.Select(n => $"0x{n:X}")),
+            ObservedValueType.Self or ObservedValueType.Owner => $"Into {string.Join(Separator, slot.TargetOffsets.Select(Hex))}",
+            ObservedValueType.Block when slot.Followed.Count > 0
                 => $"{string.Join(Separator, slot.Sites)} -> {string.Join(Separator, slot.Followed)}",
-            ValueKind.Block => string.Join(Separator, slot.Sites),
+            ObservedValueType.Block => string.Join(Separator, slot.Sites),
             _ => string.Empty
         };
 

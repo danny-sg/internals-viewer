@@ -15,7 +15,7 @@ namespace InternalsViewer.Internals.Services.Pages.Parsers;
 /// The header is held in a single record with one variable length column per property, so a property is located by its column id
 /// rather than a fixed offset
 /// </remarks>
-public sealed class FileHeaderPageParser : PageParser, IPageParser<FileHeaderPage>
+public sealed class FileHeaderPageParser : PageParser, IPageParser
 {
     private const int GuidSize = 16;
 

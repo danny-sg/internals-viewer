@@ -42,6 +42,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
     private const string ItemField = "Item";
 
+    private const string ArraySuffix = "[]";
+
     private const int MaximumBytesShown = 16;
 
     private const string SelfName = "this";
@@ -125,6 +127,9 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         var type = history.GetLayoutType(owner.Block);
 
         var definition = MemoryTabTable.Default.Find(history.Store.Layout, type)
+                         ?? (type is not null && history.IsDeclaredArray(owner.Block)
+                             ? new MemoryTab(type + ArraySuffix, type, MemoryTabLayout.Row)
+                             : null)
                          ?? (type is not null && history.Store.Layout.HasUserFields(type)
                              ? new MemoryTab(type, type, MemoryTabLayout.Column)
                              : null);
@@ -580,7 +585,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                              GetBytes,
                              owner.History.GetFunctionLabel,
                              (field, slot, value) => GetOperandCell(owner, field, slot, value),
-                             GetTextCell)
+                             GetTextCell,
+                             owner.History.Labels)
             : PutInfrastructureLast(CreateFieldTable(owner.History.Store.Layout,
                                                      GetPointerCell,
                                                      item.Address,
@@ -590,7 +596,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                                      GetBytes,
                                                      owner.History.GetFunctionLabel,
                                                      GetTextCell,
-                                                     (field, _, value) => GetBitmapCell(owner, item, field, value)),
+                                                     (field, _, value) => GetBitmapCell(owner, item, field, value),
+                                                     owner.History.Labels),
                                     item.Fields);
 
         if (IsInstructionArray(owner, item))
@@ -651,7 +658,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                    GetBytes,
                                    owner.History.GetFunctionLabel,
                                    null,
-                                   GetTextCell);
+                                   GetTextCell,
+                                   owner.History.Labels);
 
         var key = string.Join(";", slots.Rows.Select(r => string.Join(",", r)));
 

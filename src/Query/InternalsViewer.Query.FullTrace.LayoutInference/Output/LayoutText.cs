@@ -5,7 +5,7 @@ namespace InternalsViewer.Query.FullTrace.LayoutInference.Output;
 
 internal static class LayoutText
 {
-    public static string GetKind(MemoryField field) => field switch
+    public static string GetFieldType(MemoryField field) => field switch
     {
         { IsText: true } => "Text",
         { Structure: { } structure } => structure,

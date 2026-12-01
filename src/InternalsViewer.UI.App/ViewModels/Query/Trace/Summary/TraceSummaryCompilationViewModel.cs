@@ -112,7 +112,7 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
     }
 
     private static TraceSummaryNode CreateToken(TraceToken token, int index)
-        => new(token.Text.Length > 0 ? token.Text : token.KindName, string.Empty, $"{KeyPrefix}/tokens/{index}")
+        => new(token.Text.Length > 0 ? token.Text : token.TokenTypeName, string.Empty, $"{KeyPrefix}/tokens/{index}")
         {
             Call = token.Node,
             CallIndex = token.CallIndex,
@@ -141,7 +141,7 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
 
                 position = end;
 
-                nodes.AddRange(CreateSnapshot(history, tree.GetSnapshot(end, index), end, stageKey));
+                nodes.AddRange(CreateSnapshot(history, tree.GetSnapshot(end, index, labels: history.Labels), end, stageKey));
             }
 
             if (stage.IsSection && nodes.Count == 0)

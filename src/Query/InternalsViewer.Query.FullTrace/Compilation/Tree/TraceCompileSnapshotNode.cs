@@ -17,6 +17,12 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public int Offset { get; init; } = -1;
 
+    public IReadOnlyDictionary<string, int> FieldOffsets { get; init; } = new Dictionary<string, int>();
+
+    public int ObjectSize { get; init; }
+
+    public ulong FieldAddress { get; init; }
+
     public int GroupId { get; init; } = -1;
 
     public IReadOnlyList<int> ChildGroups { get; init; } = [];
@@ -37,6 +43,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyList<TraceCompileProperty> Properties { get; init; } = [];
 
+    public IReadOnlyList<string> UnusedFields { get; init; } = [];
+
     public bool IsList { get; init; }
 
     public bool IsNested { get; init; }
@@ -45,15 +53,21 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsCurrent { get; init; }
 
+    public bool IsSteppable { get; init; }
+
+    public TracePoint? PreviousStep { get; init; }
+
+    public TracePoint? NextStep { get; init; }
+
+    public string? StepTurnsOn { get; init; }
+
     public bool IsOwned { get; init; }
 
     public bool IsInput { get; init; }
 
-    public bool IsWrapped { get; init; }
-
     public bool IsCollapsed { get; init; }
 
-    public bool IsNameOnly { get; init; }
+    public bool IsFromHeader { get; init; }
 
     public bool IsObjectLink { get; init; }
 

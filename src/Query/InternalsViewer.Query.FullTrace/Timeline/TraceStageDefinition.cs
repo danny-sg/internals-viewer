@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed record TraceStageDefinition(string Type, string Function, string Name, TraceStageRole Role, int? LevelSlot, string? Colour)
 {
-    private const string StagesKind = "Stages";
+    private const string StagesFileType = "Stages";
 
     private const string HeaderKey = "Type";
 
@@ -14,9 +14,13 @@ public sealed record TraceStageDefinition(string Type, string Function, string N
 
     private const int ColumnCount = 6;
 
-    public static IReadOnlyList<TraceStageDefinition> All { get; } = ReadDefault();
+    public static IReadOnlyList<TraceStageDefinition> All => AllLazy.Value;
 
-    public static IReadOnlyList<TraceStageDefinition> Highlights { get; } = [.. All.Where(d => d.Colour is not null)];
+    public static IReadOnlyList<TraceStageDefinition> Highlights => HighlightsLazy.Value;
+
+    private static Lazy<List<TraceStageDefinition>> AllLazy { get; } = new(ReadDefault);
+
+    private static Lazy<List<TraceStageDefinition>> HighlightsLazy { get; } = new(() => [.. All.Where(d => d.Colour is not null)]);
 
     public static TraceStageDefinition? Find(TraceStageRole role) => All.FirstOrDefault(d => d.Role == role);
 
@@ -43,7 +47,7 @@ public sealed record TraceStageDefinition(string Type, string Function, string N
 
             if (columns.Length != ColumnCount || !TryReadRole(columns[3], out var role))
             {
-                throw new InvalidDataException($"{DefinitionFile.GetFileName(StagesKind)} has a line that is not {Header}: {line}");
+                throw new InvalidDataException($"{DefinitionFile.GetFileName(StagesFileType)} has a line that is not {Header}: {line}");
             }
 
             definitions.Add(new TraceStageDefinition(columns[0],
@@ -66,10 +70,5 @@ public sealed record TraceStageDefinition(string Type, string Function, string N
 
     private static int? ReadSlot(string text) => text.Length == 0 ? null : int.Parse(text, CultureInfo.InvariantCulture);
 
-    private static List<TraceStageDefinition> ReadDefault()
-    {
-        using var reader = DefinitionFile.Open(StagesKind);
-
-        return Read(reader);
-    }
+    private static List<TraceStageDefinition> ReadDefault() => DefinitionFile.Read(StagesFileType, Read);
 }

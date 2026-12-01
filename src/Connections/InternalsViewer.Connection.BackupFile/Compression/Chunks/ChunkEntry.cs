@@ -10,5 +10,4 @@ internal readonly record struct ChunkEntry(long ChunkOffset,
                                            long DecompressedOffset,
                                            int DecompressedLength)
 {
-    public long DecompressedEnd => DecompressedOffset + DecompressedLength;
 }

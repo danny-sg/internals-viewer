@@ -135,7 +135,6 @@ public sealed class McpServerHost(IServiceProvider services, ILogger<McpServerHo
                .WithTools<TimelineTools>()
                .WithTools<MemoryTools>()
                .WithTools<MemoryWatchTools>()
-               .WithTools<ObjectGraphTools>()
                .WithTools<PageTools>()
                .WithTools<PageCommandTools>()
                .WithTools<QueryPageTools>()

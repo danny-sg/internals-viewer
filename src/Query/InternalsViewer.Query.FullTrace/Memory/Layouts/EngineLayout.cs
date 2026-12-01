@@ -126,7 +126,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public OleDbBindingLayout OleDbBinding { get; } = new(Get(structures, "tagDBBINDING"));
 
-    internal static IReadOnlyList<EngineLayout> All { get; } = EngineLayoutReader.ReadAll();
+    internal static IReadOnlyList<EngineLayout> All => AllLazy.Value;
+
+    private static Lazy<IReadOnlyList<EngineLayout>> AllLazy { get; } = new(EngineLayoutReader.ReadAll);
 
     private Dictionary<string, MemoryStructure> Structures { get; set; } = new(structures);
 
@@ -471,8 +473,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         public int Size { get; } = structure.Size;
 
-        public int InfrequentSize { get; } = infrequent.Size;
-
         public MemoryField RecordOffsetField { get; } = structure.Get("Record Offset");
 
         public MemoryField OrdinalField { get; } = structure.Get("Ordinal");
@@ -496,8 +496,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField InfrequentDataField { get; } = structure.Get("Infrequent Data");
 
         public MemoryField LengthOffsetField { get; } = infrequent.Get("Length Offset");
-
-        public int GetColumnCount(int size) => size / (Size + InfrequentSize);
     }
 
     public sealed class ColumnReferenceLayout(MemoryStructure structure,

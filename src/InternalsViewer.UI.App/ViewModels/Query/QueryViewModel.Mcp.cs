@@ -202,6 +202,7 @@ public partial class QueryViewModel : IMcpContextSource, IQueryCommands
                     b.Unavailable?.Invoke(this) ?? McpOptionUnavailable.None))
             ],
             Timeline = TraceTimeline is null ? null : TraceTimelineTab.Controller?.GetState(),
+            Trees = GetTrees(),
             Selection = new McpSelection
             {
                 Event = SelectedEvent,
@@ -282,27 +283,6 @@ public partial class QueryViewModel : IMcpContextSource, IQueryCommands
     public Task ShowMemoryAsync(int block, ulong address, TracePosition position)
     {
         TraceTimelineTab.OpenMemory(block, address, position);
-
-        return Task.CompletedTask;
-    }
-
-    public Task ShowObjectGraphAsync(int? block, TracePosition? position)
-    {
-        if (block is not { } index)
-        {
-            if (Trace is not { } trace
-                || TraceTimeline is not { } timeline
-                || TraceStartCall.Find(trace.Store.Calls, timeline) is not { } start)
-            {
-                throw new InvalidOperationException("The trace has no first call to start the Object Graph from.");
-            }
-
-            TraceTimelineTab.OpenObjectGraph(start);
-
-            return Task.CompletedTask;
-        }
-
-        TraceTimelineTab.OpenReferenceGraph(index, position ?? MemoryHistory.Store.Blocks[index].FromPosition);
 
         return Task.CompletedTask;
     }

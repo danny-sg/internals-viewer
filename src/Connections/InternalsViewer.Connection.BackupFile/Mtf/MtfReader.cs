@@ -3,7 +3,6 @@ using InternalsViewer.Connection.BackupFile.Mtf.Blocks.Descriptors;
 using InternalsViewer.Connection.BackupFile.Mtf.Blocks.Descriptors.SqlServer;
 using InternalsViewer.Connection.BackupFile.Mtf.Blocks.Os;
 using InternalsViewer.Connection.BackupFile.Mtf.Blocks.Os.Windows;
-using InternalsViewer.Connection.BackupFile.Mtf.Streams;
 
 namespace InternalsViewer.Connection.BackupFile.Mtf;
 
@@ -63,14 +62,7 @@ internal sealed class MtfReader : BinaryReader
         return true;
     }
 
-    public static bool IsKnownBlockType(BlockType blockType) => DescriptorBlockFactories.ContainsKey(blockType);
-
     public static IEnumerable<BlockType> KnownBlockTypes => DescriptorBlockFactories.Keys;
-
-    public StreamHeader ReadStreamHeader()
-    {
-        return new StreamHeader(this);
-    }
 
     public BlockType PeekNextBlockType()
     {

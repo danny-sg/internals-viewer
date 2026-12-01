@@ -9,5 +9,4 @@ namespace InternalsViewer.Internals.Interfaces.Services.Records;
 /// </remarks>
 public readonly record struct LobDataPrefix(byte[] Data, int TotalLength)
 {
-    public bool IsComplete => Data.Length == TotalLength;
 }

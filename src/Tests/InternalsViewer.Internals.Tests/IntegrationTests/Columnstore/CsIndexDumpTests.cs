@@ -23,11 +23,11 @@ public sealed class CsIndexDumpTests(ITestOutputHelper testOutput) : ProviderTes
 {
     private const string TableName = "SegLocalDict";
 
-    private const int SegmentKind = 1;
+    private const int SegmentObjectType = 1;
 
-    private const int LocalDictionaryKind = 4;
+    private const int LocalDictionaryObjectType = 4;
 
-    private const int GlobalDictionaryKind = 2;
+    private const int GlobalDictionaryObjectType = 2;
 
     [RequiresConnectionStringFact("local")]
     public async Task Sweep_Last_Argument()
@@ -40,8 +40,8 @@ public sealed class CsIndexDumpTests(ITestOutputHelper testOutput) : ProviderTes
 
         var target = (await GetDictionaries(connection))[0];
 
-        foreach (var (label, kind, fourth) in new[] { ("segment", SegmentKind, target.Dictionary - 1),
-                                                      ("dictionary", LocalDictionaryKind, target.Dictionary) })
+        foreach (var (label, objectType, fourth) in new[] { ("segment", SegmentObjectType, target.Dictionary - 1),
+                                                      ("dictionary", LocalDictionaryObjectType, target.Dictionary) })
         {
             foreach (var last in new[] { 0, 1, 2, 3, 4 })
             {
@@ -50,7 +50,7 @@ public sealed class CsIndexDumpTests(ITestOutputHelper testOutput) : ProviderTes
                 try
                 {
                     await Execute(connection,
-                                  $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, {fourth}, {kind}, {last})");
+                                  $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, {fourth}, {objectType}, {last})");
                 }
                 catch (SqlException exception)
                 {
@@ -113,12 +113,12 @@ public sealed class CsIndexDumpTests(ITestOutputHelper testOutput) : ProviderTes
         foreach (var target in targets.Take(3))
         {
             await Execute(connection,
-                          $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, {target.RowGroup}, {SegmentKind}, 0)");
+                          $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, {target.RowGroup}, {SegmentObjectType}, 0)");
 
             messages.Clear();
 
             await Execute(connection,
-                          $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, 0, {GlobalDictionaryKind}, 0)");
+                          $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, 0, {GlobalDictionaryObjectType}, 0)");
 
             TestOutput.WriteLine($"=== {target.Label} ({messages.Count} messages) ===");
 
@@ -150,12 +150,14 @@ public sealed class CsIndexDumpTests(ITestOutputHelper testOutput) : ProviderTes
 
             // CSINDEX reports what the columnstore object pool is holding, so the segment is dumped first to load it
             await Execute(connection,
-                          $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, {target.Dictionary - 1}, {SegmentKind}, 0)");
+                          $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, {target.Dictionary - 1}, "
+                          + $"{SegmentObjectType}, 0)");
 
             messages.Clear();
 
             await Execute(connection,
-                          $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, {target.Dictionary}, {LocalDictionaryKind}, 0)");
+                          $"DBCC CSINDEX({databaseId}, {target.Hobt}, {target.Column + 1}, {target.Dictionary}, "
+                          + $"{LocalDictionaryObjectType}, 0)");
 
             TestOutput.WriteLine($"=== {TableName} column {target.Column} dictionary {target.Dictionary} ({messages.Count} messages) ===");
 

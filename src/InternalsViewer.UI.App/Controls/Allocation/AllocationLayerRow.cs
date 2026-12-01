@@ -8,7 +8,7 @@ using InternalsViewer.UI.App.Models.Allocations;
 
 namespace InternalsViewer.UI.App.Controls.Allocation;
 
-public enum AllocationLayerRowKind
+public enum AllocationLayerRowType
 {
     Layer,
     Index,
@@ -22,7 +22,7 @@ public sealed partial class AllocationLayerRow : ObservableObject
     private bool _isExpanded;
 
     private AllocationLayerRow(AllocationLayer layer,
-                               AllocationLayerRowKind kind,
+                               AllocationLayerRowType rowType,
                                string key,
                                int depth,
                                IReadOnlyList<AllocationLayerUnit> units,
@@ -32,7 +32,7 @@ public sealed partial class AllocationLayerRow : ObservableObject
                                bool isExpanded)
     {
         Layer = layer;
-        Kind = kind;
+        RowType = rowType;
         Key = key;
         Depth = depth;
         Units = units;
@@ -44,7 +44,7 @@ public sealed partial class AllocationLayerRow : ObservableObject
 
     public AllocationLayer Layer { get; }
 
-    public AllocationLayerRowKind Kind { get; }
+    public AllocationLayerRowType RowType { get; }
 
     public string Key { get; }
 
@@ -60,14 +60,14 @@ public sealed partial class AllocationLayerRow : ObservableObject
 
     public Visibility ExpanderVisibility => HasChildren ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility KeyVisibility => Kind == AllocationLayerRowKind.Layer ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility KeyVisibility => RowType == AllocationLayerRowType.Layer ? Visibility.Visible : Visibility.Collapsed;
 
     public string ExpanderGlyph => ((char)(IsExpanded ? 0xE70D : 0xE76C)).ToString();
 
-    public string ObjectName => Kind switch
+    public string ObjectName => RowType switch
     {
-        AllocationLayerRowKind.Layer => Layer.ObjectName,
-        AllocationLayerRowKind.Unit => Units[0].ColumnstoreUsage,
+        AllocationLayerRowType.Layer => Layer.ObjectName,
+        AllocationLayerRowType.Unit => Units[0].ColumnstoreUsage,
         _ => string.Empty
     };
 
@@ -75,11 +75,11 @@ public sealed partial class AllocationLayerRow : ObservableObject
 
     public string IndexTypeDescription { get; }
 
-    public string TypeDescription => Kind == AllocationLayerRowKind.Unit ? Units[0].AllocationUnitTypeDescription : IndexTypeDescription;
+    public string TypeDescription => RowType == AllocationLayerRowType.Unit ? Units[0].AllocationUnitTypeDescription : IndexTypeDescription;
 
-    public Thickness TextMargin => new(Kind == AllocationLayerRowKind.Unit ? 28 : 12, 0, 12, 0);
+    public Thickness TextMargin => new(RowType == AllocationLayerRowType.Unit ? 28 : 12, 0, 12, 0);
 
-    public long TotalPages => Kind == AllocationLayerRowKind.Layer ? Layer.TotalPages : Units.Sum(u => u.TotalPages);
+    public long TotalPages => RowType == AllocationLayerRowType.Layer ? Layer.TotalPages : Units.Sum(u => u.TotalPages);
 
     public long AllocationUnitId => DefaultUnit?.AllocationUnitId ?? Layer.AllocationUnitId;
 
@@ -99,7 +99,7 @@ public sealed partial class AllocationLayerRow : ObservableObject
     {
         get
         {
-            if (Kind == AllocationLayerRowKind.Unit)
+            if (RowType == AllocationLayerRowType.Unit)
             {
                 return Units[0];
             }
@@ -121,7 +121,7 @@ public sealed partial class AllocationLayerRow : ObservableObject
                        : UnitRows(layer, layer.Units, depth: 1);
 
         return new AllocationLayerRow(layer,
-                                      AllocationLayerRowKind.Layer,
+                                      AllocationLayerRowType.Layer,
                                       key,
                                       depth: 0,
                                       layer.Units,
@@ -140,7 +140,7 @@ public sealed partial class AllocationLayerRow : ObservableObject
         var key = $"I:{layer.Name}|{first.IndexName}";
 
         return new AllocationLayerRow(layer,
-                                      AllocationLayerRowKind.Index,
+                                      AllocationLayerRowType.Index,
                                       key,
                                       depth: 1,
                                       units,
@@ -168,7 +168,7 @@ public sealed partial class AllocationLayerRow : ObservableObject
         }
 
         return [.. units.Select(u => new AllocationLayerRow(layer,
-                                                            AllocationLayerRowKind.Unit,
+                                                            AllocationLayerRowType.Unit,
                                                             $"U:{u.AllocationUnitId}",
                                                             depth,
                                                             [u],

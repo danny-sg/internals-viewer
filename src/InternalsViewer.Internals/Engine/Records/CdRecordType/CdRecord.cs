@@ -21,8 +21,6 @@ public class CdRecord(CompressionInfo compressionInfo) : Record
     [DataStructureItem(ItemType.ColumnDescriptors)]
     public ColumnDescriptor[] ColumnDescriptors { get; set; } = [];
 
-    public short CompressedSize { get; set; }
-
     public CompressionInfo CompressionInfo { get; } = compressionInfo;
 
     [DataStructureItem(ItemType.Header)]

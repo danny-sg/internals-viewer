@@ -9,7 +9,7 @@ namespace InternalsViewer.Internals.Engine.Allocation;
 /// An Allocation structure represented by a collection of allocation pages
 /// </summary>
 public sealed class AllocationChain 
-    : IAllocationPageChain<AllocationPage>
+    : IAllocationChain
 {
     public List<AllocationPage> Pages { get; } = [];
 

@@ -105,14 +105,6 @@ public abstract partial class TraceSummaryPaneViewModel(string title,
         }
     }
 
-    public void OpenGraph(TraceSummaryNode node)
-    {
-        if (node.IsObject && node.Block < History.Store.Blocks.Count)
-        {
-            GetNavigator().OpenReferenceGraph(node.Block, History.Store.Blocks[node.Block].FromPosition);
-        }
-    }
-
     protected static string GetAddressText(ulong address) => $"0x{address:X16}";
 
     protected static string GetCountText(int count, string noun)

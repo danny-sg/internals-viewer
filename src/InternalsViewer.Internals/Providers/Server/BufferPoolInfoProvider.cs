@@ -6,7 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace InternalsViewer.Internals.Providers.Server;
 
-public sealed class BufferPoolInfoProvider(ILogger<BufferPoolInfoProvider> logger) : IBufferPoolInfoProvider
+public sealed class BufferPoolInfoProvider : IBufferPoolInfoProvider
 {
     private const string BufferPoolCommand = @" -- Query Buffer Pool
         SELECT CONVERT(SMALLINT, file_id) AS FileId
@@ -14,8 +14,6 @@ public sealed class BufferPoolInfoProvider(ILogger<BufferPoolInfoProvider> logge
               ,is_modified                AS IsModified
         FROM   sys.dm_os_buffer_descriptors WITH (NOLOCK)
         WHERE  database_id = DB_ID(@DatabaseName)";
-
-    public ILogger<BufferPoolInfoProvider> Logger { get; } = logger;
 
     public async Task<(List<PageAddress> Clean, List<PageAddress> Dirty)>
         GetBufferPoolEntries(DatabaseSource database)

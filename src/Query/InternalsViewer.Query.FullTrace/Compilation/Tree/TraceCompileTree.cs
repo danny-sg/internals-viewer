@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline;
@@ -8,7 +9,7 @@ using InternalsViewer.Query.FullTrace.Timeline.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
-public sealed class TraceCompileTree
+public sealed class TraceCompileTree : IMemoryNameLookup
 {
     public const int AllStages = -1;
 
@@ -93,6 +94,8 @@ public sealed class TraceCompileTree
     internal Func<ulong, TracePosition, string?> GetRecord { get; private init; } = (_, _) => null;
 
     internal Func<ulong, int, TracePosition, string?> GetBufferRecord { get; private init; } = (_, _, _) => null;
+
+    internal MemoryHistoryLabelResolver Labels => field ??= new MemoryHistoryLabelResolver(Store, null, 0);
 
     internal ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition> HashPartitions { get; } = new();
 
@@ -337,6 +340,44 @@ public sealed class TraceCompileTree
         return Stages[stage].Span.To;
     }
 
+    public TracePoint? GetLayoutPoint(TracePosition position)
+    {
+        if (Stages.FirstOrDefault(s => s.Role == TraceStageRole.Run) is not { } run)
+        {
+            return RunPoint;
+        }
+
+        var writes = Writers.Where(w => run.Span.From.Position <= w.Position && w.Position <= run.Span.To.Position)
+                            .OrderBy(w => w.Position)
+                            .ToList();
+
+        var wanted = GetFirstWriters(writes);
+
+        foreach (var write in writes.TakeWhile(w => w.Position <= position))
+        {
+            wanted[write.Target] = write.Writer;
+        }
+
+        var latest = GetFirstWriters(writes);
+
+        var next = 0;
+
+        foreach (var point in RowPoints)
+        {
+            for (; next < writes.Count && writes[next].Position <= point.Position; next++)
+            {
+                latest[writes[next].Target] = writes[next].Writer;
+            }
+
+            if (latest.All(w => wanted[w.Key] == w.Value))
+            {
+                return point;
+            }
+        }
+
+        return RunPoint;
+    }
+
     public int GetLatestStage(TracePosition position)
     {
         if (GetStage(position) is >= 0 and var stage)
@@ -372,8 +413,15 @@ public sealed class TraceCompileTree
         return position < span.From.Position ? span.From.Position : position > span.To.Position ? span.To.Position : position;
     }
 
-    public TraceCompileSnapshot GetSnapshot(TracePosition position, int root = AllStages, TraceCompileFields? fields = null)
-        => new TraceCompileSnapshotBuilder(this, Clamp(position, root), root, fields ?? TraceCompileFields.Default).Build();
+    public TraceCompileSnapshot GetSnapshot(TracePosition position,
+                                            int root = AllStages,
+                                            TraceCompileFields? fields = null,
+                                            MemoryHistoryLabelResolver? labels = null)
+        => new TraceCompileSnapshotBuilder(this,
+                                           Clamp(position, root),
+                                           root,
+                                           fields ?? TraceCompileFields.Default,
+                                           labels ?? Labels).Build();
 
     public IReadOnlyList<TraceCompileFieldChoice> GetFieldChoices(string className, int root = AllStages)
     {
@@ -384,6 +432,8 @@ public sealed class TraceCompileTree
         var properties = Definition.GetProperties(classes).ToHashSet();
 
         var current = Definition.GetCurrentField(classes);
+
+        var isHiddenType = Definition.IsHiddenType(stage, className);
 
         var headings = Definition.GetHeadings(classes);
 
@@ -402,15 +452,13 @@ public sealed class TraceCompileTree
 
                 var isDefault = field.Name == TraceCompileFields.ValueField
                                 || (isFollowed
-                                        ? !Definition.IsSkipped(stage, classes, field.Name) && !Definition.IsOptional(classes, field.Name)
+                                        ? !isHiddenType
+                                          && !Definition.IsSkipped(stage, classes, field.Name)
+                                          && !Definition.IsOptional(classes, field.Name)
+                                          && !Definition.IsStartedOff(stage, classes, field.Name)
                                         : properties.Contains(field.Name) || field.Name == current);
 
                 choices.Add(new TraceCompileFieldChoice(field.Name, isDefault));
-
-                foreach (var name in Definition.GetNameFields(field.Name).Where(names.Add))
-                {
-                    choices.Add(new TraceCompileFieldChoice(name, properties.Contains(name)));
-                }
             }
         }
 
@@ -430,6 +478,10 @@ public sealed class TraceCompileTree
         => BoundReferences.TryGetValue(value, out var reference) && GetBoundValue(reference, at) == value ? reference : 0;
 
     internal string? GetName(ulong address) => Names.GetValueOrDefault(address);
+
+    string? IMemoryNameLookup.GetHoBtName(ulong hobtId) => GetHoBtName(hobtId);
+
+    string? IMemoryNameLookup.GetObjectName(int objectId) => GetObjectName(objectId);
 
     internal string? GetVtableClass(ulong vtable)
         => VtableClasses.GetOrAdd(vtable, v => GetSymbol(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null);
@@ -468,6 +520,9 @@ public sealed class TraceCompileTree
 
         return next?.Role == TraceStageRole.Shutdown ? next : null;
     }
+
+    private static Dictionary<ulong, ulong> GetFirstWriters(List<(ulong Writer, ulong Target, TracePosition Position)> writes)
+        => writes.GroupBy(w => w.Target).ToDictionary(g => g.Key, g => g.First().Writer);
 
     private static TracePosition GetStart(TraceStage compile, IReadOnlyList<TraceStage> stages)
         => stages.Where(s => s.Role == TraceStageRole.Parse

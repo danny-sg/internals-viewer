@@ -12,7 +12,7 @@ public sealed partial class MemoryFieldDialog : ContentDialog
 {
     private const string HexPrefix = "0x";
 
-    private const string PointerKind = UserLayoutFile.PointerKind;
+    private const string PointerFieldType = UserLayoutFile.PointerFieldType;
 
     private const string SavedPrefix = "Saved to ";
 
@@ -43,20 +43,22 @@ public sealed partial class MemoryFieldDialog : ContentDialog
 
         NameBox.Text = request.Name;
 
-        var isTarget = request.Kind.Length > 1 && request.Kind[0] == TargetPrefix;
+        var isTarget = request.FieldType.Length > 1 && request.FieldType[0] == TargetPrefix;
 
-        var kind = isTarget ? PointerKind : request.Kind;
+        var fieldType = isTarget ? PointerFieldType : request.FieldType;
 
-        IReadOnlyList<string> kinds = UserLayoutFile.Kinds.Contains(kind) ? UserLayoutFile.Kinds : [.. UserLayoutFile.Kinds, kind];
+        IReadOnlyList<string> fieldTypes = UserLayoutFile.FieldTypes.Contains(fieldType)
+            ? UserLayoutFile.FieldTypes
+            : [.. UserLayoutFile.FieldTypes, fieldType];
 
-        foreach (var item in kinds)
+        foreach (var item in fieldTypes)
         {
-            KindBox.Items.Add(item);
+            FieldTypeBox.Items.Add(item);
         }
 
-        KindBox.SelectedItem = kind;
+        FieldTypeBox.SelectedItem = fieldType;
 
-        TargetBox.Text = isTarget ? request.Kind[1..] : string.Empty;
+        TargetBox.Text = isTarget ? request.FieldType[1..] : string.Empty;
 
         PathText.Text = SavedPrefix + path;
     }
@@ -67,8 +69,8 @@ public sealed partial class MemoryFieldDialog : ContentDialog
 
     private List<string> Structures { get; }
 
-    private void OnKindChanged(object sender, SelectionChangedEventArgs e)
-        => TargetBox.IsEnabled = KindBox.SelectedItem as string == PointerKind;
+    private void OnFieldTypeChanged(object sender, SelectionChangedEventArgs e)
+        => TargetBox.IsEnabled = FieldTypeBox.SelectedItem as string == PointerFieldType;
 
     private void OnTargetTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
@@ -115,20 +117,20 @@ public sealed partial class MemoryFieldDialog : ContentDialog
             return null;
         }
 
-        var kind = KindBox.SelectedItem as string ?? PointerKind;
+        var fieldType = FieldTypeBox.SelectedItem as string ?? PointerFieldType;
 
         var target = TargetBox.Text.Trim();
 
-        if (kind == PointerKind && target.Length > 0)
+        if (fieldType == PointerFieldType && target.Length > 0)
         {
-            kind = UserLayoutFile.GetTargetKind(target);
+            fieldType = UserLayoutFile.GetTargetFieldType(target);
         }
 
         return new UserLayoutField((TypeBox.Text ?? string.Empty).Trim(),
                                    NameBox.Text.Trim(),
                                    offset,
                                    GetWholeNumber(LengthBox.Value),
-                                   kind,
+                                   fieldType,
                                    GetWholeNumber(CountBox.Value));
     }
 

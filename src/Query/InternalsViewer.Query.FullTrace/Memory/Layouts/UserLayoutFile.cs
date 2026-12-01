@@ -6,9 +6,9 @@ namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 public static class UserLayoutFile
 {
-    public const string PointerKind = EngineLayoutReader.PointerKind;
+    public const string PointerFieldType = EngineLayoutReader.PointerFieldType;
 
-    public const string NumberKind = EngineLayoutReader.NumberKind;
+    public const string NumberFieldType = EngineLayoutReader.NumberFieldType;
 
     private const string LineBreak = "\r\n";
 
@@ -16,21 +16,21 @@ public static class UserLayoutFile
 
     private const int OffsetColumn = 2;
 
-    public static IReadOnlyList<string> Kinds { get; } =
+    public static IReadOnlyList<string> FieldTypes { get; } =
     [
-        EngineLayoutReader.PointerKind,
-        EngineLayoutReader.NumberKind,
-        EngineLayoutReader.HexKind,
-        EngineLayoutReader.FunctionKind,
-        EngineLayoutReader.LiteralKind,
+        EngineLayoutReader.PointerFieldType,
+        EngineLayoutReader.NumberFieldType,
+        EngineLayoutReader.HexFieldType,
+        EngineLayoutReader.FunctionFieldType,
+        EngineLayoutReader.LiteralFieldType,
         .. Enum.GetNames<MemoryFieldDecoder>()
     ];
 
     public static string GetPath(string folder, EngineLayout layout) => Path.Combine(folder, layout.Name + DefinitionFile.Extension);
 
-    public static string GetKind(MemoryField field) => EngineLayoutReader.GetKind(field);
+    public static string GetFieldType(MemoryField field) => EngineLayoutReader.GetFieldType(field);
 
-    public static string GetTargetKind(string structure) => $"{EngineLayoutReader.TargetPrefix}{structure}";
+    public static string GetTargetFieldType(string structure) => $"{EngineLayoutReader.TargetPrefix}{structure}";
 
     public static List<string> Load(string folder) => Load(folder, EngineLayout.All);
 
@@ -75,7 +75,7 @@ public static class UserLayoutFile
             return "Enter a name for the field";
         }
 
-        if ($"{field.Type}{field.Name}{field.Kind}".Contains(EngineLayoutReader.Separator))
+        if ($"{field.Type}{field.Name}{field.FieldType}".Contains(EngineLayoutReader.Separator))
         {
             return $"Names cannot contain {EngineLayoutReader.Separator}";
         }
@@ -95,7 +95,7 @@ public static class UserLayoutFile
             return "The count must be at least one";
         }
 
-        return IsKnownKind(layout, field.Kind) ? null : $"{field.Kind} is not a known kind or structure";
+        return IsKnownFieldType(layout, field.FieldType) ? null : $"{field.FieldType} is not a known field type or structure";
     }
 
     internal static List<string> Load(string folder, IEnumerable<EngineLayout> layouts)
@@ -152,7 +152,7 @@ public static class UserLayoutFile
                        field.Name.Trim(),
                        $"{EngineLayoutReader.HexPrefix}{field.Offset:X2}",
                        field.Length.ToString(CultureInfo.InvariantCulture),
-                       field.Kind.Trim(),
+                       field.FieldType.Trim(),
                        field.Count == 1 ? string.Empty : field.Count.ToString(CultureInfo.InvariantCulture),
                        string.Empty);
 
@@ -178,16 +178,16 @@ public static class UserLayoutFile
             : null;
     }
 
-    private static bool IsFormat(string kind)
+    private static bool IsFormat(string fieldType)
     {
-        if (!MemoryFieldFormat.IsFormat(kind))
+        if (!MemoryFieldFormat.IsFormat(fieldType))
         {
             return false;
         }
 
         try
         {
-            MemoryFieldFormat.Parse(kind);
+            MemoryFieldFormat.Parse(fieldType);
 
             return true;
         }
@@ -197,13 +197,13 @@ public static class UserLayoutFile
         }
     }
 
-    private static bool IsKnownKind(EngineLayout layout, string kind)
+    private static bool IsKnownFieldType(EngineLayout layout, string fieldType)
     {
         var structures = layout.GetStructureNames();
 
-        return Kinds.Contains(kind)
-               || IsFormat(kind)
-               || (kind.Length > 1 && kind[0] == EngineLayoutReader.TargetPrefix && structures.Contains(kind[1..]))
-               || structures.Contains(kind);
+        return FieldTypes.Contains(fieldType)
+               || IsFormat(fieldType)
+               || (fieldType.Length > 1 && fieldType[0] == EngineLayoutReader.TargetPrefix && structures.Contains(fieldType[1..]))
+               || structures.Contains(fieldType);
     }
 }

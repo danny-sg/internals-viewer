@@ -90,9 +90,34 @@ public class MemoryFieldFormatTests
                          EngineLayout.Latest.GetStructure("CValRefComp").Get("Type Details").Format?.Text));
 
     [Fact]
-    public void A_Field_Whose_Kind_Is_A_Format_Is_A_Number()
+    public void A_Field_Whose_Type_Is_A_Format_Is_A_Number()
         => Assert.Equal((true, null), (EngineLayout.Latest.GetStructure("BUF").Get("Latch State").IsNumber,
                                        EngineLayout.Latest.GetStructure("BUF").Get("Latch State").Structure));
 
+    [Fact]
+    public void An_Id_Is_Read_With_The_Name_It_Looks_Up_And_Alone_When_No_Name_Is_Known()
+    {
+        var names = new NameLookup();
+
+        Assert.Equal(("72057594047234048 (dbo.HeapTable)", "5", "245575913 (dbo.HeapTable)", "7"),
+                     (MemoryFieldFormat.Parse("{0:ulong:hobt}").GetText(EngineLayout.Latest, 72057594047234048, names),
+                      MemoryFieldFormat.Parse("{0:ulong:hobt}").GetText(EngineLayout.Latest, 5, names),
+                      MemoryFieldFormat.Parse("{0:int:object}").GetText(EngineLayout.Latest, 245575913, names),
+                      MemoryFieldFormat.Parse("{0:int:object}").GetText(EngineLayout.Latest, 7)));
+    }
+
+    [Fact]
+    public void HoBt_And_Object_Ids_Are_Read_As_Names()
+        => Assert.Equal(("{0:ulong:hobt}", "{0:int:object}"),
+                        (EngineLayout.Latest.GetStructure("RowsetNewSS").Get("HoBt Id").Format?.Text,
+                         EngineLayout.Latest.GetStructure("CTableMetadata").Get("Object Id").Format?.Text));
+
     private static string GetText(string format, ulong value) => MemoryFieldFormat.Parse(format).GetText(EngineLayout.Latest, value);
+
+    private sealed class NameLookup : IMemoryNameLookup
+    {
+        public string? GetHoBtName(ulong hobtId) => hobtId == 72057594047234048 ? "dbo.HeapTable" : null;
+
+        public string? GetObjectName(int objectId) => objectId == 245575913 ? "dbo.HeapTable" : null;
+    }
 }

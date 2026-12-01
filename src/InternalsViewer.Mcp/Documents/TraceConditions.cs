@@ -21,7 +21,7 @@ public static class TraceConditions
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex CallerCondition = new(
-        @"^\s*(?<not>not\s+)?(?<kind>calledby|calleddirectlyby|operator)\s+(?<value>.+?)\s*$",
+        @"^\s*(?<not>not\s+)?(?<conditionType>calledby|calleddirectlyby|operator)\s+(?<value>.+?)\s*$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static bool NeedsLayout(IReadOnlyList<string>? specs) => specs?.Any(s => ValueCondition.IsMatch(s)) == true;
@@ -42,7 +42,7 @@ public static class TraceConditions
     {
         if (CallerCondition.Match(spec) is { Success: true } caller)
         {
-            var target = caller.Groups["kind"].Value.ToLowerInvariant() switch
+            var target = caller.Groups["conditionType"].Value.ToLowerInvariant() switch
             {
                 "calledby" => TraceConditionTarget.CalledBy,
                 "calleddirectlyby" => TraceConditionTarget.CalledDirectlyBy,

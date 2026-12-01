@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
+using InternalsViewer.Query.FullTrace.Memory.History;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 
@@ -28,8 +29,8 @@ public sealed partial class MemoryDetailsViewModel : ObservableObject
     private string _address = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMemoryKind))]
-    private string _memoryKind = string.Empty;
+    [NotifyPropertyChangedFor(nameof(HasMemoryType))]
+    private string _memoryType = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReadVisible))]
@@ -92,7 +93,7 @@ public sealed partial class MemoryDetailsViewModel : ObservableObject
 
     public bool HasInstances => InstancesText.Length > 0;
 
-    public bool HasMemoryKind => MemoryKind.Length > 0;
+    public bool HasMemoryType => MemoryType.Length > 0;
 
     public bool HasTypeParts => TypeParts.Count > 0;
 
@@ -126,7 +127,7 @@ public sealed partial class MemoryDetailsViewModel : ObservableObject
 
         IsStack = block.IsStack;
 
-        MemoryKind = block.IsStack ? StackMemory : HeapMemory;
+        MemoryType = block.IsStack ? StackMemory : HeapMemory;
 
         Type = owner.History.GetObjectName(owner.Block);
 
@@ -172,7 +173,7 @@ public sealed partial class MemoryDetailsViewModel : ObservableObject
 
         IsStack = false;
 
-        MemoryKind = string.Empty;
+        MemoryType = string.Empty;
 
         Type = string.Empty;
 

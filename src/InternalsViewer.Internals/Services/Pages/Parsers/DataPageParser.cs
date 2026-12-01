@@ -10,7 +10,7 @@ namespace InternalsViewer.Internals.Services.Pages.Parsers;
 /// <summary>
 /// Parser for Data pages
 /// </summary>
-public sealed class DataPageParser(CompressionInfoLoader compressionInfoLoader) : PageParser, IPageParser<DataPage>
+public sealed class DataPageParser(CompressionInfoLoader compressionInfoLoader) : PageParser, IPageParser
 {
     public PageType[] SupportedPageTypes => [PageType.Data];
 

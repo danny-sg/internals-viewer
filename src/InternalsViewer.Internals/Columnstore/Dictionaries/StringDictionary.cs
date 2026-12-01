@@ -56,8 +56,6 @@ public sealed class StringDictionary : DictionaryBlob
     /// </remarks>
     public Dictionary<int, byte[]> LobValues { get; } = [];
 
-    public string GetValue(long dataId) => GetValueAt(GetIndex(dataId));
-
     /// <summary>
     /// The pointer an entry holds, for an entry whose value was too big for the string store
     /// </summary>

@@ -14,8 +14,6 @@ public abstract class Record : DataStructure, IRecord
 
     public List<RecordField> Fields { get; } = [];
 
-    public RecordField[] FieldsArray => [.. Fields];
-
     [DataStructureItem(ItemType.ColumnCount)]
     public short ColumnCount { get; set; }
 

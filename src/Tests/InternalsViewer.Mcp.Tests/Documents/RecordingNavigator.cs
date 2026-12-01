@@ -34,9 +34,6 @@ internal sealed class RecordingNavigator : IQueryCommands
     public Task ShowMemoryAsync(int block, ulong address, TracePosition position)
         => Record($"ShowMemory {block} 0x{address:X} {position}");
 
-    public Task ShowObjectGraphAsync(int? block, TracePosition? position)
-        => Record($"ShowObjectGraph {block?.ToString() ?? "-"} {position?.ToString() ?? "-"}");
-
     public Task<McpWatch> AddWatchAsync(int block, int offset, int length, string? dataType, string? label)
     {
         Calls.Add($"AddWatch {block} 0x{offset:X} {length} {dataType ?? "-"} {label ?? "-"}");

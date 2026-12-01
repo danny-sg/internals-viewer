@@ -5,7 +5,7 @@ namespace InternalsViewer.Query.FullTrace.Memory.Allocation;
 
 public sealed class AllocationTypeTable
 {
-    private const string AllocationTypesKind = "AllocationTypes";
+    private const string AllocationTypesFileType = "AllocationTypes";
 
     private const string HeaderKey = "Function";
 
@@ -22,9 +22,11 @@ public sealed class AllocationTypeTable
         BuiltIn = types;
     }
 
-    public static string FileName { get; } = DefinitionFile.GetFileName(AllocationTypesKind);
+    public static string FileName { get; } = DefinitionFile.GetFileName(AllocationTypesFileType);
 
-    public static AllocationTypeTable Default { get; } = ReadResource();
+    public static AllocationTypeTable Default => DefaultLazy.Value;
+
+    private static Lazy<AllocationTypeTable> DefaultLazy { get; } = new(ReadResource);
 
     private Dictionary<string, string> BuiltIn { get; }
 
@@ -167,10 +169,5 @@ public sealed class AllocationTypeTable
         return true;
     }
 
-    private static AllocationTypeTable ReadResource()
-    {
-        using var reader = DefinitionFile.Open(AllocationTypesKind);
-
-        return Read(reader);
-    }
+    private static AllocationTypeTable ReadResource() => DefinitionFile.Read(AllocationTypesFileType, Read);
 }

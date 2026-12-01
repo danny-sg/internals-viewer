@@ -18,8 +18,6 @@ public sealed class FixedVarIndexRecord : FixedVarRecord, IIndexRecord
     /// </summary>
     [DataStructureItem(ItemType.Rid)]
     public RowIdentifier? Rid { get; set; }
-
-    public bool IncludeKey { get; set; }
     
     public NodeType NodeType { get; set; }
 }

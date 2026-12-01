@@ -11,8 +11,4 @@ public readonly record struct BitSpan(int BitOffset, int BitLength)
     /// Bytes the span touches, which is what a byte oriented viewer has to highlight
     /// </summary>
     public int ByteLength => ((BitOffset & 7) + BitLength + 7) >> 3;
-
-    public bool IsByteAligned => ((BitOffset | BitLength) & 7) == 0;
-
-    public static BitSpan FromBytes(int offset, int length) => new(offset << 3, length << 3);
 }

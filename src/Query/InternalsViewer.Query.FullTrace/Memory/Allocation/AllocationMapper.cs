@@ -196,13 +196,13 @@ internal static class AllocationMapper
                     SetValue(scanned.ObjectTypes, address, callIndex, objectType, getCalls);
                 }
 
-                var kind = GetFirstWithin(thread.PageStarts, start, end) is >= 0 and var page
+                var clerkType = GetFirstWithin(thread.PageStarts, start, end) is >= 0 and var page
                     ? GetClerkType(snapshot, thread.Pages[page].Clerk)
                     : GetObjectClerk(memoryObject, objectClerks, objectParents, snapshot);
 
-                if (kind is not null)
+                if (clerkType is not null)
                 {
-                    SetValue(scanned.Kinds, address, callIndex, kind, getCalls);
+                    SetValue(scanned.ClerkTypes, address, callIndex, clerkType, getCalls);
                 }
             }
         }
@@ -318,7 +318,7 @@ internal static class AllocationMapper
 
     private sealed class ScannedCallList
     {
-        public Dictionary<ulong, string?[]> Kinds { get; } = [];
+        public Dictionary<ulong, string?[]> ClerkTypes { get; } = [];
 
         public Dictionary<ulong, string?[]> ObjectTypes { get; } = [];
 
@@ -341,7 +341,7 @@ internal static class AllocationMapper
 
                     if (callIndex < callValues.Bytes.Length && callValues.Bytes[callIndex] > 0)
                     {
-                        var workspace = Kinds.TryGetValue(address, out var kinds) && kinds[callIndex] == WorkspaceClerk;
+                        var workspace = ClerkTypes.TryGetValue(address, out var clerkTypes) && clerkTypes[callIndex] == WorkspaceClerk;
 
                         allocations.Add(new MemoryAllocation(thread.ThreadId,
                                                              start,

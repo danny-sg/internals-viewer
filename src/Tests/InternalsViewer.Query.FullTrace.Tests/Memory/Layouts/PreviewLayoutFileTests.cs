@@ -6,11 +6,11 @@ namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;
 [Trait("Category", "Unit")]
 public class PreviewLayoutFileTests
 {
-    private const string Preview = "Version|17.0.0.0-17.*.*.*\nType|Name|Offset|Length|Kind|Count|Writers\n";
+    private const string Preview = "Version|17.0.0.0-17.*.*.*\nType|Name|Offset|Length|Field Type|Count|Writers\n";
 
     private const string Range = "CQScanRangeNew";
 
-    private static string Layout { get; } = DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_1"));
+    private static string Layout { get; } = DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"));
 
     [Fact]
     public void A_Preview_Field_With_The_Same_Name_Moves_The_Field()
@@ -66,11 +66,26 @@ public class PreviewLayoutFileTests
     public void Every_Preview_File_Is_Named_After_A_Layout_File()
     {
         var layouts = DefinitionFile.GetFileNames()
-                                    .Where(n => n.StartsWith("Layout_", StringComparison.Ordinal))
+                                    .Where(n => n.StartsWith("layout_", StringComparison.Ordinal))
                                     .Select(n => DefinitionFile.GetPreviewFileName(n[..^DefinitionFile.Extension.Length]))
                                     .ToList();
 
         Assert.All(DefinitionFile.GetPreviewFileNames(), n => Assert.Contains(n, layouts));
+    }
+
+    [Fact]
+    public void A_Bad_Preview_Line_Reports_The_Preview_File_And_Its_Line()
+    {
+        var layout = DefinitionReader.GetLines("layout.definition.psv", Layout);
+
+        var preview = DefinitionReader.GetLines("layout.preview.definition.psv", $"{Preview}# A comment\n{Range}|Range Count|0x248|4|Number|");
+
+        using var reader = new DefinitionReader("layout.definition.psv", PreviewLayoutFile.Merge(layout, preview));
+
+        var exception = Assert.Throws<DefinitionFileException>(() => DefinitionFile.Read(() => EngineLayoutReader.Read("Test", reader),
+                                                                                         reader));
+
+        Assert.Equal(("layout.preview.definition.psv", 4), (exception.Path, exception.LineNumber));
     }
 
     [Fact]

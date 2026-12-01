@@ -87,19 +87,6 @@ public static class LogRecordApplier
     }
 
     /// <summary>
-    /// Stamps a page image with the LSN a replay chain starts from
-    /// </summary>
-    /// <remarks>
-    /// The capture mechanism rolls the transaction back, so a freshly loaded page holds the LSN of the last compensation record rather
-    /// than the pre-transaction LSN the first captured record expects. The content is identical, so rebasing the header LSN to the first
-    /// record's PreviousPageLsn makes the baseline replayable.
-    /// </remarks>
-    public static void Rebase(PageData page, LogSequenceNumber lsn)
-    {
-        PageLogRecordApplier.StampLsn(page, lsn);
-    }
-
-    /// <summary>
     /// Prepares a baseline page image for replaying the given records, rebasing the LSN and any PFS byte state
     /// </summary>
     /// <remarks>

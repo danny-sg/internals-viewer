@@ -60,6 +60,8 @@ public sealed partial class TraceTimelineControl
 
         StopPlay();
 
+        RequestedPoint = point;
+
         PlacePlayhead(TraceScale.GetValue(point, _axis));
     }
 

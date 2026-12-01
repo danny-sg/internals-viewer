@@ -48,7 +48,7 @@
                     <tableView:TableViewTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="segment:SegmentSummary">
                             <TextBlock controlsColumnstore:CellLink.Text="View"
-                                       controlsColumnstore:CellLink.Kind="Segment"
+                                       controlsColumnstore:CellLink.LinkType="Segment"
                                        controlsColumnstore:CellLink.Parameter="{x:Bind}"
                                        Style="{StaticResource CellLinkCentredStyle}"/>
                         </DataTemplate>
@@ -58,7 +58,7 @@
                     <tableView:TableViewTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="segment:SegmentSummary">
                             <TextBlock controlsColumnstore:CellLink.Text="{x:Bind DictionaryScope}"
-                                       controlsColumnstore:CellLink.Kind="SegmentDictionary"
+                                       controlsColumnstore:CellLink.LinkType="SegmentDictionary"
                                        controlsColumnstore:CellLink.Parameter="{x:Bind}"
                                        Visibility="{x:Bind HasDictionary, Converter={StaticResource BoolToVisibilityConverter}}"
                                        Style="{StaticResource CellLinkCentredStyle}"/>
@@ -131,7 +131,7 @@
                     <tableView:TableViewTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="segment:SegmentSummary">
                             <TextBlock controlsColumnstore:CellLink.Text="{x:Bind DataPointerDescription}"
-                                       controlsColumnstore:CellLink.Kind="SegmentDataPointer"
+                                       controlsColumnstore:CellLink.LinkType="SegmentDataPointer"
                                        controlsColumnstore:CellLink.Parameter="{x:Bind}"
                                        Visibility="{x:Bind HasDataPointer, Converter={StaticResource BoolToVisibilityConverter}}"
                                        Style="{StaticResource CellLinkStyle}"/>
@@ -164,7 +164,7 @@
                     <tableView:TableViewTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="columnstore:DictionarySummary">
                             <TextBlock controlsColumnstore:CellLink.Text="View"
-                                       controlsColumnstore:CellLink.Kind="Dictionary"
+                                       controlsColumnstore:CellLink.LinkType="Dictionary"
                                        controlsColumnstore:CellLink.Parameter="{x:Bind}"
                                        Style="{StaticResource CellLinkCentredStyle}"/>
                         </DataTemplate>
@@ -197,7 +197,7 @@
                     <tableView:TableViewTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="columnstore:DictionarySummary">
                             <TextBlock controlsColumnstore:CellLink.Text="{x:Bind DataPointerDescription}"
-                                       controlsColumnstore:CellLink.Kind="DictionaryDataPointer"
+                                       controlsColumnstore:CellLink.LinkType="DictionaryDataPointer"
                                        controlsColumnstore:CellLink.Parameter="{x:Bind}"
                                        Visibility="{x:Bind HasDataPointer, Converter={StaticResource BoolToVisibilityConverter}}"
                                        Style="{StaticResource CellLinkStyle}"/>

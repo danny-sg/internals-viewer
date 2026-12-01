@@ -223,7 +223,7 @@ public sealed partial class CallStackControl : UserControl, IReferenceFinder, IM
     {
         DetailsTitle.Inlines.Clear();
 
-        if (Attached?.SelectedCall?.Signature.FirstOrDefault(p => p.Kind == CallSignaturePartKind.Function) is { } function)
+        if (Attached?.SelectedCall?.Signature.FirstOrDefault(p => p.PartType == CallSignaturePartType.Function) is { } function)
         {
             SignatureRuns.AddFunction(DetailsTitle.Inlines, function.Text);
         }

@@ -14,6 +14,4 @@ internal static class StreamTypes
     public static readonly string SqlConfigurationStream = "MQCI";
 
     public static readonly string SqlDataStream = "MQDA";
-
-    public static readonly string SqlTransactionLogStream = "MQTL";
 }

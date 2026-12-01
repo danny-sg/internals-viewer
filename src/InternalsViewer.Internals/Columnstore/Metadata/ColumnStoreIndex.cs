@@ -41,8 +41,6 @@ public sealed class ColumnStoreIndex
     public IEnumerable<ColumnstoreRowset> DeltaStores
         => Rowsets.Where(o => o.RowsetType == ColumnstoreRowsetType.DeltaStore);
 
-    public AllocationUnit? DataAllocationUnit => ColumnStoreRowset?.DataAllocationUnit;
-
     public AllocationUnit? BlobAllocationUnit => ColumnStoreRowset?.BlobAllocationUnit;
 
     public PageAddress FirstPage => BlobAllocationUnit?.FirstPage ?? PageAddress.Empty;

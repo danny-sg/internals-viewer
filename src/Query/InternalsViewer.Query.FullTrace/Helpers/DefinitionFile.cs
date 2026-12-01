@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace InternalsViewer.Query.FullTrace.Helpers;
 
 public static class DefinitionFile
@@ -16,11 +18,14 @@ public static class DefinitionFile
 
     private const char ScopeSeparator = '_';
 
-    private const string Folder = "Definitions";
+    private const string FolderName = "definitions";
 
-    private static string Prefix { get; } = $"{typeof(DefinitionFile).Assembly.GetName().Name}.{Folder}.";
+    public static string Folder { get; } = Path.Combine(AppContext.BaseDirectory, FolderName);
 
-    public static string GetFileName(string kind, string scope = AllVersions) => $"{kind}{ScopeSeparator}{scope}{Extension}";
+    private static Lazy<Dictionary<string, string>> FilePaths { get; } = new(GetFilePaths);
+
+    public static string GetFileName(string fileType, string scope = AllVersions)
+        => $"{GetPrefix(fileType)}{scope.ToLowerInvariant()}{Extension}";
 
     public static string GetPreviewFileName(string name) => $"{name}{PreviewExtension}";
 
@@ -35,70 +40,112 @@ public static class DefinitionFile
 
     public static bool IsVersion(string line) => line.StartsWith($"{VersionKey}{Separator}", StringComparison.Ordinal);
 
-    public static TextReader Open(string kind)
+    public static DefinitionReader Open(string fileType)
     {
-        var fileName = GetFileName(kind);
+        var reader = OpenFile(GetFileName(fileType));
 
-        var text = ReadText(fileName);
+        if (GetScope(reader.Lines) != AllVersions)
+        {
+            reader.Dispose();
 
-        return GetScope(text) == AllVersions
-            ? new StringReader(text)
-            : throw new InvalidDataException($"{fileName} does not start with {GetVersionLine(AllVersions)}");
+            throw new DefinitionFileException(reader.Path, $"The file does not start with {GetVersionLine(AllVersions)}");
+        }
+
+        return reader;
     }
 
-    public static IEnumerable<(string Name, TextReader Reader)> OpenAll(string kind)
+    public static IEnumerable<(string Name, DefinitionReader Reader)> OpenAll(string fileType)
     {
-        var start = $"{kind}{ScopeSeparator}";
+        var prefix = GetPrefix(fileType);
 
-        foreach (var fileName in GetFileNames().Where(n => n.StartsWith(start, StringComparison.Ordinal)))
+        foreach (var fileName in GetFileNames().Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
         {
-            yield return (fileName[..^Extension.Length], new StringReader(ReadText(fileName)));
+            yield return (fileName[..^Extension.Length], OpenFile(fileName));
         }
     }
 
-    public static IEnumerable<string> GetFileNames() => GetResourceFileNames().Where(n => !IsPreview(n));
+    public static T Read<T>(string fileType, Func<TextReader, T> read)
+    {
+        using var reader = Open(fileType);
 
-    public static IEnumerable<string> GetPreviewFileNames() => GetResourceFileNames().Where(IsPreview);
+        return Read(() => read(reader), reader);
+    }
 
-    public static string ReadText(string fileName)
-        => TryReadText(fileName) ?? throw new InvalidDataException($"{fileName} is not an embedded definition");
+    public static T Read<T>(Func<T> read, params DefinitionReader[] readers)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception exception) when (exception is not DefinitionFileException
+                                          && readers.MaxBy(r => r.ReadOrder) is { } reader)
+        {
+            throw reader.GetException(exception);
+        }
+    }
+
+    public static IEnumerable<string> GetFileNames() => GetAllFileNames().Where(n => !IsPreview(n));
+
+    public static IEnumerable<string> GetPreviewFileNames() => GetAllFileNames().Where(IsPreview);
+
+    public static string ReadText(string fileName) => TryReadText(fileName) ?? throw GetMissingException(fileName);
 
     public static string? TryReadText(string fileName)
+        => FilePaths.Value.TryGetValue(fileName, out var path) ? File.ReadAllText(path) : null;
+
+    public static string? GetScope(string text) => GetScope(DefinitionReader.GetLines(string.Empty, text));
+
+    internal static DefinitionReader? TryOpenFile(string fileName)
+        => FilePaths.Value.TryGetValue(fileName, out var path) ? new DefinitionReader(path, File.ReadAllText(path)) : null;
+
+    private static DefinitionReader OpenFile(string fileName) => TryOpenFile(fileName) ?? throw GetMissingException(fileName);
+
+    private static DefinitionFileException GetMissingException(string fileName)
+        => new(Folder, $"{fileName} is missing");
+
+    private static string? GetScope(List<DefinitionLine> lines)
     {
-        using var stream = typeof(DefinitionFile).Assembly.GetManifestResourceStream(Prefix + fileName);
-
-        if (stream is null)
+        foreach (var line in lines)
         {
-            return null;
-        }
-
-        using var reader = new StreamReader(stream);
-
-        return reader.ReadToEnd();
-    }
-
-    public static string? GetScope(string text)
-    {
-        using var reader = new StringReader(text);
-
-        while (reader.ReadLine() is { } line)
-        {
-            if (!IsSkipped(line))
+            if (!IsSkipped(line.Text))
             {
-                return IsVersion(line) ? line[(VersionKey.Length + 1)..].Trim() : null;
+                return IsVersion(line.Text) ? line.Text[(VersionKey.Length + 1)..].Trim() : null;
             }
         }
 
         return null;
     }
 
-    private static bool IsPreview(string fileName) => fileName.EndsWith(PreviewExtension, StringComparison.Ordinal);
+    private static string GetPrefix(string fileType) => $"{JsonNamingPolicy.SnakeCaseLower.ConvertName(fileType)}{ScopeSeparator}";
 
-    private static IEnumerable<string> GetResourceFileNames()
-        => typeof(DefinitionFile).Assembly
-                                 .GetManifestResourceNames()
-                                 .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)
-                                             && n.EndsWith(Extension, StringComparison.Ordinal))
-                                 .Select(n => n[Prefix.Length..])
-                                 .Order(StringComparer.Ordinal);
+    private static bool IsPreview(string fileName) => fileName.EndsWith(PreviewExtension, StringComparison.OrdinalIgnoreCase);
+
+    private static IEnumerable<string> GetAllFileNames() => FilePaths.Value.Keys.Order(StringComparer.Ordinal);
+
+    private static Dictionary<string, string> GetFilePaths()
+    {
+        if (!Directory.Exists(Folder))
+        {
+            throw new DefinitionFileException(Folder, "The folder is missing");
+        }
+
+        var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var path in Directory.EnumerateFiles(Folder, $"*{Extension}", SearchOption.AllDirectories))
+        {
+            var fileName = Path.GetFileName(path);
+
+            if (!fileName.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!paths.TryAdd(fileName, path))
+            {
+                throw new DefinitionFileException(path, $"The file has the same name as {paths[fileName]}");
+            }
+        }
+
+        return paths;
+    }
 }

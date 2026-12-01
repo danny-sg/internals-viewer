@@ -1,11 +1,12 @@
 ---
 name: layout-review
-description: Reviews the engine object fields the layout inference tool proposes for the Layout_x_x.definition.psv files, class by class, from the evidence in Full Trace exports, then writes reviewed lines and applies the ones the user approves. Use when the user asks to infer, review, check, extend or port engine layouts or offsets, to map the fields of an engine class, to bring the layout to a new SQL Server version, to write or run layout probes, or asks what a field at an offset in an engine object holds. Also use it to derive what the parameters of compiled expression instructions mean, from expression probes, as Match lines for the Compilation Tree, and to name the number fields of the operators a query is compiled into (CRelOp_*, CLogOp_*, CPhyOp_*, CScaOp_*, CAncOp_*), so their memory shows marked fields.
+description: Reviews the engine object fields the layout inference tool proposes for the layout_x_x_x_x.definition.psv files, class by class, from the evidence in Full Trace exports, then writes reviewed lines and applies the ones the user approves. Use when the user asks to infer, review, check, extend or port engine layouts or offsets, to map the fields of an engine class, to bring the layout to a new SQL Server version, to write or run layout probes, or asks what a field at an offset in an engine object holds. Also use it to derive what the parameters of compiled expression instructions mean, from expression probes, as Match lines for the Compilation Tree, and to name the number fields of the operators a query is compiled into (CRelOp_*, CLogOp_*, CPhyOp_*, CScaOp_*, CAncOp_*), so their memory shows marked fields.
 ---
 
 # Layout review
 
-Engine object layouts live in `src/Query/InternalsViewer.Query.FullTrace/Definitions/Layout_<version>.definition.psv`.
+Engine object layouts live in `definitions/layout/layout_<version>.definition.psv`, named after the first version each
+one covers (`layout_17_0_0_0`).
 Finding fields by hand is slow, so they are found in two passes:
 
 1. **Inference.** The tool in `src/Query/InternalsViewer.Query.FullTrace.LayoutInference` reads Full Trace exports and
@@ -118,7 +119,7 @@ python .claude/skills/layout-review/scripts/layout_review.py <evidence.json> unr
 values the layout lacks, tier 2 is layout classes with new named fields, and tier 3 is classes outside the layout that
 hold a known value or that layout classes point at or lead to. `class` lists a class's known values first and hides
 confirmed fields unless `--all` is given. `matches` lists every field that held a known value. `find` searches
-writers, names and evidence.
+writers, readers, names and evidence.
 
 ## Reading the evidence
 
@@ -132,9 +133,9 @@ Each field has a status against the layout file:
 | New | The layout has nothing at that offset |
 | Not Seen | The layout has the field but no export wrote it |
 
-The inferred value kinds:
+The inferred value types:
 
-| Kind | What the slot held |
+| Value Type | What the slot held |
 | --- | --- |
 | Object | A pointer to an object of a known class. `Into +0x70` means it points inside the object |
 | Self | A pointer into its own object. A pointer to its own slot is a list link |
@@ -152,9 +153,15 @@ Other evidence terms:
 
 - `Named From <function>`: the name came from a function that writes the slot, read as a verb and a type, such as
   `CreateBuffer`. `Type Hint` follows when that type is a known class.
+- `Named From Read By <function>`: no writer or target named the slot, so the name came from a method of the class
+  that read only this slot, such as `GetBuffer`.
+- `Read By <functions>`: the functions that read the slot. A Not Seen field with readers is used by the query, but no
+  export saw a value other than zero written to it.
+- `Read As <n> Bytes At <offset>`: single reads of exactly that size at that offset, so the field's width and offset
+  are certain. Writes are merged, so prefer this over a write's length.
 - `Set By <class> Constructor`: the first write came from that constructor, so the field belongs to that class.
 - `From <class>`: the layout declares the field in that base class.
-- `(Object 12, Number 2)`: the slot held several kinds. A small minority usually means stale or reused memory.
+- `(Object 12, Number 2)`: the slot held several value types. A small minority usually means stale or reused memory.
 - `<Writer Class> Slot n`: the slot is written by another class's methods, so it is probably part of an embedded object
   of that class.
 - The construction chain (`constructed as A > B > C`) lists the vtables stamped at +0x00, base first.
@@ -190,14 +197,15 @@ Work down the queue. For each class:
    missing layout base is not a conflict on its own. Check class names exactly: the engine's `DatasetSession` is not
    the layout's `DataSetSession`.
 3. **Conflicts.** Decide who is wrong. A minority of other classes is stale or reused memory, and the layout is right.
-   Small numbers mixed with pointers suggest a union, so keep the layout's kind and say so. When the evidence is
+   Small numbers mixed with pointers suggest a union, so keep the layout's field type and say so. When the evidence is
    consistent and the layout is not, the layout is wrong.
 4. **Typed.** Accept the type when one class or class family holds the slot. Prefer the base class the code works
    with.
 5. **New.** Name the field for its role, not its type, when the evidence says what the role is:
    - Two pointers to the same class need different names. The interface they land on, or the function that writes
      them, usually tells them apart. A numbered name is a placeholder to resolve, never a final name.
-   - Use the writers. `CQScanRowsetNew::SetupPrefetch` writing a pointer says what the pointer is for.
+   - Use the writers. `CQScanRowsetNew::SetupPrefetch` writing a pointer says what the pointer is for. The readers
+     say what the field is used for, and a read size gives a number field its length.
    - Put the field on the class that declares it (`Set By <class> Constructor`), so derived classes inherit it.
    - Leave a number unnamed when nothing says what it counts. Never invent a role.
 6. **Dig deeper when the evidence is thin.** When the run is open in the app, the internals-viewer MCP tools show a
@@ -228,8 +236,8 @@ corrected or rejected), then wait for their approval.
 Only after the user approves, and only the lines they approve.
 
 Approved lines go in the preview file, never straight into the final layout file. Each final file
-`Definitions/Layout_<version>.definition.psv` has a preview file beside it, `Layout_<version>.preview.definition.psv`.
-Debug builds embed the preview files and merge each one over its final file when the layouts load, so the app, the
+`definitions/layout/layout_<version>.definition.psv` has a preview file beside it, `layout_<version>.preview.definition.psv`.
+Debug builds copy the preview files to the output and merge each one over its final file when the layouts load, so the app, the
 tests and the inference tool all see the lines while the final file is unchanged. Release builds leave them out.
 
 The merge works line by line:
@@ -349,14 +357,14 @@ How the derivation works:
 2. The rest are paired by owner, the executor's holder and field, and aligned instruction by instruction on their
    handlers. An instruction a variant replaces is paired with the one it replaces.
 3. A parameter that differs between variants on the same handler is a finding. Operand indexes on loads and stores,
-   heap addresses, the parameter a `Jump` line in `CompilationTree_All.definition.psv` names, and values that point at
+   heap addresses, the parameter a `Jump` line in `compilation_tree_all.definition.psv` names, and values that point at
    the same instruction in every variant are left out.
 4. A handler's findings merge across contexts and families. Handlers of one template whose names agree become one
    `Template<*>::Method` line. Handlers that disagree keep a line of their own, ahead of it.
-5. Each line is compared with the `Match` lines in `CompilationTree_All.definition.psv`, as Confirmed, Conflict or New.
+5. Each line is compared with the `Match` lines in `compilation_tree_all.definition.psv`, as Confirmed, Conflict or New.
 6. Where variants replace a handler with another instance of the same template that differs in one number, such as
    `CTEsArith<0,Int,Int,1,0>` for Add and `CTEsArith<1,Int,Int,1,0>` for Subtract, the number names the variant. These
-   merge per template into a line for `TemplateArguments_All.definition.psv` that names that argument, keeping the
+   merge per template into a line for `template_arguments_all.definition.psv` that names that argument, keeping the
    roles of the template's existing line. A number two variants share is listed under Shared Values instead. Arguments
    the table already names read back as their numbers, so a line the table has is compared as Confirmed or Conflict.
 7. Each operator object is read from its construction until another object is constructed at its address or its
@@ -390,16 +398,16 @@ Review the lines like layout candidates:
   join. There the variant is the class, not a field. Such a class has fields worth naming too: run the inference tool
   on `<Output Folder>\Expressions` into another output folder for its pointers, bases and writers.
 
-Apply approved lines to `CompilationTree_All.definition.psv`, with its other `Match` lines. There is no preview file for
+Apply approved lines to `compilation_tree_all.definition.psv`, with its other `Match` lines. There is no preview file for
 it. The first `Match` line whose handler pattern fits an instruction gives the instruction its match text, so a line for
 one handler goes before a pattern that covers it, and only one parameter of a handler can be named. The file serves
 every version, so compare the candidates of each version first, apply only the values they agree on, and tell the user
 about the rest. Then run the compilation tree tests.
 
 Apply approved operator field lines like other layout lines, in the preview files with every version in step. Check
-the offset in a trace of each version first: `CScaOp_Const` Value is 0x48 in 17_1 and 0x40 in 16_1.
+the offset in a trace of each version first: `CScaOp_Const` Value is 0x48 in 17_0_0_0 and 0x40 in 16_0_0_0.
 
-Apply approved template argument lines to `TemplateArguments_All.definition.psv`, replacing the template's line there.
+Apply approved template argument lines to `template_arguments_all.definition.psv`, replacing the template's line there.
 A role is `Type` for a SQL type id, `-` to leave the argument as it is, or `names[0=Add;1=Subtract]` to show a number by
 its name. Names are words of letters, digits and spaces. The names show wherever a symbol is shown, so search the
 definition files and `src/Query` for the template's name and change any pattern that matches its numbers. Then run

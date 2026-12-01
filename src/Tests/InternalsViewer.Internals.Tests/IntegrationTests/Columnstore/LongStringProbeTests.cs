@@ -81,7 +81,7 @@ public sealed class LongStringProbeTests(ITestOutputHelper testOutput) : Provide
         var recordReader = new RecordReader(TestLogger.GetLogger<RecordReader>(TestOutput),
                                             pageService,
                                             new FixedVarDataRecordLoader(TestLogger.GetLogger<FixedVarDataRecordLoader>(TestOutput)),
-                                            new CdDataRecordLoader(TestLogger.GetLogger<CdDataRecordLoader>(TestOutput)));
+                                            new CdDataRecordLoader());
 
         var service = new ColumnstoreService(recordReader, new LobDataService(pageService));
 

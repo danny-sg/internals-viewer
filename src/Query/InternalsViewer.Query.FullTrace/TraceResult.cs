@@ -159,6 +159,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     public string? GetDeclaredType(int block) => DeclaredTypes.Get(block);
 
+    public bool IsDeclaredArray(int block) => DeclaredTypes.IsArray(block);
+
     public ulong? GetInstructionOperand(ulong instruction, TracePosition position)
     {
         var block = MemoryHistory.GetBlock(instruction, position);

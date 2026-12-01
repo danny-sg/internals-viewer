@@ -180,6 +180,6 @@ internal static class OperatorFieldDeriver
 
         var offset = OperatorFieldRule.GetOffsetText(field.Offset);
 
-        return $"{declaredIn}|{field.Name}|{offset}|{field.Length}|{EngineLayoutReader.GetKind(field)}";
+        return $"{declaredIn}|{field.Name}|{offset}|{field.Length}|{EngineLayoutReader.GetFieldType(field)}";
     }
 }

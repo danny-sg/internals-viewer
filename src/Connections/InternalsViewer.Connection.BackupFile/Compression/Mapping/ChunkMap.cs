@@ -23,38 +23,6 @@ internal sealed class ChunkMap(IReadOnlyList<ChunkEntry> chunks,
     public int FailedChunkCount { get; } = failedChunkCount;
 
     /// <summary>
-    /// Finds the index of the chunk containing a logical offset
-    /// </summary>
-    public int FindChunk(long offset)
-    {
-        var low = 0;
-
-        var high = Chunks.Count - 1;
-
-        while (low <= high)
-        {
-            var middle = low + (high - low) / 2;
-
-            var chunk = Chunks[middle];
-
-            if (offset < chunk.DecompressedOffset)
-            {
-                high = middle - 1;
-            }
-            else if (offset >= chunk.DecompressedEnd)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                return middle;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>
     /// Finds the latest restart point at or before a logical offset
     /// </summary>
     public Checkpoint? FindCheckpoint(long offset)

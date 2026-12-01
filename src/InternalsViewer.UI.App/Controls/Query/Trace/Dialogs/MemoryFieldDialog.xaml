@@ -54,10 +54,10 @@
                 <ColumnDefinition Width="2*"/>
             </Grid.ColumnDefinitions>
 
-            <ComboBox x:Name="KindBox"
-                      Header="Kind"
+            <ComboBox x:Name="FieldTypeBox"
+                      Header="Field Type"
                       HorizontalAlignment="Stretch"
-                      SelectionChanged="OnKindChanged"/>
+                      SelectionChanged="OnFieldTypeChanged"/>
 
             <AutoSuggestBox x:Name="TargetBox"
                             Grid.Column="1"

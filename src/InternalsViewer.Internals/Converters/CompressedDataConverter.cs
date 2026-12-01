@@ -231,7 +231,7 @@ public static class CompressedDataConverter
 
         var mantissa = BigInteger.Zero;
 
-        var groups = ((data.Length - 1) * 8 + 9) / 10;
+        var groups = (((data.Length - 1) * 8) + 9) / 10;
 
         for (var group = 0; group < groups; group++)
         {

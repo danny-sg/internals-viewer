@@ -13,7 +13,7 @@ namespace InternalsViewer.UI.App.Controls.Columnstore;
 /// </remarks>
 public interface ICellLinkNavigator
 {
-    void OnLinkInvoked(string kind, object? parameter);
+    void OnLinkInvoked(string linkType, object? parameter);
 }
 
 /// <summary>
@@ -39,8 +39,8 @@ public static class CellLink
 
     public static void SetText(DependencyObject element, string? value) => element.SetValue(TextProperty, value);
 
-    public static readonly DependencyProperty KindProperty
-        = DependencyProperty.RegisterAttached("Kind",
+    public static readonly DependencyProperty LinkTypeProperty
+        = DependencyProperty.RegisterAttached("LinkType",
                                               typeof(string),
                                               typeof(CellLink),
                                               new PropertyMetadata(null, OnChanged));
@@ -48,9 +48,9 @@ public static class CellLink
     /// <summary>
     /// Which of the grid's links this is, the host having more than one kind to tell apart
     /// </summary>
-    public static string? GetKind(DependencyObject element) => (string?)element.GetValue(KindProperty);
+    public static string? GetLinkType(DependencyObject element) => (string?)element.GetValue(LinkTypeProperty);
 
-    public static void SetKind(DependencyObject element, string? value) => element.SetValue(KindProperty, value);
+    public static void SetLinkType(DependencyObject element, string? value) => element.SetValue(LinkTypeProperty, value);
 
     public static readonly DependencyProperty ParameterProperty
         = DependencyProperty.RegisterAttached("Parameter",
@@ -80,7 +80,7 @@ public static class CellLink
 
         link.Inlines.Add(new Run { Text = content });
 
-        link.Click += (sender, _) => Navigator(sender)?.OnLinkInvoked(GetKind(text) ?? string.Empty,
+        link.Click += (sender, _) => Navigator(sender)?.OnLinkInvoked(GetLinkType(text) ?? string.Empty,
                                                                      GetParameter(text));
 
         text.Inlines.Add(link);

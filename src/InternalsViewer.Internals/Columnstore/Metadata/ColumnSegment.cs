@@ -91,6 +91,4 @@ public sealed class ColumnSegment
     public long BloomFilterMetadata { get; set; }
 
     public LobPointer BloomFilterPointer { get; set; }
-
-    public bool HasBloomFilter => !BloomFilterPointer.IsEmpty || BloomFilterMetadata != 0;
 }

@@ -94,12 +94,12 @@ public sealed partial class CallSignatureLine : UserControl
         {
             FontSize = TextSize,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = AppResources.Get<Brush>(part.Kind switch
+            Foreground = AppResources.Get<Brush>(part.PartType switch
             {
-                CallSignaturePartKind.Function => "CppClassBrush",
-                CallSignaturePartKind.Punctuation => "SqlPunctuationBrush",
-                CallSignaturePartKind.Name => "TextFillColorSecondaryBrush",
-                CallSignaturePartKind.NotCaptured => "TextFillColorTertiaryBrush",
+                CallSignaturePartType.Function => "CppClassBrush",
+                CallSignaturePartType.Punctuation => "SqlPunctuationBrush",
+                CallSignaturePartType.Name => "TextFillColorSecondaryBrush",
+                CallSignaturePartType.NotCaptured => "TextFillColorTertiaryBrush",
                 _ when part.CanFind => "AccentTextFillColorPrimaryBrush",
                 _ => "TextFillColorPrimaryBrush"
             }),
@@ -113,7 +113,7 @@ public sealed partial class CallSignatureLine : UserControl
             text.Inlines.Add(new Run { Text = " " });
         }
 
-        if (part.Kind == CallSignaturePartKind.Function)
+        if (part.PartType == CallSignaturePartType.Function)
         {
             SignatureRuns.AddFunction(text.Inlines, part.Text);
         }
@@ -132,7 +132,7 @@ public sealed partial class CallSignatureLine : UserControl
             SearchHighlight.Highlight(text, [(0, length)]);
         }
 
-        var alternative = part.Kind != CallSignaturePartKind.Value ? null
+        var alternative = part.PartType != CallSignaturePartType.Value ? null
                           : isDecoded ? part.Text
                           : part.Decoded is null ? null : part.GetText(true);
 
@@ -141,7 +141,7 @@ public sealed partial class CallSignatureLine : UserControl
             ToolTipService.SetToolTip(text, alternative is null ? toolTip : $"{toolTip}\n{alternative}");
         }
 
-        if (part is { Kind: CallSignaturePartKind.Value, Value: { } value })
+        if (part is { PartType: CallSignaturePartType.Value, Value: { } value })
         {
             text.ContextFlyout = ValueMenu(part, value);
         }

@@ -6,7 +6,7 @@ using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
 
 public sealed class CallSignaturePart(string text,
-                                     CallSignaturePartKind kind,
+                                     CallSignaturePartType partType,
                                      ulong? value = null,
                                      string? toolTip = null,
                                      bool canFind = false,
@@ -23,7 +23,7 @@ public sealed class CallSignaturePart(string text,
 
     public string Text { get; } = text;
 
-    public CallSignaturePartKind Kind { get; } = kind;
+    public CallSignaturePartType PartType { get; } = partType;
 
     public ulong? Value { get; } = value;
 

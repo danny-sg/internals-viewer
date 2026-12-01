@@ -15,8 +15,6 @@ public abstract class FixedVarRecord : Record
     [DataStructureItem(ItemType.StatusBitsB)]
     public byte StatusBitsB { get; set; }
 
-    public short ColumnCountBytes { get; set; }
-
     public RecordType RecordType { get; set; }
 
     /// <inheritdoc />
@@ -41,8 +39,6 @@ public abstract class FixedVarRecord : Record
     [DataStructureItem(ItemType.NullBitmap)]
     public byte[] NullBitmap { get; set; } = [];
 
-    public bool HasUniqueifier { get; set; }
-
     public bool HasRowVersioning { get; set; }
 
     [DataStructureItem(ItemType.VariableLengthColumnOffsetArray)]
@@ -58,24 +54,5 @@ public abstract class FixedVarRecord : Record
         }
 
         return (NullBitmap[bitIndex / 8] & (1 << (bitIndex % 8))) != 0;
-    }
-
-    /// <summary>
-    /// Gets the record type description.
-    /// </summary>
-    protected static string GetRecordTypeDescription(RecordType recordType)
-    {
-        return recordType switch
-        {
-            RecordType.Primary => "Primary Record",
-            RecordType.Forwarded => "Forwarded Record",
-            RecordType.ForwardingStub => "Forwarding Stub",
-            RecordType.Index => "Index Record",
-            RecordType.Blob => "BLOB Fragment",
-            RecordType.GhostIndex => "Ghost Index Record",
-            RecordType.GhostData => "Ghost Data Record",
-            RecordType.GhostRecordVersion => "Ghost Record Version",
-            _ => "Unknown"
-        };
     }
 }

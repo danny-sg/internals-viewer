@@ -126,9 +126,9 @@ public class ReaderGrouperTests(ITestOutputHelper testOutputHelper)
 
             foreach (var m in g.Events)
             {
-                var kind = m is FileEvent fe ? $"FileEvent {fe.FromPageAddress}-{fe.ToPageAddress}" : m.GetType().Name;
+                var eventType = m is FileEvent fe ? $"FileEvent {fe.FromPageAddress}-{fe.ToPageAddress}" : m.GetType().Name;
 
-                TestOutputHelper.WriteLine($"    {m.TimeUs}:{m.DurationUs} [{kind}] {m.Name} - {m.Description}");
+                TestOutputHelper.WriteLine($"    {m.TimeUs}:{m.DurationUs} [{eventType}] {m.Name} - {m.Description}");
             }
         }
 

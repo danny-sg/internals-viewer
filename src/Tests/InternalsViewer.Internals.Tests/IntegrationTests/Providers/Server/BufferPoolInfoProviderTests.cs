@@ -13,7 +13,7 @@ public class BufferPoolInfoProviderTests(ITestOutputHelper outputHelper)
 
     private BufferPoolInfoProvider GetProvider()
     {
-        var provider = new BufferPoolInfoProvider(new TestLogger<BufferPoolInfoProvider>(OutputHelper));
+        var provider = new BufferPoolInfoProvider();
 
         return provider;
     }
