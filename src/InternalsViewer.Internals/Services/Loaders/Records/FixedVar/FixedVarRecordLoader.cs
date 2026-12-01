@@ -20,7 +20,7 @@ public abstract class FixedVarRecordLoader
 
         record.StatusBitsA = statusA;
 
-        record.RecordType = (RecordType)(statusA >> 1 & 7);
+        record.RecordType = (RecordType)((statusA >> 1) & 7);
 
         record.HasNullBitmap = (record.StatusBitsA & 0b10000) != 0;
         record.HasVariableLengthColumns = (record.StatusBitsA & 0b100000) != 0;

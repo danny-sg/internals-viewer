@@ -5,10 +5,12 @@ namespace InternalsViewer.Internals.Extensions;
 
 public static class EnumExtensions
 {
-    public static string GetDescription<T>(this T value) where T : struct, Enum
+    public static string GetDescription<T>(this T value) 
+        where T : struct, Enum
         => Descriptions<T>.Values.TryGetValue(value, out var description) ? description : value.ToString();
 
-    private static class Descriptions<T> where T : struct, Enum
+    private static class Descriptions<T> 
+        where T : struct, Enum
     {
         public static Dictionary<T, string> Values { get; } = Read();
 

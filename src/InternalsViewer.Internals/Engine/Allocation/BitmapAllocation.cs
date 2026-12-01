@@ -20,7 +20,7 @@ public sealed class BitmapAllocation(short fileId, int startOffset, byte[] alloc
 
         var bitIndex = extent + startOffset;
 
-        return ((Allocations[bitIndex >> 3] >> (bitIndex & 7) & 1) != 0) ^ isInverted;
+        return (((Allocations[bitIndex >> 3] >> (bitIndex & 7)) & 1) != 0) ^ isInverted;
     }
 
     public bool AnyExtentsAllocated(int fromExtent, int toExtent, short fileId, bool isInverted)
@@ -34,7 +34,7 @@ public sealed class BitmapAllocation(short fileId, int startOffset, byte[] alloc
         {
             var bitIndex = i + startOffset;
 
-            if (((Allocations[bitIndex >> 3] >> (bitIndex & 7) & 1) != 0) ^ isInverted)
+            if ((((Allocations[bitIndex >> 3] >> (bitIndex & 7)) & 1) != 0) ^ isInverted)
             {
                 return true;
             }

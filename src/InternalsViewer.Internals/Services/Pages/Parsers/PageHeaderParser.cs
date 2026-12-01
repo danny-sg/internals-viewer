@@ -13,13 +13,13 @@ public static class PageHeaderParser
 {    
     public const byte PageAddressOffset = 32;
     public const byte LsnOffset = 40;
+    public const byte PageTypeOffset = 1;
+    public const byte SlotCountOffset = 22;
 
     internal const byte PreviousPageOffset = 8;
-    public const byte PageTypeOffset = 1;
     internal const byte LevelOffset = 3;
     internal const byte FixedLengthOffset = 14;
     internal const byte NextPageOffset = 16;
-    public const byte SlotCountOffset = 22;
 
     private const byte HeaderVersionOffset = 0;
     private const byte TypeFlagBitsOffset = 2;

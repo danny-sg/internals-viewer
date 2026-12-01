@@ -25,10 +25,9 @@ public sealed class DataPageParser(CompressionInfoLoader compressionInfoLoader) 
     {
         var dataPage = CopyToPageType<DataPage>(page);
 
-        var allocationUnit = dataPage.Database
-                                     .AllocationUnits
-                                     .TryGetValue(dataPage.PageHeader.AllocationUnitId, 
-                                                  out var value) ? value : AllocationUnit.Unknown;
+        var allocationUnit = dataPage.Database.AllocationUnits.TryGetValue(dataPage.PageHeader.AllocationUnitId, out var value)
+                             ? value
+                             : AllocationUnit.Unknown;
 
         dataPage.AllocationUnit = allocationUnit;
 

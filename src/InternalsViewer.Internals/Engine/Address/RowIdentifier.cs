@@ -9,9 +9,9 @@ namespace InternalsViewer.Internals.Engine.Address;
 /// </summary>
 public sealed record RowIdentifier
 {
-    public static readonly RowIdentifier Empty = new(PageAddress.Empty, 0);
-
     public const int Size = sizeof(short) + sizeof(short) + sizeof(int);
+
+    public static readonly RowIdentifier Empty = new(PageAddress.Empty, 0);
 
     public RowIdentifier(byte[] address)
         : this(address.AsSpan())

@@ -41,6 +41,14 @@ public class AllocationPage : Page
 
     public const int FirstBcmPage = 7;
 
+    /// <summary>
+    /// Allocation bitmap
+    /// </summary>
+    /// <remarks>
+    /// Packed into bytes to save space
+    /// </remarks>
+    public byte[] AllocationMap { get; } = new byte[AllocationMapBytes];
+
     public static int GetPageId(PageType pageType, int interval)
     {
         return pageType switch
@@ -52,12 +60,4 @@ public class AllocationPage : Page
             _ => throw new ArgumentOutOfRangeException(nameof(pageType), pageType, "Page type is not a database allocation page")
         };
     }
-
-    /// <summary>
-    /// Allocation bitmap
-    /// </summary>
-    /// <remarks>
-    /// Packed into bytes to save space
-    /// </remarks>
-    public byte[] AllocationMap { get; } = new byte[AllocationMapBytes];
 }

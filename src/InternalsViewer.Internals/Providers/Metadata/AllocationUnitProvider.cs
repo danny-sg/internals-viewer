@@ -22,7 +22,9 @@ public static class AllocationUnitProvider
     /// </remarks>
     public static List<AllocationUnit> GetAllocationUnits(InternalMetadata metadata)
     {
-        return [.. metadata.AllocationUnits.Values
+        return [
+                .. metadata.AllocationUnits
+                           .Values
                            .Where(a => metadata.Rowsets.ContainsKey(a.ContainerId))
                            .Select(a => GetAllocationUnit(metadata, a))];
     }
@@ -73,7 +75,8 @@ public static class AllocationUnitProvider
     }
 
     public static List<AllocationUnit> GetAllocationUnits(DatabaseSource database, string? schemaName, string? tableName, string? indexName)
-        => [.. database.AllocationUnits
+        => [
+            .. database.AllocationUnits
                        .Values
                        .Where(a => IsName(a.IndexName, indexName)
                                    && IsName(a.TableName, tableName)

@@ -10,6 +10,6 @@ public class IdHelpers
     /// </remarks>
     public static long GetAllocationUnitId(int objectId, int indexId)
     {
-        return (long)indexId << 48 | (long)objectId << 16;
+        return ((long)indexId << 48) | ((long)objectId << 16);
     }
 }

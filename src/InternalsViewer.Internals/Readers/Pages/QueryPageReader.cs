@@ -193,7 +193,7 @@ public sealed partial class QueryPageReader(ILogger<QueryPageReader> logger, str
         {
             var c = line[i];
 
-            var isHex = c is >= '0' and <= '9' or >= 'A' and <= 'F' or >= 'a' and <= 'f';
+            var isHex = c is (>= '0' and <= '9') or (>= 'A' and <= 'F') or (>= 'a' and <= 'f');
 
             if (!isHex)
             {

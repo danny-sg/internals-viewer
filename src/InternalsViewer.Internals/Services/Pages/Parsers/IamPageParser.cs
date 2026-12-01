@@ -15,13 +15,13 @@ public sealed class IamPageParser : PageParser, IPageParser
 {
     private static readonly string[] SinglePageSlotNames =
     [
-        "SinglePageSlot0", 
-        "SinglePageSlot1", 
-        "SinglePageSlot2", 
+        "SinglePageSlot0",
+        "SinglePageSlot1",
+        "SinglePageSlot2",
         "SinglePageSlot3",
-        "SinglePageSlot4", 
-        "SinglePageSlot5", 
-        "SinglePageSlot6", 
+        "SinglePageSlot4",
+        "SinglePageSlot5",
+        "SinglePageSlot6",
         "SinglePageSlot7"
     ];
 
@@ -36,9 +36,7 @@ public sealed class IamPageParser : PageParser, IPageParser
     {
         var iamPage = CopyToPageType<IamPage>(page);
 
-        var allocationUnit = iamPage.Database
-                                    .AllocationUnits
-                                    .TryGetValue(iamPage.PageHeader.AllocationUnitId, out var value)
+        var allocationUnit = iamPage.Database.AllocationUnits.TryGetValue(iamPage.PageHeader.AllocationUnitId, out var value)
                              ? value
                              : AllocationUnit.Unknown;
 
@@ -76,7 +74,7 @@ public sealed class IamPageParser : PageParser, IPageParser
     {
         return PageAddressParser.Parse(page.Data, IamPage.StartPageOffset);
     }
-    
+
     private static void SetIamMarkers(DataStructure page)
     {
         page.MarkProperty("StartPage", IamPage.StartPageOffset, PageAddress.Size);

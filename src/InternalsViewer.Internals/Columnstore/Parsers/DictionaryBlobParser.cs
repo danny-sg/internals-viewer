@@ -28,9 +28,9 @@ public static class DictionaryBlobParser
 
         return lobType switch
         {
-            ColumnstoreLobType.NumericDictionary 
+            ColumnstoreLobType.NumericDictionary
                 => ParseNumeric(data, entryCount, firstId, isMarkEnabled),
-            ColumnstoreLobType.StringDictionary 
+            ColumnstoreLobType.StringDictionary
                 => ParseString(data, entryCount, firstId, isMarkEnabled),
             _ => throw new InvalidDataException($"Unsupported dictionary lob type {(int)lobType}.")
         };
@@ -71,10 +71,10 @@ public static class DictionaryBlobParser
     {
         var span = data.Span;
 
-        return span.Length < StringDictionary.HandleArrayOffset
-               || (ColumnstoreLobType)ReadInt32(span, 0x04) != ColumnstoreLobType.StringDictionary
-            ? 0
-            : ReadInt32(span, StringDictionary.PageSizeArrayHeaderOffset + 0x08);
+        return span.Length < StringDictionary.HandleArrayOffset ||
+               (ColumnstoreLobType)ReadInt32(span, 0x04) != ColumnstoreLobType.StringDictionary
+               ? 0
+               : ReadInt32(span, StringDictionary.PageSizeArrayHeaderOffset + 0x08);
     }
 
     public static SubLobType? ParsePageCoding(ReadOnlyMemory<byte> data, int offset)
@@ -83,7 +83,7 @@ public static class DictionaryBlobParser
 
         return span.Length < offset + 4 ? null : (SubLobType)ReadInt32(span, offset);
     }
-    
+
     private static NumericDictionary ParseNumeric(ReadOnlyMemory<byte> data, int entryCount, int firstId, bool isMarkEnabled)
     {
         var span = data.Span;
@@ -228,7 +228,7 @@ public static class DictionaryBlobParser
 
         return subLobType switch
         {
-            SubLobType.StringPage 
+            SubLobType.StringPage
                 => new UncompressedStringPage
                 {
                     SubLobType = subLobType,
@@ -241,7 +241,7 @@ public static class DictionaryBlobParser
                     UncompressedDataSize = ReadInt32(span, offset + 0x14),
                     Content = data.Slice(offset + UncompressedStringPage.HeaderSize, size - UncompressedStringPage.HeaderSize)
                 },
-            SubLobType.CompressedStringPage 
+            SubLobType.CompressedStringPage
                 => BuildHuffmanPage(data, offset, size),
             _ => throw new InvalidDataException($"Unsupported string page sub lob type {(int)subLobType}.")
         };

@@ -67,11 +67,11 @@ public sealed class IamChain : IAllocationChain
     /// <summary>
     /// Checks the allocation status of an extent
     /// </summary>
-    public bool IsExtentAllocated(int targetExtent, short fileId, bool invert)
+    public bool IsExtentAllocated(int extent, short fileId, bool isInverted)
     {
-        var value = IsExtentAllocated(targetExtent, fileId);
+        var value = IsExtentAllocated(extent, fileId);
 
-        return invert ? !value : value;
+        return isInverted ? !value : value;
     }
 
     public bool AnyExtentsAllocated(int fromExtent, int toExtent, short fileId, bool isInverted)

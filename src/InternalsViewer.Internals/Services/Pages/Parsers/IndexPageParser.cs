@@ -21,10 +21,9 @@ public sealed class IndexPageParser : PageParser, IPageParser
     {
         var indexPage = CopyToPageType<IndexPage>(page);
 
-        var allocationUnit = indexPage.Database
-                                      .AllocationUnits
-                                      .TryGetValue(indexPage.PageHeader.AllocationUnitId,
-                                          out var value) ? value : AllocationUnit.Unknown;
+        var allocationUnit = indexPage.Database.AllocationUnits.TryGetValue(indexPage.PageHeader.AllocationUnitId, out var value)
+                             ? value
+                             : AllocationUnit.Unknown;
 
         indexPage.AllocationUnit = allocationUnit;
 

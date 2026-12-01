@@ -23,8 +23,9 @@ public sealed class LobPageParser : PageParser, IPageParser
 
         var allocationUnit = lobPage.Database
                                     .AllocationUnits
-                                    .TryGetValue(lobPage.PageHeader.AllocationUnitId,
-                                        out var value) ? value : AllocationUnit.Unknown;
+                                    .TryGetValue(lobPage.PageHeader.AllocationUnitId, out var value)
+                             ? value
+                             : AllocationUnit.Unknown;
 
         lobPage.AllocationUnit = allocationUnit;
 

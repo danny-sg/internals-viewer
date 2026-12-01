@@ -11,11 +11,11 @@ public sealed class ServerConnectionFactory(ILogger<QueryPageReader> logger)
 
     public string Identifier => ServerIdentifier;
 
-    public IConnectionType Create(Action<ServerConnectionConfig> config)
+    public IConnectionType Create(Action<ServerConnectionConfig> configDelegate)
     {
         var c = new ServerConnectionConfig();
         
-        config.Invoke(c);
+        configDelegate.Invoke(c);
         
         var connectionStringBuilder = new SqlConnectionStringBuilder(c.ConnectionString);
         

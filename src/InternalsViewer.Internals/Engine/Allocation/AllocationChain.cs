@@ -23,16 +23,16 @@ public sealed class AllocationChain
     /// <summary>
     /// Checks the allocation status of an extent
     /// </summary>
-    public bool IsExtentAllocated(int targetExtent, short fileId, bool invert)
+    public bool IsExtentAllocated(int extent, short fileId, bool isInverted)
     {
         if (fileId != FileId)
         {
-            return invert;
+            return isInverted;
         }
 
-        var allocated = IsExtentAllocated(targetExtent);
+        var allocated = IsExtentAllocated(extent);
 
-        return invert ? !allocated : allocated;
+        return isInverted ? !allocated : allocated;
     }
 
     public bool AnyExtentsAllocated(int fromExtent, int toExtent, short fileId, bool isInverted)
@@ -64,6 +64,6 @@ public sealed class AllocationChain
 
         var map = Pages[pageIndex].AllocationMap;
 
-        return (map[extentIndex >> 3] >> (extentIndex & 7) & 1) != 0;
+        return ((map[extentIndex >> 3] >> (extentIndex & 7)) & 1) != 0;
     }
 }

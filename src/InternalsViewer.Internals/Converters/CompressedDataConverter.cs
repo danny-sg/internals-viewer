@@ -237,11 +237,11 @@ public static class CompressedDataConverter
         {
             var value = 0;
 
-            for (var bit = group * 10; bit < group * 10 + 10; bit++)
+            for (var bit = group * 10; bit < (group * 10) + 10; bit++)
             {
-                var index = 1 + bit / 8;
+                var index = 1 + (bit / 8);
 
-                value = (value << 1) | (index < data.Length ? (data[index] >> (7 - bit % 8)) & 1 : 0);
+                value = (value << 1) | (index < data.Length ? (data[index] >> (7 - (bit % 8))) & 1 : 0);
             }
 
             if (value > 999)
@@ -249,11 +249,11 @@ public static class CompressedDataConverter
                 throw new FormatException("Compressed decimal group out of range");
             }
 
-            mantissa = mantissa * 1000 + value;
+            mantissa = (mantissa * 1000) + value;
         }
 
         // Unscaled value = digits x 10^(power - digits after the first one + scale)
-        var shift = (data[0] & 0x7F) - 64 - (groups * 3 - 1) + scale;
+        var shift = (data[0] & 0x7F) - 64 - ((groups * 3) - 1) + scale;
 
         var unscaled = shift >= 0
             ? mantissa * BigInteger.Pow(10, shift)
