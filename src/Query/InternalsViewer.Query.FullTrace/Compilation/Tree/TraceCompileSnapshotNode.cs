@@ -17,6 +17,12 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public int Offset { get; init; } = -1;
 
+    public IReadOnlyDictionary<string, int> FieldOffsets { get; init; } = new Dictionary<string, int>();
+
+    public int ObjectSize { get; init; }
+
+    public ulong FieldAddress { get; init; }
+
     public int GroupId { get; init; } = -1;
 
     public IReadOnlyList<int> ChildGroups { get; init; } = [];

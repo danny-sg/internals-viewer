@@ -137,7 +137,10 @@
 
         <queryTree:QueryTreeControl x:Name="TreeControl"
                                             Grid.Row="1"
-                                            Scene="{x:Bind ViewModel.Scene, Mode=OneWay}"/>
+                                            Scene="{x:Bind ViewModel.Scene, Mode=OneWay}"
+                                            Progress="{x:Bind ViewModel.ActivityProgress, Mode=OneWay}"
+                                            IsActivityVisible="{x:Bind ViewModel.IsActivityVisible, Mode=OneWay}"
+                                            IsOffsetVisible="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"/>
 
         <TextBlock Grid.Row="1"
                    Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"

@@ -416,13 +416,15 @@ internal sealed partial class TraceCompileDefinition
         ClassTexts = classTexts;
     }
 
-    public static TraceCompileDefinition Default { get; } = ReadDefault();
+    public static TraceCompileDefinition Default => DefaultLazy.Value;
 
     public string StageType { get; }
 
     public int LinkDepth { get; }
 
     public BindingRule Binding { get; }
+
+    private static Lazy<TraceCompileDefinition> DefaultLazy { get; } = new(ReadDefault);
 
     private List<NodeRule> Nodes { get; }
 
@@ -1512,12 +1514,7 @@ internal sealed partial class TraceCompileDefinition
     private static InvalidDataException Refuse(string line)
         => new($"{DefinitionFile.GetFileName(TreeFileType)} has a line it cannot read: {line}");
 
-    private static TraceCompileDefinition ReadDefault()
-    {
-        using var reader = DefinitionFile.Open(TreeFileType);
-
-        return Read(reader);
-    }
+    private static TraceCompileDefinition ReadDefault() => DefinitionFile.Read(TreeFileType, Read);
 
     private static string? FormatPart(string part, Func<string, string?> getKey)
     {

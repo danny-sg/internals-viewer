@@ -27,6 +27,8 @@
                     <SolidColorBrush x:Key="CompilationRouteSourceBrush" Color="#FDE4D0"/>
                     <SolidColorBrush x:Key="CompilationRouteSourceLineBrush" Color="#F09B59"/>
                     <SolidColorBrush x:Key="CompilationDataLineBrush" Color="#B8AA6A"/>
+                    <SolidColorBrush x:Key="CompilationProgressBrush" Color="#59808080"/>
+                    <SolidColorBrush x:Key="CompilationActiveBrush" Color="#606060"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -66,6 +68,8 @@
             <Border x:Name="DataLineProbe" Width="0" Height="0" Background="{ThemeResource CompilationDataLineBrush}"/>
             <Border x:Name="HoverProbe" Width="0" Height="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
             <Border x:Name="StepProbe" Width="0" Height="0" Background="{ThemeResource SystemFillColorSuccessBrush}"/>
+            <Border x:Name="ProgressProbe" Width="0" Height="0" Background="{ThemeResource CompilationProgressBrush}"/>
+            <Border x:Name="ActiveProbe" Width="0" Height="0" Background="{ThemeResource CompilationActiveBrush}"/>
         </StackPanel>
 
         <skiaSharp:SKXamlCanvas Grid.Row="0" 

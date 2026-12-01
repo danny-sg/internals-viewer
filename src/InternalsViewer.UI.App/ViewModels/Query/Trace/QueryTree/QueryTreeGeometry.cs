@@ -17,7 +17,7 @@ internal static class QueryTreeGeometry
     public static double GetTitleMiddle(QueryTreeNode node)
         => IsFolded(node)
             ? QueryTreeNode.OperatorHeight / 2
-            : (node.Operator is null ? 0 : QueryTreeNode.OperatorHeight) + QueryTreeNode.HeaderHeight / 2;
+            : node.TitleTop + QueryTreeNode.HeaderHeight / 2;
 
     private static bool IsFolded(QueryTreeNode node) => node is { IsContainerCollapsed: true, Operator: not null };
 }

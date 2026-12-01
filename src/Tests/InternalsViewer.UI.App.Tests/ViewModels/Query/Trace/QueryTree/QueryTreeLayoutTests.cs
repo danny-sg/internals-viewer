@@ -51,6 +51,46 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void The_Activity_Bar_Sits_Above_The_Title_And_Makes_The_Node_Taller()
+    {
+        static QueryTreeNode Valued(QueryTreeActivity? activity) => new()
+        {
+            Id = 0,
+            Name = "Node 0",
+            Detail = string.Empty,
+            Activity = activity,
+            Rows = [new QueryTreeRow { Name = "Value", Detail = "1" }]
+        };
+
+        var plain = Build([new QueryTreeLayoutItem(Valued(null), -1, false)]).Nodes[0];
+
+        var barred = Build([new QueryTreeLayoutItem(Valued(QueryTreeActivity.Empty), -1, false)]).Nodes[0];
+
+        Assert.Equal((plain.Height + QueryTreeNode.ActivityHeight,
+                      plain.RowsTop + QueryTreeNode.ActivityHeight,
+                      QueryTreeGeometry.GetTitleMiddle(plain) + QueryTreeNode.ActivityHeight),
+                     (barred.Height, barred.RowsTop, QueryTreeGeometry.GetTitleMiddle(barred)));
+    }
+
+    [Fact]
+    public void Offsets_Widen_A_Node_By_Their_Column()
+    {
+        static QueryTreeNode Fielded(int? offset) => new()
+        {
+            Id = 0,
+            Name = "Node 0",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Node Id Xy", Detail = "0", Offset = offset }]
+        };
+
+        var plain = Build([new QueryTreeLayoutItem(Fielded(null), -1, false)]).Nodes[0];
+
+        var offset = Build([new QueryTreeLayoutItem(Fielded(0x1A8), -1, false)]).Nodes[0];
+
+        Assert.True(offset.Width > plain.Width);
+    }
+
+    [Fact]
     public void A_Node_With_Embedded_Rows_Is_Tall_Enough_For_Them_And_Wider_For_Long_Values()
     {
         var node = new QueryTreeNode

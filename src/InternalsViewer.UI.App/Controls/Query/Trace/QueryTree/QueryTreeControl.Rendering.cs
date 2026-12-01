@@ -72,6 +72,8 @@ public sealed partial class QueryTreeControl
 
     private const float FitSlack = 2;
 
+    private const float TrimTolerance = 0.5f;
+
     private const float LabelBaselineShift = 0.35f;
 
     private const float LabelInset = 2;
@@ -82,7 +84,13 @@ public sealed partial class QueryTreeControl
 
     private const int TrimmedLimit = 20000;
 
+    private const float ActivityBandHeight = 4;
+
+    private const float LifetimeHeight = (float)QueryTreeNode.ActivityHeight - ActivityBandHeight;
+
     private Dictionary<(string Text, float Size, float Width), string> Trimmed { get; } = [];
+
+    private SKColor?[] MarkColumns { get; set; } = [];
 
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
@@ -715,7 +723,7 @@ public sealed partial class QueryTreeControl
         }
         else if (!node.IsStage && node.Detail.Length > 0)
         {
-            var separator = MathF.Round(view.ToY(node.Y + HeaderHeight));
+            var separator = MathF.Round(view.ToY(node.Y + node.ActivitySpace + HeaderHeight));
 
             Paints.Fill.Color = node.IsData && hasValues
                 ? Route.Contains(node.Id) ? GetRouteFill(node.Id) : node.IsHeld ? Paints.Outside : Paints.Reference
@@ -726,6 +734,11 @@ public sealed partial class QueryTreeControl
             Paints.Fill.Color = Paints.Border;
 
             canvas.DrawRect(new SKRect(rect.Left, separator, rect.Right, separator + thickness), Paints.Fill);
+        }
+
+        if (node.Activity is { } activity && view.Zoom >= DetailZoom)
+        {
+            DrawActivity(canvas, activity, rect.Left + thickness, rect.Top + thickness, rect.Right - thickness, view.Zoom * view.Scale);
         }
 
         var isHovered = ReferenceEquals(node, HoveredNode) || IsMarkedNode(node);
@@ -759,6 +772,79 @@ public sealed partial class QueryTreeControl
         }
 
         DrawText(canvas, node, rect, view, columns, hasValues);
+    }
+
+    private void DrawActivity(SKCanvas canvas, QueryTreeActivity activity, float left, float top, float right, float unit)
+    {
+        var width = right - left;
+
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var bandBottom = top + Math.Max(1, MathF.Round(ActivityBandHeight * unit));
+
+        var lineBottom = bandBottom + Math.Max(1, MathF.Round(LifetimeHeight * unit));
+
+        Paints.Fill.Color = Paints.Progress;
+
+        canvas.DrawRect(new SKRect(left, bandBottom, right, lineBottom), Paints.Fill);
+
+        foreach (var span in activity.Spans)
+        {
+            var from = left + MathF.Round((float)span.Start * width);
+
+            var to = Math.Max(from + 1, left + MathF.Round((float)span.End * width));
+
+            Paints.Fill.Color = span.Colour is { } found ? new SKColor(found.R, found.G, found.B, found.A) : Paints.Active;
+
+            canvas.DrawRect(new SKRect(from, bandBottom, to, lineBottom), Paints.Fill);
+        }
+
+        Paints.Fill.Color = Paints.Progress;
+
+        canvas.DrawRect(new SKRect(left, top, left + MathF.Round((float)Progress * width), bandBottom), Paints.Fill);
+
+        var columns = (int)width;
+
+        if (activity.Marks.Length == 0 || columns <= 0)
+        {
+            return;
+        }
+
+        if (MarkColumns.Length < columns)
+        {
+            MarkColumns = new SKColor?[columns];
+        }
+
+        Array.Clear(MarkColumns, 0, columns);
+
+        foreach (var mark in activity.Marks)
+        {
+            var colour = mark.Colour;
+
+            MarkColumns[Math.Clamp((int)(mark.At * columns), 0, columns - 1)] = new SKColor(colour.R, colour.G, colour.B, colour.A);
+        }
+
+        for (var column = 0; column < columns; column++)
+        {
+            if (MarkColumns[column] is not { } colour)
+            {
+                continue;
+            }
+
+            var start = column;
+
+            while (column + 1 < columns && MarkColumns[column + 1] == colour)
+            {
+                column++;
+            }
+
+            Paints.Fill.Color = colour;
+
+            canvas.DrawRect(new SKRect(left + start, top, left + column + 1, bandBottom), Paints.Fill);
+        }
     }
 
     private void DrawText(SKCanvas canvas, QueryTreeNode node, SKRect rect, SceneView view, RowColumns? columns, bool hasValues)
@@ -800,7 +886,7 @@ public sealed partial class QueryTreeControl
 
         var isDetailed = view.Zoom >= DetailZoom;
 
-        var titleTop = rect.Top;
+        var titleTop = MathF.Round(rect.Top + (float)node.ActivitySpace * unit);
 
         var nameRight = isDetailed ? DrawBadges(canvas, node, right, (right - left) * BadgeShare, titleTop, unit) : right;
 
@@ -842,7 +928,7 @@ public sealed partial class QueryTreeControl
 
             canvas.DrawText(Trim(node.Detail, Paints.DetailFont, right - left),
                             left,
-                            MathF.Round(rect.Top + DetailBaseline * unit),
+                            MathF.Round(titleTop + DetailBaseline * unit),
                             SKTextAlign.Left,
                             Paints.DetailFont,
                             Paints.TextPaint);
@@ -927,9 +1013,23 @@ public sealed partial class QueryTreeControl
 
         Paints.AddressFont.Size = DetailSize * unit;
 
+        var offsetWidth = 0f;
+
         foreach (var row in node.Rows)
         {
             depths = Math.Max(depths, row.Depth + 1);
+
+            if (row.Offset is not null)
+            {
+                offsetWidth = Math.Max(offsetWidth, Paints.AddressFont.MeasureText(row.OffsetText));
+            }
+        }
+
+        var offsetRight = offsetWidth > 0 ? left + offsetWidth : 0;
+
+        if (offsetWidth > 0)
+        {
+            left = offsetRight + gap;
         }
 
         var indexWidths = new float[depths];
@@ -1010,7 +1110,7 @@ public sealed partial class QueryTreeControl
             }
         }
 
-        return new RowColumns(starts, values, gap, indexRight, indexRights, cells);
+        return new RowColumns(starts, values, gap, indexRight, indexRights, cells, offsetRight);
     }
 
     private float GetValueSpace(QueryTreeNode node, int depth, float unit)
@@ -1143,6 +1243,16 @@ public sealed partial class QueryTreeControl
 
             canvas.DrawRect(new SKRect(lineLeft, top, rect.Right, top + thickness), Paints.Fill);
 
+            if (columns.HasOffsets)
+            {
+                DrawColumnLine(canvas, columns.OffsetLine, top, bottom, thickness);
+
+                if (lineLeft > rect.Left)
+                {
+                    canvas.DrawRect(new SKRect(rect.Left, top, columns.OffsetLine, top + thickness), Paints.Fill);
+                }
+            }
+
             for (var depth = 0; depth < (row.IsNameOnly || row.IsValue ? row.Depth : row.Depth + 1); depth++)
             {
                 DrawColumnLine(canvas, columns.GetLine(depth), top, bottom, thickness);
@@ -1208,7 +1318,7 @@ public sealed partial class QueryTreeControl
         {
             var row = node.Rows[index];
 
-            var baseline = MathF.Round(GetRowTop(rect, index, unit) + RowBaseline * unit);
+            var baseline = MathF.Round(GetRowTop(node, rect, index, unit) + RowBaseline * unit);
 
             var nameLeft = IsSpanning(row) && row.Depth > 0 ? columns.Values[row.Depth - 1] : columns.Starts[row.Depth];
 
@@ -1224,6 +1334,15 @@ public sealed partial class QueryTreeControl
                                 Paints.TextPaint);
             }
 
+            if (row.Offset is not null && columns.HasOffsets)
+            {
+                Paints.TextPaint.Color = Paints.Heading;
+
+                canvas.DrawText(row.OffsetText, columns.OffsetRight, baseline, SKTextAlign.Right, Paints.AddressFont, Paints.TextPaint);
+
+                Paints.TextPaint.Color = Paints.Text;
+            }
+
             if (row.Headings.Count > 0 && row.Depth + 1 < columns.Starts.Length)
             {
                 DrawHeadings(canvas, row, columns, baseline, right);
@@ -1237,7 +1356,7 @@ public sealed partial class QueryTreeControl
 
                 if (row.ToggleList is not null)
                 {
-                    DrawChevron(canvas, labelRight, GetRowTop(rect, index, unit) + RowHeight * unit / 2, row.IsListCollapsed, unit);
+                    DrawChevron(canvas, labelRight, GetRowTop(node, rect, index, unit) + RowHeight * unit / 2, row.IsListCollapsed, unit);
 
                     labelRight -= (float)QueryTreeNode.ChevronSpace * unit;
                 }
@@ -1248,7 +1367,7 @@ public sealed partial class QueryTreeControl
                 {
                     canvas.DrawText(Trim(lines[line], Paints.NameFont, labelRight - labelLeft),
                                     labelLeft,
-                                    MathF.Round(GetRowTop(rect, index + line, unit) + RowBaseline * unit),
+                                    MathF.Round(GetRowTop(node, rect, index + line, unit) + RowBaseline * unit),
                                     SKTextAlign.Left,
                                     Paints.NameFont,
                                     Paints.TextPaint);
@@ -1263,12 +1382,12 @@ public sealed partial class QueryTreeControl
             {
                 textRight -= (float)QueryTreeNode.ExpressionIconSize * unit;
 
-                DrawExpressionIcon(canvas, textRight, GetRowTop(rect, index, unit) + RowHeight * unit / 2, unit);
+                DrawExpressionIcon(canvas, textRight, GetRowTop(node, rect, index, unit) + RowHeight * unit / 2, unit);
 
                 textRight -= 2 * unit;
             }
 
-            var rowTop = GetRowTop(rect, index, unit);
+            var rowTop = GetRowTop(node, rect, index, unit);
 
             if (row.IsVertical)
             {
@@ -1288,7 +1407,7 @@ public sealed partial class QueryTreeControl
 
             if (row.IsLinked)
             {
-                DrawChevron(canvas, valueRight, GetRowTop(rect, index, unit) + RowHeight * unit / 2, row.IsCollapsed, unit);
+                DrawChevron(canvas, valueRight, GetRowTop(node, rect, index, unit) + RowHeight * unit / 2, row.IsCollapsed, unit);
             }
 
             if (row.Detail.Length > 0 && !row.IsNameOnly && valueLeft < textRight && (hasValues || !row.IsData))
@@ -1494,10 +1613,10 @@ public sealed partial class QueryTreeControl
     }
 
     private static (float Top, float Bottom) GetRowBounds(QueryTreeNode node, SKRect rect, int index, float unit)
-        => (GetRowTop(rect, index, unit), index == node.Rows.Count - 1 ? rect.Bottom : GetRowTop(rect, index + 1, unit));
+        => (GetRowTop(node, rect, index, unit), index == node.Rows.Count - 1 ? rect.Bottom : GetRowTop(node, rect, index + 1, unit));
 
-    private static float GetRowTop(SKRect rect, int index, float unit)
-        => MathF.Round(rect.Top + (HeaderHeight + index * RowHeight) * unit);
+    private static float GetRowTop(QueryTreeNode node, SKRect rect, int index, float unit)
+        => MathF.Round(rect.Top + ((float)node.ActivitySpace + HeaderHeight + index * RowHeight) * unit);
 
     private float DrawBadges(SKCanvas canvas, QueryTreeNode node, float right, float maximumWidth, float top, float unit)
     {
@@ -1570,7 +1689,7 @@ public sealed partial class QueryTreeControl
 
         trimmed = text;
 
-        if (font.MeasureText(text) > width)
+        if (font.MeasureText(text) > width + TrimTolerance)
         {
             var low = 0;
 
@@ -1608,8 +1727,13 @@ public sealed partial class QueryTreeControl
                                               float Gap,
                                               float IndexRight,
                                               float[] IndexRights,
-                                              float[][] Cells)
+                                              float[][] Cells,
+                                              float OffsetRight)
     {
+        public bool HasOffsets => OffsetRight > 0;
+
+        public float OffsetLine => MathF.Round(OffsetRight + Gap / 2);
+
         public int GetCellCount(int depth) => depth < Cells.Length ? Cells[depth].Length : 0;
 
         public float GetNameRight(int depth) => (GetCellCount(depth) > 0 ? Cells[depth][0] : Values[depth]) - Gap;

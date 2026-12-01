@@ -27,7 +27,7 @@ internal sealed class TraceCompilationDefinition
 
     private const string CallPoint = "Call";
 
-    public static TraceCompilationDefinition Default { get; } = ReadDefault();
+    public static TraceCompilationDefinition Default => DefaultLazy.Value;
 
     public string TextFunction { get; private set; } = string.Empty;
 
@@ -52,6 +52,8 @@ internal sealed class TraceCompilationDefinition
     public HashSet<string> BindWrappers { get; } = new(StringComparer.Ordinal);
 
     public List<TreePoint> Trees { get; } = [];
+
+    private static Lazy<TraceCompilationDefinition> DefaultLazy { get; } = new(ReadDefault);
 
     internal static TraceCompilationDefinition Read(TextReader reader)
     {
@@ -118,12 +120,7 @@ internal sealed class TraceCompilationDefinition
     private static InvalidDataException Refuse(string line)
         => new($"{DefinitionFile.GetFileName(SummaryFileType)} has a line it cannot read: {line}");
 
-    private static TraceCompilationDefinition ReadDefault()
-    {
-        using var reader = DefinitionFile.Open(SummaryFileType);
-
-        return Read(reader);
-    }
+    private static TraceCompilationDefinition ReadDefault() => DefinitionFile.Read(SummaryFileType, Read);
 
     internal sealed record TreePoint(string Name, string Function, int Slot, bool IsReturn);
 }

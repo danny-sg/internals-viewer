@@ -400,6 +400,60 @@ public class QueryTreeRowPlanTests
                      (toggled, string.Join("; ", closed.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.IsListCollapsed}"))));
     }
 
+    [Fact]
+    public void Offsets_Show_Where_The_Layout_Places_Each_Field_Only_When_Turned_On()
+    {
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Linked, "CXteTop") with
+            {
+                Properties = [new TraceCompileProperty("Node Id", "0"), new TraceCompileProperty("Rows", "3")],
+                FieldOffsets = new Dictionary<string, int> { ["Node Id"] = 0x0C, ["Output Columns"] = 0x20 }
+            },
+            Node(2, 1, Linked, "CBndOutputs", "Output Columns")
+        ];
+
+        var shown = QueryTreeRowPlan.Build(nodes, CreateTableRow, isOffsetVisible: true);
+
+        var hidden = QueryTreeRowPlan.Build(nodes, CreateTableRow);
+
+        Assert.Equal(("+0xC||+0x20", "||"), (DescribeOffsets(shown, 1), DescribeOffsets(hidden, 1)));
+    }
+
+    [Fact]
+    public void A_List_Shows_The_Offset_Of_Its_Field_On_Its_First_Row()
+    {
+        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "CXteTop") with
+                                           {
+                                               FieldOffsets = new Dictionary<string, int> { ["Inputs"] = 0x18 }
+                                           },
+                                           Node(3, 1, Linked, "CXteRange", "Inputs", 1),
+                                           Node(2, 1, Linked, "CXteTableScan", "Inputs", 0)],
+                                          CreateTableRow,
+                                          isOffsetVisible: true);
+
+        Assert.Equal("+0x18|", DescribeOffsets(plan, 1));
+    }
+
+    [Fact]
+    public void An_Embedded_Object_Shows_The_Offset_Of_Its_Field_And_Its_Own_Fields_From_Its_Start()
+    {
+        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "CQScanRangeNew") with
+                                           {
+                                               FieldOffsets = new Dictionary<string, int> { ["Range Interval"] = 0x40 }
+                                           },
+                                           Node(2, 1, Embedded, "CRangeInterval", "Range Interval") with
+                                           {
+                                               IsNested = true,
+                                               Properties = [new TraceCompileProperty("Low", "1")],
+                                               FieldOffsets = new Dictionary<string, int> { ["Low"] = 0x08 }
+                                           }],
+                                          CreateTableRow,
+                                          isOffsetVisible: true);
+
+        Assert.Equal("+0x40|+0x8", DescribeOffsets(plan, 1));
+    }
+
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,
                                                  TraceCompileNodeType type,
@@ -448,6 +502,8 @@ public class QueryTreeRowPlanTests
         => string.Join("; ",
                        plan.Rows[node].Select(r => $"{r.Label}|{r.Index}|{r.Name}|{r.Detail}|{string.Join("/", r.Cells.Select(c => c.Text))}"
                                                    + $"|{r.Depth}|{string.Join(",", r.Headings)}"));
+
+    private static string DescribeOffsets(QueryTreeRowPlan plan, long node) => string.Join("|", plan.Rows[node].Select(r => r.OffsetText));
 
     private static string Describe(QueryTreeRowPlan plan, long node)
         => string.Join("; ", plan.Rows[node].Select(r => $"{r.Index}|{r.Name}|{r.Detail}|{r.Depth}"));

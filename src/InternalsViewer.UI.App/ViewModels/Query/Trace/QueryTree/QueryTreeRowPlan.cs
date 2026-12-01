@@ -17,8 +17,13 @@ internal sealed class QueryTreeRowPlan
                              Func<TraceCompileSnapshotNode, string?>? getOperatorName,
                              IReadOnlySet<(long Owner, string Field)>? toggledLists,
                              Action<long, string>? toggleList,
-                             Func<ulong, Action?>? getOpen)
+                             Func<ulong, Action?>? getOpen,
+                             bool isOffsetVisible)
     {
+        IsOffsetVisible = isOffsetVisible;
+
+        Snapshots = snapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
+
         ToggledLists = toggledLists ?? new HashSet<(long Owner, string Field)>();
 
         GetOpen = getOpen ?? (_ => null);
@@ -45,6 +50,10 @@ internal sealed class QueryTreeRowPlan
 
     public Dictionary<long, int> EmbeddedRows { get; } = [];
 
+    private bool IsOffsetVisible { get; }
+
+    private Dictionary<long, TraceCompileSnapshotNode> Snapshots { get; }
+
     private ILookup<long, TraceCompileSnapshotNode> Children { get; }
 
     private Dictionary<long, string> Titles { get; }
@@ -66,9 +75,10 @@ internal sealed class QueryTreeRowPlan
                                          Func<TraceCompileSnapshotNode, string?>? getOperatorName = null,
                                          IReadOnlySet<(long Owner, string Field)>? toggledLists = null,
                                          Action<long, string>? toggleList = null,
-                                         Func<ulong, Action?>? getOpen = null)
+                                         Func<ulong, Action?>? getOpen = null,
+                                         bool isOffsetVisible = false)
     {
-        var plan = new QueryTreeRowPlan(snapshots, createRow, getOperatorName, toggledLists, toggleList, getOpen);
+        var plan = new QueryTreeRowPlan(snapshots, createRow, getOperatorName, toggledLists, toggleList, getOpen, isOffsetVisible);
 
         foreach (var snapshot in snapshots.Where(n => !IsEmbedded(n)))
         {
@@ -85,7 +95,8 @@ internal sealed class QueryTreeRowPlan
                 IsValue = p.IsValue,
                 IsAddress = p.Address is not null,
                 Open = p.Address is > 0 and var address ? plan.GetOpen(address) : null,
-                Node = snapshot.Key
+                Node = snapshot.Key,
+                Offset = plan.GetFieldOffset(snapshot, p.Name)
             }));
 
             plan.AddFields(snapshot, rows, 0, HeaderRow);
@@ -113,6 +124,12 @@ internal sealed class QueryTreeRowPlan
     }
 
     private static bool IsEmbedded(TraceCompileSnapshotNode snapshot) => snapshot.Type == TraceCompileNodeType.EmbeddedObject;
+
+    private int? GetFieldOffset(TraceCompileSnapshotNode owner, string? field)
+        => IsOffsetVisible && field is not null && owner.FieldOffsets.TryGetValue(field, out var offset) ? offset : null;
+
+    private int? GetMemberFieldOffset(TraceCompileSnapshotNode member, string? field)
+        => Snapshots.TryGetValue(member.Parent, out var owner) ? GetFieldOffset(owner, field) : null;
 
     private static bool IsContainerField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
         => owner.Container is { } container && children.Exists(c => c.Field == field && c.Container == container);
@@ -302,7 +319,8 @@ internal sealed class QueryTreeRowPlan
             Name = name,
             Depth = depth,
             Headings = headings,
-            FieldMenu = CreateRow(items[0], depth + 1, null, null).FieldMenu
+            FieldMenu = CreateRow(items[0], depth + 1, null, null).FieldMenu,
+            Offset = name.Length > 0 ? GetMemberFieldOffset(items[0], name) : null
         });
 
         var first = rows.Count;
@@ -341,6 +359,8 @@ internal sealed class QueryTreeRowPlan
         }
 
         rows[first].Label = field;
+
+        rows[first].Offset ??= GetFieldOffset(owner, field);
 
         rows[first].IsListCollapsed = isCollapsed;
 
@@ -386,7 +406,8 @@ internal sealed class QueryTreeRowPlan
             Depth = depth,
             IsExpression = members.Exists(m => Expressions.Contains(m.Key)) || targets.Exists(Expressions.Contains),
             IsData = linkValue is not null && detail == linkValue,
-            Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null)
+            Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null),
+            Offset = GetFieldOffset(owner, field)
         });
 
         foreach (var member in members)
@@ -423,7 +444,8 @@ internal sealed class QueryTreeRowPlan
                 IsExpression = Expressions.Contains(member.Key),
                 IsData = IsData(member),
                 IsHeld = IsHeld(member),
-                Node = member.Key
+                Node = member.Key,
+                Offset = position == 0 ? GetFieldOffset(owner, field) : null
             });
 
             position++;
@@ -439,7 +461,8 @@ internal sealed class QueryTreeRowPlan
                 Label = position == 0 ? field : string.Empty,
                 Name = Titles.GetValueOrDefault(target, string.Empty),
                 Depth = depth + 1,
-                IsExpression = Expressions.Contains(target)
+                IsExpression = Expressions.Contains(target),
+                Offset = position == 0 ? GetFieldOffset(owner, field) : null
             });
 
             position++;
@@ -452,7 +475,11 @@ internal sealed class QueryTreeRowPlan
 
         EmbeddedRows[snapshot.Key] = row;
 
-        rows.Add(CreateRow(snapshot, depth, index, name));
+        var created = CreateRow(snapshot, depth, index, name);
+
+        created.Offset = snapshot.Index < 0 ? GetMemberFieldOffset(snapshot, snapshot.Field) : null;
+
+        rows.Add(created);
 
         if (snapshot.IsNested)
         {
@@ -466,7 +493,8 @@ internal sealed class QueryTreeRowPlan
                 IsValue = p.IsValue,
                 IsAddress = p.Address is not null,
                 Open = p.Address is > 0 and var address ? GetOpen(address) : null,
-                Node = snapshot.Key
+                Node = snapshot.Key,
+                Offset = GetFieldOffset(snapshot, p.Name)
             }));
 
             AddFields(snapshot, rows, depth + 1, row);

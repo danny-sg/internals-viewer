@@ -24,6 +24,10 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
         TreeControl.FieldsReset += OnFieldsReset;
 
         TreeControl.NodeWidthsChanged += OnNodeWidthsChanged;
+
+        TreeControl.ActivityVisibleChanged += OnActivityVisibleChanged;
+
+        TreeControl.OffsetVisibleChanged += OnOffsetVisibleChanged;
     }
 
     public QueryTreeViewModel? ViewModel => DataContext as QueryTreeViewModel;
@@ -41,6 +45,10 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
         TreeControl.FieldsReset -= OnFieldsReset;
 
         TreeControl.NodeWidthsChanged -= OnNodeWidthsChanged;
+
+        TreeControl.ActivityVisibleChanged -= OnActivityVisibleChanged;
+
+        TreeControl.OffsetVisibleChanged -= OnOffsetVisibleChanged;
 
         Subscribe(null);
 
@@ -118,6 +126,10 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
     private void OnNodeWidthsChanged(object? sender, IReadOnlyDictionary<long, double?> widths) => ViewModel?.SetNodeWidths(widths);
 
     private void OnFieldsReset(object? sender, EventArgs e) => ViewModel?.ResetAllFields();
+
+    private void OnActivityVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetActivityVisible(isVisible);
+
+    private void OnOffsetVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetOffsetVisible(isVisible);
 
     private void ShowChange()
     {

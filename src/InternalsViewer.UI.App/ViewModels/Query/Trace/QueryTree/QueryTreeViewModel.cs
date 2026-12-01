@@ -55,6 +55,10 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
     private const string FieldSettingKey = "QueryTreeFields";
 
+    private const string ActivitySettingKey = "QueryTreeActivityBar";
+
+    private const string OffsetSettingKey = "QueryTreeOffsets";
+
     [ObservableProperty]
     private QueryTreeScene _scene = QueryTreeScene.Empty;
 
@@ -94,6 +98,15 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     [ObservableProperty]
     private QueryTreeRoot? _selectedRoot;
 
+    [ObservableProperty]
+    private bool _isActivityVisible;
+
+    [ObservableProperty]
+    private bool _isOffsetVisible;
+
+    [ObservableProperty]
+    private double _activityProgress;
+
     public QueryTreeViewModel(MemoryHistoryViewModel history,
                               ITraceNavigator navigator,
                               Action<int, ulong, TracePosition> showMemory,
@@ -113,6 +126,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         Loader = new PlayheadLoader<QueryTreeLoad>(TimeSpan.FromMilliseconds(LoadInterval), Apply, b => IsLoading = b);
 
         _ = LoadFieldSettingsAsync();
+
+        _ = LoadViewSettingsAsync();
     }
 
     public event EventHandler? ChangesChanged;
@@ -177,6 +192,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
     private ConcurrentDictionary<string, QueryTreeBadge[]> Badges { get; } = new();
 
+    private QueryTreeActivityBuilder? ActivityBuilder { get; set; }
+
     public void SetPlayhead(TracePosition? position)
     {
         if (position is null || position == Playhead)
@@ -204,9 +221,35 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                            IsFocused ? PathStart : null,
                                            GetFields(),
                                            FieldsVersion,
-                                           new Dictionary<long, double>(DraggedWidths));
+                                           new Dictionary<long, double>(DraggedWidths),
+                                           IsActivityVisible ? GetActivityBuilder() : null,
+                                           IsOffsetVisible);
 
         Loader.Request(() => Load(request));
+    }
+
+    public void SetActivityVisible(bool isVisible)
+    {
+        if (IsActivityVisible == isVisible)
+        {
+            return;
+        }
+
+        IsActivityVisible = isVisible;
+
+        SaveViewSetting(ActivitySettingKey, isVisible);
+    }
+
+    public void SetOffsetVisible(bool isVisible)
+    {
+        if (IsOffsetVisible == isVisible)
+        {
+            return;
+        }
+
+        IsOffsetVisible = isVisible;
+
+        SaveViewSetting(OffsetSettingKey, isVisible);
     }
 
     public void SetNodeWidths(IReadOnlyDictionary<long, double?> widths)
@@ -308,6 +351,53 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     partial void OnSelectedRootChanged(QueryTreeRoot? value) => Refresh();
 
     partial void OnIsFocusedChanged(bool value) => Refresh();
+
+    partial void OnIsActivityVisibleChanged(bool value) => Refresh();
+
+    partial void OnIsOffsetVisibleChanged(bool value) => Refresh();
+
+    private async Task LoadViewSettingsAsync()
+    {
+        if (Settings is null)
+        {
+            return;
+        }
+
+        IsActivityVisible = await Settings.ReadSettingAsync<bool>(ActivitySettingKey);
+
+        IsOffsetVisible = await Settings.ReadSettingAsync<bool>(OffsetSettingKey);
+    }
+
+    private void SaveViewSetting(string key, bool isVisible)
+    {
+        if (Settings is not null)
+        {
+            _ = Settings.SaveSettingAsync(key, isVisible);
+        }
+    }
+
+    private QueryTreeActivityBuilder GetActivityBuilder()
+    {
+        var (store, scale) = (History.Store, History.Scale);
+
+        var (from, to, shutdown) = (History.WindowStart, History.WindowEnd, History.ShutdownStart);
+
+        if (ActivityBuilder is { } builder && builder.Matches(store, scale, from, to, shutdown))
+        {
+            return builder;
+        }
+
+        ActivityBuilder = new QueryTreeActivityBuilder(store,
+                                                       History.BufferPool,
+                                                       scale,
+                                                       from,
+                                                       to,
+                                                       shutdown,
+                                                       History.GetAllocationColour,
+                                                       History.GetCategoryColour);
+
+        return ActivityBuilder;
+    }
 
     private async Task LoadFieldSettingsAsync()
     {
@@ -585,6 +675,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         ChangeColour = load.Change?.Colour ?? default;
 
+        ActivityProgress = load.Progress;
+
         if (isNewTree)
         {
             Stages = GetStages(load.Tree);
@@ -662,6 +754,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                toggledLists,
                                collapsedContainers,
                                request.Fields,
+                               request.Activity,
+                               request.IsOffsetVisible,
                                request.Focus);
 
         SetDraggedWidths(parts.Items, draggedWidths);
@@ -677,7 +771,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                              collapsedContainers,
                              request.Fields,
                              request.FieldsVersion,
-                             draggedWidths)
+                             draggedWidths,
+                             request.Activity,
+                             request.IsOffsetVisible)
             : null;
 
         var scene = fixedLayout is null
@@ -699,7 +795,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                  parts.Fields)
         {
             PreviousInstruction = parts.PreviousInstruction,
-            NextInstruction = parts.NextInstruction
+            NextInstruction = parts.NextInstruction,
+            Progress = request.Activity?.GetProgress(parts.At) ?? 0
         };
     }
 
@@ -735,7 +832,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                  HashSet<long> collapsedContainers,
                                                  TraceCompileFields fields,
                                                  int fieldsVersion,
-                                                 IReadOnlyDictionary<long, double> draggedWidths)
+                                                 IReadOnlyDictionary<long, double> draggedWidths,
+                                                 QueryTreeActivityBuilder? activity,
+                                                 bool isOffsetVisible)
     {
         if (tree.Stages.FirstOrDefault(s => s.Role == TraceStageRole.Run) is not { } run || at < run.Span.From.Position)
         {
@@ -744,9 +843,13 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         var position = tree.GetLayoutPoint(at)?.Position ?? run.Span.From.Position;
 
+        var isActivityVisible = activity is not null;
+
         if (known.FirstOrDefault(f => f.FieldsVersion == fieldsVersion
                                       && IsSameWidths(f.DraggedWidths, draggedWidths)
                                       && f.Position == position
+                                      && f.IsActivityVisible == isActivityVisible
+                                      && f.IsOffsetVisible == isOffsetVisible
                                       && f.Matches(tree, root, collapsedNodes, toggledRows, toggledLists, collapsedContainers)) is { } found)
         {
             return found;
@@ -761,7 +864,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                toggledRows,
                                toggledLists,
                                collapsedContainers,
-                               fields);
+                               fields,
+                               activity,
+                               isOffsetVisible);
 
         SetDraggedWidths(parts.Items, draggedWidths);
 
@@ -771,7 +876,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         {
             FieldsVersion = fieldsVersion,
             DraggedWidths = draggedWidths,
-            Position = position
+            Position = position,
+            IsActivityVisible = isActivityVisible,
+            IsOffsetVisible = isOffsetVisible
         };
     }
 
@@ -796,6 +903,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                       HashSet<(long Owner, string Field)> toggledLists,
                                       HashSet<long> collapsedContainers,
                                       TraceCompileFields fields,
+                                      QueryTreeActivityBuilder? activity,
+                                      bool isOffsetVisible,
                                       long? focus = null)
     {
         var treeSnapshot = tree.GetSnapshot(position, root, fields, History.Labels);
@@ -819,7 +928,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                           GetOperatorName,
                                           toggledLists,
                                           ToggleList,
-                                          a => GetOpen(a, at));
+                                          a => GetOpen(a, at),
+                                          isOffsetVisible);
 
         var anchored = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
                                     .ToLookup(n => (Node: owners[n.Key].Node, Row: plan.Anchors[n.Key]), n => n.Key);
@@ -873,7 +983,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                   expander,
                                   nodeRows,
                                   collapsedContainers,
-                                  GetFieldMenu(tree, root, snapshot));
+                                  GetFieldMenu(tree, root, snapshot),
+                                  activity is null ? null : GetActivity(activity, snapshot, at));
 
             var isMoved = moved.ContainsKey(snapshot.Key);
 
@@ -1178,7 +1289,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                      QueryTreeExpander expander,
                                      IReadOnlyList<QueryTreeRow> rows,
                                      HashSet<long> collapsedContainers,
-                                     QueryTreeFieldMenu? fieldMenu)
+                                     QueryTreeFieldMenu? fieldMenu,
+                                     QueryTreeActivity? activity)
     {
         if (snapshot.IsStage)
         {
@@ -1217,6 +1329,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
             Operator = plan is not null ? GetOperatorName(plan) : snapshot.PanelRoot == snapshot.Key ? snapshot.Panel : null,
             OperatorIcon = plan is null ? null : PlanIconResolver.GetAssetName(plan),
             Rows = rows,
+            Activity = activity,
             Panel = snapshot.PanelRoot,
             Container = snapshot.Container ?? (plan is null ? null : snapshot.Key),
             Align = snapshot.Align,
@@ -1241,6 +1354,11 @@ public sealed partial class QueryTreeViewModel : ObservableObject
             FieldMenu = fieldMenu
         };
     }
+
+    private static QueryTreeActivity? GetActivity(QueryTreeActivityBuilder builder, TraceCompileSnapshotNode snapshot, TracePosition at)
+        => snapshot.IsStage || snapshot.IsOutside
+            ? null
+            : builder.GetActivity(snapshot.Address, snapshot.ObjectSize, snapshot.FieldAddress, at);
 
     private Action? GetStep(TraceCompileTree tree, TraceCompileSnapshotNode snapshot, TracePoint? point, QueryTreeFieldMenu? fieldMenu)
         => IsExecution && point is { } found && IsInRun(tree, found.Position)
@@ -1316,7 +1434,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                            long? Focus,
                                            TraceCompileFields Fields,
                                            int FieldsVersion,
-                                           IReadOnlyDictionary<long, double> DraggedWidths);
+                                           IReadOnlyDictionary<long, double> DraggedWidths,
+                                           QueryTreeActivityBuilder? Activity,
+                                           bool IsOffsetVisible);
 
     private sealed record QueryTreeLoad(TraceCompileTree? Tree,
                                         TracePosition? Position,
@@ -1330,6 +1450,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         public Action? PreviousInstruction { get; init; }
 
         public Action? NextInstruction { get; init; }
+
+        public double Progress { get; init; }
     }
 
     private sealed record QueryTreeParts(List<QueryTreeLayoutItem> Items,
@@ -1358,6 +1480,10 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         public IReadOnlyDictionary<long, double> DraggedWidths { get; init; } = new Dictionary<long, double>();
 
         public TracePosition Position { get; init; }
+
+        public bool IsActivityVisible { get; init; }
+
+        public bool IsOffsetVisible { get; init; }
 
         public bool Matches(TraceCompileTree tree,
                             int root,

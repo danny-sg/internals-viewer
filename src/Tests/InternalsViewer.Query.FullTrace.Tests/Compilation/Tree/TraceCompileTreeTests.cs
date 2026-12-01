@@ -377,6 +377,23 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Node_Knows_Its_Field_Offsets_Its_Size_And_The_Address_Of_The_Field_That_Points_At_It()
+    {
+        var store = Build([Block(Top, 0xB0, 1), Block(Compiled, 0x80, 1)],
+                          [(2, Top + 0x88, BitConverter.GetBytes(Compiled)),
+                           (2, Compiled + 0x08, [1]),
+                           (20, Top, [1]),
+                           (20, Compiled, [1])]);
+
+        var snapshot = BuildTree(store, [Construct(Top, "CXteTop", 2), Construct(Compiled, "CEsComp", 2)]).GetSnapshot(At(10));
+
+        var (top, compiled) = (GetNode(snapshot, Top), GetNode(snapshot, Compiled));
+
+        Assert.Equal((0x88, true, Top + 0x88, 0UL),
+                     (top.FieldOffsets["Top Count Expression"], top.ObjectSize >= 0x90, compiled.FieldAddress, top.FieldAddress));
+    }
+
+    [Fact]
     public void A_Constant_Shows_Its_Value_And_Type()
     {
         var store = Build([Block(Expression, 0xB0, 2), Block(Constant, 0x78, 1)],
@@ -1859,6 +1876,86 @@ public class TraceCompileTreeTests
                                              .Single(n => n.Field == "Evaluation Stack");
 
         Assert.Equal((title, valueType, detail, true), (found.Title, found.Cells.Single().Value, found.Detail, found.IsHeld));
+    }
+
+    [Fact]
+    public void A_Range_Key_Shows_The_Value_It_Points_At_Until_The_Stack_Is_Gone()
+    {
+        var store = Build([Block(Value, 0x90, 150), Block(Range, 0x28, 150), Block(Stack, 0x20, 160, 170)],
+                          [(150, Value + 0x78, BitConverter.GetBytes(Range)),
+                           (160, Stack, [0x00, 0x38]),
+                           (160, Stack + 0x08, BitConverter.GetBytes(42L)),
+                           (161, Range, BitConverter.GetBytes(Stack)),
+                           (162, Range + 0x08, BitConverter.GetBytes(Stack))]);
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Value, "CValFetchByKey", 150)],
+                                          (_, _) => null);
+
+        var (during, after) = (tree.GetSnapshot(At(165)), tree.GetSnapshot(At(180)));
+
+        string? GetKey(TraceCompileSnapshot snapshot, string name)
+            => snapshot.Nodes.Single(n => n.Address == Range).Properties.SingleOrDefault(p => p.Name == name)?.Value;
+
+        Assert.Equal(("42", "42", true),
+                     (GetKey(during, "Start Key"),
+                      GetKey(during, "End Key"),
+                      GetKey(after, "Start Key")?.StartsWith($"0x{Stack:X16}", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_Parameter_Shows_Its_Value_In_Its_Own_Type()
+    {
+        var store = Build([Block(Value, 0x18, 150), Block(Table, 0xA8, 150), Block(Inputs, 0x08, 150), Block(Constant, 0x20, 150)],
+                          [(150, Value + 0x08, BitConverter.GetBytes(Table)),
+                           (150, Table + 0x18, BitConverter.GetBytes(Inputs)),
+                           (150, Inputs, BitConverter.GetBytes(Constant)),
+                           (155, Constant, [0x00, 0x34]),
+                           (155, Constant + 0x08, BitConverter.GetBytes(5000L))]);
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Value, "CValParamNth", 150)],
+                                          (a, _) => a == Table ? "CExecParamTbl" : null);
+
+        var parameter = tree.GetSnapshot(At(160)).Nodes.Single(n => n.Address == Constant);
+
+        Assert.Equal(("Parameters", "5000", true), (parameter.Field, parameter.Value, parameter.IsHeld));
+    }
+
+    [Fact]
+    public void A_Parameter_Type_Is_Listed_Although_Only_Its_First_Four_Bytes_Are_Written()
+    {
+        var store = Build([Block(Value, 0x18, 150),
+                           Block(Table, 0xA8, 150),
+                           Block(Columns, 0x10, 150),
+                           Block(Reference, 0x48, 50),
+                           Block(Name, 0x08, 50)],
+                          [(50, Reference + 0x18, BitConverter.GetBytes(0x34UL)),
+                           (50, Reference + 0x28, BitConverter.GetBytes(0x50002UL)),
+                           (50, Reference + 0x40, BitConverter.GetBytes(Name)),
+                           (50, Name, [.. System.Text.Encoding.Unicode.GetBytes("@1"), 0, 0]),
+                           (150, Value + 0x08, BitConverter.GetBytes(Table)),
+                           (150, Table + 0x20, BitConverter.GetBytes(Columns)),
+                           (151, Columns, [0x34, 0x00, 0x02, 0x00]),
+                           (151, Columns + 0x08, BitConverter.GetBytes(Reference + 0x18))]);
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Value, "CValParamNth", 150)],
+                                          (a, _) => a == Table ? "CExecParamTbl" : null);
+
+        var snapshot = tree.GetSnapshot(At(160));
+
+        var parameter = snapshot.Nodes.Single(n => n.Address == Reference);
+
+        var types = snapshot.Nodes.Single(n => n.Address == Columns);
+
+        Assert.Equal(("Parameter Types", "@1", "smallint"), (types.Field, parameter.Title, parameter.Detail));
     }
 
     [Fact]

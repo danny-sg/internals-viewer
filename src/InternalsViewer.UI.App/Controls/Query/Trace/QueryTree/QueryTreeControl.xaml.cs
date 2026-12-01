@@ -31,6 +31,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const double ResizeOutside = 4;
 
+    private const double FitShare = 0.5;
+
     private const string ExpandText = "Expand";
 
     private const string CollapseText = "Collapse";
@@ -51,6 +53,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const string StepForwardText = "Step Forward";
 
+    private const string ActivityBarText = "Activity Bar";
+
+    private const string OffsetsText = "Offsets";
+
     private const float FocusMargin = 24;
 
     public static readonly DependencyProperty SceneProperty =
@@ -63,6 +69,42 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     {
         get => (QueryTreeScene?)GetValue(SceneProperty);
         set => SetValue(SceneProperty, value);
+    }
+
+    public static readonly DependencyProperty ProgressProperty =
+        DependencyProperty.Register(nameof(Progress),
+                                    typeof(double),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(0d, OnProgressChanged));
+
+    public double Progress
+    {
+        get => (double)GetValue(ProgressProperty);
+        set => SetValue(ProgressProperty, value);
+    }
+
+    public static readonly DependencyProperty IsActivityVisibleProperty =
+        DependencyProperty.Register(nameof(IsActivityVisible),
+                                    typeof(bool),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(false));
+
+    public bool IsActivityVisible
+    {
+        get => (bool)GetValue(IsActivityVisibleProperty);
+        set => SetValue(IsActivityVisibleProperty, value);
+    }
+
+    public static readonly DependencyProperty IsOffsetVisibleProperty =
+        DependencyProperty.Register(nameof(IsOffsetVisible),
+                                    typeof(bool),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(false));
+
+    public bool IsOffsetVisible
+    {
+        get => (bool)GetValue(IsOffsetVisibleProperty);
+        set => SetValue(IsOffsetVisibleProperty, value);
     }
 
     public QueryTreeControl()
@@ -90,6 +132,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     public event EventHandler? FieldsReset;
 
     public event EventHandler<IReadOnlyDictionary<long, double?>>? NodeWidthsChanged;
+
+    public event EventHandler<bool>? ActivityVisibleChanged;
+
+    public event EventHandler<bool>? OffsetVisibleChanged;
 
     private QueryTreePaints Paints { get; } = new();
 
@@ -209,6 +255,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         Paints.DataLine = GetColour(DataLineProbe, Paints.DataLine);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
         Paints.Step = GetColour(StepProbe, Paints.Step);
+        Paints.Progress = GetColour(ProgressProbe, Paints.Progress);
+        Paints.Active = GetColour(ActiveProbe, Paints.Active);
     }
 
     private static SKColor GetColour(Border probe, SKColor fallback)
@@ -544,14 +592,14 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         if (HitResizeEdge(position) is { } edge)
         {
-            SetWidths(new Dictionary<long, double?> { [edge.Id] = GetFitWidth(edge) });
+            SetWidths(new Dictionary<long, double?> { [edge.Id] = Math.Min(GetFitWidth(edge), GetFitLimit()) });
         }
         else if (HitTest(position) is { } node
                  && IsResizable(node)
                  && Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.RowsTop
                  && !IsOnChevron(node, position))
         {
-            var width = GetFitWidth(node, HitRow(node, position));
+            var width = Math.Min(GetFitWidth(node, HitRow(node, position)), GetFitLimit());
 
             if (width > node.Width)
             {
@@ -567,6 +615,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     }
 
     private void SetWidths(Dictionary<long, double?> widths) => NodeWidthsChanged?.Invoke(this, widths);
+
+    private double GetFitLimit() => FitShare * TreeCanvas.ActualWidth / Viewport.Zoom;
 
     private static bool IsResizable(QueryTreeNode node)
         => node is { IsStage: false } and not { IsContainerCollapsed: true, Operator: not null };
@@ -742,7 +792,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var point = Viewport.ToContent(position.X, position.Y);
 
-        var top = node.Y + (node.Operator is null ? 0 : QueryTreeNode.OperatorHeight);
+        var top = node.Y + node.TitleTop;
 
         var back = node.X + TextPadding + QueryTreeNode.StepSize + QueryTreeNode.StepGap / 2;
 
@@ -760,7 +810,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private bool IsOnValue(QueryTreeNode node, Point position)
         => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }
-           && Viewport.ToContent(position.X, position.Y).Y >= node.Y + HeaderHeight;
+           && Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.ActivitySpace + HeaderHeight;
 
     private QueryTreeRow? HitListLabel(QueryTreeNode? node, QueryTreeRow? row, Point position)
     {
@@ -954,6 +1004,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
             menu.Items.Add(MenuItems.Create("Zoom to Fit", ZoomToFit));
 
+            menu.Items.Add(new MenuFlyoutSeparator());
+
+            menu.Items.Add(MenuItems.Toggle(ActivityBarText, IsActivityVisible, v => ActivityVisibleChanged?.Invoke(this, v)));
+
+            menu.Items.Add(MenuItems.Toggle(OffsetsText, IsOffsetVisible, v => OffsetVisibleChanged?.Invoke(this, v)));
+
             if (FieldsReset is not null)
             {
                 menu.Items.Add(new MenuFlyoutSeparator());
@@ -1102,4 +1158,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private static void OnSceneChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((QueryTreeControl)d).SetScene(e.NewValue as QueryTreeScene);
+
+    private static void OnProgressChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((QueryTreeControl)d).TreeCanvas.Invalidate();
 }

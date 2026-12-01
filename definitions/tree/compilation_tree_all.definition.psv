@@ -527,6 +527,7 @@ Field|CQueryScan|Root Iterator|On
 Field|CQueryScan|Execution Context|Collapse
 Field|CQueryScan|Query Execution Context|Collapse
 Field|CQueryScan|Query|Collapse
+Field|CRunTimeTypeInfo|Parameter|Own
 Field|CRangeArgs|Start Key|Link,Property
 Field|CRangeArgs|End Key|Link,Property
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
@@ -630,6 +631,7 @@ Class Text|CXCodeInst|{Handler?'End'}|{Jump},{Match},{Value},{!Value}{Role},{!Va
 Class Text|CValEsConstXVar|{Name}|{Value},{!Value}Operand {Index},{!Value}{Value Type}
 Class Text|CValOdsRow|{Name}|
 Class Text|CVal|{Name}|{Value},{!Value}Operand {Index}
+Class Text|ParamID|{Value}|{Value Type}
 Class Text|CRangeEnumeratorMult::CRangeElem|Range|{Value}
 Class Text|CColMetaDataCached|ODS Row|
 Class Text|CEsExec|{Field?Name}|
@@ -657,7 +659,7 @@ Reference Value|CValSSInRow
 Loaded Value|CValHashSwitch
 Loaded Value|CValParamNth
 Cached Value|CValHashCachedSwitch|Cached Status|Reference|Value
-Cached Value|CXVariant|Entry||
+Cached Value|CXVariant|Status||
 Read|CValSSInRow|Record
 Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record

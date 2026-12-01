@@ -69,10 +69,10 @@ internal static class QueryTreeNodeSizer
             : node.Rows.Count > 0
             ? node.RowsTop + node.Rows.Count * QueryTreeNode.RowHeight
             : node.Operator is not null
-                ? QueryTreeNode.OperatorHeight + QueryTreeNode.HeaderHeight
+                ? node.RowsTop
                 : node.IsStage || node.Detail.Length > 0
-                    ? NodeHeight
-                    : QueryTreeNode.HeaderHeight;
+                    ? node.TitleTop + NodeHeight
+                    : node.RowsTop;
 
     private static double GetWidth(QueryTreeNode node)
     {
@@ -143,7 +143,11 @@ internal static class QueryTreeNodeSizer
             }
         }
 
-        double GetStart(int depth) => Enumerable.Range(0, depth + 1).Sum(d => indexes[d] + names[d] + RowColumnGap);
+        var offsets = node.Rows.Any(r => r.Offset is not null)
+            ? node.Rows.Max(r => r.OffsetText.Length) * RowValueCharacterWidth + RowColumnGap
+            : 0;
+
+        double GetStart(int depth) => offsets + Enumerable.Range(0, depth + 1).Sum(d => indexes[d] + names[d] + RowColumnGap);
 
         double GetEnd(QueryTreeRow row)
             => row.IsNameOnly

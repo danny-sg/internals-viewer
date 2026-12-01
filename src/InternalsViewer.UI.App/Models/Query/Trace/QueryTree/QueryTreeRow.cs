@@ -41,6 +41,8 @@ public sealed class QueryTreeRow
 
     public long? Node { get; init; }
 
+    public int? Offset { get; set; }
+
     public bool IsLinked { get; set; }
 
     public bool IsVertical { get; set; }
@@ -62,6 +64,8 @@ public sealed class QueryTreeRow
     public QueryTreeFieldMenu? FieldMenu { get; init; }
 
     public Action<bool>? Hover { get; init; }
+
+    public string OffsetText => Offset is { } offset ? $"+0x{offset:X}" : string.Empty;
 
     public bool IsNameOnly => Headings.Count == 0 && Cells.Count == 0 && Detail == Name;
 

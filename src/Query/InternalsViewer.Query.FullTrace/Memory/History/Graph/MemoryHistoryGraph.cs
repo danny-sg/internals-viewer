@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.Helpers;
@@ -201,11 +200,11 @@ public sealed class MemoryHistoryGraph
     {
         var changesEnd = shutdown < to ? shutdown : to;
 
-        var changes = new Dictionary<int, Dictionary<int, SlotChangeList>>();
+        var changes = new MemoryHistoryChangeReader(store, pool, from, changesEnd);
 
         var nodes = new List<MemoryHistoryGraphNode>
         {
-            new(string.Empty, 0, -1, rootTargets, GetDataMarks(store, pool, rootTargets, from, changesEnd, changes))
+            new(string.Empty, 0, -1, rootTargets, GetDataMarks(rootTargets, changes))
         };
 
         var edges = new List<MemoryHistoryGraphEdge>();
@@ -244,7 +243,7 @@ public sealed class MemoryHistoryGraph
 
                 List<MemoryHistoryGraphTarget> targets = [.. segments.Select(s => s.Target)];
 
-                var moves = GetMoves(store, pool, segments, offset, from, changesEnd, changes);
+                var moves = GetMoves(segments, offset, changes);
 
                 var changeCount = moves.Count;
 
@@ -271,7 +270,7 @@ public sealed class MemoryHistoryGraph
                                                      node.Depth + 1,
                                                      index,
                                                      [.. targets],
-                                                     [.. moves, .. GetDataMarks(store, pool, targets, from, changesEnd, changes)]));
+                                                     [.. moves, .. GetDataMarks(targets, changes)]));
 
                 Own(owners, targets, target);
 
@@ -318,7 +317,7 @@ public sealed class MemoryHistoryGraph
                                                          node.Depth - 1,
                                                          index,
                                                          targets,
-                                                         GetDataMarks(store, pool, targets, from, changesEnd, changes))
+                                                         GetDataMarks(targets, changes))
                     {
                         IsReferrer = true
                     });
@@ -336,7 +335,7 @@ public sealed class MemoryHistoryGraph
                                 index,
                                 slot.Key,
                                 [.. slot.Select(r => r.Target)],
-                                GetMoves(store, pool, pointers, slot.Key, from, changesEnd, changes).Count);
+                                GetMoves(pointers, slot.Key, changes).Count);
                     }
 
                     if (isReferrersExpanded(path))
@@ -634,7 +633,7 @@ public sealed class MemoryHistoryGraph
 
             store.Apply(write, data, known);
 
-            foreach (var slot in GetTouchedSlots(write, first, count))
+            foreach (var slot in MemoryHistoryChangeReader.GetTouchedSlots(write, first, count))
             {
                 written[slot] = write.Position;
             }
@@ -642,7 +641,7 @@ public sealed class MemoryHistoryGraph
 
         for (var slot = 0; slot < count; slot++)
         {
-            values[slot] = Read(data, known, first + slot * PointerSize);
+            values[slot] = MemoryHistoryChangeReader.Read(data, known, first + slot * PointerSize);
 
             if (values[slot] is { } value)
             {
@@ -656,11 +655,11 @@ public sealed class MemoryHistoryGraph
 
             store.Apply(write, data, known);
 
-            foreach (var slot in GetTouchedSlots(write, first, count))
+            foreach (var slot in MemoryHistoryChangeReader.GetTouchedSlots(write, first, count))
             {
                 var offset = first + slot * PointerSize;
 
-                if (Read(data, known, offset) is not { } value || value == values[slot])
+                if (MemoryHistoryChangeReader.Read(data, known, offset) is not { } value || value == values[slot])
                 {
                     continue;
                 }
@@ -723,21 +722,6 @@ public sealed class MemoryHistoryGraph
                                               ulong value,
                                               TracePosition position)
         => target.Page is { } page ? pool.GetReferenceEnd(page, value, position) : store.Blocks[target.Block].ToPosition;
-
-    private static IEnumerable<int> GetTouchedSlots(MemoryHistoryWrite write, int first, int count)
-    {
-        var start = Math.Max(0, (write.Offset - first) / PointerSize);
-
-        var end = Math.Min(count, (write.Offset + write.Length - first + PointerSize - 1) / PointerSize);
-
-        for (var slot = start; slot < end; slot++)
-        {
-            yield return slot;
-        }
-    }
-
-    private static ulong? Read(byte[] data, bool[] known, int offset)
-        => known.AsSpan(offset, PointerSize).Contains(false) ? null : BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset));
 
     private static void Open(MemoryHistoryStore store,
                              TraceBufferPool pool,
@@ -829,13 +813,7 @@ public sealed class MemoryHistoryGraph
         return found;
     }
 
-    private static List<MemoryHistoryGraphMark> GetMoves(MemoryHistoryStore store,
-                                                         TraceBufferPool pool,
-                                                         List<SlotSegment> segments,
-                                                         int offset,
-                                                         TracePosition from,
-                                                         TracePosition to,
-                                                         Dictionary<int, Dictionary<int, SlotChangeList>> changes)
+    private static List<MemoryHistoryGraphMark> GetMoves(List<SlotSegment> segments, int offset, MemoryHistoryChangeReader changes)
     {
         var moves = new List<MemoryHistoryGraphMark>();
 
@@ -848,7 +826,7 @@ public sealed class MemoryHistoryGraph
             if (previous is { } last
                 && last != segment.Target.Value
                 && segment.Owner >= 0
-                && GetChangeCounts(store, pool, segment.Owner, from, to, changes).TryGetValue(offset, out var slot)
+                && changes.GetSlotChanges(segment.Owner).TryGetValue(offset, out var slot)
                 && slot.References.TryGetValue(segment.Origin, out var write)
                 && counted.Add((segment.Owner, segment.Origin)))
             {
@@ -861,164 +839,17 @@ public sealed class MemoryHistoryGraph
         return moves;
     }
 
-    private static List<MemoryHistoryGraphMark> GetDataMarks(MemoryHistoryStore store,
-                                                             TraceBufferPool pool,
-                                                             IEnumerable<MemoryHistoryGraphTarget> targets,
-                                                             TracePosition from,
-                                                             TracePosition to,
-                                                             Dictionary<int, Dictionary<int, SlotChangeList>> changes)
-    {
-        var marks = new List<MemoryHistoryGraphMark>();
-
-        foreach (var block in GetBlocks(targets))
-        {
-            var writes = GetChangeCounts(store, pool, block, from, to, changes).Values.SelectMany(s => s.Data).DistinctBy(w => w.Position);
-
-            marks.AddRange(writes.Select(w => new MemoryHistoryGraphMark(w.Position, w.ReplayNodeIndex, false)));
-        }
-
-        return marks;
-    }
-
-    private static Dictionary<int, SlotChangeList> GetChangeCounts(MemoryHistoryStore store,
-                                                                TraceBufferPool pool,
-                                                                int block,
-                                                                TracePosition from,
-                                                                TracePosition to,
-                                                                Dictionary<int, Dictionary<int, SlotChangeList>> changes)
-    {
-        if (!changes.TryGetValue(block, out var counts))
-        {
-            counts = CountChanges(store, pool, block, from, to);
-
-            changes[block] = counts;
-        }
-
-        return counts;
-    }
-
-    private static Dictionary<int, SlotChangeList> CountChanges(MemoryHistoryStore store,
-                                                             TraceBufferPool pool,
-                                                             int block,
-                                                             TracePosition from,
-                                                             TracePosition to)
-    {
-        var info = store.Blocks[block];
-
-        var data = new byte[info.Size];
-
-        var known = new bool[info.Size];
-
-        var first = (int)((PointerSize - info.Address % PointerSize) % PointerSize);
-
-        var count = Math.Max(0, (info.Size - first) / PointerSize);
-
-        var values = new ulong?[count];
-
-        var isPointer = new bool[count];
-
-        var references = new ulong?[count];
-
-        var setters = new MemoryHistoryWrite?[count];
-
-        var referenceChanges = new List<MemoryHistoryWrite>?[count];
-
-        var dataChanges = new List<MemoryHistoryWrite>?[count];
-
-        foreach (var write in store.GetWrites(block))
-        {
-            store.Apply(write, data, known);
-
-            foreach (var slot in GetTouchedSlots(write, first, count))
-            {
-                var value = Read(data, known, first + slot * PointerSize);
-
-                if (value == values[slot])
-                {
-                    continue;
-                }
-
-                values[slot] = value;
-
-                var wasPointer = isPointer[slot];
-
-                var target = value is { } pointer and not 0
-                    ? MemoryHistoryPointerReader.GetTarget(store, pool, pointer, write.Position)
-                    : null;
-
-                isPointer[slot] = target is not null;
-
-                bool isSetup;
-
-                if (setters[slot] is not { } setter)
-                {
-                    isSetup = true;
-
-                    if (value is not (null or 0))
-                    {
-                        setters[slot] = write;
-                    }
-                }
-                else
-                {
-                    isSetup = IsSameCall(write, setter);
-                }
-
-                if (target is { } found && found.Block != block)
-                {
-                    if (!isSetup && references[slot] is { } previous && previous != value)
-                    {
-                        (referenceChanges[slot] ??= []).Add(write);
-                    }
-
-                    references[slot] = value;
-                }
-                else if (!wasPointer && !isPointer[slot] && !isSetup)
-                {
-                    (dataChanges[slot] ??= []).Add(write);
-                }
-            }
-        }
-
-        var counts = new Dictionary<int, SlotChangeList>();
-
-        for (var slot = 0; slot < count; slot++)
-        {
-            var writes = dataChanges[slot] ?? [];
-
-            if (values[slot] == 0 && writes.Count > 0)
-            {
-                var end = writes.Count - 1;
-
-                while (end > 0 && IsSameCall(writes[end - 1], writes[^1]))
-                {
-                    end--;
-                }
-
-                writes.RemoveRange(end, writes.Count - end);
-            }
-
-            var moved = (referenceChanges[slot] ?? []).Where(w => w.Position > from && w.Position < to).ToDictionary(w => w.Position);
-
-            List<MemoryHistoryWrite> changed = [.. writes.Where(w => w.Position > from && w.Position < to)];
-
-            if (moved.Count + changed.Count > 0)
-            {
-                counts[first + slot * PointerSize] = new SlotChangeList(moved, changed);
-            }
-        }
-
-        return counts;
-    }
-
-    private static bool IsSameCall(MemoryHistoryWrite write, MemoryHistoryWrite other)
-        => write.ReplayNodeIndex >= 0 && write.ReplayNodeIndex == other.ReplayNodeIndex && write.CallIndex == other.CallIndex;
+    private static List<MemoryHistoryGraphMark> GetDataMarks(IEnumerable<MemoryHistoryGraphTarget> targets,
+                                                             MemoryHistoryChangeReader changes)
+        =>
+        [
+            .. GetBlocks(targets).SelectMany(b => changes.GetDataChanges(b))
+                                 .Select(w => new MemoryHistoryGraphMark(w.Position, w.ReplayNodeIndex, false))
+        ];
 
     private readonly record struct Reference(int Block, int Offset, MemoryHistoryGraphTarget Target);
 
     private readonly record struct SlotSegment(MemoryHistoryGraphTarget Target, int Owner, TracePosition Origin);
-
-    private sealed record SlotChangeList(Dictionary<TracePosition, MemoryHistoryWrite> References, List<MemoryHistoryWrite> Data);
 
     private readonly record struct TargetOffset(TracePosition From, TracePosition To, int Offset);
 }

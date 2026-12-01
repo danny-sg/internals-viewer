@@ -53,6 +53,10 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor Step { get; set; } = new(0x0F, 0x7B, 0x0F);
 
+    public SKColor Progress { get; set; } = new(0x80, 0x80, 0x80, 0x59);
+
+    public SKColor Active { get; set; } = new(0x60, 0x60, 0x60);
+
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
 
     public SKPaint Stroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };

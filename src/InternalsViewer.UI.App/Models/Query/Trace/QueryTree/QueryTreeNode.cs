@@ -33,6 +33,8 @@ public sealed class QueryTreeNode
 
     public const double StepButtonsWidth = 2 * (StepSize + StepGap);
 
+    public const double ActivityHeight = 5;
+
     public required long Id { get; init; }
 
     public required string Name { get; init; }
@@ -43,7 +45,11 @@ public sealed class QueryTreeNode
 
     public string? Operator { get; init; }
 
-    public double RowsTop => (Operator is null ? 0 : OperatorHeight) + HeaderHeight;
+    public double ActivitySpace => Activity is null ? 0 : ActivityHeight;
+
+    public double TitleTop => (Operator is null ? 0 : OperatorHeight) + ActivitySpace;
+
+    public double RowsTop => TitleTop + HeaderHeight;
 
     public string? OperatorIcon { get; init; }
 
@@ -86,6 +92,8 @@ public sealed class QueryTreeNode
     public IReadOnlyList<QueryTreeBadge> Badges { get; init; } = [];
 
     public IReadOnlyList<QueryTreeRow> Rows { get; init; } = [];
+
+    public QueryTreeActivity? Activity { get; init; }
 
     public QueryTreeFieldMenu? FieldMenu { get; init; }
 

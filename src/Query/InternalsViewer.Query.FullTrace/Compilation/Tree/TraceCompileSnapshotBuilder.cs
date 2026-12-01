@@ -170,6 +170,10 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
 
     private Dictionary<string, HashSet<string>> DefaultFields { get; } = [];
 
+    private Dictionary<string, Dictionary<string, int>> FieldOffsetsByClass { get; } = [];
+
+    private Dictionary<string, int> SizesByClass { get; } = [];
+
     private Dictionary<ulong, Item> Elements
         => field ??= Items.Values.Where(i => i is { Type: TraceCompileNodeType.EmbeddedObject, Address: not 0 })
                                  .GroupBy(i => i.Address)
@@ -1393,7 +1397,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 yield break;
             }
 
-            if (Memory.TryRead(element, out ulong head) && (head != 0 || countField is not null || GetWritten(element).IsKnown))
+            if ((Memory.TryRead(element, out ulong head) && (head != 0 || countField is not null)) || GetWritten(element).IsKnown)
             {
                 yield return (index, element);
             }
@@ -2125,15 +2129,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
         foreach (var item in Items.Values.Where(i => i.Address != 0).ToList())
         {
             if (Definition.GetCachedValue(GetRuleClasses(item.LayoutClass)) is not { } rule
-                || FindField(item.LayoutClass, rule.VariantField) is not { } variant
-                || FindField(item.LayoutClass, rule.TypeField) is not { } typeField)
-            {
-                continue;
-            }
-
-            var type = GetReferenceType(ReadPointer(item.Address + (ulong)typeField.Offset));
-
-            if (ReadLoadedValue(Memory, item.Address + (ulong)variant.Offset, type) is not { } value)
+                || ReadCachedValue(item.Address, item.LayoutClass, rule) is not { } value)
             {
                 continue;
             }
@@ -2154,6 +2150,20 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 }
             }
         }
+    }
+
+    private string? ReadCachedValue(ulong address, string className, TraceCompileDefinition.CachedValueRule rule)
+    {
+        if (FindField(className, rule.VariantField) is not { } variant)
+        {
+            return null;
+        }
+
+        var type = FindField(className, rule.TypeField) is { } typeField
+            ? GetReferenceType(ReadPointer(address + (ulong)typeField.Offset))
+            : null;
+
+        return ReadLoadedValue(Memory, address + (ulong)variant.Offset, type);
     }
 
     private static void SetLoadedValue(Item item, string value, bool isHeld)
@@ -2932,6 +2942,9 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 Index = item.Edge?.Index ?? -1,
                 Field = item.Edge?.Field,
                 Offset = item.Edge?.Offset ?? -1,
+                FieldOffsets = GetFieldOffsets(item.LayoutClass),
+                ObjectSize = GetKnownSize(item.LayoutClass),
+                FieldAddress = GetFieldAddress(item, parent),
                 GroupId = item.GroupId,
                 ChildGroups = item.ChildGroups,
                 ValueType = item.ValueType,
@@ -3096,6 +3109,14 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
             if (item.Address == 0 || !Memory.TryRead(item.Address + (ulong)pointerField.Offset, out ulong pointer))
             {
                 return null;
+            }
+
+            if (pointer != 0
+                && pointerField.Target is { } target
+                && Definition.GetCachedValue(GetRuleClasses(target)) is { } rule
+                && ReadCachedValue(pointer, target, rule) is { } value)
+            {
+                return value;
             }
 
             var address = MemoryValueText.GetAddressText(pointer);
@@ -3556,6 +3577,48 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
         }
 
         return fields;
+    }
+
+    private Dictionary<string, int> GetFieldOffsets(string className)
+    {
+        if (!FieldOffsetsByClass.TryGetValue(className, out var offsets))
+        {
+            offsets = [];
+
+            foreach (var field in GetFields(className))
+            {
+                offsets.TryAdd(field.Name, field.Offset);
+            }
+
+            FieldOffsetsByClass[className] = offsets;
+        }
+
+        return offsets;
+    }
+
+    private ulong GetFieldAddress(Item item, Item? parent)
+        => item.Edge is { Index: < 0, Offset: >= 0, Field: { } field } edge
+           && parent is { Address: not 0 }
+           && GetFieldOffsets(parent.LayoutClass).TryGetValue(field, out var offset)
+           && offset == edge.Offset
+            ? parent.Address + (ulong)offset
+            : 0;
+
+    private int GetKnownSize(string className)
+    {
+        if (className.Length == 0)
+        {
+            return 0;
+        }
+
+        if (!SizesByClass.TryGetValue(className, out var size))
+        {
+            size = Layout.GetKnownSize(className);
+
+            SizesByClass[className] = size;
+        }
+
+        return size;
     }
 
     private int GetBlock(ulong address) => Memory.GetBlock(address);
