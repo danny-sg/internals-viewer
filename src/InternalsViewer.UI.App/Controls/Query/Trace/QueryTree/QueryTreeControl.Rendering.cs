@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Collections.Generic;
+using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using SkiaSharp;
@@ -220,7 +221,7 @@ public sealed partial class QueryTreeControl
             var end = row.IsNameOnly
                 ? nameLeft + Paints.NameFont.MeasureText(row.Name)
                 : row.Detail.Length > 0
-                    ? valueLeft + Math.Max(GetDetailFont(row.IsAddress).MeasureText(row.Detail),
+                    ? valueLeft + Math.Max(MeasureValue(row.Detail, row.IsAddress),
                                            row.IsData ? (float)QueryTreeNode.DataValueWidth : 0)
                     : valueLeft;
 
@@ -1127,7 +1128,7 @@ public sealed partial class QueryTreeControl
             {
                 var chevron = row.IsLinked ? (float)QueryTreeNode.ChevronSpace * unit : 0;
 
-                var text = GetDetailFont(row.IsAddress).MeasureText(row.Detail) + chevron;
+                var text = MeasureValue(row.Detail, row.IsAddress) + chevron;
 
                 widest = Math.Max(widest, row.IsData ? Math.Max(text, (float)QueryTreeNode.DataValueWidth * unit) : text);
             }
@@ -1168,7 +1169,7 @@ public sealed partial class QueryTreeControl
         {
             if (row.Depth == depth && cell < row.Cells.Count)
             {
-                widest = Math.Max(widest, GetDetailFont(row.Cells[cell].IsAddress).MeasureText(row.Cells[cell].Text));
+                widest = Math.Max(widest, MeasureValue(row.Cells[cell].Text, row.Cells[cell].IsAddress));
             }
             else if (row.Depth == depth - 1 && cell < row.TableCellCount)
             {
@@ -1179,9 +1180,47 @@ public sealed partial class QueryTreeControl
         return Math.Max((float)QueryTreeNode.CellWidth * unit, widest + RowColumnGap * unit);
     }
 
-    private SKFont GetDetailFont(bool isAddress) => isAddress ? Paints.AddressFont : Paints.DetailFont;
+    private float MeasureValue(string text, bool isAddress)
+    {
+        var length = isAddress ? AddressText.GetAddressLength(text) : 0;
 
-    private SKColor GetDetailColour(bool isAddress, Action? open) => isAddress && open is not null ? Paints.Link : Paints.Text;
+        return Paints.AddressFont.MeasureText(text[..length]) + Paints.DetailFont.MeasureText(text[length..]);
+    }
+
+    private void DrawValue(SKCanvas canvas, string text, bool isAddress, Action? open, float left, float right, float baseline)
+    {
+        var length = isAddress ? AddressText.GetAddressLength(text) : 0;
+
+        if (length > 0)
+        {
+            var address = text[..length];
+
+            Paints.TextPaint.Color = open is null ? Paints.Text : Paints.Link;
+
+            canvas.DrawText(Trim(address, Paints.AddressFont, right - left),
+                            left,
+                            baseline,
+                            SKTextAlign.Left,
+                            Paints.AddressFont,
+                            Paints.TextPaint);
+
+            left += Paints.AddressFont.MeasureText(address);
+        }
+
+        if (length < text.Length && left < right)
+        {
+            Paints.TextPaint.Color = Paints.Text;
+
+            canvas.DrawText(Trim(text[length..], Paints.DetailFont, right - left),
+                            left,
+                            baseline,
+                            SKTextAlign.Left,
+                            Paints.DetailFont,
+                            Paints.TextPaint);
+        }
+
+        Paints.TextPaint.Color = Paints.Text;
+    }
 
     private void DrawRowCells(SKCanvas canvas,
                               QueryTreeNode node,
@@ -1423,38 +1462,20 @@ public sealed partial class QueryTreeControl
 
             if (row.Detail.Length > 0 && !row.IsNameOnly && valueLeft < textRight && (hasValues || !row.IsData))
             {
-                var detailFont = GetDetailFont(row.IsAddress);
-
-                Paints.TextPaint.Color = GetDetailColour(row.IsAddress, row.Open);
-
-                canvas.DrawText(Trim(row.Detail, detailFont, textRight - valueLeft),
-                                valueLeft,
-                                baseline,
-                                SKTextAlign.Left,
-                                detailFont,
-                                Paints.TextPaint);
-
-                Paints.TextPaint.Color = Paints.Text;
+                DrawValue(canvas, row.Detail, row.IsAddress, row.Open, valueLeft, textRight, baseline);
             }
 
             for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
             {
-                var cellStart = columns.Cells[row.Depth][cell];
-
                 var found = row.Cells[cell];
 
-                var cellFont = GetDetailFont(found.IsAddress);
-
-                Paints.TextPaint.Color = GetDetailColour(found.IsAddress, found.Open);
-
-                canvas.DrawText(Trim(found.Text, cellFont, columns.GetCellRight(row.Depth, cell) - cellStart),
-                                cellStart,
-                                baseline,
-                                SKTextAlign.Left,
-                                cellFont,
-                                Paints.TextPaint);
-
-                Paints.TextPaint.Color = Paints.Text;
+                DrawValue(canvas,
+                          found.Text,
+                          found.IsAddress,
+                          found.Open,
+                          columns.Cells[row.Depth][cell],
+                          columns.GetCellRight(row.Depth, cell),
+                          baseline);
             }
 
             var isHovered = ReferenceEquals(row, HoveredRow) || IsMarkedRow(node, index);
@@ -1564,7 +1585,7 @@ public sealed partial class QueryTreeControl
 
         var half = 2 * unit;
 
-        var direction = isCollapsed ? -1 : 1;
+        var direction = isCollapsed ? 1 : -1;
 
         Paints.ChevronStroke.Color = Paints.Heading;
 

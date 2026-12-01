@@ -26,4 +26,13 @@ public class AddressTextTests
     [InlineData("0x 1G 2")]
     [InlineData("1 0000 0000 0000 0000")]
     public void Text_That_Is_Not_A_Hex_Address_Is_Refused(string? text) => Assert.Null(AddressText.Parse(text));
+
+    [Theory]
+    [InlineData("0x000002200B4E8420 CRangeEnumeratorSingle", 18)]
+    [InlineData("0x00000022BE378470", 18)]
+    [InlineData("5000", 0)]
+    [InlineData("CRangeEnumeratorSingle", 0)]
+    [InlineData("0xZZ Description", 0)]
+    public void An_Address_Is_Measured_Up_To_Its_Description(string text, int expected)
+        => Assert.Equal(expected, AddressText.GetAddressLength(text));
 }

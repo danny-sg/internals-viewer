@@ -2258,8 +2258,10 @@ public class TraceCompileTreeTests
         string GetCells(string name) => string.Join(",", elements.Select(e => e.Cells.Single(c => c.Name == name).Value));
 
 
-        Assert.Equal(("CRangeEnumeratorSingle,CRangeEnumeratorSingle,CRangeEnumeratorSingle", "0,1,2"),
-                     (GetCells("Range"), GetCells("First Range Index")));
+        var isAddress = elements.Any(e => e.Cells.Single(c => c.Name == "Range").Address is not null);
+
+        Assert.Equal(("CRangeEnumeratorSingle,CRangeEnumeratorSingle,CRangeEnumeratorSingle", "0,1,2", false),
+                     (GetCells("Range"), GetCells("First Range Index"), isAddress));
     }
 
     [Fact]
@@ -2374,7 +2376,7 @@ public class TraceCompileTreeTests
 
         var binding = BuildBindings().GetSnapshot(At(160), 1, fields).Nodes.Single(n => n.Name == "ColumnBinding");
 
-        Assert.Equal(("Column,Type · Offset,Maximum Length", "8"),
+        Assert.Equal(("Column,Type,Offset,Maximum Length", "4,8"),
                      (string.Join(",", binding.Headings), string.Join(",", binding.Cells.Select(c => c.Value))));
     }
 
@@ -2388,7 +2390,9 @@ public class TraceCompileTreeTests
                                             },
                                             new Dictionary<string, IReadOnlySet<string>>());
 
-        var cell = BuildBindings().GetSnapshot(At(160), 1, fields).Nodes.Single(n => n.Name == "ColumnBinding").Cells.Single();
+        var cell = BuildBindings().GetSnapshot(At(160), 1, fields)
+                                  .Nodes.Single(n => n.Name == "ColumnBinding")
+                                  .Cells.Single(c => c.Name == "Column Attributes");
 
         Assert.Equal(($"0x{Bindings:X16}", (ulong?)Bindings), (cell.Value, cell.Address));
     }
@@ -2453,8 +2457,10 @@ public class TraceCompileTreeTests
     {
         var choices = BuildBindings().GetFieldChoices("ColumnBinding", 1);
 
-        Assert.Equal((("Type · Offset", true), false),
-                     ((choices[0].Name, choices[0].IsDefault), choices.Any(c => c.Name == "Column")));
+        Assert.Equal((("Type", true), ("Offset", true), false),
+                     ((choices[0].Name, choices[0].IsDefault),
+                      (choices[1].Name, choices[1].IsDefault),
+                      choices.Any(c => c.Name == "Column")));
     }
 
     [Fact]
@@ -2498,6 +2504,8 @@ public class TraceCompileTreeTests
         const ulong hobtId = BindingsHoBtId;
 
         var column = new byte[0x50];
+
+        BitConverter.GetBytes(4).CopyTo(column, 0x00);
 
         BitConverter.GetBytes((ushort)2).CopyTo(column, 0x04);
 

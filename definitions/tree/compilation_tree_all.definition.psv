@@ -643,7 +643,7 @@ Class Text|Prefetch Buffer Slot|{Name}|{Value}
 Class Text|Evaluation Stack Slot|{Name}|{Value}
 Class Text|Hash Table Page|{Name}|{Name}
 Class Text|CHashWorkfilePartitionInstance|Partition {Index}|
-Class Text|ColumnBinding|{Value?Ordinal}|{Type},{Record Offset}
+Class Text|ColumnBinding|{Value?Ordinal}|{Type}
 Headings|CXCodeInst|Handler|Operand|Stack
 Headings|FastFunction|Function|Match
 Headings|Evaluation Stack Slot|Status|Value|Type|{Value Type}
@@ -677,4 +677,4 @@ Arguments|StrLikeRangeStartStr|Pattern,Escape
 Arguments|StrLikeRangeEndStr|Pattern,Escape
 Arguments|I4LikeRangeInfoStr|Pattern,Escape
 Align|RowsetNewSS|Storage Engine
-Headings|ColumnBinding|Column|Type · Offset
+Headings|ColumnBinding|Column|Type|Offset|{Record Offset}

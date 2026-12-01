@@ -3180,11 +3180,11 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
             : [];
 
         return [.. cells,
-                .. columns.Select(c => new TraceCompileProperty(c,
-                                                                GetLinkedName(item, c, children)
-                                                                ?? GetPropertyText(item, c)
-                                                                ?? string.Empty,
-                                                                Address: GetPointerAddress(item, c)))];
+                .. columns.Select(c => GetLinkedName(item, c, children) is { } name
+                                      ? new TraceCompileProperty(c, name)
+                                      : new TraceCompileProperty(c,
+                                                                 GetPropertyText(item, c) ?? string.Empty,
+                                                                 Address: GetPointerAddress(item, c)))];
     }
 
     private string? GetLinkedName(Item item, string field, ILookup<long, Item> children)
