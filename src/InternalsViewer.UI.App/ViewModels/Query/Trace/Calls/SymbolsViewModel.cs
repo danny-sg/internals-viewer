@@ -98,7 +98,7 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
     /// <summary>
     /// The result tree's top level: the modules found, then a row offering to clear the exclusions while any hold
     /// </summary>
-    public IReadOnlyList<object> SymbolSearchItems =>
+    public List<object> SymbolSearchItems =>
         HasExcludedModules
             ? [.. SymbolSearchModules, new SymbolExclusionsRow(ExcludedModules)]
             : [.. SymbolSearchModules];
@@ -255,7 +255,7 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
         }
     }
 
-    public async Task ResolveFrameSignaturesAsync(IReadOnlyList<CallFrame> frames)
+    public async Task ResolveFrameSignaturesAsync(List<CallFrame> frames)
     {
         try
         {

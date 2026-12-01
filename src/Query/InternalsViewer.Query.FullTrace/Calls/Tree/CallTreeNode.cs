@@ -154,7 +154,7 @@ public sealed class CallTreeNode
         }
     }
 
-    public IReadOnlyList<CallTreeNode> MergedFrom { get; private init; } = [];
+    public List<CallTreeNode> MergedFrom { get; private init; } = [];
 
     public bool IsRoot => Frame is null;
 
@@ -188,7 +188,7 @@ public sealed class CallTreeNode
     /// The node-level <see cref="Path()"/>, for callers that need to test the nodes themselves rather than their frames
     /// — cutting the path at an operator boundary
     /// </remarks>
-    public static CallTreeNode Merge(IReadOnlyList<CallTreeNode> nodes)
+    public static CallTreeNode Merge(List<CallTreeNode> nodes)
     {
         var first = nodes[0];
 

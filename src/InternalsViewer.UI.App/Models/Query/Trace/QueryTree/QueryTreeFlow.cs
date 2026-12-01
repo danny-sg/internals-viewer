@@ -6,7 +6,7 @@ namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
 public sealed class QueryTreeFlow
 {
-    public QueryTreeFlow(IReadOnlyList<QueryTreeNode> nodes, QueryTreeLineage lineage)
+    public QueryTreeFlow(List<QueryTreeNode> nodes, QueryTreeLineage lineage)
     {
         Lineage = lineage;
 
@@ -119,7 +119,9 @@ public sealed class QueryTreeFlow
 
         reached = [];
 
-        var pending = new Stack<long>([from]);
+        var pending = new Stack<long>();
+
+        pending.Push(from);
 
         while (pending.TryPop(out var node))
         {

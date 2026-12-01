@@ -16,7 +16,7 @@ public sealed record AllocationsContext : TabContext, IAreaContext
 
     public bool ShowsSystemObjects { get; init; }
 
-    public IReadOnlyList<string> SelectedObjects { get; init; } = [];
+    public List<string> SelectedObjects { get; init; } = [];
 
     public IReadOnlyList<DatabaseFile> Files { get; init; } = [];
 

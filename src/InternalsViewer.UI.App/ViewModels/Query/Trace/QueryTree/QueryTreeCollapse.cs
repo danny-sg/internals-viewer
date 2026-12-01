@@ -141,7 +141,9 @@ internal sealed class QueryTreeCollapse
     {
         var seen = new HashSet<long>();
 
-        var pending = new Stack<long>([node]);
+        var pending = new Stack<long>();
+
+        pending.Push(node);
 
         while (pending.TryPop(out var current))
         {

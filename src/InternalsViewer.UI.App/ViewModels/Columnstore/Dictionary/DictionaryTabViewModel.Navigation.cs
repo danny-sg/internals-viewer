@@ -43,7 +43,7 @@ public sealed partial class DictionaryTabViewModel
     [ObservableProperty]
     private bool _isAutoRegion = true;
 
-    public IReadOnlyList<HexArea> HexAreas
+    public List<HexArea> HexAreas
     {
         get
         {

@@ -28,7 +28,7 @@ public sealed partial class DictionaryTabViewModel
 
     private IReadOnlyList<HuffmanDecodeStep>? _decodeSteps;
 
-    private IReadOnlyList<DecodeStepDetail>? _decodeStepDetails;
+    private List<DecodeStepDetail>? _decodeStepDetails;
 
     private IReadOnlyList<HuffmanCodeDetail>? _codes;
 
@@ -103,7 +103,7 @@ public sealed partial class DictionaryTabViewModel
 
     public ReadOnlyMemory<byte> DecodeContent => SelectedPage?.Huffman?.Content ?? default;
 
-    public IReadOnlyList<DecodeStepDetail> DecodeStepDetails
+    public List<DecodeStepDetail> DecodeStepDetails
         => _decodeStepDetails ??= [.. DecodeSteps.Select((s, i) => new DecodeStepDetail { Step = s, Ordinal = i })];
 
     public IReadOnlyList<HuffmanCodeDetail> Codes

@@ -16,7 +16,7 @@ using SkiaSharp;
 
 namespace InternalsViewer.UI.App.Services.Query.Timeline;
 
-internal sealed class TimelineDefinitionBuilder(IReadOnlyList<ITimelineBandBuilder> builders)
+internal sealed class TimelineDefinitionBuilder(List<ITimelineBandBuilder> builders)
 {
     public static TimelineDefinitionBuilder CreateDefault() => new(
     [
@@ -46,7 +46,7 @@ internal sealed class TimelineDefinitionBuilder(IReadOnlyList<ITimelineBandBuild
                                     TimelineBandVisibility visibility,
                                     Func<EngineEvent, bool>? isVisible = null)
     {
-        IReadOnlyList<EngineEvent> events = [.. ExpandGroupedEvents(source, isVisible).OrderBy(e => e.SequenceId)];
+        List<EngineEvent> events = [.. ExpandGroupedEvents(source, isVisible).OrderBy(e => e.SequenceId)];
 
         var bands = new List<TimelineBand>(builders.Count);
 

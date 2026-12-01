@@ -77,14 +77,14 @@ public sealed partial class DictionaryTabViewModel(ILogger<DictionaryTabViewMode
 
     public int DataLength => Column?.Structure?.DataLength ?? 0;
 
-    public IReadOnlyList<SegmentBadge> ScopeBadges =>
+    public List<SegmentBadge> ScopeBadges =>
     [
         Dictionary.IsGlobal
             ? SegmentBadge.Create("Global", ColumnstoreColours.GlobalScope)
             : SegmentBadge.Create($"Local {Dictionary.DictionaryId}", ColumnstoreColours.LocalScope)
     ];
 
-    public IReadOnlyList<SegmentBadge> TypeBadges
+    public List<SegmentBadge> TypeBadges
     {
         get
         {
@@ -106,7 +106,7 @@ public sealed partial class DictionaryTabViewModel(ILogger<DictionaryTabViewMode
         }
     }
 
-    public IReadOnlyList<SegmentBadge> FlagBadges => SegmentBadge.Compound([.. BuildFlagBadges()]);
+    public List<SegmentBadge> FlagBadges => SegmentBadge.Compound([.. BuildFlagBadges()]);
 
     /// <summary>
     /// The whole dictionary blob, a page being a range within it rather than a blob of its own

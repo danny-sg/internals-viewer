@@ -224,7 +224,7 @@ public sealed partial class TraceTimelineControl
 
         var included = GetIncludedBlocks(MemoryBlocks ?? []);
 
-        IReadOnlyList<TraceMemoryBlock> blocks = ShowBuffers ? included : [.. included.Where(b => !b.IsBuffer)];
+        TraceMemoryBlock[] blocks = ShowBuffers ? [.. included] : [.. included.Where(b => !b.IsBuffer)];
 
         TraceMemoryBlock[] matches = IsMemorySearch && _searchTerms.Length > 0 ? [.. blocks.Where(MatchesMemorySearch)] : [];
 
@@ -717,7 +717,7 @@ public sealed partial class TraceTimelineControl
         return _memoryScope;
     }
 
-    private static HashSet<CallTreeNode> GetMembers(CallTreeNode node) => [.. node.MergedFrom.Count > 0 ? node.MergedFrom : [node]];
+    private static HashSet<CallTreeNode> GetMembers(CallTreeNode node) => node.MergedFrom.Count > 0 ? [.. node.MergedFrom] : [node];
 
     private static bool[]? CallsUnder(TraceTimeline timeline, Func<CallTreeNode, bool> isSelected)
     {

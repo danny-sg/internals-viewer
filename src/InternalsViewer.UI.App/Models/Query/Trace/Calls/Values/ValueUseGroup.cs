@@ -9,13 +9,13 @@ using InternalsViewer.Query.Helpers;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
 
-public sealed class ValueUseGroup(TraceValueRole role, IReadOnlyList<ValueUseRow> rows)
+public sealed class ValueUseGroup(TraceValueRole role, List<ValueUseRow> rows)
 {
     public TraceValueRole Role { get; } = role;
 
     public string Title => Role.GetDescription();
 
-    public IReadOnlyList<ValueUseRow> Rows { get; } = rows;
+    public List<ValueUseRow> Rows { get; } = rows;
 
     public string CountLabel
     {

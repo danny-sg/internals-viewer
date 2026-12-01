@@ -269,7 +269,7 @@ public sealed class CallTreeTabViewModel : IDisposable
         });
     }
 
-    private IEnumerable<DocumentViewModel> PanelDocuments() => [ArgumentsDocument, SymbolsDocument, MembersDocument, .. AddedDocuments];
+    private List<DocumentViewModel> PanelDocuments() => [ArgumentsDocument, SymbolsDocument, MembersDocument, .. AddedDocuments];
 
     private void SetPanelVisible(DocumentViewModel document, bool isVisible)
     {

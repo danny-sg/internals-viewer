@@ -52,7 +52,7 @@ public sealed partial class QueryViewModel
     public void ReplaceTickTrack(TraceTrackRule existing, TraceTrackRule definition)
         => TickTrackStore.Replace(existing, definition);
 
-    public IReadOnlyList<TraceFunctionChoice> GetFunctionChoices()
+    public List<TraceFunctionChoice> GetFunctionChoices()
         => [.. (CallTree?.GetNodes() ?? [])
                .Where(n => n.Frame is { Function: not null } && n.Symbol.Length > 0)
                .Select(n => new TraceFunctionChoice(n.Frame!.Module.Name, n.Symbol, n.Frame))
@@ -62,13 +62,13 @@ public sealed partial class QueryViewModel
     public async Task<ArgumentLayout?> GetLayoutAsync(TraceFunctionChoice function)
         => Arguments.Lookup is { } lookup ? await lookup.GetLayoutAsync(function.Frame) : null;
 
-    public IReadOnlyList<string> GetOperatorChoices()
+    public List<string> GetOperatorChoices()
         => [.. Events.OfType<ExecutionOperatorEvent>().Select(o => o.Label).Distinct()];
 
-    public IReadOnlyList<string> GetTrackNames()
+    public List<string> GetTrackNames()
         => [.. TickTrackStore.Definitions.Select(d => d.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    public IReadOnlyList<string> GetIteratorClasses()
+    public List<string> GetIteratorClasses()
         => Trace is not { } trace
             ? []
             : [.. trace.Lifetimes

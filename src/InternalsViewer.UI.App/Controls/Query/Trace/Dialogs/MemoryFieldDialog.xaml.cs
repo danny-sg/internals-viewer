@@ -47,7 +47,7 @@ public sealed partial class MemoryFieldDialog : ContentDialog
 
         var fieldType = isTarget ? PointerFieldType : request.FieldType;
 
-        IReadOnlyList<string> fieldTypes = UserLayoutFile.FieldTypes.Contains(fieldType)
+        List<string> fieldTypes = UserLayoutFile.FieldTypes.Contains(fieldType)
             ? UserLayoutFile.FieldTypes
             : [.. UserLayoutFile.FieldTypes, fieldType];
 

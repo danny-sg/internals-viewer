@@ -25,10 +25,10 @@ public sealed partial class AllocationLayerRow : ObservableObject
                                AllocationLayerRowType rowType,
                                string key,
                                int depth,
-                               IReadOnlyList<AllocationLayerUnit> units,
+                               List<AllocationLayerUnit> units,
                                string indexName,
                                string indexTypeDescription,
-                               IReadOnlyList<AllocationLayerRow> children,
+                               List<AllocationLayerRow> children,
                                bool isExpanded)
     {
         Layer = layer;
@@ -50,9 +50,9 @@ public sealed partial class AllocationLayerRow : ObservableObject
 
     public int Depth { get; }
 
-    public IReadOnlyList<AllocationLayerUnit> Units { get; }
+    public List<AllocationLayerUnit> Units { get; }
 
-    public IReadOnlyList<AllocationLayerRow> Children { get; }
+    public List<AllocationLayerRow> Children { get; }
 
     public bool HasChildren => Children.Count > 0;
 
@@ -160,7 +160,7 @@ public sealed partial class AllocationLayerRow : ObservableObject
         return indexType is not (IndexType.ClusteredColumnStore or IndexType.NonClusteredColumnStore);
     }
 
-    private static IReadOnlyList<AllocationLayerRow> UnitRows(AllocationLayer layer, IReadOnlyList<AllocationLayerUnit> units, int depth)
+    private static List<AllocationLayerRow> UnitRows(AllocationLayer layer, List<AllocationLayerUnit> units, int depth)
     {
         if (units.Count <= 1)
         {

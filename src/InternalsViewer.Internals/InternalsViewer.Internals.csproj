@@ -31,6 +31,11 @@
         <SignAssembly>True</SignAssembly>
     </PropertyGroup>
     <ItemGroup>
+      <Compile Remove="TransactionLog\**" />
+      <EmbeddedResource Remove="TransactionLog\**" />
+      <None Remove="TransactionLog\**" />
+    </ItemGroup>
+    <ItemGroup>
       <None Include="..\.editorconfig" Link=".editorconfig" />
     </ItemGroup>
 

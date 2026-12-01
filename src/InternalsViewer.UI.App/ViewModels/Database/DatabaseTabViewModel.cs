@@ -243,7 +243,7 @@ public sealed partial class DatabaseTabViewModel(ILogger<DatabaseTabViewModel> l
 
                 if (layer != null)
                 {
-                    layer.PageSpans =
+                    layer.PageSpans = (PageSpan[])
                     [
                         ..bufferPoolPages.Clean.Select(s => new PageSpan(s, 0, 0, System.Drawing.Color.DarkCyan)),
                         ..bufferPoolPages.Dirty.Select(s => new PageSpan(s, 0, 0, System.Drawing.Color.DarkRed)),

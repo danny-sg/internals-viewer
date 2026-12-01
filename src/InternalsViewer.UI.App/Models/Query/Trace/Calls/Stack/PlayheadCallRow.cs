@@ -52,6 +52,6 @@ public sealed partial class PlayheadCallRow(CallTreeNode node,
 
     public long Instructions => (long)Span.Instructions;
 
-    public IReadOnlyList<CallSignaturePart> Arguments
+    public List<CallSignaturePart> Arguments
         => field ??= [.. Signature.Where(p => p.PartType == CallSignaturePartType.Value && !p.IsThis)];
 }

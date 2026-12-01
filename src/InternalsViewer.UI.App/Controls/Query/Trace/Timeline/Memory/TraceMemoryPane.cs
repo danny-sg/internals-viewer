@@ -42,7 +42,7 @@ internal sealed class TraceMemoryPane(ITraceTimelineHost host, Func<(float Top, 
 
     private static readonly SKColor HoverColour = new(255, 255, 255, 230);
 
-    public IReadOnlyList<TraceMemoryBlock> Blocks { get; private set; } = [];
+    public List<TraceMemoryBlock> Blocks { get; private set; } = [];
 
     public bool HasBlocks => Blocks.Count > 0;
 

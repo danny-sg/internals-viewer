@@ -202,7 +202,7 @@ public class QueryTreeTextBuilderTests
     [Fact]
     public void A_Laid_Out_Scene_Keeps_The_Tree_And_Links_For_The_Copy()
     {
-        QueryTreeLayoutItem[] items =
+        List<QueryTreeLayoutItem> items =
         [
             new(Node(1, "A", Row("m_pChild", "x")), -1, false),
             new(Node(2, "B", Row("m_pBack", "y")), 1, false, 0)

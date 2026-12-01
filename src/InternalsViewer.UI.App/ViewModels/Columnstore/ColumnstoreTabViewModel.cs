@@ -80,7 +80,7 @@ public sealed partial class ColumnstoreTabViewModel : TabViewModel
     private IReadOnlyList<RowGroupSummary> _rowGroups = [];
 
     [ObservableProperty]
-    private IReadOnlyList<SegmentSummary> _segments = [];
+    private List<SegmentSummary> _segments = [];
 
 
     /// <remarks>

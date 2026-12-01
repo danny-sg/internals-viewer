@@ -21,7 +21,7 @@ public sealed partial class SegmentSummary : ObservableObject
 {
     private const string Arrow = "→";
 
-    private (IReadOnlyList<SegmentDerivationStep> DataId, IReadOnlyList<SegmentDerivationStep> Value)? _steps;
+    private (List<SegmentDerivationStep> DataId, List<SegmentDerivationStep> Value)? _steps;
 
     /// <summary>
     /// The segment blob's prologue, read separately from the metadata and applied once it arrives
@@ -53,12 +53,12 @@ public sealed partial class SegmentSummary : ObservableObject
     /// <summary>
     /// How a stored value becomes a data id, being the half of the working the blob answers on its own
     /// </summary>
-    public IReadOnlyList<SegmentDerivationStep> DataIdSteps => Steps.DataId;
+    public List<SegmentDerivationStep> DataIdSteps => Steps.DataId;
 
     /// <summary>
     /// How a data id becomes the column's value, which no segment can answer without its metadata
     /// </summary>
-    public IReadOnlyList<SegmentDerivationStep> ValueSteps => Steps.Value;
+    public List<SegmentDerivationStep> ValueSteps => Steps.Value;
 
     public string DerivationDescription
         => $"Data Id = {string.Join(" ", DataIdSteps.Select(Describe))}"
@@ -189,7 +189,7 @@ public sealed partial class SegmentSummary : ObservableObject
     /// </summary>
     public double BytesPerRow => RowCount > 0 ? (double)OnDiskSize / RowCount : 0;
 
-    private (IReadOnlyList<SegmentDerivationStep> DataId, IReadOnlyList<SegmentDerivationStep> Value) Steps
+    private (List<SegmentDerivationStep> DataId, List<SegmentDerivationStep> Value) Steps
         => _steps ??= Split();
 
     partial void OnHeaderChanged(SegmentBlobHeader? value) => _steps = null;
@@ -197,7 +197,7 @@ public sealed partial class SegmentSummary : ObservableObject
     /// <summary>
     /// The working for each result, the result itself being named beside it rather than ending the chain
     /// </summary>
-    private (IReadOnlyList<SegmentDerivationStep> DataId, IReadOnlyList<SegmentDerivationStep> Value) Split()
+    private (List<SegmentDerivationStep> DataId, List<SegmentDerivationStep> Value) Split()
     {
         var steps = BuildSteps();
 

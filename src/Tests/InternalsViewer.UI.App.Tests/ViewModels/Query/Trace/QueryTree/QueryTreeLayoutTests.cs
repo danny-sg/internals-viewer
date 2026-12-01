@@ -156,7 +156,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "CValRefPrefetch", Detail = "TextField" }]
         };
 
-        QueryTreeLayoutItem[] items =
+        List<QueryTreeLayoutItem> items =
         [
         Item(0, -1), Item(1, 0), Item(2, 1),
         new(expression, -1, false),
@@ -167,7 +167,7 @@ public class QueryTreeLayoutTests
         new(Node(8), 3, false)
         ];
 
-        QueryTreeLink[] links = [new(5, 0, 2), new(3, 1, 2), new(2, -1, 1)];
+        List<QueryTreeLink> links = [new(5, 0, 2), new(3, 1, 2), new(2, -1, 1)];
 
         var scene = Build(items, links: links);
 
@@ -188,9 +188,9 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "CValRefPrefetch", Detail = "Id" }]
         };
 
-        QueryTreeLayoutItem[] items = [new(parent, -1, false), new(Node(1), 0, false, 0), Item(2, -1), Item(3, 2)];
+        List<QueryTreeLayoutItem> items = [new(parent, -1, false), new(Node(1), 0, false, 0), Item(2, -1), Item(3, 2)];
 
-        QueryTreeLink[] links = [new(0, 0, 3)];
+        List<QueryTreeLink> links = [new(0, 0, 3)];
 
         var scene = Build(items, links: links);
 
@@ -207,9 +207,9 @@ public class QueryTreeLayoutTests
     [Fact]
     public void A_Link_Goes_Around_The_Nodes_In_Its_Way()
     {
-        QueryTreeLayoutItem[] items = [Item(0, -1), Item(1, -1), Item(2, -1), Item(3, 1)];
+        List<QueryTreeLayoutItem> items = [Item(0, -1), Item(1, -1), Item(2, -1), Item(3, 1)];
 
-        QueryTreeLink[] links = [new(0, -1, 2), new(3, -1, 0)];
+        List<QueryTreeLink> links = [new(0, -1, 2), new(3, -1, 0)];
 
         var scene = Build(items, links: links);
 
@@ -225,11 +225,11 @@ public class QueryTreeLayoutTests
     [Fact]
     public void Crowded_Gaps_Grow_So_Links_Keep_Clear_Of_Nodes_And_Each_Other()
     {
-        QueryTreeLayoutItem[] GetItems() => [.. Enumerable.Range(0, 60).Select(i => Item(i, i % 6 == 0 ? -1 : i - 1 - i % 3))];
+        List<QueryTreeLayoutItem> GetItems() => [.. Enumerable.Range(0, 60).Select(i => Item(i, i % 6 == 0 ? -1 : i - 1 - i % 3))];
 
         var (plain, items) = (GetItems(), GetItems());
 
-        QueryTreeLink[] links =
+        List<QueryTreeLink> links =
         [.. Enumerable.Range(0, 20).Select(i => new QueryTreeLink(i * 37 % 60, -1, (i * 53 + 11) % 60))];
 
         Build(plain);
@@ -248,9 +248,9 @@ public class QueryTreeLayoutTests
     [Fact]
     public void A_Link_Goes_Round_A_Branch_Rather_Than_Cross_Its_Line()
     {
-        QueryTreeLayoutItem[] items = [Item(0, -1), Item(1, 0), Item(2, 0), Item(3, 0), Item(4, 1), Item(5, 2), Item(6, 5)];
+        List<QueryTreeLayoutItem> items = [Item(0, -1), Item(1, 0), Item(2, 0), Item(3, 0), Item(4, 1), Item(5, 2), Item(6, 5)];
 
-        QueryTreeLink[] links = [new(4, -1, 3)];
+        List<QueryTreeLink> links = [new(4, -1, 3)];
 
         var scene = Build(items, links: links);
 
@@ -351,7 +351,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "0", Detail = "GetData" }]
         };
 
-        QueryTreeLink[] links = [new(0, 0, 1), new(0, 0, 2)];
+        List<QueryTreeLink> links = [new(0, 0, 1), new(0, 0, 2)];
 
         var scene = Build([new(source, -1, false), Item(1, -1), Item(2, -1)], links: links);
 
@@ -365,7 +365,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void Links_Into_One_Node_Join_Before_They_Reach_It()
     {
-        QueryTreeLink[] links = [new(1, -1, 0), new(2, -1, 0)];
+        List<QueryTreeLink> links = [new(1, -1, 0), new(2, -1, 0)];
 
         var scene = Build([Item(0, -1), Item(1, -1), Item(2, -1)], links: links);
 
@@ -385,7 +385,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "0", Detail = "GetData" }]
         };
 
-        QueryTreeLink[] links = [new(0, 0, 1), new(0, 0, 2)];
+        List<QueryTreeLink> links = [new(0, 0, 1), new(0, 0, 2)];
 
         var scene = Build([new(source, -1, false), Item(1, -1), Item(2, -1)], links: links);
 

@@ -138,7 +138,7 @@ internal static class MemoryFieldTableBuilder
         return new QueryResultSet { Columns = columns, Rows = [.. rows] };
     }
 
-    public static QueryResultSet InsertColumn(QueryResultSet table, int ordinal, string header, IReadOnlyList<string> cells)
+    public static QueryResultSet InsertColumn(QueryResultSet table, int ordinal, string header, List<string> cells)
     {
         var position = Math.Clamp(ordinal, 0, table.Columns.Count);
 

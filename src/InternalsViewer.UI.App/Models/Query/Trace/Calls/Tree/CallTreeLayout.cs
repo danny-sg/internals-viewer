@@ -2,8 +2,8 @@ using System.Collections.Generic;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Tree;
 
-public sealed record CallTreeLayout(IReadOnlyList<CallTreeRow> Roots,
-                                    IReadOnlyList<CallTreeRow> Expanded,
+public sealed record CallTreeLayout(List<CallTreeRow> Roots,
+                                    List<CallTreeRow> Expanded,
                                     bool ExpandRoots,
                                     CallTreeRow? Selected,
                                     object? FocusCurrent,

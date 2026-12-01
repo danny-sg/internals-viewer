@@ -203,7 +203,7 @@ public static class TraceTrackBuilder
                                               or TraceTickSourceType.Evaluate
                                               or TraceTickSourceType.Statement)
                              && r.Source == rules[0].Source
-                             && r.Conditions.Count == 0)
+                             && r.Conditions.Length == 0)
            && rules.Select(r => r.Value).Distinct().Count() == rules.Count;
 
     private static TraceTickSeries Filter(TraceTimeline timeline, TraceTickSeries source, TraceTrackRule rule)
@@ -220,7 +220,7 @@ public static class TraceTrackBuilder
             for (var position = 0; position < index.Count; position++)
             {
                 if (index.GetValue(position) == rule.Value
-                    && (rule.Conditions.Count == 0 || rule.MatchesWithin(index.Get(position).Node)))
+                    && (rule.Conditions.Length == 0 || rule.MatchesWithin(index.Get(position).Node)))
                 {
                     sources.Add(index.GetSource(position));
                 }

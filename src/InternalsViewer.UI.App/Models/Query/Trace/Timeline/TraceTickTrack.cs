@@ -13,7 +13,7 @@ public sealed record TraceTickTrack(string Name, TraceTickLocation Location, int
 {
     public string MenuText { get; init; } = Name;
 
-    public IReadOnlyList<TraceTickValue> Values { get; init; } = [];
+    public List<TraceTickValue> Values { get; init; } = [];
 
     public Func<TraceTick, SKColor?> GetColour { get; init; } = _ => null;
 
@@ -41,7 +41,7 @@ public sealed record TraceTickTrack(string Name, TraceTickLocation Location, int
 
     public Func<ExecutionOperatorEvent, string>? GetTitle { get; init; }
 
-    public Func<TraceTick, IEnumerable<string>>? GetDetails { get; init; }
+    public Func<TraceTick, List<string>>? GetDetails { get; init; }
 
     public Func<TraceTick, string?>? GetText { get; init; }
 

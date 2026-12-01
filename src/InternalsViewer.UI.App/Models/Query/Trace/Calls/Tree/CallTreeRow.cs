@@ -12,7 +12,7 @@ public sealed class CallTreeRow(object content)
 
     public bool IsRevealed { get; init; }
 
-    public static IEnumerable<CallTreeRow> Walk(IEnumerable<CallTreeRow> rows)
+    public static IEnumerable<CallTreeRow> Walk(List<CallTreeRow> rows)
     {
         var pending = new Stack<CallTreeRow>(rows);
 

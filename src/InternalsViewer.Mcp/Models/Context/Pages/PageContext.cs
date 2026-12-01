@@ -15,7 +15,7 @@ public sealed record PageContext : AllocationUnitContext, IAreaContext
 
     public int? CurrentSlot { get; init; }
 
-    public IReadOnlyList<PageStructure> Structures { get; init; } = [];
+    public List<PageStructure> Structures { get; init; } = [];
 
     public string? SelectedName { get; init; }
 
@@ -25,7 +25,7 @@ public sealed record PageContext : AllocationUnitContext, IAreaContext
 
     public byte[]? Selection { get; init; }
 
-    public IReadOnlyList<IRecord> Records { get; init; } = [];
+    public List<IRecord> Records { get; init; } = [];
 
     public string? View { get; init; }
 
@@ -33,5 +33,5 @@ public sealed record PageContext : AllocationUnitContext, IAreaContext
 
     public IReadOnlyList<PageViewTab> AvailableTabs { get; init; } = [];
 
-    public IReadOnlyList<string> MarkerNames { get; init; } = [];
+    public List<string> MarkerNames { get; init; } = [];
 }

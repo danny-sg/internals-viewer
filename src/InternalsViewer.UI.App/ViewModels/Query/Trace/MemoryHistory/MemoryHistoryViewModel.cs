@@ -318,7 +318,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public RowRecordLayout? GetWorkfileLayout(int block) => GetPageIterator(block) is { } iterator ? Workfiles?.Get(iterator) : null;
 
-    public RowRecordLayout? GetWorkfileLayout(ulong iterator, IReadOnlyList<ColumnBinding> bindings, bool isProbeSide)
+    public RowRecordLayout? GetWorkfileLayout(ulong iterator, List<ColumnBinding> bindings, bool isProbeSide)
         => Workfiles?.Get(iterator, bindings, isProbeSide);
 
     public SortRecordLayout? GetSortLayout(int block)

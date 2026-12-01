@@ -61,7 +61,7 @@ public sealed class HexMetrics
     /// <remarks>
     /// They are kept from overlapping because an even odd fill would take an overlap back out of a hole again.
     /// </remarks>
-    public IReadOnlyList<Rect> GetSpanRects(int start, int end, double lineHeight)
+    public List<Rect> GetSpanRects(int start, int end, double lineHeight)
     {
         var firstLine = start / HexLayout.BytesPerLine;
 
@@ -181,4 +181,4 @@ public sealed class HexMetrics
 /// <summary>
 /// How a span is outlined, one of the two being empty
 /// </summary>
-public sealed record SpanBorder(IReadOnlyList<Rect> Boxes, IReadOnlyList<Point> Outline);
+public sealed record SpanBorder(List<Rect> Boxes, List<Point> Outline);

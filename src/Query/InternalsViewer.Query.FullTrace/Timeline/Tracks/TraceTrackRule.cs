@@ -14,7 +14,7 @@ public sealed partial record TraceTrackRule(string Name,
                                             string Colour,
                                             double HeightFactor,
                                             double WidthFactor,
-                                            IReadOnlyList<TraceCallCondition> Conditions)
+                                            TraceCallCondition[] Conditions)
 {
     public const string CategoryColour = "Category";
 

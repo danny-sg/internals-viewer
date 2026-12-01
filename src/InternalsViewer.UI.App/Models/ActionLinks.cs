@@ -6,7 +6,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 
 namespace InternalsViewer.UI.App.Models;
 
-public sealed record ActionLinks(IReadOnlyList<ActionLink> Links)
+public sealed record ActionLinks(List<ActionLink> Links)
 {
     public string? Prefix { get; init; }
 
@@ -14,11 +14,11 @@ public sealed record ActionLinks(IReadOnlyList<ActionLink> Links)
 
     public bool IsChained { get; init; }
 
-    public IReadOnlyList<string> Badges { get; init; } = [];
+    public List<string> Badges { get; init; } = [];
 
     public Windows.UI.Color? BadgeColour { get; init; }
 
-    public IReadOnlyList<ActionLink> Targets { get; init; } = [];
+    public List<ActionLink> Targets { get; init; } = [];
 
     public IReadOnlyList<ObjectBadge> ObjectBadges { get; init; } = [];
 

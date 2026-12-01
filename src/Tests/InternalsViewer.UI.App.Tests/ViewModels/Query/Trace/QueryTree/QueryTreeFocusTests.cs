@@ -10,7 +10,7 @@ public class QueryTreeFocusTests
 
     private const TraceCompileNodeType Row = TraceCompileNodeType.EmbeddedObject;
 
-    private static TraceCompileSnapshotNode[] Nodes =>
+    private static List<TraceCompileSnapshotNode> Nodes =>
     [
         Node(1, -1, Linked, "Statement"),
         Node(2, 1, Linked, "Output Executor", "Output Executor"),
@@ -38,7 +38,7 @@ public class QueryTreeFocusTests
 
     [Fact]
     public void Focus_On_A_Node_Not_In_The_Tree_Changes_Nothing()
-        => Assert.Equal(Nodes.Length, QueryTreeFocus.Apply(Nodes, 99).Count);
+        => Assert.Equal(Nodes.Count, QueryTreeFocus.Apply(Nodes, 99).Count);
 
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,

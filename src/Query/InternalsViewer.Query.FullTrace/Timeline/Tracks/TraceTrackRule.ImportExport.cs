@@ -18,7 +18,7 @@ public sealed partial record TraceTrackRule
     public static Task WriteAsync(Stream stream, IReadOnlyList<TraceTrackRule> definitions, CancellationToken cancellationToken)
         => JsonSerializer.SerializeAsync(stream, definitions, Options, cancellationToken);
 
-    public static IReadOnlyList<TraceTrackRule> GetPredefined()
+    public static List<TraceTrackRule> GetPredefined()
     {
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -32,9 +32,9 @@ public sealed partial record TraceTrackRule
     public static void Write(Stream stream, IReadOnlyList<TraceTrackRule> definitions)
         => JsonSerializer.Serialize(stream, definitions, Options);
 
-    public static IReadOnlyList<TraceTrackRule> Read(Stream stream)
+    public static List<TraceTrackRule> Read(Stream stream)
         => JsonSerializer.Deserialize<List<TraceTrackRule>>(stream, Options) ?? [];
 
-    public static async Task<IReadOnlyList<TraceTrackRule>> ReadAsync(Stream stream, CancellationToken cancellationToken)
+    public static async Task<List<TraceTrackRule>> ReadAsync(Stream stream, CancellationToken cancellationToken)
         => await JsonSerializer.DeserializeAsync<List<TraceTrackRule>>(stream, Options, cancellationToken) ?? [];
 }

@@ -25,7 +25,7 @@ public sealed class SegmentBadge
     /// <summary>
     /// Joins a run of badges up, the corners being what tells one compound chip from the next
     /// </summary>
-    public static IReadOnlyList<SegmentBadge> Compound(IReadOnlyList<SegmentBadge> badges)
+    public static List<SegmentBadge> Compound(List<SegmentBadge> badges)
     {
         for (var i = 0; i < badges.Count; i++)
         {

@@ -45,6 +45,8 @@ public class TraceCompileDefinitionTests
     [Theory]
     [InlineData("CQScanRowsetNew", "Row Bindings", true)]
     [InlineData("CStmtSelect", "Output Format", true)]
+    [InlineData("RowsetNewSS", "First Accessor", true)]
+    [InlineData("RowsetNewSS", "Last Accessor", true)]
     [InlineData("CQScanRowsetNew", "Rowset", false)]
     public void Some_Fields_Start_Off_Until_They_Are_Turned_On(string className, string field, bool expected)
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsOptional([className], field));

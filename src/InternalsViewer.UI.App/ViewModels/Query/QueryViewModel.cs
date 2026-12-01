@@ -2087,7 +2087,7 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
             return value;
         }
 
-        viewModel.PageSpans = [.. _pageSpans.Where(s => IsIndexPage(s.Address))];
+        viewModel.PageSpans = (PageSpan[])[.. _pageSpans.Where(s => IsIndexPage(s.Address))];
 
         viewModel.PageVisits = [.. _pageVisits.Where(v => IsIndexPage(v.Page))];
     }
@@ -2934,10 +2934,10 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
             : [];
     }
 
-    private static IEnumerable<LockEvent> FlattenLocks(EngineEvent e) => e switch
+    private static List<LockEvent> FlattenLocks(EngineEvent e) => e switch
     {
         LockEvent l => [l],
-        LockGroup g => g.Events.OfType<LockEvent>(),
+        LockGroup g => [.. g.Events.OfType<LockEvent>()],
         _ => [],
     };
 

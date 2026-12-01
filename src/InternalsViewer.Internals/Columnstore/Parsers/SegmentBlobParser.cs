@@ -191,7 +191,7 @@ public static class SegmentBlobParser
     ///
     /// If the value is greater than Int32.MaxValue, the RLE Value is 64-bits, otherwise it is 32-bits.
     ///
-    /// There may be a more straightforward way to do this but I haven't found it yet.
+    /// There may be a more straightforward way to do this, but I haven't found it yet.
     /// </remarks>
     private static int CalculateRleValueSize(ColumnSegment? segment)
     {

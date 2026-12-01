@@ -156,7 +156,7 @@ internal sealed class QueryTreeLinkLayout
         Routes[index] = route;
     }
 
-    private static IReadOnlyList<QueryTreeLine> GetStyled(IReadOnlyList<QueryTreeLine> lines, bool isDotted)
+    private static List<QueryTreeLine> GetStyled(List<QueryTreeLine> lines, bool isDotted)
         => isDotted ? [.. lines.Select(l => l with { IsDotted = true })] : lines;
 
     private static IEnumerable<(double X, double Y, QueryTreeLabelAlign Align)> GetLabelSpots(QueryTreeLine line,

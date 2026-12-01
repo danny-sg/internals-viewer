@@ -16,7 +16,7 @@ public static class UserLayoutFile
 
     private const int OffsetColumn = 2;
 
-    public static IReadOnlyList<string> FieldTypes { get; } =
+    public static List<string> FieldTypes { get; } =
     [
         EngineLayoutReader.PointerFieldType,
         EngineLayoutReader.NumberFieldType,

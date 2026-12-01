@@ -46,7 +46,7 @@ public class QueryTreeRouterTests
 
         var (dataTarget, target) = (Node(3, 400, 300), Node(4, 400, 360));
 
-        QueryTreeNode[] nodes = [dataSource, source, dataTarget, target];
+        List<QueryTreeNode> nodes = [dataSource, source, dataTarget, target];
 
         var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>(), Flow(nodes, 1, 3));
 
@@ -146,7 +146,7 @@ public class QueryTreeRouterTests
     [Fact]
     public void A_Link_That_Stops_Short_Of_Another_Link_Closer_Than_A_Lane_Costs_More_Than_One_A_Lane_Away()
     {
-        QueryTreeNode[] nodes = [Node(1, 0, 0), Node(2, 600, 0), Node(3, 0, 400), Node(4, 600, 400)];
+        List<QueryTreeNode> nodes = [Node(1, 0, 0), Node(2, 600, 0), Node(3, 0, 400), Node(4, 600, 400)];
 
         var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>());
 
@@ -163,7 +163,7 @@ public class QueryTreeRouterTests
     [Fact]
     public void A_Line_Too_Close_To_A_Data_Link_Costs_As_Much_As_One_Too_Close_To_Any_Link()
     {
-        QueryTreeNode[] nodes = [Node(1, 0, 0), Node(2, 600, 0), Node(3, 0, 400), Node(4, 600, 400), Node(5, 0, 800), Node(6, 600, 800)];
+        List<QueryTreeNode> nodes = [Node(1, 0, 0), Node(2, 600, 0), Node(3, 0, 400), Node(4, 600, 400), Node(5, 0, 800), Node(6, 600, 800)];
 
         var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>(), Flow(nodes, 1, 2));
 
@@ -219,7 +219,7 @@ public class QueryTreeRouterTests
     {
         var (source, target) = (Node(1, 0, 0), Node(2, 400, 300));
 
-        QueryTreeNode[] nodes = [source, target];
+        List<QueryTreeNode> nodes = [source, target];
 
         var flow = isIntoSource ? Flow(nodes, 2, 1) : Flow(nodes, 1, 2);
 
@@ -239,7 +239,7 @@ public class QueryTreeRouterTests
     {
         var (source, target, other, end) = (Node(1, 0, 0), Node(2, 400, 0), Node(3, 0, 400), Node(4, 600, 400));
 
-        QueryTreeNode[] nodes = [source, target, other, end];
+        List<QueryTreeNode> nodes = [source, target, other, end];
 
         var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>(), Flow(nodes, 1, 2));
 
@@ -250,7 +250,7 @@ public class QueryTreeRouterTests
         Assert.Equal(expected, isClear);
     }
 
-    private static QueryTreeFlow Flow(IReadOnlyList<QueryTreeNode> nodes, long from, long to)
+    private static QueryTreeFlow Flow(List<QueryTreeNode> nodes, long from, long to)
         => new(nodes, new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [to] = [from] },
                                            new Dictionary<long, IReadOnlyList<long>>()));
 

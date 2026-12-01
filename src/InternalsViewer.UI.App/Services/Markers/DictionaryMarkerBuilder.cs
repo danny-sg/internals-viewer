@@ -38,7 +38,7 @@ public static class DictionaryMarkerBuilder
         return [section, .. markers.Except(loose)];
     }
 
-    public static List<Marker> Window(IEnumerable<Marker> markers, int start, int length)
+    public static List<Marker> Window(List<Marker> markers, int start, int length)
     {
         var windowed = new List<Marker>();
 

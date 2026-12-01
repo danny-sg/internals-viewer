@@ -857,7 +857,7 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
     public Windows.UI.Color GetCategoryColour(int replayNodeIndex) => History.GetCategoryColour(replayNodeIndex);
 
-    private void RequestField(string type, int offset, int length, IReadOnlyList<MemoryField> fields)
+    private void RequestField(string type, int offset, int length, List<MemoryField> fields)
     {
         var layout = History.Store.Layout;
 

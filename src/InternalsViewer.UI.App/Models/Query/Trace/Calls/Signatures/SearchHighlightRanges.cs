@@ -18,7 +18,7 @@ public static class SearchHighlightRanges
 {
     private static readonly char[] Wildcards = ['*', '?'];
 
-    public static IReadOnlyList<(int Start, int Length)> Find(string text, string? search)
+    public static List<(int Start, int Length)> Find(string text, string? search)
     {
         var symbols = Alternatives(search).Select(SymbolPart).Where(s => s.Length > 0).ToList();
 

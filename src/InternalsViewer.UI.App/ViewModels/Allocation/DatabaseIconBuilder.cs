@@ -64,7 +64,7 @@ internal static class DatabaseIconBuilder
         return cells;
     }
 
-    private static int[] Apportion(IReadOnlyList<long> pageCounts)
+    private static int[] Apportion(List<long> pageCounts)
     {
         var total = pageCounts.Sum();
 

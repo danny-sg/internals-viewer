@@ -18,5 +18,5 @@ public sealed record IndexContext : AllocationUnitContext, IAreaContext
 
     public float Zoom { get; init; } = 1;
 
-    public IReadOnlyList<IndexRecordContext> Records { get; init; } = [];
+    public List<IndexRecordContext> Records { get; init; } = [];
 }

@@ -47,7 +47,7 @@ public sealed class TraceReferenceFinder(TraceCallStore store,
         return new TraceValueReferenceResult(GetTypeName(value, iterator, groups), iterator, groups);
     }
 
-    public Task<IReadOnlyList<TraceValueCall>> GetCallsAsync(TraceValueUse use, ulong value, CancellationToken cancellationToken)
+    public Task<List<TraceValueCall>> GetCallsAsync(TraceValueUse use, ulong value, CancellationToken cancellationToken)
         => Search.GetTraceValueCallsAsync(use, value, cancellationToken);
 
     private static Dictionary<ulong, CallFrame> GetFrames(CallTree? tree)

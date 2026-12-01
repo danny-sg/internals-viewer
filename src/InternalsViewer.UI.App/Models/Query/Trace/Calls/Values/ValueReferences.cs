@@ -3,4 +3,4 @@ using InternalsViewer.Query.FullTrace.Iterators;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
 
-public sealed record ValueReferences(string? Type, IteratorTarget? Iterator, IReadOnlyList<ValueUseGroup> Groups);
+public sealed record ValueReferences(string? Type, IteratorTarget? Iterator, List<ValueUseGroup> Groups);

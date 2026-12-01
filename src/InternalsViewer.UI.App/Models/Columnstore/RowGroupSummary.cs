@@ -24,7 +24,7 @@ public sealed class RowGroupSummary
 
     public bool IsCompressed => RowGroup.IsCompressed;
 
-    public IReadOnlyList<Segment.SegmentSummary> Segments { get; init; } = [];
+    public List<Segment.SegmentSummary> Segments { get; init; } = [];
 
     public static List<RowGroupSummary> Build(ColumnStoreIndex index)
     {

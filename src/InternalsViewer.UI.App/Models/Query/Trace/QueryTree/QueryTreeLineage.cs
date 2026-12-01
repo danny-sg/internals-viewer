@@ -106,7 +106,9 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
     {
         var seen = new HashSet<long> { start };
 
-        var pending = new Stack<long>([start]);
+        var pending = new Stack<long>();
+
+        pending.Push(start);
 
         while (pending.TryPop(out var node))
         {

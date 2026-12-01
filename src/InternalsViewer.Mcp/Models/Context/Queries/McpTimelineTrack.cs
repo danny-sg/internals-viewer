@@ -10,4 +10,4 @@ public sealed record McpTimelineTrack(
     int Ticks,
     string Module,
     string Function,
-    IReadOnlyList<string> Conditions);
+    List<string> Conditions);

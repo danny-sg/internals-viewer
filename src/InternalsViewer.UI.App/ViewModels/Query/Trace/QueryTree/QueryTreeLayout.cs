@@ -63,9 +63,9 @@ internal sealed class QueryTreeLayout
 
     private QueryTreeMeasurer Measurer { get; }
 
-    public static QueryTreeScene Build(IReadOnlyList<QueryTreeLayoutItem> items,
+    public static QueryTreeScene Build(List<QueryTreeLayoutItem> items,
                                        int focus = -1,
-                                       IReadOnlyList<QueryTreeLink>? links = null,
+                                       List<QueryTreeLink>? links = null,
                                        TraceCompileDirection direction = TraceCompileDirection.TopDown,
                                        QueryTreeLineage? lineage = null)
     {

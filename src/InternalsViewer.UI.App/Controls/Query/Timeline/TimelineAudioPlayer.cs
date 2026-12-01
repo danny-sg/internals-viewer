@@ -258,7 +258,7 @@ internal sealed class TimelineAudioPlayer : IDisposable
 
                 DisposePools(latchPools.Values);
 
-                DisposePools([rumblePool]);
+                DisposePool(rumblePool);
 
                 return;
             }
@@ -408,17 +408,22 @@ internal sealed class TimelineAudioPlayer : IDisposable
 
         DisposePools(_latchPlayersByFrequency.Values);
 
-        DisposePools([_rumblePlayers]);
+        DisposePool(_rumblePlayers);
     }
 
     private static void DisposePools(IEnumerable<MediaPlayer[]> pools)
     {
         foreach (var pool in pools)
         {
-            foreach (var player in pool)
-            {
-                player.Dispose();
-            }
+            DisposePool(pool);
+        }
+    }
+
+    private static void DisposePool(MediaPlayer[] pool)
+    {
+        foreach (var player in pool)
+        {
+            player.Dispose();
         }
     }
 }

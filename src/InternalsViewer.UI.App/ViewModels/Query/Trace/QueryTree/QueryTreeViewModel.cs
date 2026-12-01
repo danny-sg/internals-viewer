@@ -95,7 +95,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     private IReadOnlyList<QueryTreeStage> _stages = [];
 
     [ObservableProperty]
-    private IReadOnlyList<QueryTreeRoot> _roots = [];
+    private List<QueryTreeRoot> _roots = [];
 
     [ObservableProperty]
     private QueryTreeRoot? _selectedRoot;
@@ -1236,7 +1236,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         => roots.FirstOrDefault(r => tree is not null && r.Stage >= 0 && tree.Stages[r.Stage].Role == TraceStageRole.Run)
            ?? roots.FirstOrDefault();
 
-    private IReadOnlyList<QueryTreeRoot> GetRoots(TraceCompileTree? tree, IReadOnlyList<QueryTreeStage> stages)
+    private List<QueryTreeRoot> GetRoots(TraceCompileTree? tree, IReadOnlyList<QueryTreeStage> stages)
     {
         if (tree is null || stages.Count == 0)
         {
@@ -1485,7 +1485,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                            HashSet<(long Owner, string Field)> ToggledLists,
                                            HashSet<long> CollapsedContainers,
                                            int Root,
-                                           IReadOnlyList<QueryTreeFixedLayout> Fixed,
+                                           List<QueryTreeFixedLayout> Fixed,
                                            long? Focus,
                                            TraceCompileFields Fields,
                                            int FieldsVersion,

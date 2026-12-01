@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace InternalsViewer.UI.App.Models;
 
-public sealed record BadgeText(IReadOnlyList<string> LeadingBadges, string Text, IReadOnlyList<string> Badges, string? Detail = null)
+public sealed record BadgeText(List<string> LeadingBadges, string Text, List<string> Badges, string? Detail = null)
 {
     public override string ToString()
     {

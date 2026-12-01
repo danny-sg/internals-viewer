@@ -81,13 +81,15 @@ public static class ArgumentRowBuilder
                                                                                        describe,
                                                                                        isDecoded?.Invoke() ?? true));
 
-        var rows = new ResultRow<long>[included?.Count ?? calls.Count];
+        var count = included?.Count ?? calls.Count;
 
-        for (var index = 0; index < rows.Length; index++)
+        var rows = new List<ResultRow<long>>(count);
+
+        for (var index = 0; index < count; index++)
         {
             var callIndex = included?[index] ?? index;
 
-            rows[index] = new ResultRow<long>(source, callIndex) { Id = callIndex };
+            rows.Add(new ResultRow<long>(source, callIndex) { Id = callIndex });
         }
 
         return new QueryResultSet { Columns = columns, Rows = rows, Source = source };
@@ -127,7 +129,7 @@ public static class ArgumentRowBuilder
     public static AddressMapEntry? OriginAt(ArgumentLayout layout, TraceArgumentCall call, int ordinal, ValueDescriber describe)
         => FindValueAt(layout, call, ordinal) is { } found ? GetDecoded(found.Slot, found.Value, call, describe).Origin : null;
 
-    public static IReadOnlyList<CallSignaturePart> GetSignature(string function,
+    public static List<CallSignaturePart> GetSignature(string function,
                                                                 ArgumentLayout? layout,
                                                                 TraceArgumentCall call,
                                                                 ValueDescriber? describe = null,

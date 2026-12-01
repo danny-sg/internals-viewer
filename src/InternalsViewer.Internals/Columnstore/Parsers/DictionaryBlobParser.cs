@@ -71,10 +71,13 @@ public static class DictionaryBlobParser
     {
         var span = data.Span;
 
-        return span.Length < StringDictionary.HandleArrayOffset ||
-               (ColumnstoreLobType)ReadInt32(span, 0x04) != ColumnstoreLobType.StringDictionary
-               ? 0
-               : ReadInt32(span, StringDictionary.PageSizeArrayHeaderOffset + 0x08);
+        if (span.Length < StringDictionary.HandleArrayOffset ||
+            (ColumnstoreLobType)ReadInt32(span, 0x04) != ColumnstoreLobType.StringDictionary)
+        {
+            return 0;
+        }
+
+        return ReadInt32(span, StringDictionary.PageSizeArrayHeaderOffset + 0x08);
     }
 
     public static SubLobType? ParsePageCoding(ReadOnlyMemory<byte> data, int offset)

@@ -213,7 +213,7 @@ public sealed partial class OperatorTracksViewModel : ObservableObject, IDisposa
                                                              {
                                                                  Id = index
                                                              })
-                                    .ToArray();
+                                    .ToList();
 
         return new QueryResultSet { Columns = columns, Rows = rows };
     }

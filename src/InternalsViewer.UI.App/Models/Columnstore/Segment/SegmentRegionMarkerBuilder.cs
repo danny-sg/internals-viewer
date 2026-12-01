@@ -455,7 +455,7 @@ public static class SegmentRegionMarkerBuilder
         return marker;
     }
 
-    private static Marker Entry(string name, ItemType type, int offset, int size, IEnumerable<Marker> children)
+    private static Marker Entry(string name, ItemType type, int offset, int size, List<Marker> children)
     {
         var marker = Create(name, type, offset, size, string.Empty);
 

@@ -10,7 +10,7 @@ internal static class QueryTreeFocus
 {
     private const long NoParent = -1;
 
-    public static IReadOnlyList<TraceCompileSnapshotNode> Apply(IReadOnlyList<TraceCompileSnapshotNode> snapshots, long start)
+    public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, long start)
     {
         var byKey = snapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
 

@@ -48,7 +48,7 @@ public sealed partial class CallTreePanelView : UserControl, IDocumentCommands, 
 
     public CallTreeTabViewModel? ViewModel => DataContext as CallTreeTabViewModel;
 
-    public IReadOnlyList<CallTreeRow> ExpandedRows => [.. Nodes.Where(n => n.Value.IsExpanded && IsRowVisible(n.Key)).Select(n => n.Key)];
+    List<CallTreeRow> ICallTreeState.ExpandedRows => [.. Nodes.Where(n => n.Value.IsExpanded && IsRowVisible(n.Key)).Select(n => n.Key)];
 
     public CallTreeRow? SelectedRow => Tree.SelectedNode is { } node && RowsByNode.TryGetValue(node, out var row) ? row : null;
 
@@ -354,7 +354,7 @@ public sealed partial class CallTreePanelView : UserControl, IDocumentCommands, 
         }
     }
 
-    private void ExpandWithin(IEnumerable<CallTreeRow> rows, int budget)
+    private void ExpandWithin(List<CallTreeRow> rows, int budget)
     {
         var pending = new Queue<CallTreeRow>(rows);
 

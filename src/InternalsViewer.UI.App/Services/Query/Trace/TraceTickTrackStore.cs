@@ -16,7 +16,7 @@ public sealed partial class TraceTickTrackStore : ObservableObject
     private const string FileName = "OperatorTracks.json";
 
     [ObservableProperty]
-    private IReadOnlyList<TraceTrackRule> _definitions = [];
+    private List<TraceTrackRule> _definitions = [];
 
     public TraceTickTrackStore(ILogger<TraceTickTrackStore> logger, IOptions<SettingsOptions> options)
     {
@@ -33,15 +33,15 @@ public sealed partial class TraceTickTrackStore : ObservableObject
         Definitions = [.. Predefined, .. Added];
     }
 
-    public IReadOnlyList<TraceTrackRule> AddedDefinitions => Added;
+    public List<TraceTrackRule> AddedDefinitions => Added;
 
     private ILogger<TraceTickTrackStore> Logger { get; }
 
     private string FilePath { get; }
 
-    private IReadOnlyList<TraceTrackRule> Predefined { get; set; }
+    private List<TraceTrackRule> Predefined { get; set; }
 
-    private IReadOnlyList<TraceTrackRule> Added { get; set; }
+    private List<TraceTrackRule> Added { get; set; }
 
     public bool IsAdded(TraceTrackRule definition) => Added.Contains(definition, ReferenceEqualityComparer.Instance);
 
@@ -92,14 +92,14 @@ public sealed partial class TraceTickTrackStore : ObservableObject
     private static bool IsTrack(TraceTrackRule definition, string name)
         => string.Equals(definition.Name, name, StringComparison.OrdinalIgnoreCase);
 
-    private void SetPredefined(IReadOnlyList<TraceTrackRule> definitions)
+    private void SetPredefined(List<TraceTrackRule> definitions)
     {
         Predefined = definitions;
 
         Definitions = [.. Predefined, .. Added];
     }
 
-    private void SetAdded(IReadOnlyList<TraceTrackRule> definitions)
+    private void SetAdded(List<TraceTrackRule> definitions)
     {
         Added = definitions;
 
@@ -108,7 +108,7 @@ public sealed partial class TraceTickTrackStore : ObservableObject
         Definitions = [.. Predefined, .. Added];
     }
 
-    private IReadOnlyList<TraceTrackRule> Load()
+    private List<TraceTrackRule> Load()
     {
         if (!File.Exists(FilePath))
         {

@@ -27,9 +27,9 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyList<int> ChildGroups { get; init; } = [];
 
-    public IReadOnlyList<long> Links { get; init; } = [];
+    public List<long> Links { get; init; } = [];
 
-    public IReadOnlyList<long> Fills { get; init; } = [];
+    public List<long> Fills { get; init; } = [];
 
     public IReadOnlyList<long> Sources { get; init; } = [];
 
@@ -41,7 +41,7 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyDictionary<string, string> LinkValues { get; init; } = new Dictionary<string, string>();
 
-    public IReadOnlyList<TraceCompileProperty> Properties { get; init; } = [];
+    public List<TraceCompileProperty> Properties { get; init; } = [];
 
     public IReadOnlyList<string> UnusedFields { get; init; } = [];
 

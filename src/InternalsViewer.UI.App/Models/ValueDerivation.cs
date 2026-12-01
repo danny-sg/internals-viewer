@@ -7,7 +7,7 @@ namespace InternalsViewer.UI.App.Models;
 /// </summary>
 public sealed class ValueDerivation
 {
-    public IReadOnlyList<DerivationStep> Steps { get; init; } = [];
+    public List<DerivationStep> Steps { get; init; } = [];
 
     public string Result { get; init; } = string.Empty;
 

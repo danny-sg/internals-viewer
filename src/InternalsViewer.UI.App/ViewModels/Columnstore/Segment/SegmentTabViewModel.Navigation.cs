@@ -21,7 +21,7 @@ public sealed partial class SegmentTabViewModel
     /// </summary>
     private bool _isJumpingToRegion;
 
-    private IReadOnlyList<HexArea>? _hexAreas;
+    private List<HexArea>? _hexAreas;
 
     [ObservableProperty]
     private int _selectedRegionTabIndex;
@@ -47,7 +47,7 @@ public sealed partial class SegmentTabViewModel
     /// <summary>
     /// The blob's regions in the order they sit on disk, which the hex gutter names while a drag is under way
     /// </summary>
-    public IReadOnlyList<HexArea> HexAreas => _hexAreas ??= BuildHexAreas();
+    public List<HexArea> HexAreas => _hexAreas ??= BuildHexAreas();
 
     public void GoToTarget(SegmentNavigationTarget target)
     {
@@ -170,7 +170,7 @@ public sealed partial class SegmentTabViewModel
         Hex.BuildMarkers();
     }
 
-    private IReadOnlyList<HexArea> BuildHexAreas()
+    private List<HexArea> BuildHexAreas()
     {
         if (Blob is not { } blob)
         {

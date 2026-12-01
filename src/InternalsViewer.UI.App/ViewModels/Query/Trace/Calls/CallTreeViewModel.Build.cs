@@ -260,7 +260,7 @@ public sealed partial class CallTreeViewModel
                     .Select(g => BuildVisibleRow([.. g], reveal, underMatch))
                     .OfType<CallTreeRow>()];
 
-    private IEnumerable<CallTreeNode> GetVisibleNodes(CallTreeNode node, Reveal reveal)
+    private List<CallTreeNode> GetVisibleNodes(CallTreeNode node, Reveal reveal)
     {
         if (Revealed?.Contains(node) == true)
         {
@@ -273,11 +273,11 @@ public sealed partial class CallTreeViewModel
         }
 
         return IsHidden(node)
-            ? node.Children.OrderBy(child => child.Order).SelectMany(child => GetVisibleNodes(child, reveal))
+            ? [.. node.Children.OrderBy(child => child.Order).SelectMany(child => GetVisibleNodes(child, reveal))]
             : [node];
     }
 
-    private CallTreeRow? BuildVisibleRow(IReadOnlyList<CallTreeNode> group, Reveal reveal, bool underMatch)
+    private CallTreeRow? BuildVisibleRow(List<CallTreeNode> group, Reveal reveal, bool underMatch)
     {
         var node = group.Count == 1 ? group[0] : CallTreeNode.Merge(group);
 
@@ -522,7 +522,7 @@ public sealed partial class CallTreeViewModel
         return rows;
     }
 
-    private IEnumerable<CallTreeNode> GetVisibleProjectedNodes(CallTreeNode node, bool revealInfrastructure, List<CallTreeNode> promotedCuts)
+    private List<CallTreeNode> GetVisibleProjectedNodes(CallTreeNode node, bool revealInfrastructure, List<CallTreeNode> promotedCuts)
     {
         if (CallExclusions.IsIn(PrunedCategories, node))
         {
@@ -533,15 +533,15 @@ public sealed partial class CallTreeViewModel
         {
             promotedCuts.AddRange(node.CutBelow);
 
-            return node.Children
-                       .OrderBy(child => child.Order)
-                       .SelectMany(child => GetVisibleProjectedNodes(child, revealInfrastructure, promotedCuts));
+            return [.. node.Children
+                           .OrderBy(child => child.Order)
+                           .SelectMany(child => GetVisibleProjectedNodes(child, revealInfrastructure, promotedCuts))];
         }
 
         return [node];
     }
 
-    private CallTreeRow? BuildProjectedRow(IReadOnlyList<CallTreeNode> group, bool revealInfrastructure, bool underMatch)
+    private CallTreeRow? BuildProjectedRow(List<CallTreeNode> group, bool revealInfrastructure, bool underMatch)
     {
         var node = group.Count == 1 ? group[0] : CallTreeNode.Merge(group);
 
@@ -630,7 +630,7 @@ public sealed partial class CallTreeViewModel
         FilterCurrent = row.Content;
     }
 
-    private static CallTreeRow? FindRow(IEnumerable<CallTreeRow> rows, string path)
+    private static CallTreeRow? FindRow(List<CallTreeRow> rows, string path)
         => CallTreeRow.Walk(rows).FirstOrDefault(r => r.Content is CallTreeNode node && GetPath(node) == path);
 
     private static string GetPath(CallTreeNode node) => string.Join('\n', node.GetAncestors().Select(a => a.Key));

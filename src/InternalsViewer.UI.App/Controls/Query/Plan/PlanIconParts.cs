@@ -67,7 +67,7 @@ internal static partial class PlanIconParts
 
     public static bool HasPage(string icon) => GetIcon(icon)?.HasPage == true;
 
-    public static IReadOnlyList<string> GetParts(string icon, string binding, string? owner = null)
+    public static List<string> GetParts(string icon, string binding, string? owner = null)
     {
         var separator = binding.LastIndexOf(IconSeparator);
 

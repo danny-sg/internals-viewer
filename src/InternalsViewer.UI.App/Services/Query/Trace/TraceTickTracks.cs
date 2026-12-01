@@ -103,7 +103,7 @@ public static partial class TraceTickTracks
             Background = SKColor.TryParse(first.Background, out var background) ? background : isAdded(first) ? LightBackground : null,
             HeightFactor = (float)first.HeightFactor,
             WidthFactor = (float)first.WidthFactor,
-            GetDetails = t => ruleByValue[t.Value] is >= 0 and var rule ? GetDetails(trace, rules[rule], t) : [],
+            GetDetails = t => ruleByValue[t.Value] is >= 0 and var rule ? [.. GetDetails(trace, rules[rule], t)] : [],
             Rules = rules,
             IsCustom = rules.Any(isAdded)
         };

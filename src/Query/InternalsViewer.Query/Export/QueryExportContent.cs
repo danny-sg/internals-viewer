@@ -12,11 +12,11 @@ public sealed record QueryExportContent
 
     public EventOptions EventOptions { get; init; } = new();
 
-    public IReadOnlyList<string> Messages { get; init; } = [];
+    public string[] Messages { get; init; } = [];
 
     public required QueryResult Result { get; init; }
 
-    public IReadOnlyList<IRunExtra> Extras { get; init; } = [];
+    public List<IRunExtra> Extras { get; init; } = [];
 
     public DateTimeOffset? ExportedAt { get; init; }
 

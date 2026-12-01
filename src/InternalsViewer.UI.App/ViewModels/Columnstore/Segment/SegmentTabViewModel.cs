@@ -79,7 +79,7 @@ public sealed partial class SegmentTabViewModel(ILogger<SegmentTabViewModel> log
     /// <summary>
     /// Whether the dictionary is the column's own or one built for this row group, as a chip beside the button
     /// </summary>
-    public IReadOnlyList<SegmentBadge> DictionaryBadges => Segment.Dictionary is not { } dictionary
+    public List<SegmentBadge> DictionaryBadges => Segment.Dictionary is not { } dictionary
         ? []
         : [SegmentBadge.Create(Segment.DictionaryScope, ColumnstoreLayout.GetDictionaryColour(dictionary.Type))];
 
@@ -100,12 +100,12 @@ public sealed partial class SegmentTabViewModel(ILogger<SegmentTabViewModel> log
 
     public int DataLength => Segment.Structure?.DataLength ?? 0;
 
-    public IReadOnlyList<SegmentBadge> EncodingBadges =>
+    public List<SegmentBadge> EncodingBadges =>
     [
         SegmentBadge.Create(Segment.EncodingDescription, ColumnstoreLayout.GetEncodingColour(Segment.Encoding))
     ];
 
-    public IReadOnlyList<SegmentBadge> StorageBadges
+    public List<SegmentBadge> StorageBadges
     {
         get
         {

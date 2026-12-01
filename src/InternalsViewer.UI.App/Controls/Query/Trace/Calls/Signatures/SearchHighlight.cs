@@ -36,7 +36,7 @@ public static class SearchHighlight
         Highlight(text, SearchHighlightRanges.Find(source, GetSearch(text)));
     }
 
-    public static void Highlight(TextBlock text, IReadOnlyList<(int Start, int Length)> ranges)
+    public static void Highlight(TextBlock text, List<(int Start, int Length)> ranges)
     {
         if (ranges.Count == 0)
         {

@@ -389,7 +389,7 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
         ClearOutline();
     }
 
-    protected void ShowFields(MemoryStructureNode node, IReadOnlyList<MemoryField> layout, IReadOnlyList<Colour> colours)
+    protected void ShowFields(MemoryStructureNode node, IReadOnlyList<MemoryField> layout, List<Colour> colours)
     {
         EntryTable = null;
 

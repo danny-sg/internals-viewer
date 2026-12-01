@@ -39,9 +39,9 @@ public sealed class ColumnstoreRegion
 
     public string Detail { get; init; } = string.Empty;
 
-    public Func<IReadOnlyList<ColumnstoreDetail>>? DetailsFactory { get; init; }
+    public Func<List<ColumnstoreDetail>>? DetailsFactory { get; init; }
 
-    public IReadOnlyList<ColumnstoreDetail> Details => field ??= DetailsFactory?.Invoke() ?? [];
+    public List<ColumnstoreDetail> Details => field ??= DetailsFactory?.Invoke() ?? [];
 }
 
 /// <summary>
@@ -139,7 +139,7 @@ public static class ColumnstoreLayout
 
     public static SKColor DeltaStoreColour => ColumnstoreColours.DeltaStore;
 
-    public static IReadOnlyList<(string Name, SKColor Colour)> Legend =>
+    public static List<(string Name, SKColor Colour)> Legend =>
     [
         (nameof(SegmentRleType.BitPack).SplitCamelCase(), GetRleTypeColour(SegmentRleType.BitPack)),
         (nameof(SegmentRleType.VariableLengthData).SplitCamelCase(),

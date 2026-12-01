@@ -8,12 +8,12 @@ public static class PointerArrayText
 
     private const string ArraySuffix = "[]";
 
-    public static string GetLabel(IReadOnlyList<string> names, bool isArray)
+    public static string GetLabel(List<string> names, bool isArray)
         => names.Distinct().Count() == 1
             ? $"{PointerName}<{names[0]}>{(isArray ? ArraySuffix : string.Empty)}"
             : $"{PointerName}{Get(names)}";
 
-    public static string Get(IReadOnlyList<string> names)
+    public static string Get(List<string> names)
         => names.Count switch
         {
             1 => names[0],

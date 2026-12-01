@@ -607,7 +607,7 @@ internal sealed partial class TraceOperatorsPane
             }
         }
 
-        lines.AddRange(MergeDetails([.. together.Select(t => track.GetDetails?.Invoke(t).ToList() ?? [])]));
+        lines.AddRange(MergeDetails([.. together.Select(t => track.GetDetails?.Invoke(t) ?? [])]));
 
         lines.Add(GetMethodLine(together));
 

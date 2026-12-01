@@ -76,14 +76,14 @@ public sealed partial class ValueReferencesViewModel(ulong value,
         }
     }
 
-    public Task<IReadOnlyList<TraceValueCall>> FindCallsAsync(ValueUseRow row)
+    public Task<List<TraceValueCall>> FindCallsAsync(ValueUseRow row)
         => ReadAsync(token => Lookup.FindCallsAsync(row, token),
                      exception => logger.LogWarning(exception,
                                                     "Listing the calls of {Function} with {Value} failed",
                                                     row.Function,
                                                     row.Value));
 
-    public Task<IReadOnlyList<ValueCallRow>> CallRowsAsync(TraceValueUse use, IReadOnlyList<TraceValueCall> valueCalls, int from)
+    public Task<List<ValueCallRow>> CallRowsAsync(TraceValueUse use, IReadOnlyList<TraceValueCall> valueCalls, int from)
         => ReadAsync(token => Lookup.CallRowsAsync(use, valueCalls, from, CallPage, token),
                      exception => logger.LogWarning(exception, "Reading the calls of 0x{Function:X} failed", use.FunctionAddress));
 
@@ -96,7 +96,7 @@ public sealed partial class ValueReferencesViewModel(ulong value,
 
     private static string ReferencesTo(ulong value) => $"References To 0x{value:X}";
 
-    private async Task<IReadOnlyList<T>> ReadAsync<T>(Func<CancellationToken, Task<IReadOnlyList<T>>> read, Action<Exception> warn)
+    private async Task<List<T>> ReadAsync<T>(Func<CancellationToken, Task<List<T>>> read, Action<Exception> warn)
     {
         try
         {

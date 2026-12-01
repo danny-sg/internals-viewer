@@ -9,7 +9,7 @@ public sealed record ColumnstoreContext : AllocationUnitContext, IAreaContext
 
     public ColumnStoreIndex? Index { get; init; }
 
-    public IReadOnlyList<string> Documents { get; init; } = [];
+    public List<string> Documents { get; init; } = [];
 
     public string? CurrentDocument { get; init; }
 
@@ -19,7 +19,7 @@ public sealed record ColumnstoreContext : AllocationUnitContext, IAreaContext
 
     public ColumnstoreMetadataTab MetadataTab { get; init; }
 
-    public IReadOnlyList<string> MarkerNames { get; init; } = [];
+    public List<string> MarkerNames { get; init; } = [];
 
     public string? SelectedMarker { get; init; }
 

@@ -31,7 +31,7 @@ public partial class QueryViewModel : ITraceTimelineCommands
                                             request.Colour ?? node?.CategoryColour ?? DefaultTrackColour,
                                             1,
                                             1,
-                                            request.Conditions)
+                                            [.. request.Conditions])
         {
             Label = request.Label
         };

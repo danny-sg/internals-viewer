@@ -23,7 +23,7 @@ public sealed record McpTraceTimeline
 
     public McpIndicator? Indicator { get; init; }
 
-    public IReadOnlyList<McpOption> Options { get; init; } = [];
+    public List<McpOption> Options { get; init; } = [];
 
-    public IReadOnlyList<McpTimelineTrack> Tracks { get; init; } = [];
+    public List<McpTimelineTrack> Tracks { get; init; } = [];
 }

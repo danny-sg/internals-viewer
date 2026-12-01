@@ -217,10 +217,10 @@ public sealed class CallStoreLookup(TraceCallStore store,
         return new ValueReferences(found.Type, found.Iterator, [.. found.Groups.Select(g => ValueUseGroup.Create(g, value, GetFrame))]);
     }
 
-    public Task<IReadOnlyList<TraceValueCall>> FindCallsAsync(ValueUseRow row, CancellationToken cancellationToken)
+    public Task<List<TraceValueCall>> FindCallsAsync(ValueUseRow row, CancellationToken cancellationToken)
         => References.GetCallsAsync(row.Use, row.Value, cancellationToken);
 
-    public async Task<IReadOnlyList<ValueCallRow>> CallRowsAsync(TraceValueUse use,
+    public async Task<List<ValueCallRow>> CallRowsAsync(TraceValueUse use,
                                                                  IReadOnlyList<TraceValueCall> valueCalls,
                                                                  int from,
                                                                  int count,
@@ -239,7 +239,7 @@ public sealed class CallStoreLookup(TraceCallStore store,
 
         var end = Math.Min(from + count, valueCalls.Count);
 
-        return await Task.Run<IReadOnlyList<ValueCallRow>>(
+        return await Task.Run<List<ValueCallRow>>(
             () => [.. Enumerable.Range(from, Math.Max(0, end - from)).Select(i => GetCallRow(valueCalls[i], use, function, layout, calls))],
             cancellationToken);
     }
