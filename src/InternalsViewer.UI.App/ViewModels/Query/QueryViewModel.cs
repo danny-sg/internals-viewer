@@ -1256,6 +1256,11 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
         _pageVisits = [];
 
+        if (ExecuteQueryCommand.IsRunning)
+        {
+            ExecuteQueryCommand.Cancel();
+        }
+
         CancelTraceLoad();
 
         TraceTimeline = null;
