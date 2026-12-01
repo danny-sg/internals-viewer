@@ -216,7 +216,7 @@
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="CommunityToolkit.Labs.WinUI.Controls.MarkdownTextBlock" Version="0.1.251217-build.2433" />
-        <PackageReference Include="GitVersion.MsBuild" Version="7.0.0">
+        <PackageReference Include="GitVersion.MsBuild" Version="7.0.1">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
@@ -237,8 +237,8 @@
         <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
         <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
 
-        <PackageReference Include="SkiaSharp" Version="4.157.0" />
-        <PackageReference Include="SkiaSharp.Views.WinUI" Version="4.157.0" />
+        <PackageReference Include="SkiaSharp" Version="4.158.0" />
+        <PackageReference Include="SkiaSharp.Views.WinUI" Version="4.158.0" />
         <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
         <PackageReference Include="WinUI.TableView" Version="1.5.2" />
         <PackageReference Include="WinUIEx" Version="2.9.3" />
