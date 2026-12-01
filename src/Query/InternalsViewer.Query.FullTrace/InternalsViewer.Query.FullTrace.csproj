@@ -13,6 +13,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="$(AssemblyName).Tests" />
+        <InternalsVisibleTo Include="$(AssemblyName).Benchmarks" />
         <InternalsVisibleTo Include="InternalsViewer.Mcp" />
         <InternalsVisibleTo Include="InternalsViewer.Mcp.Tests" />
         <InternalsVisibleTo Include="InternalsViewer.Query.FullTrace.InstructionHistory" />

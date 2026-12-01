@@ -1,0 +1,36 @@
+Version|All
+#
+# PURPOSE
+# Categories used when no line in SymbolCategories_All matches a function.
+#
+# FORMAT
+# Module|Class|Function|Category, with the same matching as SymbolCategories_All: Name is exact, Name* starts with,
+# *Name ends with, *Name* contains and * is anything. Category is a SymbolCategory enum name.
+#
+# HOW TO UPDATE
+# - Prefer a specific line in SymbolCategories_All. Use this file for broad catch-all rules.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+Module|Class|Function|Category
+SqlTsEs|*|*|ExpressionEvaluation
+SqlTsEs|*LockBytes*|*|LargeObjectStorage
+SqlTsEs|CIlbOnIlb*|*|LargeObjectStorage
+SqlTsEs|*LobReader|*|LargeObjectStorage
+SqlTsEs|CLBSS*|*|LargeObjectStorage
+SqlTsEs|*Enclave*|*|Security
+SqlTsEs|CHGS*|*|Security
+SqlTsEs|*Attestation*|*|Security
+SqlTsEs|*Masking*|*|Security
+SqlTsEs|CSerializeContext*|*|Compilation
+SqlTsEs|TClassInfo*|*|Compilation
+SqlTsEs|TClassFactory*|*|Compilation
+SqlTsEs|CDefaultTSProvider_*|*|QueryExecution
+SqlTsEs|CDetourDis*|*|System
+SqlTsEs|CAutoFree*|*|System
+SqlTsEs|SOS_TraceStream*|*|SqlOs
+SqlTsEs|SOS_StateProtectors*|*|SqlOs
+SqlTsEs|CAutoSortTableMutex*|*|Synchronisation

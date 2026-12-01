@@ -24,6 +24,7 @@
         <InternalsVisibleTo Include="$(AssemblyName).Tests" />
         <InternalsVisibleTo Include="$(AssemblyName).FullTrace" />
         <InternalsVisibleTo Include="$(AssemblyName).FullTrace.Tests" />
+        <InternalsVisibleTo Include="$(AssemblyName).FullTrace.Benchmarks" />
     </ItemGroup>
 
     <ItemGroup>

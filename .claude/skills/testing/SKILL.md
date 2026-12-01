@@ -42,6 +42,29 @@ dotnet test src/Tests/InternalsViewer.Query.Tests --filter "FullyQualifiedName~X
 Do not run the whole suite after a mechanical change such as a rename or a namespace move — build to confirm
 it compiles, batch the remaining work, and run the suite once at the end.
 
+## Benchmarks
+
+`InternalsViewer.Query.FullTrace.Benchmarks` guards the allocations on the Full Trace hot paths:
+
+- The string functions that run once for every PDB symbol at load. Building and reading the symbol table, signature
+  parsing, the name lookups in the function scan (category rules, iterator, plan node, buffer pool and allocation
+  functions) and the type name helpers. The symbols come from `Symbols/SymbolSampleList`.
+- The callbacks the replay makes for every event. Spans, call ends, locators, stack arguments, hook dispatch and the
+  hooks themselves, watch hits and call chunk compression.
+
+Each benchmark runs a batch and reports per symbol or per event, so the Allocated column is the figure to compare. A zero
+must stay zero. A figure that grows means a new allocation on the path.
+
+```bash
+dotnet run -c Release --project src/Tests/InternalsViewer.Query.FullTrace.Benchmarks -- --filter "*"
+```
+
+- Filter on a class or method with `--filter "*FunctionSignature*"`. `--job Dry` runs each benchmark once, which checks
+  the setups. Its figures come from one cold call, so compare a full run.
+- It uses BenchmarkDotNet 0.16.0-preview.2. The 0.15 releases do not recognise .NET 11 and fail in their SDK validator.
+  Move to a stable release once one supports .NET 11.
+- Results go to `BenchmarkDotNet.Artifacts` in the current folder unless `--artifacts <folder>` is given.
+
 ## Test projects
 
 | Project | Covers |
@@ -54,6 +77,7 @@ it compiles, batch the remaining work, and run the suite once at the end.
 | `InternalsViewer.Connection.BackupFile.Tests` | Backup file reading. Has its own `RequiresFileFact`/`RequiresFileTheory` |
 | `InternalsViewer.UI.App.Tests` | Extracted UI logic plus headless SkiaSharp pixel tests that render into an `SKBitmap` |
 | `InternalsViewer.Internals.Tests.VerificationTool` | Console tool, not a test project |
+| `InternalsViewer.Query.FullTrace.Benchmarks` | BenchmarkDotNet console app, not a test project. See Benchmarks below |
 
 ## Conventions
 

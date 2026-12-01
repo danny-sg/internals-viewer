@@ -1,0 +1,56 @@
+Version|All
+#
+# PURPOSE
+# The tabs the memory view builds for an object of a known class.
+#
+# FORMAT
+# Header|Type|Layout|Trailing
+#   Header    the tab title
+#   Type      the class, which also matches classes derived from it through Base lines. The first matching line wins.
+#   Layout    Column shows one object as a list of fields, Row shows an array of objects as a table
+#   Trailing  for a Row tab, the class of a second array that follows the first, one entry per row. Usually empty.
+#
+# HOW TO UPDATE
+# - Add a line for a class whose fields are declared in the Layout files. Put a derived class above its base.
+# - MemoryTabTableTests checks every Type is a class each Layout file knows.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+Header|Type|Layout|Trailing
+Iterator|CQScanNew|Column|
+Plan Object|CXte|Column|
+Query Scan|CQueryScan|Column|
+Query Scan Context|CQECtxt|Column|
+Execution Context|CExecContext|Column|
+Query Execution Context|CQueryExecContext|Column|
+Output List|CBndOutputs|Column|
+Value Reference|CValRefComp|Column|
+Value Reference|CValRefSS|Column|
+Value Reference|CValRefBatchRedirect|Column|
+Expression|COptExpr|Column|
+Get|CRelOp_Get|Column|
+Table Metadata|CAlgTableMetadata|Column|
+Object Name|CObjName|Column|
+Table Metadata|CTableMetadata|Column|
+Index|CIndex|Column|
+Value Reference|CValRefAlg|Column|
+Value Reference|CValRefOptTable|Column|
+Value Reference|CValRefOptCalculated|Column|
+Value Reference|CValRefVirtual|Column|
+Qualified Name|CQNameImp|Column|
+Expression Executor|CEsExec|Column|
+Compiled Expression|CEsComp|Column|
+Instructions|CXCodeInst|Row|
+Buffer|BUF|Column|
+Accessor Bindings|AccBindings|Column|
+Column Bindings|ColumnBinding|Row|ColumnBindingInfrequent
+Infrequent Data|ColumnBindingInfrequent|Row|
+Rowset|RowsetNewSS|Column|
+Heap Data Set Session|HeapDataSetSession|Column|
+Index Row Scanner|IndexRowScanner|Column|
+Heap Row|HeapRowObject|Column|
+B-Tree Row|BTreeRow|Column|
+Page Handle|PageHandle|Column|

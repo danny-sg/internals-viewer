@@ -211,3 +211,6 @@ docs/internalsviewer.com/.vitepress/cache/deps/vue.js
 /screenshots
 /src/InternalsViewer.UI.App/BundleArtifacts
 /src/InternalsViewer.UI.App/BundleArtifacts
+
+# BenchmarkDotNet
+BenchmarkDotNet.Artifacts/

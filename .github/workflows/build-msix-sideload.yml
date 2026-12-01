@@ -1,10 +1,8 @@
-name: Build (+ MSIX Sideload package)
+name: Build standalone MSIX package (self-signed)
 
 on:
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
 
 jobs:
   unit-tests:
@@ -78,20 +76,7 @@ jobs:
         env:
           Configuration: ${{ matrix.configuration }}
 
-      - name: Build the application
-        if: github.event_name == 'pull_request'
-        run: >-
-          msbuild $env:Solution_Name
-          /p:Configuration=${{ matrix.configuration }}
-          /p:Platform=${{ matrix.platform }}
-          /p:EnableMsixTooling=false
-          /p:GenerateAppxPackageOnBuild=false
-          /p:AppxPackageSigningEnabled=false
-          /p:IncludeInstructionHistory=false
-          /verbosity:quiet
-
       - name: Decode the pfx
-        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $pfxCertBytes = [System.Convert]::FromBase64String("${{ secrets.BASE64_ENCODED_PFX }}")
@@ -100,7 +85,6 @@ jobs:
           "PFX_PATH=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Import certificate
-        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $securePassword = ConvertTo-SecureString "${{ secrets.PFX_PASSWORD }}" -AsPlainText -Force
@@ -110,7 +94,6 @@ jobs:
             -Password $securePassword | Out-Null
 
       - name: Create the app package
-        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           msbuild $env:Solution_Name `
@@ -133,12 +116,11 @@ jobs:
 
       - name: Remove the pfx
         shell: pwsh
-        if: always() && github.event_name != 'pull_request'
+        if: always()
         run: |
           if (Test-Path "$env:PFX_PATH") { Remove-Item "$env:PFX_PATH" -Force }
 
       - name: Upload MSIX package
-        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: msix-package-${{ matrix.platform }}

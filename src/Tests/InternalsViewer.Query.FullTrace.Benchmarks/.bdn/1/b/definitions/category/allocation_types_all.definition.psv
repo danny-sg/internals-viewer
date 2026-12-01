@@ -1,0 +1,21 @@
+Version|All
+#
+# PURPOSE
+# Names the type of a memory block from the function that allocated it.
+# The memory view's Set Type Name writes the same format to a user file with this name in the settings folder,
+# and a user line overrides a line here.
+#
+# FORMAT
+# Function|Type
+#   Function  the allocating function, Class::Method
+#   Type      the class or structure name to give the block, ideally one the Layout files declare
+#
+# HOW TO UPDATE
+# - Add a line per allocating function. Find the function in the block's allocation stack in the memory view.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+Function|Type
