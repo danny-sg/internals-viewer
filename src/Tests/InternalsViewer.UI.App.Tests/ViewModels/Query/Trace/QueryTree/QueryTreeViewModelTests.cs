@@ -1,6 +1,6 @@
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 

@@ -1,6 +1,4 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
-using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Tests.Memory.Allocation;
@@ -9,6 +7,8 @@ using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Arguments;
 

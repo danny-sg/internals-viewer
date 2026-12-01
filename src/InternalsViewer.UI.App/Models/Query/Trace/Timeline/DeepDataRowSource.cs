@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Data;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Batches;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Batches;
 using InternalsViewer.Query.Results;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Timeline;

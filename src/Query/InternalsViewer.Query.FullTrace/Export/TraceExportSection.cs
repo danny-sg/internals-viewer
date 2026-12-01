@@ -9,6 +9,7 @@ using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.Memory;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 
 namespace InternalsViewer.Query.FullTrace.Export;
 

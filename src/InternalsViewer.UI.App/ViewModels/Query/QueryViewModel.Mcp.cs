@@ -11,13 +11,13 @@ using InternalsViewer.Mcp.Models.Context.Queries;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.Events;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.Query.Recording;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.ViewModels.Page;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
+using InternalsViewer.Query.FullTrace.Calls.Values;
 
 namespace InternalsViewer.UI.App.ViewModels.Query;
 

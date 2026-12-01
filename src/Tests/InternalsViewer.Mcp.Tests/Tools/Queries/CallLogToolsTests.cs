@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 using InternalsViewer.Mcp.Tests.Documents;
 using InternalsViewer.Mcp.Tools.Queries;
-using InternalsViewer.Query.FullTrace.Calls;
-using InternalsViewer.Query.FullTrace.Calls.Enums;
+using InternalsViewer.Query.FullTrace.Calls.Values;
+using InternalsViewer.Query.FullTrace.Calls.Values.Enums;
 using ModelContextProtocol;
 
 namespace InternalsViewer.Mcp.Tests.Tools.Queries;

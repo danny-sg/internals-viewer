@@ -4,6 +4,8 @@ using InternalsViewer.Query.FullTrace.Replay.Hooks;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.Events.BatchMode.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Locators.Search;
+using InternalsViewer.Query.FullTrace.Locators.Values;
 
 namespace InternalsViewer.Query.FullTrace.Tests;
 
@@ -127,7 +129,7 @@ public class ColumnStoreLocatorTests
         Assert.Empty(calls[1].Locators);
     }
 
-    private static FullTrace.Symbols.FunctionSignature Fix()
+    private static FullTrace.Symbols.Signatures.FunctionSignature Fix()
         => FunctionSignatureHelper.Parse(
             "ColumnStoreObjectRef::Fix(ColumnStoreObjectKey const &,bool,HoBtAccess *,XDES *,DeserializeFromDiskConstructor *)",
             "?Fix@ColumnStoreObjectRef@@QEAAPEAVColumnStoreObject@@AEBVColumnStoreObjectKey@@_NPEAVHoBtAccess@@PEAVXDES@@"

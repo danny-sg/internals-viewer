@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Calls;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 
 namespace InternalsViewer.Query.FullTrace.Timeline;
 

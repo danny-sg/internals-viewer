@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures.Enums;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;

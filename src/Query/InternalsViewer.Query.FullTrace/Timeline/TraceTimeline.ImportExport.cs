@@ -1,5 +1,6 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Export;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 
 namespace InternalsViewer.Query.FullTrace.Timeline;
 

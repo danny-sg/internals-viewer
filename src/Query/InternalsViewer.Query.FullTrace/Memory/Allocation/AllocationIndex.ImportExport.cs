@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Export;
+using InternalsViewer.Query.FullTrace.Memory.Allocation.Usage;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Allocation;
 

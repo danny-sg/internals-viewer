@@ -5,7 +5,7 @@ using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
 using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Stack;
 

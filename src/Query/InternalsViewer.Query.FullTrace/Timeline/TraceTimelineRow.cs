@@ -1,4 +1,6 @@
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
+using InternalsViewer.Query.FullTrace.Timeline.Spans.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Timeline;
 

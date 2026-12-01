@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using InternalsViewer.Internals.Engine.Loading;
 using Microsoft.Extensions.Logging;
-using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.Replay.Functions;

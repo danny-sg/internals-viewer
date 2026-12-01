@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Expressions;

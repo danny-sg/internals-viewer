@@ -1,11 +1,14 @@
 using System.Collections.Concurrent;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Timeline;
-using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Stages;
+using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 

@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Internals.Converters.Decoder;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.Results;
 using InternalsViewer.Query.Results.Enums;
 using InternalsViewer.UI.App.Controls.HexView;

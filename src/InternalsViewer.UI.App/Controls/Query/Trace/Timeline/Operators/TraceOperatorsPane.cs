@@ -12,6 +12,7 @@ using InternalsViewer.UI.App.ViewModels.Query;
 using SkiaSharp;
 using Windows.Foundation;
 using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Operators;
 

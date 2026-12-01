@@ -1,4 +1,4 @@
-using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 

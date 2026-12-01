@@ -1,5 +1,5 @@
 using InternalsViewer.Query.Events.Operators;
-using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Operators;
 

@@ -5,8 +5,8 @@ using InternalsViewer.Mcp.Models.Context.Queries;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.Events;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.Plans.Model;
+using InternalsViewer.Query.FullTrace.Calls.Values;
 
 namespace InternalsViewer.Mcp.Tests.Documents;
 

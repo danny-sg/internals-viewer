@@ -5,12 +5,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Iterators;
-using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.UI.App.Helpers;
@@ -19,6 +17,11 @@ using InternalsViewer.UI.App.Models.Query.Trace.Calls.Arguments;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Stack;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
+using InternalsViewer.Query.FullTrace.Calls.Values;
+using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
+using InternalsViewer.Query.FullTrace.Memory.History.Labels;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;
 

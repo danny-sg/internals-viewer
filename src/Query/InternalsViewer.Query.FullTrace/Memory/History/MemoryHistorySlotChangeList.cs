@@ -1,3 +1,0 @@
-namespace InternalsViewer.Query.FullTrace.Memory.History;
-
-public sealed record MemoryHistorySlotChangeList(Dictionary<TracePosition, MemoryHistoryWrite> References, List<MemoryHistoryWrite> Data);

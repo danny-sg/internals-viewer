@@ -2,7 +2,6 @@ using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using System.Runtime.InteropServices;
 using System.Text;
-using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
 using InternalsViewer.Query.FullTrace.Replay.Native;
 using InternalsViewer.Query.FullTrace.Replay.Native.Enums;
@@ -15,6 +14,7 @@ using InternalsViewer.Query.FullTrace.Replay.Stubs;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture.StackObjects;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture.Watches;
 using InternalsViewer.Query.FullTrace.Replay.Hooks.Interfaces;
+using InternalsViewer.Query.FullTrace.Locators.Values;
 
 namespace InternalsViewer.Query.FullTrace.Replay;
 

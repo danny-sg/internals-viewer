@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;

@@ -4,11 +4,12 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Symbols;
 using Microsoft.Extensions.Logging;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
+using InternalsViewer.Query.FullTrace.Symbols.Search;
+using InternalsViewer.Query.FullTrace.Symbols.Search.Enums;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;
 

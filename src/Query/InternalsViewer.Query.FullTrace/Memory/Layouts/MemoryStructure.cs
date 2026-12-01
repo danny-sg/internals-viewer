@@ -1,3 +1,5 @@
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
+
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 public sealed class MemoryStructure(string name)

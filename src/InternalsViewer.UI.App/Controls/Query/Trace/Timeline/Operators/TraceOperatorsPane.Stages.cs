@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using SkiaSharp;
 using Windows.Foundation;
 

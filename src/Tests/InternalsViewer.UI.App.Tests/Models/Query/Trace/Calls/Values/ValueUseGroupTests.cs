@@ -1,8 +1,8 @@
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
-using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
+using InternalsViewer.Query.FullTrace.Calls.Values;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.UI.App.Tests.Models.Query.Trace.Calls.Values;
 

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.Helpers;
 using InternalsViewer.Query.FullTrace.Calls;
+using InternalsViewer.Query.FullTrace.Locators.Search;
 
 namespace InternalsViewer.Query.FullTrace.Replay;
 

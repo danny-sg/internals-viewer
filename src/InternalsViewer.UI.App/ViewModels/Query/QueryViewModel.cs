@@ -1,14 +1,12 @@
 using InternalsViewer.Query.FullTrace.Memory.Allocation;
-using InternalsViewer.Query.FullTrace.Timeline.Tracks;
 using InternalsViewer.UI.App.Controls.Query.Plan;
 using InternalsViewer.UI.App.Controls.Query.SqlEditor;
 using InternalsViewer.UI.App.Controls.Query.Timeline.Definition;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.Models.Query.Plan;
-using InternalsViewer.Query.FullTrace.Memory.BufferPool;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Sorts;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 using InternalsViewer.Query.FullTrace.Timeline.Ticks;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks.Enums;
 using InternalsViewer.UI.Plugins.FullTrace.Menus;
@@ -90,6 +88,9 @@ using InternalsViewer.Query.Export;
 using InternalsViewer.UI.App.Helpers;
 using Windows.Storage.Pickers;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
+using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
+using InternalsViewer.Query.FullTrace.Timeline.Tracks.Sources;
 using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.ViewModels.Query;

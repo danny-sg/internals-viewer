@@ -1,4 +1,4 @@
-﻿using InternalsViewer.Query.FullTrace.Symbols;
+﻿using InternalsViewer.Query.FullTrace.Symbols.Search;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Symbols;
 

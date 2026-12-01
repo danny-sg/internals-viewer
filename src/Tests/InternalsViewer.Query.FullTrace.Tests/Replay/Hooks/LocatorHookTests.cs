@@ -9,6 +9,7 @@ using InternalsViewer.Query.FullTrace.Replay.Hooks;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Locators.Values;
 
 using static InternalsViewer.Query.FullTrace.Tests.TraceCallRowHelper;
 

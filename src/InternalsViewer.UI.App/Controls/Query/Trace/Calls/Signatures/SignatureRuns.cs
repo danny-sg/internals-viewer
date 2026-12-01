@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.UI.App.Helpers.Trace;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Calls.Signatures;
 

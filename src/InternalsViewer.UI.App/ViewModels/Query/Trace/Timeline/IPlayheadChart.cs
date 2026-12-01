@@ -1,7 +1,7 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 

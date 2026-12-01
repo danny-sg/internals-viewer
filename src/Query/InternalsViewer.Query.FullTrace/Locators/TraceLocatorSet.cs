@@ -2,6 +2,7 @@ using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.Helpers;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Locators.Search;
 
 namespace InternalsViewer.Query.FullTrace.Locators;
 

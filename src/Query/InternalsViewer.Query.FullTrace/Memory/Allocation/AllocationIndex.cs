@@ -1,4 +1,5 @@
-using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Memory.Allocation.Usage;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using InternalsViewer.Query.Helpers;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Allocation;

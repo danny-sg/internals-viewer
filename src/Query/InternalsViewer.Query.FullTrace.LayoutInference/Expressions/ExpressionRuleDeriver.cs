@@ -1,7 +1,8 @@
 using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 using InternalsViewer.Query.FullTrace.LayoutInference.Operators;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
-using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Expressions;
 

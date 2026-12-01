@@ -1,9 +1,10 @@
 using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.Events.Parsing;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Memory.Address;
 

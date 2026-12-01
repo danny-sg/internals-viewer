@@ -6,7 +6,7 @@ using InternalsViewer.Query.Events;
 using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Tree;
-using InternalsViewer.Query.FullTrace.Locators;
+using InternalsViewer.Query.FullTrace.Locators.Search;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;
 

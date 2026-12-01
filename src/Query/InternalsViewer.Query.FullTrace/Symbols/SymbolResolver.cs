@@ -1,9 +1,10 @@
 ﻿using System.Collections.Concurrent;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
-using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 using InternalsViewer.Query.FullTrace.Symbols.Dia;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
+using InternalsViewer.Query.FullTrace.Symbols.Search;
+using InternalsViewer.Query.FullTrace.Symbols.Search.Enums;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Symbols;
 

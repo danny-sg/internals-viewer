@@ -7,7 +7,7 @@ using InternalsViewer.Mcp.Interfaces.Commands;
 using InternalsViewer.Mcp.Models.Context.Queries;
 using InternalsViewer.Mcp.Models.Context.Queries.Enums;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 

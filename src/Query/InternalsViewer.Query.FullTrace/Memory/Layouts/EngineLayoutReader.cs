@@ -1,6 +1,7 @@
 using System.Globalization;
-using InternalsViewer.Query.FullTrace.Helpers;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Enums;
+using InternalsViewer.Query.FullTrace.Definitions;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 

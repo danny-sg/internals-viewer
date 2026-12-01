@@ -1,6 +1,6 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
-using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Address;
 

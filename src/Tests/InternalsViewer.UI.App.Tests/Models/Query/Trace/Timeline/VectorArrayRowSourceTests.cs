@@ -1,5 +1,5 @@
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Batches;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Batches;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 

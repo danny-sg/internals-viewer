@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
-using InternalsViewer.Query.FullTrace.Calls;
-using InternalsViewer.Query.FullTrace.Calls.Enums;
 using InternalsViewer.Query.Helpers;
+using InternalsViewer.Query.FullTrace.Calls.Values;
+using InternalsViewer.Query.FullTrace.Calls.Values.Enums;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
 

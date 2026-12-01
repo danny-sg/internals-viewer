@@ -1,13 +1,14 @@
 using System.Collections.Concurrent;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Calls;
-using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Memory;
-using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output.Enums;
+using InternalsViewer.Query.FullTrace.Locators.Values;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 

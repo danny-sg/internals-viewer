@@ -1,4 +1,4 @@
-using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts;

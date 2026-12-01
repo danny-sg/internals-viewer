@@ -1,7 +1,7 @@
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.Plans.Operators;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash.Enums;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 

@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
 using Microsoft.UI.Xaml.Controls;

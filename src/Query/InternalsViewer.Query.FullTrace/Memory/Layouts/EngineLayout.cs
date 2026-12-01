@@ -3,6 +3,8 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.Interfaces;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using StructureTable
     = System.Collections.Generic.IReadOnlyDictionary<string, InternalsViewer.Query.FullTrace.Memory.Layouts.MemoryStructure>;
 

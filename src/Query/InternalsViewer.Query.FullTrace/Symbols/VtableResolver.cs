@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.Query.FullTrace.Symbols;
 

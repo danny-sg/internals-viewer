@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Memory.BufferPool;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.UI.App.Models.Index;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace;

@@ -9,7 +9,7 @@ using InternalsViewer.Query.Events;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Stack;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Tree;
-using InternalsViewer.Query.FullTrace.Locators;
+using InternalsViewer.Query.FullTrace.Locators.Search;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;
 

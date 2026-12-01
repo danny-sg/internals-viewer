@@ -12,7 +12,8 @@ using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Arguments.Enums;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
-using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Locators.Values;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Arguments;
 

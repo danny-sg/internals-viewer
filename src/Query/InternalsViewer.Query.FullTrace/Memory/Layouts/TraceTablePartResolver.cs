@@ -1,10 +1,10 @@
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash.Enums;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Sorts;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Sorts.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 

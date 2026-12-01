@@ -1,6 +1,5 @@
 using System.Data;
 using InternalsViewer.Internals.Engine.Address;
-using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
@@ -8,6 +7,7 @@ using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Locators.Values;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Iterators.PlanNodes.Output;
 

@@ -1,7 +1,7 @@
-using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Arguments;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 using static InternalsViewer.Query.FullTrace.Tests.TraceCallRowHelper;
 using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
 

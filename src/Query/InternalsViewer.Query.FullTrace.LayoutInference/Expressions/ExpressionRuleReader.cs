@@ -1,5 +1,5 @@
 using System.Globalization;
-using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Expressions;

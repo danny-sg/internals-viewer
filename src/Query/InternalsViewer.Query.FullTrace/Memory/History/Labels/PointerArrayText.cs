@@ -1,0 +1,25 @@
+namespace InternalsViewer.Query.FullTrace.Memory.History.Labels;
+
+public static class PointerArrayText
+{
+    public const int MaximumShown = 4;
+
+    public const string PointerName = "Pointer";
+
+    private const string ArraySuffix = "[]";
+
+    public static string GetLabel(List<string> names, bool isArray)
+        => names.Distinct().Count() == 1
+            ? $"{PointerName}<{names[0]}>{(isArray ? ArraySuffix : string.Empty)}"
+            : $"{PointerName}{Get(names)}";
+
+    public static string Get(List<string> names)
+        => names.Count switch
+        {
+            1 => names[0],
+            > MaximumShown => $"[{string.Join(", ", names.Take(MaximumShown))}, {GetMoreText(names.Count)}]",
+            _ => $"[{string.Join(", ", names)}]"
+        };
+
+    public static string GetMoreText(int count) => $"+{count - MaximumShown} More";
+}

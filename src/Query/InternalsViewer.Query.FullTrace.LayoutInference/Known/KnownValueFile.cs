@@ -1,5 +1,5 @@
 using System.Text;
-using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Definitions;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Known;
 

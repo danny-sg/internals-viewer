@@ -1,4 +1,4 @@
-using InternalsViewer.Query.FullTrace.Locators;
+using InternalsViewer.Query.FullTrace.Locators.Values;
 
 
 namespace InternalsViewer.Query.FullTrace.Tests;

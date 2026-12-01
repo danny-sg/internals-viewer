@@ -1,9 +1,9 @@
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
-using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.Layouts;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Enums;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Expressions;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
 using InternalsViewer.Query.Interfaces;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Expressions;

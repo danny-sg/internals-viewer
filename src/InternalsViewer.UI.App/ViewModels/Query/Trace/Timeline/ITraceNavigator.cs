@@ -1,8 +1,8 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Sorts;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 

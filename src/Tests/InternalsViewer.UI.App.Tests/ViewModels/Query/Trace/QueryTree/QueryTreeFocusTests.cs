@@ -1,5 +1,5 @@
-using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;

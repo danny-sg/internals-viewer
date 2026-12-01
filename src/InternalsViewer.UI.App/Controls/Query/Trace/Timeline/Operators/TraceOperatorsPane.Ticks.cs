@@ -9,6 +9,7 @@ using InternalsViewer.UI.App.Controls.Query.Timeline;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.Services.Query.Trace;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using SkiaSharp;
 using Windows.Foundation;
 

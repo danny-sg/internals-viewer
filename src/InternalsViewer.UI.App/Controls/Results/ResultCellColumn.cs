@@ -12,8 +12,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using WinUI.TableView;
-using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.UI.App.Helpers.Trace;
+using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 
 namespace InternalsViewer.UI.App.Controls.Results;
 

@@ -1,6 +1,6 @@
 using System.Data;
 using InternalsViewer.Internals.Helpers;
-using SqlTypeInfo = InternalsViewer.Query.FullTrace.Locators.SqlTypeInfo;
+using SqlTypeInfo = InternalsViewer.Query.FullTrace.Locators.Values.SqlTypeInfo;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 
 namespace InternalsViewer.UI.App.Helpers.Trace;

@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using InternalsViewer.Query.FullTrace.Calls;
+using InternalsViewer.Query.FullTrace.Calls.Values;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
 using Microsoft.Extensions.Logging;
 

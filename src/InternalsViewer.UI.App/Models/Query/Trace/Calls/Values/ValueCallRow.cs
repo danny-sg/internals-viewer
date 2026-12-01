@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
-using InternalsViewer.Query.FullTrace.Calls;
+using InternalsViewer.Query.FullTrace.Calls.Values;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
 

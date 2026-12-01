@@ -1,5 +1,6 @@
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 

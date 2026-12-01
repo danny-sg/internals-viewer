@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
-    xmlns:symbols="using:InternalsViewer.Query.FullTrace.Symbols"
+    xmlns:symbols="using:InternalsViewer.Query.FullTrace.Symbols.Search"
     xmlns:calls="using:InternalsViewer.UI.App.Controls.Query.Trace.Calls"
     xmlns:signatures="using:InternalsViewer.UI.App.Controls.Query.Trace.Calls.Signatures"
     xmlns:callStackSymbols="using:InternalsViewer.UI.App.Models.Query.Trace.Calls.Symbols"

@@ -1,4 +1,5 @@
 using InternalsViewer.Query.Events.Operators;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 
 namespace InternalsViewer.Query.FullTrace.Timeline.Ticks;
 

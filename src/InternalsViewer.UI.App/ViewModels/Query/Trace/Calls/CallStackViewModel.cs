@@ -9,6 +9,7 @@ using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Stack;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;
 

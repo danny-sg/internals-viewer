@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Iterators;
@@ -19,6 +18,8 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Arguments;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Stack;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Tree;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Calls;
 

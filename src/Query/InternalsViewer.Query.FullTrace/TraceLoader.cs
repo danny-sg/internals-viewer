@@ -22,6 +22,9 @@ using Microsoft.Extensions.Logging;
 using InternalsViewer.Query.Recording;
 using InternalsViewer.Query.FullTrace.Replay.Functions;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
+using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
 
 namespace InternalsViewer.Query.FullTrace;
 

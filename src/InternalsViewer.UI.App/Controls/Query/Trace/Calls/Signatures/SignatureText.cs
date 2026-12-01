@@ -1,7 +1,7 @@
-﻿using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.UI.App.Helpers;
+﻿using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;

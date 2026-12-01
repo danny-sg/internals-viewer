@@ -1,10 +1,10 @@
 using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Replay.Hooks.Enums;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Enums;
-using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Replay.Hooks.Interfaces;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Replay.Hooks;
 

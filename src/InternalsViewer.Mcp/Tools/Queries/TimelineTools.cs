@@ -6,7 +6,7 @@ using InternalsViewer.Mcp.Formatting;
 using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Timeline;
-using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Spans.Enums;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 

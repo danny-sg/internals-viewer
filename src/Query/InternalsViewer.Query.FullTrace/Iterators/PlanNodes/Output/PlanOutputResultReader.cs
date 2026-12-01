@@ -1,8 +1,8 @@
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Calls;
-using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
-using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Locators.Values;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
 
 namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 

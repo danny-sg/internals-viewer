@@ -2,6 +2,7 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Evidence;

@@ -23,6 +23,7 @@ using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
 
 namespace InternalsViewer.Mcp.Tests;
 

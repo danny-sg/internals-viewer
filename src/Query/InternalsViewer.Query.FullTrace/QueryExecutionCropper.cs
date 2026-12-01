@@ -1,7 +1,7 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
-using InternalsViewer.Query.FullTrace.Timeline;
-using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Stages;
+using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 
 namespace InternalsViewer.Query.FullTrace;
 

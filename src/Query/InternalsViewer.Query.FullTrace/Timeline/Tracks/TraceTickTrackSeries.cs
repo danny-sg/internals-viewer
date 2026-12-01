@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Timeline.Ticks;
+using InternalsViewer.Query.FullTrace.Timeline.Tracks.Watches;
 
 namespace InternalsViewer.Query.FullTrace.Timeline.Tracks;
 

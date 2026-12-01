@@ -1,5 +1,5 @@
 using System.Globalization;
-using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Output;
 

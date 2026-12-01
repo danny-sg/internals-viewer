@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
+using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.Helpers;
 using InternalsViewer.UI.App.Helpers;
 using Microsoft.UI.Xaml.Controls;

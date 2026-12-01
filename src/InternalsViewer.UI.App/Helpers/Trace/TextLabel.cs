@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.UI.App.Models;
 
 namespace InternalsViewer.UI.App.Helpers.Trace;

@@ -1,3 +1,5 @@
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
+
 namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed class TraceTimelineThread

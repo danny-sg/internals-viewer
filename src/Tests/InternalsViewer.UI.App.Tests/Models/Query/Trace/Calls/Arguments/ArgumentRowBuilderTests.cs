@@ -2,8 +2,6 @@ using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace;
 using System.Collections;
 using InternalsViewer.Internals.Engine.Address;
-using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Arguments;
@@ -17,6 +15,9 @@ using InternalsViewer.Query.Results;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
 using InternalsViewer.Query.Events.BatchMode.Enums;
+using InternalsViewer.Query.FullTrace.Locators.Values;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.UI.App.Tests.Models.Query.Trace.Calls.Arguments;
 

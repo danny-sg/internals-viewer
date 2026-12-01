@@ -4,6 +4,7 @@ using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Replay.Hooks;
 using InternalsViewer.Query.FullTrace.Replay.Hooks.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Calls.Values;
 
 using static InternalsViewer.Query.FullTrace.Tests.TraceCallRowHelper;
 

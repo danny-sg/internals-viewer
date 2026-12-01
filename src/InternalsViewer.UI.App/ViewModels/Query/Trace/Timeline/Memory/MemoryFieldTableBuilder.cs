@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
-using InternalsViewer.Query.FullTrace.Memory.Layouts.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;
 using InternalsViewer.Query.Results;
 using InternalsViewer.UI.App.Helpers;

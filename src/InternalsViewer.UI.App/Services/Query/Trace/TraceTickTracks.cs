@@ -27,6 +27,11 @@ using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
+using InternalsViewer.Query.FullTrace.Locators.Values;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
+using InternalsViewer.Query.FullTrace.Timeline.Tracks.Sources;
+using InternalsViewer.Query.FullTrace.Timeline.Tracks.Sources.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Tracks.Watches;
 using SkiaSharp;
 
 namespace InternalsViewer.UI.App.Services.Query.Trace;

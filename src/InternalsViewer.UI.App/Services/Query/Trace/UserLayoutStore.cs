@@ -1,5 +1,5 @@
 using System.IO;
-using InternalsViewer.Query.FullTrace.Memory.Allocation;
+using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.UI.App.Models;
 using Microsoft.Extensions.Logging;

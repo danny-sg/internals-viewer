@@ -8,7 +8,7 @@ using InternalsViewer.Query.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using SkiaSharp;
 using Windows.Foundation;
-using InternalsViewer.Query.FullTrace.Locators;
+using InternalsViewer.Query.FullTrace.Locators.Search;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Timeline;
 

@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
+using InternalsViewer.Query.FullTrace.Timeline.Spans.Enums;
 using InternalsViewer.Query.Helpers;
 
 namespace InternalsViewer.Query.FullTrace.Timeline.Ticks;

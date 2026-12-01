@@ -1,5 +1,6 @@
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 

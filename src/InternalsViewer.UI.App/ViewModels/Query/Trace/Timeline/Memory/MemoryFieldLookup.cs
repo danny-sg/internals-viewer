@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Helpers.Trace;
 

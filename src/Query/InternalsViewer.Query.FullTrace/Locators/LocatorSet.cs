@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Locators.Enums;
+using InternalsViewer.Query.FullTrace.Locators.Search;
 
 namespace InternalsViewer.Query.FullTrace.Locators;
 

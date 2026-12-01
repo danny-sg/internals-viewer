@@ -6,7 +6,8 @@ using InternalsViewer.Mcp.Models.Context.Queries;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Calls;
-using InternalsViewer.Query.FullTrace.Calls.Enums;
+using InternalsViewer.Query.FullTrace.Calls.Values;
+using InternalsViewer.Query.FullTrace.Calls.Values.Enums;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 

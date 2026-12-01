@@ -6,8 +6,6 @@ using InternalsViewer.Internals.Engine.Database.Enums;
 using InternalsViewer.Internals.Engine.Indexes.Enums;
 using InternalsViewer.Internals.Engine.Pages.Enums;
 using InternalsViewer.Internals.Engine.Records.CdRecordType;
-using InternalsViewer.Query.FullTrace.Symbols;
-using InternalsViewer.Query.FullTrace.Symbols.Enums;
 using InternalsViewer.Query.Events.BatchMode.Enums;
 using InternalsViewer.Query.Events.Latches;
 using InternalsViewer.Query.Events.Parsing;
@@ -18,6 +16,8 @@ using InternalsViewer.Query.Events.Scheduling;
 using InternalsViewer.Query.Memory.Enums;
 using InternalsViewer.Query.Plans.Enums;
 using InternalsViewer.Query.QueryStore;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Arguments;
 

@@ -3,12 +3,16 @@ using System.Runtime.InteropServices;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
+using InternalsViewer.Query.FullTrace.Timeline.Spans.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Stages;
+using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Timeline;
 
 public sealed partial class TraceTimeline
 {
-    public static string ShutdownSymbol => TraceStageDefinition.Find(Enums.TraceStageRole.Shutdown)?.Function ?? string.Empty;
+    public static string ShutdownSymbol => TraceStageDefinition.Find(TraceStageRole.Shutdown)?.Function ?? string.Empty;
 
     internal TraceTimeline(IReadOnlyList<TraceTimelineThread> threads, TraceNodeMap nodes, TraceScale scale)
     {

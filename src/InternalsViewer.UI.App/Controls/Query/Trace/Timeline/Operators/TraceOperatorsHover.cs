@@ -1,4 +1,4 @@
-using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Timeline.Stages;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Operators;
 

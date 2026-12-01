@@ -2,8 +2,11 @@ using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
 using InternalsViewer.Query.FullTrace.Timeline.Ticks;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks.Enums;
+using InternalsViewer.Query.FullTrace.Timeline.Tracks.Sources;
+using InternalsViewer.Query.FullTrace.Timeline.Tracks.Watches;
 using InternalsViewer.Query.Plans.Enums;
 using InternalsViewer.Query.Plans.Operators;
 
