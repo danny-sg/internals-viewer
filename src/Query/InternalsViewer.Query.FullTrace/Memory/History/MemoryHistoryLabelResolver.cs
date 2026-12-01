@@ -111,6 +111,8 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
 
     private Dictionary<(int Block, ulong Offset), string> PointerFields { get; } = [];
 
+    private Dictionary<int, (string Type, ulong Stride)?> ElementArrays { get; } = [];
+
     private Dictionary<int, bool> UnnamedBlocks { get; } = [];
 
     private Dictionary<int, bool> PointerArrayTypes { get; } = [];
@@ -413,7 +415,9 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
 
         if (MemoryLabelText.Shorten(GetTypeLabel(pointer.Block)) is { } type)
         {
-            return offset == 0 ? type : GetFieldLabel(type, pointer.Block, pointer.Value, offset, position);
+            return GetElement(pointer.Block, pointer.Value) is { } element
+                ? MemoryLabelText.Shorten(element.Type)
+                : offset == 0 ? type : GetFieldLabel(type, pointer.Block, pointer.Value, offset, position);
         }
 
         return offset == 0 ? GetPointerType(pointer.Block) : null;
@@ -513,12 +517,48 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
 
         if (!PointerFields.TryGetValue((block, offset), out var target))
         {
-            target = offset == 0 ? GetStringLabel(block, label) : GetFieldLabel(label, block, address, offset, position);
+            target = GetElement(block, address) is { } element
+                ? $"{MemoryLabelText.Shorten(element.Type)}[{element.Index}]"
+                : offset == 0 ? GetStringLabel(block, label) : GetFieldLabel(label, block, address, offset, position);
 
             PointerFields[(block, offset)] = target;
         }
 
         return target;
+    }
+
+    private (string Type, ulong Index)? GetElement(int block, ulong address)
+    {
+        var info = Store.Blocks[block];
+
+        var offset = address - info.Address;
+
+        return GetElementArray(block) is { } array
+               && offset % array.Stride == 0
+               && Map?.GetClassName(address, info.FromPosition, info.ToPosition) == array.Type
+            ? (array.Type, offset / array.Stride)
+            : null;
+    }
+
+    private (string Type, ulong Stride)? GetElementArray(int block)
+    {
+        if (!ElementArrays.TryGetValue(block, out var array))
+        {
+            var info = Store.Blocks[block];
+
+            var end = info.Address + (ulong)info.Size;
+
+            array = Map is { } map
+                    && map.GetClassName(info.Address, info.FromPosition, info.ToPosition) is { } type
+                    && GetTypeLabel(block) == type
+                    && map.GetNextObject(info.Address, end, type, info.FromPosition, info.ToPosition) is { } next
+                ? (type, next - info.Address)
+                : null;
+
+            ElementArrays[block] = array;
+        }
+
+        return array;
     }
 
     private string GetStringLabel(int block, string label)

@@ -125,6 +125,19 @@ public sealed partial class AddressMap
         return embedded;
     }
 
+    public ulong? GetNextObject(ulong address, ulong end, string className, TracePosition from, TracePosition to)
+    {
+        for (var index = SortedSearch.FirstAfter(Addresses, address); index < Addresses.Length && Addresses[index] < end; index++)
+        {
+            if (GetLabelValue(Addresses[index], from, to, static l => l.ClassName) == className)
+            {
+                return Addresses[index];
+            }
+        }
+
+        return null;
+    }
+
     internal IEnumerable<AddressMapEntry> GetEntries() => Entries.SelectMany(e => e.Value.Select(entry => ToEntry(e.Key, entry)));
 
     internal IEnumerable<(ulong Address, TracePosition FromPosition, AddressMapOperation Operation, string? ClassName)> GetOperations()

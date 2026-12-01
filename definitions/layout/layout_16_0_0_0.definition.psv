@@ -59,7 +59,7 @@ Version|16.0.0.0-16.*.*.*
 Base|CQScanRowsetNew|CQScanNew
 Base|CQScanRowsetDynaNew|CQScanRowsetNew
 Base|CQScanTableScanNew|CQScanRowsetDynaNew
-Base|CQScanRangeNew|CQScanRowsetNew
+Base|CQScanRangeNew|CQScanRowsetDynaNew
 Base|CQScanSortNew|CQScanRowsetNew
 Base|CQScanTopSortNew|CQScanSortNew
 Base|CQScanTopNew|CQScanNew
@@ -100,7 +100,7 @@ Base|CValRefWork|CValRefSS
 Base|CScaOp_Intrinsic|CScaOpArg
 Base|CScaOp_Comp|CScaOpArg
 Base|CScaOp_Arithmetic|CScaOpArg
-Base|CScaOp_AggFunc|CScaOpArg
+Base|CScaOp_AggFunc|CScaOp_OrderedPartitionedFunc
 Base|CScaOp_IIF|CScaOpArg
 Base|CScaOp_Case|CScaOpArg
 Base|CScaOp_Convert|CScaOpArg
@@ -134,6 +134,68 @@ Base|CColumnInfo|CTypeInfo
 Base|CXStmtSelect|CXStmtQuery
 Base|HeapDataSetSession|DatasetSession
 Base|IndexDataSetSession|DatasetSession
+Base|BTreeRow|RowObject
+Base|HeapRowObject|RowObject
+Base|CValRowHash|CVal
+Base|CQScanNLJoinNew|CQScanNew
+Base|CQScanNLJoinTrivialNew|CQScanNLJoinNew
+Base|CQScanMergeJoinNew|CQScanNew
+Base|CQScanMergeJoinMMNew|CQScanMergeJoinNew
+Base|CQScanRangePrefetchDelayNew|CQScanRowsetNew
+Base|CQScanCountStarNew|CQScanStreamAggregateNew
+Base|CXteNLJoin|CXte
+Base|CXteMergeJoin|CXte
+Base|CXteRangePrefetch|CXteRowset
+Base|RowsetWorkTableSS|RowsetNewSS
+Base|RowsetWorkTableSSOptimized|RowsetWorkTableSS
+Base|CCompareString|CSQLCollation
+Base|CSQLCollation|CCompareHashInfo
+Base|COpArg|CRefCount
+Base|CScaOpArg|COpArg
+Base|CAncOpArg|CScaOpArg
+Base|CLogOpArg|COpArg
+Base|CPhysOpArg|COpArg
+Base|CRelOpArg|COpArg
+Base|CScaOp_OrderedPartitionedFunc|CScaOpArg
+Base|CLogOp_BaseAggOp|CLogOpArg
+Base|CLogOp_BaseJoin|CLogOpArg
+Base|CLogOp_BaseSetOp|CLogOpArg
+Base|CLogOp_Stats|CLogOpArg
+Base|CPhyOp_StreamAggBase|CPhysOpArg
+Base|CRelOp_Query|CRelOpArg
+Base|CScaOp_StmtList|CScaOpArg
+Base|CAncOp_ExprList|CAncOpArg
+Base|CAncOp_PrjEl|CAncOpArg
+Base|CAncOp_PrjList|CAncOpArg
+Base|CAncOp_ScalarExprList|CAncOpArg
+Base|CLogOp_GbAgg|CLogOp_BaseAggOp
+Base|CLogOp_Get|CLogOp_Stats
+Base|CLogOp_GetIdx|CLogOp_Get
+Base|CLogOp_Join|CLogOp_BaseJoin
+Base|CLogOp_Project|CLogOpArg
+Base|CLogOp_Select|CLogOpArg
+Base|CLogOp_SelectRes|CLogOpArg
+Base|CLogOp_Top|CLogOpArg
+Base|CLogOp_UnionAll|CLogOp_BaseSetOp
+Base|CPhyOp_ComputeScalar|CPhysOpArg
+Base|CPhyOp_Concat|CPhysOpArg
+Base|CPhyOp_Filter|CPhysOpArg
+Base|CPhyOp_Range|CPhysOpArg
+Base|CPhyOp_Sort|CPhysOpArg
+Base|CPhyOp_StreamGbAgg|CPhyOp_StreamAggBase
+Base|CPhyOp_TableScan|CPhysOpArg
+Base|CPhyOp_Top|CPhysOpArg
+Base|CRelOp_FromList|CRelOpArg
+Base|CRelOp_Get|CRelOpArg
+Base|CRelOp_GroupBy|CRelOpArg
+Base|CRelOp_Project|CRelOpArg
+Base|CRelOp_QuerySpec|CRelOpArg
+Base|CRelOp_WindowList|CRelOpArg
+Base|CRelOp_SelectQuery|CRelOp_Query
+Base|RowsetNewSS|IRowsetSS
+Base|KeyRangeObject|RangeObject
+Base|CValFetchByKey|CValSetRange
+Base|CExecParamTbl|CFormalParamTbl
 Size|SortEntry|0x28
 Size|HashItem|0x80
 Size|BUF|0xC0
@@ -149,6 +211,8 @@ Size|CRangeEnumeratorMult::CRangeElem|0x10
 Size|COneColMD|0x40
 Size|CTypeInfo|0x20
 Size|CColumnInfo|0x30
+Size|FastFunction|0x18
+Size|CRunTimeTypeInfo|0x10
 Value|CQScanNew|End Of Rows Status|0x40EC6
 Value|CQScanNew|Fake Row Status|0x4FFFF
 Value|BUF|Latch Exclusive Flag|0x02
@@ -175,21 +239,29 @@ CQScanStreamAggregateNew|Compare Executors|0xE0|8|Pointer||
 CQScanStreamAggregateNew|Move Executors|0xE8|8|Pointer||
 CQScanStreamAggregateNew|Variable Table|0x108|8|Pointer||CQScanStreamAggregateNew::InitXVarTable
 VariableTable|Variables|0x00|8|Pointer||CQScanStreamAggregateNew::InitXVarTable
-CQScanHash|Build Output Values|0x90|8|Pointer||CQScanHash::CreateInputAndOutput
-CQScanHash|Probe Output Values|0x98|8|Pointer||CQScanHash::CreateInputAndOutput
+CQScanHash|Build Output Values|0x90|8|**CVal[]||CQScanHash::CreateInputAndOutput
+CQScanHash|Probe Output Values|0x98|8|**CVal[]||CQScanHash::CreateInputAndOutput
 CQScanHash|Build Input Values|0x100|8|**CVal[]||CQScanHash::CreateInputAndOutput
 CQScanHash|Probe Input Values|0x108|8|**CVal[]||CQScanHash::CreateInputAndOutput
 CQScanHash|Build Partition Group|0x178|8|*CHashWorkfilePartitionGroup||
-CQScanHash|Build Worktable Group|0x180|8|Pointer||
-CQScanHash|Build Rebuild Group|0x188|8|Pointer||
-CQScanHash|Probe Partition Group|0x190|8|Pointer||
-CQScanHash|Probe Worktable Group|0x198|8|Pointer||
-CQScanHash|Probe Rebuild Group|0x1A0|8|Pointer||
+CQScanHash|Build Worktable Group|0x180|8|*CHashWorktablePartitionGroup||
+CQScanHash|Build Rebuild Group|0x188|8|*CHashWorkfilePartitionGroup||
+CQScanHash|Probe Partition Group|0x190|8|*CHashWorkfilePartitionGroup||
+CQScanHash|Probe Worktable Group|0x198|8|*CHashWorktablePartitionGroup||
+CQScanHash|Probe Rebuild Group|0x1A0|8|*CHashWorkfilePartitionGroup||
 CQScanHash|Partition Mask|0x1C0|4|Hex||
 CQScanHash|Partition Shift|0x1C4|4|Number||
 CQScanHash|Workfile Resource Manager|0x1E8|8|Pointer||
 CQScanHash|Workfile Manager|0x1F0|8|Pointer||
 CQScanHash|Current Partition Group|0x248|8|Pointer||
+CQScanHash|Build Key|0xA0|8|*CValHashCachedSwitch||CQScanHash::CreateInputAndOutput
+CQScanHash|Build Side Null|0x148|4|{0:int:names[0=No;1=Yes]}||CQScanHash::ConsumeProbe
+CQScanHash|Probe Side Null|0x14C|4|{0:int:names[0=No;1=Yes]}||CQScanHash::ConsumeProbe
+CQScanHash|Probe Key|0xA8|8|*CValHashCachedSwitch||CQScanHash::CreateInputAndOutput
+CQScanHash|Build Key Expression|0x1C8|8|*CEsExec||CEsRuntime::Startup
+CQScanHash|Probe Key Expression|0x1D0|8|*CEsExec||CEsRuntime::Startup
+CQScanHash|Build Hash Expression|0x1D8|8|*CEsExec||CEsRuntime::Startup
+CQScanHash|Probe Hash Expression|0x1E0|8|*CEsExec||CEsRuntime::Startup
 HashValue|Value|0x00|8|Pointer||CQScanHash::CreateInputAndOutput
 CQScanBatchHelper|Output Values|0x80|8|Pointer||CQScanBatchHelper::CQScanBatchHelper
 CQScanBatchHelper|Child|0x90|8|Pointer||CBpXte::CreateBatchIterators
@@ -278,7 +350,7 @@ CQueryExecContext|Query Scan|0x20|8|*CQueryScan||CQueryExecContext::CQueryExecCo
 CQueryScan|Task|0x58|8|Pointer||CQueryScan::Setup
 CQueryScan|Query Scan Context|0x60|8|*CQECtxt||CQueryScan::CQueryScan
 CQueryScan|Execution Context|0x78|8|*CExecContext||CQueryScan::CQueryScan
-CQueryScan|Query|0x88|8|Pointer||CQueryScan::CQueryScan
+CQueryScan|Query|0x88|8|*CQuery||CQueryScan::CQueryScan
 CQueryScan|Query Execution Context|0xA0|8|*CQueryExecContext||CQueryScan::Init
 CQueryScan|Root Iterator|0xA8|8|*CQScanNew||CQueryScan::InitQScanRoot
 CQueryScan|Query Memory Manager|0xB0|8|Pointer||CQueryResourceGrantManager::AcquireGrant
@@ -287,6 +359,7 @@ CQueryScan|Profile Context|0x178|8|Pointer||CQueryScan::Setup
 CQECtxt|Statement|0x28|8|*CXStmtQuery||CQECtxt::Init
 CXStmtQuery|Output Executor|0xD0|8|*CEsExec||
 CXStmtQuery|Row Context|0xD8|8|Pointer||CXStmtQuery::AllocateMembers
+CXStmtQuery|Query Scan|0xC0|8|*CQueryScan||
 CXStmtSelect|Statement|0x20|8|*CStmtSelect||
 CStmtSelect|Output Program|0x908|8|*CEsComp||
 CStmtSelect|Output Format|0x900|8|*CFmtTds||
@@ -295,20 +368,25 @@ CColMetaDataCached|Columns|0x08|8|*COneColMD[]||
 COneColMD|Type|0x00|8|{0:ulong:typeinfo}||
 COneColMD|Column|0x28|8|Text||
 COneColMD|Type Id|0x04|1|Number||
-CQScanRangeNew|Range Enumerator|0x208|8|*CRangeEnumerator||
+COneColMD|Type Details|0x10|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
+CQScanRangeNew|Range Enumerator|0x210|8|*CRangeEnumerator||
+CQScanRangeNew|Current Range|0x268|4|{0:int:names[-1=None]}||CQScanRangeNew::CQScanRangeNew,CQScanRangeNew::Open,CQScanRangeNew::SetRange
+CQScanRangeNew|Range Is Set|0x26C|1|{0:byte:names[0=No;1=Yes]}||CQScanRangeNew::SetRange,CQScanRangeNew::GetRow
 CRangeEnumeratorSingle|Executor|0x10|8|*CEsExec||
 CRangeEnumeratorSingle|Range Interval|0x18|8|*CRangeInterval||
 CRangeEnumeratorMult|Range Count|0x08|4|Number||CRangeEnumeratorMult::*
 CRangeEnumeratorMult|Ranges|0x10|8|*CRangeEnumeratorMult::CRangeElem[]||CRangeEnumeratorMult::CRangeEnumeratorMult
 CRangeEnumeratorMult::CRangeElem|Range|0x00|8|*CRangeEnumeratorSingle||CRangeEnumeratorMult::CRangeEnumeratorMult
+CRangeEnumeratorMult::CRangeElem|First Range Index|0x08|4|{0:int:names[-1=None]}||CRangeEnumeratorMult::PrepareForExec
 CValSetRange|Rowset|0x10|8|Pointer||
 CValSetRange|Range Interval|0x18|8|*CRangeInterval||
 CRangeInterval|Program|0x68|8|*CEsComp||
 RowContext|Slot|0x00|8|Pointer||RowsetNewSS::FetchNextRow,CHashWorkfilePartitionGroup::*
 CValHash|Record Offset|0x10|4|Number||
 CValHash|Slot|0x2C|4|Number||CValHash::CValHash
-CValHash|Accessor|0x38|8|Pointer||
+CValHash|Accessor|0x38|8|*AccBindingsWithBuffers||CValHash::CValHash,AccessorWorkFile::CreateAccessor
 CValHash|Reference|0x40|8|*CValRef||
+CValHash|Partition|0x30|8|Pointer||CValHash::CValHash
 CValSSTable|Rowset|0x08|8|Pointer||
 CValSSTable|Slot|0x10|4|Number||CValSSTable::CValSSTable
 CValSSTable|Accessor|0x18|8|Pointer||
@@ -357,8 +435,8 @@ CScaOpArg|Type|0x18|8|{0:ulong:typeinfo}||
 CScaOpArg|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 CScaOp_Const|Value|0x40|0x20|CXVariant||
 CScaOp_Intrinsic|Function|0x68|8|Literal||
-CScaOp_Comp|Operation|0x40|4|{0:int:names[0=Empty;1=Lt;2=Eq;3=Le;4=Gt;5=Ne;6=Ge;8=LeftNull;16=RightNull;24=EitherNull;37=IsNot;64=BothNull;66=Is;192=BinaryIs;255=All;256=Between;512=In]}||
-CScaOp_Arithmetic|Operation|0x40|4|{0:int:names[0=Add;1=Sub;2=Mult;3=Div;4=Mod;5=Minus;6=I4Hash;7=And;8=Or;9=Xor;10=Not;11=BitAdd;12=BitCombine;13=Concat]}||
+CScaOp_Comp|Operation|0x40|4|{0:int:names[0=Empty;1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal;8=Left Null;16=Right Null;17=Less Than Or Right Null;20=Greater Than Or Right Null;24=Either Null;37=Is Not;64=Both Null;66=Is;192=Binary Is;255=All;256=Between;512=In]}||
+CScaOp_Arithmetic|Operation|0x40|4|{0:int:names[0=Add;1=Subtract;2=Multiply;3=Divide;4=Modulo;5=Negate;6=Integer Hash;7=And;8=Or;9=Exclusive Or;10=Not;11=Bit Add;12=Bit Combine;13=Concatenate]}||
 CScaOp_Identifier|Column|0x48|8|*CValRef||
 CAncOp_PrjEl|Column|0x40|8|*CValRef||
 CValRef|Name|0x10|8|*CQNameImp||
@@ -371,8 +449,10 @@ CValRefVirtual|Table|0x28|8|*CTableMetadata||
 CQNameImp|Name|0x08|8|Text||
 CRelOp_Get|Table|0x28|8|*CAlgTableMetadata||
 CRelOp_GroupBy|Group By|0x28|8|*DRgCId||
+CRelOp_GroupBy|Aggregates|0x48|8|Pointer||CRelOp_GroupBy::MoveAgg
 CLogOp_GbAgg|Output|0x18|8|*DRgCId||
 CLogOp_GbAgg|Group By|0x20|8|*DRgCId||
+CLogOp_GbAgg|Used Columns|0x40|8|*DRgCId||CLogOp_GbAgg::PdrgcidUsed
 DRgCId|Count|0x1C|4|Number||
 DRgCId|Capacity|0x20|4|Number||
 DRgCId|Columns|0x28|8|**CValRef[Count]||
@@ -403,22 +483,81 @@ CValEsConstXVar|Type Details|0x40|8|Maximum Length {0:ushort}, Precision {2:byte
 CValExec|Entry|0x08|8|Pointer||CValRefOrdinal::PvalInvokeSpecific
 RowsetNewSS|Interface|0x70|8|Pointer||
 RowsetNewSS|Data Set Session|0xB0|8|*DatasetSession||
-RowsetNewSS|Row|0xB8|8|Pointer||RowsetNewSS::FetchNextRow,IndexDataSetSession::FetchRowByKeyValueInternal,HeapDataSetSession::GetRowByRID
+RowsetNewSS|Row|0xB8|8|*RowObject||RowsetNewSS::FetchNextRow,IndexDataSetSession::FetchRowByKeyValueInternal,HeapDataSetSession::GetRowByRID
 RowsetNewSS|HoBt Id|0xC8|8|{0:ulong:hobt}||RowsetNewSS::Init
 RowsetNewSS|Predicate|0xE8|8|*CEsExec||
+RowsetNewSS|Task|0xD0|8|Pointer||RowsetNewSS::WakeUpInternal
+RowsetNewSS|Transaction|0xE0|8|Pointer||RowsetNewSS::Init
+RowsetNewSS|Database Id|0xD8|4|Number||RowsetNewSS::Init
+RowsetNewSS|Fetch Flags|0x100|4|Hex||RowsetNewSS::FetchNextRow,ManipData,RowsetNewSS::SetRange,RowsetNewSS::GoDormant
+RowsetNewSS|Usage Descriptor|0x108|8|Pointer||RowsetNewSS::Init
+RowsetNewSS|Prefetch Row Limit|0x118|4|Number||RowsetNewSS::SetPreFetchRowLimit
+RowsetNewSS|Reference Count|0x128|4|Number||RowsetNewSS::AddRef,RowsetNewSS::Release
+RowsetNewSS|Memory Object|0x130|8|Pointer||RowsetNewSS::Init
+RowsetNewSS|First Accessor|0x140|8|*SingleColAccessor||RowsetNewSS::CreateInRowExprAccessor,RowsetNewSS::ReleaseInRowExprAccessor
+RowsetNewSS|Last Accessor|0x148|8|*SingleColAccessor||RowsetNewSS::CreateInRowExprAccessor,RowsetNewSS::ReleaseInRowExprAccessor
 BTreeRow|Record|0x50|8|Pointer||IndexRowScanner::*,IndexDataSetSession::GetNextRowValuesInternal,IndexDataSetSession::GetRowByKeyValue
 BTreeRow|Saved Page|0x100|6|{4:ushort}:{0:uint}||BTreeRow::SaveCurrentPosition
+BTreeRow|Page Context|0x18|8|*PageContext||IndexDataSetSession::GetRowByKeyValue,IndexDataSetSession::GetNextRowValuesInternal
+BTreeRow|Page|0x20|8|Pointer||IndexDataSetSession::GetRowByKeyValue,IndexRowScanner::MoveKeyOrderToRowOnNextPage
+BTreeRow|Execution Context|0x28|8|*DatasetExecContext||BTreeRowFactory::AllocateNewBTreeRow,BTreeRow::WakeUp
+BTreeRow|B-Tree Parameters|0xF8|8|*BTreeParams||BTreeRowFactory::AllocateNewBTreeRow,IndexRowScanner::Initialize
+BTreeRow|Lock Class|0x120|8|*LockClass||BTreeRow::AcquireLock
+BTreeRow|Lock Owner|0x130|8|Pointer||BTreeRow::AcquireLock,BTreeRow::ReleaseLock,BTreeRow::BTreeRow
+BTreeRow|Transaction|0x138|8|Pointer||BTreeRow::AcquireLock
+BTreeRow|Row Factory|0x160|8|*BTreeRowFactory||BTreeRowFactory::AllocateNewBTreeRow,IndexRowScanner::Initialize
 HeapRowObject|Page Handle|0x40|8|Pointer||
 HeapRowObject|Slot|0x50|4|Number||HeapDataSetSession::GetNextRowValuesInternal,HeapDataSetSession::GetRowByRID
 HeapRowObject|HoBt Id|0x70|8|{0:ulong:hobt}||HeapPageManager::GetPageRef
+HeapRowObject|Buffer|0x58|8|Pointer||HeapPageManager::GetPageRef
+HeapRowObject|Heap Parameters|0x20|8|Pointer||HeapRowObject::Init,HeapRowObject::Destroy
+HeapRowObject|Execution Context|0x28|8|*DatasetExecContext||HeapDataSetSession::WakeUpInternal
+HeapRowObject|Lock Owner|0xD8|8|Pointer||HeapFragment::LockResource,LockReference::Release
+HeapRowObject|Usage Descriptor|0x100|8|Pointer||HeapDataSetSession::WakeUpInternal
+HeapRowObject|Record|0x110|8|Pointer||HeapFragment::SetupCachedRowInfo
+HeapRowObject|Page|0x288|8|Pointer||HeapDataSetSession::GetNextRowValuesInternal,HeapFragment::ReleasePageAccess
 DatasetSession|HoBt Id|0x1F8|8|{0:ulong:hobt}||IndexDataSetSession::Create,HeapDataSetSession::Init
 DatasetSession|Lock Resource HoBt Id|0x218|8|Number||HoBtFactory::GetCacheLockResourceId
+DatasetSession|Execution Context|0x10|0xB8|DatasetExecContext||DatasetExecContext::DatasetExecContext
+DatasetSession|Usage Descriptor|0x108|8|*DatasetUsageDescriptor||DatasetSession::DatasetSession,DatasetSession::Create,HeapDataSetSession::Init
+DatasetSession|Memory Object|0x1F0|8|Pointer||DatasetSession::Create,HeapDataSetSession::Init
+DatasetSession|HoBt Lock|0x200|8|Hex||GetHoBtLockInternal
+DatasetSession|Lock Resource|0x208|8|Hex||HoBtFactory::GetCacheLockResourceId,IndexDataSetSession::WakeUpInternal
+DatasetSession|Rowset|0x260|8|*RowsetNewSS||DatasetSession::Create,HeapDataSetSession::Init
+DatasetSession|HoBt Access|0x110|0x48|HoBtAccess||DatasetSession::DatasetSession
+DatasetSession|Predicate|0x158|8|*CEsExec||DatasetSession::SetExprFilter,DatasetSession::Create,RowsetNewSS::FetchNextRow
+DatasetSession|Statistics|0x1E0|8|Pointer||DatasetSession::Create,HeapDataSetSession::Init,IndexDataSetSession::InitializeCommon
 HeapDataSetSession|Heap Row|0x328|0x658|HeapRowObject||
+HeapDataSetSession|Heap Parameters|0x2D8|8|Pointer||HeapDataSetSession::Init,HeapDataSetSession::NullifyForInit
+HeapDataSetSession|Scan Flags|0x2E8|4|Hex||HeapDataSetSession::SetRangeInternal,HeapDataSetSession::SetupNextSubScan
+HeapDataSetSession|Row Scanner|0x2F0|0x38|HeapRowScanner||HeapDataSetSession::HeapDataSetSession
+HeapDataSetSession|Minimum Commit LSN|0x978|8|Hex||RecoveryUnit::GetMinCommitLsn
+HeapDataSetSession|Active Row Scanner|0xA18|8|*HeapRowScanner||HeapDataSetSession::StartScan,HeapDataSetSession::EndScan
+HeapDataSetSession|Current Row|0xA28|8|*HeapRowObject||HeapDataSetSession::GetNextRowValuesInternal
 IndexDataSetSession|Range Start Key|0x430|8|Pointer||IndexDataSetSession::SetRangeInternal
 IndexDataSetSession|Range End Key|0x438|8|Pointer||IndexDataSetSession::SetRangeInternal
+IndexDataSetSession|B-Tree Parameters|0x2E0|8|*BTreeParams||IndexDataSetSession::InitializeCommon,DatasetSession::Create
+IndexDataSetSession|User Information|0x2E8|8|Pointer||DatasetSession::Create
+IndexDataSetSession|B-Tree Manager|0x2F8|8|Pointer||IndexDataSetSession::InitializeCommon,DatasetSession::Create
+IndexDataSetSession|Row Scanner|0x300|8|*IndexRowScanner||IndexDataSetSession::StartScan,DatasetSession::Create
+IndexDataSetSession|Active Row Scanner|0x310|8|*IndexRowScanner||IndexDataSetSession::StartScan,IndexDataSetSession::~IndexDataSetSession
+IndexDataSetSession|Current Row|0x320|8|*BTreeRow||IndexDataSetSession::GetNextRowValuesInternal
+IndexDataSetSession|Bindings|0x328|8|*SEBindings||IndexDataSetSession::FetchRowByKeyValueInternal,SEBindings::CreateSEBindings
+IndexDataSetSession|Row Factory|0x340|0x38|BTreeRowFactory||DatasetSession::Create
+IndexDataSetSession|Lookup Row|0x378|8|*BTreeRow||IndexDataSetSession::GetRowByKeyValue,IndexDataSetSession::ReleaseRow
+IndexDataSetSession|Key Range|0x388|8|*KeyRangeObject||IndexDataSetSession::SetRangeInternal
 IndexRowScanner|Row|0xB0|0xBC8|BTreeRow||
 IndexRowScanner|HoBt Id|0xC80|8|{0:ulong:hobt}||IndexRowScanner::StartScan
 IndexRowScanner|Root Page|0xD18|6|{4:ushort}:{0:uint}||BTreeMgr::GetHPageIdWithKey
+IndexRowScanner|Execution Context|0x18|8|*DatasetExecContext||IndexDataSetSession::StartScan,IndexRowScanner::IndexRowScanner
+IndexRowScanner|B-Tree Parameters|0x20|8|*BTreeParams||IndexRowScanner::Initialize,IndexRowScanner::IndexRowScanner
+IndexRowScanner|Lock Info|0x28|8|*LckInfo||IndexRowScanner::StartScan
+IndexRowScanner|Mode 4 Lock Info|0x30|8|*LckInfo||IndexRowScanner::StartScan
+IndexRowScanner|Key Range|0x58|8|*KeyRangeObject||IndexRowScanner::StartScan,IndexRowScanner::IndexRowScanner
+IndexRowScanner|Bindings|0x60|8|*SEBindings||IndexRowScanner::SeekInternal,IndexRowScanner::IndexRowScanner
+IndexRowScanner|Read Ahead|0x98|8|Pointer||IndexRowScanner::Initialize,IndexRowScanner::StartScan,IndexRowScanner::GoDormant
+IndexRowScanner|Current Row|0xA8|8|Pointer||IndexRowScanner::EstablishInitialKeyOrderPosition,IndexDataSetSession::GetNextRowValuesInternal
+IndexRowScanner|Row Factory|0xD48|8|*BTreeRowFactory||IndexRowScanner::Initialize,IndexRowScanner::IndexRowScanner
 CXVariant|Entry|0x00|0x20|Number||
 CXVariant|Status|0x00|1|Number||
 CXVariant|Type|0x01|1|{0:byte:sqltype}||
@@ -448,21 +587,21 @@ SortEntry|Next|0x20|8|Pointer||::lmlink,::lmsort
 CHashWorkfilePartitionGroup|Virtual Table|0x00|8|Pointer||
 CHashWorkfilePartitionGroup|Compiled Group|0x08|8|Pointer||
 CHashWorkfilePartitionGroup|Iterator|0x10|8|Pointer||
-CHashWorkfilePartitionGroup|Columns|0x18|8|Pointer||
-CHashWorkfilePartitionGroup|Scan Columns|0x20|8|Pointer||
+CHashWorkfilePartitionGroup|Columns|0x18|8|**CValHash[]||
+CHashWorkfilePartitionGroup|Scan Columns|0x20|8|**CValHash[]||
 CHashWorkfilePartitionGroup|Insert Expression|0x28|8|*CEsExec||
-CHashWorkfilePartitionGroup|Expression|0x30|8|Pointer||
+CHashWorkfilePartitionGroup|Alternate Insert Expression|0x30|8|*CEsExec||CEsRuntime::Startup
 CHashWorkfilePartitionGroup|Update Expression|0x38|8|Pointer||
 CHashWorkfilePartitionGroup|Expression|0x40|8|Pointer||
-CHashWorkfilePartitionGroup|Expression|0x48|8|Pointer||
+CHashWorkfilePartitionGroup|Key Compare Expression|0x48|8|*CEsExec||CEsRuntime::Startup
 CHashWorkfilePartitionGroup|Compare Expression|0x50|8|Pointer||
-CHashWorkfilePartitionGroup|Active Insert Expression|0x70|8|Pointer||
+CHashWorkfilePartitionGroup|Active Insert Expression|0x70|8|*CEsExec||CHashWorkfilePartitionGroup::SetPartitionLevel
 CHashWorkfilePartitionGroup|Active Update Expression|0x78|8|Pointer||
 CHashWorkfilePartitionGroup|Column Info|0x80|8|Pointer||
 CHashWorkfilePartitionGroup|Workfile Group|0x88|8|Pointer||
 CHashWorkfilePartitionGroup|Workfile Group|0x90|8|Pointer||
 CHashWorkfilePartitionGroup|Column Flags|0x98|8|Pointer||
-CHashWorkfilePartitionGroup|Active Partition|0xA0|8|Pointer||
+CHashWorkfilePartitionGroup|Active Partition|0xA0|8|*CHashWorkfilePartitionInstance||
 CHashWorkfilePartitionGroup|Scan Partition|0xA8|8|Pointer||
 CHashWorkfilePartitionGroup|Last Partition|0xF0|8|Pointer||
 CHashWorkfilePartitionGroup|First Partition|0xF8|8|Pointer||
@@ -546,6 +685,8 @@ ColumnBinding|Maximum Length|0x3C|2|Number||
 ColumnBinding|Type|0x3E|1|{0:byte:sqltype}||
 ColumnBinding|Flags|0x40|4|{0:uint:flags[InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.Enums.ColumnBindingFlags]}||
 ColumnBinding|Infrequent Data|0x48|8|Pointer||
+ColumnBinding|Precision|0x44|1|Number||
+ColumnBinding|Scale|0x45|1|Number||
 ColumnBindingInfrequent|Length Offset|0x18|4|Number||
 AllocationPageId|Page Id|0x08|8|Number||
 PageHandle|Buffer|0x18|8|Pointer||
@@ -563,3 +704,105 @@ tagDBBINDING|Length Offset|0x10|8|Number||
 tagDBBINDING|Status Offset|0x18|8|Number||
 tagDBBINDING|Parts|0x38|4|Hex||
 tagDBBINDING|Type|0x54|2|Number||
+CHashWorktablePartitionGroup|Virtual Table|0x00|8|Pointer||
+RowObject|Virtual Table|0x00|8|Pointer||
+CQuery|Root Plan Object|0xC8|8|*CXte||
+AccBindingsWithBuffers|Bindings|0x00|8|*AccBindings||AccessorWorkFile::CreateAccessor,CreateAccessorCommon
+CValRowHash|Bindings|0x28|8|*AccBindingsWithBuffers||CValRowHash::CValRowHash
+CQScanNLJoinNew|Outer Status|0x80|4|{0:int:names[0=Row;265926=End Of Rowset]}||CQScanNLJoinNew::CQScanNLJoinNew,CQScanNLJoinTrivialNew::GetRow
+CQScanNLJoinNew|Inner Status|0x84|4|{0:int:names[0=Row;265926=End Of Rowset]}||CQScanNLJoinNew::CQScanNLJoinNew,CQScanNLJoinTrivialNew::GetRow
+CQScanNLJoinNew|Parameter List|0x120|8|Pointer||CQScanNLJoinNew::CQScanNLJoinNew
+CQScanMergeJoinNew|Outer Status|0x7C|4|{0:int:names[0=Row;265926=End Of Rowset]}||CQScanMergeJoinNew::CQScanMergeJoinNew,CQScanMergeJoinMMNew::GetRow
+CQScanMergeJoinNew|Inner Status|0x80|4|{0:int:names[0=Row;265926=End Of Rowset]}||CQScanMergeJoinNew::CQScanMergeJoinNew,CQScanMergeJoinMMNew::GetRow
+CQScanMergeJoinNew|Key Comparison|0x98|4|Number||CEsExec::FastTupleCompare
+CQScanMergeJoinNew|Key Compare Executor|0x1F0|8|*CEsExec||CQueryExecContext::StartupExpr
+CQScanMergeJoinNew|Work Table Rowset|0x1B8|8|*RowsetNewSS||CQPWorkTable::GetIRowsetAndWakeup
+CEsCompFull|Fast Evaluation|0x80|1|{0:byte:names[0=No;1=Yes]}||
+CEsCompFull|Collation Count|0x82|2|Number||
+CEsCompFull|Collations|0x88|8|**CCompareString[Collation Count]||
+CEsCompFull|Fast Column Count|0xA0|4|Number||
+CEsCompFull|Fast Functions|0xA8|8|*FastFunction[Fast Column Count]||
+When|CEsCompFull|Fast Functions|Fast Evaluation
+FastFunction|Function|0x00|8|Function||
+FastFunction|Match|0x08|4|{0:uint:names[1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal]}||
+CRefCount|Reference Count|0x08|4|Number||
+COpArg|Memory Object|0x10|8|Pointer||
+CScaOp_UpdateAgg|Aggregate|0x44|4|{0:int:names[0=Minimum;2=Maximum;8=Sum;36=Count]}||
+CScaOp_UpdateAgg|Column|0x48|8|*CValRef||CScaOp_UpdateAgg::CScaOp_UpdateAgg
+CScaOp_AggFunc|Aggregate Information|0x60|8|Function||CScaOp_AggFunc::CScaOp_AggFunc
+CScaOp_Convert|Type Name|0x58|8|Text||CScaOp_Convert::CScaOp_Convert
+CScaOp_MultAssign|Left Hand Side|0x40|8|Pointer||CScaOp_MultAssign::CScaOp_MultAssign
+CLogOp_Project|Columns|0x18|8|*DRgCId||CLogOp_Project::CLogOp_Project
+CLogOp_Top|Sort Columns|0x18|8|Pointer||CLogOp_Top::CLogOp_Top
+CLogOp_Top|Used Columns|0x28|8|*DRgCId||CLogOp_Top::PdrgcidUsed
+CLogOp_SelectRes|Statistics|0x18|8|Pointer||CLogOp_SelectRes::CLogOp_SelectRes
+CLogOp_BaseSetOp|Used Columns|0x28|8|*DRgCId||CLogOp_BaseSetOp::PdrgcidUsed
+CPhyOp_Sort|Sort Columns|0x48|8|Pointer||COptRuleEnforceSort::BuildSubstitutes
+CPhyOp_Top|Sort Columns|0x40|8|Pointer||CPhyOp_Top::CPhyOp_Top
+CPhyOp_StreamGbAgg|Distribution|0x70|8|Pointer||CPhyOp_StreamGbAgg::CPhyOp_StreamGbAgg
+CPhyOp_Concat|Distribution|0x50|8|Pointer||CPhyOp_Concat::CPhyOp_Concat
+CRelOp_QuerySpec|Expression|0x70|8|*COptExpr||CRelOp_QuerySpec::CRelOp_QuerySpec
+CRelOp_Project|Columns|0x28|8|*DRgCId||CRelOp_Project::PrepareForQP
+CRelOp_Query|Query Hints|0x38|8|Pointer||CRelOp_Query::CRelOp_Query
+CRelOp_Query|Encryption Type Deduction Context|0xB8|8|Pointer||CRelOp_Query::CRelOp_Query
+CRelOp_Query|Optimizer Interfaces|0x158|8|Pointer||CRelOp_Query::PrepareQueryForQP
+CRelOp_Query|Environment Collection|0x170|8|Pointer||CRelOp_Query::PrepareQueryForQP
+CRelOp_Query|Database And Set Options|0x180|8|Pointer||CRelOp_Query::FAlgebrizeQuery
+CRelOp_Query|Imprecise Column Name|0x1E8|8|Text||CRelOp_Query::SetImpreciseColumnName
+CRelOp_Query|Parameter Columns|0x2A8|8|*DRgCId||CRelOp_Query::RecordQueryParameter
+DatasetExecContext|HoBt Access|0x00|8|*HoBtAccess||DatasetExecContext::DatasetExecContext,DatasetExecContext::WakeUp
+DatasetExecContext|Transaction|0x08|8|Pointer||DatasetExecContext::DatasetExecContext,HeapDataSetSession::WakeUpInternal
+HoBtAccess|Shared HoBt|0x08|8|Pointer||HoBtFactory::GetHoBtAccess
+HoBtAccess|Rowset Id|0x14|8|Number||HoBtAccess::Init
+HeapRowScanner|Execution Context|0x10|8|*DatasetExecContext||HeapDataSetSession::WakeUpInternal
+HeapRowScanner|Heap Parameters|0x18|8|Pointer||HeapRowScanner::Init
+HeapRowScanner|Page Scanner|0x28|8|Pointer||HeapPageManager::CreateScanner,HeapRowScanner::EndScan
+LckInfo|Lock Class|0x10|8|*LockClass||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+LockClass|Transaction|0x08|8|Pointer||CRemotableQueryCtxt::InitLockClasses,LockClass::Allocate
+DatasetUsageDescriptor|Lock Class|0x10|8|*LockClass||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|Execution Context|0x20|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|HoBt Access|0x40|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|User Information|0x48|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|HoBt Id|0x50|8|{0:ulong:hobt}||IndexDataSetSession::WakeUpInternal,HeapDataSetSession::WakeUpInternal
+DatasetUsageDescriptor|Lock Info|0x60|0x30|LckInfo||LckInfo::PopulateLockInfo
+DatasetUsageDescriptor|Mode 4 Lock Info|0x190|0x30|LckInfo||LckInfo::PopulateLockInfo
+BTreeParams|Memory Object|0x08|8|Pointer||IndexDataSetSession::InitializeCommon
+BTreeParams|Page Manager|0x10|8|*IndexPageManager||IndexDataSetSession::InitializeCommon
+BTreeParams|Usage Descriptor|0x18|8|Pointer||IndexDataSetSession::InitializeCommon
+BTreeParams|Lock Count|0x20|4|Number||BTreeRow::AcquireLock,BTreeRow::ReleaseLock,PageContext::AcquireLock,PageContext::ReleaseLock
+IndexPageManager|Data Set Session|0x08|8|Pointer||IndexDataSetSession::WakeUpInternal
+IndexPageManager|B-Tree Manager|0x10|8|Pointer||IndexDataSetSession::InitializeCommon
+IndexPageManager|Statistics|0x18|8|Pointer||IndexDataSetSession::InitializeCommon
+IndexPageManager|Read Ahead|0x50|8|Pointer||IndexDataSetSession::InitializeCommon,IndexRowScanner::StartScan,IndexRowScanner::GoDormant
+IndexPageManager|Memory Object|0x90|8|Pointer||IndexDataSetSession::InitializeCommon
+IndexPageManager|User Information|0x98|8|Pointer||IndexDataSetSession::InitializeCommon
+PageContext|Execution Context|0x10|8|*DatasetExecContext||BTreeRowFactory::AllocateNewPageContext
+PageContext|B-Tree Parameters|0x18|8|*BTreeParams||BTreeRowFactory::AllocateNewPageContext
+PageContext|Page Handle|0x20|8|Pointer||PageContext::SetUp,IndexPageManager::ReleaseHPage
+PageContext|Buffer|0x30|8|*BUF||PageContext::SetUp,IndexRowScanner::MoveKeyOrderToRowOnNextPage
+PageContext|Page Reference Handle|0x48|8|Pointer||PageContext::SetUp,IndexRowScanner::MoveKeyOrderToRowOnNextPage
+PageContext|Page Manager|0x58|8|*IndexPageManager||PageContext::SetUp,IndexRowScanner::MoveKeyOrderToRowOnNextPage
+PageContext|Lock Class|0x80|8|*LockClass||PageContext::AcquireLock
+PageContext|Lock Owner|0x90|8|Pointer||PageContext::AcquireLock,PageContext::ReleaseLock
+PageContext|Transaction|0x98|8|Pointer||PageContext::AcquireLock
+KeyRangeObject|Start Key|0x10|8|*SEBindings||KeyRangeObject::CreateKeyRangeObject
+KeyRangeObject|End Key|0x18|8|*SEBindings||KeyRangeObject::CreateKeyRangeObject
+SEBindings|Column Bindings|0x00|8|Pointer||KeyRangeObject::CreateKeyRangeObject,SEBindings::CreateSEBindings
+BTreeRowFactory|First Page Context|0x00|8|Pointer||BTreeRowFactory::AllocateNewPageContext,BTreeRowFactory::~BTreeRowFactory
+BTreeRowFactory|Last Page Context|0x08|8|Pointer||BTreeRowFactory::AllocateNewPageContext,BTreeRowFactory::~BTreeRowFactory
+BTreeRowFactory|First Row|0x10|8|Pointer||BTreeRowFactory::AllocateNewBTreeRow,BTreeRowFactory::~BTreeRowFactory
+BTreeRowFactory|Last Row|0x18|8|Pointer||BTreeRowFactory::AllocateNewBTreeRow,BTreeRowFactory::~BTreeRowFactory
+BTreeRowFactory|B-Tree Parameters|0x28|8|*BTreeParams||IndexDataSetSession::InitializeCommon
+BTreeRowFactory|Execution Context|0x30|8|*DatasetExecContext||IndexDataSetSession::WakeUpInternal
+CValFetchByKey|Fetch Rowset|0x58|8|*RowsetNewSS||CValFetchByKey::CValFetchByKey
+CValFetchByKey|Range Arguments|0x78|8|*CRangeArgs||CValFetchByKey::CValFetchByKey
+CRangeArgs|Start Key|0x00|8|*CXVariant||ManipData
+CRangeArgs|End Key|0x08|8|*CXVariant||CValSetRange::FExtractRange
+CValParamNth|Parameter Table|0x08|8|*CExecParamTbl||CMsqlExecContext::RegisterCVals
+CExecParamTbl|Parameters|0x18|8|**CXVariant[]||CExecParamTbl::CExecParamTbl
+CExecParamTbl|Parameter Types|0x20|8|*CRunTimeTypeInfo[]||
+CRunTimeTypeInfo|Parameter|0x08|8|*ParamID||CRunTimeTypeInfo::Init
+ParamID|Type|0x18|8|{0:ulong:typeinfo}||
+ParamID|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
+ParamID|Ordinal|0x3C|4|Number||ParamID::ParamID
+ParamID|Name|0x40|8|Text||ParamID::ParamID

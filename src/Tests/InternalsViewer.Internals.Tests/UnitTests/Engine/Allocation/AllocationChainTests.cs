@@ -28,7 +28,7 @@ public class AllocationChainTests
     {
         var chain = BuildChain(fileId: 1);
 
-        Assert.False(chain.IsExtentAllocated(0, 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(0, 1, isInverted: false));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class AllocationChainTests
     {
         var chain = BuildChain(fileId: 1, setExtent: 5);
 
-        Assert.True(chain.IsExtentAllocated(5, 1, invert: false));
+        Assert.True(chain.IsExtentAllocated(5, 1, isInverted: false));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class AllocationChainTests
     {
         var chain = BuildChain(fileId: 1, setExtent: 10);
 
-        Assert.True(chain.IsExtentAllocated(10, 1, invert: false));
+        Assert.True(chain.IsExtentAllocated(10, 1, isInverted: false));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class AllocationChainTests
     {
         var chain = BuildChain(fileId: 1, setExtent: 10);
 
-        Assert.False(chain.IsExtentAllocated(10, 1, invert: true));
+        Assert.False(chain.IsExtentAllocated(10, 1, isInverted: true));
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class AllocationChainTests
     {
         var chain = BuildChain(fileId: 1);
 
-        Assert.True(chain.IsExtentAllocated(0, 1, invert: true));
+        Assert.True(chain.IsExtentAllocated(0, 1, isInverted: true));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class AllocationChainTests
     {
         var chain = BuildChain(fileId: 1, setExtent: 5);
 
-        Assert.False(chain.IsExtentAllocated(5, fileId: 2, invert: false));
+        Assert.False(chain.IsExtentAllocated(5, fileId: 2, isInverted: false));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class AllocationChainTests
     {
         var chain = BuildChain(fileId: 1);
 
-        Assert.False(chain.IsExtentAllocated(AllocationPage.AllocationExtentInterval + 1, 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(AllocationPage.AllocationExtentInterval + 1, 1, isInverted: false));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class AllocationChainTests
     {
         var chain = new AllocationChain { FileId = 1 };
 
-        Assert.False(chain.IsExtentAllocated(0, 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(0, 1, isInverted: false));
     }
 
     [Fact]
@@ -92,11 +92,11 @@ public class AllocationChainTests
     {
         var chain = BuildChain(fileId: 1, setExtent: 5);
 
-        Assert.False(chain.IsExtentAllocated(4, 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(4, 1, isInverted: false));
 
-        Assert.False(chain.IsExtentAllocated(6, 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(6, 1, isInverted: false));
 
-        Assert.False(chain.IsExtentAllocated(40, 1, invert: false));
+        Assert.False(chain.IsExtentAllocated(40, 1, isInverted: false));
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class AllocationChainTests
 
         chain.Pages.Add(second);
 
-        Assert.True(chain.IsExtentAllocated(AllocationPage.AllocationExtentInterval, 1, invert: false));
+        Assert.True(chain.IsExtentAllocated(AllocationPage.AllocationExtentInterval, 1, isInverted: false));
     }
 
     [Fact]

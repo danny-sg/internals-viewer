@@ -24,7 +24,7 @@ internal static class DatabaseIconBuilder
 
     private const int ReservedCellCount = 2;
 
-    public static IReadOnlyList<Color> DefaultCells { get; } =
+    public static Color[] DefaultCells { get; } =
     [
         Color.FromArgb(0x78, 0xFA, 0x9A), Color.FromArgb(0x5C, 0xDE, 0x96), Color.FromArgb(0x60, 0xE2, 0x9A),
         Color.FromArgb(0xA0, 0xFA, 0x78), Color.FromArgb(0x5C, 0xDC, 0xDE), Color.FromArgb(0x60, 0xE0, 0xE2),

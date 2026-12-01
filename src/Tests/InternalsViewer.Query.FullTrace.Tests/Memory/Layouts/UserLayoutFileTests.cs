@@ -130,7 +130,7 @@ public sealed class UserLayoutFileTests : IDisposable
         Assert.Equal(("*CXCodeInst[]", "{0:int}", "Pointer"),
                      (UserLayoutFile.GetFieldType(layout.GetStructure("CEsComp").Get("Instructions")),
                       UserLayoutFile.GetFieldType(layout.GetStructure("CXCodeInst").Get("Stack Change")),
-                      UserLayoutFile.GetFieldType(layout.GetStructure("RowsetNewSS").Get("Row"))));
+                      UserLayoutFile.GetFieldType(layout.GetStructure("RowsetNewSS").Get("Transaction"))));
     }
 
     private static EngineLayout ReadLayout()
