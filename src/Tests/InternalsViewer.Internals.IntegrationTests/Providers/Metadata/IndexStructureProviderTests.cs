@@ -1,6 +1,5 @@
 ﻿using InternalsViewer.Internals.Metadata.Helpers;
 using InternalsViewer.Internals.Providers.Metadata;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 
 namespace InternalsViewer.Internals.IntegrationTests.Providers.Metadata;
 

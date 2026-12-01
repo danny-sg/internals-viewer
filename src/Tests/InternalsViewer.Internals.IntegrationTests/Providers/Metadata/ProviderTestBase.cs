@@ -1,5 +1,4 @@
-﻿using InternalsViewer.Internals;
-using InternalsViewer.Internals.Connections.Server;
+﻿using InternalsViewer.Internals.Connections.Server;
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Interfaces.Services.Loaders.Engine;
 using InternalsViewer.Internals.Metadata.Internals;
@@ -8,7 +7,6 @@ using InternalsViewer.Internals.Readers.Pages;
 using InternalsViewer.Internals.Services.Loaders.Engine;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;
 using InternalsViewer.Internals.Services.Loaders.Records.FixedVar;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

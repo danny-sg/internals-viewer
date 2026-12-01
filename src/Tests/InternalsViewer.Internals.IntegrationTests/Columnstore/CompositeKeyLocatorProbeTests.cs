@@ -1,6 +1,5 @@
 using System.Text;
 using Microsoft.Data.SqlClient;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 using InternalsViewer.Internals.IntegrationTests.Providers.Metadata;
 
 namespace InternalsViewer.Internals.IntegrationTests.Columnstore;

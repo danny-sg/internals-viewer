@@ -2,7 +2,6 @@
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Providers.Server;
 using InternalsViewer.Internals.Readers.Pages;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 
 namespace InternalsViewer.Internals.IntegrationTests.Providers.Server;
 

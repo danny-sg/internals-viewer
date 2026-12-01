@@ -1,5 +1,4 @@
 ﻿using System.Text;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 using Microsoft.Extensions.Logging;
 
 namespace InternalsViewer.Internals.IntegrationTests.Readers;

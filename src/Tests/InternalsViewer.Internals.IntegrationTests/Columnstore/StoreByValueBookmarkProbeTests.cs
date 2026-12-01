@@ -1,5 +1,4 @@
-﻿using InternalsViewer.Internals.IntegrationTests.Helpers;
-using InternalsViewer.Internals.Columnstore.Segments;
+﻿using InternalsViewer.Internals.Columnstore.Segments;
 using InternalsViewer.Internals.Columnstore.Services;
 using InternalsViewer.Internals.Readers.Internals;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;

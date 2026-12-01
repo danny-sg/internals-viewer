@@ -504,7 +504,7 @@ internal sealed class SymbolTable
 
             for (var index = 0; index < keys.Length; index++)
             {
-                keys[index] = (ulong)Rvas[index] << 32 | (uint)index;
+                keys[index] = ((ulong)Rvas[index] << 32) | (uint)index;
 
                 order[index] = index;
             }

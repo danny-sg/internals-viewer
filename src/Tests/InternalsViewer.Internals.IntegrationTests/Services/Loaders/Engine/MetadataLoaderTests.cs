@@ -4,7 +4,6 @@ using InternalsViewer.Internals.Readers.Internals;
 using InternalsViewer.Internals.Services.Loaders.Engine;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;
 using InternalsViewer.Internals.Services.Loaders.Records.FixedVar;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 
 namespace InternalsViewer.Internals.IntegrationTests.Services.Loaders.Engine;
 

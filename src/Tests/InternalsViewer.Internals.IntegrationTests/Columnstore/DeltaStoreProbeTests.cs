@@ -1,5 +1,4 @@
 ﻿using Microsoft.Data.SqlClient;
-using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Internals.Engine.Database.Enums;
 using InternalsViewer.Internals.Columnstore.Services;
 using InternalsViewer.Internals.Readers.Internals;
@@ -7,9 +6,7 @@ using InternalsViewer.Internals.Services.Loaders.Chains;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;
 using InternalsViewer.Internals.Services.Loaders.Records.FixedVar;
 using InternalsViewer.Internals.Services.Records;
-using InternalsViewer.Internals.Engine.Pages;
 using InternalsViewer.Internals.Engine.Pages.Enums;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 using InternalsViewer.Internals.IntegrationTests.Providers.Metadata;
 
 namespace InternalsViewer.Internals.IntegrationTests.Columnstore;

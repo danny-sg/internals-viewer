@@ -1,13 +1,11 @@
 using InternalsViewer.Internals.Annotations;
 using InternalsViewer.Internals.Interfaces.Annotations;
 using InternalsViewer.Internals.Columnstore.Dictionaries;
-using InternalsViewer.Internals.Columnstore.Metadata;
 using InternalsViewer.Internals.Columnstore.Services;
 using InternalsViewer.Internals.Readers.Internals;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;
 using InternalsViewer.Internals.Services.Loaders.Records.FixedVar;
 using InternalsViewer.Internals.Services.Records;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 using InternalsViewer.Internals.IntegrationTests.Providers.Metadata;
 
 namespace InternalsViewer.Internals.IntegrationTests.Columnstore;

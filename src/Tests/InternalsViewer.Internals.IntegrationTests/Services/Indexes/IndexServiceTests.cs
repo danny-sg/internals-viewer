@@ -1,7 +1,6 @@
 ﻿using InternalsViewer.Internals.Connections.File;
 using InternalsViewer.Internals.Interfaces.Services.Loaders.Engine;
 using InternalsViewer.Internals.Services.Indexes;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 
 namespace InternalsViewer.Internals.IntegrationTests.Services.Indexes;
 

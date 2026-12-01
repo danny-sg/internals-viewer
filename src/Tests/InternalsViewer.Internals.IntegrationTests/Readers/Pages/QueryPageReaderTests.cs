@@ -2,7 +2,6 @@ using InternalsViewer.Internals.Connections.File;
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Engine.Pages.Enums;
 using InternalsViewer.Internals.Readers.Pages;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InternalsViewer.Internals.IntegrationTests.Readers.Pages;

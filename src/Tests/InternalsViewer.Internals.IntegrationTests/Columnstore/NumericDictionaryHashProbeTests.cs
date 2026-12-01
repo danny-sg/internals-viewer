@@ -1,6 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
 using InternalsViewer.Internals.Columnstore.Dictionaries;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 using InternalsViewer.Internals.Columnstore.Services;
 using InternalsViewer.Internals.Readers.Internals;
 using InternalsViewer.Internals.Services.Loaders.Records.Cd;

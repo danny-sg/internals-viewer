@@ -1,5 +1,4 @@
 ﻿using InternalsViewer.Internals.Columnstore.Metadata;
-using InternalsViewer.Internals.IntegrationTests.Helpers;
 using InternalsViewer.Internals.Columnstore.Services;
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Readers.Internals;
