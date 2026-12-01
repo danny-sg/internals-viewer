@@ -336,12 +336,20 @@ public sealed partial class AllocationControl : IDisposable
 
         Loaded += (_, _) =>
         {
+            RegisterSharedZoom();
+
             _ = ApplySavedZoomAsync();
 
             Refresh();
         };
 
-        RegisterSharedZoom();
+        Unloaded += (_, _) =>
+        {
+            if (!IsLoaded)
+            {
+                UnregisterSharedZoom();
+            }
+        };
 
         SetScrollBarValues();
     }
