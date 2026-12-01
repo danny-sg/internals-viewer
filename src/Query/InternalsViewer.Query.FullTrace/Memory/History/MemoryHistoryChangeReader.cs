@@ -20,8 +20,6 @@ public sealed class MemoryHistoryChangeReader(MemoryHistoryStore store, TraceBuf
 
     public Dictionary<int, MemoryHistorySlotChangeList> GetSlotChanges(int block) => Changes.GetOrAdd(block, CountChanges);
 
-    public List<MemoryHistoryWrite> GetDataChanges(int block) => GetDataChanges(block, 0, int.MaxValue);
-
     public List<MemoryHistoryWrite> GetDataChanges(int block, ulong address, int size)
         => address < Store.Blocks[block].Address
             ? []

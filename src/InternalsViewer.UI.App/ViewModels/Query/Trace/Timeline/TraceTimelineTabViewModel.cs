@@ -4,7 +4,6 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Sorts;
@@ -23,7 +22,6 @@ using InternalsViewer.UI.Plugins.Documents;
 using InternalsViewer.UI.Plugins.FullTrace;
 using InternalsViewer.UI.Plugins.FullTrace.Menus;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 
@@ -112,8 +110,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     private List<DocumentViewModel> MemoryDocuments { get; } = [];
 
     private List<DocumentViewModel> BottomDocuments { get; } = [];
-
-    private List<DocumentViewModel> GraphDocuments { get; } = [];
 
     private List<DocumentViewModel> StructureDocuments { get; } = [];
 
@@ -289,39 +285,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     public void HighlightMemory(int? block) => MemoryHighlightRequested?.Invoke(this, block);
 
-    public void OpenReferenceGraph(int block, TracePosition position)
-    {
-        if (block < 0 || block >= Query.MemoryHistory.Store.Blocks.Count)
-        {
-            return;
-        }
-
-        var key = $"Graph:{block}";
-
-        if (GraphDocuments.FirstOrDefault(d => d.Key == key) is { } existing)
-        {
-            ShowGraph(existing);
-
-            return;
-        }
-
-        AddGraph(key, new MemoryReferenceGraphViewModel(Query.MemoryHistory, block, position, this));
-    }
-
-    public void OpenObjectGraph(TraceStartCall start)
-    {
-        var key = $"Graph:Call:{start.Call.FromPosition}";
-
-        if (GraphDocuments.FirstOrDefault(d => d.Key == key) is { } existing)
-        {
-            ShowGraph(existing);
-
-            return;
-        }
-
-        AddGraph(key, new MemoryReferenceGraphViewModel(Query.MemoryHistory, start, this));
-    }
-
     public void OpenCompilationTree() => OpenTree(QueryTreeMode.Compilation);
 
     public void OpenExecutionTree() => OpenTree(QueryTreeMode.Execution);
@@ -445,11 +408,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         {
             ((PlayheadMemoryViewModel)document.Content).RefreshScope();
         }
-
-        foreach (var document in GraphDocuments)
-        {
-            ((MemoryReferenceGraphViewModel)document.Content).RefreshScope();
-        }
     }
 
     public void CloseMemory()
@@ -457,11 +415,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         foreach (var document in MemoryDocuments.ToList())
         {
             CloseDocument(document);
-        }
-
-        foreach (var document in GraphDocuments.ToList())
-        {
-            Query.Layout.Close(document);
         }
 
         foreach (var document in TreeDocuments.Values)
@@ -487,11 +440,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         foreach (var document in MemoryDocuments)
         {
             ((PlayheadMemoryViewModel)document.Content).SetPlayhead(position);
-        }
-
-        foreach (var document in GraphDocuments)
-        {
-            ((MemoryReferenceGraphViewModel)document.Content).SetPlayhead(position);
         }
 
         foreach (var document in TreeDocuments.Values)
@@ -544,17 +492,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         }
 
         StructureDocuments.Clear();
-
-        foreach (var document in GraphDocuments)
-        {
-            Query.Layout.Close(document);
-
-            Query.Layout.RemoveDocument(document.Key, out _);
-
-            DisposeGraph(document);
-        }
-
-        GraphDocuments.Clear();
 
         foreach (var (treeMode, treeDocument) in TreeDocuments.ToList())
         {
@@ -678,30 +615,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
                                  snapshot);
     }
 
-    private static FrameworkElement CreateGraphCommands(MemoryReferenceGraphViewModel graph)
-    {
-        var toggles = new ToggleButton[2];
-
-        toggles[0] = TabCommands.Toggle(TabCommands.Label("Reference Changes"),
-                                        graph.IsReferenceHot,
-                                        "Show only the pointers that changed after they were set up, and the paths to them",
-                                        (_, _) => SetHot(0));
-
-        toggles[1] = TabCommands.Toggle(TabCommands.Label("Data Changes"),
-                                        graph.IsDataHot,
-                                        "Show only the objects whose other fields changed after they were set up, and the paths to them",
-                                        (_, _) => SetHot(1));
-
-        return TabCommands.Panel(CommandSpacing, toggles);
-
-        void SetHot(int index)
-        {
-            toggles[1 - index].IsChecked = false;
-
-            graph.SetHot(TabCommands.IsChecked(toggles[0]), TabCommands.IsChecked(toggles[1]));
-        }
-    }
-
     private void OnQueryDockLayoutChanged(object? sender, EventArgs e)
     {
         IsCallStackVisible = Query.Layout.Dock.Contains(CallStackDocument);
@@ -809,7 +722,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     {
         List<DocumentMenuItem> menuItems =
         [
-            new("Open Reference Graph", () => OpenReferenceGraph(memory.Block, memory.Position)),
             new("Open Hash Table", memory.OpenHashTable, () => memory.IsHashTableVisible),
             new("Open Sort Table", memory.OpenSortTable, () => memory.IsSortTableVisible),
             new("Duplicate", () => DuplicateMemory(memory), () => memory.IsSnapshot)
@@ -852,39 +764,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         }
     }
 
-    private void AddGraph(string key, MemoryReferenceGraphViewModel graph)
-    {
-        graph.SetPlayhead(Playhead);
-
-        var document = new DocumentViewModel(graph.Title,
-                                             graph,
-                                             static () => new MemoryReferenceGraphView(),
-                                             keepAlive: true,
-                                             key: key,
-                                             persist: false,
-                                             commandsFactory: () => CreateGraphCommands(graph));
-
-        Query.Layout.RegisterDocument(key, document);
-
-        ShowGraph(document);
-
-        GraphDocuments.Add(document);
-    }
-
-    private void ShowGraph(DocumentViewModel document)
-    {
-        var dock = Query.Layout.Dock;
-
-        if (GraphDocuments.FirstOrDefault(d => d != document && dock.Contains(d)) is { } neighbour)
-        {
-            dock.ShowBeside(document, neighbour);
-        }
-        else
-        {
-            dock.DockBottom(document);
-        }
-    }
-
     private void OnQueryDocumentClosed(object? sender, DocumentViewModel document)
     {
         BottomDocuments.Remove(document);
@@ -896,12 +775,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             DisposeMemory(document);
 
             ShowActiveMemoryUpdates();
-        }
-        else if (GraphDocuments.Remove(document))
-        {
-            Query.Layout.RemoveDocument(document.Key, out _);
-
-            DisposeGraph(document);
         }
         else if (document.Content is QueryTreeViewModel closedTree && TreeDocuments.Remove(closedTree.Mode))
         {
@@ -979,13 +852,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         document.DisposeView();
 
         ((MemoryStructureViewModel)document.Content).Close();
-    }
-
-    private static void DisposeGraph(DocumentViewModel document)
-    {
-        document.DisposeView();
-
-        ((MemoryReferenceGraphViewModel)document.Content).Close();
     }
 
     private void OnQueryDockChanged(object? sender, EventArgs e) => ShowCompilationChanges();

@@ -27,7 +27,7 @@ public class MemoryHistoryChangeReaderTests
         var reader = new MemoryHistoryChangeReader(store, TraceBufferPool.Empty, default, TracePosition.Unknown);
 
         Assert.Equal((Describe(At(3), At(5)), Describe(At(3)), Describe(At(5))),
-                     (GetPositions(reader.GetDataChanges(block)),
+                     (GetPositions(reader.GetDataChanges(block, First, 0)),
                       GetPositions(reader.GetDataChanges(block, First, 0x10)),
                       GetPositions(reader.GetDataChanges(block, First + 0x10, 0x10))));
     }
@@ -40,7 +40,7 @@ public class MemoryHistoryChangeReaderTests
 
         var reader = new MemoryHistoryChangeReader(store, TraceBufferPool.Empty, default, At(4));
 
-        Assert.Equal(Describe(At(3)), GetPositions(reader.GetDataChanges(MemoryHistoryStoreHelper.GetBlock(store, First))));
+        Assert.Equal(Describe(At(3)), GetPositions(reader.GetDataChanges(MemoryHistoryStoreHelper.GetBlock(store, First), First, 0)));
     }
 
     [Fact]
@@ -58,6 +58,54 @@ public class MemoryHistoryChangeReaderTests
 
         Assert.Equal((Describe(At(4)), Describe()),
                      (GetPositions(reader.GetReferenceChanges(First, At(6))), GetPositions(reader.GetReferenceChanges(First + 8, At(6)))));
+    }
+
+    [Fact]
+    public void Only_Moving_To_Another_Object_After_The_Setup_Call_Is_A_Reference_Change()
+    {
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(First, 0x10),
+                                                    MemoryHistoryStoreHelper.Block(Second, 0x10),
+                                                    MemoryHistoryStoreHelper.Block(Third, 0x10)],
+                                                   [Touch(Second),
+                                                    Touch(Third),
+                                                    (3, First, Number(Third)),
+                                                    (4, First, Number(Second)),
+                                                    (12, First, Number(0)),
+                                                    (14, First, Number(Second)),
+                                                    (16, First, Number(Third)),
+                                                    (18, First, Number(Second)),
+                                                    (32, First, Number(0))],
+                                                   MemoryHistoryStoreHelper.Calls((2, 6), (10, 20), (30, 40)));
+
+        var reader = new MemoryHistoryChangeReader(store, TraceBufferPool.Empty, default, TracePosition.Unknown);
+
+        Assert.Equal(Describe(At(16), At(18)), GetPositions(reader.GetReferenceChanges(First, At(20))));
+    }
+
+    [Fact]
+    public void A_Pointer_Back_Into_Its_Own_Object_Is_Not_A_Reference_Change()
+    {
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(Second, 0x10),
+                                                    MemoryHistoryStoreHelper.Block(Third, 0x10)],
+                                                   [Touch(Third),
+                                                    (2, Second, Number(Third)),
+                                                    (3, Second, Number(Second + 8)),
+                                                    (4, Second, Number(Third))]);
+
+        var reader = new MemoryHistoryChangeReader(store, TraceBufferPool.Empty, default, TracePosition.Unknown);
+
+        Assert.Equal(Describe(), GetPositions(reader.GetReferenceChanges(Second, At(6))));
+    }
+
+    [Fact]
+    public void The_Write_That_Finally_Clears_A_Field_Is_Not_A_Data_Change()
+    {
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(First, 0x10)],
+                                                   [(2, First, Number(5)), (3, First, Number(6)), (5, First, Number(0))]);
+
+        var reader = new MemoryHistoryChangeReader(store, TraceBufferPool.Empty, default, TracePosition.Unknown);
+
+        Assert.Equal(Describe(At(3)), GetPositions(reader.GetDataChanges(MemoryHistoryStoreHelper.GetBlock(store, First), First, 0)));
     }
 
     private static string GetPositions(List<MemoryHistoryWrite> writes) => Describe([.. writes.Select(w => w.Position)]);

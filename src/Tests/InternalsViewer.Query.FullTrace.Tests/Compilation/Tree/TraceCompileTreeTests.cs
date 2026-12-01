@@ -1892,7 +1892,7 @@ public class TraceCompileTreeTests
                                           Compile,
                                           [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                           [Construct(Value, "CValFetchByKey", 150)],
-                                          (_, _) => null);
+                                          (a, _) => a == Range ? "CRangeArgs" : null);
 
         var (during, after) = (tree.GetSnapshot(At(165)), tree.GetSnapshot(At(180)));
 
@@ -1919,7 +1919,7 @@ public class TraceCompileTreeTests
                                           Compile,
                                           [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                           [Construct(Value, "CValParamNth", 150)],
-                                          (a, _) => a == Table ? "CExecParamTbl" : null);
+                                          (a, _) => a == Table ? "CExecParamTbl" : a == Constant ? "CXVariant" : null);
 
         var parameter = tree.GetSnapshot(At(160)).Nodes.Single(n => n.Address == Constant);
 
@@ -1947,7 +1947,7 @@ public class TraceCompileTreeTests
                                           Compile,
                                           [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                           [Construct(Value, "CValParamNth", 150)],
-                                          (a, _) => a == Table ? "CExecParamTbl" : null);
+                                          (a, _) => a == Table ? "CExecParamTbl" : a == Reference ? "ParamID" : null);
 
         var snapshot = tree.GetSnapshot(At(160));
 

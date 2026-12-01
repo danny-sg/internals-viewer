@@ -286,27 +286,6 @@ public partial class QueryViewModel : IMcpContextSource, IQueryCommands
         return Task.CompletedTask;
     }
 
-    public Task ShowObjectGraphAsync(int? block, TracePosition? position)
-    {
-        if (block is not { } index)
-        {
-            if (Trace is not { } trace
-                || TraceTimeline is not { } timeline
-                || TraceStartCall.Find(trace.Store.Calls, timeline) is not { } start)
-            {
-                throw new InvalidOperationException("The trace has no first call to start the Object Graph from.");
-            }
-
-            TraceTimelineTab.OpenObjectGraph(start);
-
-            return Task.CompletedTask;
-        }
-
-        TraceTimelineTab.OpenReferenceGraph(index, position ?? MemoryHistory.Store.Blocks[index].FromPosition);
-
-        return Task.CompletedTask;
-    }
-
     public Task<McpWatch> AddWatchAsync(int block, int offset, int length, string? dataType, string? label)
     {
         if (block < 0 || block >= MemoryHistory.Store.Blocks.Count)

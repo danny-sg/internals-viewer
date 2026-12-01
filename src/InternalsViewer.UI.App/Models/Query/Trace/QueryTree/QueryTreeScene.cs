@@ -37,6 +37,10 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public QueryTreeLineage Lineage { get; init; } = QueryTreeLineage.Empty;
 
+    public List<QueryTreeEdge> Branches { get; init; } = [];
+
+    public List<QueryTreeEdge> Links { get; init; } = [];
+
     public ReadOnlySpan<QueryTreeHop> GetHops(QueryTreeLine line)
     {
         if (Math.Abs(line.Y1 - line.Y2) >= Tolerance || Hops.Length == 0)

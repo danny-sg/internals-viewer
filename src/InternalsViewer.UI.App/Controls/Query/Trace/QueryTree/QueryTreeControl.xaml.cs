@@ -57,6 +57,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const string OffsetsText = "Offsets";
 
+    private const string CopyText = "Copy";
+
     private const float FocusMargin = 24;
 
     public static readonly DependencyProperty SceneProperty =
@@ -1025,6 +1027,16 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             }
         }
 
+        if (GetCopy(point, node, row, container) is { } copy)
+        {
+            if (menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
+
+            menu.Items.Add(MenuItems.Create(CopyText, () => ClipboardText.Copy(copy())));
+        }
+
         while (menu.Items.Count > 0 && menu.Items[^1] is MenuFlyoutSeparator)
         {
             menu.Items.RemoveAt(menu.Items.Count - 1);
@@ -1038,6 +1050,105 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
 
         e.Handled = true;
+    }
+
+    private Func<string>? GetCopy(Point position, QueryTreeNode? node, QueryTreeRow? row, QueryTreeContainer? container)
+    {
+        if (Scene is not { Nodes.Count: > 0 } scene)
+        {
+            return null;
+        }
+
+        var text = new QueryTreeTextBuilder(scene);
+
+        if (container is { } found)
+        {
+            return () => text.GetText(found);
+        }
+
+        if (node is null)
+        {
+            return text.GetText;
+        }
+
+        if (row is null)
+        {
+            if (text.GetDetail(node) is { } detail && IsBelowTitle(node, position))
+            {
+                return () => detail;
+            }
+
+            return () => text.GetText(node);
+        }
+
+        if (HitBlock(node, GetRowIndex(node, row), position) is (var first, var count))
+        {
+            return () => text.GetRowsText(node, first, count);
+        }
+
+        if (HitCell(node, row, position) is { } cell)
+        {
+            return () => cell.Text;
+        }
+
+        if (IsOnRowValue(node, row, position) && text.GetValue(node, row) is { } value)
+        {
+            return () => value;
+        }
+
+        return () => text.GetRowText(node, row);
+    }
+
+    private bool IsBelowTitle(QueryTreeNode node, Point position)
+        => Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.ActivitySpace + HeaderHeight;
+
+    private (int First, int Count)? HitBlock(QueryTreeNode node, int index, Point position)
+    {
+        var view = GetView();
+
+        var rect = GetNodeRect(node, view);
+
+        var columns = GetRowColumns(node, rect, view.Zoom * view.Scale);
+
+        var x = (float)(position.X * view.Scale);
+
+        for (var start = index; start >= 0; start--)
+        {
+            var row = node.Rows[start];
+
+            var (depth, span) = row.Headings.Count > 0
+                ? (row.Depth, GetTableSpan(node, start))
+                : row is { Label.Length: > 0, Depth: > 0 }
+                    ? (row.Depth - 1, QueryTreeRowLabel.GetSpan(node.Rows, start))
+                    : (-1, 0);
+
+            if (depth < 0 || index >= start + span)
+            {
+                continue;
+            }
+
+            if ((start == index && row.Headings.Count > 0)
+                || (x >= GetCellLeft(rect, columns, depth) && x < columns.GetLine(depth)))
+            {
+                return (start, span);
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsOnRowValue(QueryTreeNode node, QueryTreeRow row, Point position)
+    {
+        if (row.IsValue || row.IsNameOnly)
+        {
+            return row.IsValue;
+        }
+
+        var view = GetView();
+
+        var columns = GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
+
+        return position.X * view.Scale >= columns.GetLine(row.Depth);
     }
 
     private static void AddCollapseItems(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)

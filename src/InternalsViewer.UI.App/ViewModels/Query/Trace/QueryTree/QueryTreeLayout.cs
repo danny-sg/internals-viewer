@@ -78,7 +78,11 @@ internal sealed class QueryTreeLayout
 
         links ??= [];
 
-        var outputs = direction == TraceCompileDirection.LeftRight ? FindOutputs(items, links) : new Dictionary<long, long>();
+        var branches = GetBranches(items);
+
+        var nodeLinks = links.Select(l => new QueryTreeEdge(l.Source, l.Row, l.Target, l.Label)).ToList();
+
+        var outputs =direction == TraceCompileDirection.LeftRight ? FindOutputs(items, links) : new Dictionary<long, long>();
 
         if (outputs.Count > 0)
         {
@@ -95,7 +99,7 @@ internal sealed class QueryTreeLayout
 
         var layout = new QueryTreeLayout(items, links, direction, lineage ?? QueryTreeLineage.Empty, [.. outputs.Keys]);
 
-        return layout.BuildScene(focus);
+        return layout.BuildScene(focus, branches, nodeLinks);
     }
 
     public static QueryTreeScene Place(QueryTreeScene laidOut,
@@ -138,7 +142,9 @@ internal sealed class QueryTreeLayout
             Containers = laidOut.Containers,
             Labels = laidOut.Labels,
             ValuesHidden = hidden,
-            Lineage = lineage ?? laidOut.Lineage
+            Lineage = lineage ?? laidOut.Lineage,
+            Branches = laidOut.Branches,
+            Links = laidOut.Links
         };
     }
 
@@ -161,6 +167,14 @@ internal sealed class QueryTreeLayout
         }
 
         return node;
+    }
+
+    private static List<QueryTreeEdge> GetBranches(IReadOnlyList<QueryTreeLayoutItem> items)
+    {
+        var ids = items.Select(i => i.Node.Id).ToHashSet();
+
+        return [.. items.Where(i => i.Parent != i.Node.Id && ids.Contains(i.Parent))
+                        .Select(i => new QueryTreeEdge(i.Parent, i.Row, i.Node.Id))];
     }
 
     private static Dictionary<long, long> FindOutputs(IReadOnlyList<QueryTreeLayoutItem> items,
@@ -208,7 +222,7 @@ internal sealed class QueryTreeLayout
         return outputs;
     }
 
-    private QueryTreeScene BuildScene(int focus)
+    private QueryTreeScene BuildScene(int focus, List<QueryTreeEdge> branches, List<QueryTreeEdge> nodeLinks)
     {
         var planner = new QueryTreeOwnedSetPlanner(Tree, Links);
 
@@ -247,7 +261,7 @@ internal sealed class QueryTreeLayout
 
         Scene.SetContainers();
 
-        return Scene.Build(size.Width, size.Height, focus, Lineage, linkLayout.GetConnections());
+        return Scene.Build(size.Width, size.Height, focus, Lineage, linkLayout.GetConnections(), branches, nodeLinks);
     }
 
     private (double Width, double Height) ArrangeNodes()

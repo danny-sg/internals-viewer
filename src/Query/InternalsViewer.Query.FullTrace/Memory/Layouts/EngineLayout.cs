@@ -473,8 +473,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         public int Size { get; } = structure.Size;
 
-        public int InfrequentSize { get; } = infrequent.Size;
-
         public MemoryField RecordOffsetField { get; } = structure.Get("Record Offset");
 
         public MemoryField OrdinalField { get; } = structure.Get("Ordinal");
@@ -498,8 +496,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField InfrequentDataField { get; } = structure.Get("Infrequent Data");
 
         public MemoryField LengthOffsetField { get; } = infrequent.Get("Length Offset");
-
-        public int GetColumnCount(int size) => size / (Size + InfrequentSize);
     }
 
     public sealed class ColumnReferenceLayout(MemoryStructure structure,

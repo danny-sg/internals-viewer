@@ -156,8 +156,6 @@ public sealed partial class MemoryReferencesPanelView : UserControl
         }
     }
 
-    private void OnGraphClick(object sender, RoutedEventArgs e) => Attached?.OpenGraph();
-
     private void OnTargetClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is TreeViewNode { Content: MemoryReferenceNode reference })

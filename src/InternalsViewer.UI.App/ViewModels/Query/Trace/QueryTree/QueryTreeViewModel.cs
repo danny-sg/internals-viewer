@@ -1224,7 +1224,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         {
             Containers = scene.Containers,
             Labels = scene.Labels,
-            ValuesHidden = scene.Nodes.Select(n => n.Id).ToHashSet()
+            ValuesHidden = scene.Nodes.Select(n => n.Id).ToHashSet(),
+            Branches = scene.Branches,
+            Links = scene.Links
         };
 
     private static bool IsLive(TraceCompileTree tree, int stage, TracePosition at)

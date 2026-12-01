@@ -30,7 +30,6 @@ using InternalsViewer.Query.Recording;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Arguments;
-using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.Events.Latches;
@@ -890,15 +889,6 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
     }
 
     [RelayCommand]
-    private void ShowObjectGraph()
-    {
-        if (GetTraceStartCall() is { } start)
-        {
-            TraceTimelineTab.OpenObjectGraph(start);
-        }
-    }
-
-    [RelayCommand]
     private void ShowCompilationTree() => TraceTimelineTab.OpenCompilationTree();
 
     [RelayCommand]
@@ -914,9 +904,6 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
     [RelayCommand]
     private void ShowTraceSummary() => Layout.ShowTraceSummary();
-
-    private TraceStartCall? GetTraceStartCall()
-        => Trace is { } trace && TraceTimeline is { } timeline ? TraceStartCall.Find(trace.Store.Calls, timeline) : null;
 
     public void ShowMemoryWrite(int block, TracePosition? position)
     {

@@ -1237,6 +1237,13 @@ public sealed partial class QueryTreeControl
                 canvas.DrawRect(new SKRect(left, top, rect.Right, bottom), Paints.Fill);
             }
 
+            if (columns.HasOffsets)
+            {
+                Paints.Fill.Color = Paints.Node;
+
+                canvas.DrawRect(new SKRect(rect.Left, top, columns.OffsetLine, bottom), Paints.Fill);
+            }
+
             Paints.Fill.Color = Paints.Border;
 
             var lineLeft = row.Depth == 0 || row.Label.Length > 0 ? rect.Left : columns.GetLine(row.Depth - 1);

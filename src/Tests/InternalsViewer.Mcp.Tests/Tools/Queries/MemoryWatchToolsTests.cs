@@ -43,17 +43,6 @@ public class MemoryWatchToolsTests
         Assert.Equal("There were no watches added here to clear.", await new MemoryWatchTools(resolver).Watch("clear"));
     }
 
-    [Fact]
-    public async Task Query_Object_Graph_Lists_The_Block_It_Starts_From()
-    {
-        var (resolver, _) = CreateResolver(WithMemoryHistory(Create()));
-
-        var text = await new ObjectGraphTools(resolver).ObjectGraph(block: 0);
-
-        Assert.Contains("object graph from block 0 at 16:0: 1 objects", text);
-        Assert.Contains("0xA", text);
-    }
-
     private static QueryExportContent WithMemoryHistory(QueryExportContent run)
     {
         var timeline = run.ExtraOf<TraceResult>()!.Store.Timeline;

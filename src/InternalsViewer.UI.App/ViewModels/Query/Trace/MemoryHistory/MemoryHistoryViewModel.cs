@@ -64,12 +64,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     [ObservableProperty]
     private bool _isAvailable;
 
-    public event EventHandler? WatchesChanged
-    {
-        add => WatchStore.Changed += value;
-        remove => WatchStore.Changed -= value;
-    }
-
     public MemoryHistoryStore Store => Trace?.MemoryHistory ?? MemoryHistoryStore.Empty;
 
     public TraceCallStore? CallStore => Trace?.Store.Calls;
@@ -322,11 +316,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         return null;
     }
 
-    public MemoryHistoryArray? GetArray(int block)
-        => IsColumnBindings(block) && Store.Layout.ColumnBinding.GetColumnCount(Store.Blocks[block].Size) is > 0 and var count
-            ? new MemoryHistoryArray(Store.Layout.ColumnBinding.Size, count)
-            : null;
-
     public RowRecordLayout? GetWorkfileLayout(int block) => GetPageIterator(block) is { } iterator ? Workfiles?.Get(iterator) : null;
 
     public RowRecordLayout? GetWorkfileLayout(ulong iterator, IReadOnlyList<ColumnBinding> bindings, bool isProbeSide)
@@ -524,8 +513,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         => Trace is { } trace ? [.. trace.BufferPool.GetResidencies(buffer).Select(r => r.Page).Distinct()] : [];
 
     private bool IsAccessorBindings(int block) => Labels.GetMapLabel(Store.Blocks[block]) == AccessorBindingLayout.ClassName;
-
-    private bool IsColumnBindings(int block) => Labels.GetMapLabel(Store.Blocks[block]) == AccessorBindingLayout.ColumnsClassName;
 
     private IEnumerable<TracePosition> GetScanPositions(MemoryHistoryBlock block, TracePosition position)
     {

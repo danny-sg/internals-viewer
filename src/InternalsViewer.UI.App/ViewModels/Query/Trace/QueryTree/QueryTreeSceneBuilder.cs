@@ -64,7 +64,9 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                 double height,
                                 int focus,
                                 QueryTreeLineage lineage,
-                                HashSet<QueryTreeConnection> links)
+                                HashSet<QueryTreeConnection> links,
+                                List<QueryTreeEdge> branches,
+                                List<QueryTreeEdge> nodeLinks)
     {
         var right = Lines.Select(l => Math.Max(l.X1, l.X2))
                          .Concat(Nodes.Select(n => n.X + n.Width))
@@ -83,7 +85,9 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         {
             Containers = [.. Containers.Values],
             Labels = [.. Labels],
-            Lineage = lineage
+            Lineage = lineage,
+            Branches = branches,
+            Links = nodeLinks
         };
     }
 
@@ -95,7 +99,8 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 
         var root = members.FirstOrDefault(n => n.Id == members.Key);
 
-        return new QueryTreeContainer(left,
+        return new QueryTreeContainer(members.Key,
+                                      left,
                                       top,
                                       right - left,
                                       bottom - top,

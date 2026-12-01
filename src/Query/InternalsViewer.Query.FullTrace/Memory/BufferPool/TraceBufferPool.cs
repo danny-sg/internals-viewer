@@ -57,19 +57,6 @@ public sealed partial class TraceBufferPool
         return residencies;
     }
 
-    public TracePosition GetReferenceEnd(TraceBufferReference reference, ulong address, TracePosition position)
-    {
-        var start = address - (ulong)reference.Offset;
-
-        var (pages, getKey) = reference.IsBuffer
-            ? (Buffers, (Func<TraceBufferPage, (ulong, TracePosition)>)GetBufferKey)
-            : (Pages, GetFrameKey);
-
-        var index = SortedSearch.FirstAfter(pages, (start, position), getKey);
-
-        return index < pages.Length && getKey(pages[index]).Item1 == start ? pages[index].Position : TracePosition.Unknown;
-    }
-
     public TraceBufferReference? GetFrameReference(ulong address, TracePosition position)
     {
         var frame = address - address % PageData.Size;

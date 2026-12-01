@@ -47,12 +47,10 @@ To show how an operator keeps its state, such as how a TOP counts the rows it ha
 
 1. Find the field. `query_operators` gives the iterator (`this`), `query_memoryhistory --iterator <this>` lists its blocks,
    and `query_memoryhistory --block N` shows the writes field by field. A counter is a small field written once per row, its
-   value going up by one each time. `query_object_graph` lists the objects the block points to, when the state lives in
-   one of those.
+   value going up by one each time.
 2. `memory_watch add` pins it with a type and a label, for example `int` at `0x40` labelled "Rows Returned". The watch is
    temporary. `memory_watch clear` removes the ones you added and leaves the user's own.
-3. Open a view that shows the watch, `show_memory` for the block's bytes and Watches tab, or `show_object_graph` for the
-   box with the watch under its address.
+3. Open `show_memory` so the user sees the block's bytes and the watch on its Watches tab.
 4. `trace_scope` with the positions of the field's first and last writes scopes the playhead to that stretch and zooms to it.
    Turn on `playing` with `trace_set_option` and the playhead repeats the stretch, so the user sees the value change again
    and again until it is stopped. `trace_scope` with no positions clears the scope when you move on.

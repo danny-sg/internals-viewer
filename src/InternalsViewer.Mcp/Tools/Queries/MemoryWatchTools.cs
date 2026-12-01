@@ -32,10 +32,10 @@ public sealed class MemoryWatchTools(McpDocumentResolver documents)
 
     [McpServerTool(Name = "memory_watch")]
     [Description("Watch a field of a memory history block, as the user does by pinning bytes in a memory tab. A watch shows the " +
-                 "field's value at the playhead in the memory tab's Watches and under the object in the Object Graph, and applies " +
-                 "to every object with the block's name. Watches added here are temporary: action add pins one, list shows every " +
-                 "watch with the values of those added here at the playhead, clear removes the ones added here and leaves the " +
-                 "user's own. Open show_memory or show_object_graph so the user can see it change")]
+                 "field's value at the playhead in the memory tab's Watches, and applies to every object with the block's name. " +
+                 "Watches added here are temporary: action add pins one, list shows every watch with the values of those added " +
+                 "here at the playhead, clear removes the ones added here and leaves the user's own. Open show_memory so the user " +
+                 "can see it change")]
     public async Task<string> Watch([Description("add, list or clear")] string action = "list",
                                     [Description("With add, the block number from query_memoryhistory")] int? block = null,
                                     [Description("With add, the field's offset in the block, decimal or 0x hex")] string? offset = null,
