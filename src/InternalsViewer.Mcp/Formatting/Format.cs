@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Mcp.Documents;
+using InternalsViewer.Mcp.Models.Context.Queries;
+using InternalsViewer.Mcp.Models.Context.Queries.Enums;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
@@ -229,6 +231,27 @@ public static class Format
         => total > shown ? $"(+{total - shown} more; {hint})" : string.Empty;
 
     public static string WithNote(string text, string? note) => note is null ? text : $"{text}{Environment.NewLine}{note}";
+
+    public static string IndicatorResult(McpIndicatorResult result)
+    {
+        var isWalkthrough = result.Steps > 1;
+
+        var isLast = result.Step >= result.Steps - 1;
+
+        return result.Reason switch
+        {
+            McpIndicatorClose.Next when isWalkthrough => $"The user went through all {result.Steps} steps.",
+            McpIndicatorClose.Next => "The user pressed Next. Go on to the next step.",
+            McpIndicatorClose.Stopped when isWalkthrough && isLast =>
+                $"The user reached the last of the {result.Steps} steps and closed it. The walkthrough is done.",
+            McpIndicatorClose.Stopped when isWalkthrough =>
+                $"The user closed the walkthrough at step {result.Step + 1} of {result.Steps}. Stop here unless they ask for more.",
+            McpIndicatorClose.Stopped => "The user closed it. Stop the walkthrough here unless they ask for more.",
+            McpIndicatorClose.Replaced => "A newer indicator replaced it.",
+            McpIndicatorClose.Cleared => "It was cleared.",
+            _ => "The view closed or the run changed, so it is gone."
+        };
+    }
 
     public static void AppendIfNotEmpty(this StringBuilder builder, string text)
     {

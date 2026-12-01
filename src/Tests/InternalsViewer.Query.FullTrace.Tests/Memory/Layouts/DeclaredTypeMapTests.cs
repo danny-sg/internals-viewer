@@ -33,6 +33,30 @@ public class DeclaredTypeMapTests
     }
 
     [Fact]
+    public void A_Block_An_Array_Field_Declares_Is_An_Array()
+    {
+        var store = BuildStore(Instructions);
+
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null, _ => null);
+
+        Assert.True(types.IsArray(GetBlock(store, Instructions)));
+    }
+
+    [Fact]
+    public void A_Block_A_Single_Pointer_Declares_Is_Not_An_Array()
+    {
+        var store = Build([Block(Program, 0x58), Block(Instructions, 0x70)],
+                          [(2, Program + 0x18, BitConverter.GetBytes(Instructions)), (2, Instructions, [1])])
+            .WithLayout(EngineLayout.Latest);
+
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CValSetRange" : null, _ => null);
+
+        var block = GetBlock(store, Instructions);
+
+        Assert.Equal(("CRangeInterval", false), (types.Get(block), types.IsArray(block)));
+    }
+
+    [Fact]
     public void A_Block_With_A_Class_Of_Its_Own_Keeps_It()
     {
         var store = BuildStore(Instructions);

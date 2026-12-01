@@ -242,6 +242,8 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
             : null;
     }
 
+    public bool IsDeclaredArray(int block) => Trace?.IsDeclaredArray(block) == true;
+
     public string? GetLayoutType(int block)
     {
         if (IsBuffer(block))

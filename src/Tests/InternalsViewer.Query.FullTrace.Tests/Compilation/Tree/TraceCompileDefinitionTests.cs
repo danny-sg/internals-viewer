@@ -71,6 +71,7 @@ public class TraceCompileDefinitionTests
     [InlineData("Query Run", "CEsExec", "Program", false)]
     [InlineData("Query Run", "CXCodeInst", "Parameter 1", false)]
     [InlineData("Query Run", "CValHash", "Partition", false)]
+    [InlineData("Query Run", "CRangeEnumeratorMult", "Ranges", false)]
     [InlineData("Execution Setup", "BTreeRow", "Page Context", false)]
     [InlineData(null, "BTreeRow", "Page Context", false)]
     public void In_A_Listed_Stage_A_Field_Starts_Off_Unless_A_Line_Names_It(string? stage, string className, string field, bool expected)
@@ -92,6 +93,7 @@ public class TraceCompileDefinitionTests
     [InlineData("CQScanRowsetNew", "Prefetch Buffer", true)]
     [InlineData("CQScanRowsetNew", "Row Bindings", false)]
     [InlineData("CRangeEnumeratorSingle", "Range Interval", true)]
+    [InlineData("CRangeEnumeratorMult", "Ranges", true)]
     [InlineData("CValSetRange", "Range Interval", true)]
     public void An_Operator_Container_Holds_The_Iterator_And_Its_Prefetch_Buffer(string className, string field, bool expected)
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainerField([className], field));

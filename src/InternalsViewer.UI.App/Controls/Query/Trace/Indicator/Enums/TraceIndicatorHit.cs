@@ -1,4 +1,4 @@
-namespace InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Enums;
+namespace InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 
 internal enum TraceIndicatorHit
 {

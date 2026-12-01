@@ -15,6 +15,8 @@ using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.UI.App.Controls.Query.Plan;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
@@ -125,6 +127,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
 
         Loader = new PlayheadLoader<QueryTreeLoad>(TimeSpan.FromMilliseconds(LoadInterval), Apply, b => IsLoading = b);
 
+        Indicator.StepChanged += OnIndicatorStepChanged;
+
         _ = LoadFieldSettingsAsync();
 
         _ = LoadViewSettingsAsync();
@@ -147,6 +151,12 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     public bool IsCompilation => Mode == QueryTreeMode.Compilation;
 
     public IReadOnlyList<TraceCompileChange> Changes => ShownTree?.Changes ?? [];
+
+    public TraceIndicatorState<QueryTreeIndicatorTarget> Indicator { get; } = new();
+
+    public TraceCompileTree? Tree => ShownTree;
+
+    public TracePosition? Position => ShownPosition;
 
     private MemoryHistoryViewModel History { get; }
 
@@ -193,6 +203,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     private ConcurrentDictionary<string, QueryTreeBadge[]> Badges { get; } = new();
 
     private QueryTreeActivityBuilder? ActivityBuilder { get; set; }
+
+    private List<TaskCompletionSource> LoadWaiters { get; } = [];
 
     public void SetPlayhead(TracePosition? position)
     {
@@ -286,8 +298,24 @@ public sealed partial class QueryTreeViewModel : ObservableObject
         }
     }
 
+    public Task WaitForLoadAsync()
+    {
+        if (!IsLoading)
+        {
+            return Task.CompletedTask;
+        }
+
+        var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        LoadWaiters.Add(waiter);
+
+        return waiter.Task;
+    }
+
     public void Close()
     {
+        Indicator.Close(TraceIndicatorClose.Gone);
+
         Navigator.HighlightMemory(null);
 
         Loader.Cancel();
@@ -355,6 +383,29 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     partial void OnIsActivityVisibleChanged(bool value) => Refresh();
 
     partial void OnIsOffsetVisibleChanged(bool value) => Refresh();
+
+    partial void OnIsLoadingChanged(bool value)
+    {
+        if (value)
+        {
+            return;
+        }
+
+        foreach (var waiter in LoadWaiters)
+        {
+            waiter.TrySetResult();
+        }
+
+        LoadWaiters.Clear();
+    }
+
+    private void OnIndicatorStepChanged(object? sender, TraceIndicatorStep<QueryTreeIndicatorTarget> step)
+    {
+        if (step.Playhead is { } point)
+        {
+            Navigator.MovePlayhead(point);
+        }
+    }
 
     private async Task LoadViewSettingsAsync()
     {
@@ -638,6 +689,8 @@ public sealed partial class QueryTreeViewModel : ObservableObject
     {
         if (ShownTree is not null && !ReferenceEquals(ShownTree, load.Tree))
         {
+            Indicator.Close(TraceIndicatorClose.Gone);
+
             CollapsedNodes.Clear();
 
             ToggledRows.Clear();

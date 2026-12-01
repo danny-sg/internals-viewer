@@ -12,21 +12,62 @@ public class QueryTreeTextBuilderTests
                           [new QueryTreeEdge(1, 0, 2), new QueryTreeEdge(1, 1, 3)]);
 
         Assert.Equal(Text("A",
-                          "  m_pLeft  | 0x10",
-                          "  └─ B",
-                          "       m_x | 1",
-                          "  m_pRight | 0x20",
-                          "  └─ C"),
+                          "|- m_pLeft | 0x10",
+                          "|  |- B",
+                          "|     |- m_x | 1",
+                          "|- m_pRight | 0x20",
+                          "   |- C"),
                      new QueryTreeTextBuilder(scene).GetText());
     }
 
     [Fact]
-    public void Rows_Above_A_Header_Child_Carry_The_Branch_Line_Down_To_It()
+    public void Rows_Line_Up_Only_Until_A_Row_With_A_Branch()
+    {
+        var range = Node(1,
+                         "CQScanRangeNew",
+                         Row("Current Range", "0"),
+                         Row("Range Is Set", "Yes"),
+                         Row("Rowset", "RowsetNewSS"),
+                         Row("Range Enumerator", "Enumerator"));
+
+        var scene = Scene([range, Node(2, "RowsetNewSS"), Node(3, "Enumerator")],
+                          [new QueryTreeEdge(1, 2, 2), new QueryTreeEdge(1, 3, 3)]);
+
+        Assert.Equal(Text("CQScanRangeNew",
+                          "|- Current Range | 0",
+                          "|- Range Is Set  | Yes",
+                          "|- Rowset        | RowsetNewSS",
+                          "|  |- RowsetNewSS",
+                          "|- Range Enumerator | Enumerator",
+                          "   |- Enumerator"),
+                     new QueryTreeTextBuilder(scene).GetText());
+    }
+
+    [Fact]
+    public void Nested_Rows_Branch_From_The_Row_They_Belong_To()
+    {
+        var node = Node(1,
+                        "A",
+                        Row("m_object", "CFoo"),
+                        new QueryTreeRow { Name = "a", Detail = "1", Depth = 1 },
+                        new QueryTreeRow { Name = "bb", Detail = "2", Depth = 1 },
+                        Row("m_z", "3"));
+
+        Assert.Equal(Text("A",
+                          "|- m_object | CFoo",
+                          "|  |- a  | 1",
+                          "|  |- bb | 2",
+                          "|- m_z | 3"),
+                     new QueryTreeTextBuilder(Scene([node], [])).GetText());
+    }
+
+    [Fact]
+    public void A_Node_Attached_To_The_Header_Follows_The_Rows()
     {
         var scene = Scene([Node(1, "A", Row("m_x", "1")), Node(2, "B"), Node(3, "C")],
                           [new QueryTreeEdge(1, -1, 2), new QueryTreeEdge(1, -1, 3)]);
 
-        Assert.Equal(Text("A", "│ m_x | 1", "├─ B", "└─ C"), new QueryTreeTextBuilder(scene).GetText());
+        Assert.Equal(Text("A", "|- m_x | 1", "|- B", "|- C"), new QueryTreeTextBuilder(scene).GetText());
     }
 
     [Fact]
@@ -37,11 +78,11 @@ public class QueryTreeTextBuilderTests
                           [new QueryTreeEdge(2, 0, 3), new QueryTreeEdge(2, -1, 3, "Fills")]);
 
         Assert.Equal(Text("A",
-                          "  m_pLeft  | x",
-                          "  └─ B → [1] (Fills)",
-                          "       m_pNext | z → [1]",
-                          "  m_pRight | y",
-                          "  └─ [1] C"),
+                          "|- m_pLeft | x",
+                          "|  |- B -> [1] (Fills)",
+                          "|     |- m_pNext | z -> [1]",
+                          "|- m_pRight | y",
+                          "   |- [1] C"),
                      new QueryTreeTextBuilder(scene).GetText());
     }
 
@@ -52,7 +93,7 @@ public class QueryTreeTextBuilderTests
                           [new QueryTreeEdge(1, 0, 2), new QueryTreeEdge(1, 1, 3)],
                           [new QueryTreeEdge(2, 0, 3)]);
 
-        Assert.Equal(Text("B", "  m_pNext | z → C"), new QueryTreeTextBuilder(scene).GetText(scene.Nodes[1]));
+        Assert.Equal(Text("B", "|- m_pNext | z -> C"), new QueryTreeTextBuilder(scene).GetText(scene.Nodes[1]));
     }
 
     [Fact]
@@ -76,10 +117,10 @@ public class QueryTreeTextBuilderTests
         var container = new QueryTreeContainer(1, 0, 0, 0, 0, null, null, null, null);
 
         Assert.Equal(Text("A",
-                          "  m_pData  | x",
-                          "  └─ B",
-                          "  m_pChild | y",
-                          "  └─ C",
+                          "|- m_pData | x",
+                          "|  |- B",
+                          "|- m_pChild | y",
+                          "   |- C",
                           string.Empty,
                           "D"),
                      new QueryTreeTextBuilder(scene).GetText(container));
@@ -104,7 +145,7 @@ public class QueryTreeTextBuilderTests
 
         var text = new QueryTreeTextBuilder(scene);
 
-        Assert.Equal((Text("A", "  m_value", "  m_count | 6"), null, "m_value"),
+        Assert.Equal((Text("A", "|- m_value", "|- m_count | 6"), null, "m_value"),
                      (text.GetText(), text.GetValue(node, data), text.GetRowText(node, data)));
     }
 
@@ -138,9 +179,9 @@ public class QueryTreeTextBuilderTests
                         new QueryTreeRow { Index = "1", Name = "bb", Detail = "varchar", Depth = 1, Cells = [new QueryTreeCell("10")] });
 
         Assert.Equal(Text("Columns",
-                          "    Name | Type    | Size",
-                          "  0 a    | int     | 4",
-                          "  1 bb   | varchar | 10"),
+                          "|-   Name | Type    | Size",
+                          "|- 0 a    | int     | 4",
+                          "|- 1 bb   | varchar | 10"),
                      new QueryTreeTextBuilder(Scene([node], [])).GetRowsText(node, 0, 3));
     }
 
@@ -153,8 +194,8 @@ public class QueryTreeTextBuilderTests
                         new QueryTreeRow { Index = "1", Name = "Y", Detail = "CQScanB", Depth = 1 });
 
         Assert.Equal(Text("+0x18 Children",
-                          "        0 X | CQScanA",
-                          "        1 Y | CQScanB"),
+                          "|- 0 X | CQScanA",
+                          "|- 1 Y | CQScanB"),
                      new QueryTreeTextBuilder(Scene([node], [])).GetRowsText(node, 0, 2));
     }
 
@@ -170,9 +211,9 @@ public class QueryTreeTextBuilderTests
         var scene = QueryTreeLayout.Build(items, -1, [new QueryTreeLink(2, 0, 1)]);
 
         Assert.Equal(Text("[1] A",
-                          "  m_pChild | x",
-                          "  └─ B",
-                          "       m_pBack | y → [1]"),
+                          "|- m_pChild | x",
+                          "   |- B",
+                          "      |- m_pBack | y -> [1]"),
                      new QueryTreeTextBuilder(scene).GetText());
     }
 

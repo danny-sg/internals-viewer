@@ -59,6 +59,8 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
     {
         Subscribe(ViewModel);
 
+        TreeControl.SetIndicator(ViewModel?.Indicator);
+
         Bindings.Update();
 
         ShowChange();

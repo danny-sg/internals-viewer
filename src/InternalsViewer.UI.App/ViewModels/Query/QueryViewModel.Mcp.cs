@@ -202,6 +202,7 @@ public partial class QueryViewModel : IMcpContextSource, IQueryCommands
                     b.Unavailable?.Invoke(this) ?? McpOptionUnavailable.None))
             ],
             Timeline = TraceTimeline is null ? null : TraceTimelineTab.Controller?.GetState(),
+            Trees = GetTrees(),
             Selection = new McpSelection
             {
                 Event = SelectedEvent,

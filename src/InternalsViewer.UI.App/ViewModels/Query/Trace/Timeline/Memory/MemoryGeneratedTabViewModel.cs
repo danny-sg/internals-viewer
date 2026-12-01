@@ -42,6 +42,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
     private const string ItemField = "Item";
 
+    private const string ArraySuffix = "[]";
+
     private const int MaximumBytesShown = 16;
 
     private const string SelfName = "this";
@@ -125,6 +127,9 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         var type = history.GetLayoutType(owner.Block);
 
         var definition = MemoryTabTable.Default.Find(history.Store.Layout, type)
+                         ?? (type is not null && history.IsDeclaredArray(owner.Block)
+                             ? new MemoryTab(type + ArraySuffix, type, MemoryTabLayout.Row)
+                             : null)
                          ?? (type is not null && history.Store.Layout.HasUserFields(type)
                              ? new MemoryTab(type, type, MemoryTabLayout.Column)
                              : null);

@@ -10,21 +10,13 @@ public sealed class QueryTreeTextBuilder
 {
     private const string Separator = " | ";
 
-    private const string Arrow = "→ ";
+    private const string Arrow = "->";
 
-    private const string RowIndent = "  ";
+    private const string Branch = "|- ";
 
-    private const string HeaderLine = "│ ";
-
-    private const string Branch = "├─ ";
-
-    private const string LastBranch = "└─ ";
-
-    private const string BranchLine = "│  ";
+    private const string BranchLine = "|  ";
 
     private const string BranchSpace = "   ";
-
-    private const int DepthWidth = 2;
 
     public QueryTreeTextBuilder(QueryTreeScene scene)
     {
@@ -58,6 +50,10 @@ public sealed class QueryTreeTextBuilder
 
     private HashSet<long> Written { get; } = [];
 
+    private List<long> Order { get; } = [];
+
+    private HashSet<long> Repeated { get; } = [];
+
     private List<string> Lines { get; } = [];
 
     private HashSet<long>? Scope { get; set; }
@@ -85,7 +81,22 @@ public sealed class QueryTreeTextBuilder
     }
 
     public string GetRowsText(QueryTreeNode node, int first, int count)
-        => string.Join(Environment.NewLine, GetRowLines(node, first, count).Select(l => l.Text));
+    {
+        Lines.Clear();
+
+        var entries = GetEntries(node, first, count, false);
+
+        var texts = GetTexts(entries);
+
+        for (var index = 0; index < entries.Count; index++)
+        {
+            Lines.Add(texts[index]);
+
+            WriteItems(null, entries[index].Entries, entries[index].Nodes, string.Empty);
+        }
+
+        return string.Join(Environment.NewLine, Lines.Select(l => l.TrimEnd()));
+    }
 
     public string GetRowText(QueryTreeNode node, QueryTreeRow row)
     {
@@ -105,101 +116,137 @@ public sealed class QueryTreeTextBuilder
 
     private static string GetNumberText(int number) => "[" + number.ToString(CultureInfo.InvariantCulture) + "]";
 
-    private static RowLine Format(RowCells line, Columns columns)
+    private static int GetTableSpan(IReadOnlyList<QueryTreeRow> rows, int index)
     {
-        var builder = new StringBuilder();
+        var span = 1;
 
-        if (columns.Offset > 0)
+        while (index + span < rows.Count && rows[index + span].Depth > rows[index].Depth)
         {
-            builder.Append(line.Offset.PadLeft(columns.Offset)).Append(' ');
+            span++;
         }
 
-        builder.Append(' ', line.Depth * DepthWidth);
-
-        var lead = builder.Length;
-
-        if (columns.Indexes[line.Depth] > 0)
-        {
-            builder.Append(line.Index.PadLeft(columns.Indexes[line.Depth])).Append(' ');
-        }
-
-        if (line.Detail is null && line.Cells.Count == 0)
-        {
-            builder.Append(line.Name);
-
-            return new RowLine(line.Row, builder.ToString().TrimEnd(), lead);
-        }
-
-        builder.Append(line.Name.PadRight(columns.Names[line.Depth])).Append(Separator);
-
-        if (line.Cells.Count == 0)
-        {
-            builder.Append(line.Detail);
-
-            return new RowLine(line.Row, builder.ToString().TrimEnd(), lead);
-        }
-
-        builder.Append((line.Detail ?? string.Empty).PadRight(columns.Details[line.Depth]));
-
-        for (var cell = 0; cell < line.Cells.Count; cell++)
-        {
-            builder.Append(Separator).Append(line.Cells[cell].PadRight(columns.Cells[line.Depth][cell]));
-        }
-
-        return new RowLine(line.Row, builder.ToString().TrimEnd(), lead);
+        return span;
     }
 
-    private static Columns GetColumns(List<RowCells> lines)
+    private static void Add(RowEntry entry, List<RowEntry> roots, List<RowEntry> stack)
     {
-        var depthCount = lines.Count == 0 ? 0 : lines.Max(l => l.Depth) + 1;
-
-        var columns = new Columns(lines.Count == 0 ? 0 : lines.Max(l => l.Offset.Length),
-                                  new int[depthCount],
-                                  new int[depthCount],
-                                  new int[depthCount],
-                                  [.. Enumerable.Range(0, depthCount).Select(_ => new List<int>())]);
-
-        foreach (var line in lines)
+        while (stack.Count > 0 && stack[^1].Level >= entry.Level)
         {
-            var depth = line.Depth;
+            stack.RemoveAt(stack.Count - 1);
+        }
 
-            columns.Indexes[depth] = Math.Max(columns.Indexes[depth], line.Index.Length);
+        (stack.Count == 0 ? roots : stack[^1].Entries).Add(entry);
 
-            if (line.Detail is not null || line.Cells.Count > 0)
-            {
-                columns.Names[depth] = Math.Max(columns.Names[depth], line.Name.Length);
-            }
+        stack.Add(entry);
+    }
 
-            if (line.Cells.Count == 0)
+    private static List<string> GetTexts(List<RowEntry> entries)
+    {
+        var texts = new List<string>(entries.Count);
+
+        var start = 0;
+
+        for (var index = 0; index < entries.Count; index++)
+        {
+            if (index < entries.Count - 1 && !entries[index].HasContent)
             {
                 continue;
             }
 
-            columns.Details[depth] = Math.Max(columns.Details[depth], (line.Detail ?? string.Empty).Length);
+            var columns = GetColumns(entries.GetRange(start, index + 1 - start));
 
-            var widths = columns.Cells[depth];
-
-            for (var cell = 0; cell < line.Cells.Count; cell++)
+            for (var run = start; run <= index; run++)
             {
-                if (cell == widths.Count)
+                texts.Add(Format(entries[run], columns));
+            }
+
+            start = index + 1;
+        }
+
+        return texts;
+    }
+
+    private static Columns GetColumns(List<RowEntry> entries)
+    {
+        var columns = new Columns();
+
+        foreach (var entry in entries)
+        {
+            columns.Offset = Math.Max(columns.Offset, entry.Offset.Length);
+
+            columns.Index = Math.Max(columns.Index, entry.Index.Length);
+
+            if (entry.Detail is not null || entry.Cells.Count > 0)
+            {
+                columns.Name = Math.Max(columns.Name, entry.Name.Length);
+            }
+
+            if (entry.Cells.Count == 0)
+            {
+                continue;
+            }
+
+            columns.Detail = Math.Max(columns.Detail, (entry.Detail ?? string.Empty).Length);
+
+            for (var cell = 0; cell < entry.Cells.Count; cell++)
+            {
+                if (cell == columns.Cells.Count)
                 {
-                    widths.Add(0);
+                    columns.Cells.Add(0);
                 }
 
-                widths[cell] = Math.Max(widths[cell], line.Cells[cell].Length);
+                columns.Cells[cell] = Math.Max(columns.Cells[cell], entry.Cells[cell].Length);
             }
         }
 
         return columns;
     }
 
+    private static string Format(RowEntry entry, Columns columns)
+    {
+        var builder = new StringBuilder();
+
+        if (columns.Offset > 0)
+        {
+            builder.Append(entry.Offset.PadLeft(columns.Offset)).Append(' ');
+        }
+
+        if (columns.Index > 0)
+        {
+            builder.Append(entry.Index.PadLeft(columns.Index)).Append(' ');
+        }
+
+        if (entry.Detail is null && entry.Cells.Count == 0)
+        {
+            return builder.Append(entry.Name).ToString().TrimEnd();
+        }
+
+        builder.Append(entry.Name.PadRight(columns.Name)).Append(Separator);
+
+        if (entry.Cells.Count == 0)
+        {
+            return builder.Append(entry.Detail).ToString().TrimEnd();
+        }
+
+        builder.Append((entry.Detail ?? string.Empty).PadRight(columns.Detail));
+
+        for (var cell = 0; cell < entry.Cells.Count; cell++)
+        {
+            builder.Append(Separator).Append(entry.Cells[cell].PadRight(columns.Cells[cell]));
+        }
+
+        return builder.ToString().TrimEnd();
+    }
+
     private bool IsValueVisible(QueryTreeNode node) => !Scene.ValuesHidden.Contains(node.Id);
+
+    private bool IsInScope(long node) => Scope is null || Scope.Contains(node);
 
     private int GetRow(long node, int row) => row >= 0 && row < NodesById[node].Rows.Count ? row : -1;
 
     private List<long> GetChildren(long node, int row) => Children.TryGetValue((node, row), out var children) ? children : [];
 
-    private bool IsInScope(long node) => Scope is null || Scope.Contains(node);
+    private string GetReference(long node) => Numbers.TryGetValue(node, out var number) ? GetNumberText(number) : NodesById[node].Name;
 
     private string Write(List<QueryTreeNode> roots, HashSet<long>? scope = null)
     {
@@ -207,11 +254,24 @@ public sealed class QueryTreeTextBuilder
 
         Numbers.Clear();
 
-        Written.Clear();
+        WriteRoots(roots);
 
+        SetNumbers();
+
+        WriteRoots(roots);
+
+        return string.Join(Environment.NewLine, Lines.Select(l => l.TrimEnd()));
+    }
+
+    private void WriteRoots(List<QueryTreeNode> roots)
+    {
         Lines.Clear();
 
-        SetNumbers(roots);
+        Written.Clear();
+
+        Order.Clear();
+
+        Repeated.Clear();
 
         foreach (var root in roots)
         {
@@ -222,99 +282,68 @@ public sealed class QueryTreeTextBuilder
 
             WriteNode(root, string.Empty, string.Empty);
         }
-
-        return string.Join(Environment.NewLine, Lines.Select(l => l.TrimEnd()));
     }
 
-    private void SetNumbers(List<QueryTreeNode> roots)
+    private void SetNumbers()
     {
-        var order = new List<long>();
-
-        var seen = new HashSet<long>();
-
-        var repeated = new HashSet<long>();
-
-        void Visit(long node)
-        {
-            if (!seen.Add(node))
-            {
-                repeated.Add(node);
-
-                return;
-            }
-
-            order.Add(node);
-
-            if (!IsInScope(node))
-            {
-                return;
-            }
-
-            for (var row = 0; row < NodesById[node].Rows.Count; row++)
-            {
-                GetChildren(node, row).ForEach(Visit);
-            }
-
-            GetChildren(node, -1).ForEach(Visit);
-        }
-
-        roots.ForEach(r => Visit(r.Id));
-
-        var targets = Links.Where(l => seen.Contains(l.Key.Node) && (l.Key.Row < 0 || IsInScope(l.Key.Node)))
+        var targets = Links.Where(l => Written.Contains(l.Key.Node) && (l.Key.Row < 0 || IsInScope(l.Key.Node)))
                            .SelectMany(l => l.Value)
                            .Select(l => l.Target)
                            .ToHashSet();
 
-        foreach (var node in order.Where(n => targets.Contains(n) || repeated.Contains(n)))
+        foreach (var node in Order.Where(n => targets.Contains(n) || Repeated.Contains(n)))
         {
             Numbers[node] = Numbers.Count + 1;
         }
     }
 
-    private void WriteNode(QueryTreeNode node, string headerPrefix, string bodyPrefix)
+    private void WriteNode(QueryTreeNode node, string firstPrefix, string restPrefix)
     {
         if (!Written.Add(node.Id))
         {
-            Lines.Add(headerPrefix + Arrow + GetNumberText(Numbers[node.Id]));
+            Repeated.Add(node.Id);
+
+            Lines.Add(firstPrefix + Arrow + " " + GetReference(node.Id));
 
             return;
         }
 
-        Lines.Add(headerPrefix + GetHeader(node) + GetLinksText(node.Id, -1));
+        Order.Add(node.Id);
+
+        Lines.Add(firstPrefix + GetHeader(node) + GetLinksText(node.Id, -1));
 
         if (!IsInScope(node.Id))
         {
             return;
         }
 
-        var headerChildren = GetChildren(node.Id, -1);
+        WriteItems(node, GetEntries(node, 0, node.Rows.Count, true), GetChildren(node.Id, -1), restPrefix);
+    }
 
-        var rowPrefix = bodyPrefix + (headerChildren.Count > 0 ? HeaderLine : RowIndent);
+    private void WriteItems(QueryTreeNode? owner, List<RowEntry> entries, List<long> nodes, string prefix)
+    {
+        var texts = GetTexts(entries);
 
-        foreach (var line in GetRowLines(node, 0, node.Rows.Count))
+        var count = entries.Count + nodes.Count;
+
+        for (var index = 0; index < count; index++)
         {
-            if (line.Row < 0)
+            var restPrefix = prefix + (index == count - 1 ? BranchSpace : BranchLine);
+
+            if (index >= entries.Count)
             {
-                Lines.Add(rowPrefix + line.Text);
+                WriteNode(NodesById[nodes[index - entries.Count]], prefix + Branch, restPrefix);
 
                 continue;
             }
 
-            Lines.Add(rowPrefix + line.Text + GetLinksText(node.Id, line.Row));
+            var entry = entries[index];
 
-            WriteChildren(GetChildren(node.Id, line.Row), rowPrefix + new string(' ', line.Lead));
-        }
+            var links = owner is not null && entry.Row >= 0 ? GetLinksText(owner.Id, entry.Row) : string.Empty;
 
-        WriteChildren(headerChildren, bodyPrefix);
-    }
+            Lines.Add(prefix + Branch + texts[index] + links);
 
-    private void WriteChildren(List<long> children, string prefix)
-    {
-        for (var index = 0; index < children.Count; index++)
-        {
-            var isLast = index == children.Count - 1;
-
-            WriteNode(NodesById[children[index]], prefix + (isLast ? LastBranch : Branch), prefix + (isLast ? BranchSpace : BranchLine));
+            WriteItems(owner, entry.Entries, entry.Nodes, restPrefix);
         }
     }
 
@@ -353,9 +382,7 @@ public sealed class QueryTreeTextBuilder
 
         foreach (var link in links)
         {
-            builder.Append(' ')
-                   .Append(Arrow)
-                   .Append(Numbers.TryGetValue(link.Target, out var number) ? GetNumberText(number) : NodesById[link.Target].Name);
+            builder.Append(' ').Append(Arrow).Append(' ').Append(GetReference(link.Target));
 
             if (link.Label is { Length: > 0 } label)
             {
@@ -366,69 +393,91 @@ public sealed class QueryTreeTextBuilder
         return builder.ToString();
     }
 
-    private List<RowLine> GetRowLines(QueryTreeNode node, int first, int count)
+    private List<RowEntry> GetEntries(QueryTreeNode node, int first, int count, bool isWithNodes)
     {
-        var lines = new List<RowCells>();
+        var roots = new List<RowEntry>();
+
+        var stack = new List<RowEntry>();
+
+        var tableEnds = new List<int>();
 
         for (var index = first; index < first + count; index++)
         {
-            AddRowCells(node, index, lines);
-        }
+            var row = node.Rows[index];
 
-        var columns = GetColumns(lines);
+            tableEnds.RemoveAll(e => e <= index);
 
-        return [.. lines.Select(l => Format(l, columns))];
-    }
+            var level = row.Depth - tableEnds.Count;
 
-    private void AddRowCells(QueryTreeNode node, int index, List<RowCells> lines)
-    {
-        var row = node.Rows[index];
+            var nodes = isWithNodes ? GetChildren(node.Id, index) : [];
 
-        var isLabelled = row is { Label.Length: > 0, Depth: > 0 };
+            var isLabelled = row is { Label.Length: > 0, Depth: > 0 };
 
-        if (isLabelled)
-        {
-            lines.Add(new RowCells(-1, row.OffsetText, row.Depth - 1, string.Empty, row.Label, null, []));
-        }
-
-        var offset = isLabelled ? string.Empty : row.OffsetText;
-
-        if (row.Headings.Count > 0 && node.Rows.Any(r => r.Depth > row.Depth))
-        {
-            var isNamed = row.Name.Length > 0;
-
-            if (isNamed)
+            if (isLabelled)
             {
-                lines.Add(new RowCells(index, offset, row.Depth, row.Index, row.Name, null, []));
+                Add(new RowEntry(-1, level - 1, row.OffsetText, string.Empty, row.Label, null, [], []), roots, stack);
             }
 
-            lines.Add(new RowCells(isNamed ? -1 : index,
-                                   isNamed ? string.Empty : offset,
-                                   row.Depth + 1,
-                                   string.Empty,
-                                   row.Headings[0],
-                                   row.Headings.Count > 1 ? row.Headings[1] : null,
-                                   [.. row.Headings.Skip(QueryTreeRow.FirstCellHeading)]));
+            var offset = isLabelled ? string.Empty : row.OffsetText;
 
-            return;
+            if (row.Headings.Count > 0 && node.Rows.Any(r => r.Depth > row.Depth))
+            {
+                var heading = row.Headings.Count > 1 ? row.Headings[1] : null;
+
+                List<string> cells = [.. row.Headings.Skip(QueryTreeRow.FirstCellHeading)];
+
+                if (row.Name.Length > 0)
+                {
+                    Add(new RowEntry(index, level, offset, row.Index, row.Name, null, [], nodes), roots, stack);
+
+                    Add(new RowEntry(-1, level + 1, string.Empty, string.Empty, row.Headings[0], heading, cells, []), roots, stack);
+                }
+                else
+                {
+                    tableEnds.Add(index + GetTableSpan(node.Rows, index));
+
+                    Add(new RowEntry(index, level, offset, string.Empty, row.Headings[0], heading, cells, nodes), roots, stack);
+                }
+
+                continue;
+            }
+
+            var value = GetValue(node, row);
+
+            Add(row.IsValue
+                    ? new RowEntry(index, level, offset, row.Index, value ?? string.Empty, null, [], nodes)
+                    : new RowEntry(index, level, offset, row.Index, row.Name, value, [.. row.Cells.Select(c => c.Text)], nodes),
+                roots,
+                stack);
         }
 
-        var value = GetValue(node, row);
-
-        lines.Add(row.IsValue
-                      ? new RowCells(index, offset, row.Depth, row.Index, value ?? string.Empty, null, [])
-                      : new RowCells(index, offset, row.Depth, row.Index, row.Name, value, [.. row.Cells.Select(c => c.Text)]));
+        return roots;
     }
 
-    private readonly record struct RowCells(int Row,
-                                            string Offset,
-                                            int Depth,
-                                            string Index,
-                                            string Name,
-                                            string? Detail,
-                                            List<string> Cells);
+    private sealed record RowEntry(int Row,
+                                   int Level,
+                                   string Offset,
+                                   string Index,
+                                   string Name,
+                                   string? Detail,
+                                   List<string> Cells,
+                                   List<long> Nodes)
+    {
+        public List<RowEntry> Entries { get; } = [];
 
-    private readonly record struct Columns(int Offset, int[] Indexes, int[] Names, int[] Details, List<int>[] Cells);
+        public bool HasContent => Entries.Count > 0 || Nodes.Count > 0;
+    }
 
-    private readonly record struct RowLine(int Row, string Text, int Lead);
+    private sealed class Columns
+    {
+        public int Offset { get; set; }
+
+        public int Index { get; set; }
+
+        public int Name { get; set; }
+
+        public int Detail { get; set; }
+
+        public List<int> Cells { get; } = [];
+    }
 }

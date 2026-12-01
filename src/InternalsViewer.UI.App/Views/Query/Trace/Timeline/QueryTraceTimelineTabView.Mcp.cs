@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Mcp.Models.Context.Queries;
-using InternalsViewer.Mcp.Models.Context.Queries.Enums;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls;
@@ -13,7 +12,10 @@ using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
+using InternalsViewer.UI.App.Services.Mcp;
 using InternalsViewer.UI.App.Services.Query.Trace;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
@@ -136,7 +138,7 @@ public sealed partial class QueryTraceTimelineTabView : ITraceTimelineController
             SelectedNode = TraceTimeline.GetSelectedCall()?.Node,
             SelectedCallIndex = TraceTimeline.GetSelectedCall()?.CallIndex ?? -1,
             PinnedPositions = TraceTimeline.PinnedPositionCount,
-            Indicator = TraceTimeline.Indicator is { } indicator ? GetIndicator(indicator, TraceTimeline.IndicatorStep) : null,
+            Indicator = McpIndicatorHelper.GetIndicator(TraceTimeline.Indicator, TraceTimeline.IndicatorStep),
             Options = [.. TimelineOptions.Select(o => new McpOption(o.Key, o.Label, o.Group, o.Get(this), IsChoice: o.IsChoice))],
             Tracks =
             [
@@ -248,52 +250,27 @@ public sealed partial class QueryTraceTimelineTabView : ITraceTimelineController
 
     public Guid ShowIndicator(McpIndicatorRequest request)
     {
-        var indicator = new TraceIndicator(Guid.NewGuid(), [.. request.Steps.Select(GetStep)]);
+        var indicator = new TraceIndicator<TraceIndicatorTarget>(Guid.NewGuid(), [.. request.Steps.Select(GetStep)]);
 
         TraceTimeline.ShowIndicator(indicator);
 
         return indicator.Id;
     }
 
-    public async Task<McpIndicatorResult?> WaitForIndicatorAsync(Guid id, TimeSpan timeout)
+    public Task<McpIndicatorResult?> WaitForIndicatorAsync(Guid id, TimeSpan timeout)
     {
         var closed = TraceTimeline.GetIndicatorClose(id) ?? throw new InvalidOperationException($"No indicator {id}.");
 
-        try
-        {
-            var result = await closed.WaitAsync(timeout);
-
-            return new McpIndicatorResult(GetClose(result.Reason), result.Step, result.Steps);
-        }
-        catch (TimeoutException)
-        {
-            return null;
-        }
+        return McpIndicatorHelper.WaitAsync(closed, timeout);
     }
 
     public bool ClearIndicator() => TraceTimeline.CloseIndicator(TraceIndicatorClose.Cleared);
 
-    private static TraceIndicatorStep GetStep(McpIndicatorStep step)
+    private static TraceIndicatorStep<TraceIndicatorTarget> GetStep(McpIndicatorStep step)
         => new([.. step.Targets.Select(t => new TraceIndicatorTarget(t.Node, t.CallIndex, t.Label))],
                step.Comment,
                step.HasNext,
                step.Playhead);
-
-    private static McpIndicator GetIndicator(TraceIndicator indicator, int step)
-    {
-        var shown = indicator.Steps[step];
-
-        return new McpIndicator(indicator.Id, shown.Comment, shown.Targets.Length, shown.HasNext, step, indicator.Steps.Length);
-    }
-
-    private static McpIndicatorClose GetClose(TraceIndicatorClose close) => close switch
-    {
-        TraceIndicatorClose.Next => McpIndicatorClose.Next,
-        TraceIndicatorClose.Stopped => McpIndicatorClose.Stopped,
-        TraceIndicatorClose.Replaced => McpIndicatorClose.Replaced,
-        TraceIndicatorClose.Cleared => McpIndicatorClose.Cleared,
-        _ => McpIndicatorClose.Gone
-    };
 
     private static McpTimelineTrack GetTrack(TraceTickTrack track, IReadOnlySet<string> hidden)
         => new(track.Name,

@@ -35,6 +35,10 @@ internal sealed class TestDocument : IMcpTab
 
     public McpTraceTimeline? TimelineState { get; init; }
 
+    public object? TreeCommands { get; init; }
+
+    public List<McpQueryTree> Trees { get; init; } = [];
+
     public Task<TabContext> GetContextAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<TabContext>(new QueryContext
         {
@@ -45,12 +49,13 @@ internal sealed class TestDocument : IMcpTab
             Run = Run,
             IsTraceLoading = IsTraceLoading,
             Timeline = TimelineState,
+            Trees = Trees,
             Selection = Recorded.Selection
         });
 
     public Task RunAsync<TCommands>(Func<TCommands, Task> command, CancellationToken cancellationToken = default)
         where TCommands : class
-        => (Recorded as TCommands ?? TimelineCommands as TCommands) is { } target
+        => (Recorded as TCommands ?? TimelineCommands as TCommands ?? TreeCommands as TCommands) is { } target
             ? command(target)
             : throw new NotSupportedException($"No {typeof(TCommands).Name} commands.");
 
@@ -58,7 +63,7 @@ internal sealed class TestDocument : IMcpTab
         Func<TCommands, Task<TResult>> command,
         CancellationToken cancellationToken = default)
         where TCommands : class
-        => (Recorded as TCommands ?? TimelineCommands as TCommands) is { } target
+        => (Recorded as TCommands ?? TimelineCommands as TCommands ?? TreeCommands as TCommands) is { } target
             ? command(target)
             : throw new NotSupportedException($"No {typeof(TCommands).Name} commands.");
 }

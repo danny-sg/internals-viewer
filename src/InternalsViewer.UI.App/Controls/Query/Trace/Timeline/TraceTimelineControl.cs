@@ -7,6 +7,8 @@ using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Enums;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Memory;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Operators;
@@ -247,6 +249,10 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
 
     private readonly SKPathBuilder _pathBuilder = new();
 
+    private readonly TraceIndicatorState<TraceIndicatorTarget> _indicator = new();
+
+    private readonly TraceIndicatorOverlay _indicatorOverlay;
+
     private readonly Dictionary<int, SKColor> _colours = [];
 
     private readonly Dictionary<int, string> _labels = [];
@@ -348,9 +354,13 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
 
         Children.Add(_keyboardHost);
 
-        _indicatorText.SizeChanged += OnIndicatorTextSizeChanged;
+        _indicatorOverlay = new TraceIndicatorOverlay(() => _canvas.Invalidate());
 
-        Children.Add(_indicatorText);
+        _indicator.StepChanged += OnIndicatorStepChanged;
+
+        _indicator.Closed += OnIndicatorClosed;
+
+        Children.Add(_indicatorOverlay.Text);
 
         Children.Add(_minimap);
 
@@ -649,7 +659,9 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
 
         CloseIndicator(TraceIndicatorClose.Gone);
 
-        _indicatorText.SizeChanged -= OnIndicatorTextSizeChanged;
+        _indicator.StepChanged -= OnIndicatorStepChanged;
+
+        _indicator.Closed -= OnIndicatorClosed;
 
         if (_playTimer is not null)
         {
@@ -689,6 +701,8 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
         _inUseItem.Click -= OnMemoryModeClick;
 
         _paints.Dispose();
+
+        _indicatorOverlay.Dispose();
 
         _pathBuilder.Dispose();
 
@@ -873,6 +887,8 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
         AppliedTheme = ActualTheme;
 
         _paints.Apply(ActualTheme == ElementTheme.Dark);
+
+        _indicatorOverlay.Paints.Apply(ActualTheme == ElementTheme.Dark, _paints.Accent);
 
         _minimapMarkers = null;
 

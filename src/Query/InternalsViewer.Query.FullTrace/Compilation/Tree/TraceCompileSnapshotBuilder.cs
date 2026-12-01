@@ -2970,7 +2970,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 IsList =item.Type != TraceCompileNodeType.EmbeddedObject && Definition.IsList(classes),
                 IsNested = item.IsNested,
                 Headings = GetHeadings(item, headings, columns),
-                Cells = GetCells(item, headings, columns, third),
+                Cells = GetCells(item, headings, columns, third, children),
                 IsCurrent = item.IsCurrent,
                 IsSteppable = step.IsSteppable,
                 PreviousStep = step.Previous,
@@ -3169,7 +3169,11 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
         return [.. shown, .. columns];
     }
 
-    private List<TraceCompileProperty> GetCells(Item item, IReadOnlyList<string> headings, List<string> columns, string? third)
+    private List<TraceCompileProperty> GetCells(Item item,
+                                                IReadOnlyList<string> headings,
+                                                List<string> columns,
+                                                string? third,
+                                                ILookup<long, Item> children)
     {
         List<TraceCompileProperty> cells = headings.Count > ThirdHeading && IsHeadingShown(item, headings, ThirdHeading)
             ? [new TraceCompileProperty(headings[ThirdHeading], third ?? string.Empty)]
@@ -3177,9 +3181,15 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
 
         return [.. cells,
                 .. columns.Select(c => new TraceCompileProperty(c,
-                                                                GetPropertyText(item, c) ?? string.Empty,
+                                                                GetLinkedName(item, c, children)
+                                                                ?? GetPropertyText(item, c)
+                                                                ?? string.Empty,
                                                                 Address: GetPointerAddress(item, c)))];
     }
+
+    private string? GetLinkedName(Item item, string field, ILookup<long, Item> children)
+        => children[item.Key].FirstOrDefault(c => c.Edge?.Field == field)?.Name
+           ?? item.LinkFields.Where(l => l.Value == field && Items.ContainsKey(l.Key)).Select(l => Items[l.Key].Name).FirstOrDefault();
 
     private IEnumerable<string> GetTickedFields(Item item)
         => GetDefaultFields(item.LayoutClass).Where(f => !item.UnusedFields.Contains(f) && !fields.IsHidden(item.LayoutClass, f))

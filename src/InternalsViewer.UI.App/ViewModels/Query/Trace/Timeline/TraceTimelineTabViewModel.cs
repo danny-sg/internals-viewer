@@ -289,6 +289,19 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     public void OpenExecutionTree() => OpenTree(QueryTreeMode.Execution);
 
+    public QueryTreeViewModel ShowTree(QueryTreeMode mode, bool isActivating)
+    {
+        if (isActivating || !TreeDocuments.ContainsKey(mode))
+        {
+            OpenTree(mode);
+        }
+
+        return (QueryTreeViewModel)TreeDocuments[mode].Content;
+    }
+
+    public List<(QueryTreeViewModel Tree, bool IsVisible)> GetTrees()
+        => [.. TreeDocuments.Values.Select(d => ((QueryTreeViewModel)d.Content, IsSelected(d)))];
+
     public void OpenHashTable(ulong group, TraceHashPart? part)
     {
         OpenHashTable(group, -1, -1, isBelowPlan: false);
@@ -921,10 +934,12 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     }
 
     private QueryTreeViewModel? GetShownTree(QueryTreeMode mode)
-        => TreeDocuments.TryGetValue(mode, out var document)
-           && ReferenceEquals(Query.Layout.Dock.FindGroup(document)?.SelectedDocument, document)
+        => TreeDocuments.TryGetValue(mode, out var document) && IsSelected(document)
             ? document.Content as QueryTreeViewModel
             : null;
+
+    private bool IsSelected(DocumentViewModel document)
+        => ReferenceEquals(Query.Layout.Dock.FindGroup(document)?.SelectedDocument, document);
 
     private TraceMemoryWrites? GetRowReturnMarks()
     {

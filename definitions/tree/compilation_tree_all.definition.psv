@@ -530,7 +530,9 @@ Field|CQueryScan|Query|Collapse
 Field|CRunTimeTypeInfo|Parameter|Own
 Field|CRangeArgs|Start Key|Link,Property
 Field|CRangeArgs|End Key|Link,Property
+Field|CRangeEnumeratorMult|Ranges|Own,Container
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
+Field|CRangeEnumeratorMult::CRangeElem|First Range Index|Property
 Field|CRangeEnumeratorSingle|Executor|Own,Container
 Field|CRangeEnumeratorSingle|Range Interval|Container
 Field|CRangeInterval|Program|On

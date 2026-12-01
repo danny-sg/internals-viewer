@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using Microsoft.UI.Input;
@@ -113,6 +115,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     {
         InitializeComponent();
 
+        IndicatorOverlay = new TraceIndicatorOverlay(TreeCanvas.Invalidate);
+
+        RootGrid.Children.Add(IndicatorOverlay.Text);
+
         TreeCanvas.PaintSurface += OnPaintSurface;
         TreeCanvas.PointerPressed += OnPointerPressed;
         TreeCanvas.PointerMoved += OnPointerMoved;
@@ -140,6 +146,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     public event EventHandler<bool>? OffsetVisibleChanged;
 
     private QueryTreePaints Paints { get; } = new();
+
+    private TraceIndicatorOverlay IndicatorOverlay { get; }
 
     private CanvasViewport Viewport { get; } = new();
 
@@ -212,6 +220,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetHover(null, null);
 
+        SetIndicator(null);
+
+        IndicatorOverlay.Dispose();
+
         Paints.Dispose();
     }
 
@@ -259,6 +271,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         Paints.Step = GetColour(StepProbe, Paints.Step);
         Paints.Progress = GetColour(ProgressProbe, Paints.Progress);
         Paints.Active = GetColour(ActiveProbe, Paints.Active);
+
+        IndicatorOverlay.Paints.Apply(ActualTheme == ElementTheme.Dark, Paints.Accent);
     }
 
     private static SKColor GetColour(Border probe, SKColor fallback)
@@ -297,6 +311,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         ShowFocus(scene);
 
+        RevealPendingIndicator();
+
         if (HoverPoint is { } point)
         {
             UpdateHover(point);
@@ -334,6 +350,19 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return;
         }
 
+        IsRevealPending = false;
+
+        if (Indicator is { } indicator && IndicatorOverlay.Press(ToSkPoint(point.Position), indicator))
+        {
+            HideToolTip();
+
+            TreeCanvas.CapturePointer(e.Pointer);
+
+            e.Handled = true;
+
+            return;
+        }
+
         IsPressed = true;
 
         IsPanning = false;
@@ -362,6 +391,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
     {
         var position = e.GetCurrentPoint(TreeCanvas).Position;
+
+        if (IndicatorOverlay.Drag(ToSkPoint(position)))
+        {
+            e.Handled = true;
+
+            return;
+        }
 
         if (!IsPressed)
         {
@@ -401,8 +437,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (!IsPressed)
+        if (IndicatorOverlay.Release() || !IsPressed)
         {
+            TreeCanvas.ReleasePointerCapture(e.Pointer);
+
+            UpdateHover(e.GetCurrentPoint(TreeCanvas).Position);
+
             return;
         }
 
@@ -477,6 +517,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private void EndPointer()
     {
+        IndicatorOverlay.Release();
+
         IsPressed = false;
 
         IsPanning = false;
@@ -518,6 +560,19 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private void UpdateHover(Point position)
     {
         HoverPoint = position;
+
+        if (IndicatorOverlay.GetHit(ToSkPoint(position)) is { } indicatorHit)
+        {
+            SetHover(null, null);
+
+            SetHoveredConnection(null);
+
+            HideToolTip();
+
+            SetCursor(indicatorHit == TraceIndicatorHit.Body ? InputSystemCursorShape.SizeAll : InputSystemCursorShape.Hand);
+
+            return;
+        }
 
         var node = HitTest(position);
 
@@ -591,6 +646,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         var position = e.GetPosition(TreeCanvas);
+
+        if (IndicatorOverlay.GetHit(ToSkPoint(position)) is not null)
+        {
+            e.Handled = true;
+
+            return;
+        }
 
         if (HitResizeEdge(position) is { } edge)
         {
@@ -933,6 +995,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var delta = point.Properties.MouseWheelDelta;
 
+        IsRevealPending = false;
+
         HideToolTip();
 
         var changed = point.Properties.IsHorizontalMouseWheel
@@ -959,6 +1023,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private void OnRightTapped(object sender, RightTappedRoutedEventArgs e)
     {
         var point = e.GetPosition(TreeCanvas);
+
+        if (IndicatorOverlay.GetHit(ToSkPoint(point)) is not null)
+        {
+            e.Handled = true;
+
+            return;
+        }
 
         var menu = new MenuFlyout();
 
@@ -1221,6 +1292,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private void OnScrollBarScroll(object sender, ScrollEventArgs e)
     {
+        IsRevealPending = false;
+
         var horizontal = ReferenceEquals(sender, HorizontalScrollBar) ? (float)e.NewValue : Viewport.OffsetX;
 
         var vertical = ReferenceEquals(sender, VerticalScrollBar) ? (float)e.NewValue : Viewport.OffsetY;

@@ -24,7 +24,7 @@ Rules that always apply:
 
 Tools are named after their area: query_, page_, allocations_, index_ and columnstore_, and query_page_ for a page open in
 a Query tab's page dock. The trace_ tools drive the Trace Timeline and the show_ tools open a thing in the app. The guide
-tool explains each group (app, events, engine-symbols, full-trace-investigations, trace-timeline, page-viewer,
+tool explains each group (app, events, engine-symbols, full-trace-investigations, trace-timeline, query-tree, page-viewer,
 allocations, columnstore, index-seek, index-scan, the deep dives and source). Read a group's guide before using it.
 
 Explaining: go top-down. Start with what the query asks and the plan in execution order, then what each operator did

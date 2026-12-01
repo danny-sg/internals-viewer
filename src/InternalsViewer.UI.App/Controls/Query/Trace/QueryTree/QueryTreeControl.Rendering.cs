@@ -100,6 +100,8 @@ public sealed partial class QueryTreeControl
 
         if (Scene is not { } scene)
         {
+            IndicatorOverlay.Hide();
+
             return;
         }
 
@@ -148,6 +150,8 @@ public sealed partial class QueryTreeControl
         {
             DrawResize(canvas, resized, view);
         }
+
+        DrawIndicator(canvas, scene);
     }
 
     private double GetFitWidth(QueryTreeNode node, QueryTreeRow? row)

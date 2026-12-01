@@ -4,7 +4,6 @@ using InternalsViewer.Mcp.Documents;
 using InternalsViewer.Mcp.Formatting;
 using InternalsViewer.Mcp.Interfaces.Commands;
 using InternalsViewer.Mcp.Models.Context.Queries;
-using InternalsViewer.Mcp.Models.Context.Queries.Enums;
 using InternalsViewer.Mcp.Tabs;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
@@ -662,7 +661,7 @@ public sealed class TraceTimelineTools(McpDocumentResolver documents)
 
         if (result is not null)
         {
-            return DescribeResult(result);
+            return Format.IndicatorResult(result);
         }
 
         var open = (await scope.ReadContextAsync(cancellationToken)).Timeline?.Indicator;
@@ -670,27 +669,6 @@ public sealed class TraceTimelineTools(McpDocumentResolver documents)
         var at = open is { Steps: > 1 } shown && shown.Id == id ? $" at step {shown.Step + 1} of {shown.Steps}" : string.Empty;
 
         return $"Still open{at} after {timeout.TotalSeconds:N0} seconds. Call trace_indicate_wait with id {id} to keep waiting.";
-    }
-
-    private static string DescribeResult(McpIndicatorResult result)
-    {
-        var isWalkthrough = result.Steps > 1;
-
-        var isLast = result.Step >= result.Steps - 1;
-
-        return result.Reason switch
-        {
-            McpIndicatorClose.Next when isWalkthrough => $"The user went through all {result.Steps} steps.",
-            McpIndicatorClose.Next => "The user pressed Next. Go on to the next step.",
-            McpIndicatorClose.Stopped when isWalkthrough && isLast =>
-                $"The user reached the last of the {result.Steps} steps and closed it. The walkthrough is done.",
-            McpIndicatorClose.Stopped when isWalkthrough =>
-                $"The user closed the walkthrough at step {result.Step + 1} of {result.Steps}. Stop here unless they ask for more.",
-            McpIndicatorClose.Stopped => "The user closed it. Stop the walkthrough here unless they ask for more.",
-            McpIndicatorClose.Replaced => "A newer indicator replaced it.",
-            McpIndicatorClose.Cleared => "It was cleared.",
-            _ => "The Trace Timeline closed or the run changed, so it is gone."
-        };
     }
 
     private async Task<(McpIndicatorStep Step, string Described)> ResolveStepAsync(McpDocumentScope scope,

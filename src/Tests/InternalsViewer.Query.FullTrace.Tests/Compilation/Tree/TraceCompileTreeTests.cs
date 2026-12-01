@@ -2234,39 +2234,7 @@ public class TraceCompileTreeTests
     [Fact]
     public void A_Multi_Range_Enumerator_Lists_Each_Range_It_Holds()
     {
-        const ulong First = Rowset;
-
-        const ulong Second = Executor;
-
-        const ulong Third = Value;
-
-        var store = Build([Block(Iterator, 0x220, 140), Block(Wrapper, 0x20, 140), Block(Inputs, 0x30, 140),
-                           Block(First, 0x20, 140), Block(Second, 0x20, 140), Block(Third, 0x20, 140)],
-                          [(150, Iterator + 0x1D0, BitConverter.GetBytes(Wrapper)),
-                           (150, Wrapper + 0x08, BitConverter.GetBytes(-2)),
-                           (150, Wrapper + 0x10, BitConverter.GetBytes(Inputs)),
-                           (150, Inputs, BitConverter.GetBytes(First)),
-                           (150, Inputs + 0x10, BitConverter.GetBytes(Second)),
-                           (150, Inputs + 0x20, BitConverter.GetBytes(Third)),
-                           (150, First, BitConverter.GetBytes(PrimaryVtable)),
-                           (150, Second, BitConverter.GetBytes(PrimaryVtable)),
-                           (150, Third, BitConverter.GetBytes(PrimaryVtable))]);
-
-        Dictionary<ulong, string> classes = new()
-        {
-            [Wrapper] = "CRangeEnumeratorMult",
-            [First] = "CRangeEnumeratorSingle",
-            [Second] = "CRangeEnumeratorSingle",
-            [Third] = "CRangeEnumeratorSingle"
-        };
-
-        var tree = TraceCompileTree.Build(store,
-                                          Compile,
-                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                          [Construct(Iterator, "CQScanRangeNew", 140)],
-                                          (a, _) => classes.GetValueOrDefault(a));
-
-        var snapshot = tree.GetSnapshot(At(160), 1);
+        var snapshot = BuildMultiRange();
 
         var owner = snapshot.Nodes.Single(n => n.Name == "CRangeEnumeratorMult");
 
@@ -2274,8 +2242,24 @@ public class TraceCompileTreeTests
 
         var ranges = elements.Select(e => snapshot.Nodes.Single(n => n.Parent == e.Key).Address);
 
-        Assert.Equal((true, "0,1,2", $"{First},{Second},{Third}"),
+        Assert.Equal((true, "0,1,2", $"{Rowset},{Executor},{Value}"),
                      (owner.IsList, string.Join(",", elements.Select(e => e.Index)), string.Join(",", ranges)));
+    }
+
+    [Fact]
+    public void A_Range_Element_Names_The_Range_It_Leads_To_And_Lists_Its_First_Range_Index()
+    {
+        var snapshot = BuildMultiRange();
+
+        var owner = snapshot.Nodes.Single(n => n.Name == "CRangeEnumeratorMult");
+
+        var elements = snapshot.Nodes.Where(n => n.Parent == owner.Key).OrderBy(n => n.Index).ToList();
+
+        string GetCells(string name) => string.Join(",", elements.Select(e => e.Cells.Single(c => c.Name == name).Value));
+
+
+        Assert.Equal(("CRangeEnumeratorSingle,CRangeEnumeratorSingle,CRangeEnumeratorSingle", "0,1,2"),
+                     (GetCells("Range"), GetCells("First Range Index")));
     }
 
     [Fact]
@@ -3277,6 +3261,46 @@ public class TraceCompileTreeTests
                                           [Reference] = (RuntimeValue, At(145))
                                       },
                                       getRecord: (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null);
+    }
+
+    private static TraceCompileSnapshot BuildMultiRange()
+    {
+        const ulong First = Rowset;
+
+        const ulong Second = Executor;
+
+        const ulong Third = Value;
+
+        var store = Build([Block(Iterator, 0x220, 140), Block(Wrapper, 0x20, 140), Block(Inputs, 0x30, 140),
+                           Block(First, 0x20, 140), Block(Second, 0x20, 140), Block(Third, 0x20, 140)],
+                          [(150, Iterator + 0x1D0, BitConverter.GetBytes(Wrapper)),
+                           (150, Wrapper + 0x08, BitConverter.GetBytes(-2)),
+                           (150, Wrapper + 0x10, BitConverter.GetBytes(Inputs)),
+                           (150, Inputs, BitConverter.GetBytes(First)),
+                           (150, Inputs + 0x10, BitConverter.GetBytes(Second)),
+                           (150, Inputs + 0x20, BitConverter.GetBytes(Third)),
+                           (155, Inputs + 0x08, BitConverter.GetBytes(0)),
+                           (155, Inputs + 0x18, BitConverter.GetBytes(1)),
+                           (155, Inputs + 0x28, BitConverter.GetBytes(2)),
+                           (150, First, BitConverter.GetBytes(PrimaryVtable)),
+                           (150, Second, BitConverter.GetBytes(PrimaryVtable)),
+                           (150, Third, BitConverter.GetBytes(PrimaryVtable))]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Wrapper] = "CRangeEnumeratorMult",
+            [First] = "CRangeEnumeratorSingle",
+            [Second] = "CRangeEnumeratorSingle",
+            [Third] = "CRangeEnumeratorSingle"
+        };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Iterator, "CQScanRangeNew", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        return tree.GetSnapshot(At(160), 1);
     }
 
     private static TraceCompileTree BuildJump()

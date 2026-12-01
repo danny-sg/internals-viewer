@@ -372,6 +372,8 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public string? GetLayoutType(int block) => Labels.GetLayoutType(block);
 
+    public bool IsDeclaredArray(int block) => Labels.IsDeclaredArray(block);
+
     public string GetTypeName(int block) => Labels.GetTypeName(block);
 
     public CallTreeNode? GetWriter(int replayNodeIndex) => replayNodeIndex >= 0 ? Trace?.Store.Timeline.GetNode(replayNodeIndex) : null;

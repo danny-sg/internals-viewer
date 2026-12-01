@@ -18,5 +18,7 @@ public sealed record QueryContext : TabContext, IAreaContext
 
     public McpTraceTimeline? Timeline { get; init; }
 
+    public List<McpQueryTree> Trees { get; init; } = [];
+
     public bool IsTraceLoading { get; init; }
 }

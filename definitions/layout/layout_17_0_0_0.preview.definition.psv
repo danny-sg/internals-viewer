@@ -262,3 +262,4 @@ ParamID|Type|0x18|8|{0:ulong:typeinfo}||
 ParamID|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
 ParamID|Ordinal|0x3C|4|Number||ParamID::ParamID
 ParamID|Name|0x40|8|Text||ParamID::ParamID
+CRangeEnumeratorMult::CRangeElem|First Range Index|0x08|4|{0:int:names[-1=None]}||CRangeEnumeratorMult::PrepareForExec
