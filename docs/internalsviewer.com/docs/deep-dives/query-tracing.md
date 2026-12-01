@@ -6,7 +6,7 @@ The Query view runs your SQL while recording what the storage engine does, then 
 
 When you press Execute, Internals Viewer runs a sequence of steps on its connection:
 
-1. **Create an Extended Events session** named `QueryReplay_<guid>`, capturing the events listed below. The session is filtered to the connection's own `@@SPID`, so only this query's activity is recorded - not everything else happening on the server. The session writes to an event file target (`.xel`) in the **Trace Path** from [Settings](/docs/user-guide/settings#use-local-directory), or the SQL Server log directory when **Use Local Directory** is off.
+1. **Create an Extended Events session** named `QueryReplay_<guid>`, capturing the events listed below. Before it creates the session, the app asks the server which of these events it has and leaves out any it does not, for example `column_store_fast_string_equals` on SQL Server 2019. The omitted names are shown in the progress messages. The session is filtered to the connection's own `@@SPID`, so only this query's activity is recorded - not everything else happening on the server. The session writes to an event file target (`.xel`) in the **Trace Path** from [Settings](/docs/user-guide/settings#use-local-directory), or the SQL Server log directory when **Use Local Directory** is off.
 
 2. **`CHECKPOINT`** - if the buffer pool is being cleared, dirty pages are flushed first so they can be dropped.
 
@@ -16,7 +16,7 @@ When you press Execute, Internals Viewer runs a sequence of steps on its connect
 
 5. **Start the session and run the query.** The rows are read and counted but discarded - the interest is in what the engine did, not the results.
 
-6. **Stop and drop the session.** This runs even if the query fails or is cancelled, so no orphaned sessions are left on the server.
+6. **Stop and drop the session.** This runs even if the query fails or is cancelled. If the query's connection is lost, the session is dropped on a new connection. If the app is closed in the middle of a trace, the session stays on the server until the next trace on that server, which first drops any `QueryReplay_` session whose connection no longer exists.
 
 ## The events captured
 
