@@ -1,7 +1,5 @@
-using System;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
-using InternalsViewer.Query.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using SkiaSharp;
 

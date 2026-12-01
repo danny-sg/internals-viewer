@@ -20,9 +20,11 @@
         <ProjectReference Include="..\InternalsViewer.Query.SourceGenerators\InternalsViewer.Query.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="$(AssemblyName).IntegrationTests" />
         <InternalsVisibleTo Include="$(AssemblyName).Tests" />
         <InternalsVisibleTo Include="$(AssemblyName).FullTrace" />
         <InternalsVisibleTo Include="$(AssemblyName).FullTrace.Tests" />
+        <InternalsVisibleTo Include="$(AssemblyName).FullTrace.Benchmarks" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,8 +1,6 @@
-using System;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using SkiaSharp;
-using Windows.Foundation;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Timeline;
 

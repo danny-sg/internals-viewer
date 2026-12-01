@@ -2,7 +2,6 @@ using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Internals.Engine.Database.Enums;
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Internals.Helpers;
-using InternalsViewer.UI.App.Helpers;
 
 namespace InternalsViewer.UI.App.Models.Allocations;
 

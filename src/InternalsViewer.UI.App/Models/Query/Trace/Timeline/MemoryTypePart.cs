@@ -1,5 +1,3 @@
-using System;
-
 namespace InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 
 public sealed record MemoryTypePart(string Text, Action? Open)

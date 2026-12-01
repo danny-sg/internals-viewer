@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using System;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.Events.Latches;
 using InternalsViewer.Query.Events.Operators;

@@ -9,7 +9,6 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using SkiaSharp;
 using SkiaSharp.Views.Windows;
-using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Drawing;
@@ -19,6 +18,7 @@ using Windows.UI.Core;
 using InternalsViewer.UI.App.ViewModels.Allocation;
 using Color = Windows.UI.Color;
 using InternalsViewer.UI.App.Models.Allocations;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.Controls.Allocation;
 

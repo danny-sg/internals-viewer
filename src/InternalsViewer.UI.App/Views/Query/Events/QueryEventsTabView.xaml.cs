@@ -1,4 +1,3 @@
-using System;
 using System.ComponentModel;
 using Windows.System;
 using Windows.UI.Core;

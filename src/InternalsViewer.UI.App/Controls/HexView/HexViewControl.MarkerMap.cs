@@ -1,5 +1,4 @@
-﻿using System;
-using InternalsViewer.UI.App.Models;
+﻿using InternalsViewer.UI.App.Models;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;

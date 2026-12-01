@@ -1,4 +1,3 @@
-using System;
 using System.Text.RegularExpressions;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models;

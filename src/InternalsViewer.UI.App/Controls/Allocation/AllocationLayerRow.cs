@@ -5,6 +5,7 @@ using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Internals.Engine.Database.Enums;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Allocations;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.Controls.Allocation;
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using InternalsViewer.Query.Events.Parsing;
 using InternalsViewer.Query.FullTrace.Symbols.Enums;
 
@@ -47,6 +48,10 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
 
     private const string NameEnd = "@@";
 
+    private const string ConstQualifier = " const";
+
+    private const string ScopeSeparator = "::";
+
     private const string MemberAccessCodes = "ABEFIJMNQRUV";
 
     private const string StaticAccessCodes = "CDKLST";
@@ -88,13 +93,11 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
 
         var encodedReturn = decoratedName[code.End..];
 
-        var decoded = DecodeReturnType(encodedReturn, decoratedName[1..code.Start]);
+        returnType = DecodeReturnType(encodedReturn, decoratedName[1..code.Start], strings);
 
         MarkEnums(parameters, first, decoratedName, strings);
 
         type = code.Type;
-
-        returnType = decoded is null || strings is null ? decoded : strings.Intern(decoded);
 
         hasReturnBuffer = IsClassReturnedByValue(encodedReturn);
 
@@ -268,23 +271,20 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
     private static bool IsClassReturnedByValue(ReadOnlySpan<char> encoded)
         => encoded is ['?', 'A' or 'B' or 'C' or 'D', 'U' or 'V' or 'T', ..];
 
-    private static string? DecodeReturnType(ReadOnlySpan<char> encoded, ReadOnlySpan<char> functionNames)
+    private static string? DecodeReturnType(ReadOnlySpan<char> encoded, ReadOnlySpan<char> functionNames, StringInternPool? strings)
     {
         if (encoded.IsEmpty)
         {
             return null;
         }
 
-        if (DecodeClass(encoded) is { } className)
-        {
-            return className;
-        }
+        return DecodeClass(encoded, strings)
+               ?? DecodeEnum(encoded, functionNames, strings)
+               ?? Intern(GetPrimitiveReturnType(encoded), strings);
+    }
 
-        if (DecodeEnum(encoded, functionNames) is { } enumName)
-        {
-            return enumName;
-        }
-
+    private static string? GetPrimitiveReturnType(ReadOnlySpan<char> encoded)
+    {
         if (encoded is ['_', var extended, ..])
         {
             return extended switch
@@ -322,7 +322,7 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
         };
     }
 
-    private static string? DecodeClass(ReadOnlySpan<char> encoded)
+    private static string? DecodeClass(ReadOnlySpan<char> encoded, StringInternPool? strings)
     {
         var position = 2;
 
@@ -365,10 +365,29 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
             return null;
         }
 
-        return indirection is { } pointer ? $"{name}{(isConst ? " const" : "")} {(pointer == 'A' ? '&' : '*')}" : name.ToString();
+        if (indirection is not { } pointer)
+        {
+            return GetText(name, strings);
+        }
+
+        var qualifier = isConst ? ConstQualifier : string.Empty;
+
+        var length = name.Length + qualifier.Length + 2;
+
+        var buffer = length <= TypeNameText.MaximumStackType ? stackalloc char[length] : new char[length];
+
+        name.CopyTo(buffer);
+
+        qualifier.CopyTo(buffer[name.Length..]);
+
+        buffer[^2] = ' ';
+
+        buffer[^1] = pointer == 'A' ? '&' : '*';
+
+        return GetText(buffer, strings);
     }
 
-    private static string? DecodeEnum(ReadOnlySpan<char> encoded, ReadOnlySpan<char> functionNames)
+    private static string? DecodeEnum(ReadOnlySpan<char> encoded, ReadOnlySpan<char> functionNames, StringInternPool? strings)
     {
         var text = encoded is ['?', 'A' or 'B' or 'C' or 'D', ..] ? encoded[2..] : encoded;
 
@@ -386,72 +405,146 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
             return null;
         }
 
-        position++;
+        var scopes = text[(position + 1)..];
 
-        var scopes = new List<Range>();
+        var end = GetScopeEnd(scopes);
 
-        while (position < text.Length && text[position] != '@')
+        if (end < 0)
         {
-            if (char.IsAsciiDigit(text[position]))
-            {
-                scopes.Add(position..(position + 1));
+            return null;
+        }
 
+        scopes = scopes[..end];
+
+        var length = EnumPrefix.Length + name.Length;
+
+        for (var at = 0; at < scopes.Length; at = GetNextScope(scopes, at))
+        {
+            if (!TryGetScope(scopes, at, name, functionNames, out var scope))
+            {
+                return Intern(EnumKeyword, strings);
+            }
+
+            length += scope.Length + ScopeSeparator.Length;
+        }
+
+        var buffer = length <= TypeNameText.MaximumStackType ? stackalloc char[length] : new char[length];
+
+        EnumPrefix.CopyTo(buffer);
+
+        var offset = length - name.Length;
+
+        name.CopyTo(buffer[offset..]);
+
+        for (var at = 0; at < scopes.Length; at = GetNextScope(scopes, at))
+        {
+            var scope = GetScope(scopes, at, name, functionNames);
+
+            offset -= ScopeSeparator.Length;
+
+            ScopeSeparator.CopyTo(buffer[offset..]);
+
+            offset -= scope.Length;
+
+            scope.CopyTo(buffer[offset..]);
+        }
+
+        return GetText(buffer, strings);
+    }
+
+    private static int GetScopeEnd(ReadOnlySpan<char> scopes)
+    {
+        var position = 0;
+
+        while (position < scopes.Length && scopes[position] != '@')
+        {
+            if (char.IsAsciiDigit(scopes[position]))
+            {
                 position++;
 
                 continue;
             }
 
-            var scope = ReadIdentifier(text[position..]);
+            var scope = ReadIdentifier(scopes[position..]);
 
             var end = position + scope.Length;
 
-            if (scope.IsEmpty || end >= text.Length || text[end] != '@')
+            if (scope.IsEmpty || end >= scopes.Length || scopes[end] != '@')
             {
-                return null;
+                return -1;
             }
-
-            scopes.Add(position..end);
 
             position = end + 1;
         }
 
-        return position < text.Length ? NameEnum(name.ToString(), text, scopes, functionNames) : null;
+        return position < scopes.Length ? position : -1;
     }
 
-    private static string NameEnum(string name, ReadOnlySpan<char> text, List<Range> scopeRanges, ReadOnlySpan<char> functionNames)
+    private static int GetNextScope(ReadOnlySpan<char> scopes, int at)
+        => char.IsAsciiDigit(scopes[at]) ? at + 1 : at + ReadIdentifier(scopes[at..]).Length + 1;
+
+    private static ReadOnlySpan<char> GetScope(ReadOnlySpan<char> scopes,
+                                               int at,
+                                               ReadOnlySpan<char> name,
+                                               ReadOnlySpan<char> functionNames)
+        => TryGetScope(scopes, at, name, functionNames, out var scope) ? scope : throw new UnreachableException();
+
+    private static bool TryGetScope(ReadOnlySpan<char> scopes,
+                                    int at,
+                                    ReadOnlySpan<char> name,
+                                    ReadOnlySpan<char> functionNames,
+                                    out ReadOnlySpan<char> scope)
     {
-        var names = new List<string>(functionNames.ToString().Split('@')) { name };
-
-        var scopes = new List<string>();
-
-        foreach (var range in scopeRanges)
+        if (!char.IsAsciiDigit(scopes[at]))
         {
-            var scope = text[range];
+            scope = ReadIdentifier(scopes[at..]);
 
-            if (scope is [var digit] && char.IsAsciiDigit(digit))
-            {
-                var index = digit - '0';
-
-                if (index >= names.Count)
-                {
-                    return EnumKeyword;
-                }
-
-                scopes.Add(names[index]);
-            }
-            else
-            {
-                var value = scope.ToString();
-
-                scopes.Add(value);
-
-                names.Add(value);
-            }
+            return true;
         }
 
-        scopes.Reverse();
+        var index = scopes[at] - '0';
 
-        return $"{EnumPrefix}{string.Join("::", scopes.Append(name))}";
+        foreach (var range in functionNames.Split('@'))
+        {
+            if (index == 0)
+            {
+                scope = functionNames[range];
+
+                return true;
+            }
+
+            index--;
+        }
+
+        if (index == 0)
+        {
+            scope = name;
+
+            return true;
+        }
+
+        index--;
+
+        for (var earlier = 0; earlier < at; earlier = GetNextScope(scopes, earlier))
+        {
+            if (char.IsAsciiDigit(scopes[earlier]))
+            {
+                continue;
+            }
+
+            if (index == 0)
+            {
+                scope = ReadIdentifier(scopes[earlier..]);
+
+                return true;
+            }
+
+            index--;
+        }
+
+        scope = default;
+
+        return false;
     }
 
     private static ReadOnlySpan<char> ReadIdentifier(ReadOnlySpan<char> text)
@@ -515,6 +608,9 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
 
     private static string GetText(ReadOnlySpan<char> text, StringInternPool? strings)
         => strings is null ? text.ToString() : strings.Intern(text);
+
+    private static string? Intern(string? text, StringInternPool? strings)
+        => text is null || strings is null ? text : strings.Intern(text);
 
     private static int FindTopLevelComma(ReadOnlySpan<char> parameters)
     {

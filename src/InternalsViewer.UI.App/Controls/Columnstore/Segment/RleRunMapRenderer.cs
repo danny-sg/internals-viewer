@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Columnstore.Segment;
 using SkiaSharp;

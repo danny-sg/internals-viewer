@@ -3,7 +3,7 @@ using InternalsViewer.Internals.Columnstore.Metadata;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.UI.App.Controls.Columnstore;
 
-namespace InternalsViewer.UI.App.Models.Columnstore;
+namespace InternalsViewer.UI.App.Models.Columnstore.Dictionary;
 
 /// <summary>
 /// One dictionary as the metadata grid lists it

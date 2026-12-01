@@ -1,9 +1,7 @@
-using System;
 using System.Linq;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Timeline;
-using InternalsViewer.UI.App.Helpers;
 using SkiaSharp;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Timeline;

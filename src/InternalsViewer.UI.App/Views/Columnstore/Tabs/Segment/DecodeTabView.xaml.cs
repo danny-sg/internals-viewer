@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.UI.App.Models.Columnstore.Segment;
 using InternalsViewer.UI.App.ViewModels.Columnstore.Segment;
 using Microsoft.UI.Xaml.Controls;

@@ -1,4 +1,4 @@
-﻿namespace InternalsViewer.UI.App.Models;
+﻿namespace InternalsViewer.UI.App.Models.Allocations;
 
 public enum LayerType
 {

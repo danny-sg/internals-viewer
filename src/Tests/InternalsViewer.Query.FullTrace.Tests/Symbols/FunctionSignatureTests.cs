@@ -1,5 +1,6 @@
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Symbols.Enums;
+using InternalsViewer.Query.Events.Parsing;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Symbols;
 
@@ -163,5 +164,92 @@ public class FunctionSignatureTests
     public void A_Signature_Without_A_Parameter_List_Is_Not_Parsed()
     {
         Assert.Null(FunctionSignatureHelper.Parse("CFoo::Bar", null));
+    }
+
+    [Fact]
+    public void A_Class_Returned_By_Reference_Keeps_The_Reference()
+    {
+        var signature = FunctionSignatureHelper.Parse("BUF::GetPage(void)", "?GetPage@BUF@@QEAAAEAVPage@@XZ");
+
+        Assert.NotNull(signature);
+        Assert.Equal("Page &", signature.ReturnType);
+        Assert.False(signature.HasReturnBuffer);
+    }
+
+    [Fact]
+    public void A_Class_Returned_By_Pointer_Keeps_The_Pointer()
+    {
+        var signature = FunctionSignatureHelper.Parse("CPageInfo::GetOwner(void)", "?GetOwner@CPageInfo@@QEBAPEAVIMemObj@@XZ");
+
+        Assert.NotNull(signature);
+        Assert.Equal("IMemObj *", signature.ReturnType);
+    }
+
+    [Fact]
+    public void An_Enum_Return_Scope_Can_Refer_Back_To_The_Function_Names()
+    {
+        var signature = FunctionSignatureHelper.Parse("Outer::GetMode(void)", "?GetMode@Outer@@QEAA?AW4Mode@Inner@1@XZ");
+
+        Assert.NotNull(signature);
+        Assert.Equal("enum Outer::Inner::Mode", signature.ReturnType);
+    }
+
+    [Fact]
+    public void An_Enum_Return_Scope_Can_Refer_Back_To_An_Earlier_Scope()
+    {
+        var signature = FunctionSignatureHelper.Parse("Outer::GetMode(void)", "?GetMode@Outer@@QEAA?AW4Mode@Inner@3@XZ");
+
+        Assert.NotNull(signature);
+        Assert.Equal("enum Inner::Inner::Mode", signature.ReturnType);
+    }
+
+    [Fact]
+    public void An_Enum_Return_Scope_Past_The_Known_Names_Is_A_Plain_Enum()
+    {
+        var signature = FunctionSignatureHelper.Parse("Outer::GetMode(void)", "?GetMode@Outer@@QEAA?AW4Mode@7@XZ");
+
+        Assert.NotNull(signature);
+        Assert.Equal("enum", signature.ReturnType);
+    }
+
+    [Fact]
+    public void Parsing_Into_A_Pool_That_Holds_The_Names_Does_Not_Allocate()
+    {
+        const string owner = "CPageInfo::GetOwner(void)";
+
+        const string ownerDecorated = "?GetOwner@CPageInfo@@QEBAPEAVIMemObj@@XZ";
+
+        const string acquire = "LatchBase::Acquire(LatchBase::LATCH_TYPE)";
+
+        const string acquireDecorated = "?Acquire@LatchBase@@QEAA?AW4AcquireResult@1@W4LATCH_TYPE@1@@Z";
+
+        var strings = new StringInternPool();
+
+        var parameters = new List<string>();
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            parameters.Clear();
+
+            FunctionSignature.TryParse(owner, ownerDecorated, strings, parameters, out _, out _, out _);
+
+            FunctionSignature.TryParse(acquire, acquireDecorated, strings, parameters, out _, out _, out _);
+        });
+
+        Assert.Equal(["enum LatchBase::LATCH_TYPE"], parameters);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void Hashing_Parameters_And_Reading_The_Function_Type_Does_Not_Allocate()
+    {
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            FunctionSignature.HashParameters("FCB::CheckPageId(PageId,PageId)");
+
+            FunctionSignature.GetFunctionType("?CheckPageId@FCB@@QEAA_NVPageId@@0@Z");
+        });
+
+        Assert.Equal(0, allocated);
     }
 }

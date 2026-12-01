@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Batches;
 using InternalsViewer.Query.Results;
 

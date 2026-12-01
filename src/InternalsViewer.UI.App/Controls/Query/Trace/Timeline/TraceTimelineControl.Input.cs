@@ -1,11 +1,9 @@
-using System;
 using System.Collections.Generic;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
-using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Enums;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Operators;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.Plugins.FullTrace.Menus;
@@ -16,6 +14,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
 using Windows.System;
+using InternalsViewer.UI.App.Helpers.Trace;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.Timeline;
 

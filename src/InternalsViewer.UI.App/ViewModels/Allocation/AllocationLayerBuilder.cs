@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using InternalsViewer.Internals.Columnstore.Metadata.Enums;
@@ -13,6 +12,7 @@ using InternalsViewer.Internals.Helpers;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Allocations;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 using AllocationUnit = InternalsViewer.Internals.Engine.Database.AllocationUnit;
 using DatabaseFile = InternalsViewer.Internals.Engine.Database.DatabaseFile;
 

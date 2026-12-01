@@ -252,4 +252,21 @@ public class CategoryRuleTableTests
         Assert.Equal(SymbolCategory.XEventInfrastructure,
                      CategoryRuleTable.Default.Classify(null, "GenericEventFoo", "Publish"));
     }
+
+    [Fact]
+    public void Classifying_A_Symbol_Does_Not_Allocate()
+    {
+        var rules = CategoryRuleTable.Default;
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            rules.Classify("sqlmin", "CQScanTableScanNew", "GetRow");
+
+            rules.Classify("sqlmin", "CMemo", "OptimizeQuery");
+
+            rules.ClassifyOperator("sqlmin", "CQScanTableScanNew", "GetRow");
+        });
+
+        Assert.Equal(0, allocated);
+    }
 }

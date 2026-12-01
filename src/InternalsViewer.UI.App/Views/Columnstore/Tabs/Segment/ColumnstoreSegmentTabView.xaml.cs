@@ -1,25 +1,24 @@
-﻿using InternalsViewer.UI.App.Messages;
-using CommunityToolkit.Mvvm.Messaging;
-using System;
+﻿using System.Collections;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading;
+using CommunityToolkit.Mvvm.Messaging;
 using InternalsViewer.UI.App.Controls.Columnstore;
 using InternalsViewer.UI.App.Controls.Docking;
+using InternalsViewer.UI.App.Messages;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Columnstore.Segment;
+using InternalsViewer.UI.App.Services.Diagnostics;
 using InternalsViewer.UI.App.ViewModels.Columnstore.Segment;
+using Microsoft.Extensions.Logging;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using WinUI.TableView;
-using InternalsViewer.UI.App.Services.Diagnostics;
-using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Dispatching;
-using System.Collections;
-using System.Collections.Generic;
+using WinUI.TableView;
 
-namespace InternalsViewer.UI.App.Views.Columnstore.Tabs;
+namespace InternalsViewer.UI.App.Views.Columnstore.Tabs.Segment;
 
 public sealed partial class ColumnstoreSegmentTabView : UserControl, IDocumentCommands, IDerivationNavigator, IDisposable
 {
@@ -46,7 +45,7 @@ public sealed partial class ColumnstoreSegmentTabView : UserControl, IDocumentCo
     /// <summary>
     /// Width the hex view takes beside the tabs
     /// </summary>
-    public double HexWidth => 455;
+    public static double HexWidth => 455;
 
     private ILogger Logger => _logger ??= App.GetService<ILoggerFactory>().CreateLogger<ColumnstoreSegmentTabView>();
 

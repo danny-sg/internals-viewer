@@ -1,4 +1,3 @@
-using System;
 using CommunityToolkit.WinUI;
 using InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
 using InternalsViewer.UI.App.ViewModels.Query;

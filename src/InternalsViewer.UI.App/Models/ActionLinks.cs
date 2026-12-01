@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
-using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.Query.FullTrace.Memory.History;
 
 namespace InternalsViewer.UI.App.Models;

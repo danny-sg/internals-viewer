@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.FullTrace.Timeline.Ticks;

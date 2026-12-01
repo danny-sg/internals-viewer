@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.UI.App.ViewModels;
 using Microsoft.UI.Xaml.Controls;
 

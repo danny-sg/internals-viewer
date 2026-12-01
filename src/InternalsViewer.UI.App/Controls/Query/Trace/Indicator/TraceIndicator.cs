@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 

@@ -124,7 +124,7 @@ public sealed class CategoryRuleTable
     private static readonly Lazy<CategoryRuleTable> DefaultLazy = new(LoadDefault);
 
     /// <summary>
-    /// The mappings loaded from the embedded core files
+    /// The mappings loaded from the definition files
     /// </summary>
     public static CategoryRuleTable Default => DefaultLazy.Value;
 

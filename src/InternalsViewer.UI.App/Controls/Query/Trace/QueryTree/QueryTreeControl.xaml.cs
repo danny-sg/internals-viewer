@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
@@ -1152,7 +1151,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return () => text.GetText(node);
         }
 
-        if (HitBlock(node, GetRowIndex(node, row), position) is (var first, var count))
+        if (HitBlock(node, GetRowIndex(node, row), position) is var (first, count))
         {
             return () => text.GetRowsText(node, first, count);
         }

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;

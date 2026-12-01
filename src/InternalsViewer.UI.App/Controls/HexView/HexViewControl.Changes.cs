@@ -1,5 +1,4 @@
-﻿using System;
-using Windows.Foundation;
+﻿using Windows.Foundation;
 using InternalsViewer.UI.App.Helpers;
 using Microsoft.UI.Xaml.Input;
 

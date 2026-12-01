@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.IO;
-using System;
 using InternalsViewer.Query.Plans.Model;
 
 namespace InternalsViewer.UI.App.Controls.Query.Plan;

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -146,11 +145,11 @@ public sealed partial class QueryLayoutViewModel : ObservableObject, IDisposable
                                                                                        keepAlive: true,
                                                                                        key: OperatorTracksKey),
 
-            [TraceSummaryKey] = new DocumentViewModel("Trace Summary",
-                                                      content,
-                                                      static () => new QueryTraceSummaryTabView(),
-                                                      keepAlive: true,
-                                                      key: TraceSummaryKey)
+            [TraceSummaryKey] = new("Trace Summary",
+                                    content,
+                                    static () => new QueryTraceSummaryTabView(),
+                                    keepAlive: true,
+                                    key: TraceSummaryKey)
             {
                 IsTool = true
             }

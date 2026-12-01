@@ -1,6 +1,7 @@
 ﻿using System.Drawing;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.ViewModels.Allocation;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Allocation;
 

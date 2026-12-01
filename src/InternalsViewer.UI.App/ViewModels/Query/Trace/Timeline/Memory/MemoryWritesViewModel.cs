@@ -1,4 +1,3 @@
-using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
@@ -12,6 +11,7 @@ using InternalsViewer.Query.Results;
 using InternalsViewer.Query.Results.Enums;
 using InternalsViewer.UI.App.Controls.HexView;
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Helpers.Trace;
 using InternalsViewer.UI.App.Models;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;

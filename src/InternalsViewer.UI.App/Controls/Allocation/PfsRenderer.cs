@@ -1,4 +1,3 @@
-using System;
 using System.Drawing;
 using InternalsViewer.Internals.Engine.Allocation.Enums;
 using InternalsViewer.UI.App.Helpers;

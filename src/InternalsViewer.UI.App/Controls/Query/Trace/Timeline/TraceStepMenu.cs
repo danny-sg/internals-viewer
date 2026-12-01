@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using InternalsViewer.UI.App.Controls.Docking;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Enums;

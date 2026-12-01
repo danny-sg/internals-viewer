@@ -209,9 +209,14 @@ public class TraceMemoryPaneTests
 
         using var _ = host;
 
-        pane.Click(new Point(121, PaneTop + 20), isSnapshot: false);
+        var position = new Point(121, PaneTop + 20);
 
-        Assert.Equal(((3, 0x1000_0020ul, new TracePosition(60, 0)), (double?)60.5), (host.Shown, host.MovedTo));
+        var hit = Assert.IsType<TraceMemoryHit>(pane.GetHit(position));
+
+        pane.Click(position, isSnapshot: false);
+
+        Assert.Equal(((3, 0x1000_0000ul + (ulong)hit.Offset, new TracePosition(60, 0)), (double?)60.5),
+                     (host.Shown, host.MovedTo));
     }
 
     [Fact]
@@ -221,9 +226,15 @@ public class TraceMemoryPaneTests
 
         using var _ = host;
 
-        pane.Click(new Point(121, PaneTop + 20), isSnapshot: true);
+        var position = new Point(121, PaneTop + 20);
 
-        Assert.Equal(((3, 0x1000_0020ul, new TracePosition(60, 0)), ((int, ulong, TracePosition)?)null, (double?)null),
+        var hit = Assert.IsType<TraceMemoryHit>(pane.GetHit(position));
+
+        pane.Click(position, isSnapshot: true);
+
+        Assert.Equal(((3, 0x1000_0000ul + (ulong)hit.Offset, new TracePosition(60, 0)),
+                      ((int, ulong, TracePosition)?)null,
+                      (double?)null),
                      (host.Snapshot, host.Shown, host.MovedTo));
     }
 

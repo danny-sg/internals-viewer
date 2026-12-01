@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Query.Events.Locks;
 using SkiaSharp;
 

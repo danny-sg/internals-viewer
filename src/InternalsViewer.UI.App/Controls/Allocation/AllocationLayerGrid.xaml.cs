@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Linq;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.UI.App.Helpers;
@@ -9,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using WinUI.TableView;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.Controls.Allocation;
 
@@ -129,7 +129,7 @@ public sealed partial class AllocationLayerGrid
                 layers.Add(layer);
             }
         }
-        SelectedLayers = new ObservableCollection<AllocationLayer>(layers);
+        SelectedLayers = [with(layers)];
 
         LayerTable.SelectedItem = SelectedLayers.Count == 1 && SelectedLayers[0] == layer ? ViewModel.FindRow(layerRow) : null;
 

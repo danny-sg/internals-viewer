@@ -9,8 +9,8 @@ namespace InternalsViewer.Query.FullTrace.Symbols;
 /// <remarks>
 /// A module such as <c>sqlmin</c> declares hundreds of thousands of public symbols, so each field is kept as one
 /// lower-cased ASCII buffer with an offset per symbol rather than a string each: a fraction of the memory, and a
-/// search is a single vectorised scan of the buffer. Only the address is kept alongside, as the members pane
-/// already describes a symbol from its address, with its proper casing and signature, when it is shown.
+/// search is a single vectorised scan of the buffer. Only the symbol's row in the symbol table is kept alongside,
+/// and a hit is read back from the table with its proper casing and signature.
 ///
 /// Plain text matches anywhere in a field. Text with <c>*</c> or <c>?</c> is a pattern in WinDbg's style, matched
 /// against the whole field, so <c>XeSqlPkg::*</c> finds the members of a class and <c>*::GetRow</c> the functions
@@ -116,8 +116,7 @@ internal sealed class SymbolIndex
     /// Whether one symbol, described in full, satisfies the same search the index ran
     /// </summary>
     /// <remarks>
-    /// Several symbols can share an address when the linker folds identical code, so describing a hit by its address
-    /// brings back its neighbours too. This re-applies the search to each so only real matches are kept.
+    /// Lets one call tree frame be tested against a search without building an index for its module.
     /// </remarks>
     public static bool Matches(string text, SymbolSearchFields fields, string className, string name, string signature)
     {

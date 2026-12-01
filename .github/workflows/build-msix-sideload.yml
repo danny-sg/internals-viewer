@@ -1,13 +1,16 @@
-name: Build MSIX Sideload package
+name: Build standalone MSIX package (self-signed)
 
 on:
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    branches: [ main ]
 
 jobs:
+  unit-tests:
+    uses: ./.github/workflows/unit-tests.yml
+
   build:
+    needs: unit-tests
+
     strategy:
       matrix:
         configuration: [Release]
@@ -20,123 +23,106 @@ jobs:
       Manifest_Path: src\InternalsViewer.UI.App\Package.appxmanifest
 
     steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-    - name: Install .NET Core
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 11.0.x
+      - name: Install .NET Core
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
 
-    - name: Setup MSBuild.exe
-      uses: microsoft/setup-msbuild@v2
+      - name: Setup MSBuild.exe
+        uses: microsoft/setup-msbuild@v2
 
-    - name: Install GitVersion
-      uses: gittools/actions/gitversion/setup@v0
-      with:
-        versionSpec: '5.x'
+      - name: Install GitVersion
+        uses: gittools/actions/gitversion/setup@v0
+        with:
+          versionSpec: "5.x"
 
-    - name: Set the package version from the tag
-      if: github.ref_type == 'tag'
-      shell: pwsh
-      run: |
-        if ($env:GITHUB_REF_NAME -notmatch '^v?(\d+\.\d+\.\d+)(-.+)?$') {
-          throw "Release tags need to be Major.Minor.Build such as v5.0.5 or v5.0.6-beta.1, got '$env:GITHUB_REF_NAME'"
-        }
+      - name: Set the package version from the tag
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v?(\d+\.\d+\.\d+)(-.+)?$') {
+            throw "Release tags need to be Major.Minor.Build such as v5.0.5 or v5.0.6-beta.1, got '$env:GITHUB_REF_NAME'"
+          }
 
-        $build = [int]$env:GITHUB_RUN_NUMBER
+          $build = [int]$env:GITHUB_RUN_NUMBER
 
-        if ($build -gt 65535) {
-          throw "Run number $build is above 65535, the largest value for a package version part"
-        }
+          if ($build -gt 65535) {
+            throw "Run number $build is above 65535, the largest value for a package version part"
+          }
 
-        $version = "$($Matches[1]).$build"
+          $version = "$($Matches[1]).$build"
 
-        $manifest = Get-Content $env:Manifest_Path -Raw
+          $manifest = Get-Content $env:Manifest_Path -Raw
 
-        $identity = [regex]'(<Identity\b[^>]*?\bVersion=")[^"]*(")'
+          $identity = [regex]'(<Identity\b[^>]*?\bVersion=")[^"]*(")'
 
-        if (-not $identity.IsMatch($manifest)) {
-          throw "No Identity version found in $env:Manifest_Path"
-        }
+          if (-not $identity.IsMatch($manifest)) {
+            throw "No Identity version found in $env:Manifest_Path"
+          }
 
-        $manifest = $identity.Replace($manifest, "`${1}$version`${2}", 1)
+          $manifest = $identity.Replace($manifest, "`${1}$version`${2}", 1)
 
-        Set-Content -Path $env:Manifest_Path -Value $manifest -NoNewline
+          Set-Content -Path $env:Manifest_Path -Value $manifest -NoNewline
 
-        Write-Host "Package version $version"
+          Write-Host "Package version $version"
 
-    - name: Restore the application
-      run: msbuild $env:Solution_Name /t:Restore /p:Configuration=$env:Configuration
-      env:
-        Configuration: ${{ matrix.configuration }}
+      - name: Restore the application
+        run: msbuild $env:Solution_Name /t:Restore /p:Configuration=$env:Configuration
+        env:
+          Configuration: ${{ matrix.configuration }}
 
-    - name: Build the application
-      if: github.event_name == 'pull_request'
-      run: >-
-        msbuild $env:Solution_Name
-        /p:Configuration=${{ matrix.configuration }}
-        /p:Platform=${{ matrix.platform }}
-        /p:EnableMsixTooling=false
-        /p:GenerateAppxPackageOnBuild=false
-        /p:AppxPackageSigningEnabled=false
-        /p:IncludeInstructionHistory=false
-        /verbosity:quiet
+      - name: Decode the pfx
+        shell: pwsh
+        run: |
+          $pfxCertBytes = [System.Convert]::FromBase64String("${{ secrets.BASE64_ENCODED_PFX }}")
+          $pfxPath = Join-Path $env:RUNNER_TEMP "GitHubActionsWorkflow.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, $pfxCertBytes)
+          "PFX_PATH=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-    - name: Decode the pfx
-      if: github.event_name != 'pull_request'
-      shell: pwsh
-      run: |
-        $pfxCertBytes = [System.Convert]::FromBase64String("${{ secrets.BASE64_ENCODED_PFX }}")
-        $pfxPath = Join-Path $env:RUNNER_TEMP "GitHubActionsWorkflow.pfx"
-        [IO.File]::WriteAllBytes($pfxPath, $pfxCertBytes)
-        "PFX_PATH=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-    
-    - name: Import certificate
-      if: github.event_name != 'pull_request'
-      shell: pwsh
-      run: |
-        $securePassword = ConvertTo-SecureString "${{ secrets.PFX_PASSWORD }}" -AsPlainText -Force
-        Import-PfxCertificate `
-          -FilePath "$env:PFX_PATH" `
-          -CertStoreLocation Cert:\CurrentUser\My `
-          -Password $securePassword | Out-Null
+      - name: Import certificate
+        shell: pwsh
+        run: |
+          $securePassword = ConvertTo-SecureString "${{ secrets.PFX_PASSWORD }}" -AsPlainText -Force
+          Import-PfxCertificate `
+            -FilePath "$env:PFX_PATH" `
+            -CertStoreLocation Cert:\CurrentUser\My `
+            -Password $securePassword | Out-Null
 
-    - name: Create the app package
-      if: github.event_name != 'pull_request'
-      shell: pwsh
-      run: |
-        msbuild $env:Solution_Name `
-          /p:Configuration=$env:Configuration `
-          /p:Platform=$env:Platform `
-          /p:UapAppxPackageBuildMode=$env:Appx_Package_Build_Mode `
-          /p:AppxBundle=$env:Appx_Bundle `
-          /p:PackageCertificateKeyFile="$env:PFX_PATH" `
-          /p:PackageCertificatePassword="${{ secrets.PFX_PASSWORD }}" `
-          /p:AppxPackageDir="$env:Appx_Package_Dir" `
-          /p:GenerateAppxPackageOnBuild=true `
-          /p:IncludeInstructionHistory=false `
-          /verbosity:quiet
-      env:
-        Appx_Bundle: Never
-        Appx_Package_Build_Mode: SideloadOnly
-        Appx_Package_Dir: ${{ github.workspace }}\Packages\
-        Configuration: ${{ matrix.configuration }}
-        Platform: ${{ matrix.platform }}
-    
-    - name: Remove the pfx
-      shell: pwsh
-      if: always() && github.event_name != 'pull_request'
-      run: |
-        if (Test-Path "$env:PFX_PATH") { Remove-Item "$env:PFX_PATH" -Force }
-    
-    - name: Upload MSIX package
-      if: github.event_name != 'pull_request'
-      uses: actions/upload-artifact@v4
-      with:
-        name: msix-package-${{ matrix.platform }}
-        path: Packages/**/*
-        if-no-files-found: error
-        
+      - name: Create the app package
+        shell: pwsh
+        run: |
+          msbuild $env:Solution_Name `
+            /p:Configuration=$env:Configuration `
+            /p:Platform=$env:Platform `
+            /p:UapAppxPackageBuildMode=$env:Appx_Package_Build_Mode `
+            /p:AppxBundle=$env:Appx_Bundle `
+            /p:PackageCertificateKeyFile="$env:PFX_PATH" `
+            /p:PackageCertificatePassword="${{ secrets.PFX_PASSWORD }}" `
+            /p:AppxPackageDir="$env:Appx_Package_Dir" `
+            /p:GenerateAppxPackageOnBuild=true `
+            /p:IncludeInstructionHistory=false `
+            /verbosity:quiet
+        env:
+          Appx_Bundle: Never
+          Appx_Package_Build_Mode: SideloadOnly
+          Appx_Package_Dir: ${{ github.workspace }}\Packages\
+          Configuration: ${{ matrix.configuration }}
+          Platform: ${{ matrix.platform }}
+
+      - name: Remove the pfx
+        shell: pwsh
+        if: always()
+        run: |
+          if (Test-Path "$env:PFX_PATH") { Remove-Item "$env:PFX_PATH" -Force }
+
+      - name: Upload MSIX package
+        uses: actions/upload-artifact@v4
+        with:
+          name: msix-package-${{ matrix.platform }}
+          path: Packages/**/*
+          if-no-files-found: error

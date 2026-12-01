@@ -1,4 +1,3 @@
-using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -18,6 +17,7 @@ using InternalsViewer.Query.FullTrace.Timeline.Enums;
 using InternalsViewer.Query.Results;
 using InternalsViewer.UI.App.Controls.HexView;
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Helpers.Trace;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Logging;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
@@ -650,7 +650,7 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
 
         MarkerKey = key;
 
-        Markers = new ObservableCollection<Marker>(create());
+        Markers = [.. create()];
     }
 
     protected void ShowItemMarkers(string key, Func<IEnumerable<Marker>> create, int size)
@@ -926,7 +926,7 @@ public abstract partial class MemoryStructureViewModel : ObservableObject
     protected object GetValueCell(MemoryField field, ulong? value)
         => MemoryFieldTableBuilder.GetValueCell(Layout, (_, p) => GetPointerCell(p), field, null, value, names: History.Labels);
 
-    private MemoryUsageChart? CreateChart(IReadOnlyList<TraceMemoryUsage> usage, IReadOnlyList<Colour> colours, TracePosition position)
+    private MemoryUsageChart? CreateChart(IReadOnlyList<TraceMemoryUsage> usage, List<Colour> colours, TracePosition position)
     {
         if (usage.Count == 0 || History.QueryTimeline is not { } timeline)
         {

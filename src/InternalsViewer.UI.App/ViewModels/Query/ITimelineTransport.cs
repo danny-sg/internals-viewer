@@ -1,5 +1,3 @@
-using System;
-
 namespace InternalsViewer.UI.App.ViewModels.Query;
 
 public interface ITimelineTransport

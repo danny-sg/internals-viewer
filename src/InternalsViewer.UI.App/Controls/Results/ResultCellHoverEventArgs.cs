@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.Query.Results;
 
 namespace InternalsViewer.UI.App.Controls.Results;

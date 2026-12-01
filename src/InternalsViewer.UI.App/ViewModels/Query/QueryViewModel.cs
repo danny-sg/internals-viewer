@@ -90,6 +90,7 @@ using InternalsViewer.Query.Export;
 using InternalsViewer.UI.App.Helpers;
 using Windows.Storage.Pickers;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.ViewModels.Query;
 

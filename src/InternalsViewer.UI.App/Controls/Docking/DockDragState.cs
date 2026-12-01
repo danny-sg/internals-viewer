@@ -1,4 +1,3 @@
-using System;
 using InternalsViewer.UI.App.ViewModels.Docking;
 
 namespace InternalsViewer.UI.App.Controls.Docking;

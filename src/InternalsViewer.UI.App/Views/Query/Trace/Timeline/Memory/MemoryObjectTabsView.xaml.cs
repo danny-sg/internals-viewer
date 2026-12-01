@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using InternalsViewer.UI.App.Controls.Results;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory;

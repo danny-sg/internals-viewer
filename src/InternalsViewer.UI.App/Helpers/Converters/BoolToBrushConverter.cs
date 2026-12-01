@@ -4,8 +4,8 @@ using Microsoft.UI.Xaml.Media;
 namespace InternalsViewer.UI.App.Helpers.Converters;
 
 /// <summary>
-/// Maps a boolean to one of two brushes (e.g. an "active" fill vs. transparent), set via
-/// <see cref="TrueBrush"/> and <see cref="FalseBrush"/>.
+/// Maps a boolean to one of two brushes (e.g. an "active" fill vs. transparent), set via <see cref="TrueBrush"/> and
+/// <see cref="FalseBrush"/>
 /// </summary>
 public class BoolToBrushConverter : IValueConverter
 {

@@ -1,5 +1,4 @@
-﻿using System;
-using InternalsViewer.Query.Events.Reads;
+﻿using InternalsViewer.Query.Events.Reads;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.Events.Operators;
 using InternalsViewer.Query.Events;

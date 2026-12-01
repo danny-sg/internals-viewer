@@ -1,6 +1,5 @@
 using InternalsViewer.Mcp.Interfaces.Tabs;
 using InternalsViewer.Mcp.Interfaces.Guides;
-using System;
 using CommunityToolkit.Mvvm.Messaging;
 using InternalsViewer.Connection.BackupFile.Connection;
 using InternalsViewer.Internals;

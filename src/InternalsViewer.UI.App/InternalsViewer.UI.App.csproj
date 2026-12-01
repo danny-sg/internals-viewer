@@ -13,6 +13,7 @@
                 <Nullable>enable</Nullable>
         <ApplicationIcon>Assets\InternalsViewer.ico</ApplicationIcon>
         <EnableMsixTooling>true</EnableMsixTooling>
+        <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
         <PublishProfile>win-$(Platform).pubxml</PublishProfile>
         <PlatformTarget Condition="'$(Platform)' == 'x86'">x86</PlatformTarget>
         <PlatformTarget Condition="'$(Platform)' == 'x64'">x64</PlatformTarget>
@@ -561,8 +562,6 @@
       <Folder Include="Controls\Dialogs\" />
       <Folder Include="Controls\Query\Trace\Timeline\Memory\" />
       <Folder Include="Controls\Query\Trace\Timeline\Operators\" />
-      <Folder Include="Helpers\Plans\" />
-      <Folder Include="Helpers\Trace\" />
       <Folder Include="ViewModels\Columnstore\Segment\" />
       <Folder Include="Views\Query\Index\" />
       <Folder Include="Views\Query\Plan\" />

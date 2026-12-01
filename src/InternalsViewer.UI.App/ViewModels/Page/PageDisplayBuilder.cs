@@ -8,9 +8,9 @@ using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Page;
 using InternalsViewer.UI.App.ViewModels.Allocation;
 using Microsoft.Extensions.Logging;
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using AllocationLayer = InternalsViewer.UI.App.Models.Allocations.AllocationLayer;
 
 namespace InternalsViewer.UI.App.ViewModels.Page;
 

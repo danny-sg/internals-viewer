@@ -1,5 +1,4 @@
-﻿using System;
-using SkiaSharp;
+﻿using SkiaSharp;
 
 namespace InternalsViewer.UI.App.Controls.Query.Timeline.Renderers;
 

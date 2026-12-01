@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using InternalsViewer.Internals.Columnstore.Dictionaries;
 using SkiaSharp;
 
@@ -60,10 +59,6 @@ public sealed class HuffmanDecodeRenderer : IDisposable
 
     private (SKPoint From, SKPoint To)? _selectedLeader;
 
-    private float _boxWidth;
-
-    private float _glyphWidth;
-
     /// <summary>
     /// The whole drawing, there being only one row of codes however long the entry runs
     /// </summary>
@@ -104,9 +99,9 @@ public sealed class HuffmanDecodeRenderer : IDisposable
 
     private static float BoxHeight => (BoxLines * BoxLineHeight) + (BoxPadding * 2);
 
-    private float BoxWidth => _boxWidth > 0 ? _boxWidth : _boxWidth = _font.MeasureText("00000000") + (BoxPadding * 4);
+    private float BoxWidth => field > 0 ? field : field = _font.MeasureText("00000000") + (BoxPadding * 4);
 
-    private float GlyphWidth => _glyphWidth > 0 ? _glyphWidth : _glyphWidth = _font.MeasureText("0");
+    private float GlyphWidth => field > 0 ? field : field = _font.MeasureText("0");
 
     /// <summary>
     /// Width the whole walk needs, the codes running on rather than wrapping

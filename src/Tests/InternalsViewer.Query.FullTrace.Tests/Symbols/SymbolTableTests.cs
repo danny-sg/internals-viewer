@@ -121,6 +121,34 @@ public class SymbolTableTests
     }
 
     [Fact]
+    public void Decoded_Return_Types_Are_Shared_Across_Symbols()
+    {
+        const string owner = "CPageInfo::GetOwner(void)";
+
+        const string ownerDecorated = "?GetOwner@CPageInfo@@QEBAPEAVIMemObj@@XZ";
+
+        const string acquire = "LatchBase::Acquire(void)";
+
+        const string acquireDecorated = "?Acquire@LatchBase@@QEAA?AW4AcquireResult@1@XZ";
+
+        var builder = new SymbolTable.Builder();
+
+        builder.Add(0x100, true, "CPageInfo::GetOwner", owner, ownerDecorated);
+        builder.Add(0x200, true, "CPageInfo::GetOwner", owner, ownerDecorated);
+        builder.Add(0x300, true, "LatchBase::Acquire", acquire, acquireDecorated);
+        builder.Add(0x400, true, "LatchBase::Acquire", acquire, acquireDecorated);
+
+        var table = builder.Build();
+
+        var returnTypes = Enumerable.Range(0, 4).Select(i => table.GetSymbol(i).Parsed!.ReturnType).ToArray();
+
+        Assert.Equal((FunctionSignatureHelper.Parse(owner, ownerDecorated)!.ReturnType, "enum LatchBase::AcquireResult"),
+                     (returnTypes[0], returnTypes[2]));
+        Assert.Same(returnTypes[0], returnTypes[1]);
+        Assert.Same(returnTypes[2], returnTypes[3]);
+    }
+
+    [Fact]
     public void Signatures_Are_Parsed_When_The_Table_Is_Built()
     {
         var builder = new SymbolTable.Builder();

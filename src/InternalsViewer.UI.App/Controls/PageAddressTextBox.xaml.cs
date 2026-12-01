@@ -1,4 +1,3 @@
-using System;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 using InternalsViewer.Internals.Engine.Address;

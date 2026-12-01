@@ -255,6 +255,38 @@ public class AddressMapHookTests
         Assert.Empty(hook.Build());
     }
 
+    [Fact]
+    public void Visiting_A_Mapped_Object_Does_Not_Allocate()
+    {
+        var (hook, replay) = Create();
+
+        ulong[] arguments = [HeapObject, 0, 0, 0];
+
+        replay.Write(HeapObject, Vtable);
+
+        hook.OnReturn(Call(OperatorNew, 20, returnValue: HeapObject), replay);
+
+        hook.OnEntry(Call(Method, 21, arguments), replay);
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            var call = new TraceHookCall
+            {
+                FunctionAddress = Method,
+                CallId = 22,
+                Position = At(22),
+                Thread = Thread,
+                Arguments = arguments,
+                StackPointer = StackPointer
+            };
+
+            hook.OnEntry(call, replay);
+        });
+
+        Assert.Equal("CQScanTableScanNew", Assert.Single(hook.Build()).ClassName);
+        Assert.Equal(0, allocated);
+    }
+
     private static (AddressMapHook Hook, FakeTraceReplay Replay) Create()
         => (new AddressMapHook(AddressMapHook.GetOperations([new AddressMapFunction(Constructor, AddressMapOperation.Constructed),
                                                             new AddressMapFunction(Method, AddressMapOperation.Visited),

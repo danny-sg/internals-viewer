@@ -68,4 +68,19 @@ public class TypeNameTextTests
     [InlineData("unsigned __int64", "unsigned __int64")]
     public void The_Base_Type_Is_The_Name_Before_Any_Indirection(string type, string expected)
         => Assert.Equal(expected, TypeNameText.GetBaseType(type));
+
+    [Fact]
+    public void Normalising_Into_A_Buffer_Does_Not_Allocate()
+    {
+        const string type = "class CQScanHash * __ptr64";
+
+        var buffer = new char[TypeNameText.MaximumStackType];
+
+        var length = 0;
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() => length = TypeNameText.Normalise(type, buffer).Length);
+
+        Assert.Equal("class CQScanHash *", new string(buffer, 0, length));
+        Assert.Equal(0, allocated);
+    }
 }

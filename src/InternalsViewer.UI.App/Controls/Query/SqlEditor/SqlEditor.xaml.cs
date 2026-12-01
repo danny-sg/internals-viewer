@@ -12,7 +12,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
-using System;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
@@ -639,7 +638,6 @@ public sealed partial class SqlEditorControl : UserControl, IDisposable
         {
             return;
         }
-        ;
 
         var jsonSchema = JsonSerializer.Serialize(Schema, new JsonSerializerOptions
         {

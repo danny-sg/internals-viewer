@@ -1,5 +1,4 @@
-﻿using System;
-using InternalsViewer.UI.App.Controls.Columnstore;
+﻿using InternalsViewer.UI.App.Controls.Columnstore;
 using InternalsViewer.UI.App.ViewModels.Columnstore;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;

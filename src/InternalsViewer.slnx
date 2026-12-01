@@ -25,6 +25,10 @@
       <Build Solution="*|x64" Project="false" />
       <Build Solution="*|x86" Project="false" />
     </Project>
+    <Project Path="Tests/InternalsViewer.Query.FullTrace.Benchmarks/InternalsViewer.Query.FullTrace.Benchmarks.csproj">
+      <Build Solution="*|x64" Project="false" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
     <Project Path="Tests/InternalsViewer.Query.FullTrace.InstructionHistory.Tests/InternalsViewer.Query.FullTrace.InstructionHistory.Tests.csproj">
       <Build Solution="*|x64" Project="false" />
       <Build Solution="*|x86" Project="false" />
@@ -87,6 +91,17 @@
     </Project>
     <Project Path="Connections/InternalsViewer.Connection.Sandbox/InternalsViewer.Connection.Sandbox.csproj">
       <Build Solution="*|x86" Project="false" />
+    </Project>
+  </Folder>
+  <Folder Name="/Tests/Integration/">
+    <Project Path="Tests/Integration/InternalsViewer.Connection.BackupFile.IntegrationTests/InternalsViewer.Connection.BackupFile.IntegrationTests.csproj">
+      <Build Solution="*|x64" Project="false" />
+    </Project>
+    <Project Path="Tests/Integration/InternalsViewer.Internals.IntegrationTests/InternalsViewer.Internals.IntegrationTests.csproj">
+      <Build Solution="*|x64" Project="false" />
+    </Project>
+    <Project Path="Tests/Integration/InternalsViewer.Query.IntegrationTests/InternalsViewer.Query.IntegrationTests.csproj">
+      <Build Solution="Debug|x64" Project="false" />
     </Project>
   </Folder>
   <Project Path="InternalsViewer.Internals.Metadata.SourceGenerators/InternalsViewer.Internals.Metadata.SourceGenerators.csproj">

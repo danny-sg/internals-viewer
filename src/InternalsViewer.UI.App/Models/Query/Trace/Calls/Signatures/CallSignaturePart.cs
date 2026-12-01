@@ -1,6 +1,4 @@
-using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures.Enums;
-using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Signatures;

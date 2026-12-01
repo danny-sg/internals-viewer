@@ -1,4 +1,3 @@
-using System;
 using System.Threading.Tasks;
 using InternalsViewer.Mcp.Models.Context.Queries;
 using InternalsViewer.Query.FullTrace.Calls.Tree;

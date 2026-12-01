@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using InternalsViewer.Internals.Annotations;
 using InternalsViewer.Internals.Columnstore.Segments;

@@ -1,5 +1,4 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
-using System;
 using System.Threading;
 
 namespace InternalsViewer.UI.App.ViewModels.Tabs;

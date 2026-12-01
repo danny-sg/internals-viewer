@@ -20,7 +20,7 @@ public class InternalRecordLoadGenerator : ISourceGenerator
 
     public void Execute(GeneratorExecutionContext context)
     {
-        var types = ((TypeFinder)context.SyntaxReceiver)?.LoadTypes ?? new();
+        var types = ((TypeFinder)context.SyntaxReceiver)?.LoadTypes ?? [];
 
         foreach (var type in types)
         {

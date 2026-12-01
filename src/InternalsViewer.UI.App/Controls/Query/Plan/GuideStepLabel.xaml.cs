@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using CommunityToolkit.WinUI.Controls;
 using InternalsViewer.UI.App.Models.Query.Plan;

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;

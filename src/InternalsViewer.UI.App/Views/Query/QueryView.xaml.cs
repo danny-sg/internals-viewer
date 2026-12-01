@@ -1,5 +1,4 @@
-﻿using System;
-using InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
+﻿using InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
 using InternalsViewer.UI.App.ViewModels;
 using InternalsViewer.UI.App.ViewModels.Query;
 using Microsoft.UI.Xaml.Controls;

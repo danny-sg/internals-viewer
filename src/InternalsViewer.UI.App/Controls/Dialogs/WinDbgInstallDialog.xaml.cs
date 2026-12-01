@@ -1,4 +1,3 @@
-using System;
 using Windows.System;
 
 namespace InternalsViewer.UI.App.Controls.Dialogs;

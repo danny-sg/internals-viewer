@@ -16,17 +16,21 @@ public sealed class FilePageReader(string path) : PageReader, IPageReader
 
         var dumpFound = false;
 
-        foreach (var line in pageText.Split([Environment.NewLine], StringSplitOptions.None))
+        using var reader = new StringReader(pageText);
+
+        while (reader.ReadLine() is { } line)
         {
             if (line.StartsWith("OFFSET TABLE"))
             {
                 break;
             }
+
             if (line.StartsWith(@"Memory Dump @"))
             {
                 dumpFound = true;
                 continue;
             }
+
             if (dumpFound && !string.IsNullOrEmpty(line) && line.Length >= 64)
             {
                 offset = ReadData(line.AsSpan(20, 44), offset, buffer);

@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using InternalsViewer.Internals.Compression;
 
 namespace InternalsViewer.UI.App.Models.Columnstore.Dictionary;

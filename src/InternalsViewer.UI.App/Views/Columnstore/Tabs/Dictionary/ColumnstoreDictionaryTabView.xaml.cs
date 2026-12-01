@@ -1,17 +1,16 @@
-﻿using InternalsViewer.UI.App.Messages;
+﻿using System.Threading;
 using CommunityToolkit.Mvvm.Messaging;
-using System;
-using System.Threading;
-using InternalsViewer.UI.App.ViewModels.Columnstore.Dictionary;
-using InternalsViewer.UI.App.Controls.Docking;
-using Microsoft.UI.Xaml.Controls;
-using WinUI.TableView;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using InternalsViewer.UI.App.Models.Columnstore.Dictionary;
-using Microsoft.UI.Xaml.Input;
 using InternalsViewer.UI.App.Controls.Columnstore;
+using InternalsViewer.UI.App.Controls.Docking;
+using InternalsViewer.UI.App.Messages;
+using InternalsViewer.UI.App.Models.Columnstore.Dictionary;
+using InternalsViewer.UI.App.ViewModels.Columnstore.Dictionary;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using WinUI.TableView;
 
-namespace InternalsViewer.UI.App.Views.Columnstore.Tabs;
+namespace InternalsViewer.UI.App.Views.Columnstore.Tabs.Dictionary;
 
 public sealed partial class ColumnstoreDictionaryTabView : UserControl, IDocumentCommands, IDisposable
 {

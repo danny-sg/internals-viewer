@@ -1,5 +1,4 @@
-﻿using System;
-using InternalsViewer.UI.App.Helpers;
+﻿using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.ViewModels.HexView;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;

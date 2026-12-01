@@ -1,5 +1,4 @@
-﻿using System;
-using System.Linq;
+﻿using System.Linq;
 using InternalsViewer.Internals.Columnstore.Metadata;
 using InternalsViewer.Query.Events.BatchMode.Enums;
 using InternalsViewer.UI.App.Models.Columnstore;
@@ -8,6 +7,8 @@ using InternalsViewer.UI.App.ViewModels.Columnstore.Segment;
 using InternalsViewer.UI.App.ViewModels.Docking;
 using InternalsViewer.UI.App.Views.Columnstore.Tabs;
 using Microsoft.Extensions.Logging;
+using ColumnstoreDictionaryTabView = InternalsViewer.UI.App.Views.Columnstore.Tabs.Dictionary.ColumnstoreDictionaryTabView;
+using ColumnstoreSegmentTabView = InternalsViewer.UI.App.Views.Columnstore.Tabs.Segment.ColumnstoreSegmentTabView;
 using SegmentSummary = InternalsViewer.UI.App.Models.Columnstore.Segment.SegmentSummary;
 
 namespace InternalsViewer.UI.App.ViewModels.Columnstore;
