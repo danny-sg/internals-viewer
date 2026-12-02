@@ -4,7 +4,7 @@ using InternalsViewer.Query.FullTrace.Calls.Values;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.Calls.Values;
 
-public sealed class ValueUseRow(TraceValueUse use, ulong value = 0, CallFrame? frame = null)
+public sealed class ValueUseRow(TraceValueUse use, ulong value = 0, CallTreeFrame? frame = null)
 {
     public TraceValueUse Use { get; } = use;
 

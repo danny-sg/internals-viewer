@@ -11,6 +11,8 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
 
     public IReadOnlySet<long> Flowing { get; init; } = new HashSet<long>();
 
+    public List<long> Updated { get; init; } = [];
+
     public HashSet<long> GetRoute(long start)
     {
         var uses = Sources.SelectMany(s => s.Value.Select(v => (Source: v, Node: s.Key))).ToLookup(p => p.Source, p => p.Node);

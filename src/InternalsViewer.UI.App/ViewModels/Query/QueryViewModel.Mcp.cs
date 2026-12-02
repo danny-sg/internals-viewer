@@ -312,7 +312,7 @@ public partial class QueryViewModel : IMcpContextSource, IQueryCommands
         return Task.FromResult(MemoryHistory.RemoveTemporaryWatches());
     }
 
-    public async Task<McpFunctionSignature?> ResolveSignatureAsync(CallFrame frame)
+    public async Task<McpFunctionSignature?> ResolveSignatureAsync(CallTreeFrame frame)
     {
         if (Arguments.Lookup is not { } lookup)
         {

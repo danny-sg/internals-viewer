@@ -51,7 +51,7 @@ public sealed class CallStoreLookup(TraceCallStore store,
 
     public IteratorTarget? GetIterator(ulong value) => iterators.GetValueOrDefault(value);
 
-    public CallFrame? GetFrame(TraceValueUse use) => References.GetFrame(use);
+    public CallTreeFrame? GetFrame(TraceValueUse use) => References.GetFrame(use);
 
     public StorageId? GetStorageId(ArgumentSlot slot, ulong value, TraceArgumentCall call)
     {
@@ -190,7 +190,7 @@ public sealed class CallStoreLookup(TraceCallStore store,
             ? new CallReference(node, origin.CallIndex < calls.Count ? origin.CallIndex : -1)
             : null;
 
-    public Task<ResolvedSignature?> ResolveAsync(CallFrame frame)
+    public Task<ResolvedSignature?> ResolveAsync(CallTreeFrame frame)
     {
         if (!Signatures.TryGetValue(frame.Address, out var resolved))
         {
@@ -202,9 +202,9 @@ public sealed class CallStoreLookup(TraceCallStore store,
         return resolved;
     }
 
-    public async Task<ArgumentLayout?> GetLayoutAsync(CallFrame frame) => (await ResolveAsync(frame))?.Layout;
+    public async Task<ArgumentLayout?> GetLayoutAsync(CallTreeFrame frame) => (await ResolveAsync(frame))?.Layout;
 
-    public async Task<FunctionType?> GetFunctionTypeAsync(CallFrame frame)
+    public async Task<FunctionType?> GetFunctionTypeAsync(CallTreeFrame frame)
         => (await symbols.ResolveFrameSymbolAsync(frame))?.FunctionType;
 
     public Task<TraceValueReferenceResult> FindReferencesAsync(ulong value, CancellationToken cancellationToken)
@@ -247,7 +247,7 @@ public sealed class CallStoreLookup(TraceCallStore store,
     private TraceCallList? CallsOf(CallTreeNode node)
         => node.Frame is { } frame ? Store.GetCallList(frame.Address, frame.InstanceAddress) : null;
 
-    private static string FunctionName(CallFrame? frame, ulong address)
+    private static string FunctionName(CallTreeFrame? frame, ulong address)
     {
         if (frame?.Function is { MethodName: { Length: > 0 } method } resolved)
         {
@@ -377,7 +377,7 @@ public sealed class CallStoreLookup(TraceCallStore store,
                                     TraceCallList calls)
         => new(valueCall, use, ArgumentRowBuilder.GetSignature(function, layout, calls[valueCall.CallIndex], Describe, includeTypes: true));
 
-    private async Task<ResolvedSignature?> ResolveSignatureAsync(CallFrame frame)
+    private async Task<ResolvedSignature?> ResolveSignatureAsync(CallTreeFrame frame)
     {
         if (await symbols.ResolveFrameSymbolAsync(frame) is not { Parsed: { } parsed } symbol)
         {

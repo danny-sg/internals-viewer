@@ -642,7 +642,7 @@ public class MemoryHistoryBuilderTests
         return (timeline, (query, getRow, scanner));
     }
 
-    private static CallFrame Frame(string className, string method, uint rva, ulong instance = 0) => new()
+    private static CallTreeFrame Frame(string className, string method, uint rva, ulong instance = 0) => new()
     {
         Module = new("sqlmin"),
         Rva = rva,

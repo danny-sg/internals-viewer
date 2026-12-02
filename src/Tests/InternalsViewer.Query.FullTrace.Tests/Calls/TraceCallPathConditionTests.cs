@@ -144,7 +144,7 @@ public class TraceCallPathConditionTests
         return (scanCompare, filterCompare);
     }
 
-    private static CallFrame Frame(string module, string className, string method, uint rva) => new()
+    private static CallTreeFrame Frame(string module, string className, string method, uint rva) => new()
     {
         Module = new(module),
         Rva = rva,

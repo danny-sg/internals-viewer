@@ -203,19 +203,19 @@ public class OperatorFrameMapBuildTests
         ParentNodeId = parent,
     };
 
-    private static CallFrame Iterator(string className, string method, ulong instance, string? planOperator = null)
+    private static CallTreeFrame Iterator(string className, string method, ulong instance, string? planOperator = null)
         => Resolved("sqlmin", className, method, instance, planOperator, planOperator);
 
-    private static CallFrame Wrapper(string className, string method, ulong instance, string iterator)
+    private static CallTreeFrame Wrapper(string className, string method, ulong instance, string iterator)
         => Resolved("sqlmin", className, method, instance, iterator, planOperator: null);
 
-    private static CallFrame Statement(string className, string method, string planOperator)
+    private static CallTreeFrame Statement(string className, string method, string planOperator)
         => Resolved("sqllang", className, method, instance: 0, planOperator, planOperator);
 
-    private static CallFrame Frame(string className, string method)
+    private static CallTreeFrame Frame(string className, string method)
         => Resolved("sqlmin", className, method, instance: 0, iterator: null, planOperator: null);
 
-    private static CallFrame Resolved(string module,
+    private static CallTreeFrame Resolved(string module,
                                            string className,
                                            string method,
                                            ulong instance,

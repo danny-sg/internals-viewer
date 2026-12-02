@@ -36,13 +36,13 @@ internal static class CallTreeBuilder
         return (callTree, TraceNodeMap.Build(calls, [.. nodes.Select(n => projected.GetValueOrDefault(n))]));
     }
 
-    private static CallFrame CreateFrame(TraceModule[] modules, ulong[] starts, CallNode call)
+    private static CallTreeFrame CreateFrame(TraceModule[] modules, ulong[] starts, CallNode call)
     {
         var module = FindModule(modules, starts, call.FunctionAddress);
 
         if (module is null)
         {
-            return new CallFrame
+            return new CallTreeFrame
             {
                 Module = new FrameModule($"Unknown@0x{call.FunctionAddress:X}"),
                 Address = call.FunctionAddress,

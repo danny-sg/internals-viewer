@@ -396,7 +396,7 @@ public class TraceRowReturnMarkMapTests
     private static ulong[] Call((ulong Start, ulong End, ulong Status) call, int replayNodeIndex)
         => Row(call.Start, flags: Thread | TraceCallColumnSet.ReturnedFlag, returnValue: call.Status, replayNodeIndex: replayNodeIndex, endSequence: call.End);
 
-    private static CallFrame Frame(ulong instance, string method = "GetRowOrReQualifyHelper") => new()
+    private static CallTreeFrame Frame(ulong instance, string method = "GetRowOrReQualifyHelper") => new()
     {
         Module = new("sqlmin"),
         Rva = 0x10,

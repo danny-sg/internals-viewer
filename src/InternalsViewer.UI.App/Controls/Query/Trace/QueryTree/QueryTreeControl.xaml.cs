@@ -180,21 +180,11 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private long? RouteStart { get; set; }
 
-    private IReadOnlySet<long> Route { get; set; } = new HashSet<long>();
-
-    private IReadOnlySet<long> RouteNodes { get; set; } = new HashSet<long>();
-
-    private IReadOnlySet<long> RouteSourced { get; set; } = new HashSet<long>();
-
-    private IReadOnlySet<long> RouteActualNodes { get; set; } = new HashSet<long>();
-
-    private Dictionary<long, QueryTreeNode> RouteNodesById { get; set; } = [];
-
-    private IReadOnlySet<long> RouteVia { get; set; } = new HashSet<long>();
+    private QueryTreeValueRoute SelectedRoute { get; set; } = QueryTreeValueRoute.Empty;
 
     private QueryTreeFlow Flow { get; set; } = QueryTreeFlow.Empty;
 
-    private Dictionary<(long Source, int Row, long Target, int TargetRow), HighlightFade> FlowFades { get; } = [];
+    private Dictionary<(long Source, int Row, long Target, int TargetRow), (HighlightFade Fade, bool IsActual)> FlowFades { get; } = [];
 
     private bool IsFlowFrameAttached { get; set; }
 
@@ -831,25 +821,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private void UpdateRoute(QueryTreeScene? scene)
     {
-        Route = RouteStart is { } start && scene is not null ? scene.Lineage.GetRoute(start) : new HashSet<long>();
-
-        RouteNodes = scene is null
-            ? new HashSet<long>()
-            : scene.Nodes.Where(n => Route.Contains(n.Id) || n.Rows.Any(r => r.Node is { } node && Route.Contains(node)))
-                         .Select(n => n.Id)
-                         .ToHashSet();
-
-        RouteSourced = scene is null ? new HashSet<long>() : scene.Lineage.GetSourced(Route, scene.Nodes);
-
-        RouteActualNodes = scene is null
-            ? new HashSet<long>()
-            : scene.Nodes.Where(n => IsActualNode(n.Id) || n.Rows.Any(r => r.Node is { } node && IsActualNode(node)))
-                         .Select(n => n.Id)
-                         .ToHashSet();
-
-        RouteNodesById = scene is null ? [] : scene.Nodes.DistinctBy(n => n.Id).ToDictionary(n => n.Id);
-
-        RouteVia = scene is null ? new HashSet<long>() : scene.Lineage.GetVia(Route);
+        SelectedRoute = RouteStart is { } start && scene is not null ? QueryTreeValueRoute.Create(start, scene) : QueryTreeValueRoute.Empty;
 
         RouteChanged?.Invoke(this, RouteStart);
     }
@@ -859,6 +831,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         var now = Environment.TickCount64;
 
         var shown = new HashSet<(long Source, int Row, long Target, int TargetRow)>();
+
+        List<QueryTreeValueRoute> updated = scene is null
+            ? []
+            : [.. scene.Lineage.Updated.Select(v => QueryTreeValueRoute.Create(v, scene))];
 
         foreach (var connection in scene?.Connections ?? [])
         {
@@ -871,20 +847,21 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
             shown.Add(key);
 
-            if (Flow.IsFlowing(connection.Source, connection.Target))
+            List<QueryTreeValueRoute> routes = Flow.IsFlowing(connection.Source, connection.Target)
+                ? [.. updated.Where(r => r.IsOnRoute(connection) && !r.IsObjectLink(connection))]
+                : [];
+
+            if (routes.Count > 0)
             {
-                if (!FlowFades.TryGetValue(key, out var lit))
-                {
-                    lit = new HighlightFade();
+                var fade = FlowFades.TryGetValue(key, out var lit) ? lit.Fade : new HighlightFade();
 
-                    FlowFades[key] = lit;
-                }
+                fade.Light(now);
 
-                lit.Light(now);
+                FlowFades[key] = (fade, routes.Exists(r => r.IsActual(connection)));
             }
-            else if (FlowFades.TryGetValue(key, out var fade))
+            else if (FlowFades.TryGetValue(key, out var faded))
             {
-                fade.Fade(now);
+                faded.Fade.Fade(now);
             }
         }
 
@@ -893,7 +870,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             FlowFades.Remove(key);
         }
 
-        SetFlowFrameAttached(FlowFades.Values.Any(f => f.IsFading(now)));
+        SetFlowFrameAttached(FlowFades.Values.Any(f => f.Fade.IsFading(now)));
     }
 
     private static (long Source, int Row, long Target, int TargetRow) GetFlowKey(QueryTreeConnection connection)
@@ -924,7 +901,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var now = Environment.TickCount64;
 
-        if (!FlowFades.Values.Any(f => f.IsFading(now)))
+        if (!FlowFades.Values.Any(f => f.Fade.IsFading(now)))
         {
             SetFlowFrameAttached(false);
         }

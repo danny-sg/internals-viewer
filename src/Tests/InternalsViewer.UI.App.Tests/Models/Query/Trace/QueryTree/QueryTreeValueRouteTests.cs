@@ -1,0 +1,35 @@
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+
+namespace InternalsViewer.UI.App.Tests.Models.Query.Trace.QueryTree;
+
+public class QueryTreeValueRouteTests
+{
+    [Fact]
+    public void A_Line_Feeding_The_Place_Holding_The_Value_Is_Sourced_And_The_Line_Reading_It_Is_Actual()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [2] = [8], [8] = [9], [5] = [2], [4] = [5] },
+                                           new Dictionary<long, IReadOnlyList<long>>());
+
+        List<QueryTreeNode> nodes =
+        [
+        Node(1, new QueryTreeRow { Name = "Column 2", Node = 2, IsHeld = true }),
+        Node(3, new QueryTreeRow { Name = "Text Field", Node = 4, IsHeld = true }),
+        Node(6, new QueryTreeRow { Name = "Get Data", Node = 5 }),
+        Node(8, new QueryTreeRow { Name = "Row", Node = 9 })
+        ];
+
+        var feeding = new QueryTreeConnection(8, 0, 1, [new QueryTreeLine(0, 0, 1, 0, false)], TargetRow: 0, From: 9, To: 2);
+
+        var reading = new QueryTreeConnection(1, 0, 6, [new QueryTreeLine(0, 0, 1, 0, false)], TargetRow: 0, From: 2, To: 5);
+
+        var scene = new QueryTreeScene(nodes, [], [feeding, reading], [], 0, 0, -1) { Lineage = lineage };
+
+        var route = QueryTreeValueRoute.Create(5, scene);
+
+        Assert.Equal((true, true, false, true),
+                     (route.IsOnRoute(feeding), route.IsOnRoute(reading), route.IsActual(feeding), route.IsActual(reading)));
+    }
+
+    private static QueryTreeNode Node(long node, params QueryTreeRow[] rows)
+        => new() { Id = node, Name = $"Node {node}", Detail = string.Empty, Rows = rows };
+}

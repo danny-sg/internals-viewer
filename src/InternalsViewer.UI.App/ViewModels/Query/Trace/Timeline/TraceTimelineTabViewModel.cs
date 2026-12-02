@@ -122,6 +122,10 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private DocumentViewModel? ShownMemory { get; set; }
 
+    private bool IsTimelinePlaying { get; set; }
+
+    private bool IsPlaying => IsTimelinePlaying || Query.IsGuidePlaying;
+
     public void ShowCallStack()
     {
         IsCallStackVisible = true;
@@ -437,6 +441,21 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         foreach (var document in StructureDocuments.ToList())
         {
             CloseDocument(document);
+        }
+    }
+
+    public void SetTimelinePlaying(bool isPlaying)
+    {
+        IsTimelinePlaying = isPlaying;
+
+        ShowPlaying();
+    }
+
+    public void ShowPlaying()
+    {
+        foreach (var document in TreeDocuments.Values)
+        {
+            ((QueryTreeViewModel)document.Content).SetPlaying(IsPlaying);
         }
     }
 
@@ -882,6 +901,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         var tree = new QueryTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory, mode, Query.Settings);
 
         tree.ChangesChanged += OnCompilationChangesChanged;
+
+        tree.SetPlaying(IsPlaying);
 
         tree.SetPlayhead(Playhead);
 

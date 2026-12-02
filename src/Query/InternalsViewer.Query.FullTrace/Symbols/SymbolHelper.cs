@@ -35,6 +35,9 @@ public static class SymbolHelper
         return lastSeparator;
     }
 
+    /// <summary>
+    /// Split symbol into class and method
+    /// </summary>
     public static void Split(ReadOnlySpan<char> symbol, out ReadOnlySpan<char> className, out ReadOnlySpan<char> methodName)
     {
         var separator = FindClassMethodSeparator(symbol);
@@ -44,6 +47,9 @@ public static class SymbolHelper
         methodName = separator >= 0 ? symbol[(separator + 2)..] : symbol;
     }
 
+    /// <summary>
+    /// Split a symbol at a given offset
+    /// </summary>
     public static void SplitOffset(string symbol, out string name, out uint? offset)
     {
         var plusIndex = symbol.LastIndexOf('+');

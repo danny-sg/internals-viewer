@@ -5,6 +5,9 @@ using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.Query.FullTrace.Calls.Tree;
 
+/// <summary>
+/// Call Tree Frame Function
+/// </summary>
 public sealed class FrameFunction
 {
     public string Name { get; init; } = string.Empty;

@@ -136,7 +136,7 @@ public class TraceStageTests
     private static CallSpan Span(int replayNodeIndex, ulong start, ulong end, uint thread, uint callIndex = 0)
         => new(1, start, 1, end, start, end, replayNodeIndex, thread, callIndex, Returned);
 
-    private static CallFrame Frame(string module, string className, string methodName, ulong address) => new()
+    private static CallTreeFrame Frame(string module, string className, string methodName, ulong address) => new()
     {
         Module = new(module),
         Address = address,

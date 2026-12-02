@@ -36,6 +36,8 @@ internal static class LayoutInferenceCommand
 
     public static async Task<int> RunAsync(string[] args)
     {
+        SleepHelper.KeepSystemAwake();
+
         try
         {
             var arguments = CommandArguments.Read(args, ProbeCapture.CaptureFlag, ProbeCapture.ExpressionFlag, ProbeCapture.KeepFlag);

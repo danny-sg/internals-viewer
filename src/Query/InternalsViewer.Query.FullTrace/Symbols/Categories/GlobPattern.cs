@@ -67,11 +67,16 @@ public readonly struct GlobPattern
     public bool Matches(ReadOnlySpan<char> value)
         => Shape switch
         {
-            GlobShape.Any => true,
-            GlobShape.Exact => value.Equals(Literal, StringComparison.OrdinalIgnoreCase),
-            GlobShape.Prefix => value.StartsWith(Literal, StringComparison.OrdinalIgnoreCase),
-            GlobShape.Suffix => value.EndsWith(Literal, StringComparison.OrdinalIgnoreCase),
-            GlobShape.Contains => value.Contains(Literal, StringComparison.OrdinalIgnoreCase),
+            GlobShape.Any
+                => true,
+            GlobShape.Exact
+                => value.Equals(Literal, StringComparison.OrdinalIgnoreCase),
+            GlobShape.Prefix
+                => value.StartsWith(Literal, StringComparison.OrdinalIgnoreCase),
+            GlobShape.Suffix
+                => value.EndsWith(Literal, StringComparison.OrdinalIgnoreCase),
+            GlobShape.Contains
+                => value.Contains(Literal, StringComparison.OrdinalIgnoreCase),
             _ => IsGlobMatch(Text, value)
         };
 
@@ -96,8 +101,6 @@ public readonly struct GlobPattern
         };
     }
 
-    // Case-insensitive glob: '*' matches any run (including empty). Two-pointer walk with a remembered star position, so
-    // no regex and no catastrophic backtracking on the simple patterns the mapping files use.
     private static bool IsGlobMatch(string pattern, ReadOnlySpan<char> value)
     {
         int p = 0, v = 0, star = -1, mark = 0;

@@ -72,8 +72,8 @@ public class TraceValueSearchTests
     {
         var tree = new CallTree();
 
-        var kept = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
-        var dropped = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
+        var kept = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
+        var dropped = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
 
         var builder = new ReplayCallLog();
 

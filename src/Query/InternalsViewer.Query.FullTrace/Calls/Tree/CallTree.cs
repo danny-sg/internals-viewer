@@ -14,7 +14,7 @@ public sealed class CallTree
 
     private int NextOrder { get; set; }
 
-    public CallTreeNode AddCall(CallTreeNode parent, CallFrame frame, long callCount)
+    public CallTreeNode AddCall(CallTreeNode parent, CallTreeFrame frame, long callCount)
     {
         var node = GetChild(parent, frame);
 
@@ -100,7 +100,7 @@ public sealed class CallTree
         }
     }
 
-    private CallTreeNode GetChild(CallTreeNode parent, CallFrame frame)
+    private CallTreeNode GetChild(CallTreeNode parent, CallTreeFrame frame)
     {
         if (!parent.ChildrenByKey.TryGetValue((frame.Address, frame.InstanceAddress), out var child))
         {

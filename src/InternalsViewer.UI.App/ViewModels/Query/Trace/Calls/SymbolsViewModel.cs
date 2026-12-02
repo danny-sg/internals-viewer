@@ -28,7 +28,7 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
     private static readonly Lazy<IReadOnlyList<SymbolSearchSuggestion>> Suggestions =
         new(() => SymbolSearchSuggestion.CreateSuggestions(CategoryRuleTable.Default));
 
-    private readonly List<(CallFrame Frame, string ClassName)> _membersHistory = [];
+    private readonly List<(CallTreeFrame Frame, string ClassName)> _membersHistory = [];
 
     [ObservableProperty]
     private bool _isMembersLoading;
@@ -86,7 +86,7 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
 
     private int _symbolSearchRequest;
 
-    private (CallFrame Frame, string ClassName)? _currentMembers;
+    private (CallTreeFrame Frame, string ClassName)? _currentMembers;
 
     /// <summary>
     /// The query's call stacks, whose frames say which modules and symbol files to read
@@ -241,7 +241,7 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
         return ListMembersAsync(frame, className);
     }
 
-    public async Task<Symbol?> ResolveFrameSymbolAsync(CallFrame frame)
+    public async Task<Symbol?> ResolveFrameSymbolAsync(CallTreeFrame frame)
     {
         try
         {
@@ -255,7 +255,7 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
         }
     }
 
-    public async Task ResolveFrameSignaturesAsync(List<CallFrame> frames)
+    public async Task ResolveFrameSignaturesAsync(List<CallTreeFrame> frames)
     {
         try
         {
@@ -290,7 +290,7 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
         ExcludedModules = modules;
     }
 
-    private Task NavigateMembersAsync(CallFrame frame, string className)
+    private Task NavigateMembersAsync(CallTreeFrame frame, string className)
     {
         if (_currentMembers is { } current && current != (frame, className))
         {
@@ -302,7 +302,7 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
         return ListMembersAsync(frame, className);
     }
 
-    private async Task ListMembersAsync(CallFrame frame, string className)
+    private async Task ListMembersAsync(CallTreeFrame frame, string className)
     {
         var request = ++_membersRequest;
 
@@ -476,9 +476,9 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
     /// <summary>
     /// The frame's own module first, then every other module the query's call stacks carry symbols for
     /// </summary>
-    private List<CallFrame> MemberSearchFrames(CallFrame frame)
+    private List<CallTreeFrame> MemberSearchFrames(CallTreeFrame frame)
     {
-        var frames = new List<CallFrame> { frame };
+        var frames = new List<CallTreeFrame> { frame };
 
         AddModuleFrames(frames);
 
@@ -488,16 +488,16 @@ public sealed partial class SymbolsViewModel(ILogger logger, SettingsViewModel s
     /// <summary>
     /// One frame per module the query's call stacks carry symbols for
     /// </summary>
-    private List<CallFrame> ModuleFrames()
+    private List<CallTreeFrame> ModuleFrames()
     {
-        var frames = new List<CallFrame>();
+        var frames = new List<CallTreeFrame>();
 
         AddModuleFrames(frames);
 
         return frames;
     }
 
-    private void AddModuleFrames(List<CallFrame> frames)
+    private void AddModuleFrames(List<CallTreeFrame> frames)
     {
         foreach (var node in CallTree?.GetNodes() ?? [])
         {

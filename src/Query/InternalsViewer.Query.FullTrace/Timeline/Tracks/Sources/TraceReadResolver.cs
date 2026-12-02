@@ -11,12 +11,12 @@ public static class TraceReadResolver
 {
     private const int PageCountSlot = 3;
 
-    public static (PageAddress Page, int PageCount, bool IsReadAhead)? GetRead(CallFrame frame, TraceArgumentCall call)
+    public static (PageAddress Page, int PageCount, bool IsReadAhead)? GetRead(CallTreeFrame frame, TraceArgumentCall call)
         => GetReadType(frame) is { } type && GetPage(call) is { } page
             ? (page, GetPageCount(call, type), type == TraceReadType.ReadAhead)
             : null;
 
-    private static TraceReadType? GetReadType(CallFrame frame)
+    private static TraceReadType? GetReadType(CallTreeFrame frame)
         => BufferPoolFunctionLookup.IsBufferPool(frame) && frame.Function is { } resolved
             ? resolved.MethodName switch
             {

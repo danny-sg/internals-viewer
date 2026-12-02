@@ -5,6 +5,9 @@ using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Calls.Tree;
 
+/// <summary>
+/// Module reference via Name, PDB, GUID, and Age
+/// </summary>
 public sealed record FrameModule(string Name, string Pdb = "", string Guid = "", int Age = 0)
 {
     private static readonly ConcurrentDictionary<(string Name, string Pdb, string Guid, int Age), FrameModule> Shared = new();

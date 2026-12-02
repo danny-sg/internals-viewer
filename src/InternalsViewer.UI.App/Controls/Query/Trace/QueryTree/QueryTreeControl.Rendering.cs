@@ -342,7 +342,7 @@ public sealed partial class QueryTreeControl
         }
     }
 
-    private bool IsDimmed => SelectedConnection is not null || RouteNodes.Count > 0;
+    private bool IsDimmed => SelectedConnection is not null || SelectedRoute.Boxes.Count > 0;
 
     private SKColor Dim(SKColor colour) => IsDimmed ? colour.WithAlpha(DimmedAlpha) : colour;
 
@@ -571,7 +571,7 @@ public sealed partial class QueryTreeControl
 
     private void DrawRoute(SKCanvas canvas, QueryTreeScene scene, SceneView view)
     {
-        if (RouteNodes.Count == 0)
+        if (SelectedRoute.Boxes.Count == 0)
         {
             return;
         }
@@ -580,7 +580,8 @@ public sealed partial class QueryTreeControl
 
         Paints.HighlightStroke.StrokeWidth = thickness;
 
-        var connections = scene.Connections.Where(c => IsOnRoute(c) && !IsObjectLink(c)).ToLookup(IsActual);
+        var connections = scene.Connections.Where(c => SelectedRoute.IsOnRoute(c) && !SelectedRoute.IsObjectLink(c))
+                                           .ToLookup(SelectedRoute.IsActual);
 
         Paints.HighlightStroke.Color = Paints.RouteSourceLine;
 
@@ -624,18 +625,26 @@ public sealed partial class QueryTreeControl
 
         Paints.HighlightStroke.StrokeWidth = thickness;
 
+        Paints.HighlightStroke.Color = Paints.RouteSourceLine;
+
+        DrawFlowLines(canvas, scene, view, thickness, now, false);
+
+        Paints.HighlightStroke.Color = Paints.RouteLine;
+
+        DrawFlowLines(canvas, scene, view, thickness, now, true);
+    }
+
+    private void DrawFlowLines(SKCanvas canvas, QueryTreeScene scene, SceneView view, float thickness, long now, bool isActual)
+    {
         foreach (var connection in scene.Connections)
         {
             if (connection.Lines.Count == 0
-                || !FlowFades.TryGetValue(GetFlowKey(connection), out var fade)
-                || fade.GetOpacity(now) is not (> 0 and var opacity))
+                || !FlowFades.TryGetValue(GetFlowKey(connection), out var flash)
+                || flash.IsActual != isActual
+                || flash.Fade.GetOpacity(now) is not (> 0 and var opacity))
             {
                 continue;
             }
-
-            var colour = GetFlowColour(connection);
-
-            Paints.HighlightStroke.Color = colour;
 
             var isFading = opacity < 1;
 
@@ -654,7 +663,7 @@ public sealed partial class QueryTreeControl
                 }
             }
 
-            DrawArrows(canvas, connection, view, thickness, colour);
+            DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color, true);
 
             if (isFading)
             {
@@ -662,11 +671,6 @@ public sealed partial class QueryTreeControl
             }
         }
     }
-
-    private SKColor GetFlowColour(QueryTreeConnection connection)
-        => RouteNodes.Count > 0 && IsOnRoute(connection) && !IsObjectLink(connection) && !IsActual(connection)
-            ? Paints.RouteSourceLine
-            : Paints.RouteLine;
 
     private static SKRect GetFlowBounds(QueryTreeConnection connection, SceneView view, float thickness)
     {
@@ -691,48 +695,7 @@ public sealed partial class QueryTreeControl
     private IEnumerable<QueryTreeConnection> GetMarkedConnections()
         => new[] { HoveredConnection, SelectedConnection }.OfType<QueryTreeConnection>().Distinct();
 
-    private bool IsOnRoute(QueryTreeConnection connection)
-        => IsOnRoute(connection.From, connection.Source) && IsOnRoute(connection.To, connection.Target);
-
-    private bool IsObjectLink(QueryTreeConnection connection)
-        => connection is { From: null, To: null } && RouteNodesById.TryGetValue(connection.Target, out var node) && node.IsObjectLink;
-
-    private bool IsOnRoute(long? rowNode, long node)
-        => rowNode is { } key ? Route.Contains(key) || RouteNodes.Contains(key) : RouteNodes.Contains(node);
-
-    private bool IsActual(QueryTreeConnection connection)
-        => IsActualFrom(connection)
-           && (connection.To is { } to && Route.Contains(to) ? IsActualNode(to) : RouteActualNodes.Contains(connection.Target));
-
-    private bool IsActualFrom(QueryTreeConnection connection)
-    {
-        if (connection.From is { } from && from != connection.Target && Route.Contains(from))
-        {
-            return IsActualNode(from);
-        }
-
-        if (RouteNodesById.TryGetValue(connection.Source, out var node)
-            && connection.Row >= 0
-            && connection.Row < node.Rows.Count
-            && node.Rows[connection.Row].Node is { } row)
-        {
-            if (row == connection.Target)
-            {
-                return RouteVia.Contains(row) || IsActualNode(connection.Source);
-            }
-
-            if (Route.Contains(row))
-            {
-                return IsActualNode(row);
-            }
-        }
-
-        return RouteActualNodes.Contains(connection.Source);
-    }
-
-    private bool IsActualNode(long node) => Route.Contains(node) && !RouteSourced.Contains(node);
-
-    private SKColor GetRouteFill(long node) => RouteSourced.Contains(node) ? Paints.RouteSource : Paints.Route;
+    private SKColor GetRouteFill(long node) => SelectedRoute.Sourced.Contains(node) ? Paints.RouteSource : Paints.Route;
 
     private bool IsMarkedNode(QueryTreeNode node)
         => GetMarkedConnections().Any(c => c.Target == node.Id && c.TargetRow < 0 || c.Source == node.Id && c.Row < 0);
@@ -809,7 +772,7 @@ public sealed partial class QueryTreeControl
             var separator = MathF.Round(view.ToY(node.Y + node.ActivitySpace + HeaderHeight));
 
             Paints.Fill.Color = node.IsData && hasValues
-                ? Route.Contains(node.Id) ? GetRouteFill(node.Id) : node.IsHeld ? Paints.Outside : Paints.Reference
+                ? SelectedRoute.Route.Contains(node.Id) ? GetRouteFill(node.Id) : node.IsHeld ? Paints.Outside : Paints.Reference
                 : Paints.Value;
 
             canvas.DrawRect(new SKRect(rect.Left, separator, rect.Right, rect.Bottom), Paints.Fill);
@@ -1341,7 +1304,7 @@ public sealed partial class QueryTreeControl
 
             if (row.IsData && hasValues && !row.IsNameOnly && !isHeading)
             {
-                Paints.Fill.Color = row.Node is { } rowNode && Route.Contains(rowNode)
+                Paints.Fill.Color = row.Node is { } rowNode && SelectedRoute.Route.Contains(rowNode)
                     ? GetRouteFill(rowNode)
                     : row.IsHeld ? Paints.Outside : Paints.Reference;
 
@@ -1349,7 +1312,10 @@ public sealed partial class QueryTreeControl
 
                 canvas.DrawRect(new SKRect(dataLeft, top, rect.Right, bottom), Paints.Fill);
             }
-            else if (row is { IsData: false, IsHeld: true, Node: { } held } && Route.Contains(held) && hasValues && !isHeading)
+            else if (row is { IsData: false, IsHeld: true, Node: { } held }
+                     && SelectedRoute.Route.Contains(held)
+                     && hasValues
+                     && !isHeading)
             {
                 Paints.Fill.Color = GetRouteFill(held);
 

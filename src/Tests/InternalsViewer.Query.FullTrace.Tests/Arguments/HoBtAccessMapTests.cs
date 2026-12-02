@@ -145,7 +145,7 @@ public class HoBtAccessMapTests
 
         private List<CallTreeNode?> Nodes { get; } = [];
 
-        private Dictionary<string, (CallFrame Frame, List<ulong[]> Rows)> Functions { get; } = new();
+        private Dictionary<string, (CallTreeFrame Frame, List<ulong[]> Rows)> Functions { get; } = new();
 
         public Recording Init(ulong access, ulong hobtId, ulong sequence) => Call("Init", sequence, access, 0, hobtId);
 
@@ -169,7 +169,7 @@ public class HoBtAccessMapTests
             {
                 var rva = (uint)(0x1000 + Functions.Count * 0x100);
 
-                var frame = new CallFrame
+                var frame = new CallTreeFrame
                 {
                     Module = new("sqlmin"),
                     Rva = rva,

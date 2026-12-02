@@ -661,6 +661,8 @@ public sealed partial class QueryTraceTimelineTabView : UserControl, IDocumentCo
 
     private void OnPlayStateChanged(bool isPlaying)
     {
+        Tab?.SetTimelinePlaying(isPlaying);
+
         if (_playButton is not { Content: FontIcon icon } button)
         {
             return;

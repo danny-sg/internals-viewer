@@ -11,7 +11,7 @@ Version|All
 #
 # Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
 # File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
-# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Helpers\DefinitionFile.cs.
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Definitions\DefinitionFile.cs.
 # After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
 #
 # Module -> ModuleCategory mappings for call-stack frame classification.

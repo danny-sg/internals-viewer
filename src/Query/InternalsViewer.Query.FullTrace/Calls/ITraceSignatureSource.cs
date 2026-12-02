@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Calls;
 
 public interface ITraceSignatureSource
 {
-    Task<ArgumentLayout?> GetLayoutAsync(CallFrame frame);
+    Task<ArgumentLayout?> GetLayoutAsync(CallTreeFrame frame);
 
-    Task<FunctionType?> GetFunctionTypeAsync(CallFrame frame);
+    Task<FunctionType?> GetFunctionTypeAsync(CallTreeFrame frame);
 }

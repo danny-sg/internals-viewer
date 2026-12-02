@@ -29,7 +29,7 @@ namespace InternalsViewer.Query.FullTrace.Symbols;
 /// .PDB files.
 ///
 /// To mitigate the need for the DIA SDK to be installed separately on every deployment the redistributable .dll, msdia140.dll is included.
-/// Note - msdia140.dll is specifically listed as an allowed redistributable component -see:
+/// Note - msdia140.dll is specifically listed as an allowed redistributable component - see:
 ///     https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
 ///
 /// DIA is a COM API and requires the msdia140.dll to be registered. Rather than requiring the user to register the DLL manually we use
@@ -54,7 +54,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
 
     private bool IsDisposed { get; set; }
 
-    public bool TryResolve(CallFrame frame, out string? symbol)
+    public bool TryResolve(CallTreeFrame frame, out string? symbol)
     {
         symbol = null;
 
@@ -70,7 +70,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
         return true;
     }
 
-    public void ResolveFunctions(IEnumerable<CallFrame> frames)
+    public void ResolveFunctions(IEnumerable<CallTreeFrame> frames)
     {
         var functions = new FrameFunctionCache();
 
@@ -94,10 +94,10 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
     /// Lists the members of a class from the PDBs of every frame given, one group per module in the order given
     /// </summary>
     /// <remarks>
-    /// Modules whose symbols declare nothing on the class are left out. Each module is searched on its own thread as
-    /// the first search of a module indexes its whole PDB.
+    /// Modules whose symbols declare nothing on the class are left out. Each module is searched on its own thread as the first search of a
+    /// module indexes its whole PDB.
     /// </remarks>
-    public async Task<ClassMemberListing> ListMembersAsync(IReadOnlyList<CallFrame> frames, string className)
+    public async Task<ClassMemberListing> ListMembersAsync(IReadOnlyList<CallTreeFrame> frames, string className)
     {
         var groups = await Task.WhenAll(frames.Select(f => Task.Run(() => ListMembers(f, className))));
 
@@ -109,9 +109,10 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
     /// </summary>
     /// <remarks>
     /// Each module is searched on its own thread, as the first search of a module packs its whole PDB into an index.
+    ///
     /// The limit applies per module, so a common word still shows something from each.
     /// </remarks>
-    public async Task<IReadOnlyList<SymbolMatch>> SearchSymbolsAsync(IReadOnlyList<CallFrame> frames,
+    public async Task<IReadOnlyList<SymbolMatch>> SearchSymbolsAsync(IReadOnlyList<CallTreeFrame> frames,
                                                                     string text,
                                                                     SymbolSearchFields fields,
                                                                     int limit)
@@ -122,15 +123,14 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
     }
 
     /// <summary>
-    /// Finds the public symbols in the frame's PDB whose chosen fields contain the text
+    /// Finds the public symbols in the frame PDB whose chosen fields contain the text
     /// </summary>
     /// <remarks>
-    /// Text with <c>|</c> in it is several searches, any of which qualifies a symbol. Within each, a <c>module!</c>
-    /// prefix, as WinDbg writes a symbol, confines the search to modules matching it and searches the rest. Otherwise
-    /// the module field is decided here: when it is searched and the module's name contains the text, the first
-    /// symbols of the module qualify regardless of their own names.
+    /// Text with <c>|</c> in it is several searches, any of which qualifies a symbol. Within each, a <c>module!</c> prefix, as WinDbg
+    /// writes a symbol, confines the search to modules matching it and searches the rest. Otherwise the module field is decided here: when
+    /// it is searched and the module's name contains the text, the first symbols of the module qualify regardless of their own names.
     /// </remarks>
-    public IReadOnlyList<SymbolMatch> SearchSymbols(CallFrame frame, string text, SymbolSearchFields fields, int limit)
+    public List<SymbolMatch> SearchSymbols(CallTreeFrame frame, string text, SymbolSearchFields fields, int limit)
     {
         if (SymbolTableCache.Get(symbolsPath, frame.Module) is not { } table)
         {
@@ -139,13 +139,15 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
 
         var index = table.GetSearchIndex();
 
-        return text.Split(SymbolSearchSuggestion.Alternative, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        return
+        [
+            .. text.Split(SymbolSearchSuggestion.Alternative, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                    .SelectMany(alternative => SearchAlternative(frame, index, alternative, fields, limit))
                    .DistinctBy(m => (m.ClassName, m.Member.Signature))
-                   .ToList();
+        ];
     }
 
-    private static List<SymbolMatch> SearchAlternative(CallFrame frame,
+    private static List<SymbolMatch> SearchAlternative(CallTreeFrame frame,
                                                        SymbolIndex index,
                                                        string text,
                                                        SymbolSearchFields fields,
@@ -190,7 +192,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
     /// <remarks>
     /// Compiler-generated entries such as the vftable and the deleting destructors are left out.
     /// </remarks>
-    public ClassMemberGroup ListMembers(CallFrame frame, string className)
+    public ClassMemberGroup ListMembers(CallTreeFrame frame, string className)
     {
         if (SymbolTableCache.Get(symbolsPath, frame.Module) is not { } table)
         {
@@ -212,10 +214,10 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
         return new ClassMemberGroup(frame.Module.Name, members);
     }
 
-    public Symbol? ResolveSymbol(CallFrame frame)
+    public Symbol? ResolveSymbol(CallTreeFrame frame)
         => SymbolTableCache.Get(symbolsPath, frame.Module)?.FindFunction(GetFunctionRva(frame), frame.Function?.Name);
 
-    public void ResolveSignatures(IEnumerable<CallFrame> frames)
+    public void ResolveSignatures(IEnumerable<CallTreeFrame> frames)
     {
         var functions = frames.Where(f => f.Function is { Signature: null } && f.Module.HasSymbols)
                               .GroupBy(f => (f.Module.Pdb, f.Module.Guid, f.Module.Age, Rva: GetFunctionRva(f)));
@@ -241,7 +243,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
         }
     }
 
-    internal static void ResolveExports(IEnumerable<CallFrame> frames, IReadOnlyList<TraceModule> modules)
+    internal static void ResolveExports(IEnumerable<CallTreeFrame> frames, IReadOnlyList<TraceModule> modules)
     {
         var paths = modules.DistinctBy(m => m.Identity).ToDictionary(m => m.Identity, m => m.Path);
 
@@ -279,7 +281,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
         return names;
     }
 
-    private static uint GetFunctionRva(CallFrame frame)
+    private static uint GetFunctionRva(CallTreeFrame frame)
         => frame.Offset is { } offset && offset <= frame.Rva ? frame.Rva - offset : frame.Rva;
 
     private static string RemoveScope(string signature, string prefix)
@@ -291,7 +293,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
         return scoped.Replace("(void)", "()", StringComparison.Ordinal);
     }
 
-    private string ResolveInternal(CallFrame frame, SymbolKey key)
+    private string ResolveInternal(CallTreeFrame frame, SymbolKey key)
     {
         if (SymbolTableCache.Find(frame.Module)?.FindFunction(frame.Rva) is { } symbol)
         {

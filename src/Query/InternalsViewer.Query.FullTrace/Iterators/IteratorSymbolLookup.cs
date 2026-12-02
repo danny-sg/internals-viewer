@@ -48,12 +48,12 @@ internal static class IteratorSymbolLookup
 
     public static bool IsIterator(ReadOnlySpan<char> className) => IsRowIterator(className) || IsBatchIterator(className);
 
-    public static bool IsIterator(CallFrame? frame) => frame?.Function?.ClassName is { } className && IsIterator(className);
+    public static bool IsIterator(CallTreeFrame? frame) => frame?.Function?.ClassName is { } className && IsIterator(className);
 
-    public static bool IsIteratorConstructor(CallFrame? frame)
+    public static bool IsIteratorConstructor(CallTreeFrame? frame)
         => frame?.Function is { ClassName: { } className } resolved && IsIterator(className) && resolved.MethodName == className;
 
-    public static bool IsProfilingIterator(CallFrame? frame) => IsProfilingClass(frame?.Function?.ClassName);
+    public static bool IsProfilingIterator(CallTreeFrame? frame) => IsProfilingClass(frame?.Function?.ClassName);
 
     public static bool IsProfilingClass(string? className) => className is ProfileClass or LightProfileClass;
 
@@ -66,7 +66,7 @@ internal static class IteratorSymbolLookup
 
     public static bool IsPlanObject(ReadOnlySpan<char> className) => IsRowPlanObject(className) || IsBatchPlanObject(className);
 
-    public static bool IsPlanObject(CallFrame? frame) => frame?.Function?.ClassName is { } className && IsPlanObject(className);
+    public static bool IsPlanObject(CallTreeFrame? frame) => frame?.Function?.ClassName is { } className && IsPlanObject(className);
 
     public static bool IsInstanceClass(ReadOnlySpan<char> className)
         => IsIterator(className) || IsQueryScan(className) || IsPlanObject(className);

@@ -265,7 +265,7 @@ public static class TraceTrackBuilder
                                          TraceOperatorLifetimeList lifetimes,
                                          EnclosingOperatorCallIndex enclosing,
                                          Func<CallTreeNode, bool> isFunction,
-                                         Func<CallFrame, TraceArgumentCall, byte?> getValue,
+                                         Func<CallTreeFrame, TraceArgumentCall, byte?> getValue,
                                          Func<CallTreeNode, bool>? isNode,
                                          Func<ExecutionOperatorEvent?, bool>? isOperator)
     {

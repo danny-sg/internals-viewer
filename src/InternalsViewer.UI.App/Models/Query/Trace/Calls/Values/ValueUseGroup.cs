@@ -26,6 +26,6 @@ public sealed class ValueUseGroup(TraceValueRole role, List<ValueUseRow> rows)
         }
     }
 
-    public static ValueUseGroup Create(TraceValueUseGroup group, ulong value = 0, Func<TraceValueUse, CallFrame?>? getFrame = null)
+    public static ValueUseGroup Create(TraceValueUseGroup group, ulong value = 0, Func<TraceValueUse, CallTreeFrame?>? getFrame = null)
         => new(group.Role, [.. group.Uses.Select(u => new ValueUseRow(u, value, getFrame?.Invoke(u)))]);
 }

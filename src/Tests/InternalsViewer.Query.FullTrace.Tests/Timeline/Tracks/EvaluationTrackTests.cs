@@ -355,7 +355,7 @@ public class EvaluationTrackTests
     private static ulong[] Call(ulong start, ulong end, int replayNodeIndex)
         => Row(start, flags: Thread | TraceCallColumnSet.ReturnedFlag, replayNodeIndex: replayNodeIndex, endSequence: end);
 
-    private static CallFrame Frame(ulong address, ulong instance, string className, string method, uint rva) => new()
+    private static CallTreeFrame Frame(ulong address, ulong instance, string className, string method, uint rva) => new()
     {
         Module = new("SqlTsEs"),
         Rva = rva,

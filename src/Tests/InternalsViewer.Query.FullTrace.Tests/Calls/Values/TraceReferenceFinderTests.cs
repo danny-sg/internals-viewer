@@ -95,7 +95,7 @@ public class TraceReferenceFinderTests
         => new(store, tree, iterators ?? [], HoBtAccessMap.Empty, AddressMap.Empty, MemoryObjectMap.Empty, StorageIdMap.Empty,
                new Signatures(type));
 
-    private static CallFrame Frame(ulong rva, string symbol) => new()
+    private static CallTreeFrame Frame(ulong rva, string symbol) => new()
     {
         Module = new("sqlmin"),
         Rva = (uint)rva,
@@ -105,8 +105,8 @@ public class TraceReferenceFinderTests
 
     private sealed class Signatures(FunctionType type) : ITraceSignatureSource
     {
-        public Task<ArgumentLayout?> GetLayoutAsync(CallFrame frame) => Task.FromResult<ArgumentLayout?>(null);
+        public Task<ArgumentLayout?> GetLayoutAsync(CallTreeFrame frame) => Task.FromResult<ArgumentLayout?>(null);
 
-        public Task<FunctionType?> GetFunctionTypeAsync(CallFrame frame) => Task.FromResult<FunctionType?>(type);
+        public Task<FunctionType?> GetFunctionTypeAsync(CallTreeFrame frame) => Task.FromResult<FunctionType?>(type);
     }
 }

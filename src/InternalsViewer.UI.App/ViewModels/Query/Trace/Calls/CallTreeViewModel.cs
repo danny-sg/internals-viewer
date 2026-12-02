@@ -375,7 +375,7 @@ public sealed partial class CallTreeViewModel : ObservableObject, IDisposable
         {
             SignaturesFor = tree;
 
-            await Query.Symbols.ResolveFrameSignaturesAsync([.. tree.GetNodes().Select(n => n.Frame).OfType<CallFrame>()]);
+            await Query.Symbols.ResolveFrameSignaturesAsync([.. tree.GetNodes().Select(n => n.Frame).OfType<CallTreeFrame>()]);
         }
 
         Refresh();

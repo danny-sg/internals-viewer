@@ -153,6 +153,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
 
     private HashSet<long> FlowingNodes { get; } = [];
 
+    private HashSet<long> UpdatedNodes { get; } = [];
+
     private List<(Item Item, string Field, ulong Pointer)> PointerLinks { get; } = [];
 
     private Dictionary<ulong, long> Slots { get; } = [];
@@ -648,7 +650,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
             Items[key] = new Item(key, TraceCompileNodeType.EmbeddedObject, $"0x{page:X}", HashTablePageName, 0, GetAllocated(page), null)
             {
                 Level = owner.Level,
-                Owner = owner
+                Owner = owner,
+                PageAddress = page
             };
 
             added.Add((page, key));
@@ -1105,6 +1108,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                                    .ToList();
 
         FlowingNodes.UnionWith(produced);
+
+        UpdatedNodes.UnionWith(FlowingNodes);
 
         var pending = new Stack<long>(FlowingNodes);
 
@@ -3108,7 +3113,12 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
 
             var step = GetStep(item, stepRule?.Field);
 
-            nodes.Add(new TraceCompileSnapshotNode(item.Key, item.Parent, item.Type, item.Name, item.Address, item.FromPosition)
+            nodes.Add(new TraceCompileSnapshotNode(item.Key,
+                                                   item.Parent,
+                                                   item.Type,
+                                                   item.Name,
+                                                   item.PageAddress ?? item.Address,
+                                                   item.FromPosition)
             {
                 Stage = item.Type == TraceCompileNodeType.Stage ? (int)item.Key : -1,
                 Index = item.Edge?.Index ?? -1,
@@ -3124,6 +3134,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 IsData = item.IsData,
                 IsHeld = item.IsHeld,
                 IsFlowing = FlowingNodes.Contains(item.Key),
+                IsUpdated = UpdatedNodes.Contains(item.Key),
                 ObjectClass = item.ObjectClass,
                 LayoutClass = item.LayoutClass,
                 NamingAddress = item.NamingAddress,
@@ -4044,6 +4055,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
         public ulong DirectValues { get; set; }
 
         public ulong NamingAddress { get; set; }
+
+        public ulong? PageAddress { get; init; }
 
         public bool IsNested { get; set; }
 

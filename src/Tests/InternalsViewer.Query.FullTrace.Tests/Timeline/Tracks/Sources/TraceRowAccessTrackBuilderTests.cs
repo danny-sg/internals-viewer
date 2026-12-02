@@ -220,7 +220,7 @@ public class TraceRowAccessTrackBuilderTests
                replayNodeIndex: replayNodeIndex,
                endSequence: end);
 
-    private static CallFrame Frame(ulong address, ulong instance, string className, string method) => new()
+    private static CallTreeFrame Frame(ulong address, ulong instance, string className, string method) => new()
     {
         Module = new("sqlmin"),
         Rva = 0x10,

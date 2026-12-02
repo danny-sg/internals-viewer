@@ -21,15 +21,15 @@ public class CallFrameTests
     [Fact]
     public void An_Unresolved_Frame_Is_Its_Module_Relative_Address()
     {
-        Assert.Equal("sqlmin+0x2509D40", new CallFrame { Module = new("sqlmin"), Address = 0x2509D40, Rva = 0x2509D40 }.QualifiedName);
+        Assert.Equal("sqlmin+0x2509D40", new CallTreeFrame { Module = new("sqlmin"), Address = 0x2509D40, Rva = 0x2509D40 }.QualifiedName);
         Assert.Equal("sqlmin+0x2509D40", Resolved("0x2509D40", 0x2509D40).QualifiedName);
     }
 
-    private static CallFrame Resolved(string symbol, uint rva = 0x1000)
+    private static CallTreeFrame Resolved(string symbol, uint rva = 0x1000)
     {
         SymbolHelper.SplitOffset(symbol, out var name, out var offset);
 
-        return new CallFrame
+        return new CallTreeFrame
         {
             Module = new("sqlmin"),
             Address = rva,

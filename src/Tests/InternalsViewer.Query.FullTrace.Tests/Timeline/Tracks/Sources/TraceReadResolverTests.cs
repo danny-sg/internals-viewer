@@ -224,7 +224,7 @@ public class TraceReadResolverTests
 
     private static Locator Page(short file, int page) => new(2, LocatorValueType.Page, ((ulong)(ushort)file << 32) | (uint)page);
 
-    private static CallFrame Frame(ulong address, ulong instance, string className, string method) => new()
+    private static CallTreeFrame Frame(ulong address, ulong instance, string className, string method) => new()
     {
         Module = new("sqlmin"),
         Rva = 0x10,

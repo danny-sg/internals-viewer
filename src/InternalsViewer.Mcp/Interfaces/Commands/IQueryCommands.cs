@@ -31,7 +31,7 @@ public interface IQueryCommands
 
     Task<int> ClearWatchesAsync();
 
-    Task<McpFunctionSignature?> ResolveSignatureAsync(CallFrame frame);
+    Task<McpFunctionSignature?> ResolveSignatureAsync(CallTreeFrame frame);
 
     Task<TraceValueReferenceResult?> FindReferencesAsync(ulong value);
 

@@ -21,7 +21,7 @@ public sealed class TraceReferenceFinder(TraceCallStore store,
 
     private TraceValueSearch Search { get; } = new(store);
 
-    private Lazy<Dictionary<ulong, CallFrame>> Frames { get; } = new(() => GetFrames(tree));
+    private Lazy<Dictionary<ulong, CallTreeFrame>> Frames { get; } = new(() => GetFrames(tree));
 
     public static string GetIteratorName(IteratorTarget iterator)
         => $"{iterator.Label} {iterator.TypeName}";
@@ -29,7 +29,7 @@ public sealed class TraceReferenceFinder(TraceCallStore store,
     public static string? GetAllocationName(AddressMapEntry entry)
         => (entry.Site ?? entry.Allocator) is { } allocation ? $"{allocation} Allocation" : null;
 
-    public CallFrame? GetFrame(TraceValueUse use)
+    public CallTreeFrame? GetFrame(TraceValueUse use)
         => use.First.Node?.Frame is { Function: not null } frame ? frame : Frames.Value.GetValueOrDefault(use.FunctionAddress);
 
     public async Task<TraceValueReferenceResult> FindAsync(ulong value, CancellationToken cancellationToken)
@@ -50,11 +50,11 @@ public sealed class TraceReferenceFinder(TraceCallStore store,
     public Task<List<TraceValueCall>> GetCallsAsync(TraceValueUse use, ulong value, CancellationToken cancellationToken)
         => Search.GetTraceValueCallsAsync(use, value, cancellationToken);
 
-    private static Dictionary<ulong, CallFrame> GetFrames(CallTree? tree)
+    private static Dictionary<ulong, CallTreeFrame> GetFrames(CallTree? tree)
     {
-        var frames = new Dictionary<ulong, CallFrame>();
+        var frames = new Dictionary<ulong, CallTreeFrame>();
 
-        foreach (var frame in tree?.GetNodes().Select(n => n.Frame).OfType<CallFrame>() ?? [])
+        foreach (var frame in tree?.GetNodes().Select(n => n.Frame).OfType<CallTreeFrame>() ?? [])
         {
             if (frame.Address != 0 && (!frames.TryGetValue(frame.Address, out var existing) || existing.Function is null))
             {

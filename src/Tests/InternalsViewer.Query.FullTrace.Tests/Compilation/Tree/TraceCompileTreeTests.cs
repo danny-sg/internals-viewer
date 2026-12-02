@@ -10,6 +10,7 @@ using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Replay;
 using InternalsViewer.Query.FullTrace.Replay.Native;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
@@ -110,6 +111,12 @@ public class TraceCompileTreeTests
     private const ulong FastFunctions = 0x1F4_0002_A000;
 
     private const ulong DirectOperands = 0x1F4_0002_B000;
+
+    private const ulong PartitionGroup = 0x1F4_0002_C000;
+
+    private const ulong Partition = 0x1F4_0002_D000;
+
+    private const ulong WorkfilePage = 0x1F4_0002_E000;
 
     private const ulong CompareHandler = 0x7FF8_0000_5000;
 
@@ -2119,6 +2126,17 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Fill_Updates_Its_Buffer_But_Not_The_Row_It_Copied()
+    {
+        var snapshot = BuildFetch().GetSnapshot(At(160), flowsAfter: At(150));
+
+        Assert.Equal((true, true, false),
+                     (snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer").IsUpdated,
+                      snapshot.Nodes.Single(n => n.Address == Table).IsFlowing,
+                      snapshot.Nodes.Single(n => n.Address == Table).IsUpdated));
+    }
+
+    [Fact]
     public void A_Fill_Flows_Into_Its_Buffer_And_Back_Through_The_Row_It_Copied()
     {
         var tree = BuildFetch();
@@ -3104,6 +3122,47 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Workfile_Page_Of_A_Hash_Table_Has_The_Address_Of_Its_Page()
+    {
+        var layout = EngineLayout.Latest;
+
+        var group = (ulong)layout.GetStructure("CQScanHash").Get("Build Partition Group").Offset;
+
+        var store = Build([Block(Iterator, 0x220, 140), Block(PartitionGroup, 0x100, 140), Block(Partition, 0xD0, 140),
+                           Block(WorkfilePage, 0x100, 140)],
+                          [(150, Iterator + group, BitConverter.GetBytes(PartitionGroup)),
+                           (150,
+                            PartitionGroup + (ulong)layout.HashGroup.FirstPartitionField.Offset,
+                            BitConverter.GetBytes(Partition + (ulong)layout.HashPartition.PreviousPartitionField.Offset)),
+                           (150,
+                            Partition + (ulong)layout.HashPartition.NextPartitionField.Offset,
+                            BitConverter.GetBytes(PartitionGroup + (ulong)layout.HashGroup.LastPartitionField.Offset)),
+                           (150, WorkfilePage + 0x60, [1])]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [PartitionGroup] = "CHashWorkfilePartitionGroup",
+            [Partition] = TraceHashTableLayout.PartitionClass
+        };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Iterator, "CQScanHash", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        TraceHashBucket bucket = new(0, 0, [new TraceHashItem(0, [new TraceHashEntry(1, WorkfilePage + 0x60)])]);
+
+        var key = new TraceHashPartitionKey(Partition, 0, 0, 0, 0, 0);
+
+        tree.HashPartitions[key] = new TraceHashPartition(0, Partition, 1, 0, 0, 0, [], [bucket]);
+
+        var page = tree.GetSnapshot(At(160), 1).Nodes.Single(n => n.Field == "Workfile Pages");
+
+        Assert.Equal(WorkfilePage, page.Address);
+    }
+
+    [Fact]
     public void A_Bound_Value_Hangs_Under_The_Box_Of_Its_Reference()
     {
         var tree = BuildBoundOutput();
@@ -3472,7 +3531,7 @@ public class TraceCompileTreeTests
                                       getSymbol: a => a == JumpHandler ? "ESJump" : a == LoadHandler ? "GetData" : null);
     }
 
-    private static CallFrame Function(string? className, string methodName, uint rva) => new()
+    private static CallTreeFrame Function(string? className, string methodName, uint rva) => new()
     {
         Module = new("sqlTsEs"),
         Address = rva,

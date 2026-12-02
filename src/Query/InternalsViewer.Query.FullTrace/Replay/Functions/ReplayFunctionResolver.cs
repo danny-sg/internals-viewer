@@ -91,11 +91,13 @@ internal static class ReplayFunctionResolver
 
     public static Task PrepareAsync(IEnumerable<string> modulePaths,
                                     string symbolsPath,
+                                    string symbolServer,
                                     ILogger? logger,
                                     CancellationToken cancellationToken)
     {
         return EnsureResolvedAsync([.. modulePaths.Select(p => TraceModule.Read(p, 0, 0)).Where(IsReplayed)],
                                    symbolsPath,
+                                   symbolServer,
                                    logger,
                                    null,
                                    cancellationToken);
@@ -105,6 +107,7 @@ internal static class ReplayFunctionResolver
 
     public static async Task<ReplayFunctionTable> ResolveAsync(IReadOnlyList<TraceModule> modules,
                                                                string symbolsPath,
+                                                               string symbolServer,
                                                                ILogger? logger,
                                                                IProgress<ProgressDetail>? progress,
                                                                CancellationToken cancellationToken)
@@ -122,7 +125,7 @@ internal static class ReplayFunctionResolver
 
         var missing = identities.Count(m => !Cache.ContainsKey(GetKey(m)));
 
-        await EnsureResolvedAsync(identities, symbolsPath, logger, progress, cancellationToken);
+        await EnsureResolvedAsync(identities, symbolsPath, symbolServer, logger, progress, cancellationToken);
 
         List<(ReplayFunctionTable, ulong)> found = [];
 
@@ -162,23 +165,26 @@ internal static class ReplayFunctionResolver
 
     private static Task EnsureResolvedAsync(IEnumerable<TraceModule> modules,
                                             string symbolsPath,
+                                            string symbolServer,
                                             ILogger? logger,
                                             IProgress<ProgressDetail>? progress,
                                             CancellationToken cancellationToken)
     {
         return Task.WhenAll(modules.Where(m => !Cache.ContainsKey(GetKey(m)))
-                                   .Select(m => GetOrResolve(m, symbolsPath, logger, progress)))
+                                   .Select(m => GetOrResolve(m, symbolsPath, symbolServer, logger, progress)))
                    .WaitAsync(cancellationToken);
     }
 
     private static Task GetOrResolve(TraceModule module,
                                      string symbolsPath,
+                                     string symbolServer,
                                      ILogger? logger,
                                      IProgress<ProgressDetail>? progress)
         => Resolving.GetOrAdd(GetKey(module),
                               key => new Lazy<Task>(() => Task.Run(() => DownloadAndResolveAsync(key,
                                                                                                  module,
                                                                                                  symbolsPath,
+                                                                                                 symbolServer,
                                                                                                  logger,
                                                                                                  progress))))
                     .Value;
@@ -186,12 +192,13 @@ internal static class ReplayFunctionResolver
     private static async Task DownloadAndResolveAsync((string Pdb, string Guid, int Age) key,
                                                       TraceModule module,
                                                       string symbolsPath,
+                                                      string symbolServer,
                                                       ILogger? logger,
                                                       IProgress<ProgressDetail>? progress)
     {
         try
         {
-            await SymbolDownloader.DownloadSymbols([module.Identity], symbolsPath, progress);
+            await SymbolDownloader.DownloadSymbols([module.Identity], symbolsPath, symbolServer, progress);
 
             ResolveModule(module, symbolsPath, logger);
         }

@@ -175,7 +175,7 @@ public class AllocationFunctionTests
     [InlineData("CQScanHash", "PvGetGrantedPage", false)]
     public void Memory_Grant_Frames_Are_Known_By_Their_Function(string? className, string method, bool isGrant)
     {
-        var frame = new CallFrame
+        var frame = new CallTreeFrame
         {
             Module = new("sqlmin"),
             Function = new FrameFunction { ClassName = className, MethodName = method, SymbolCategory = SymbolCategory.Unknown }

@@ -233,7 +233,7 @@ public class IteratorLifetimeBuilderTests
         PlanNodeIdentifier = new PlanNodeIdentifier { PlanHandleId = 1, NodeId = nodeId },
     };
 
-    private static CallFrame Frame(ulong address, ulong instance)
+    private static CallTreeFrame Frame(ulong address, ulong instance)
         => new() { Module = new("sqlmin"), Rva = (uint)address, Address = address, InstanceAddress = instance };
 
     private static CallSpan Span(int replayNodeIndex, ulong start, ulong end)

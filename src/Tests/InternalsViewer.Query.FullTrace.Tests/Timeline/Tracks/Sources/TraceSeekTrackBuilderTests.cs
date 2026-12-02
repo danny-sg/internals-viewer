@@ -208,7 +208,7 @@ public class TraceSeekTrackBuilderTests
     private static ulong[] Call(ulong start, ulong end, int replayNodeIndex)
         => Row(start, flags: Thread | TraceCallColumnSet.ReturnedFlag, replayNodeIndex: replayNodeIndex, endSequence: end);
 
-    private static CallFrame Frame(ulong address, ulong instance, string className, string method) => new()
+    private static CallTreeFrame Frame(ulong address, ulong instance, string className, string method) => new()
     {
         Module = new("sqlmin"),
         Rva = 0x10,

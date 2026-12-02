@@ -19,6 +19,7 @@ using InternalsViewer.Query.FullTrace.Memory.History.Capture.Watches;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.Helpers;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using InternalsViewer.Query.Recording;
 using InternalsViewer.Query.FullTrace.Replay.Functions;
 using InternalsViewer.Query.FullTrace.Replay;
@@ -64,7 +65,9 @@ namespace InternalsViewer.Query.FullTrace;
 ///     
 ///    
 /// </remarks>
-public sealed class TraceLoader(ILogger<TraceLoader> logger, ITimeTravelRecorder? timeTravelRecorder = null)
+public sealed class TraceLoader(ILogger<TraceLoader> logger,
+                                IOptions<SymbolOptions> symbolOptions,
+                                ITimeTravelRecorder? timeTravelRecorder = null)
 {
     private const string OpeningStep = "Opening Full Trace";
 
@@ -84,6 +87,8 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger, ITimeTravelRecorder
 
     private ITimeTravelRecorder? TimeTravelRecorder { get; } = timeTravelRecorder;
 
+    private string SymbolServer { get; } = symbolOptions.Value.Server;
+
     public async Task PrepareAsync(DatabaseSource database, string symbolsPath, CancellationToken cancellationToken)
     {
         if (TimeTravelRecorder is null)
@@ -97,7 +102,7 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger, ITimeTravelRecorder
                                                            [.. TimeTravelRecorder.Modules], 
                                                            cancellationToken);
 
-        await ReplayFunctionResolver.PrepareAsync(paths, symbolsPath, Logger, cancellationToken);
+        await ReplayFunctionResolver.PrepareAsync(paths, symbolsPath, SymbolServer, Logger, cancellationToken);
 
         Logger.LogInformation("Full Trace symbols for {Modules} prepared in {Elapsed}",
                               string.Join(", ", paths.Select(Path.GetFileName)),
@@ -170,6 +175,7 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger, ITimeTravelRecorder
 
             var functions = await ReplayFunctionResolver.ResolveAsync(session.Modules,
                                                                       request.SymbolsPath,
+                                                                      SymbolServer,
                                                                       Logger,
                                                                       messages,
                                                                       cancellationToken);
@@ -281,9 +287,13 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger, ITimeTravelRecorder
 
         var frames = callTree.GetNodes().Select(node => node.Frame!).ToList();
 
-        List<CallFrame> sqlServerFrames = [.. frames.Where(f => f.Module.IsSqlServer)];
+        List<CallTreeFrame> sqlServerFrames = [.. frames.Where(f => f.Module.IsSqlServer)];
 
-        await SymbolDownloader.DownloadSymbols(sqlServerFrames.Select(f => f.Module), symbolsPath, messages, cancellationToken);
+        await SymbolDownloader.DownloadSymbols(sqlServerFrames.Select(f => f.Module),
+                                               symbolsPath,
+                                               SymbolServer,
+                                               messages,
+                                               cancellationToken);
 
         using var resolver = new SymbolResolver(symbolsPath);
 

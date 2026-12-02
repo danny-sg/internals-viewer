@@ -147,7 +147,7 @@ public sealed partial class MemoryObjectMap
     private static IEnumerable<(ulong Address, ulong Instance, int[] Slots)> GetFunctions(CallTree tree)
         => tree.GetNodes()
                 .Select(n => n.Frame)
-                .OfType<CallFrame>()
+                .OfType<CallTreeFrame>()
                 .Where(f => f.Function is { } resolved
                             && AllocationFunction.IsMemoryObjectClass(resolved.ClassName)
                             && PointerSlots.ContainsKey(resolved.MethodName))

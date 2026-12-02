@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Tests.Symbols;
 [Trait("Category", "Unit")]
 public class SymbolResolverTests
 {
-    private static CallFrame CreateFrame(string pdb = "sqlmin.pdb",
+    private static CallTreeFrame CreateFrame(string pdb = "sqlmin.pdb",
                                                string guid = "12345678-1234-1234-1234-123456789012",
                                                int age = 1,
                                                uint rva = 0x1234) =>

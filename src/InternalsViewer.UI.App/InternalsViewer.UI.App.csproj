@@ -65,6 +65,12 @@
       </Content>
     </ItemGroup>
     <ItemGroup>
+      <None Remove="appsettings.json" />
+      <Content Include="appsettings.json">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </Content>
+    </ItemGroup>
+    <ItemGroup>
         <None Remove="Assets\AppLogo-16.svg" />
         <None Remove="Assets\AppLogo.svg" />
         <None Remove="Assets\Monaco\index.html" />

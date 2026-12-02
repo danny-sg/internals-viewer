@@ -55,7 +55,7 @@ public class QueryTeardownTests
     private static CallSpan Span(int replayNodeIndex, ulong start, ulong end, uint thread, uint flags = Returned)
         => new(1, start, 1, end, start, end, replayNodeIndex, thread, 0, flags);
 
-    private static CallFrame Frame(string className, string methodName, uint rva) => new()
+    private static CallTreeFrame Frame(string className, string methodName, uint rva) => new()
     {
         Module = new("sqlmin"),
         Address = rva,

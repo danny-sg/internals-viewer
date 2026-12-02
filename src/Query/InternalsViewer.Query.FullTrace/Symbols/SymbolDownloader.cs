@@ -5,6 +5,18 @@ using InternalsViewer.Query.FullTrace.Calls.Tree;
 
 namespace InternalsViewer.Query.FullTrace.Symbols;
 
+/// <summary>
+/// Symbol files (PDB) downloader
+/// </summary>
+/// <remarks>
+/// Downloads PDB files from the symbol server in settings (default: https://msdl.microsoft.com/download/symbols/) for each FrameModule
+/// supplied.
+///
+/// PDB files are identified by name, GUID and age.
+///
+/// After download the PDB is checked with PdbIdentityReader to confirm it belongs to the module. This is an extra step as the symbol
+/// server can be changed and won't necessarily serve the matching PDB version.
+/// </remarks>
 public static class SymbolDownloader
 {
     private const int BufferSize = 81_920;
@@ -20,22 +32,39 @@ public static class SymbolDownloader
 
     public static async Task DownloadSymbols(IEnumerable<FrameModule> modules,
                                              string symbolsDirectory,
+                                             string symbolServer,
                                              IProgress<ProgressDetail>? progress,
                                              CancellationToken cancellationToken = default)
     {
+        var server = GetServerUri(symbolServer);
+
         Directory.CreateDirectory(symbolsDirectory);
 
         var pdbs = modules.DistinctBy(m => (m.Pdb, m.Guid, m.Age)).ToList();
 
         await Parallel.ForEachAsync(pdbs,
                                     cancellationToken,
-                                    async (pdb, ct) => await DownloadPdbAsync(pdb, symbolsDirectory, progress, ct));
+                                    async (pdb, ct) => await DownloadPdbAsync(pdb, symbolsDirectory, server, progress, ct));
     }
 
     public static string GetSymbolId(string guid, int age) => $"{guid.Replace("-", string.Empty)}{age:X}".ToUpperInvariant();
 
+    internal static Uri GetServerUri(string symbolServer)
+    {
+        if (!Uri.TryCreate(symbolServer, UriKind.Absolute, out var server) || server.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException($"The symbol server '{symbolServer}' is not an https address");
+        }
+
+        return server;
+    }
+
+    internal static string GetPdbUrl(Uri server, string pdb, string symbolId)
+        => $"{server.AbsoluteUri.TrimEnd('/')}/{pdb}/{symbolId}/{pdb}";
+
     private static async Task DownloadPdbAsync(FrameModule pdb,
                                                string symbolsDirectory,
+                                               Uri server,
                                                IProgress<ProgressDetail>? progress,
                                                CancellationToken cancellationToken)
     {
@@ -55,10 +84,7 @@ public static class SymbolDownloader
             return;
         }
 
-        Directory.CreateDirectory(pdbFolder);
-
-        var url =
-            $"https://msdl.microsoft.com/download/symbols/{pdb.Pdb}/{symbolId}/{pdb.Pdb}";
+        var url = GetPdbUrl(server, pdb.Pdb, symbolId);
 
         var message = $"Downloading {pdb.Pdb}";
 
@@ -70,6 +96,8 @@ public static class SymbolDownloader
 
         try
         {
+            Directory.CreateDirectory(pdbFolder);
+
             using var response = await HttpClient.GetAsync(url,
                                                            HttpCompletionOption.ResponseHeadersRead,
                                                            cancellationToken);
@@ -85,6 +113,13 @@ public static class SymbolDownloader
 
             await SaveAsync(response, partialPath, message, progress, cancellationToken);
 
+            var downloadedId = PdbIdentityReader.GetSymbolId(partialPath);
+
+            if (downloadedId != symbolId)
+            {
+                throw new InvalidDataException($"The symbol server returned {pdb.Pdb} {downloadedId}, not {symbolId}");
+            }
+
             if (File.Exists(pdbPath))
             {
                 File.Delete(partialPath);
@@ -98,15 +133,23 @@ public static class SymbolDownloader
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            File.Delete(partialPath);
+            DeletePartial(partialPath);
 
             throw;
         }
         catch (Exception ex)
         {
-            File.Delete(partialPath);
+            DeletePartial(partialPath);
 
             progress?.Report(new ProgressDetail(message) { IsStep = true, Outcome = $"Failed: {ex.Message}" });
+        }
+    }
+
+    private static void DeletePartial(string path)
+    {
+        if (File.Exists(path))
+        {
+            File.Delete(path);
         }
     }
 

@@ -44,7 +44,7 @@ public class FunctionSearchTests
 
         foreach (var symbol in symbols)
         {
-            var frame = new CallFrame
+            var frame = new CallTreeFrame
             {
                 Module = new("sqlmin"),
                 Rva = (uint)(0x10 + index),

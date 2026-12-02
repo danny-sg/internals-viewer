@@ -98,6 +98,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsFlowing { get; init; }
 
+    public bool IsUpdated { get; init; }
+
     public string? Value { get; init; }
 
     public ulong NamingAddress { get; init; }

@@ -262,11 +262,11 @@ internal static class TestRuns
         };
     }
 
-    private static CallFrame Frame(ulong rva, string symbol, ulong instance = 0)
+    private static CallTreeFrame Frame(ulong rva, string symbol, ulong instance = 0)
     {
         SymbolHelper.SplitOffset(symbol, out var name, out var offset);
 
-        return new CallFrame
+        return new CallTreeFrame
         {
             Module = new("sqlmin", "sqlmin.pdb", "0123456789ABCDEF0123456789ABCDEF", 2),
             Rva = (uint)rva,

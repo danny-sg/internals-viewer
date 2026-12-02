@@ -222,8 +222,8 @@ public class TraceCallStoreTests
     {
         var tree = new CallTree();
 
-        var first = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
-        var second = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
+        var first = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
+        var second = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
 
         var builder = new ReplayCallLog();
 
@@ -358,7 +358,7 @@ public class TraceCallStoreTests
     {
         var tree = new CallTree();
 
-        var node = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
+        var node = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
 
         var builder = new ReplayCallLog();
 
@@ -378,8 +378,8 @@ public class TraceCallStoreTests
     {
         var tree = new CallTree();
 
-        var first = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
-        var second = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
+        var first = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
+        var second = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
 
         var builder = new ReplayCallLog();
 

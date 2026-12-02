@@ -86,6 +86,9 @@ dotnet_diagnostic.CsWinRT1028.severity = none
 
 dotnet_diagnostic.CA1416.severity = none
 
+# IDE0008: Use explicit type
+dotnet_diagnostic.IDE0008.severity = none
+
 [*.{cs,vb}]
 dotnet_style_operator_placement_when_wrapping = beginning_of_line
 tab_width = 4

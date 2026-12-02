@@ -164,7 +164,7 @@ public class MemoryObjectMapTests
 
         private List<CallTreeNode?> Nodes { get; } = [];
 
-        private Dictionary<string, (CallFrame Frame, List<ulong[]> Rows)> Functions { get; } = new();
+        private Dictionary<string, (CallTreeFrame Frame, List<ulong[]> Rows)> Functions { get; } = new();
 
         public MemoryObjectMap Build(IReadOnlyDictionary<ulong, MemoryObjectInfo> types)
         {
@@ -186,7 +186,7 @@ public class MemoryObjectMapTests
             {
                 var rva = (uint)(0x1000 + Functions.Count * 0x100);
 
-                var frame = new CallFrame
+                var frame = new CallTreeFrame
                 {
                     Module = new("sqldk"),
                     Rva = rva,

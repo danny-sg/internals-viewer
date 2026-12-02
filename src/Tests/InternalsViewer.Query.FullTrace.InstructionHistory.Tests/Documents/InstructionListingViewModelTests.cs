@@ -9,7 +9,7 @@ namespace InternalsViewer.Query.FullTrace.InstructionHistory.Tests.Documents;
 [Trait("Category", "Unit")]
 public class InstructionListingViewModelTests
 {
-    private static readonly InstructionRequest Request = new(new CallFrame(), 1, new TracePosition(10, 0), new TracePosition(20, 0));
+    private static readonly InstructionRequest Request = new(new CallTreeFrame(), 1, new TracePosition(10, 0), new TracePosition(20, 0));
 
     private static readonly Func<CancellationToken, Task<TraceInstructionHistory>> Replayed
         = _ => Task.FromResult(TraceInstructionHistory.Empty);

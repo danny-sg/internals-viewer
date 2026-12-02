@@ -1,4 +1,3 @@
-using System.Reflection;
 using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 
@@ -7,9 +6,9 @@ namespace InternalsViewer.Query.FullTrace.Symbols.Categories;
 public sealed class CategoryRuleTable
 {
     private CategoryRuleTable(IReadOnlyDictionary<string, ModuleCategory> modules,
-                             IReadOnlyList<SymbolCategoryRule> rules,
-                             IReadOnlyList<SymbolCategoryRule> fallbacks,
-                             IReadOnlyList<OperatorRule> operators)
+                              IReadOnlyList<SymbolCategoryRule> rules,
+                              IReadOnlyList<SymbolCategoryRule> fallbacks,
+                              IReadOnlyList<OperatorRule> operators)
     {
         Modules = modules;
         Rules = rules;
@@ -102,7 +101,7 @@ public sealed class CategoryRuleTable
 
         if (overrideModules is not null)
         {
-            // A later download can correct a module's category.
+            // A later download can correct a module's category
             foreach (var (module, category) in MappingParser.ParseModules(overrideModules))
             {
                 moduleMap[module] = category;
@@ -111,7 +110,6 @@ public sealed class CategoryRuleTable
 
         if (overrideSymbols is not null)
         {
-            // Appended after the core rules, so a same-specificity override rule wins the tie.
             rules.AddRange(MappingParser.ParseSymbols(overrideSymbols, startOrder: rules.Count));
         }
 

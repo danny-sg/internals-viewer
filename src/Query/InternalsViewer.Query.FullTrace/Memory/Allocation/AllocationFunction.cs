@@ -159,7 +159,7 @@ internal sealed record AllocationFunction(ulong Address,
     public static bool IsMemoryObjectClass(string? className)
         => className is not null && (className == MemoryObjectFactory || IsMemoryObject(className));
 
-    public static bool IsAllocatorFrame(CallFrame? frame)
+    public static bool IsAllocatorFrame(CallTreeFrame? frame)
     {
         if (frame?.Function is not { } resolved)
         {
@@ -176,7 +176,7 @@ internal sealed record AllocationFunction(ulong Address,
                || Classify(0, $"{className}::{resolved.MethodName}") is not null;
     }
 
-    public static bool IsGrantFrame(CallFrame? frame)
+    public static bool IsGrantFrame(CallTreeFrame? frame)
         => frame?.Function is { ClassName: null or "", MethodName: var methodName } && GrantFunctions.Contains(methodName);
 
     public bool IsCounted(TraceArgumentCall call) => FlagSlot < 0 || (call.GetSlot(FlagSlot) & FlagMask) != 0;

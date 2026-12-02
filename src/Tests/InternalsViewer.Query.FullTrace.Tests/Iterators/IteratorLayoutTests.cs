@@ -55,7 +55,7 @@ public class IteratorLayoutTests
     {
         var tree = new CallTree();
 
-        var frame = new CallFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10, InstanceAddress = Top };
+        var frame = new CallTreeFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10, InstanceAddress = Top };
 
         var getRow = tree.AddCall(tree.Root, frame, 1);
 

@@ -88,7 +88,7 @@ public class InstanceMemoryCurveMapTests
         return (InstanceMemoryCurveMap.Build(timeline, memory), new Nodes(query, hash, allocator, plan));
     }
 
-    private static CallFrame Frame(string className, string method, uint rva, ulong instance = 0) => new()
+    private static CallTreeFrame Frame(string className, string method, uint rva, ulong instance = 0) => new()
     {
         Module = new("sqlmin"),
         Rva = rva,

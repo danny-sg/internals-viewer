@@ -16,7 +16,7 @@ internal static class TraceCallTreeExport
 
         AddSubtree(tree.Root, ids, nodes);
 
-        var frames = new Dictionary<CallFrame, int>(ReferenceEqualityComparer.Instance);
+        var frames = new Dictionary<CallTreeFrame, int>(ReferenceEqualityComparer.Instance);
 
         foreach (var node in nodes)
         {
@@ -42,7 +42,7 @@ internal static class TraceCallTreeExport
 
         var functions = new FrameFunctionCache();
 
-        var frames = new List<CallFrame>();
+        var frames = new List<CallTreeFrame>();
 
         foreach (var exported in reader.ReadLines<ExportedFrame>(TraceExportSection.FramesEntry))
         {
@@ -121,7 +121,7 @@ internal static class TraceCallTreeExport
 
     private static ExportedNode GetNode(CallTreeNode node,
                                         Dictionary<CallTreeNode, int> ids,
-                                        Dictionary<CallFrame, int> frames) => new()
+                                        Dictionary<CallTreeFrame, int> frames) => new()
     {
         Id = ids[node],
         Parent = node.Parent is { } parent ? ids[parent] : null,
@@ -134,7 +134,7 @@ internal static class TraceCallTreeExport
         Locators = GetLocators(node.Locators)
     };
 
-    private static ExportedFrame GetFrame(CallFrame frame, int id) => new()
+    private static ExportedFrame GetFrame(CallTreeFrame frame, int id) => new()
     {
         Id = id,
         Module = frame.Module.Name,
@@ -148,9 +148,9 @@ internal static class TraceCallTreeExport
         Symbol = frame.Function is { } function && frame.Offset is { } offset ? $"{function.Name}+0x{offset:X}" : frame.Function?.Name
     };
 
-    private static CallFrame GetFrame(ExportedFrame exported, FrameFunctionCache functions)
+    private static CallTreeFrame GetFrame(ExportedFrame exported, FrameFunctionCache functions)
     {
-        var frame = new CallFrame
+        var frame = new CallTreeFrame
         {
             Module = FrameModule.Get(exported.Module, exported.Pdb, exported.Guid, exported.Age),
             Address = exported.Address,

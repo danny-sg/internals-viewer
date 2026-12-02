@@ -2,6 +2,9 @@ using InternalsViewer.Query.FullTrace.Replay.Native;
 
 namespace InternalsViewer.Query.FullTrace.Calls.Tree;
 
+/// <summary>
+/// Map between replay node referenced by index and call tree node
+/// </summary>
 public sealed partial class TraceNodeMap
 {
     private TraceNodeMap(int[] parents, CallTreeNode?[] nodes, bool[]? cut = null)

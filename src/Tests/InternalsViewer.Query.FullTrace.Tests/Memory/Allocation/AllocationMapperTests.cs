@@ -300,7 +300,7 @@ public class AllocationMapperTests
     private static ulong PeakWorkspace(TraceTimeline timeline, AllocationIndex allocation)
         => allocation.GetPeakWorkspaceDuring(timeline.Start.Position, timeline.End.Position.Next);
 
-    private static CallFrame Resolved(ulong address,
+    private static CallTreeFrame Resolved(ulong address,
                                            string module,
                                            string className,
                                            string methodName,
@@ -322,7 +322,7 @@ public class AllocationMapperTests
 
     private static AllocationFunction Function(ulong address) => new(address, AllocationOperation.Allocate, 1, -1, 1);
 
-    private static CallFrame Frame(ulong address) => new() { Module = new("sqldk"), Rva = (uint)address, Address = address };
+    private static CallTreeFrame Frame(ulong address) => new() { Module = new("sqldk"), Rva = (uint)address, Address = address };
 
     private static ulong[] Row(ulong sequence, ulong size, int replayNodeIndex, ulong returned = 0, ulong receiver = 0)
         => TraceCallRowHelper.Row(sequence,

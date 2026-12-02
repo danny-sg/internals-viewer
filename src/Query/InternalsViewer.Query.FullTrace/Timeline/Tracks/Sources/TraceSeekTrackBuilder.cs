@@ -105,14 +105,14 @@ internal static class TraceSeekTrackBuilder
         return index >= 0 && timeline.FindSpan(list, index) is { } location ? location : descent;
     }
 
-    private static bool IsRowLookup(CallFrame frame)
+    private static bool IsRowLookup(CallTreeFrame frame)
         => frame is { Function.MethodName: RowLookupMethod } && frame.Module.Name.Equals(Module, StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsSeek(CallFrame frame)
+    private static bool IsSeek(CallTreeFrame frame)
         => frame is { Function: { ClassName: PageManagerClass, MethodName: GetPageWithKeyMethod } }
            && frame.Module.Name.Equals(Module, StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsFetch(CallFrame frame)
+    private static bool IsFetch(CallTreeFrame frame)
         => BufferPoolFunctionLookup.IsBufferPool(frame) && frame.Function?.MethodName == BufferPoolFunctionLookup.GetMethod;
 
     private static List<Seek> GetThreadSeeks(Dictionary<uint, List<Seek>> seeks, uint thread)

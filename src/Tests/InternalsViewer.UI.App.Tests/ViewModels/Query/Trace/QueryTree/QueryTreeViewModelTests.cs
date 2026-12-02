@@ -90,10 +90,18 @@ public class QueryTreeViewModelTests
     public void Flows_Start_After_The_Shown_Position_And_Are_Kept_When_The_Tree_Reloads_In_Place()
     {
         Assert.Equal((At(10), At(5), (TracePosition?)null, (TracePosition?)null),
-                     (QueryTreeViewModel.GetFlowsAfter(At(10), At(20), At(5)),
-                      QueryTreeViewModel.GetFlowsAfter(At(20), At(20), At(5)),
-                      QueryTreeViewModel.GetFlowsAfter(At(30), At(20), At(5)),
-                      QueryTreeViewModel.GetFlowsAfter(null, At(20), At(5))));
+                     (QueryTreeViewModel.GetFlowsAfter(true, At(10), At(20), At(5)),
+                      QueryTreeViewModel.GetFlowsAfter(true, At(20), At(20), At(5)),
+                      QueryTreeViewModel.GetFlowsAfter(true, At(30), At(20), At(5)),
+                      QueryTreeViewModel.GetFlowsAfter(true, null, At(20), At(5))));
+    }
+
+    [Fact]
+    public void Nothing_Flows_While_The_Timeline_Is_Stopped()
+    {
+        Assert.Equal(((TracePosition?)null, (TracePosition?)null),
+                     (QueryTreeViewModel.GetFlowsAfter(false, At(10), At(20), At(5)),
+                      QueryTreeViewModel.GetFlowsAfter(false, At(20), At(20), At(5))));
     }
 
     private static TracePosition At(ulong sequence) => new(sequence, 0);

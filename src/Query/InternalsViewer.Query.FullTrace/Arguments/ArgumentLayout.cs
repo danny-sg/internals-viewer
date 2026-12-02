@@ -43,6 +43,8 @@ namespace InternalsViewer.Query.FullTrace.Arguments;
 ///     - Integer/pointers: RAX
 ///     - Floating point: XMM0
 ///     - Return buffers: RAX as a pointer
+///
+/// DG
 /// </remarks>
 public sealed record ArgumentLayout(IReadOnlyList<ArgumentSlot> Slots, string? ReturnType)
 {

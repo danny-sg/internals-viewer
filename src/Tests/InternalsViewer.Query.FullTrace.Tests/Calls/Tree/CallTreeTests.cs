@@ -26,15 +26,15 @@ public class CallTreeTests
     {
         var tree = new CallTree();
 
-        var first = tree.AddCall(tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1),
-                                 new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 },
+        var first = tree.AddCall(tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1),
+                                 new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 },
                                  2);
 
-        var second = tree.AddCall(tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1),
-                                  new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 },
+        var second = tree.AddCall(tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1),
+                                  new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 },
                                   3);
 
-        var callee = tree.AddCall(second, new CallFrame { Module = new("sqlmin"), Address = 0x40, Rva = 0x40 }, 1);
+        var callee = tree.AddCall(second, new CallTreeFrame { Module = new("sqlmin"), Address = 0x40, Rva = 0x40 }, 1);
 
         first.AllocatedBytes = 100;
         first.AllocationCount = 1;
@@ -206,7 +206,7 @@ public class CallTreeTests
     private static string Render(CallTree tree)
         => string.Concat(tree.Root.Children.OrderBy(c => c.Order).Select(CallTree.Render));
 
-    private static void Path(CallTree tree, params CallFrame[] frames)
+    private static void Path(CallTree tree, params CallTreeFrame[] frames)
     {
         var node = tree.Root;
 
@@ -216,7 +216,7 @@ public class CallTreeTests
         }
     }
 
-    private static CallFrame Frame(string name, uint rva) => new()
+    private static CallTreeFrame Frame(string name, uint rva) => new()
     {
         Module = new("sqllang"),
         Address = rva,

@@ -654,6 +654,8 @@ public sealed partial class QueryViewModel
 
     partial void OnIsGuidePlayingChanged(bool value)
     {
+        CreatedTraceTimelineTab?.ShowPlaying();
+
         if (RowFlowPosition is { } position)
         {
             UpdatePlanActivity(position);

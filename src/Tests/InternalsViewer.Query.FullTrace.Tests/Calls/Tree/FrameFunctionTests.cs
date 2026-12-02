@@ -93,9 +93,9 @@ public class FrameFunctionTests
     {
         var functions = new FrameFunctionCache();
 
-        var first = new CallFrame { Module = new("sqlmin") };
+        var first = new CallTreeFrame { Module = new("sqlmin") };
 
-        var second = new CallFrame { Module = new("sqlmin") };
+        var second = new CallTreeFrame { Module = new("sqlmin") };
 
         functions.Resolve(first, "CQScan::GetRow+0x1a");
 
@@ -120,9 +120,9 @@ public class FrameFunctionTests
         Assert.Equal(SymbolCategory.QueryStore, frame.Function.SymbolCategory);
     }
 
-    private static CallFrame Resolve(string module, string symbol)
+    private static CallTreeFrame Resolve(string module, string symbol)
     {
-        var frame = new CallFrame { Module = new(module) };
+        var frame = new CallTreeFrame { Module = new(module) };
 
         new FrameFunctionCache().Resolve(frame, symbol);
 

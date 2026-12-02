@@ -20,7 +20,7 @@
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
         <AssemblyTitle>Internals</AssemblyTitle>
         <Product>Internals</Product>
-        <Copyright>Copyright ©  2008</Copyright>
+        <Copyright>Copyright © Danny Gould 2026</Copyright>
         <AssemblyVersion>1.0.0.0</AssemblyVersion>
         <FileVersion>1.0.0.0</FileVersion>
         <Nullable>enable</Nullable>

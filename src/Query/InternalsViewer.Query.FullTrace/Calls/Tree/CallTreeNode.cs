@@ -5,12 +5,15 @@ using InternalsViewer.Query.FullTrace.Symbols.Categories;
 
 namespace InternalsViewer.Query.FullTrace.Calls.Tree;
 
+/// <summary>
+/// Function call at a position in an aggregated call path
+/// </summary>
 public sealed class CallTreeNode
 {
     /// <summary>
     /// The frame at this level, or null for the synthetic root
     /// </summary>
-    public CallFrame? Frame { get; init; }
+    public CallTreeFrame? Frame { get; init; }
 
     public CallTreeNode? Parent { get; set; }
 
@@ -58,12 +61,12 @@ public sealed class CallTreeNode
     /// Whether this frame is the iterator's constructor rather than the iterator running
     /// </summary>
     /// <remarks>
-    /// The plan is built before it runs: CQueryScan::Setup constructs every iterator, so CQScanStreamAggregateNew::
-    /// CQScanStreamAggregateNew sits on the stack of anything that happens during construction — a memory wait, say.
-    /// The mapping matches it, because its rules glob the function, and it would then be taken for the operator's entry
-    /// and the segment rooted in the plan's construction instead of its execution.
+    /// The plan is built before it runs: CQueryScan::Setup constructs every iterator, so CQScanStreamAggregateNew::CQScanStreamAggregateNew
+    /// sits on the stack of anything that happens during construction — a memory wait, say. The mapping matches it, because its rules glob
+    /// the function, and it would then be taken for the operator's entry and the segment rooted in the plan's construction instead of its
+    /// execution.
     ///
-    /// Detected by shape rather than a rule per class: a constructor's method name is its class name.
+    /// Detected by shape rather than a rule per class. A constructor's method name is its class name.
     /// </remarks>
     public bool IsConstructor => Frame?.Function is { ClassName: { Length: > 0 } className, MethodName: { } methodName }
                                  && string.Equals(className, methodName, StringComparison.Ordinal);
@@ -169,7 +172,7 @@ public sealed class CallTreeNode
     public Dictionary<(ulong FunctionAddress, ulong InstanceAddress), CallTreeNode>.ValueCollection Children => ChildrenByKey.Values;
 
     /// <summary>
-    /// The frame's symbol category name (e.g. AccessMethod, Buffer), falling back to the module
+    /// The frame symbol category name (e.g. AccessMethod, Buffer), falling back to the module
     /// </summary>
     public string Category => Frame?.Function?.SymbolMetadata?.Name ?? Frame?.Module.Name ?? string.Empty;
 

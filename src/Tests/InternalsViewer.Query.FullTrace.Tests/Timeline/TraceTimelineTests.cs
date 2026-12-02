@@ -145,8 +145,8 @@ public class TraceTimelineTests
     {
         var tree = new CallTree();
 
-        var execute = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
-        var inner = tree.AddCall(execute, new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
+        var execute = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
+        var inner = tree.AddCall(execute, new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
 
         var timeline = Build([null, execute, inner],
                              Span(replayNodeIndex: 2, start: 10, end: 20),
@@ -184,9 +184,9 @@ public class TraceTimelineTests
 
         var tree = new CallTree();
 
-        var execute = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
-        var scan = tree.AddCall(execute, new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
-        var read = tree.AddCall(scan, new CallFrame { Module = new("sqlmin"), Address = 0x40, Rva = 0x40 }, 1);
+        var execute = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
+        var scan = tree.AddCall(execute, new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
+        var read = tree.AddCall(scan, new CallTreeFrame { Module = new("sqlmin"), Address = 0x40, Rva = 0x40 }, 1);
 
         var timeline = builder.Build(nodes, [null, execute, scan, read]);
 
@@ -309,11 +309,11 @@ public class TraceTimelineTests
     {
         var tree = new CallTree();
 
-        var execute = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
+        var execute = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
 
         var uncropped = new CallTree();
 
-        var elsewhere = uncropped.AddCall(uncropped.Root, new CallFrame { Module = new("sqlmin"), Address = 0x90, Rva = 0x90 }, 1);
+        var elsewhere = uncropped.AddCall(uncropped.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x90, Rva = 0x90 }, 1);
 
         var timeline = Build([elsewhere, execute, null],
                              Span(replayNodeIndex: 1, start: 5, end: 30),
@@ -330,9 +330,9 @@ public class TraceTimelineTests
     {
         var tree = new CallTree();
 
-        var root = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
-        var folded = tree.AddCall(root, new CallFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
-        var inner = tree.AddCall(folded, new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
+        var root = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
+        var folded = tree.AddCall(root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
+        var inner = tree.AddCall(folded, new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
 
         var timeline = Build([root, folded, inner],
                              Span(replayNodeIndex: 2, start: 10, end: 20),
@@ -358,10 +358,10 @@ public class TraceTimelineTests
 
         var tree = new CallTree();
 
-        var root = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
-        var folded = tree.AddCall(root, new CallFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
-        var inner = tree.AddCall(folded, new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
-        var sibling = tree.AddCall(root, new CallFrame { Module = new("sqlmin"), Address = 0x40, Rva = 0x40 }, 2);
+        var root = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x10, Rva = 0x10 }, 1);
+        var folded = tree.AddCall(root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x20, Rva = 0x20 }, 1);
+        var inner = tree.AddCall(folded, new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
+        var sibling = tree.AddCall(root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x40, Rva = 0x40 }, 2);
 
         var timeline = builder.Build([new(-1, 0x1000, 0, 1), new(0, 0x2000, 0, 1), new(1, 0x3000, 0, 1), new(0, 0x4000, 0, 2)],
                                      [root, folded, inner, sibling]);
@@ -392,9 +392,9 @@ public class TraceTimelineTests
     {
         var tree = new CallTree();
 
-        var outer = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
-        var execute = tree.AddCall(outer, new CallFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
-        var inner = tree.AddCall(execute, new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
+        var outer = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
+        var execute = tree.AddCall(outer, new CallTreeFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
+        var inner = tree.AddCall(execute, new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
 
         var timeline = Build([outer, execute, inner],
                              Span(replayNodeIndex: 2, start: 10, end: 20),
@@ -424,9 +424,9 @@ public class TraceTimelineTests
     {
         var tree = new CallTree();
 
-        var outer = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
-        var execute = tree.AddCall(outer, new CallFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
-        var inner = tree.AddCall(execute, new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
+        var outer = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
+        var execute = tree.AddCall(outer, new CallTreeFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
+        var inner = tree.AddCall(execute, new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
 
         var timeline = Build([outer, execute, inner],
                              Span(replayNodeIndex: 2, start: 10, end: 20),
@@ -465,10 +465,10 @@ public class TraceTimelineTests
 
         var tree = new CallTree();
 
-        var session = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
-        var statement = tree.AddCall(session, new CallFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
-        var task = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
-        var producer = tree.AddCall(task, new CallFrame { Module = new("sqlmin"), Address = 0x40, Rva = 0x40 }, 1);
+        var session = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
+        var statement = tree.AddCall(session, new CallTreeFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
+        var task = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
+        var producer = tree.AddCall(task, new CallTreeFrame { Module = new("sqlmin"), Address = 0x40, Rva = 0x40 }, 1);
 
         var timeline = builder.Build(nodes, [session, statement, task, producer]);
 
@@ -538,8 +538,8 @@ public class TraceTimelineTests
     {
         var tree = new CallTree();
 
-        var root = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Address = 0x100, Rva = 0x100 }, 3);
-        var child = tree.AddCall(root, new CallFrame { Module = new("sqlmin"), Address = 0x200, Rva = 0x200 }, 2);
+        var root = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x100, Rva = 0x100 }, 3);
+        var child = tree.AddCall(root, new CallTreeFrame { Module = new("sqlmin"), Address = 0x200, Rva = 0x200 }, 2);
 
         var timeline = Build([root, child, null],
                              Span(replayNodeIndex: 0, start: 0, end: 10),
@@ -591,11 +591,11 @@ public class TraceTimelineTests
     {
         var tree = new CallTree();
 
-        var root = tree.AddCall(tree.Root, new CallFrame { Module = new("sqlmin"), Rva = 0x10, Address = 0x1000 }, 1);
+        var root = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqlmin"), Rva = 0x10, Address = 0x1000 }, 1);
 
-        var child = tree.AddCall(root, new CallFrame { Module = new("sqlmin"), Rva = 0x20, Address = 0x2000 }, 1);
+        var child = tree.AddCall(root, new CallTreeFrame { Module = new("sqlmin"), Rva = 0x20, Address = 0x2000 }, 1);
 
-        var leaf = tree.AddCall(child, new CallFrame { Module = new("sqlmin"), Rva = 0x30, Address = 0x3000 }, 1);
+        var leaf = tree.AddCall(child, new CallTreeFrame { Module = new("sqlmin"), Rva = 0x30, Address = 0x3000 }, 1);
 
         return [root, child, leaf];
     }
@@ -726,10 +726,10 @@ public class TraceTimelineTests
 
         var tree = new CallTree();
 
-        var outside = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
-        var setup = tree.AddCall(outside, new CallFrame { Module = new("sqllang"), Address = 0x18, Rva = 0x18 }, 1);
-        var execute = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
-        var scan = tree.AddCall(execute, new CallFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
+        var outside = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
+        var setup = tree.AddCall(outside, new CallTreeFrame { Module = new("sqllang"), Address = 0x18, Rva = 0x18 }, 1);
+        var execute = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x20, Rva = 0x20 }, 1);
+        var scan = tree.AddCall(execute, new CallTreeFrame { Module = new("sqlmin"), Address = 0x30, Rva = 0x30 }, 1);
 
         return (builder.Build(nodes, [outside, setup, execute, scan]), execute);
     }
@@ -752,8 +752,8 @@ public class TraceTimelineTests
 
         var tree = new CallTree();
 
-        var outside = tree.AddCall(tree.Root, new CallFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
-        var setup = tree.AddCall(outside, new CallFrame { Module = new("sqllang"), Address = 0x18, Rva = 0x18 }, 1);
+        var outside = tree.AddCall(tree.Root, new CallTreeFrame { Module = new("sqllang"), Address = 0x10, Rva = 0x10 }, 1);
+        var setup = tree.AddCall(outside, new CallTreeFrame { Module = new("sqllang"), Address = 0x18, Rva = 0x18 }, 1);
 
         return builder.Build(nodes, [outside, setup]);
     }

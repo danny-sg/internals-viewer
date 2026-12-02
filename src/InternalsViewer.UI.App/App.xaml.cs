@@ -32,6 +32,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using LaunchActivatedEventArgs = Microsoft.UI.Xaml.LaunchActivatedEventArgs;
 using InternalsViewer.Query.FullTrace.Recording;
+using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.UI.App;
 
@@ -81,6 +82,7 @@ public partial class App
             services.AddTransient<IConnectionTypeFactory, BackupConnectionFactory>();
 
             services.Configure<SettingsOptions>(context.Configuration.GetSection(nameof(SettingsOptions)));
+            services.Configure<SymbolOptions>(context.Configuration.GetSection(nameof(SymbolOptions)));
 
             services.AddTransient<ConnectServerViewModelFactory>();
             services.AddTransient<DatabaseTabViewModelFactory>();

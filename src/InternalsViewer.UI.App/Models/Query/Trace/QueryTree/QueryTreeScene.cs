@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -39,6 +40,8 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
     public List<QueryTreeEdge> Branches { get; init; } = [];
 
     public List<QueryTreeEdge> Links { get; init; } = [];
+
+    public Dictionary<long, QueryTreeNode> NodesById => field ??= Nodes.DistinctBy(n => n.Id).ToDictionary(n => n.Id);
 
     public ReadOnlySpan<QueryTreeHop> GetHops(QueryTreeLine line)
     {

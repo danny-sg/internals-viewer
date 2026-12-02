@@ -3,9 +3,11 @@ using InternalsViewer.Query.Events;
 using InternalsViewer.Query.Export;
 using InternalsViewer.Query.FullTrace.Export;
 using InternalsViewer.Query.FullTrace.Recording;
+using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.Parsing.Statements;
 using InternalsViewer.TransactionLog;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Probes;
 
@@ -22,7 +24,9 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
                                                             new LogRecordReader(NullLogger<LogRecordReader>.Instance),
                                                             timeTravelRecorder: Recorder);
 
-    private TraceLoader Loader => field ??= new TraceLoader(NullLogger<TraceLoader>.Instance, Recorder);
+    private TraceLoader Loader => field ??= new TraceLoader(NullLogger<TraceLoader>.Instance,
+                                                            Options.Create(new SymbolOptions()),
+                                                            Recorder);
 
     private StatementParser Parser { get; } = new();
 

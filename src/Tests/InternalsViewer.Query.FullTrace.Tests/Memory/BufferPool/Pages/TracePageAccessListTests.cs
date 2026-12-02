@@ -378,7 +378,7 @@ public class TracePageAccessListTests
 
         private List<CallTreeNode?> Nodes { get; } = [];
 
-        private Dictionary<string, (CallFrame Frame, List<ulong[]> Rows)> Functions { get; } = new();
+        private Dictionary<string, (CallTreeFrame Frame, List<ulong[]> Rows)> Functions { get; } = new();
 
         public Recording Call(string? className,
                               string method,
@@ -394,7 +394,7 @@ public class TracePageAccessListTests
             {
                 var rva = (uint)(0x1000 + Functions.Count * 0x100);
 
-                var frame = new CallFrame
+                var frame = new CallTreeFrame
                 {
                     Module = new("sqlmin"),
                     Rva = rva,

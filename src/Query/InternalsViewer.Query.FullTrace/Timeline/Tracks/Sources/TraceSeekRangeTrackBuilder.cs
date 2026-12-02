@@ -87,7 +87,7 @@ internal static class TraceSeekRangeTrackBuilder
                                          TraceCallStore calls,
                                          TraceOperatorLifetimeList lifetimes,
                                          EnclosingOperatorCallIndex enclosing,
-                                         Func<CallFrame, bool> isFunction,
+                                         Func<CallTreeFrame, bool> isFunction,
                                          Func<CallTreeNode, bool> isNode)
     {
         var sources = new List<TraceTickSource>();
@@ -128,13 +128,13 @@ internal static class TraceSeekRangeTrackBuilder
         return index < 0 ? null : list.GetFromPosition(index);
     }
 
-    private static CallFrame? GetEvaluationFrame(CallTreeNode key) => key.Parent?.Parent?.Frame;
+    private static CallTreeFrame? GetEvaluationFrame(CallTreeNode key) => key.Parent?.Parent?.Frame;
 
-    private static bool IsSetRange(CallFrame frame)
+    private static bool IsSetRange(CallTreeFrame frame)
         => frame is { Function: { ClassName: EnumeratorClass, MethodName: SetRangeMethod } }
            && frame.Module.Name.Equals(Module, StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsGetData(CallFrame frame)
+    private static bool IsGetData(CallTreeFrame frame)
         => frame is { Function.MethodName: { } method }
            && method.Contains(GetDataName, StringComparison.Ordinal)
            && frame.Module.Name.Equals(ExpressionModule, StringComparison.OrdinalIgnoreCase);

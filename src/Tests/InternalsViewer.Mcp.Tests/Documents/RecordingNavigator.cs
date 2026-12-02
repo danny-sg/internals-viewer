@@ -45,7 +45,7 @@ internal sealed class RecordingNavigator : IQueryCommands
 
     public Task<int> ClearWatchesAsync() => Task.FromResult(0);
 
-    public Task<McpFunctionSignature?> ResolveSignatureAsync(CallFrame frame) => Task.FromResult<McpFunctionSignature?>(null);
+    public Task<McpFunctionSignature?> ResolveSignatureAsync(CallTreeFrame frame) => Task.FromResult<McpFunctionSignature?>(null);
 
     public TraceValueReferenceResult? References { get; set; }
 

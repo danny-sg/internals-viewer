@@ -388,7 +388,7 @@ public class AddressMapTests
                 tree.AddCall(tree.Root, Frame(0x40, "AccessorCache", "CreateAccessor"), 1)];
     }
 
-    private static CallFrame Frame(uint rva, string? className, string methodName) => new()
+    private static CallTreeFrame Frame(uint rva, string? className, string methodName) => new()
     {
         Module = new("sqlmin"),
         Rva = rva,

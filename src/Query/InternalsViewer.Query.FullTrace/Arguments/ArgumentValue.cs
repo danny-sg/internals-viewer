@@ -1,5 +1,4 @@
 using InternalsViewer.Internals.Extensions;
-using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
 using System.Globalization;
 using InternalsViewer.Internals.Columnstore.Metadata.Enums;
 using InternalsViewer.Internals.Engine.Database.Enums;
@@ -271,30 +270,53 @@ public static class ArgumentValue
 
         return TypeNameText.GetPrimitive(normalised) switch
         {
-            { ValueType: PrimitiveValueType.Bool } => (raw & 0xFF) != 0 ? "true" : "false",
-            { ValueType: PrimitiveValueType.SignedInteger } primitive => ToNumber(ToSigned(raw, primitive.Size), withHex),
-            { ValueType: PrimitiveValueType.UnsignedInteger } primitive => ToNumber(ToUnsigned(raw, primitive.Size), withHex),
+            { ValueType: PrimitiveValueType.Bool } 
+                => (raw & 0xFF) != 0 ? "true" : "false",
+
+            { ValueType: PrimitiveValueType.SignedInteger } primitive 
+                => ToNumber(ToSigned(raw, primitive.Size), withHex),
+
+            { ValueType: PrimitiveValueType.UnsignedInteger } primitive 
+                => ToNumber(ToUnsigned(raw, primitive.Size), withHex),
+
             { ValueType: PrimitiveValueType.Float, Size: sizeof(float) }
                 => BitConverter.Int32BitsToSingle((int)raw).ToString(CultureInfo.InvariantCulture),
-            { ValueType: PrimitiveValueType.Float } => BitConverter.Int64BitsToDouble((long)raw).ToString(CultureInfo.InvariantCulture),
-            null when normalised is FunctionSignature.EnumKeyword => ToNumber((int)raw, withHex),
+
+            { ValueType: PrimitiveValueType.Float } 
+                => BitConverter.Int64BitsToDouble((long)raw).ToString(CultureInfo.InvariantCulture),
+
+            null when normalised is FunctionSignature.EnumKeyword 
+                => ToNumber((int)raw, withHex),
+
             _ => null
         };
     }
 
     private static long ToSigned(ulong raw, int size) => size switch
     {
-        sizeof(sbyte) => (sbyte)raw,
-        sizeof(short) => (short)raw,
-        sizeof(int) => (int)raw,
+        sizeof(sbyte) 
+            => (sbyte)raw,
+
+        sizeof(short) 
+            => (short)raw,
+
+        sizeof(int) 
+            => (int)raw,
+
         _ => (long)raw
     };
 
     private static ulong ToUnsigned(ulong raw, int size) => size switch
     {
-        sizeof(byte) => (byte)raw,
-        sizeof(ushort) => (ushort)raw,
-        sizeof(uint) => (uint)raw,
+        sizeof(byte) 
+            => (byte)raw,
+
+        sizeof(ushort) 
+            => (ushort)raw,
+
+        sizeof(uint) 
+            => (uint)raw,
+
         _ => raw
     };
 

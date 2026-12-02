@@ -160,7 +160,7 @@ public class QueryExecutionCropperTests
     private static int[] Buckets(CallTreeNode node)
         => [.. Enumerable.Range(0, node.SubtreeActivityCounts.Length).Where(i => node.SubtreeActivityCounts[i] > 0)];
 
-    private static CallFrame Frame(string className,
+    private static CallTreeFrame Frame(string className,
                                         string methodName,
                                         uint rva,
                                         SymbolCategory category = SymbolCategory.Unknown) => new()

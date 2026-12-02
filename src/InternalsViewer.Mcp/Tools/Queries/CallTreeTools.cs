@@ -304,7 +304,7 @@ public sealed class CallTreeTools(McpDocumentResolver documents)
 
         var pattern = grep is null ? null : Parse.Pattern(grep);
 
-        var seen = new HashSet<CallFrame>(ReferenceEqualityComparer.Instance);
+        var seen = new HashSet<CallTreeFrame>(ReferenceEqualityComparer.Instance);
 
         var builder = new StringBuilder();
 

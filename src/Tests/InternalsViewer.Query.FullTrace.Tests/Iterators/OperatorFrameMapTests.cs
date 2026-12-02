@@ -90,7 +90,7 @@ public class OperatorFrameMapTests
         PlanNodeIdentifier = new PlanNodeIdentifier { PlanHandleId = 1, NodeId = node }
     };
 
-    private static CallFrame Frame(string className, string method, uint rva) => new()
+    private static CallTreeFrame Frame(string className, string method, uint rva) => new()
     {
         Module = new("sqlmin"),
         Address = rva,

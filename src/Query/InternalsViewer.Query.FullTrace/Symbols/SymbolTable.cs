@@ -10,6 +10,34 @@ using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Symbols;
 
+/// <summary>
+/// Module symbols table
+/// </summary>
+/// <remarks>
+/// Stores Symbols information in a compact structure.
+///
+/// Index is used to refer to a symbol in the table.
+///
+/// Arrays provide the values at that index:
+/// 
+///  - RVA
+///  - Flags (function, constructor, type, first, folded name/parameters/class, return buffer, generated)
+///  - Separator (class/method separator index)
+///  - Parameter count (or -1 if not a function)
+///  - First parameter index (or -1 if not a function)
+///  - Return type (or null if not a function)
+///  - Parameter types (or empty if not a function)
+///  - Class ID (or -1 if not a class member)
+///
+/// Symbol name and decorated name are stored in compressed chunks of text, with a cache for the most recently used chunk. These are packed
+/// as UTF-8 bytes of 128 symbols per chunk, with an array of start offsets for each field in the chunk. Chunks are compressed with ZLib to
+/// reduce memory usage.
+///
+/// 
+///
+///
+///  DG
+/// </remarks>
 internal sealed class SymbolTable
 {
     private const int ChunkShift = 7;
@@ -135,7 +163,7 @@ internal sealed class SymbolTable
     public bool IsGenerated(int index) => (Flags[index] & GeneratedFlag) != 0;
 
     public FunctionType? GetFunctionType(int index)
-        => (Flags[index] >> TypeShift & TypeMask) is var type and > 0 ? (FunctionType)(type - 1) : null;
+        => ((Flags[index] >> TypeShift) & TypeMask) is var type and > 0 ? (FunctionType)(type - 1) : null;
 
     public int? GetParameterCount(int index) => ParameterCounts[index] < 0 ? null : ParameterCounts[index];
 
@@ -325,27 +353,27 @@ internal sealed class SymbolTable
     {
         private const int InitialTextLength = 1 << 16;
 
-        private List<uint> Rvas { get; } = new(capacity);
+        private List<uint> Rvas { get; } = [with(capacity)];
 
-        private List<ushort> Flags { get; } = new(capacity);
+        private List<ushort> Flags { get; } = [with(capacity)];
 
-        private List<short> Separators { get; } = new(capacity);
+        private List<short> Separators { get; } = [with(capacity)];
 
-        private List<short> ParameterCounts { get; } = new(capacity);
+        private List<short> ParameterCounts { get; } = [with(capacity)];
 
-        private List<int> FirstParameters { get; } = new(capacity);
+        private List<int> FirstParameters { get; } = [with(capacity)];
 
-        private List<string?> ReturnTypes { get; } = new(capacity);
+        private List<string?> ReturnTypes { get; } = [with(capacity)];
 
-        private List<int> NameHashes { get; } = new(capacity);
+        private List<int> NameHashes { get; } = [with(capacity)];
 
-        private List<int?> ParameterHashes { get; } = new(capacity);
+        private List<int?> ParameterHashes { get; } = [with(capacity)];
 
         private StringInternPool Types { get; } = new();
 
         private List<string> ParameterTypes { get; } = [];
 
-        private List<int> ClassIds { get; } = new(capacity);
+        private List<int> ClassIds { get; } = [with(capacity)];
 
         private Dictionary<string, int> ClassIdLookup { get; } = new(StringComparer.Ordinal);
 
@@ -700,7 +728,7 @@ internal sealed class SymbolTable
 
         public int[] Starts { get; } = new int[ChunkSize * FieldCount + 1];
 
-        public byte[] Text { get; private set; } = [];
+        private byte[] Text { get; set; } = [];
 
         public ReadOnlySpan<byte> GetText(int entry, int field) => GetField(entry * FieldCount + field);
 

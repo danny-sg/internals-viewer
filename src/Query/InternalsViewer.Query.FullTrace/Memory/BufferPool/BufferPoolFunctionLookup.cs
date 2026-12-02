@@ -34,10 +34,10 @@ internal static class BufferPoolFunctionLookup
     public static BufferPoolFunctionType? GetFunctionType(ReadOnlySpan<char> name)
         => NameLookup.TryGetValue(name, out var type) ? type : null;
 
-    public static bool IsBufferPool(CallFrame? frame)
+    public static bool IsBufferPool(CallTreeFrame? frame)
         => frame is { Function.ClassName: BufferPoolClass } && frame.Module.Name.Equals(Module, StringComparison.OrdinalIgnoreCase);
 
-    public static bool IsPostRead(CallFrame? frame)
+    public static bool IsPostRead(CallTreeFrame? frame)
         => frame is { Function: { ClassName: FileControlBlockClass, MethodName: PostReadMethod } }
            && frame.Module.Name.Equals(Module, StringComparison.OrdinalIgnoreCase);
 }
