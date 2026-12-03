@@ -9,6 +9,8 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBuilder scene)
 {
+    private const double ContainerStagger = 30;
+
     private QueryTreeLayoutTree Tree { get; } = tree;
 
     private QueryTreeSceneBuilder Scene { get; } = scene;
@@ -257,6 +259,8 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
         var tops = node.GetSideTops(side);
 
+        tops[0] = GetRaisedTop(node, side[0], column, parent.Y + tops[0]) - parent.Y;
+
         for (var index = 0; index < side.Count; index++)
         {
             Place(side[index], column, parent.Y + tops[index]);
@@ -289,13 +293,15 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
             var stub = new QueryTreeLine(parent.X + parent.Width, fromY, lane, fromY, isNew);
 
-            var bottom = members.Max(m => m.Node.Y + GetTitleMiddle(m.Node));
+            var top = Math.Min(fromY, members.Min(m => m.Node.Y + GetTitleMiddle(m.Node)));
+
+            var bottom = Math.Max(fromY, members.Max(m => m.Node.Y + GetTitleMiddle(m.Node)));
 
             Scene.Lines.Add(stub);
 
-            if (bottom - fromY > Tolerance)
+            if (bottom - top > Tolerance)
             {
-                var trunk = new QueryTreeLine(lane, fromY, lane, bottom, isNew);
+                var trunk = new QueryTreeLine(lane, top, lane, bottom, isNew);
 
                 Scene.Lines.Add(trunk);
             }
@@ -313,6 +319,30 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                 AddConnection(parent, row, target, stub, new QueryTreeLine(lane, fromY, lane, toY, isNew), branch);
             }
         }
+    }
+
+    private double GetRaisedTop(QueryTreeLayoutNode node, QueryTreeLayoutNode child, double column, double top)
+    {
+        if (!Tree.IsLeftRight
+            || child.Container is not { } own
+            || own != child.Node.Id
+            || node.Container is not { } container
+            || container == own
+            || !Tree.ById.TryGetValue(container, out var root))
+        {
+            return top;
+        }
+
+        var box = root.Node;
+
+        var raised = box.Y + ContainerStagger + child.Above;
+
+        if (column < box.X + box.Width + ColumnGap && column + child.Width > box.X - ColumnGap)
+        {
+            raised = Math.Max(raised, box.Y + box.Height + RowGap + child.Above);
+        }
+
+        return Math.Min(top, raised);
     }
 
     private void AddConnection(QueryTreeNode source, int row, QueryTreeNode target, params QueryTreeLine[] lines)

@@ -152,7 +152,7 @@ public partial class AppLogViewModel : TabViewModel
     {
         var filtered = string.IsNullOrWhiteSpace(SearchText)
             ? AllEntries
-            : AllEntries.Where(entry => IsMatch(entry, SearchText)).ToList();
+            : [.. AllEntries.Where(entry => IsMatch(entry, SearchText))];
 
         LogEntries.Clear();
 

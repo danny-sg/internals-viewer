@@ -12,7 +12,15 @@ public class TemplateArgumentTableTests
     [InlineData("CTEsArith<0,167,167,1,0>::RsltArith", "CTEsArith<Add,VarChar,VarChar,1,0>::RsltArith")]
     [InlineData("CTEsConvert<56,127>::RsltConvert", "CTEsConvert<Int,BigInt>::RsltConvert")]
     [InlineData("Holder<CTEsConvertToStr<56>>::Run", "Holder<CTEsConvertToStr<Int>>::Run")]
+    [InlineData("CTEsConvertVarTimeToStr<42>::RsltConvertArg", "CTEsConvertVarTimeToStr<DateTime2>::RsltConvertArg")]
     public void A_Type_Argument_Is_Shown_As_The_Type_Name(string name, string expected)
+        => Assert.Equal(expected, TemplateArgumentTable.Default.Apply(name));
+
+    [Theory]
+    [InlineData("CTEsIntrinsic<423,62>::RsltIntrinsicArg", "CTEsIntrinsic<Square Root,Float>::RsltIntrinsicArg")]
+    [InlineData("CTEsUnaryArith<5,56>::RsltArithArg", "CTEsUnaryArith<Negate,Int>::RsltArithArg")]
+    [InlineData("GreatestLeast<1>", "GreatestLeast<Least>")]
+    public void An_Expression_Function_Is_Shown_By_Its_Name(string name, string expected)
         => Assert.Equal(expected, TemplateArgumentTable.Default.Apply(name));
 
     [Theory]

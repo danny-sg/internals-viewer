@@ -10,11 +10,11 @@ public class MappingParserTests
     [Fact]
     public void Skips_Comments_Blank_Lines_And_Header()
     {
-        var content = "# a comment\n\nModule|Class|Function|Category\nsqlmin|CQScanTop*|*|QueryOperator\n";
+        var content = "# a comment\n\nModule|Class|Function|Category\nsqlmin|CQScanTop*|*|Iterator\n";
 
         var rules = MappingParser.ParseSymbols(new StringReader(content)).ToList();
 
-        Assert.Equal(SymbolCategory.QueryOperator, Assert.Single(rules).Category);
+        Assert.Equal(SymbolCategory.Iterator, Assert.Single(rules).Category);
     }
 
     [Fact]
@@ -22,9 +22,9 @@ public class MappingParserTests
     {
         // Trailing cells are a leftover from when Iterator and PlanOperator lived here; a row that still carries them
         // must not be dropped for it.
-        var rules = MappingParser.ParseSymbols(new StringReader("*|*|GetRow*|Rowset|Row Iterator|")).ToList();
+        var rules = MappingParser.ParseSymbols(new StringReader("*|*|GetRow*|StorageEngine|Row Iterator|")).ToList();
 
-        Assert.Equal(SymbolCategory.Rowset, Assert.Single(rules).Category);
+        Assert.Equal(SymbolCategory.StorageEngine, Assert.Single(rules).Category);
     }
 
     [Fact]

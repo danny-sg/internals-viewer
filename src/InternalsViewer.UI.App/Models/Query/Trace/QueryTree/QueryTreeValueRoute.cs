@@ -38,7 +38,7 @@ public sealed class QueryTreeValueRoute
 
     private IReadOnlySet<long> Via { get; }
 
-    public static QueryTreeValueRoute Create(long start, QueryTreeScene scene) => new(scene.Lineage.GetRoute(start), scene);
+    public static QueryTreeValueRoute Create(IEnumerable<long> starts, QueryTreeScene scene) => new(scene.Lineage.GetRoute(starts), scene);
 
     public bool IsOnRoute(QueryTreeConnection connection)
         => IsOnRoute(connection.From, connection.Source) && IsOnRoute(connection.To, connection.Target);

@@ -72,9 +72,9 @@ internal sealed class QueryTreeCollapse
         return new QueryTreeCollapse(byNode, children, visible, collapsed);
     }
 
-    public static (HashSet<long> Inside, Dictionary<long, long> Moved) GetContainerCollapse(
-        IReadOnlyList<(long Node, long Parent, bool IsRoot)> nodes,
-        IReadOnlySet<long> collapsedContainers)
+    public static (HashSet<long> Inside, Dictionary<long, long> Moved) 
+        GetContainerCollapse(IReadOnlyList<(long Node, long Parent, bool IsRoot)> nodes,
+                             IReadOnlySet<long> collapsedContainers)
     {
         var inside = new HashSet<long>();
 
@@ -128,11 +128,14 @@ internal sealed class QueryTreeCollapse
         return (inside, moved);
     }
 
-    public bool IsVisible(long node) => Visible.Contains(node);
+    public bool IsVisible(long node) 
+        => Visible.Contains(node);
 
-    public bool HasChildren(long node) => Children.TryGetValue(node, out var children) && children.Count > 0;
+    public bool HasChildren(long node) 
+        => Children.TryGetValue(node, out var children) && children.Count > 0;
 
-    public bool IsCollapsed(long node) => Collapsed.Contains(node) && HasChildren(node);
+    public bool IsCollapsed(long node) 
+        => Collapsed.Contains(node) && HasChildren(node);
 
     public bool HasNewInside(long node)
         => Children.TryGetValue(node, out var children) && children.Exists(c => Items[c].IsNew || HasNewInside(c));

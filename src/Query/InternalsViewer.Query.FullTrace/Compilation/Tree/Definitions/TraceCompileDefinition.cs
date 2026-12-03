@@ -52,6 +52,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string InputKey = "Input";
 
+    private const string RightKey = "Right";
+
     private const string NoFillLineKey = "No Fill Line";
 
     private const string ObjectLinkKey = "Object Link";
@@ -147,6 +149,10 @@ internal sealed partial class TraceCompileDefinition
     private const int FillColumnCount = 4;
 
     private const int LabelledFillColumnCount = 5;
+
+    private const string NoFillKey = "No Fill";
+
+    private const int NoFillColumnCount = 3;
 
     private const string NameFromKey = "Name From";
 
@@ -538,6 +544,8 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, string> Writers { get; init; } = [];
 
+    private HashSet<string> OwnedClasses { get; init; } = [];
+
     private Dictionary<string, string> HoBtNames { get; init; } = [];
 
     private Dictionary<string, string> ObjectNames { get; init; } = [];
@@ -558,6 +566,8 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, List<NoResultRule>> NoResults { get; init; } = [];
 
+    private List<NoFillRule> NoFills { get; init; } = [];
+
     private HashSet<(string Class, string Field, string? Stage)> UsedFields { get; init; } = [];
 
     private Dictionary<string, string> SendsTo { get; init; } = [];
@@ -565,6 +575,8 @@ internal sealed partial class TraceCompileDefinition
     private HashSet<(string Class, string Field)> NoRowFields { get; init; } = [];
 
     private HashSet<(string Class, string Field)> InputFields { get; init; } = [];
+
+    private HashSet<(string Class, string Field)> RightFields { get; init; } = [];
 
     private HashSet<(string Class, string Field)> NoFillLineFields { get; init; } = [];
 
@@ -641,6 +653,8 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsOwned(IEnumerable<string> classNames, string field) => classNames.Any(c => Owned.Contains((c, field)));
 
+    public bool IsOwned(IEnumerable<string> classNames) => classNames.Any(OwnedClasses.Contains);
+
     public bool IsCollapsed(IEnumerable<string> classNames, string field) => classNames.Any(c => CollapsedFields.Contains((c, field)));
 
     public bool IsOptional(IEnumerable<string> classNames, string field) => classNames.Any(c => OptionalFields.Contains((c, field)));
@@ -662,6 +676,9 @@ internal sealed partial class TraceCompileDefinition
 
     public FillValuesRule? GetFillValues(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(FillValues.ContainsKey) is { } className ? FillValues[className] : null;
+
+    public bool IsNoFill(string function, ulong returnValue)
+        => NoFills.Exists(r => r.ReturnValue == returnValue && r.Function.Matches(function));
 
     public bool IsReferenceValue(IEnumerable<string> classNames) => classNames.Any(ReferenceValues.Contains);
 
@@ -720,6 +737,8 @@ internal sealed partial class TraceCompileDefinition
     public bool IsFromHeader(IEnumerable<string> classNames, string field) => classNames.Any(c => NoRowFields.Contains((c, field)));
 
     public bool IsInput(IEnumerable<string> classNames, string field) => classNames.Any(c => InputFields.Contains((c, field)));
+
+    public bool IsRight(IEnumerable<string> classNames, string field) => classNames.Any(c => RightFields.Contains((c, field)));
 
     public bool IsFillLineHidden(IEnumerable<string> classNames, string field)
         => classNames.Any(c => NoFillLineFields.Contains((c, field)));
@@ -855,6 +874,8 @@ internal sealed partial class TraceCompileDefinition
 
         var inputFields = new HashSet<(string Class, string Field)>();
 
+        var rightFields = new HashSet<(string Class, string Field)>();
+
         var noFillLineFields = new HashSet<(string Class, string Field)>();
 
         var objectLinkFields = new HashSet<(string Class, string Field)>();
@@ -862,6 +883,8 @@ internal sealed partial class TraceCompileDefinition
         var fillWriters = new List<FillWriterRule>();
 
         var insideFills = new List<InsideFillRule>();
+
+        var noFills = new List<NoFillRule>();
 
         var sendsTo = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -925,6 +948,8 @@ internal sealed partial class TraceCompileDefinition
 
         var writers = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        var ownedClasses = new HashSet<string>(StringComparer.Ordinal);
+
         var hobtNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
         var objectNames = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -978,6 +1003,10 @@ internal sealed partial class TraceCompileDefinition
 
                 case EmbedKey when columns.Length == KeyColumnCount:
                     embedded.Add(columns[1]);
+                    break;
+
+                case OwnKey when columns.Length == KeyColumnCount:
+                    ownedClasses.Add(columns[1]);
                     break;
 
                 case ShowKey when columns.Length == StageRuleColumnCount:
@@ -1128,6 +1157,10 @@ internal sealed partial class TraceCompileDefinition
                                                        GlobPattern.Parse(columns[3]),
                                                        int.Parse(columns[4], CultureInfo.InvariantCulture),
                                                        columns.Length == LabelledInsideFillColumnCount ? columns[5] : null));
+                    break;
+
+                case NoFillKey when columns.Length == NoFillColumnCount:
+                    noFills.Add(new NoFillRule(GlobPattern.Parse(columns[1]), Convert.ToUInt64(columns[2], 16)));
                     break;
 
                 case ReferenceKey when columns.Length is ReferenceColumnCount or MarkedReferenceColumnCount
@@ -1325,6 +1358,7 @@ internal sealed partial class TraceCompileDefinition
             Arguments = arguments,
             Reads = reads,
             Writers = writers,
+            OwnedClasses = ownedClasses,
             HoBtNames = hobtNames,
             ObjectNames = objectNames,
             ColumnNames = columnNames,
@@ -1338,9 +1372,11 @@ internal sealed partial class TraceCompileDefinition
             UsedFields = usedFields,
             FillWriters = fillWriters,
             InsideFills = insideFills,
+            NoFills = noFills,
             SendsTo = sendsTo,
             NoRowFields = noRowFields,
             InputFields = inputFields,
+            RightFields = rightFields,
             NoFillLineFields = noFillLineFields,
             ObjectLinkFields = objectLinkFields,
             Steps = steps,
@@ -1392,6 +1428,10 @@ internal sealed partial class TraceCompileDefinition
 
                 case [InputKey]:
                     inputFields.Add((className, field));
+                    break;
+
+                case [RightKey]:
+                    rightFields.Add((className, field));
                     break;
 
                 case [NoFillLineKey]:
@@ -1565,6 +1605,8 @@ internal sealed partial class TraceCompileDefinition
     internal sealed record FillWriterRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot);
 
     internal sealed record InsideFillRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot, string? Label);
+
+    internal sealed record NoFillRule(GlobPattern Function, ulong ReturnValue);
 
     internal sealed record OutputRule(string Field, GlobPattern Condition);
 

@@ -82,11 +82,12 @@ internal sealed class QueryTreeLinkLayout
                                  link.Row,
                                  target.Node,
                                  link.IsDotted,
-                                 Tree.IsLeftRight && source.IsOwned,
+                                 Tree.IsLeftRight && (source.IsOwned || IsRightRow(source.Node, link.Row)),
                                  isRerouting,
                                  link.TargetRow,
                                  link.From,
-                                 link.To);
+                                 link.To,
+                                 Tree.IsLeftRight && IsRightRow(target.Node, link.TargetRow));
 
         if (route is null && isRerouting)
         {
@@ -179,6 +180,8 @@ internal sealed class QueryTreeLinkLayout
     }
 
     private static double GetPort(int index) => index == 0 ? 0 : (index % 2 == 1 ? -1 : 1) * ((index + 1) / 2) * PortGap;
+
+    private static bool IsRightRow(QueryTreeNode node, int row) => node.Rows.ElementAtOrDefault(row)?.IsRight == true;
 
     private static bool IsCollinear(QueryTreeLine first, QueryTreeLine second)
         => IsHorizontal(first) == IsHorizontal(second)

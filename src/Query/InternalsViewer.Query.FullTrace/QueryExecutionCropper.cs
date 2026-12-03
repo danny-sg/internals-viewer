@@ -34,7 +34,7 @@ internal static class QueryExecutionCropper
         => node.Parent is { IsRoot: true } && !executing.Contains(node) && working.Contains(node);
 
     private static bool IsIterator(CallTreeNode node)
-        => node.Frame?.Function?.SymbolCategory is SymbolCategory.QueryOperator or SymbolCategory.BatchOperator;
+        => node.Frame?.Function?.SymbolCategory is SymbolCategory.Iterator or SymbolCategory.BatchOperator;
 
     private static bool IsOutermostExecution(CallTreeNode node)
         => IsQueryExecution(node) && node.Parent?.GetAncestors().Any(IsQueryExecution) != true;

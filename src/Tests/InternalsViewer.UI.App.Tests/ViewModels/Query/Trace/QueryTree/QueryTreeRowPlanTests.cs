@@ -200,6 +200,16 @@ public class QueryTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Row_For_A_Field_Connected_On_The_Right_Is_A_Right_Row()
+    {
+        var plan = Build(Node(1, -1, Linked, "CQScanHash"),
+                         Node(2, 1, Linked, "CValHashCachedSwitch", "Build Key"),
+                         Node(3, 1, Linked, "CHashWorktablePartitionGroup", "Probe Worktable Group") with { IsRight = true });
+
+        Assert.Equal("Build Key|False; Probe Worktable Group|True", string.Join("; ", plan.Rows[1].Select(r => $"{r.Name}|{r.IsRight}")));
+    }
+
+    [Fact]
     public void A_Data_Property_Is_A_Data_Row()
     {
         var plan = Build(Node(1, -1, Linked, "CValHashSwitch") with { Properties = [new TraceCompileProperty("Value", "40", true)] });

@@ -303,6 +303,7 @@ internal sealed class QueryTreeRowPlan
                     Depth = depth,
                     IsData = IsData(item),
                     IsHeld = IsHeld(item),
+                    IsRight = item.IsRight,
                     Node = item.Key
                 });
             }
@@ -406,6 +407,7 @@ internal sealed class QueryTreeRowPlan
             Depth = depth,
             IsExpression = members.Exists(m => Expressions.Contains(m.Key)) || targets.Exists(Expressions.Contains),
             IsData = linkValue is not null && detail == linkValue,
+            IsRight = members.Exists(m => m.IsRight),
             Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null),
             Offset = GetFieldOffset(owner, field)
         });
@@ -430,6 +432,8 @@ internal sealed class QueryTreeRowPlan
     {
         var position = 0;
 
+        var isRight = members.Exists(m => m.IsRight);
+
         foreach (var member in members.OrderBy(m => m.Index < 0 ? int.MaxValue : m.Index))
         {
             Anchors[member.Key] = rows.Count;
@@ -444,6 +448,7 @@ internal sealed class QueryTreeRowPlan
                 IsExpression = Expressions.Contains(member.Key),
                 IsData = IsData(member),
                 IsHeld = IsHeld(member),
+                IsRight = isRight,
                 Node = member.Key,
                 Offset = position == 0 ? GetFieldOffset(owner, field) : null
             });
@@ -462,6 +467,7 @@ internal sealed class QueryTreeRowPlan
                 Name = Titles.GetValueOrDefault(target, string.Empty),
                 Depth = depth + 1,
                 IsExpression = Expressions.Contains(target),
+                IsRight = isRight,
                 Offset = position == 0 ? GetFieldOffset(owner, field) : null
             });
 

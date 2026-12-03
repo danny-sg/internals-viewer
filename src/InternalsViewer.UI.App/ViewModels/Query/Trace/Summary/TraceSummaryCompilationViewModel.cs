@@ -124,6 +124,8 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
 
         var children = shown.ToLookup(i => shown.Contains(tree.GetStageParent(i)) ? tree.GetStageParent(i) : -1);
 
+        return [.. children[-1].Select(CreateStage).OfType<TraceSummaryNode>()];
+
         TraceSummaryNode? CreateStage(int index)
         {
             var stage = tree.Stages[index];
@@ -155,8 +157,6 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
                 Children = nodes
             };
         }
-
-        return [.. children[-1].Select(CreateStage).OfType<TraceSummaryNode>()];
     }
 
     private static List<TraceSummaryNode> CreateSnapshot(MemoryHistoryViewModel history,
@@ -169,6 +169,8 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
         var stages = snapshot.Nodes.Where(n => n.IsStage).Select(n => n.Key).ToHashSet();
 
         var children = snapshot.Nodes.Where(n => !n.IsStage).ToLookup(n => n.Parent);
+
+        return [.. snapshot.Nodes.Where(n => !n.IsStage && (stages.Contains(n.Parent) || !keys.Contains(n.Parent))).Select(Create)];
 
         TraceSummaryNode Create(TraceCompileSnapshotNode node)
         {
@@ -185,8 +187,6 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
                 Children = nodes
             };
         }
-
-        return [.. snapshot.Nodes.Where(n => !n.IsStage && (stages.Contains(n.Parent) || !keys.Contains(n.Parent))).Select(Create)];
     }
 
     private static string GetAddressDetail(ulong address) => $"[{GetAddressText(address)}]";

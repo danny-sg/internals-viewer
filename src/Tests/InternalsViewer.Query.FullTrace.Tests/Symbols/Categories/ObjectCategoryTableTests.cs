@@ -32,6 +32,15 @@ public class ObjectCategoryTableTests
         Assert.Equal(ObjectStage.ValueReferences, table.GetBadges("CValRefBatchRedirect").Single().Stage);
     }
 
+    [Theory]
+    [InlineData("StdAlloc<CRawMemObjAlloc<0> >")]
+    [InlineData("CMemoryGrantEstimate")]
+    [InlineData("CMemoryFeedbackMonitor")]
+    [InlineData("CMemoryFeedbackInfoList")]
+    public void Default_Puts_Memory_Grant_And_Allocator_Objects_In_Memory(string className)
+        => Assert.Equal([("Memory", ObjectStage.Memory)],
+                        ObjectCategoryTable.Default.GetBadges(className).Select(b => (b.Name, b.Stage)));
+
     [Fact]
     public void A_Class_That_Matches_No_Rule_Has_No_Badges()
     {

@@ -36,54 +36,54 @@ sqllang|CXStmtMerge|XretExecute|StatementExecution
 # -----------------------------------------------------------------------------------------------------------------------------------------
 # Query operators
 # -----------------------------------------------------------------------------------------------------------------------------------------
-sqlmin|CQueryScan|GetRow|QueryOperator
-sqlmin|CQScanProfileNew|*|QueryOperator
-sqlmin|CQScanLightProfileNew|*|QueryOperator
+sqlmin|CQueryScan|GetRow|Iterator
+sqlmin|CQScanProfileNew|*|Iterator
+sqlmin|CQScanLightProfileNew|*|Iterator
 
-sqlmin|CQScanHashAgg*|*|QueryOperator
+sqlmin|CQScanHashAgg*|*|Iterator
 
-sqlmin|CQScanHash|ConsumeBuild|QueryOperator
-sqlmin|CQScanHash|ConsumeProbe|QueryOperator
-sqlmin|CQScanHash*|*|QueryOperator
+sqlmin|CQScanHash|ConsumeBuild|Iterator
+sqlmin|CQScanHash|ConsumeProbe|Iterator
+sqlmin|CQScanHash*|*|Iterator
 
 # The hash's own workfile partitions, built during Open.
-sqlmin|CHashWorkfilePartitionGroup*|*|QueryOperator
+sqlmin|CHashWorkfilePartitionGroup*|*|Iterator
 
 # Execution Tree (?)
 sqlmin|CXte*|*|QueryExecution
 
-sqlmin|CQScanMergeJoin*|*|QueryOperator
-sqlmin|CQScanNLJoin*|*|QueryOperator
-sqlmin|CQScanStreamAgg*|*|QueryOperator
-sqlmin|CQScanTopSort*|*|QueryOperator
-sqlmin|CQScanSort*|*|QueryOperator
+sqlmin|CQScanMergeJoin*|*|Iterator
+sqlmin|CQScanNLJoin*|*|Iterator
+sqlmin|CQScanStreamAgg*|*|Iterator
+sqlmin|CQScanTopSort*|*|Iterator
+sqlmin|CQScanSort*|*|Iterator
 
 # The sort engine underneath CQScanSort
-sqlmin|*|lmsort*|QueryOperator
-sqlmin|*|lmlink*|QueryOperator
-sqlmin|*|lmAddCurToList*|QueryOperator
-sqlmin|*|sort_*|QueryOperator
-sqlmin|*|soAllocRecBuf*|QueryOperator
-sqlmin|CQScanTop*|*|QueryOperator
-sqlmin|CQScanRange*|*|QueryOperator
-sqlmin|CQScanIndex*|*|QueryOperator
-sqlmin|CQScanTableScanNew|GetRow|QueryOperator
-sqlmin|CQScanTable*|*|QueryOperator
-sqlmin|CQScanRowset*|*|QueryOperator
-sqlmin|CQScanFilter*|*|QueryOperator
-sqlmin|CQScanComputeScalar*|*|QueryOperator
-sqlmin|CQScanConcat*|*|QueryOperator
-sqlmin|CQScanSpool*|*|QueryOperator
-sqlmin|CQScanExchange*|*|QueryOperator
-sqlmin|CQScanSeq*|*|QueryOperator
-sqlmin|CQScanUpdate*|*|QueryOperator
-sqlmin|CQScan*|*|QueryOperator
-sqlmin|QueryScan*|*|QueryOperator
-sqlmin|CQueryScan*|*|QueryOperator
+sqlmin|*|lmsort*|Iterator
+sqlmin|*|lmlink*|Iterator
+sqlmin|*|lmAddCurToList*|Iterator
+sqlmin|*|sort_*|Iterator
+sqlmin|*|soAllocRecBuf*|Iterator
+sqlmin|CQScanTop*|*|Iterator
+sqlmin|CQScanRange*|*|Iterator
+sqlmin|CQScanIndex*|*|Iterator
+sqlmin|CQScanTableScanNew|GetRow|Iterator
+sqlmin|CQScanTable*|*|Iterator
+sqlmin|CQScanRowset*|*|Iterator
+sqlmin|CQScanFilter*|*|Iterator
+sqlmin|CQScanComputeScalar*|*|Iterator
+sqlmin|CQScanConcat*|*|Iterator
+sqlmin|CQScanSpool*|*|Iterator
+sqlmin|CQScanExchange*|*|Iterator
+sqlmin|CQScanSeq*|*|Iterator
+sqlmin|CQScanUpdate*|*|Iterator
+sqlmin|CQScan*|*|Iterator
+sqlmin|QueryScan*|*|Iterator
+sqlmin|CQueryScan*|*|Iterator
 
 # Rowset (Row iterators)
-sqlmin|Rowset*|*FetchNextRow|Rowset
-sqlmin|Rowset*|*|Rowset
+sqlmin|Rowset*|*FetchNextRow|StorageEngine
+sqlmin|Rowset*|*|StorageEngine
 
 # DataSet (Dataset operations)
 
@@ -130,16 +130,16 @@ sqllang|*|PsqlGetSqlSourceFromPcp|QueryExecution
 *|*|IssueReadAheadHelper*|BufferPool
 *|FCB*|*|Storage
 
-*|IndexRowScanner*|*|Rowset
-*|CValFetchByKey*|*|Rowset
-*|OpenRowset*|*|Rowset
-*|OpenSystemTableRowset*|*|Rowset
-*|FsInternalTableAccess*|*|Rowset
-*|GetRowForKeyValue*|*|Rowset
+*|IndexRowScanner*|*|StorageEngine
+*|CValFetchByKey*|*|StorageEngine
+*|OpenRowset*|*|StorageEngine
+*|OpenSystemTableRowset*|*|StorageEngine
+*|FsInternalTableAccess*|*|StorageEngine
+*|GetRowForKeyValue*|*|StorageEngine
 
-*|DataSet*|*|Rowset
-*|IndexDataSetSession*|*|Rowset
-*|HeapDataSetSession*|*|Rowset
+*|DataSet*|*|StorageEngine
+*|IndexDataSetSession*|*|StorageEngine
+*|HeapDataSetSession*|*|StorageEngine
 
 *|FixPage*|*|PageAccess
 *|Page*|*|PageAccess
@@ -388,9 +388,9 @@ qds|*|Clone|QueryStore
 
 # The hash join's own partitions, alongside the CHashWorkfilePartitionGroup rule above. Contains-globs: the group is
 # reached through a CAutoShutdown<> wrapper, which arrives as part of the class name.
-*|*CHashWorkfile*|*|QueryOperator
-*|*CHashWorktable*|*|QueryOperator
-*|CHashBitmap*|*|QueryOperator
+*|*CHashWorkfile*|*|Iterator
+*|*CHashWorktable*|*|Iterator
+*|CHashBitmap*|*|Iterator
 sqlmin|CHashWorkfilePartitionInstance|PhiGetNewHashItem|Memory
 sqlmin|CHashWorkfilePartitionInstance|PhiGetItemWithAlloc|Memory
 sqlmin|CHashWorkfilePartitionInstance|PvAllocateHashBucketPage|Memory
@@ -409,8 +409,8 @@ sqlmin|CHashWorkfilePartitionInstance|FreeHashBucketPage|Memory
 *|CEsCompValSeg*|*|ExpressionEvaluation
 *|udf*|*|ExpressionEvaluation
 
-*|*Accessor*|*|Rowset
-*|CPrefetchMgr*|*|Rowset
+*|*Accessor*|*|StorageEngine
+*|CPrefetchMgr*|*|StorageEngine
 
 *|CAutoLatch*|*|Latching
 *|CIncPageMgr*|*|PageAccess
@@ -424,11 +424,11 @@ sqlmin|CHashWorkfilePartitionInstance|FreeHashBucketPage|Memory
 *|CExecLvlIntCtxt*|*|QueryExecution
 
 # --- Function rules (any class) --------------------------------------------------------------------------------------
-*|*|GetRow*|Rowset
-*|*|GetRowForKeyValue*|Rowset
-*|*|ReleaseRow*|Rowset
-*|*|OpenSystemTableRowset*|Rowset
-*|*|ReleaseSystemTableRowset*|Rowset
+*|*|GetRow*|StorageEngine
+*|*|GetRowForKeyValue*|StorageEngine
+*|*|ReleaseRow*|StorageEngine
+*|*|OpenSystemTableRowset*|StorageEngine
+*|*|ReleaseSystemTableRowset*|StorageEngine
 
 # The I/O path's own publish points: these exist to fire the event, so they are the same noise as the Publish frames
 # below them rather than part of the read.
@@ -531,11 +531,11 @@ sqlmin|CHashWorkfilePartitionInstance|FreeHashBucketPage|Memory
 *|*|IncrWorktableUseCount*|Storage
 *|*|DecrWorktableUseCountAndDropIfZero*|Storage
 
-*|*|ComputeRowsetTypeAndLogMode*|Rowset
-*|*|GetTableCursor*|Rowset
-*|*|GetQETableCursor*|Rowset
-*|*|CreateAccessorCommon*|Rowset
-*|*|StartupRanges*|Rowset
+*|*|ComputeRowsetTypeAndLogMode*|StorageEngine
+*|*|GetTableCursor*|StorageEngine
+*|*|GetQETableCursor*|StorageEngine
+*|*|CreateAccessorCommon*|StorageEngine
+*|*|StartupRanges*|StorageEngine
 *|*|PvalGetFastInRow*|ExpressionEvaluation
 
 *|*|intnl_flush*|LargeObjectStorage
@@ -600,8 +600,8 @@ sqlmin|CHashWorkfilePartitionInstance|FreeHashBucketPage|Memory
 # -----------------------------------------------------------------------------------------------------------------------------------------
 # Bp is the batch processing prefix: CBpQScan* are the batch mode iterators, parallel to the row mode CQScan* above.
 # CQScanBatchHelper is the join between the two - a row mode parent pulling batches from a batch mode subtree.
-sqlmin|CQScanBatchHelper|*|QueryOperator
-sqlmin|CBpQScan|*|QueryOperator
+sqlmin|CQScanBatchHelper|*|Iterator
+sqlmin|CBpQScan|*|Iterator
 sqlmin|CBpQScan*|*|BatchOperator
 sqlmin|CBpagExpr*|*|ExpressionEvaluation
 sqlmin|CBpagBatchProcessing*|*|BatchOperator
@@ -610,7 +610,7 @@ sqlmin|CBpagHashTable*|*|BatchOperator
 sqlmin|CBpSpillProcessor*|*|BatchOperator
 sqlmin|CBpCompute*|*|ExpressionEvaluation
 sqlmin|CBpHashTable*|*|BatchOperator
-sqlmin|CBpBatchScanAccessor*|*|Rowset
+sqlmin|CBpBatchScanAccessor*|*|StorageEngine
 sqlmin|RbpExpression*|*|ExpressionEvaluation
 *|RbpExpr*|*|ExpressionEvaluation
 *|RbpExprFilter*|*|ColumnStore
@@ -625,8 +625,8 @@ sqlmin|CBpNormalizationHelper*|*|ExpressionEvaluation
 sqlmin|CBatchToRowDeserializer*|*|BatchOperator
 sqlmin|CBatchAdapterBaseHelpers*|*|BatchOperator
 
-sqlmin|IBpScanner*|*|QueryOperator
-sqlmin|CBpChildIteratorScanner*|*|QueryOperator
+sqlmin|IBpScanner*|*|Iterator
+sqlmin|CBpChildIteratorScanner*|*|Iterator
 sqlmin|CAutoShutdown<CBpQScan*|*|BatchOperator
 sqlmin|CBpagBufferedHashTable*|*|BatchOperator
 sqlmin|CBpagConcurrentHashTable*|*|BatchOperator
@@ -706,8 +706,8 @@ sqlmin|*|GetCSIScanColumnBindingTypeInfo|ColumnStore
 
 # Batch mode setup.
 *|CBpXte*|*|QueryExecution
-*|CBpProfiler*|*|QueryOperator
-*|*|ConstructCXVariantRowAccessor*|Rowset
+*|CBpProfiler*|*|Iterator
+*|*|ConstructCXVariantRowAccessor*|StorageEngine
 
 # SOS synchronisation waits, the blob handle factory, database context, the id manager, and the C++ destructor helper.
 *|SOS_Mutex*|*|Synchronisation
@@ -1828,45 +1828,45 @@ sqllang|*|InitXVarWithBH|ExpressionEvaluation
 *|*|SeCompareOp|ExpressionEvaluation
 *|*|ComputeCrc|ExpressionEvaluation
 *|*|ComputeColumnCompressibleState|ExpressionEvaluation
-*|*|ComputeRowAccessOptionLong|Rowset
+*|*|ComputeRowAccessOptionLong|StorageEngine
 *|*|WchGetSerializableStaticStringForUsualSuspectsOrNULL|ExpressionEvaluation
 *|*|GetGlobalResouceStr|ExpressionEvaluation
 
 # --- Storage engine: records, rows, pages, allocation and the transaction -----------------------------------------------
-*|Record*|*|Rowset
-*|RecordFromHRow*|*|Rowset
-*|FixedVarRecord*|*|Rowset
-*|VariableColumnSlot*|*|Rowset
-*|PhysicalColumnAttribute*|*|Rowset
-*|RowObject*|*|Rowset
-*|CRptColumns*|*|Rowset
-*|AccBindings*|*|Rowset
-*|AccessWrapper*|*|Rowset
-*|SEBindings*|*|Rowset
-*|SEParams*|*|Rowset
-*|SERowsetId*|*|Rowset
-*|IRowsetSS*|*|Rowset
-*|FsInternalIndexAccess*|*|Rowset
-*|KeyRangeObject*|*|Rowset
-*|COledbRange*|*|Rowset
-*|CRangeElem*|*|Rowset
-*|CScan1Context*|*|Rowset
-*|CSlotGroup*|*|Rowset
-*|CSlotHdr*|*|Rowset
-*|CCompRowIndexDataExtractor*|*|Rowset
-*|CKeyRowIndex*|*|Rowset
-*|*|CreateAccessorInternal|Rowset
-*|*|CreateBindings|Rowset
-*|*|CreateSystemAccessor|Rowset
-*|*|CompareColumnBindingOnOffset|Rowset
-*|*|CompareRow|Rowset
-*|*|RefreshByValueSEParams|Rowset
-*|*|SEDefaultMaxInRowLen|Rowset
-*|*|RemapAndTrimKeys|Rowset
-*|*|PkgRemapAndTrimKeys|Rowset
+*|Record*|*|StorageEngine
+*|RecordFromHRow*|*|StorageEngine
+*|FixedVarRecord*|*|StorageEngine
+*|VariableColumnSlot*|*|StorageEngine
+*|PhysicalColumnAttribute*|*|StorageEngine
+*|RowObject*|*|StorageEngine
+*|CRptColumns*|*|StorageEngine
+*|AccBindings*|*|StorageEngine
+*|AccessWrapper*|*|StorageEngine
+*|SEBindings*|*|StorageEngine
+*|SEParams*|*|StorageEngine
+*|SERowsetId*|*|StorageEngine
+*|IRowsetSS*|*|StorageEngine
+*|FsInternalIndexAccess*|*|StorageEngine
+*|KeyRangeObject*|*|StorageEngine
+*|COledbRange*|*|StorageEngine
+*|CRangeElem*|*|StorageEngine
+*|CScan1Context*|*|StorageEngine
+*|CSlotGroup*|*|StorageEngine
+*|CSlotHdr*|*|StorageEngine
+*|CCompRowIndexDataExtractor*|*|StorageEngine
+*|CKeyRowIndex*|*|StorageEngine
+*|*|CreateAccessorInternal|StorageEngine
+*|*|CreateBindings|StorageEngine
+*|*|CreateSystemAccessor|StorageEngine
+*|*|CompareColumnBindingOnOffset|StorageEngine
+*|*|CompareRow|StorageEngine
+*|*|RefreshByValueSEParams|StorageEngine
+*|*|SEDefaultMaxInRowLen|StorageEngine
+*|*|RemapAndTrimKeys|StorageEngine
+*|*|PkgRemapAndTrimKeys|StorageEngine
 *|*|GetDataWithBuffer|ExpressionEvaluation
-*|*|GetBitSetForSparseColumnCheck|Rowset
-*|*|PXteAccessor|Rowset
+*|*|GetBitSetForSparseColumnCheck|StorageEngine
+*|*|PXteAccessor|StorageEngine
 *|*|ChooseQDSIttAccessorBindings|QueryStore
 *|*|IsWorktableRowset|Storage
 *|*|SetupDefaultWorkTableRUD|Storage
@@ -2038,7 +2038,7 @@ sqllang|*|InitXVarWithBH|ExpressionEvaluation
 *|TSizedProfileList*|*|Tracing
 *|TProfileHashTable*|*|Tracing
 *|CProfileHashTableSlot*|*|Tracing
-*|CUpdUtil*|*|QueryOperator
+*|CUpdUtil*|*|Iterator
 *|Validator*|*|QueryExecution
 *|CSqlSortManager_80*|*|ExpressionEvaluation
 *|CLinClassManager*|*|Compilation
@@ -2100,12 +2100,12 @@ sqllang|CBTreeIndexCapabilities*|*|Optimization
 *|*|FColumnStoreIndexUsedInExpr|Optimization
 sqllang|*|check_identity_ins|QueryBinding
 sqllang|BECWSProxy*|*|Networking
-sqlmin|CRangeInterval*|*|Rowset
-sqlmin|CRangeEnumerator*|*|Rowset
-sqlmin|CRiCompInfo*|*|Rowset
-sqlmin|CRiGroup*|*|Rowset
-sqlmin|CRiLeaf*|*|Rowset
-sqlmin|*|AccountForDescIdx|Rowset
+sqlmin|CRangeInterval*|*|StorageEngine
+sqlmin|CRangeEnumerator*|*|StorageEngine
+sqlmin|CRiCompInfo*|*|StorageEngine
+sqlmin|CRiGroup*|*|StorageEngine
+sqlmin|CRiLeaf*|*|StorageEngine
+sqlmin|*|AccountForDescIdx|StorageEngine
 *|*|ConvertR8I4|ExpressionEvaluation
 *|*|ManipData|ExpressionEvaluation
 *|*|GetIdtFuncs|ExpressionEvaluation
@@ -2179,9 +2179,9 @@ sqlmin|RowComprBufMgr*|*|Storage
 sqlmin|*|GetCheckpointRate|Storage
 sqlmin|*|GetCheckpointRateMB|Storage
 sqlmin|*|ComputeXModeAndActivateXdes|TransactionManagement
-sqlmin|*|CreateFullRangeEnumerator|Rowset
-sqlmin|*|CreateLiteBindings|Rowset
-sqlmin|LiteBinding*|*|Rowset
+sqlmin|*|CreateFullRangeEnumerator|StorageEngine
+sqlmin|*|CreateLiteBindings|StorageEngine
+sqlmin|LiteBinding*|*|StorageEngine
 sqlmin|*|AllocateCColumnInfo|Metadata
 sqlmin|*|AdjustRETypeToSEType|Metadata
 *|*|GetDefaultColMaxInRowLen|Metadata
@@ -2190,7 +2190,7 @@ sqlmin|*|AdjustRETypeToSEType|Metadata
 sqlmin|AggregatedStatistics*|*|ColumnStore
 *|BaseLockBytesSS*|*|LargeObjectStorage
 *|LobSrc*|*|LargeObjectStorage
-sqlmin|CAutoShutdown<CQScanHash>|*|QueryOperator
+sqlmin|CAutoShutdown<CQScanHash>|*|Iterator
 sqlmin|*|ModifyTypeInfoForHash|ExpressionEvaluation
 *|*|GetHashType|ExpressionEvaluation
 *|*|PfnQPHashNotNull|ExpressionEvaluation
@@ -2267,10 +2267,10 @@ SqlTsEs|*|SetMultData|ExpressionEvaluation
 SqlTsEs|CTEs*|*|ExpressionEvaluation
 *|CQDS*|operator()|QueryStore
 
-*|HeapRowScanner*|*|Rowset
-*|HeapRowObject*|*|Rowset
-*|HeapParam*|*|Rowset
-*|HeapFragment*|*|Rowset
+*|HeapRowScanner*|*|StorageEngine
+*|HeapRowObject*|*|StorageEngine
+*|HeapParam*|*|StorageEngine
+*|HeapFragment*|*|StorageEngine
 sqlmin|AllocScanPosition|*|PageAccess
 *|IAM_BmapScan*|*|Allocations
 sqlmin|ReadAhead|*|BufferPool
@@ -2290,8 +2290,8 @@ sqlmin|*|GetGlobalTraceFlagStore|System
 *|*|RecordLockEscalation|Locking
 *|*|ReleaseSpinlockAndSignalAddress|Synchronisation
 *|*|RandomNumberLessThan|System
-*|SessionHeapDataSetSessionIter|*|Rowset
-*|SessionIndexDataSetSessionIter|*|Rowset
+*|SessionHeapDataSetSessionIter|*|StorageEngine
+*|SessionIndexDataSetSessionIter|*|StorageEngine
 SqlDK|PerProcessGlobals*|*|SqlOs
 *|*|GetOverlappedResult*|IoInfrastructure
 *|BatchModeHeuristics|FireHeuristicsXEvent|XEventInfrastructure
@@ -2330,7 +2330,7 @@ sqllang|CPlanPersOp*|*|Optimization
 *|AppendOnlySpaceAllocator*|*|Allocations
 *|AutoHoBtInsertFlowControl*|*|Storage
 sqlmin|CAutoShutdown<CBpNativeShuffle*|*|BatchOperator
-*|CFidoGLMRowsetRemapHelper*|*|Rowset
+*|CFidoGLMRowsetRemapHelper*|*|StorageEngine
 *|CStoreMemEstimation*|*|ColumnStore
 *|*|CheckForExclusiveLocks|Locking
 *|CloneTicketBase|GetDbt|Storage
@@ -2341,7 +2341,7 @@ sqlmin|CAutoShutdown<CBpNativeShuffle*|*|BatchOperator
 *|*|GetExistingLobValues|LargeObjectStorage
 *|IndexPageRef*|*|PageAccess
 *|*|InsertRecordOnPage|PageAccess
-*|InsertSrcRecRetriever*|*|Rowset
+*|InsertSrcRecRetriever*|*|StorageEngine
 *|LCAccess*|*|Logging
 *|LsEvent*|*|Synchronisation
 *|RecoveryConfigMgr*|*|Logging
@@ -2349,6 +2349,6 @@ sqlmin|CAutoShutdown<CBpNativeShuffle*|*|BatchOperator
 *|SOS_IOCompRequest*|*|IoInfrastructure
 *|SlobPageInfo*|*|LargeObjectStorage
 *|SubpmgrIteratorForDump*|*|Allocations
-sqlmin|TopNSS*|*|QueryOperator
+sqlmin|TopNSS*|*|Iterator
 *|*|VerifyKeySizes*|Storage
 *|WritePageRecorder*|*|PageAccess

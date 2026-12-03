@@ -1237,6 +1237,14 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Client_Row_An_Output_Program_Writes_Through_Hangs_Below_The_Box_That_Leads_To_It()
+    {
+        var snapshot = BuildSentRow(valueClass: "CValOdsRow", isOperand: true).GetSnapshot(At(180), 1);
+
+        Assert.True(snapshot.Nodes.Single(n => n.Address == Value).IsOwned);
+    }
+
+    [Fact]
     public void A_Fill_Into_A_Sent_Row_Draws_No_Line_When_The_Same_Object_Fills_Its_Sender()
     {
         var snapshot = BuildSentRow(valueClass: "CValOdsRow",
@@ -2126,86 +2134,87 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Fill_Updates_Its_Buffer_But_Not_The_Row_It_Copied()
+    public void A_Rowset_That_Lets_Its_Row_Go_After_Its_Last_Fill_Still_Leads_To_The_Row_It_Filled_From()
     {
-        var snapshot = BuildFetch().GetSnapshot(At(160), flowsAfter: At(150));
+        var snapshot = BuildFetch(isRowReleased: true).GetSnapshot(At(160));
 
-        Assert.Equal((true, true, false),
-                     (snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer").IsUpdated,
-                      snapshot.Nodes.Single(n => n.Address == Table).IsFlowing,
-                      snapshot.Nodes.Single(n => n.Address == Table).IsUpdated));
+        var rowset = snapshot.Nodes.Single(n => n.Address == Rowset);
+
+        var row = snapshot.Nodes.Single(n => n.Address == Table);
+
+        Assert.Equal((rowset.Key, "Row", "(1:100:3)"), (row.Parent, row.Field, row.Value));
     }
 
     [Fact]
-    public void A_Fill_Flows_Into_Its_Buffer_And_Back_Through_The_Row_It_Copied()
+    public void A_Fill_Updates_Its_Buffer_But_Not_The_Rows_It_Copied_From()
     {
         var tree = BuildFetch();
 
-        bool[] GetFlowing(TracePosition? after)
+        bool[] GetUpdated(TracePosition? after)
         {
             var snapshot = tree.GetSnapshot(At(160), flowsAfter: after);
 
-            return [snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer").IsFlowing,
-                    snapshot.Nodes.Single(n => n.Address == Rowset).IsFlowing,
-                    snapshot.Nodes.Single(n => n.Address == Table).IsFlowing];
+            return [snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer").IsUpdated,
+                    snapshot.Nodes.Single(n => n.Address == Rowset).IsUpdated,
+                    snapshot.Nodes.Single(n => n.Address == Table).IsUpdated];
         }
 
-        Assert.Equal(("True,True,True", "False,False,False", "False,False,False"),
-                     (string.Join(",", GetFlowing(At(150))), string.Join(",", GetFlowing(At(155))), string.Join(",", GetFlowing(null))));
+        Assert.Equal(("True,False,False", "False,False,False", "False,False,False"),
+                     (string.Join(",", GetUpdated(At(150))), string.Join(",", GetUpdated(At(155))), string.Join(",", GetUpdated(null))));
     }
 
     [Fact]
-    public void A_Row_Written_Again_Flows_When_Its_Latest_Write_Is_After_The_Previous_Position()
+    public void A_Row_Written_Again_Is_Updated_When_Its_Latest_Write_Is_After_The_Previous_Position()
     {
         var tree = BuildSentRow(writers: [(Executor, Column, At(150)), (Executor, Column, At(175))]);
 
-        bool IsFlowing(ulong after) => tree.GetSnapshot(At(180), flowsAfter: At(after)).Nodes.Single(n => n.Name == "COneColMD").IsFlowing;
+        bool IsUpdated(ulong after) => tree.GetSnapshot(At(180), flowsAfter: At(after)).Nodes.Single(n => n.Name == "COneColMD").IsUpdated;
 
-        Assert.Equal((true, false), (IsFlowing(172), IsFlowing(176)));
+        Assert.Equal((true, false), (IsUpdated(172), IsUpdated(176)));
     }
 
     [Fact]
-    public void An_Instruction_Flows_When_Its_Executor_Moves_On_To_It()
+    public void An_Instruction_Is_Updated_When_Its_Executor_Moves_On_To_It()
     {
         var tree = BuildInRowExecution();
 
-        (bool Load, bool Contains, bool Value) GetFlowing(ulong after)
+        (bool Load, bool Contains, bool Value) GetUpdated(ulong after)
         {
             var snapshot = tree.GetSnapshot(At(160), flowsAfter: At(after));
 
-            return (snapshot.Nodes.Single(n => n.Address == Instructions).IsFlowing,
-                    snapshot.Nodes.Single(n => n.Address == Instructions + 0x20).IsFlowing,
-                    GetNode(snapshot, RuntimeValue).IsFlowing);
+            return (snapshot.Nodes.Single(n => n.Address == Instructions).IsUpdated,
+                    snapshot.Nodes.Single(n => n.Address == Instructions + 0x20).IsUpdated,
+                    GetNode(snapshot, RuntimeValue).IsUpdated);
         }
 
-        Assert.Equal(((false, true, false), (true, true, true)), (GetFlowing(154), GetFlowing(150)));
+        Assert.Equal(((false, true, false), (true, true, false)), (GetUpdated(154), GetUpdated(150)));
     }
 
     [Fact]
-    public void A_Stack_Slot_Flows_With_The_Instruction_That_Pushed_It()
+    public void A_Stack_Slot_Is_Updated_With_The_Instruction_That_Pushed_It()
     {
         var tree = BuildInRowExecution();
 
-        bool IsFlowing(ulong after)
+        bool IsUpdated(ulong after)
             => tree.GetSnapshot(At(155), fields: ShowEvaluationStack, flowsAfter: At(after))
                    .Nodes
                    .Single(n => n.Field == "Evaluation Stack")
-                   .IsFlowing;
+                   .IsUpdated;
 
-        Assert.Equal((true, false), (IsFlowing(152), IsFlowing(153)));
+        Assert.Equal((true, false), (IsUpdated(152), IsUpdated(153)));
     }
 
     [Fact]
-    public void An_Instruction_A_Jump_Passes_Over_Does_Not_Flow()
+    public void An_Instruction_A_Jump_Passes_Over_Is_Not_Updated()
     {
         var snapshot = BuildJump().GetSnapshot(At(155), flowsAfter: At(151));
 
         Assert.Equal((true, false),
-                     (snapshot.Nodes.Single(n => n.Address == Instructions).IsFlowing,
-                      snapshot.Nodes.Single(n => n.Address == Instructions + 0x20).IsFlowing));
+                     (snapshot.Nodes.Single(n => n.Address == Instructions).IsUpdated,
+                      snapshot.Nodes.Single(n => n.Address == Instructions + 0x20).IsUpdated));
     }
 
-    private static TraceCompileTree BuildFetch()
+    private static TraceCompileTree BuildFetch(bool isRowReleased = false)
     {
         const ulong Row = Table;
 
@@ -2238,7 +2247,8 @@ public class TraceCompileTreeTests
                            (150, Rowset + 0xB8, BitConverter.GetBytes(Row)),
                            (154, Row + 0x50, BitConverter.GetBytes(RecordAddress)),
                            (155, RowBuffer + 0x08, BitConverter.GetBytes(42L)),
-                           (158, Row + 0x50, BitConverter.GetBytes(0UL))]);
+                           (158, Row + 0x50, BitConverter.GetBytes(0UL)),
+                           .. isRowReleased ? [(158UL, Rowset + 0xB8, BitConverter.GetBytes(0UL))] : Array.Empty<(ulong, ulong, byte[])>()]);
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "RowsetNewSS", [Row] = "BTreeRow" };
 

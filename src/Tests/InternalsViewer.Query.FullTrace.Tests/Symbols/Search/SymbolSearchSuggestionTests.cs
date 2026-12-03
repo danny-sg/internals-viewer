@@ -28,7 +28,7 @@ public class SymbolSearchSuggestionTests
 
         Assert.Contains("sqllang!CXStmtSelect::XretExecute", statements.Term.Split(SymbolSearchSuggestion.Alternative));
         Assert.Contains("sqllang!CXStmtMerge::XretExecute", statements.Term.Split(SymbolSearchSuggestion.Alternative));
-        Assert.Contains(suggestions, s => s.Label == "Category: Query Operator");
+        Assert.Contains(suggestions, s => s.Label == "Category: Iterator");
         Assert.Contains(suggestions, s => s.Label == "Category: SQL OS");
         Assert.DoesNotContain(suggestions, s => s.Label == "Category: Unknown");
         Assert.All(suggestions, s => Assert.StartsWith(SymbolSearchSuggestion.CategoryPrefix, s.Label));

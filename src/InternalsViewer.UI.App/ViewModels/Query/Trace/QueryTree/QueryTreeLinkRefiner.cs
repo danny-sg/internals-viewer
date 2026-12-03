@@ -21,6 +21,10 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
     private const int MaximumLeadSteps = 4;
 
+    private const double StraightenStep = 1.5;
+
+    private const int StepLineCount = 5;
+
     private QueryTreeLinkLayout Links { get; } = links;
 
     private QueryTreeFlow Flow { get; } = flow;
@@ -36,6 +40,8 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
         Reroute();
 
         Shift();
+
+        Straighten();
 
         ExtendLeads();
     }
@@ -56,8 +62,8 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
                && secondTop <= firstBottom + Tolerance;
     }
 
-    private static bool IsArm(double end, double at, double position)
-        => Math.Sign(position - end) == Math.Sign(at - end) && Math.Abs(position - end) >= MinimumArm;
+    private static bool IsArm(double end, double at, double position, double arm = MinimumArm)
+        => Math.Sign(position - end) == Math.Sign(at - end) && Math.Abs(position - end) >= arm;
 
     private static Segment? GetSegment(IReadOnlyList<QueryTreeLine> lines, int index)
     {
@@ -233,6 +239,67 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
         }
     }
 
+    private void Straighten()
+    {
+        var pass = 0;
+
+        while (pass < MaximumShiftPasses && StraightenAll())
+        {
+            pass++;
+        }
+    }
+
+    private bool StraightenAll()
+    {
+        var isImproved = false;
+
+        for (var index = 0; index < Routes.Count; index++)
+        {
+            if (Routes[index].Label is not null)
+            {
+                continue;
+            }
+
+            for (var segment = 1; segment + 3 <= Routes[index].Lines.Count && segment + 3 < Routes[index].Connection.Lines.Count; segment++)
+            {
+                var route = Routes[index];
+
+                var window = route.Connection.Lines.Skip(segment - 1).Take(StepLineCount).ToList();
+
+                if (GetSharing(route, window) is not { } sharing)
+                {
+                    continue;
+                }
+
+                foreach (var (shared, _) in sharing)
+                {
+                    Router.Remove(Routes[shared].Connection);
+                }
+
+                var position = GetStraightPosition(route, segment);
+
+                foreach (var (shared, _) in sharing)
+                {
+                    Router.Add(Routes[shared].Connection, true);
+                }
+
+                if (position is not { } straight)
+                {
+                    continue;
+                }
+
+                foreach (var (shared, offset) in sharing)
+                {
+                    Links.ReplaceRoute(shared, GetStraightened(Routes[shared], offset, straight));
+                }
+
+                isImproved = true;
+            }
+        }
+
+        return isImproved;
+    }
+
     private void ExtendLeads()
     {
         if (!Flow.HasData)
@@ -290,6 +357,205 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
         return shifted;
     }
+
+    private static QueryTreeLinkRoute GetStraightened(QueryTreeLinkRoute route, int offset, double position)
+    {
+        var lines = route.Connection.Lines;
+
+        List<QueryTreeLine> path =
+        [
+            .. lines.Take(offset),
+            .. GetStraightLines(lines, offset, position),
+            .. lines.Skip(offset + StepLineCount)
+        ];
+
+        var count = route.Lines.Count;
+
+        var routed = path.Take(count <= offset + 1 ? count : count <= offset + StepLineCount - 1 ? offset + 2 : count - 2).ToList();
+
+        return route with { Lines = routed, Connection = route.Connection with { Lines = path } };
+    }
+
+    private static List<QueryTreeLine> GetStraightLines(IReadOnlyList<QueryTreeLine> lines, int offset, double position)
+    {
+        var (before, first, second, after) = (lines[offset], lines[offset + 1], lines[offset + 3], lines[offset + 4]);
+
+        return IsHorizontal(first)
+            ?
+            [
+                before with { Y2 = position },
+                new QueryTreeLine(first.X1, position, second.X2, position, first.IsNew),
+                after with { Y1 = position }
+            ]
+            :
+            [
+                before with { X2 = position },
+                new QueryTreeLine(position, first.Y1, position, second.Y2, first.IsNew),
+                after with { X1 = position }
+            ];
+    }
+
+    private static List<QueryTreeLine> GetAddedLines(List<QueryTreeLine> changed,
+                                                     double firstAt,
+                                                     double secondAt,
+                                                     double start,
+                                                     double end,
+                                                     bool isVertical)
+    {
+        var (before, straight, after) = (changed[0], changed[1], changed[2]);
+
+        var position = isVertical ? straight.X1 : straight.Y1;
+
+        var added = new List<QueryTreeLine> { straight };
+
+        if (Math.Abs(position - start) > Math.Abs(firstAt - start))
+        {
+            added.Add(isVertical ? before with { X1 = firstAt } : before with { Y1 = firstAt });
+        }
+
+        if (Math.Abs(end - position) > Math.Abs(end - secondAt))
+        {
+            added.Add(isVertical ? after with { X2 = secondAt } : after with { Y2 = secondAt });
+        }
+
+        return added;
+    }
+
+    private static bool IsSameLine(QueryTreeLine first, QueryTreeLine second)
+        => Math.Abs(first.X1 - second.X1) <= Tolerance
+           && Math.Abs(first.Y1 - second.Y1) <= Tolerance
+           && Math.Abs(first.X2 - second.X2) <= Tolerance
+           && Math.Abs(first.Y2 - second.Y2) <= Tolerance;
+
+    private static int FindWindow(IReadOnlyList<QueryTreeLine> lines, List<QueryTreeLine> window)
+    {
+        for (var offset = 0; offset + window.Count <= lines.Count; offset++)
+        {
+            var isFound = true;
+
+            for (var line = 0; line < window.Count && isFound; line++)
+            {
+                isFound = IsSameLine(lines[offset + line], window[line]);
+            }
+
+            if (isFound)
+            {
+                return offset;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsAtPoint(QueryTreeLine line, double x, double y)
+        => (Math.Abs(line.X1 - x) <= Tolerance && Math.Abs(line.Y1 - y) <= Tolerance)
+           || (Math.Abs(line.X2 - x) <= Tolerance && Math.Abs(line.Y2 - y) <= Tolerance);
+
+    private List<(int Index, int Offset)>? GetSharing(QueryTreeLinkRoute route, List<QueryTreeLine> window)
+    {
+        var (start, end) = (window[0], window[^1]);
+
+        var sharing = new List<(int Index, int Offset)>();
+
+        for (var index = 0; index < Routes.Count; index++)
+        {
+            var other = Routes[index];
+
+            var isSelf = ReferenceEquals(other, route);
+
+            if (!isSelf && (!other.Connection.IsSameTarget(route.Connection) || other.Link == route.Link))
+            {
+                continue;
+            }
+
+            if (FindWindow(other.Connection.Lines, window) is >= 0 and var offset)
+            {
+                sharing.Add((index, offset));
+
+                continue;
+            }
+
+            var isTouching = other.Connection.Lines.Any(l => window.Skip(1).Take(StepLineCount - 2).Any(m => IsTouching(l, m))
+                                                             || ((IsTouching(l, start) || IsTouching(l, end))
+                                                                 && !IsAtPoint(l, start.X1, start.Y1)
+                                                                 && !IsAtPoint(l, end.X2, end.Y2)));
+
+            if (isSelf || isTouching)
+            {
+                return null;
+            }
+        }
+
+        return sharing;
+    }
+
+    private double? GetStraightPosition(QueryTreeLinkRoute route, int index)
+    {
+        var lines = route.Connection.Lines;
+
+        var (before, first, middle, second, after) = (lines[index - 1], lines[index], lines[index + 1], lines[index + 2], lines[index + 3]);
+
+        var isVertical = !IsHorizontal(first);
+
+        if (IsHorizontal(second) == isVertical
+            || IsHorizontal(middle) != isVertical
+            || IsHorizontal(before) != isVertical
+            || IsHorizontal(after) != isVertical
+            || Math.Sign(GetDelta(first)) != Math.Sign(GetDelta(second)))
+        {
+            return null;
+        }
+
+        var (firstAt, secondAt) = isVertical ? (first.X1, second.X1) : (first.Y1, second.Y1);
+
+        var (start, end) = isVertical ? (before.X1, after.X2) : (before.Y1, after.Y2);
+
+        var startArm = index == 1 ? Math.Max(MinimumArm, EndLead) : MinimumArm;
+
+        var endArm = index + 4 == lines.Count ? Math.Max(MinimumArm, EndLead) : MinimumArm;
+
+        var best = Router.GetCost(route.Connection, lines);
+
+        double? straight = null;
+
+        for (var position = Math.Min(firstAt, secondAt); position <= Math.Max(firstAt, secondAt) + Tolerance; position += StraightenStep)
+        {
+            if (!IsArm(start, firstAt, position, startArm) || !IsArm(end, secondAt, position, endArm))
+            {
+                continue;
+            }
+
+            var changed = GetStraightLines(lines, index - 1, position);
+
+            var added = GetAddedLines(changed, firstAt, secondAt, start, end, isVertical);
+
+            if (!Router.IsClear(route.Connection, added) || Router.IsNearJunction(route.Connection, added))
+            {
+                continue;
+            }
+
+            List<QueryTreeLine> moved = [.. lines.Take(index - 1), .. changed, .. lines.Skip(index + 4)];
+
+            var cost = Router.GetCost(route.Connection, moved);
+
+            var isBetter = straight is null
+                ? cost.Crossings <= best.Crossings
+                : cost.Crossings < best.Crossings || (cost.Crossings == best.Crossings && cost.Cost < best.Cost - Tolerance);
+
+            if (!isBetter)
+            {
+                continue;
+            }
+
+            best = cost;
+
+            straight = position;
+        }
+
+        return straight;
+    }
+
+    private static double GetDelta(QueryTreeLine line) => IsHorizontal(line) ? line.X2 - line.X1 : line.Y2 - line.Y1;
 
     private QueryTreeLinkRoute? GetExtended(QueryTreeLinkRoute route)
     {

@@ -34,6 +34,8 @@ internal sealed class QueryTreeLayoutTree
                                 && !node.IsOwned
                                 && node.Node.Container is { } container
                                 && parent.Node.Container == container;
+
+                node.IsRightRow = isLeftRight && !node.IsOutput && parent.Node.Rows.ElementAtOrDefault(node.Row)?.IsRight == true;
             }
             else
             {

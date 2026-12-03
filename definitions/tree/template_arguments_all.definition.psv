@@ -32,9 +32,17 @@ CTEsCompare|Type,Type
 CTEsConvert|Type,Type
 CTEsConvertToStr|Type
 CTEsConvertToNm|Type
+CTEsConvertToByt|Type
+CTEsConvertToWstr|Type,-,-
+CTEsConvertToVarTime|Type,Type
+CTEsConvertToDate|Type,Type
+CTEsConvertStrOrWstrToVarTimeOrDate|Type,Type
+CTEsConvertVarTimeToStr|Type
+CTEsConvertVarTimeToWStr|Type
 CTEsArith|names[0=Add;1=Subtract;2=Multiply;3=Divide;4=Modulo;7=And;8=Or;9=Exclusive Or],Type,Type,-,-
-CTEsUnaryArith|-,Type
-CTEsIntrinsic|-,Type
+CTEsUnaryArith|names[5=Negate;10=Not],Type
+CTEsIntrinsic|names[142=Arc Tangent Of Two;150=Radians;153=Arc Tangent;163=Log;189=Ceiling;208=Round;230=Tangent;241=Sign;261=Absolute;268=Square;286=Degrees;317=Floor;340=Cotangent;349=Sine;396=Cosine;401=Power;420=Exponent;423=Square Root],Type
+GreatestLeast|names[0=Greatest;1=Least]
 CXVariantPerformCompare|Type,Type
 CXVariantCompare|Type,Type
 CXVariantPerformUnOpHash|Type,-

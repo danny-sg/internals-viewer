@@ -47,7 +47,8 @@ public static class BatchValueDenormalizer
     public static int GetDictionaryNumber(BatchValue slot)
         => (int)(((slot.Value >> 1) & DictionaryLowMask) | ((slot.Value >>> DictionaryHighShift) & DictionaryHighMask));
 
-    public static long GetDictionaryEntry(BatchValue slot) => (slot.Value >>> DictionaryEntryShift) & DictionaryEntryMask;
+    public static long GetDictionaryEntry(BatchValue slot) 
+        => (slot.Value >>> DictionaryEntryShift) & DictionaryEntryMask;
 
     /// <summary>
     /// Gets the storage value an inline slot holds

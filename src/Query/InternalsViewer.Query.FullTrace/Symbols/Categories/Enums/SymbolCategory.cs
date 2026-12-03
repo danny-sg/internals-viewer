@@ -60,10 +60,10 @@ public enum SymbolCategory : byte
     StatementExecution,
 
     [Category(
-        "Query Operator",
+        "Iterator",
         Description = "Query plan operators such as scans, seeks, joins, sorts and hash matches",
         ForegroundColor = "#00B050")]
-    QueryOperator,
+    Iterator,
 
     [Category(
         "Batch Operator",
@@ -72,10 +72,10 @@ public enum SymbolCategory : byte
     BatchOperator,
 
     [Category(
-        "Rowset",
+        "Storage Engine",
         Description = "The rowset interface operators call, the heap and index sessions behind it, and record decoding",
         ForegroundColor = "#44998F")]
-    Rowset,
+    StorageEngine,
 
     [Category(
         "Expression Evaluation",

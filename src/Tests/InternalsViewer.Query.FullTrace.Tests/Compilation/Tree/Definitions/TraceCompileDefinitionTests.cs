@@ -120,6 +120,12 @@ public class TraceCompileDefinitionTests
         => Assert.Contains(TraceCompileDefinition.Default.Fills,
                            r => r.Function.Matches("RowsetNewSS::FetchNextRow") && (r.ObjectSlot, r.TargetSlot) == (0, 5));
 
+    [Theory]
+    [InlineData(0x40EC6UL, true)]
+    [InlineData(0UL, false)]
+    public void A_Rowset_Fetch_That_Finds_No_More_Rows_Is_Not_A_Fill(ulong returnValue, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsNoFill("RowsetNewSS::FetchNextRow", returnValue));
+
     [Fact]
     public void A_Direct_Select_Scan_Owns_Its_Client_Row_And_Copies_Its_Buffer_Into_It()
         => Assert.True(TraceCompileDefinition.Default.IsOwned(["CQScanRowsetNew"], "Client Row")
@@ -200,11 +206,23 @@ public class TraceCompileDefinitionTests
     [Theory]
     [InlineData("CTEsCompare<Int,Int>::BlCompareXcArgArg", 4, "Greater Than")]
     [InlineData("CTEsCompare<VarChar,VarChar>::BlCompareXcArgArg", 2, "Equal")]
+    [InlineData("CTEsCompare<Int,Int>::BlCompareXcArgArg", 66, "Is")]
+    [InlineData("BranchXcXcBl", 6, "Greater Than Or Equal")]
     public void A_Compare_Instruction_Names_The_Outcome_It_Matches(string handler, int mask, string expected)
     {
-        var rule = Assert.Single(TraceCompileDefinition.Default.GetMatches(["CXCodeInst"]));
+        var rule = TraceCompileDefinition.Default.GetMatches(["CXCodeInst"]).First(r => r.Condition.Matches(handler));
 
-        Assert.Equal((true, expected), (rule.Condition.Matches(handler), rule.Format.GetText(EngineLayout.Latest, (ulong)mask)));
+        Assert.Equal(expected, rule.Format.GetText(EngineLayout.Latest, (ulong)mask));
+    }
+
+    [Theory]
+    [InlineData("CTEsConvertToStr<DateTime>::RsltConvertArg", 0x650000, "Style 101")]
+    [InlineData("CTEsConvertVarTimeToStr<DateTime2>::RsltConvertArg", 0x650007, "Style 101")]
+    public void A_Date_Conversion_Names_Its_Style(string handler, int parameter, string expected)
+    {
+        var rule = TraceCompileDefinition.Default.GetMatches(["CXCodeInst"]).First(r => r.Condition.Matches(handler));
+
+        Assert.Equal(expected, rule.Format.GetText(EngineLayout.Latest, (ulong)parameter));
     }
 
     [Fact]
@@ -386,6 +404,22 @@ public class TraceCompileDefinitionTests
         Assert.Equal((true, true), (definition.IsOwned(["CQScanHash"], "Probe Partition Group"),
                                     definition.IsCollapsed(["CQScanHash"], "Probe Partition Group")));
     }
+
+    [Theory]
+    [InlineData("Build Partition Group")]
+    [InlineData("Build Worktable Group")]
+    [InlineData("Probe Partition Group")]
+    [InlineData("Probe Worktable Group")]
+    public void A_Hash_Join_Connects_Its_Hash_Tables_On_The_Right_Without_Making_Them_Inputs(string field)
+        => Assert.Equal((true, false), (TraceCompileDefinition.Default.IsRight(["CQScanHash"], field),
+                                        TraceCompileDefinition.Default.IsInput(["CQScanHash"], field)));
+
+    [Theory]
+    [InlineData("Build Input Values")]
+    [InlineData("Probe Input Values")]
+    public void A_Hash_Join_Starts_With_Its_Input_Values_Collapsed_As_Inputs(string field)
+        => Assert.Equal((true, true), (TraceCompileDefinition.Default.IsInput(["CQScanHash"], field),
+                                       TraceCompileDefinition.Default.IsCollapsed(["CQScanHash"], field)));
 
     [Theory]
     [InlineData("Prefetch Buffer", true)]

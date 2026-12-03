@@ -24,10 +24,30 @@ public class QueryTreeValueRouteTests
 
         var scene = new QueryTreeScene(nodes, [], [feeding, reading], [], 0, 0, -1) { Lineage = lineage };
 
-        var route = QueryTreeValueRoute.Create(5, scene);
+        var route = QueryTreeValueRoute.Create([5], scene);
 
         Assert.Equal((true, true, false, true),
                      (route.IsOnRoute(feeding), route.IsOnRoute(reading), route.IsActual(feeding), route.IsActual(reading)));
+    }
+
+    [Fact]
+    public void A_Fill_Feeds_The_Rows_It_Holds_When_The_Buffer_And_Its_Rows_Are_Traced_Together()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [20] = [10], [21] = [10] },
+                                           new Dictionary<long, IReadOnlyList<long>>());
+
+        List<QueryTreeNode> nodes =
+        [
+        Node(10),
+        Node(20, new QueryTreeRow { Name = "Row 1", Node = 21, IsHeld = true })
+        ];
+
+        var fill = new QueryTreeConnection(10, -1, 20, [new QueryTreeLine(0, 0, 1, 0, false)]);
+
+        var scene = new QueryTreeScene(nodes, [], [fill], [], 0, 0, -1) { Lineage = lineage };
+
+        Assert.Equal((true, false),
+                     (QueryTreeValueRoute.Create([20], scene).IsActual(fill), QueryTreeValueRoute.Create([20, 21], scene).IsActual(fill)));
     }
 
     private static QueryTreeNode Node(long node, params QueryTreeRow[] rows)

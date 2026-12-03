@@ -22,7 +22,9 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public bool IsShared { get; set; }
 
-    public bool IsOnRight => IsRight || (IsShared && Row >= 0);
+    public bool IsRightRow { get; set; }
+
+    public bool IsOnRight => IsRight || IsRightRow || (IsShared && Row >= 0);
 
     public bool IsNew { get; } = item.IsNewLink || item.Node.IsNew;
 
@@ -117,7 +119,8 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
     public List<QueryTreeLayoutNode> GetOutside(List<List<QueryTreeLayoutNode>> sets)
         => [.. sets.Where(s => !IsInside(s)).SelectMany(s => s)];
 
-    public bool IsInside(List<QueryTreeLayoutNode> members) => Container is { } container && members[0].Container == container;
+    public bool IsInside(List<QueryTreeLayoutNode> members) 
+        => Container is { } container && members[0].Container == container;
 
     public double GetOwnedLaneOffset(List<List<QueryTreeLayoutNode>> sets, int index)
         => sets.Take(index + 1).Count(s => !IsFromBottom(s) && s[0].IsOnRight == sets[index][0].IsOnRight) * OwnedLaneGap
@@ -128,11 +131,14 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
             ? GetOwnedLaneOffset(sets, last)
             : 0;
 
-    public bool IsEntering(bool isInside) => !isInside && Container is not null;
+    public bool IsEntering(bool isInside) 
+        => !isInside && Container is not null;
 
-    public double GetDropLift(bool isInside) => IsEntering(isInside) ? 0 : Tree.EndLead - RowGap / 2;
+    public double GetDropLift(bool isInside) 
+        => IsEntering(isInside) ? 0 : Tree.EndLead - RowGap / 2;
 
-    public double GetFirstLane() => Math.Max(LinkGap, Tree.EndLead);
+    public double GetFirstLane() 
+        => Math.Max(LinkGap, Tree.EndLead);
 
     public double GetInsideLeft(QueryTreeLayoutNode child)
         => NodeOffset + (child.IsOnRight ? Math.Max(OwnedIndent, Node.Width - OwnedIndent - child.Width) : OwnedIndent) + child.Before;

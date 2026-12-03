@@ -17,7 +17,7 @@ public class FrameFunctionTests
         Assert.Equal("CQScan::GetRow", frame.Function.Name);
         Assert.Equal(0x1au, frame.Offset);
         Assert.Equal(ModuleCategory.StorageEngine, frame.Module.Category);
-        Assert.Equal(SymbolCategory.QueryOperator, frame.Function.SymbolCategory);
+        Assert.Equal(SymbolCategory.Iterator, frame.Function.SymbolCategory);
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public class FrameFunctionTests
     {
         var function = FrameFunction.Parse("sqlmin", "CQScanTopNew::GetRow");
 
-        Assert.Equal(SymbolCategory.QueryOperator, function.SymbolCategory);
+        Assert.Equal(SymbolCategory.Iterator, function.SymbolCategory);
         Assert.Equal("Top", function.OperatorName);
     }
 

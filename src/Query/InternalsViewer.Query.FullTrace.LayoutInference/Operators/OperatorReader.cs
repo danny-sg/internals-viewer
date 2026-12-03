@@ -20,15 +20,20 @@ internal static class OperatorReader
 
         var classifier = new ValueClassifier(trace);
 
-        var constructions = trace.AddressMap.GetEntries()
-                                 .Where(e => e.Operation == AddressMapOperation.Constructed)
-                                 .Select(e => new Construction(e.Address,
-                                                               e.VtableClassName ?? e.ClassName,
-                                                               e.FromPosition,
-                                                               store.GetBlock(e.Address, e.FromPosition)))
-                                 .Where(c => c.Block >= 0 && !store.Blocks[c.Block].IsStack)
-                                 .OrderBy(c => c.Position)
-                                 .ToList();
+        List<Construction> called =
+        [
+            .. trace.AddressMap.GetEntries()
+                    .Where(e => e.Operation == AddressMapOperation.Constructed)
+                    .Select(e => new Construction(e.Address,
+                                                  e.VtableClassName ?? e.ClassName,
+                                                  e.FromPosition,
+                                                  store.GetBlock(e.Address, e.FromPosition)))
+                    .Where(c => c.Block >= 0 && !store.Blocks[c.Block].IsStack)
+        ];
+
+        var constructions = called.Concat(GetStamped(trace, definition, window, called))
+                                  .OrderBy(c => c.Position)
+                                  .ToList();
 
         var blocks = constructions.ToLookup(c => c.Block);
 
@@ -58,6 +63,31 @@ internal static class OperatorReader
         ];
 
         return new OperatorCapture(store.Layout.Name, definition.OperatorText, objects);
+    }
+
+    private static IEnumerable<Construction> GetStamped(TraceResult trace,
+                                                        InferenceDefinition definition,
+                                                        ProbeWindow window,
+                                                        List<Construction> called)
+    {
+        var blocks = trace.MemoryHistory.Blocks;
+
+        var starts = called.Where(c => c.Address == blocks[c.Block].Address).Select(c => c.Block).ToHashSet();
+
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            var item = blocks[index];
+
+            if (item.IsStack || starts.Contains(index) || !window.Contains(item.FromPosition))
+            {
+                continue;
+            }
+
+            if (trace.GetVtableClass(index) is { } className && definition.IsOperator(className))
+            {
+                yield return new Construction(item.Address, className, item.FromPosition, index);
+            }
+        }
     }
 
     private static OperatorObject Read(MemoryHistoryStore store,

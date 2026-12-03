@@ -77,6 +77,21 @@ public class QueryTreeRouterTests
     }
 
     [Fact]
+    public void A_Link_To_A_Row_Entered_Only_From_The_Right_Goes_Round_To_Its_Right_End()
+    {
+        var source = Node(1, 0, 0);
+
+        var target = Node(2, 400, 0, 100);
+
+        var route = new QueryTreeRouter([source, target], 12, new Dictionary<long, QueryTreePanel>())
+            .Route(source, -1, target, targetRow: 2, isRightEntryOnly: true);
+
+        var end = route!.Lines[^1];
+
+        Assert.Equal((500d, 72d), (end.X2, end.Y2));
+    }
+
+    [Fact]
     public void A_Row_With_Every_Right_Port_Taken_Still_Gets_A_Route()
     {
         var source = Node(1, 0, 0);

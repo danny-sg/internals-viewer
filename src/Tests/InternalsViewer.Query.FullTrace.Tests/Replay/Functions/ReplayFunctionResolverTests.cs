@@ -12,7 +12,7 @@ public class ReplayFunctionResolverTests
     [InlineData(SymbolCategory.XEventInfrastructure, "Profiling", true)]
     [InlineData(SymbolCategory.Tracing, null, true)]
     [InlineData(SymbolCategory.Tracing, "Profiling", false)]
-    [InlineData(SymbolCategory.QueryOperator, null, false)]
+    [InlineData(SymbolCategory.Iterator, null, false)]
     public void Tracing_Is_Left_Out_Of_The_Replay_Unless_It_Is_An_Iterator(SymbolCategory category, string? iterator, bool excluded)
         => Assert.Equal(excluded, category.IsInstrumentation(iterator is not null));
 
@@ -26,7 +26,7 @@ public class ReplayFunctionResolverTests
 
         var iterator = CategoryRuleTable.Default.ClassifyOperator("sqlmin", className, methodName).OperatorName;
 
-        Assert.Equal(SymbolCategory.QueryOperator, category);
+        Assert.Equal(SymbolCategory.Iterator, category);
         Assert.False(category.IsInstrumentation(iterator is not null));
     }
 

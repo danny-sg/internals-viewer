@@ -821,7 +821,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private void UpdateRoute(QueryTreeScene? scene)
     {
-        SelectedRoute = RouteStart is { } start && scene is not null ? QueryTreeValueRoute.Create(start, scene) : QueryTreeValueRoute.Empty;
+        SelectedRoute = RouteStart is { } start && scene is not null
+            ? QueryTreeValueRoute.Create([start], scene)
+            : QueryTreeValueRoute.Empty;
 
         RouteChanged?.Invoke(this, RouteStart);
     }
@@ -832,32 +834,23 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var shown = new HashSet<(long Source, int Row, long Target, int TargetRow)>();
 
-        List<QueryTreeValueRoute> updated = scene is null
-            ? []
-            : [.. scene.Lineage.Updated.Select(v => QueryTreeValueRoute.Create(v, scene))];
+        var updated = scene is { Lineage.Updated.Count: > 0 }
+            ? QueryTreeValueRoute.Create(scene.Lineage.Updated, scene)
+            : QueryTreeValueRoute.Empty;
 
         foreach (var connection in scene?.Connections ?? [])
         {
-            if (!Flow.IsData(connection.Source, connection.Target))
-            {
-                continue;
-            }
-
             var key = GetFlowKey(connection);
 
             shown.Add(key);
 
-            List<QueryTreeValueRoute> routes = Flow.IsFlowing(connection.Source, connection.Target)
-                ? [.. updated.Where(r => r.IsOnRoute(connection) && !r.IsObjectLink(connection))]
-                : [];
-
-            if (routes.Count > 0)
+            if (updated.IsOnRoute(connection) && !updated.IsObjectLink(connection))
             {
                 var fade = FlowFades.TryGetValue(key, out var lit) ? lit.Fade : new HighlightFade();
 
                 fade.Light(now);
 
-                FlowFades[key] = (fade, routes.Exists(r => r.IsActual(connection)));
+                FlowFades[key] = (fade, updated.IsActual(connection));
             }
             else if (FlowFades.TryGetValue(key, out var faded))
             {

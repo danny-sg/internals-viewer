@@ -69,6 +69,10 @@ Version|All
 #     an owned object Field leads to is an input of its owner, such as the values an operator reads from its children.
 #     In a Left Right layout it hangs on the right of its owner, towards the children, with its line leaving the right
 #     end of the row for Field.
+#   Right
+#     in a Left Right layout every line of the row for Field leaves or enters its right end, and an owned object Field
+#     leads to hangs on the right of its owner, so the lines keep clear of those on the left, such as the hash tables
+#     of a hash join. Unlike Input, the object stays below its owner.
 #   Link
 #     the field of Class is not followed. When it points into an object shown as a box, such as a slot of an iterator's
 #     prefetch buffer, it is drawn as a link to that box, and the slot's value becomes the object's value. A field that
@@ -220,6 +224,9 @@ Version|All
 #     a call to Function made directly inside a call to Caller writes into the memory in its Target Slot for the object
 #     in the caller's Caller Slot, such as the copy a key lookup makes of the row it found into its scan's prefetch
 #     buffer. It is drawn and followed like a Fill. Label is optional.
+# No Fill|<Function Pattern>|<Return Value>
+#     a call to Function that returns Return Value, in hex, writes nothing, so it is not a Fill, such as the fetch that
+#     finds a rowset has no more rows. The fill before it stays the latest.
 # Fill Values|<Element Class>|<Type Field>|<Stride>|<Details Field>
 #     a list of Element Class objects that a Fill writes into takes its values from the memory in the fill's object slot,
 #     read at the latest such call. Element n reads the value at that address plus n times Stride, with the SQL type in
@@ -325,6 +332,8 @@ Version|All
 #     record as page and slot, as a value it refers to. Slot Field is optional: with it, Field points at the page's
 #     buffer and Slot Field holds the slot, such as a heap row. When the object that holds the row has filled memory, the
 #     record is read where it last did, so it is the record those values came from.
+#     The holder's pointer to the row is read there too, so a rowset that lets its row go once its scan ends still leads
+#     to the row its last values came from.
 # Hash Row|<Class>|<Field>
 #     Field of a Class object points at the field of a hash table that holds the partition it reads, such as a column of
 #     the hash table reading the matched row. Its value comes from the row that partition is on, and the workfile page
@@ -391,6 +400,7 @@ Embed|CStmtSelect
 Embed|CFmtTds
 Embed|COneColMD
 Embed|CRangeEnumeratorMult::CRangeElem
+Own|CValOdsRow
 Execution|Iterator
 Execution|Bound Value
 Section|Tokenization|Parse
@@ -488,20 +498,20 @@ Field|CQScanHash|Build Rebuild Group|Skip
 Field|CQScanHash|Probe Rebuild Group|Skip
 Field|CQScanHash|Build Side Null|Property
 Field|CQScanHash|Probe Side Null|Property
-Field|CQScanHash|Build Input Values|Own,Input,Container
+Field|CQScanHash|Build Input Values|Own,Input,Collapse,Container
 Field|CQScanHash|Build Output Values|Own,Container
-Field|CQScanHash|Build Partition Group|Own,Container
-Field|CQScanHash|Build Worktable Group|Own,Container
-Field|CQScanHash|Probe Partition Group|Own,Collapse,Container
-Field|CQScanHash|Probe Worktable Group|Own,Container
-Field|CQScanHash|Build Key|Own,Container
-Field|CQScanHash|Probe Key|Own,Container
+Field|CQScanHash|Build Partition Group|Own,Right,Collapse,Container
+Field|CQScanHash|Build Worktable Group|Own,Right,Collapse,Container
+Field|CQScanHash|Probe Partition Group|Own,Right,Collapse,Container
+Field|CQScanHash|Probe Worktable Group|Own,Right,Container
+Field|CQScanHash|Build Key|Own,Collapse,Container
+Field|CQScanHash|Probe Key|Own,Collapse,Container
 Field|CQScanHash|Build Key Expression|Own,Collapse,Container
 Field|CQScanHash|Probe Key Expression|Own,Collapse,Container
 Field|CQScanHash|Build Hash Expression|Own,Collapse,Container
 Field|CQScanHash|Probe Hash Expression|Own,Collapse,Container
-Field|CQScanHash|Probe Input Values|Own,Input,Container
-Field|CQScanHash|Probe Output Values|Own,Container
+Field|CQScanHash|Probe Input Values|Own,Input,Collapse,Container
+Field|CQScanHash|Probe Output Values|Own,Collapse,Container
 Field|CQScanLightProfileNew|Inputs|Container
 Field|CQScanMergeJoinNew|Outer Status|Property
 Field|CQScanMergeJoinNew|Inner Status|Property
@@ -616,6 +626,7 @@ Value|CObjName|{Schema}.{Name}
 Value|CObjName|{Name}
 Binding|*::PvalInvokeSpecific|0|CValRefComp|Interface|CValRef|Bound Value
 Fill|RowsetNewSS::FetchNextRow|0|5
+No Fill|RowsetNewSS::FetchNextRow|0x40EC6
 Fill|CValOdsRow::SetDataX|2|0|Direct Select
 Fill|CColMetaData::CCols|1|0
 Fill Writer|CColMetaData::CCols|0|CValOdsRow::SetDataX|0
@@ -656,7 +667,11 @@ No Result|CXCodeInst|Handler|ManipData
 No Result|CXCodeInst|Handler|SetMultData
 No Result|CXCodeInst|Handler|SetData*
 No Result|CXCodeInst|Handler|SetNthData*
-Match|CXCodeInst|Parameter 1|Handler|*::BlCompareXcArgArg|{0:int:names[1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal]}
+Match|CXCodeInst|Parameter 1|Handler|*::BlCompareXcArgArg|{0:int:names[1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal;37=Is Not;66=Is]}
+Match|CXCodeInst|Parameter 1|Handler|BranchXcXcBl|{0:int:names[1=Less Than;2=Equal;3=Less Than Or Equal;4=Greater Than;5=Not Equal;6=Greater Than Or Equal]}
+Match|CXCodeInst|Parameter 1|Handler|CTEsConvertToStr<DateTime>::RsltConvertArg|Style {2:ushort}
+Match|CXCodeInst|Parameter 1|Handler|CTEsConvertVarTimeToStr<*>::RsltConvertArg|Style {2:ushort}
+Match|CXCodeInst|Parameter 2|Handler|StrChangeCaseStr|{0:int:names[0=Upper;1=Lower]}
 Reference Value|CValSSInRow
 Loaded Value|CValHashSwitch
 Loaded Value|CValParamNth

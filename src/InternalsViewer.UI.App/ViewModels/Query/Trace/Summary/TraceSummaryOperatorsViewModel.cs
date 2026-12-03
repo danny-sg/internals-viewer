@@ -356,7 +356,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
             return format.GetText(memory.Layout, value);
         }
 
-        return field.IsHex ? $"0x{value:X8}" : $"{value}";
+        return field.IsHex ? MemoryValueText.GetHexText(field, value) : $"{value}";
     }
 
     private static TraceSummaryNode CreateTarget(MemoryHistoryViewModel history,

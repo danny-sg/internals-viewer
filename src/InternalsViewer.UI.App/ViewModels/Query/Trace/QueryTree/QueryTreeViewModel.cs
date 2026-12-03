@@ -1112,7 +1112,6 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                     .DistinctBy(n => n.Key)
                                                     .ToDictionary(n => n.Key, n => n.Via))
         {
-            Flowing = snapshots.Where(n => n.IsFlowing).Select(n => n.Key).ToHashSet(),
             Updated = [.. snapshots.Where(n => n.IsUpdated).Select(n => n.Key).Distinct()]
         };
 

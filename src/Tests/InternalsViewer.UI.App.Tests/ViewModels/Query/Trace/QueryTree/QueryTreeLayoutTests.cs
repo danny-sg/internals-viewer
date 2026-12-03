@@ -751,6 +751,53 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void An_Owned_Object_On_A_Right_Row_Leaves_The_Right_End_Of_Its_Row_And_Stays_Below_Its_Owner()
+    {
+        var owner = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Build Key" }, new QueryTreeRow { Name = "Probe Worktable Group", IsRight = true }]
+        };
+
+        var scene = Build([new(owner, -1, false), new(Node(1), 0, false, 1, IsOwned: true)], direction: TraceCompileDirection.LeftRight);
+
+        var (path, owned) = (scene.Connections.Single().Lines, scene.Nodes[1]);
+
+        Assert.Equal((owner.X + owner.Width, owned.X + owned.Width / 2, true),
+                     (path[0].X1, path[^1].X2, owned.Y > owner.Y + owner.Height));
+    }
+
+    [Fact]
+    public void A_Link_Into_A_Right_Row_Enters_The_Right_End_Of_That_Row()
+    {
+        var parent = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Inputs" }]
+        };
+
+        var target = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Build Key" }, new QueryTreeRow { Name = "Build Partition Group", IsRight = true }]
+        };
+
+        var scene = Build([new(parent, -1, false), new(target, 0, false, 0)],
+                          links: [new(0, -1, 1, TargetRow: 1)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var end = scene.Connections.Single(c => c.TargetRow == 1).Lines[^1];
+
+        Assert.Equal(target.X + target.Width, end.X2);
+    }
+
+    [Fact]
     public void A_Child_Starts_Beside_Its_Parent_And_What_The_Parent_Owns_Goes_Below_The_Child()
     {
         var owner = new QueryTreeNode
@@ -1353,6 +1400,47 @@ public class QueryTreeLayoutTests
 
         Assert.Equal(("Clustered Index Seek", "ClusteredIndexSeek", profile.Y - 6, iterator.Y + iterator.Height + 6),
                      (container.Operator, container.OperatorIcon, container.Y, container.Y + container.Height));
+    }
+
+    [Fact]
+    public void The_First_Child_Operator_Sits_Just_Below_The_Top_Of_Its_Parent_Operator_And_The_Next_Keeps_Its_Place()
+    {
+        static QueryTreeNode Profile(int node) => new()
+        {
+            Id = node,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Operator = $"Operator {node}",
+            Container = node
+        };
+
+        static QueryTreeNode Member(int node, int container, int rows) => new()
+        {
+            Id = node,
+            Name = $"Node {node}",
+            Detail = string.Empty,
+            Container = container,
+            Rows = [.. Enumerable.Range(0, rows).Select(i => new QueryTreeRow { Name = $"Row {i}" })]
+        };
+
+        var (first, second, hash) = (Profile(3), Profile(5), Member(2, 1, 8));
+
+        var scene = Build([new(Profile(1), -1, false),
+                           new(hash, 1, false, IsOwned: true),
+                           new(first, 2, false, 5),
+                           new(Member(4, 3, 0), 3, false, IsOwned: true),
+                           new(second, 2, false, 6),
+                           new(Member(6, 5, 0), 5, false, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var containers = scene.Containers.ToDictionary(c => c.Node);
+
+        var into = scene.Connections.Single(c => c.Target == 3).Lines[^1];
+
+        var rowMiddle = hash.Y + hash.RowsTop + 6.5 * QueryTreeNode.RowHeight;
+
+        Assert.Equal((30, first.Y + QueryTreeNode.OperatorHeight + HeaderHeight / 2, true),
+                     (containers[3].Y - containers[1].Y, into.Y2, second.Y + QueryTreeNode.OperatorHeight + HeaderHeight / 2 >= rowMiddle));
     }
 
     [Fact]

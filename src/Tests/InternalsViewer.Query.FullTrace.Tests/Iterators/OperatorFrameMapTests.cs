@@ -21,7 +21,7 @@ public class OperatorFrameMapTests
 
         Assert.True(open.HasTarget);
         Assert.Equal("HeapTable.ix_HeapTable_Id", open.TargetLabel);
-        Assert.Equal("Query Operator · Index Scan (Node 1) HeapTable.ix_HeapTable_Id", open.TargetDetail);
+        Assert.Equal("Iterator · Index Scan (Node 1) HeapTable.ix_HeapTable_Id", open.TargetDetail);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class OperatorFrameMapTests
         {
             ClassName = className,
             MethodName = method,
-            SymbolCategory = SymbolCategory.QueryOperator
+            SymbolCategory = SymbolCategory.Iterator
         }
     };
 }

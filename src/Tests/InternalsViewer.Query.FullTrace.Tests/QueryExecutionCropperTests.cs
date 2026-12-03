@@ -71,7 +71,7 @@ public class QueryExecutionCropperTests
 
         var worker = tree.AddCall(tree.Root, Frame("SubprocEntrypoint", "m", 0x60), 1);
 
-        tree.AddCall(worker, Frame("CQScanXProducerNew", "GetRow", 0x70, SymbolCategory.QueryOperator), 3);
+        tree.AddCall(worker, Frame("CQScanXProducerNew", "GetRow", 0x70, SymbolCategory.Iterator), 3);
 
         Assert.Equal(["CXStmtQuery::ErsqExecuteQuery", "SubprocEntrypoint::m"],
                      QueryExecutionCropper.GetRoots(tree).Select(n => n.Symbol).Order());

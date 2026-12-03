@@ -21,10 +21,18 @@ public static class MemoryValueText
         {
             MemoryValueType.Formatted => field.Format!.GetText(layout, value, names),
             MemoryValueType.Operand => $"{(int)(uint)value}",
-            MemoryValueType.Hex => $"0x{value:X8}",
+            MemoryValueType.Hex => GetHexText(field, value),
             MemoryValueType.Number => $"{value}",
             _ => GetAddressText(value)
         };
+
+    public static string GetHexText(MemoryField field, ulong value) => field.Length switch
+    {
+        <= sizeof(byte) => $"0x{value:X2}",
+        <= sizeof(ushort) => $"0x{value:X4}",
+        <= sizeof(uint) => $"0x{value:X8}",
+        _ => GetAddressText(value)
+    };
 
     public static string GetAddressText(ulong address) => $"0x{address:X16}";
 }

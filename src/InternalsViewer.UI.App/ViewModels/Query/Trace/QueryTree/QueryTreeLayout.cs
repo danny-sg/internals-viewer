@@ -185,21 +185,6 @@ internal sealed class QueryTreeLayout
 
         var parentNodes = items.Select(i => i.Parent).ToHashSet();
 
-        bool IsUnder(long node, long ancestor)
-        {
-            for (var depth = 0; depth < items.Count && parents.TryGetValue(node, out var parent); depth++)
-            {
-                if (parent == ancestor)
-                {
-                    return true;
-                }
-
-                node = parent;
-            }
-
-            return false;
-        }
-
         var outputs = new Dictionary<long, long>();
 
         foreach (var item in items.Where(i => i is { IsOwned: true, IsRight: true, Row: >= 0 } && !parentNodes.Contains(i.Node.Id)))
@@ -219,6 +204,21 @@ internal sealed class QueryTreeLayout
         }
 
         return outputs;
+
+        bool IsUnder(long node, long ancestor)
+        {
+            for (var depth = 0; depth < items.Count && parents.TryGetValue(node, out var parent); depth++)
+            {
+                if (parent == ancestor)
+                {
+                    return true;
+                }
+
+                node = parent;
+            }
+
+            return false;
+        }
     }
 
     private QueryTreeScene BuildScene(int focus, List<QueryTreeEdge> branches, List<QueryTreeEdge> nodeLinks)

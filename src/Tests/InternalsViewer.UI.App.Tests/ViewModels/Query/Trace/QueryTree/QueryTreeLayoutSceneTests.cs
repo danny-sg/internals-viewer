@@ -73,6 +73,12 @@ public class QueryTreeLayoutSceneTests
         => Assert.InRange(GetNames().Sum(n => Build(n, direction).Hops.Length), 0, budget);
 
     [Theory]
+    [InlineData(TraceCompileDirection.TopDown, 373)]
+    [InlineData(TraceCompileDirection.LeftRight, 366)]
+    public void Steps_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(TraceCompileDirection direction, int budget)
+        => Assert.InRange(GetNames().Sum(n => CountSteps(Build(n, direction), ReadLinks(n))), 0, budget);
+
+    [Theory]
     [InlineData(TraceCompileDirection.TopDown, 1)]
     [InlineData(TraceCompileDirection.LeftRight, 0)]
     public void Different_Routes_Rarely_Run_Closer_Together_Than_A_Lane(TraceCompileDirection direction, int budget)
@@ -159,6 +165,39 @@ public class QueryTreeLayoutSceneTests
 
         return isClose && shared > -QueryTreeLayout.LinkGap && shared <= Tolerance;
     }
+
+    private static int CountSteps(QueryTreeScene scene, HashSet<(long Source, int Row, long Target)> links)
+    {
+        var steps = 0;
+
+        foreach (var connection in scene.Connections.Where(c => links.Contains((c.Source, c.Row, c.Target))))
+        {
+            var lines = connection.Lines.Where(l => GetLength(l) > Tolerance).ToList();
+
+            for (var index = 1; index + 3 < lines.Count; index++)
+            {
+                if (IsStep(lines, index))
+                {
+                    steps++;
+                }
+            }
+        }
+
+        return steps;
+    }
+
+    private static bool IsStep(List<QueryTreeLine> lines, int index)
+    {
+        var isHorizontal = IsHorizontal(lines[index]);
+
+        return IsHorizontal(lines[index + 2]) == isHorizontal
+               && IsHorizontal(lines[index - 1]) != isHorizontal
+               && IsHorizontal(lines[index + 1]) != isHorizontal
+               && IsHorizontal(lines[index + 3]) != isHorizontal
+               && Math.Sign(GetDelta(lines[index])) == Math.Sign(GetDelta(lines[index + 2]));
+    }
+
+    private static double GetDelta(QueryTreeLine line) => IsHorizontal(line) ? line.X2 - line.X1 : line.Y2 - line.Y1;
 
     private static bool IsHorizontal(QueryTreeLine line) => Math.Abs(line.Y1 - line.Y2) < Tolerance;
 

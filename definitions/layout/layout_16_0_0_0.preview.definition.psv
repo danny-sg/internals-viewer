@@ -1,2 +1,38 @@
 Version|16.0.0.0-16.*.*.*
 Type|Name|Offset|Length|Field Type|Count|Writers
+Base|CPhysOpJoin|CPhysOpArg
+Base|CPhyOp_Apply|CPhysOpJoin
+Base|CPhyOp_HashJoin|CPhysOpJoin
+Base|CPhyOp_LoopsJoin|CPhysOpJoin
+Base|CPhyOp_MergeJoin|CPhysOpJoin
+Base|CLogOp_Apply|CLogOp_BaseJoin
+Base|CLogOp_FullOuterJoin|CLogOp_BaseJoin
+Base|CLogOp_LeftAntiSemiJoin|CLogOp_BaseJoin
+Base|CLogOp_LeftOuterJoin|CLogOp_BaseJoin
+Base|CLogOp_LeftSemiJoin|CLogOp_BaseJoin
+Base|CLogOp_RightAntiSemiJoin|CLogOp_BaseJoin
+Base|CLogOp_RightOuterJoin|CLogOp_BaseJoin
+Base|CLogOp_RightSemiJoin|CLogOp_BaseJoin
+Base|CRelOp_BaseJoin|CRelOpArg
+Base|CRelOp_Apply|CRelOp_BaseJoin
+Base|CRelOp_FullOuterJoin|CRelOp_BaseJoin
+Base|CRelOp_Join|CRelOp_BaseJoin
+Base|CRelOp_LeftOuterJoin|CRelOp_BaseJoin
+Base|CRelOp_RightOuterJoin|CRelOp_BaseJoin
+Base|CRelOp_BaseSetOp|CRelOpArg
+Base|CRelOp_IntersectExcept|CRelOp_BaseSetOp
+Base|CRelOp_Union|CRelOp_BaseSetOp
+Base|CRelOp_UnionAll|CRelOp_BaseSetOp
+Base|CScaOp_WindowAggFunc|CScaOp_AggFunc
+CPhysOpJoin|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;3=Right Semi;4=Left Anti Semi;5=Right Anti Semi;6=Right Outer;7=Left Outer;8=Full Outer]}||
+CPhyOp_Apply|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
+CLogOp_Apply|Join Type|0x6C|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
+CRelOp_Apply|Join Type|0x50|4|{0:int:names[1=Inner;6=Left Outer]}||
+CLogOp_BaseJoin|Join Hint|0x18|4|{0:int:names[1=Loop;2=Merge;4=Hash;7=None]}||
+CRelOp_BaseJoin|Join Hint|0x28|4|{0:int:names[1=Loop;2=Merge;4=Hash;7=None]}||
+CPhyOp_Top|Percent|0x48|1|{0:byte:names[0=No;1=Yes]}||
+CPhyOp_Top|With Ties|0x49|1|{0:byte:names[0=No;1=Yes]}||
+CLogOp_Top|With Ties|0x21|1|{0:byte:names[0=No;1=Yes]}||
+CRelOp_IntersectExcept|Operation|0x58|1|{0:byte:names[0=Intersect;1=Except]}||
+CScaOp_Case|Form|0x40|4|{0:int:names[1=Simple Case;2=Searched Case;4=Coalesce;8=Null If]}||
+CScaOp_WindowAggFunc|Direction|0x50|1|{0:byte:names[0=Lag;128=Lead]}||

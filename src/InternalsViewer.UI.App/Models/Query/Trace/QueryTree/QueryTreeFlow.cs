@@ -14,10 +14,6 @@ public sealed class QueryTreeFlow
 
         Pairs = [.. flows, .. flows.Select(f => (f.To, f.From))];
 
-        HashSet<(long From, long To)> flowing = lineage.Flowing.Count == 0 ? [] : lineage.GetFlowingNodeFlows(nodes);
-
-        FlowingPairs = [.. flowing, .. flowing.Select(f => (f.To, f.From))];
-
         foreach (var (from, to) in flows)
         {
             if (!Next.TryGetValue(from, out var next))
@@ -48,8 +44,6 @@ public sealed class QueryTreeFlow
 
     private HashSet<(long, long)> Pairs { get; }
 
-    private HashSet<(long, long)> FlowingPairs { get; }
-
     private Dictionary<long, List<long>> Next { get; } = [];
 
     private Dictionary<long, List<long>> Held { get; } = [];
@@ -59,8 +53,6 @@ public sealed class QueryTreeFlow
     private Dictionary<(long, long), QueryTreeArrow> Arrows { get; } = [];
 
     public bool IsData(long source, long target) => Pairs.Contains((source, target));
-
-    public bool IsFlowing(long source, long target) => FlowingPairs.Contains((source, target));
 
     public QueryTreeArrow GetArrow(long source, long target, long? from = null, long? to = null, bool hasArrow = false)
     {

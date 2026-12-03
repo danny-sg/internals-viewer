@@ -68,7 +68,7 @@ public static partial class TraceTickTracks
 
     private const string ResultToken = "{" + TraceTrackRule.ResultPlaceholder + "}";
 
-    private static readonly SKColor PassedUpColour = SKColor.Parse(SymbolCategory.QueryOperator.GetCategoryMetadata()!.ForegroundColor);
+    private static readonly SKColor PassedUpColour = SKColor.Parse(SymbolCategory.Iterator.GetCategoryMetadata()!.ForegroundColor);
 
     private static readonly SKColor BatchColour = SKColor.Parse(SymbolCategory.ColumnStore.GetCategoryMetadata()!.ForegroundColor);
 

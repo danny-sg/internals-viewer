@@ -11,57 +11,34 @@ using Windows.UI;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
-internal sealed class QueryTreeActivityBuilder
+internal sealed class QueryTreeActivityBuilder(MemoryHistoryStore store,
+                                               TraceBufferPool pool,
+                                               TraceScale scale,
+                                               TracePosition from,
+                                               TracePosition to,
+                                               TracePosition shutdown,
+                                               Func<int, Color?> getAllocationColour,
+                                               Func<int, Color> getCategoryColour)
 {
-    public QueryTreeActivityBuilder(MemoryHistoryStore store,
-                                    TraceBufferPool pool,
-                                    TraceScale scale,
-                                    TracePosition from,
-                                    TracePosition to,
-                                    TracePosition shutdown,
-                                    Func<int, Color?> getAllocationColour,
-                                    Func<int, Color> getCategoryColour)
-    {
-        Store = store;
+    private MemoryHistoryStore Store { get; } = store;
 
-        Scale = scale;
+    private TraceScale Scale { get; } = scale;
 
-        From = from;
+    private TracePosition From { get; } = from;
 
-        To = to;
+    private TracePosition To { get; } = to;
 
-        Shutdown = shutdown;
+    private TracePosition Shutdown { get; } = shutdown;
 
-        GetAllocationColour = getAllocationColour;
+    private Func<int, Color?> GetAllocationColour { get; } = getAllocationColour;
 
-        GetCategoryColour = getCategoryColour;
+    private Func<int, Color> GetCategoryColour { get; } = getCategoryColour;
 
-        Changes = new MemoryHistoryChangeReader(store, pool, from, shutdown < to ? shutdown : to);
+    private MemoryHistoryChangeReader Changes { get; } = new(store, pool, from, shutdown < to ? shutdown : to);
 
-        Start = scale.GetValue(from);
+    private double Start { get; } = scale.GetValue(from);
 
-        End = to.IsKnown ? scale.GetValue(to) : 0;
-    }
-
-    private MemoryHistoryStore Store { get; }
-
-    private TraceScale Scale { get; }
-
-    private TracePosition From { get; }
-
-    private TracePosition To { get; }
-
-    private TracePosition Shutdown { get; }
-
-    private Func<int, Color?> GetAllocationColour { get; }
-
-    private Func<int, Color> GetCategoryColour { get; }
-
-    private MemoryHistoryChangeReader Changes { get; }
-
-    private double Start { get; }
-
-    private double End { get; }
+    private double End { get; } = to.IsKnown ? scale.GetValue(to) : 0;
 
     private ConcurrentDictionary<(int Block, ulong Address, int Size, ulong Slot), QueryTreeActivity> Activities { get; } = new();
 

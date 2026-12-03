@@ -564,7 +564,7 @@ public sealed partial class MemoryBatchViewModel : ObservableObject
 
         if (field.IsHex)
         {
-            return $"0x{found:X8}";
+            return MemoryValueText.GetHexText(field, found);
         }
 
         if (!field.IsPointer)

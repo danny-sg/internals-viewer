@@ -104,7 +104,7 @@ public sealed partial class DockHost : UserControl
 
         if (root is not null)
         {
-            Detach(root);
+            Detach(root, grids);
         }
 
         RootHost.Child = root;
@@ -140,7 +140,7 @@ public sealed partial class DockHost : UserControl
             ? built.Grid
             : CreateGrid(split, horizontal);
 
-        PlaceChildren(grid, first, second, horizontal);
+        PlaceChildren(grid, first, second, horizontal, grids);
 
         if (horizontal)
         {
@@ -200,7 +200,11 @@ public sealed partial class DockHost : UserControl
         return grid;
     }
 
-    private static void PlaceChildren(Grid grid, FrameworkElement first, FrameworkElement second, bool horizontal)
+    private void PlaceChildren(Grid grid,
+                               FrameworkElement first,
+                               FrameworkElement second,
+                               bool horizontal,
+                               Dictionary<SplitNode, (Grid Grid, bool Horizontal)> grids)
     {
         for (var index = grid.Children.Count - 1; index >= 0; index--)
         {
@@ -212,16 +216,20 @@ public sealed partial class DockHost : UserControl
             }
         }
 
-        Place(grid, first, 0, horizontal);
+        Place(grid, first, 0, horizontal, grids);
 
-        Place(grid, second, 2, horizontal);
+        Place(grid, second, 2, horizontal, grids);
     }
 
-    private static void Place(Grid grid, FrameworkElement element, int cell, bool horizontal)
+    private void Place(Grid grid,
+                       FrameworkElement element,
+                       int cell,
+                       bool horizontal,
+                       Dictionary<SplitNode, (Grid Grid, bool Horizontal)> grids)
     {
         if (!grid.Children.Contains(element))
         {
-            Detach(element);
+            Detach(element, grids);
 
             grid.Children.Add(element);
         }
@@ -236,15 +244,21 @@ public sealed partial class DockHost : UserControl
         }
     }
 
-    private static void Detach(FrameworkElement element)
+    private void Detach(FrameworkElement element, Dictionary<SplitNode, (Grid Grid, bool Horizontal)> grids)
     {
-        if (element.Parent is Panel panel)
+        if (ReferenceEquals(RootHost.Child, element))
         {
-            panel.Children.Remove(element);
+            RootHost.Child = null;
+
+            return;
         }
-        else if (element.Parent is Border border)
+
+        foreach (var (grid, _) in grids.Values)
         {
-            border.Child = null;
+            if (grid.Children.Remove(element))
+            {
+                return;
+            }
         }
     }
 

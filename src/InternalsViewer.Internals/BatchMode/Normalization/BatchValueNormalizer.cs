@@ -12,7 +12,7 @@ namespace InternalsViewer.Internals.BatchMode.Normalization;
 /// can be compared, sorted, and grouped directly without decoding/transformation.
 ///
 /// Types and values that are not representable in a normalized space have a low bit = 1 and are instead represented by a reference to the
-/// deep data store, where the value is stored in its original form - see <see cref="BatchDeepDataStore"/>.
+/// deep data store, where the value is stored in its original form.
 ///
 /// NULL is represented by a special value of 1 (tag set, payload zero).
 ///

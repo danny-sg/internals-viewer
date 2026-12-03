@@ -38,6 +38,8 @@ public sealed class QueryTreeRow
 
     public bool IsHeld { get; init; }
 
+    public bool IsRight { get; init; }
+
     public long? Node { get; init; }
 
     public int? Offset { get; set; }

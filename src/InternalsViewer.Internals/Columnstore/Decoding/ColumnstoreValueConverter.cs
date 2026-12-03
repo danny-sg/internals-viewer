@@ -110,11 +110,20 @@ public static class ColumnstoreValueConverter
 
     private static int GetStorageLength(ColumnStructure structure) => structure.DataType switch
     {
-        SqlDbType.TinyInt => 1,
-        SqlDbType.SmallInt => 2,
-        SqlDbType.Int or SqlDbType.SmallMoney or SqlDbType.SmallDateTime => 4,
-        SqlDbType.BigInt or SqlDbType.Float or SqlDbType.Money or SqlDbType.DateTime => 8,
-        SqlDbType.Date => 3,
+        SqlDbType.TinyInt 
+            => 1,
+
+        SqlDbType.SmallInt 
+            => 2,
+
+        SqlDbType.Int or SqlDbType.SmallMoney or SqlDbType.SmallDateTime 
+            => 4,
+
+        SqlDbType.BigInt or SqlDbType.Float or SqlDbType.Money or SqlDbType.DateTime 
+            => 8,
+
+        SqlDbType.Date 
+            => 3,
         _ => structure.DataLength is > 0 and <= 8 ? structure.DataLength : 8
     };
 }

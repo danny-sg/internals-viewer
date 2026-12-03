@@ -39,16 +39,6 @@ public class QueryTreeFlowTests
         Assert.Equal(QueryTreeArrow.Source, flow.GetArrow(1, 2, 9, 5));
     }
 
-    [Fact]
-    public void A_Line_Flows_From_Either_End_Only_When_Data_Arrived_At_Its_Target()
-    {
-        var lineage = Lineage(new() { [2] = [1], [3] = [1] }) with { Flowing = new HashSet<long> { 2 } };
-
-        var flow = new QueryTreeFlow([Node(1), Node(2), Node(3)], lineage);
-
-        Assert.Equal((true, true, false), (flow.IsFlowing(1, 2), flow.IsFlowing(2, 1), flow.IsFlowing(1, 3)));
-    }
-
     private static QueryTreeLineage Lineage(Dictionary<long, IReadOnlyList<long>> sources)
         => new(sources, new Dictionary<long, IReadOnlyList<long>>());
 

@@ -66,6 +66,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsInput { get; init; }
 
+    public bool IsRight { get; init; }
+
     public bool IsCollapsed { get; init; }
 
     public bool IsFromHeader { get; init; }
@@ -95,8 +97,6 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsData { get; init; }
 
     public bool IsHeld { get; init; }
-
-    public bool IsFlowing { get; init; }
 
     public bool IsUpdated { get; init; }
 

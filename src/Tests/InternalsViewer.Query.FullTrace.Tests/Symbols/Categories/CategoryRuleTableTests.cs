@@ -37,8 +37,8 @@ public class CategoryRuleTableTests
     [InlineData("BUF", "AcquireLatch", SymbolCategory.BufferPool)]
     [InlineData("FCB", "Open", SymbolCategory.Storage)]
     [InlineData("CSession", "ReturnBlobHandleFactory", SymbolCategory.LargeObjectStorage)]
-    [InlineData(null, "ConstructCXVariantRowAccessor", SymbolCategory.Rowset)]
-    [InlineData("HeapDataSetSession", "GetNextRowValuesInternal", SymbolCategory.Rowset)]
+    [InlineData(null, "ConstructCXVariantRowAccessor", SymbolCategory.StorageEngine)]
+    [InlineData("HeapDataSetSession", "GetNextRowValuesInternal", SymbolCategory.StorageEngine)]
     [InlineData("BTreeMgr", "Seek", SymbolCategory.BTreeNavigation)]
     [InlineData("CIDMgr", "Acquire", SymbolCategory.SqlOs)]
     [InlineData("CMemoryFeedbackMonitor", "CreateMemoryFeedbackInfoForRowMode", SymbolCategory.Memory)]
@@ -71,7 +71,7 @@ public class CategoryRuleTableTests
     [Fact]
     public void Operator_Iterator_Is_Resolved()
     {
-        Assert.Equal(SymbolCategory.QueryOperator, CategoryRuleTable.Default.Classify("sqlmin", "CQScanTopNew", "GetRow"));
+        Assert.Equal(SymbolCategory.Iterator, CategoryRuleTable.Default.Classify("sqlmin", "CQScanTopNew", "GetRow"));
         Assert.Equal("Top", CategoryRuleTable.Default.ClassifyOperator("sqlmin", "CQScanTopNew", "GetRow").OperatorName);
     }
 
@@ -153,7 +153,7 @@ public class CategoryRuleTableTests
     public void Module_Pinned_Operator_Rule_Beats_Generic_Function_Rule()
     {
         // sqlmin|CQScanHash*|* outranks the generic *|*|GetRow* rule, which would otherwise make this RowAccess.
-        Assert.Equal(SymbolCategory.QueryOperator,
+        Assert.Equal(SymbolCategory.Iterator,
                      CategoryRuleTable.Default.Classify("sqlmin", "CQScanHashNew", "GetRow"));
     }
 
@@ -169,15 +169,15 @@ public class CategoryRuleTableTests
     public void Most_Specific_Rule_Wins()
     {
         var symbols = string.Join('\n',
-            "*|*|*|Rowset",                          // matches anything, lowest specificity
-            "sqlmin|CQScan*|*|QueryOperator",           // module + class glob
+            "*|*|*|StorageEngine",                      // matches anything, lowest specificity
+            "sqlmin|CQScan*|*|Iterator",                // module + class glob
             "sqlmin|CQScanTopNew|GetRow|Compilation");  // fully exact
 
         var mappings = CategoryRuleTable.Load(new StringReader(""), new StringReader(symbols));
 
         Assert.Equal(SymbolCategory.Compilation, mappings.Classify("sqlmin", "CQScanTopNew", "GetRow"));
-        Assert.Equal(SymbolCategory.QueryOperator, mappings.Classify("sqlmin", "CQScanHashNew", "GetRow"));
-        Assert.Equal(SymbolCategory.Rowset, mappings.Classify("other", "Whatever", "Anything"));
+        Assert.Equal(SymbolCategory.Iterator, mappings.Classify("sqlmin", "CQScanHashNew", "GetRow"));
+        Assert.Equal(SymbolCategory.StorageEngine, mappings.Classify("other", "Whatever", "Anything"));
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class CategoryRuleTableTests
     [Fact]
     public void Override_Wins_An_Exact_Tie()
     {
-        var core = "*|CQScanTop*|*|QueryOperator";
+        var core = "*|CQScanTop*|*|Iterator";
         var update = "*|CQScanTop*|*|Compilation";
 
         var mappings = CategoryRuleTable.Load(new StringReader(""),

@@ -29,9 +29,9 @@ labels each function with its category. The categories, and the kind of class in
 | --- | --- | --- |
 | Statement Execution | Batch and statement execution | `CXStmtSelect::XretExecute`, `CXStmtQuery::ErsqExecuteQuery` |
 | Query Execution | The execution context and the execution tree | `CQueryScan`, `CXte*` (plan nodes), `CMsqlExecContext` |
-| Query Operator | Row mode iterators | `CQScan*` (`CQScanRangeNew` seek, `CQScanTableScanNew` scan, `CQScanHash` hash match, `CQScanSort`, `CQScanNLJoinNew` nested loops, `CQScanStreamAggregateNew`, `CQScanTopNew`), and the actual-plan profiling iterators `CQScanProfileNew` and `CQScanLightProfileNew` that wrap them |
+| Iterator | Row mode iterators | `CQScan*` (`CQScanRangeNew` seek, `CQScanTableScanNew` scan, `CQScanHash` hash match, `CQScanSort`, `CQScanNLJoinNew` nested loops, `CQScanStreamAggregateNew`, `CQScanTopNew`), and the actual-plan profiling iterators `CQScanProfileNew` and `CQScanLightProfileNew` that wrap them |
 | Batch Operator | Batch mode iterators and their structures | `CBpQScan*`, `CBpag*` (aggregates), `CBpBatch`, `CBpSpillProcessor` |
-| Rowset | The rowset interface operators pull rows through, and record decoding | `RowsetNewSS`, `IndexDataSetSession`, `HeapDataSetSession`, `DatasetSession`, `FixedVarRecord`, `CValRow` |
+| Storage Engine | The rowset interface operators pull rows through, and record decoding | `RowsetNewSS`, `IndexDataSetSession`, `HeapDataSetSession`, `DatasetSession`, `FixedVarRecord`, `CValRow` |
 | B-Tree Navigation | Walking an index from root to leaf | `BTreeMgr::Seek`, `BTreeMgr::HandleRoot`, `IndexPageManager::GetPageWithKey`, `IndexRowScanner`, `BTreeRow` |
 | Page Access | Fixing and reading pages | `PageRef::Fix`, `IndexPageManager::GetNextPage`, `PageContext`, `HPageHandle` |
 | Buffer Pool | The buffer cache | `BPool::Get`, `BPool::ReadPageCompletion`, `BUF`, `BufferPageIdOffset` reads |

@@ -111,7 +111,7 @@ CSequenceProjectContext|Window Functions|Optimization
 CRelOp_WindowList|Window Functions|Optimization
 BatchModeHeuristics|Batch Mode|Optimization
 *Hints|Hints|Optimization
-*Feedback*|Feedback|Optimization
+*CEFeedback*|Feedback|Optimization
 
 CXte*|Execution Plan|Compilation
 CCompPlan|Compiled Plan|Compilation
@@ -158,7 +158,6 @@ CHashWorkItem|Hash Table|Execution
 CHashWorkfile*|Hash Partition|Execution
 CHashWorktable*|Hash Partition|Execution
 CAutoShutdown<CHashWork*|Hash Partition|Execution
-CMemoryGrant*|Memory Grant|Execution
 CQryMemManager|Memory Grant|Execution
 CStoreMemEstimation*|Memory Grant|Execution
 
@@ -315,7 +314,9 @@ CIncInfo|Memory Object|Memory
 *Allocator|Allocator|Memory
 AlignedSmallPageAllocator*|Allocator|Memory
 CPageInfo|Allocator|Memory
-StdAlloc*|Allocator|Memory
+StdAlloc*|Memory|Memory
+CMemoryGrant*|Memory|Memory
+CMemoryFeedback*|Memory|Memory
 SOS_*|SQLOS|Memory
 ISOS*|SQLOS|Memory
 TCacheStore*|Cache Store|Memory

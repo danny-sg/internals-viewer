@@ -44,7 +44,7 @@ public partial class MainViewModel(SettingsService settingsService)
                 isChanged |= ConnectionHelper.ProtectStoredPassword(connection);
             }
 
-            RecentConnections = new ObservableCollection<RecentConnection>(recent);
+            RecentConnections = [.. recent];
 
             if (isChanged)
             {
@@ -57,7 +57,7 @@ public partial class MainViewModel(SettingsService settingsService)
 
         if (bookmarks != null)
         {
-            PageBookmarks = new ObservableCollection<PageBookmark>(bookmarks);
+            PageBookmarks = [.. bookmarks];
         }
     }
 
@@ -70,7 +70,7 @@ public partial class MainViewModel(SettingsService settingsService)
 
         existing.Insert(0, newConnection);
 
-        RecentConnections = new ObservableCollection<RecentConnection>(existing);
+        RecentConnections = [with(existing)];
 
         await SaveRecentConnections();
     }
@@ -78,7 +78,7 @@ public partial class MainViewModel(SettingsService settingsService)
     [RelayCommand]
     private async Task ClearRecentConnections()
     {
-        RecentConnections = new ObservableCollection<RecentConnection>([]);
+        RecentConnections = [with([])];
 
         await SettingsService.SaveSettingAsync("RecentConnections", Array.Empty<RecentConnection>());
     }
@@ -88,7 +88,7 @@ public partial class MainViewModel(SettingsService settingsService)
     {
         var existing = RecentConnections.Where(c => c.Id != id).ToList();
 
-        RecentConnections = new ObservableCollection<RecentConnection>(existing);
+        RecentConnections = [with(existing)];
 
         await SaveRecentConnections();
     }
