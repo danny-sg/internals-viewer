@@ -6,6 +6,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
@@ -102,6 +103,10 @@ public sealed class TraceCompileTree : IMemoryNameLookup
 
     internal ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition> HashPartitions { get; } = new();
 
+    internal ConcurrentDictionary<ulong, List<(int Block, TraceSortPartType Type)>> SortPages { get; } = new();
+
+    internal Func<ulong, List<(int Block, TraceSortPartType Type)>> GetSortPages { get; private init; } = _ => [];
+
     internal Func<ulong, string?> GetHoBtName { get; private init; } = _ => null;
 
     internal Func<int, string?> GetObjectName { get; private init; } = _ => null;
@@ -151,7 +156,8 @@ public sealed class TraceCompileTree : IMemoryNameLookup
                                              iteratorWrappers = null,
                                          Func<ulong, string?>? getHoBtName = null,
                                          Func<int, string?>? getObjectName = null,
-                                         Func<ulong, int, string?>? getColumnName = null)
+                                         Func<ulong, int, string?>? getColumnName = null,
+                                         Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null)
     {
         var thread = compile.ThreadId;
 
@@ -228,7 +234,8 @@ public sealed class TraceCompileTree : IMemoryNameLookup
             IteratorWrappers = iteratorWrappers ?? new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>(),
             GetHoBtName = getHoBtName ?? (_ => null),
             GetObjectName = getObjectName ?? (_ => null),
-            GetColumnName = getColumnName ?? ((_, _) => null)
+            GetColumnName = getColumnName ?? ((_, _) => null),
+            GetSortPages = getSortPages ?? (_ => [])
         };
     }
 

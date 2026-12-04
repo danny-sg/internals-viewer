@@ -35,4 +35,10 @@ public class AddressTextTests
     [InlineData("0xZZ Description", 0)]
     public void An_Address_Is_Measured_Up_To_Its_Description(string text, int expected)
         => Assert.Equal(expected, AddressText.GetAddressLength(text));
+
+    [Theory]
+    [InlineData("72057594047430656 dbo.ClusteredTable.ix_ClusteredTable_TextField", 17)]
+    [InlineData("72057594047430656", 17)]
+    public void An_Id_Is_Measured_Up_To_Its_Description(string text, int expected)
+        => Assert.Equal(expected, AddressText.GetIdLength(text));
 }

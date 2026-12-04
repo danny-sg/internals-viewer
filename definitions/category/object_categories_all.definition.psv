@@ -113,7 +113,7 @@ BatchModeHeuristics|Batch Mode|Optimization
 *Hints|Hints|Optimization
 *CEFeedback*|Feedback|Optimization
 
-CXte*|Execution Plan|Compilation
+CXte*|Plan Object|Compilation
 CCompPlan|Compiled Plan|Compilation
 CXCodeInst|Instruction|Compilation
 CProchdr|Compiled Plan|Compilation

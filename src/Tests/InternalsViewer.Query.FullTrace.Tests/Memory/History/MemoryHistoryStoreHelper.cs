@@ -33,7 +33,8 @@ internal static class MemoryHistoryStoreHelper
     public static MemoryHistoryStore Build(MemoryBlock[] blocks,
                                            (ulong Sequence, ulong Address, byte[] Bytes)[] writes,
                                            TraceTimeline? timeline = null,
-                                           bool isArray = false)
+                                           bool isArray = false,
+                                           ulong[]? owners = null)
     {
         var hits = new WatchHitStore();
 
@@ -43,7 +44,7 @@ internal static class MemoryHistoryStoreHelper
         }
 
         return new MemoryHistoryBuilder([.. blocks.Select(b => new MemoryHistoryAllocation(b, false, IsArray: isArray))],
-                                                  new ulong[blocks.Length],
+                                                  owners ?? new ulong[blocks.Length],
                                                   new Dictionary<ulong, TracePosition>(),
                                                   timeline).Build(new WatchResult(hits, 1)).Store;
     }

@@ -196,6 +196,10 @@ internal sealed partial class TraceCompileDefinition
 
     private const string HashTableKey = "Hash Table";
 
+    private const string SortTableKey = "Sort Table";
+
+    private const string SortInsertKey = "Sort Insert";
+
     private const string RecordKey = "Record";
 
     private const string HashRowKey = "Hash Row";
@@ -556,6 +560,10 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<string> HashTables { get; init; } = [];
 
+    private HashSet<string> SortTables { get; init; } = [];
+
+    private HashSet<string> SortInserts { get; init; } = [];
+
     private Dictionary<string, RecordRule> Records { get; init; } = [];
 
     private Dictionary<string, string> HashRows { get; init; } = [];
@@ -705,6 +713,10 @@ internal sealed partial class TraceCompileDefinition
         => classNames.FirstOrDefault(SameColumns.ContainsKey) is { } className ? SameColumns[className] : null;
 
     public bool IsHashTable(IEnumerable<string> classNames) => classNames.Any(HashTables.Contains);
+
+    public bool IsSortTable(IEnumerable<string> classNames) => classNames.Any(SortTables.Contains);
+
+    public bool IsSortInsert(IEnumerable<string> classNames) => classNames.Any(SortInserts.Contains);
 
     public string? GetHashRowField(IEnumerable<string> classNames) => Find(HashRows, classNames);
 
@@ -959,6 +971,10 @@ internal sealed partial class TraceCompileDefinition
         var sameColumns = new Dictionary<string, ColumnNameRule>(StringComparer.Ordinal);
 
         var hashTables = new HashSet<string>(StringComparer.Ordinal);
+
+        var sortTables = new HashSet<string>(StringComparer.Ordinal);
+
+        var sortInserts = new HashSet<string>(StringComparer.Ordinal);
 
         var records = new Dictionary<string, RecordRule>(StringComparer.Ordinal);
 
@@ -1249,6 +1265,14 @@ internal sealed partial class TraceCompileDefinition
                     hashTables.Add(columns[1]);
                     break;
 
+                case SortTableKey when columns.Length == KeyColumnCount:
+                    sortTables.Add(columns[1]);
+                    break;
+
+                case SortInsertKey when columns.Length == KeyColumnCount:
+                    sortInserts.Add(columns[1]);
+                    break;
+
                 case RecordKey when columns.Length == FieldColumnCount:
                     records[columns[1]] = new RecordRule(columns[2], null);
 
@@ -1364,6 +1388,8 @@ internal sealed partial class TraceCompileDefinition
             ColumnNames = columnNames,
             SameColumns = sameColumns,
             HashTables = hashTables,
+            SortTables = sortTables,
+            SortInserts = sortInserts,
             Records = records,
             HashRows = hashRows,
             Jumps = jumps,

@@ -34,7 +34,6 @@ public sealed class ExecutionPlanControl : Canvas
     private const double WatchTableHeight = 40;
     private const double HorizontalGap = 46;
     private const double VerticalGap = 22;
-    private const double CanvasMargin = 24;
     private const double ConnectorThickness = 1.25;
     private const double IteratorLineOffset = 3;
     private const double LanePitch = IteratorLineOffset * 2 + 10;
@@ -47,7 +46,7 @@ public sealed class ExecutionPlanControl : Canvas
     private const double CurrentArrowOvershoot = 0.3;
     private const double ClickTolerance = 4;
     private const double StepLabelGap = 8;
-    private const double StepLabelRoom = 62;
+    private const double StepLabelRoom = 86;
     private const double CallArrowRotation = -90;
     private const double ReturnArrowRotation = 90;
     private const double CalculatorWidth = 14;
@@ -74,7 +73,7 @@ public sealed class ExecutionPlanControl : Canvas
 
     private double ColumnX(int depth)
     {
-        var x = CanvasMargin;
+        var x = 0d;
 
         for (var d = 0; d < depth; d++)
         {
@@ -166,6 +165,16 @@ public sealed class ExecutionPlanControl : Canvas
     {
         get => (bool)GetValue(IsFullTraceProperty);
         set => SetValue(IsFullTraceProperty, value);
+    }
+
+    public static readonly DependencyProperty IsGuideModeProperty =
+        DependencyProperty.Register(nameof(IsGuideMode), typeof(bool), typeof(ExecutionPlanControl),
+            new PropertyMetadata(false, OnIsGuideModeChanged));
+
+    public bool IsGuideMode
+    {
+        get => (bool)GetValue(IsGuideModeProperty);
+        set => SetValue(IsGuideModeProperty, value);
     }
 
     public Func<PlanNode, bool>? CanOpenHashTable { get; set; }
@@ -303,7 +312,7 @@ public sealed class ExecutionPlanControl : Canvas
 
     private double StepLabelBottom { get; set; }
 
-    private double TopMargin => IsFullTrace ? CanvasMargin + StepLabelRoom : CanvasMargin;
+    private double TopMargin => IsGuideMode ? StepLabelRoom : 0;
 
     private DispatcherQueueTimer RenderSettleTimer => field ??= CreateRenderSettleTimer();
 
@@ -534,8 +543,8 @@ public sealed class ExecutionPlanControl : Canvas
         var maxX = positions.Max(p => p.Value.X + WidthOf(p.Key));
         var maxY = positions.Values.Max(p => p.Y);
 
-        Width = maxX + CanvasMargin;
-        Height = maxY + NodeHeight + CanvasMargin;
+        Width = maxX;
+        Height = maxY + NodeHeight;
 
         UpdateCurrentArrow();
 
@@ -1321,7 +1330,7 @@ public sealed class ExecutionPlanControl : Canvas
 
         var shownRotation = CurrentArrowTransform.Rotation;
 
-        var scale = Math.Min(1 / Zoom, (CanvasMargin + PlanNodeControl.IconTop - CurrentArrowGap) / CurrentArrowSize);
+        var scale = Math.Min(1 / Zoom, (VerticalGap + PlanNodeControl.IconTop - CurrentArrowGap) / CurrentArrowSize);
 
         CurrentArrowTransform.ScaleX = scale;
 
@@ -1721,6 +1730,9 @@ public sealed class ExecutionPlanControl : Canvas
         => ((ExecutionPlanControl)d).Rebuild();
 
     private static void OnIsFullTraceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((ExecutionPlanControl)d).Rebuild();
+
+    private static void OnIsGuideModeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((ExecutionPlanControl)d).Rebuild();
 
     /// <summary>

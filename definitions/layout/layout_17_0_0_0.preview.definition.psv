@@ -24,6 +24,8 @@ Base|CRelOp_IntersectExcept|CRelOp_BaseSetOp
 Base|CRelOp_Union|CRelOp_BaseSetOp
 Base|CRelOp_UnionAll|CRelOp_BaseSetOp
 Base|CScaOp_WindowAggFunc|CScaOp_AggFunc
+Base|CValRow|CVal
+Base|CValRowNoHrow|CValRow
 CPhysOpJoin|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;3=Right Semi;4=Left Anti Semi;5=Right Anti Semi;6=Right Outer;7=Left Outer;8=Full Outer]}||
 CPhyOp_Apply|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
 CLogOp_Apply|Join Type|0x6C|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
@@ -32,8 +34,20 @@ CLogOp_BaseJoin|Join Hint|0x18|4|{0:int:names[1=Loop;2=Merge;4=Hash;7=None]}||
 CRelOp_BaseJoin|Join Hint|0x28|4|{0:int:names[1=Loop;2=Merge;4=Hash;7=None]}||
 CPhyOp_Top|Percent|0x48|1|{0:byte:names[0=No;1=Yes]}||
 CPhyOp_Top|With Ties|0x49|1|{0:byte:names[0=No;1=Yes]}||
+CLogOp_Top|Percent|0x20|1|{0:byte:names[0=No;1=Yes]}||
 CLogOp_Top|With Ties|0x21|1|{0:byte:names[0=No;1=Yes]}||
 CPhyOp_Range|Direction|0x78|1|{0:byte:names[0=Backward;2=Forward]}||
 CRelOp_IntersectExcept|Operation|0x58|1|{0:byte:names[0=Intersect;1=Except]}||
 CScaOp_Case|Form|0x40|4|{0:int:names[1=Simple Case;2=Searched Case;4=Coalesce;8=Null If]}||
 CScaOp_WindowAggFunc|Direction|0x50|1|{0:byte:names[0=Lag;128=Lead]}||
+CQScanRowsetNew|Rowset Accessor|0xC8|8|Pointer||RowsetNewSS::QueryInterface,RowsetSorted::QueryInterface,RowsetTopN::QueryInterface
+CQScanSortNew|Rowset Change|0x1D8|8|Pointer||RowsetSorted::QueryInterface,RowsetTopN::QueryInterface
+CQScanSortNew|Sort Interface|0x1E0|8|Pointer||CQScanSortNew::CQScanSortNew,RowsetSorted::QueryInterface
+CQScanSortNew|Push Row Executor|0x1F0|8|*CEsExec||CQScanSortNew::CQScanSortNew,CEsRuntime::Startup
+CQScanSortNew|First Row Executor|0x200|8|*CEsExec||CQScanSortNew::CQScanSortNew,CEsRuntime::Startup
+CQScanTopSortNew|Top N Interface|0x238|8|Pointer||CQScanTopSortNew::CQScanTopSortNew,RowsetTopN::QueryInterface
+CQScanTopSortNew|Rows Returned|0x240|8|Number||CQScanTopSortNew::GetRow
+RowsetSorted|Row|0x170|8|Pointer||RowsetSorted::GetNextRows,CQScanTopSortNew::GetRow
+SORTDES|Next Row Function|0x228|8|Function||::sort_init,::sort_initoutput
+TOPNDES|Cursor|0x40|8|Pointer||RowsetTopN::GetNextRows
+CValRow|Bindings|0x28|8|*AccBindings||CValRow::CValRow

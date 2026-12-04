@@ -84,7 +84,7 @@ public class ObjectCategoryTableTests
     }
 
     [Theory]
-    [InlineData("CXteTableScan", "Execution Plan")]
+    [InlineData("CXteTableScan", "Plan Object")]
     [InlineData("CQScanTableScanNew", "Iterator")]
     [InlineData("CValRefSS", "Value Reference,Storage Engine")]
     [InlineData("CValRefOrdinalEx", "Value Reference,Operator")]

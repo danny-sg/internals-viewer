@@ -199,7 +199,7 @@ public sealed class MemorySortTableViewModel : MemoryStructureViewModel
                 break;
 
             case MemoryStructureNodeType.Rowset:
-                ShowFields(node, Layout.SortRowset.Fields, FieldColours);
+                ShowFields(node, Layout.GetFields(loaded.Table.RowsetClass), FieldColours);
                 break;
 
             case MemoryStructureNodeType.Descriptor:
@@ -292,7 +292,7 @@ public sealed class MemorySortTableViewModel : MemoryStructureViewModel
     {
         var store = history.Store;
 
-        if (TraceSortTableReader.Read(store, pages, iterator, position) is not { } table)
+        if (TraceSortTableReader.Read(store, history.AddressMap, pages, iterator, position) is not { } table)
         {
             return null;
         }

@@ -62,6 +62,8 @@ Base|CQScanTableScanNew|CQScanRowsetDynaNew
 Base|CQScanRangeNew|CQScanRowsetDynaNew
 Base|CQScanSortNew|CQScanRowsetNew
 Base|CQScanTopSortNew|CQScanSortNew
+Base|RowsetSorted|IRowset
+Base|RowsetTopN|IRowset
 Base|CQScanTopNew|CQScanNew
 Base|CQScanHash|CQScanNew
 Base|CQScanFilterNew|CQScanNew
@@ -267,6 +269,7 @@ CQScanBatchHelper|Output Values|0x80|8|Pointer||CQScanBatchHelper::CQScanBatchHe
 CQScanBatchHelper|Child|0x90|8|Pointer||CBpXte::CreateBatchIterators
 CQScanBatchHelper|Row Buffer|0xB0|8|Pointer||CQScanBatchHelper::CQScanBatchHelper
 BatchOutputValue|Output Value|0x00|8|Pointer||CQScanBatchHelper::CQScanBatchHelper
+CQScanSortNew|Rowset|0x80|8|*IRowset||::CreateRowsetSort,::CreateRowsetTopN
 CQScanSortNew|Push Row Executor|0x228|8|Pointer||
 CQScanSortNew|Memory Usage|0x240|8|Pointer||CQScanSortNew::CQScanSortNew
 CQScanTopSortNew|Top Count|0x280|8|Number||CQScanTopSortNew::CQScanTopSortNew
@@ -563,7 +566,13 @@ CXVariant|Status|0x00|1|Number||
 CXVariant|Type|0x01|1|{0:byte:sqltype}||
 CXVariant|Value|0x08|8|Pointer||
 CXVariant|Length|0x10|8|Number||
-RowsetSorted|Sort Descriptor|0x18|8|Pointer||RowsetSorted::CreateSort
+RowsetTopN|Top N Descriptor|0x10|8|*TOPNDES||CQScanTopSortNew::InitSort
+RowsetTopN|Row|0x48|8|Pointer||RowsetTopN::GetNextRows
+TOPNDES|Top Count|0x00|4|Number||CQScanTopSortNew::InitSort
+TOPNDES|Record Length|0x0A|2|Number||CQScanTopSortNew::InitSort
+TOPNDES|State|0x18|1|Number||::topn_addrow,::topn_endinput
+TOPNDES|Sort Descriptor|0x20|8|*SORTDES||CQScanTopSortNew::InitSort
+RowsetSorted|Sort Descriptor|0x18|8|*SORTDES||RowsetSorted::CreateSort
 RowsetSorted|Row Count|0x98|4|Number||::soAllocRecBuf
 RowsetSorted|Key Columns|0xB8|8|Pointer||::build_sort_collist
 SORTDES|Sort Parameters|0x08|8|Pointer||::sort_init

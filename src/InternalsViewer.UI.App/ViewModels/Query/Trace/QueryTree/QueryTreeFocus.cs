@@ -24,7 +24,10 @@ internal static class QueryTreeFocus
                                                     .ToDictionary(n => n.Key, n => n.Sources),
                                            snapshots.Where(n => n.Via.Count > 0)
                                                     .DistinctBy(n => n.Key)
-                                                    .ToDictionary(n => n.Key, n => n.Via));
+                                                    .ToDictionary(n => n.Key, n => n.Via))
+        {
+            Fed = [.. snapshots.Where(n => n.IsFed).Select(n => n.Key)]
+        };
 
         var route = lineage.GetRoute(start).Where(byKey.ContainsKey).ToList();
 

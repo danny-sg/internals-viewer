@@ -32,6 +32,38 @@ public class QueryTreeLineageTests
     }
 
     [Fact]
+    public void A_Route_Runs_Down_Into_A_Fed_Node_But_Not_Past_It_And_Up_Through_It()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [2] = [1], [3] = [2], [4] = [3] },
+                                           new Dictionary<long, IReadOnlyList<long>>())
+        {
+            Fed = [3]
+        };
+
+        Assert.Equal(("1,2,3", "1,2,3,4"),
+                     (string.Join(",", lineage.GetRoute(1).Order()), string.Join(",", lineage.GetRoute(4).Order())));
+    }
+
+    [Fact]
+    public void What_Fed_A_Node_Earlier_Is_Feeding_Except_The_Direct_Path_From_The_Value_To_It()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>>
+                                           {
+                                               [2] = [1, 5],
+                                               [3] = [2],
+                                               [6] = [3],
+                                               [4] = [6],
+                                               [5] = [4]
+                                           },
+                                           new Dictionary<long, IReadOnlyList<long>> { [2] = [7] })
+        {
+            Fed = [3]
+        };
+
+        Assert.Equal("1,2,5,7", string.Join(",", lineage.GetFeeding([4]).Order()));
+    }
+
+    [Fact]
     public void What_Filled_The_First_Place_Holding_The_Value_Is_Sourced_And_The_Rest_Is_Actual()
     {
         var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [2] = [8], [8] = [9], [5] = [2], [4] = [5] },

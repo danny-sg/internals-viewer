@@ -6,6 +6,7 @@ using InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
 using InternalsViewer.Query.FullTrace.Tests.Memory.History;
 using InternalsViewer.Query.FullTrace.Tests.Memory.Layouts.Bindings;
 using InternalsViewer.Query.Plans.Model;
+using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Memory.Structures.Pages;
 
@@ -128,6 +129,31 @@ public class WorkfilePageReaderTests
                                               [(2, address, new byte[16]), (3, address, [1, Sort]), (4, address + 0x20, [5])]);
 
         Assert.Equal(PageType.Sort, WorkfilePageReader.GetPageType(store, 0));
+    }
+
+    [Fact]
+    public void A_Record_On_A_Sort_Page_Is_Named_By_Its_Slot_And_An_Address_Inside_It_Is_Not()
+    {
+        const ulong address = 0x1000;
+
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(address, PageSize)], [(2, address, SortPage())]);
+
+        Assert.Equal(("0x1060 (Sort Page Slot 0)", null),
+                     (WorkfilePageReader.GetRecordText(store, address + RecordOffset, At(5)),
+                      WorkfilePageReader.GetRecordText(store, address + RecordOffset + 1, At(5))));
+    }
+
+    [Fact]
+    public void A_Record_On_A_Sort_Page_Is_Named_When_The_Free_Space_Was_Never_Written()
+    {
+        const ulong address = 0x1000;
+
+        var page = SortPage();
+
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(address, PageSize)],
+                                                   [(2, address, page[..0x80]), (3, address + PageSize - 2, page[^2..])]);
+
+        Assert.Equal("0x1060 (Sort Page Slot 0)", WorkfilePageReader.GetRecordText(store, address + RecordOffset, At(5)));
     }
 
     private static RowRecordLayout Layout() => new([Column("Id", SqlDbType.Int, 4)]);

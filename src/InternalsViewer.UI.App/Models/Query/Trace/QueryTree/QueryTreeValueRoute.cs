@@ -5,8 +5,10 @@ namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
 public sealed class QueryTreeValueRoute
 {
-    private QueryTreeValueRoute(HashSet<long> route, QueryTreeScene scene)
+    private QueryTreeValueRoute(List<long> starts, QueryTreeScene scene)
     {
+        var route = scene.Lineage.GetRoute(starts);
+
         Route = route;
 
         NodesById = scene.NodesById;
@@ -15,7 +17,11 @@ public sealed class QueryTreeValueRoute
                            .Select(n => n.Id)
                            .ToHashSet();
 
-        Sourced = scene.Lineage.GetSourced(route, scene.Nodes);
+        var feeding = scene.Lineage.GetFeeding(starts);
+
+        Sourced = scene.Lineage.GetSourced(route.Except(feeding).ToHashSet(), scene.Nodes)
+                               .Union(feeding.Where(route.Contains))
+                               .ToHashSet();
 
         ActualBoxes = scene.Nodes.Where(n => IsActualNode(n.Id) || n.Rows.Any(r => r.Node is { } node && IsActualNode(node)))
                                  .Select(n => n.Id)
@@ -38,7 +44,7 @@ public sealed class QueryTreeValueRoute
 
     private IReadOnlySet<long> Via { get; }
 
-    public static QueryTreeValueRoute Create(IEnumerable<long> starts, QueryTreeScene scene) => new(scene.Lineage.GetRoute(starts), scene);
+    public static QueryTreeValueRoute Create(IEnumerable<long> starts, QueryTreeScene scene) => new([.. starts], scene);
 
     public bool IsOnRoute(QueryTreeConnection connection)
         => IsOnRoute(connection.From, connection.Source) && IsOnRoute(connection.To, connection.Target);

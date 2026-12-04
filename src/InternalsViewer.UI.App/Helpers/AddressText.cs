@@ -13,11 +13,16 @@ public static class AddressText
 
     public static int GetAddressLength(string text)
     {
-        var end = text.IndexOf(DescriptionSeparator);
-
-        var length = end < 0 ? text.Length : end;
+        var length = GetIdLength(text);
 
         return text.StartsWith(HexPrefix, StringComparison.OrdinalIgnoreCase) && Parse(text[..length]) is not null ? length : 0;
+    }
+
+    public static int GetIdLength(string text)
+    {
+        var end = text.IndexOf(DescriptionSeparator);
+
+        return end < 0 ? text.Length : end;
     }
 
     public static ulong? Parse(string? text)

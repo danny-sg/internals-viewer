@@ -42,6 +42,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const string CollapseAllText = "Collapse All";
 
+    private const string SetStartText = "Set Start";
+
+    private const string ClearStartText = "Clear Start";
+
     private const string DefaultFieldsText = "Default";
 
     private const string ResetAllFieldsText = "Reset All";
@@ -1119,6 +1123,11 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             AddCollapseItems(menu, found.IsCollapsed, found.Toggle, found.ExpandAll, found.CollapseAll);
         }
 
+        if (node is not null)
+        {
+            AddStartItems(menu, node);
+        }
+
         if ((row?.FieldMenu ?? node?.FieldMenu) is { } fields)
         {
             AddFieldItems(menu, fields);
@@ -1293,6 +1302,24 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
 
         if (menu.Items.Count > 0)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
+    }
+
+    private static void AddStartItems(MenuFlyout menu, QueryTreeNode node)
+    {
+        if (node.SetStart is { } setStart)
+        {
+            menu.Items.Add(MenuItems.Create(SetStartText, setStart));
+        }
+
+        if (node.ClearStart is { } clearStart)
+        {
+            menu.Items.Add(MenuItems.Create(ClearStartText, clearStart));
+        }
+
+        if (menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)
         {
             menu.Items.Add(new MenuFlyoutSeparator());
         }

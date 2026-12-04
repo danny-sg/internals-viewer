@@ -94,6 +94,7 @@ internal sealed class QueryTreeRowPlan
                 IsHeld = p.IsHeld,
                 IsValue = p.IsValue,
                 IsAddress = p.Address is not null,
+                IsId = p.IsId,
                 Open = p.Address is > 0 and var address ? plan.GetOpen(address) : null,
                 Node = snapshot.Key,
                 Offset = plan.GetFieldOffset(snapshot, p.Name)
@@ -498,6 +499,7 @@ internal sealed class QueryTreeRowPlan
                 IsHeld = p.IsHeld,
                 IsValue = p.IsValue,
                 IsAddress = p.Address is not null,
+                IsId = p.IsId,
                 Open = p.Address is > 0 and var address ? GetOpen(address) : null,
                 Node = snapshot.Key,
                 Offset = GetFieldOffset(snapshot, p.Name)

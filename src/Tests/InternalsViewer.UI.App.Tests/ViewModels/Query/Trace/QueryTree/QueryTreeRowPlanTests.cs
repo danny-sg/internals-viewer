@@ -341,6 +341,26 @@ public class QueryTreeRowPlanTests
     }
 
     [Fact]
+    public void An_Id_Row_Is_Drawn_As_An_Id_And_Opens_Nothing()
+    {
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Linked, "RowsetNewSS") with
+            {
+                Properties = [new TraceCompileProperty("HoBt Id", "72057594047430656 dbo.ClusteredTable", IsId: true)]
+            }
+        ];
+
+        var plan = QueryTreeRowPlan.Build(nodes,
+                                          (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                          getOpen: _ => () => { });
+
+        var row = plan.Rows[1].Single();
+
+        Assert.Equal((true, false, null), (row.IsId, row.IsAddress, row.Open));
+    }
+
+    [Fact]
     public void A_List_With_More_Than_One_Column_Names_Them_On_A_Heading_Row_And_A_List_With_One_Does_Not()
     {
         var plan = BuildTable(Node(1, -1, Linked, "CXteRange"),

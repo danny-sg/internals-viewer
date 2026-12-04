@@ -120,6 +120,20 @@ public class TraceCompileDefinitionTests
         => Assert.Contains(TraceCompileDefinition.Default.Fills,
                            r => r.Function.Matches("RowsetNewSS::FetchNextRow") && (r.ObjectSlot, r.TargetSlot) == (0, 5));
 
+    [Fact]
+    public void A_Top_N_Rowset_Fills_The_Buffer_It_Is_Handed_From_The_Record_Its_Row_Points_At()
+        => Assert.Equal((true, "Row"),
+                        (TraceCompileDefinition.Default.Fills.Any(r => r.Function.Matches("RowsetTopN::GetData")
+                                                                       && (r.ObjectSlot, r.TargetSlot) == (0, 3)),
+                         TraceCompileDefinition.Default.GetRecord(["RowsetTopN"])?.Field));
+
+    [Fact]
+    public void A_Sorted_Rowset_Fills_The_Buffer_It_Is_Handed_From_The_Record_Its_Row_Points_At()
+        => Assert.Equal((true, "Row"),
+                        (TraceCompileDefinition.Default.Fills.Any(r => r.Function.Matches("RowsetSorted::GetData")
+                                                                       && (r.ObjectSlot, r.TargetSlot) == (0, 3)),
+                         TraceCompileDefinition.Default.GetRecord(["RowsetSorted"])?.Field));
+
     [Theory]
     [InlineData(0x40EC6UL, true)]
     [InlineData(0UL, false)]
@@ -155,6 +169,11 @@ public class TraceCompileDefinitionTests
     [Fact]
     public void The_Row_Sent_To_The_Client_Hangs_From_The_Stage()
         => Assert.True(TraceCompileDefinition.Default.IsDetached(["CColMetaDataCached"]));
+
+    [Fact]
+    public void The_Row_Sent_To_The_Client_Is_Named_After_The_Tds_Buffer_It_Is_Written_Into()
+        => Assert.Equal("TDS Buffer",
+                        TraceCompileDefinition.Default.GetText(TraceCompileNodeType.LinkedObject, ["CColMetaDataCached"]).Title);
 
     [Fact]
     public void The_Statement_Row_Is_Shown_Only_When_An_Executor_Or_A_Client_Row_Writes_Into_It()
@@ -334,6 +353,25 @@ public class TraceCompileDefinitionTests
                         (TraceCompileDefinition.Default.IsHashTable(["CHashWorkfilePartitionGroup"]),
                          TraceCompileDefinition.Default.GetRecord(["BTreeRow"])?.Field,
                          TraceCompileDefinition.Default.GetRecord(["HeapRowObject"]) is { } heap ? (heap.Field, heap.SlotField) : default));
+
+    [Fact]
+    public void A_Sort_Descriptor_Lists_Its_Pages_And_A_Sort_Reaches_It_Through_Either_Rowset()
+        => Assert.Equal((true, false, true, true, true, true),
+                        (TraceCompileDefinition.Default.IsSortTable(["SORTDES"]),
+                         TraceCompileDefinition.Default.IsSortTable(["TOPNDES"]),
+                         TraceCompileDefinition.Default.IsOwned(["CQScanSortNew"], "Rowset"),
+                         TraceCompileDefinition.Default.IsOwned(["RowsetSorted"], "Sort Descriptor"),
+                         TraceCompileDefinition.Default.IsOwned(["RowsetTopN"], "Top N Descriptor"),
+                         TraceCompileDefinition.Default.IsOwned(["TOPNDES"], "Sort Descriptor")));
+
+    [Fact]
+    public void A_Row_That_Inserts_Without_A_Row_Handle_Inserts_Into_A_Sort_And_The_Executors_That_Run_It_Are_Owned()
+        => Assert.Equal((true, false, true, true, true),
+                        (TraceCompileDefinition.Default.IsSortInsert(["CValRowNoHrow", "CValRow", "CVal"]),
+                         TraceCompileDefinition.Default.IsSortInsert(["CValOdsRow", "CVal"]),
+                         TraceCompileDefinition.Default.IsOwned(["CQScanSortNew"], "Push Row Executor"),
+                         TraceCompileDefinition.Default.IsOwned(["CQScanSortNew"], "First Row Executor"),
+                         TraceCompileDefinition.Default.IsOwned(["CValRow"], "Bindings")));
 
     [Fact]
     public void Bindings_Of_The_Same_HoBt_And_Ordinal_Are_The_Same_Column()

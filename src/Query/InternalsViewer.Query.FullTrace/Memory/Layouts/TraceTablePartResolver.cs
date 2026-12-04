@@ -59,13 +59,13 @@ public sealed class TraceTablePartResolver
                     }
                 }
             }
-            else if (addressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition) == TraceSortTableReader.IteratorClass)
+            else if (TraceSortTableReader.IsIterator(store.Layout, addressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition)))
             {
                 var pages = TraceSortTableReader.GetPages(store, addressMap, info.Address);
 
                 foreach (var position in GetPositions(store, block))
                 {
-                    if (TraceSortTableReader.Read(store, pages, info.Address, position) is not { } table)
+                    if (TraceSortTableReader.Read(store, addressMap, pages, info.Address, position) is not { } table)
                     {
                         continue;
                     }

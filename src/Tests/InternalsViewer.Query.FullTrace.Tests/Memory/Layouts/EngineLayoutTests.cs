@@ -40,11 +40,37 @@ public class EngineLayoutTests
     public void A_Class_Has_Its_Own_Fields_And_Its_Base_Classes_Fields(string className, string expected)
         => Assert.Equal(expected, string.Join(",", EngineLayout.Latest.GetFields(className).Select(f => f.Name)));
 
+    [Theory]
+    [InlineData("CXStmtSelect", true)]
+    [InlineData("CQScanFilterNew", true)]
+    [InlineData("CSQLCollation", false)]
+    [InlineData("CQScanUnknown", false)]
+    public void A_Class_Has_Fields_When_It_Or_A_Base_Class_Declares_Them(string className, bool expected)
+        => Assert.Equal(expected, EngineLayout.Latest.HasFields(className));
+
     [Fact]
     public void A_Template_Instance_Uses_The_Lines_For_Its_Template()
         => Assert.Equal((true, "Virtual Table,HoBt Id,Accessor,Rowset"),
                         (EngineLayout.Latest.IsClass("TCValSSInRowExprFilter<165,0,0>", "CVal"),
                          string.Join(",", EngineLayout.Latest.GetFields("TCValSSInRowExprFilter<165,0,0>").Select(f => f.Name))));
+
+    [Fact]
+    public void A_Sort_Reads_Its_Rowset_As_Either_Sort_Rowset_And_Other_Rowset_Scans_Do_Not()
+        => Assert.Equal(("IRowset", true, true, "RowsetNewSS"),
+                        (EngineLayout.Latest.GetFields("CQScanTopSortNew").Single(f => f.Name == "Rowset").Target,
+                         EngineLayout.Latest.IsClass("RowsetSorted", "IRowset"),
+                         EngineLayout.Latest.IsClass("RowsetTopN", "IRowset"),
+                         EngineLayout.Latest.GetFields("CQScanRangeNew").Single(f => f.Name == "Rowset").Target));
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(17)]
+    public void A_Sort_Reads_Its_Rowset_From_The_Same_Offset_As_Every_Rowset_Scan(int major)
+    {
+        var layout = EngineLayout.Get(new Version(major, 0, 0, 0));
+
+        Assert.Equal(layout.RowsetIterator.RowsetField.Offset, layout.GetFields("CQScanTopSortNew").Single(f => f.Name == "Rowset").Offset);
+    }
 
     [Fact]
     public void A_Count_Star_Iterator_Is_A_Stream_Aggregate_With_The_Iterator_Inputs()

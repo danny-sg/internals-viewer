@@ -222,7 +222,7 @@ public sealed partial class QueryTreeControl
             var end = row.IsNameOnly
                 ? nameLeft + Paints.NameFont.MeasureText(row.Name)
                 : row.Detail.Length > 0
-                    ? valueLeft + Math.Max(MeasureValue(row.Detail, row.IsAddress),
+                    ? valueLeft + Math.Max(MeasureValue(row.Detail, row.IsAddress, row.IsId),
                                            row.IsData ? (float)QueryTreeNode.DataValueWidth : 0)
                     : valueLeft;
 
@@ -1169,7 +1169,7 @@ public sealed partial class QueryTreeControl
             {
                 var chevron = row.IsLinked ? (float)QueryTreeNode.ChevronSpace * unit : 0;
 
-                var text = MeasureValue(row.Detail, row.IsAddress) + chevron;
+                var text = MeasureValue(row.Detail, row.IsAddress, row.IsId) + chevron;
 
                 widest = Math.Max(widest, row.IsData ? Math.Max(text, (float)QueryTreeNode.DataValueWidth * unit) : text);
             }
@@ -1210,7 +1210,7 @@ public sealed partial class QueryTreeControl
         {
             if (row.Depth == depth && cell < row.Cells.Count)
             {
-                widest = Math.Max(widest, MeasureValue(row.Cells[cell].Text, row.Cells[cell].IsAddress));
+                widest = Math.Max(widest, MeasureValue(row.Cells[cell].Text, row.Cells[cell].IsAddress, row.Cells[cell].IsId));
             }
             else if (row.Depth == depth - 1 && cell < row.TableCellCount)
             {
@@ -1221,16 +1221,26 @@ public sealed partial class QueryTreeControl
         return Math.Max((float)QueryTreeNode.CellWidth * unit, widest + RowColumnGap * unit);
     }
 
-    private float MeasureValue(string text, bool isAddress)
+    private float MeasureValue(string text, bool isAddress, bool isId)
     {
-        var length = isAddress ? AddressText.GetAddressLength(text) : 0;
+        var length = GetIdLength(text, isAddress, isId);
 
         return Paints.AddressFont.MeasureText(text[..length]) + Paints.DetailFont.MeasureText(text[length..]);
     }
 
-    private void DrawValue(SKCanvas canvas, string text, bool isAddress, Action? open, float left, float right, float baseline)
+    private static int GetIdLength(string text, bool isAddress, bool isId)
+        => isAddress ? AddressText.GetAddressLength(text) : isId ? AddressText.GetIdLength(text) : 0;
+
+    private void DrawValue(SKCanvas canvas,
+                           string text,
+                           bool isAddress,
+                           bool isId,
+                           Action? open,
+                           float left,
+                           float right,
+                           float baseline)
     {
-        var length = isAddress ? AddressText.GetAddressLength(text) : 0;
+        var length = GetIdLength(text, isAddress, isId);
 
         if (length > 0)
         {
@@ -1506,7 +1516,7 @@ public sealed partial class QueryTreeControl
 
             if (row.Detail.Length > 0 && !row.IsNameOnly && valueLeft < textRight && (hasValues || !row.IsData))
             {
-                DrawValue(canvas, row.Detail, row.IsAddress, row.Open, valueLeft, textRight, baseline);
+                DrawValue(canvas, row.Detail, row.IsAddress, row.IsId, row.Open, valueLeft, textRight, baseline);
             }
 
             for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
@@ -1516,6 +1526,7 @@ public sealed partial class QueryTreeControl
                 DrawValue(canvas,
                           found.Text,
                           found.IsAddress,
+                          found.IsId,
                           found.Open,
                           columns.Cells[row.Depth][cell],
                           columns.GetCellRight(row.Depth, cell),

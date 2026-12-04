@@ -1022,7 +1022,7 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
         if (store.GetBlock(iterator, OpenedAt) is >= 0 and var iteratorBlock
             && store.Blocks[iteratorBlock] is { } info
             && info.Address == iterator
-            && History.AddressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition) == TraceSortTableReader.IteratorClass)
+            && TraceSortTableReader.IsIterator(store.Layout, History.AddressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition)))
         {
             var pages = TraceSortTableReader.GetPages(store, History.AddressMap, iterator);
 
@@ -1034,7 +1034,7 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
             foreach (var position in positions)
             {
-                var table = TraceSortTableReader.Read(store, pages, iterator, position);
+                var table = TraceSortTableReader.Read(store, History.AddressMap, pages, iterator, position);
 
                 if (table?.FindPart(block.Address, block.Size) is { } part)
                 {

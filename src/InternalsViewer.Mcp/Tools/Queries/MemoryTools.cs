@@ -127,23 +127,28 @@ public sealed class MemoryTools(McpDocumentResolver documents)
 
     [McpServerTool(Name = "query_memoryhistory", ReadOnly = true)]
     [Description("Full Trace memory history: the blocks the query wrote to, and for one block every write with its writer, value " +
-                 "and field offset")]
-    public async Task<string> MemoryHistory([Description("Block number (#) whose writes to show")] int? block = null,
+                 "and field offset, or every call that read it")]
+    public async Task<string> MemoryHistory([Description("Block number (#) whose writes or reads to show")] int? block = null,
                                             [Description("Hex iterator object address: only blocks belonging to this iterator")]
                                             string? iterator = null,
                                             [Description("Hex address: only the block containing it")] string? address = null,
                                             [Description("Regex over the allocating function, for example CBpBatch::")]
                                             string? allocatedIn = null,
                                             [Description("Only blocks of this type: iterator, inline or stack")] string? blockType = null,
-                                            [Description("Block order: index or writes")] string sort = "index",
-                                            [Description("With block, only writes at this offset, decimal or 0x hex")] string? field = null,
-                                            [Description("With block, first write to show")] int offset = 0,
+                                            [Description("Block order: index, writes or reads")] string sort = "index",
+                                            [Description("With block, only writes at this offset or reads covering it, decimal or 0x hex")]
+                                            string? field = null,
+                                            [Description("With block, list the calls that read it instead of the writes")]
+                                            bool reads = false,
+                                            [Description("With block, first write or read to show")] int offset = 0,
                                             [Description("With block, how many writers and fields to summarise")] int writers = 8,
                                             [Description("Truncate function names to this width")] int width = 70,
-                                            [Description("Maximum blocks or writes to list")] int limit = 50,
-                                            [Description("Keep blocks alive and writes made at or after this position, hex Sequence:Steps")]
+                                            [Description("Maximum blocks, writes or reads to list")] int limit = 50,
+                                            [Description("Keep blocks alive and writes or reads at or after this position, " +
+                                                         "hex Sequence:Steps")]
                                             string? from = null,
-                                            [Description("Keep blocks alive and writes made at or before this position, hex Sequence:Steps")]
+                                            [Description("Keep blocks alive and writes or reads at or before this position, " +
+                                                         "hex Sequence:Steps")]
                                             string? to = null,
                                             [Description(DocumentDescription)] string? document = null,
                                             CancellationToken cancellationToken = default)
@@ -166,11 +171,10 @@ public sealed class MemoryTools(McpDocumentResolver documents)
             throw new McpException($"blockType must be iterator, inline or stack, not '{blockType}'.");
         }
 
-        var byWrites = sort.ToLowerInvariant() switch
+        var order = sort.ToLowerInvariant() switch
         {
-            "index" => false,
-            "writes" => true,
-            _ => throw new McpException($"sort must be index or writes, not '{sort}'.")
+            "index" or "writes" or "reads" => sort.ToLowerInvariant(),
+            _ => throw new McpException($"sort must be index, writes or reads, not '{sort}'.")
         };
 
         var timeline = trace.Store.Timeline;
@@ -182,7 +186,7 @@ public sealed class MemoryTools(McpDocumentResolver documents)
         var builder = new StringBuilder();
 
         builder.AppendLine($"memory history: {Format.Number(history.Blocks.Count)} watched blocks, " +
-                           $"{Format.Number(history.WriteCount)} writes");
+                           $"{Format.Number(history.WriteCount)} writes, {Format.Number(history.ReadCount)} reads by call");
 
         builder.AppendLine("A block is memory the query allocated and wrote to. Type iterator = an operator object, inline = " +
                            "carved from a larger");
@@ -194,6 +198,11 @@ public sealed class MemoryTools(McpDocumentResolver documents)
                            "of it, read as it");
 
         builder.AppendLine("is handed over and when that call returns. From and To span all of its calls.");
+
+        builder.AppendLine("Reads = the calls that read the block, one per call, each with the range from the lowest to the highest " +
+                           "byte it read.");
+
+        builder.AppendLine("A read is recorded on the memory it lands on, so memory reached through a pointer shows its own reads.");
 
         var selected = Enumerable.Range(0, history.Blocks.Count).Select(i => (Index: i, Block: history.Blocks[i]));
 
@@ -235,14 +244,18 @@ public sealed class MemoryTools(McpDocumentResolver documents)
 
         var blocks = selected.ToList();
 
-        if (byWrites)
+        if (order == "writes")
         {
             blocks = [.. blocks.OrderByDescending(b => b.Block.WriteCount)];
+        }
+        else if (order == "reads")
+        {
+            blocks = [.. blocks.OrderByDescending(b => history.GetReadRange(b.Index).Count)];
         }
 
         builder.AppendLine($"{blocks.Count} blocks selected");
 
-        var table = new TextTable("#", "Address", "Size", "Type", "Iterator", "Thread", "From", "To", "Writes", "Allocated in");
+        var table = new TextTable("#", "Address", "Size", "Type", "Iterator", "Thread", "From", "To", "Writes", "Reads", "Allocated in");
 
         foreach (var (index, entry) in blocks.Take(limit))
         {
@@ -255,6 +268,7 @@ public sealed class MemoryTools(McpDocumentResolver documents)
                       Format.Position(entry.FromPosition),
                       Format.Position(entry.ToPosition),
                       entry.WriteCount,
+                      history.GetReadRange(index).Count,
                       Format.Truncate(GetFunctionName(scope, timeline, entry.ReplayNodeIndex), width));
         }
 
@@ -271,7 +285,18 @@ public sealed class MemoryTools(McpDocumentResolver documents)
 
             var fieldOffset = field is null ? (int?)null : (int)Parse.Integer(field);
 
-            AppendBlock(builder, scope, timeline, history, blockIndex, fieldOffset, offset, writers, limit, fromPosition, toPosition);
+            AppendBlock(builder,
+                        scope,
+                        timeline,
+                        history,
+                        blockIndex,
+                        fieldOffset,
+                        reads,
+                        offset,
+                        writers,
+                        limit,
+                        fromPosition,
+                        toPosition);
         }
 
         return builder.ToString();
@@ -396,6 +421,7 @@ public sealed class MemoryTools(McpDocumentResolver documents)
                                     MemoryHistoryStore history,
                                     int block,
                                     int? field,
+                                    bool isReads,
                                     int offset,
                                     int writers,
                                     int limit,
@@ -405,6 +431,8 @@ public sealed class MemoryTools(McpDocumentResolver documents)
         var entry = history.Blocks[block];
 
         var writes = history.GetWrites(block);
+
+        var reads = history.GetReads(block);
 
         var byWriter = new Dictionary<string, int>();
 
@@ -419,22 +447,44 @@ public sealed class MemoryTools(McpDocumentResolver documents)
             byField[(write.Offset, write.Length)] = byField.GetValueOrDefault((write.Offset, write.Length)) + 1;
         }
 
+        var byReader = new Dictionary<string, int>();
+
+        var byRange = new Dictionary<(int Offset, int Length), int>();
+
+        foreach (var read in reads)
+        {
+            var reader = GetFunctionName(scope, timeline, read.ReplayNodeIndex);
+
+            byReader[reader] = byReader.GetValueOrDefault(reader) + 1;
+
+            byRange[(read.Offset, read.Length)] = byRange.GetValueOrDefault((read.Offset, read.Length)) + 1;
+        }
+
         builder.AppendLine();
 
         builder.AppendLine($"block {block} {Format.Hex(entry.Address)} size {entry.Size}: " +
-                           $"{Format.Number(writes.Count)} writes by {byWriter.Count} functions");
+                           $"{Format.Number(writes.Count)} writes by {byWriter.Count} functions, " +
+                           $"read in {Format.Number(reads.Count)} calls by {byReader.Count} functions");
 
-        var topWriters = byWriter.OrderByDescending(w => w.Value).Take(writers).Select(w => $"{w.Key} x{Format.Number(w.Value)}");
+        builder.AppendLine("writers: " + GetTop(byWriter, writers));
 
-        builder.AppendLine("writers: " + string.Join(", ", topWriters));
+        builder.AppendLine("most written fields (offset/length): " + GetTopRanges(byField, writers));
 
-        var topFields = byField.OrderByDescending(f => f.Value)
-                               .Take(writers)
-                               .Select(f => $"+0x{f.Key.Offset:X}/{f.Key.Length} x{Format.Number(f.Value)}");
+        if (reads.Count > 0)
+        {
+            builder.AppendLine("readers (calls): " + GetTop(byReader, writers));
 
-        builder.AppendLine("most written fields (offset/length): " + string.Join(", ", topFields));
+            builder.AppendLine("most read ranges (offset/length): " + GetTopRanges(byRange, writers));
+        }
 
         builder.AppendLine();
+
+        if (isReads)
+        {
+            AppendReads(builder, scope, timeline, reads, field, offset, limit, fromPosition, toPosition);
+
+            return;
+        }
 
         builder.AppendLine("writes (use offset and limit to page, field to follow one offset):");
 
@@ -472,6 +522,60 @@ public sealed class MemoryTools(McpDocumentResolver documents)
             }
         }
     }
+
+    private static void AppendReads(StringBuilder builder,
+                                    McpDocumentScope scope,
+                                    TraceTimeline timeline,
+                                    IReadOnlyList<MemoryHistoryRead> reads,
+                                    int? field,
+                                    int offset,
+                                    int limit,
+                                    TracePosition? fromPosition,
+                                    TracePosition? toPosition)
+    {
+        builder.AppendLine("reads, one per call: its first read, the range from the lowest to the highest byte it read and how many " +
+                           "reads it made");
+
+        builder.AppendLine("(use offset and limit to page, field to keep the ranges covering one offset):");
+
+        var shown = 0;
+
+        for (var index = Math.Max(offset, 0); index < reads.Count; index++)
+        {
+            var read = reads[index];
+
+            if ((fromPosition is { } first && read.Position < first) || (toPosition is { } last && read.Position > last))
+            {
+                continue;
+            }
+
+            if (field is { } wantedOffset && (wantedOffset < read.Offset || wantedOffset >= read.Offset + read.Length))
+            {
+                continue;
+            }
+
+            builder.AppendLine($"  {Format.Position(read.Position)} +0x{read.Offset:X}/{read.Length} x{Format.Number(read.Count)}" +
+                               $" by {GetFunctionName(scope, timeline, read.ReplayNodeIndex)} call {read.CallIndex}");
+
+            shown++;
+
+            if (shown >= limit)
+            {
+                builder.AppendLine($"  (stopped after {limit} reads)");
+
+                break;
+            }
+        }
+    }
+
+    private static string GetTop(Dictionary<string, int> counts, int count)
+        => string.Join(", ", counts.OrderByDescending(c => c.Value).Take(count).Select(c => $"{c.Key} x{Format.Number(c.Value)}"));
+
+    private static string GetTopRanges(Dictionary<(int Offset, int Length), int> counts, int count)
+        => string.Join(", ",
+                       counts.OrderByDescending(c => c.Value)
+                             .Take(count)
+                             .Select(c => $"+0x{c.Key.Offset:X}/{c.Key.Length} x{Format.Number(c.Value)}"));
 
     private static ulong? GetValue(ReadOnlySpan<byte> data) => data.Length switch
     {

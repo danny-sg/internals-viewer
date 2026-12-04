@@ -36,6 +36,8 @@ public sealed class QueryTreeRow
 
     public bool IsAddress { get; init; }
 
+    public bool IsId { get; init; }
+
     public bool IsHeld { get; init; }
 
     public bool IsRight { get; init; }

@@ -5,6 +5,7 @@ namespace InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 
 public sealed record TraceSortTable(ulong Iterator,
                                     ulong Rowset,
+                                    string RowsetClass,
                                     ulong Descriptor,
                                     ulong Cursor,
                                     IReadOnlyList<ulong> RecordPages,

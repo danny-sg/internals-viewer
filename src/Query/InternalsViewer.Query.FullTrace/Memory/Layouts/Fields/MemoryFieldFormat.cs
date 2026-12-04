@@ -79,6 +79,8 @@ public sealed class MemoryFieldFormat
 
     public string Text { get; }
 
+    public bool IsId => Segments is [{ Placeholder.Converter: HoBtConverter or ObjectConverter }];
+
     private List<Segment> Segments { get; }
 
     public static bool IsFormat(string fieldType) => fieldType.Contains(Start);
@@ -158,6 +160,11 @@ public sealed class MemoryFieldFormat
 
         return text.ToString();
     }
+
+    public (string Id, string? Name)? GetId(ulong value, IMemoryNameLookup? names)
+        => Segments is [{ Placeholder: { Converter: HoBtConverter or ObjectConverter } placeholder }]
+            ? (placeholder.GetId(value), placeholder.GetName(value, names))
+            : null;
 
     private static void Append(StringBuilder text, List<Segment> segments, EngineLayout layout, ulong value, IMemoryNameLookup? names)
     {
@@ -330,11 +337,19 @@ public sealed class MemoryFieldFormat
                     ? $"{sqlType}"
                     : $"{HexPrefix}{unsigned:X2}",
                 NamesConverter => Names!.TryGetValue(number, out var found) ? found : $"{number}",
-                HoBtConverter => names?.GetHoBtName(unsigned) is { } hobt ? $"{unsigned} ({hobt})" : $"{unsigned}",
-                ObjectConverter => names?.GetObjectName((int)number) is { } name ? $"{number} ({name})" : $"{number}",
+                HoBtConverter or ObjectConverter => GetName(value, names) is { } name ? $"{GetId(value)} ({name})" : GetId(value),
                 _ => IsSigned ? $"{number}" : $"{unsigned}"
             };
         }
+
+        public string GetId(ulong value) => Converter == HoBtConverter ? $"{(ulong)Read(value)}" : $"{Read(value)}";
+
+        public string? GetName(ulong value, IMemoryNameLookup? names) => Converter switch
+        {
+            HoBtConverter => names?.GetHoBtName((ulong)Read(value)),
+            ObjectConverter => names?.GetObjectName((int)Read(value)),
+            _ => null
+        };
 
         private string GetFlagsText(ulong value)
         {

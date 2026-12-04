@@ -107,6 +107,19 @@ public class MemoryFieldFormatTests
                       MemoryFieldFormat.Parse("{0:int:object}").GetText(EngineLayout.Latest, 7)));
     }
 
+    [Theory]
+    [InlineData("{0:ulong:hobt}", 72057594047234048UL, true, "72057594047234048|dbo.HeapTable")]
+    [InlineData("{0:int:object}", 7UL, true, "7|")]
+    [InlineData("{0:int}", 7UL, false, null)]
+    [InlineData("Object {0:int:object}", 7UL, false, null)]
+    public void An_Id_Format_Gives_The_Id_Apart_From_The_Name_It_Looks_Up(string text, ulong value, bool isId, string? expected)
+    {
+        var format = MemoryFieldFormat.Parse(text);
+
+        Assert.Equal((isId, expected),
+                     (format.IsId, format.GetId(value, new NameLookup()) is (var id, var name) ? $"{id}|{name}" : null));
+    }
+
     [Fact]
     public void HoBt_And_Object_Ids_Are_Read_As_Names()
         => Assert.Equal(("{0:ulong:hobt}", "{0:int:object}"),

@@ -131,7 +131,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                          ?? (type is not null && history.IsDeclaredArray(owner.Block)
                              ? new MemoryTab(type + ArraySuffix, type, MemoryTabLayout.Row)
                              : null)
-                         ?? (type is not null && history.Store.Layout.HasUserFields(type)
+                         ?? (type is not null && history.Store.Layout.HasFields(type)
                              ? new MemoryTab(type, type, MemoryTabLayout.Column)
                              : null);
 

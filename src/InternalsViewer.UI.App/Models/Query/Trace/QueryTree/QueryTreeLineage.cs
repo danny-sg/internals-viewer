@@ -11,6 +11,8 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
 
     public List<long> Updated { get; init; } = [];
 
+    public HashSet<long> Fed { get; init; } = [];
+
     public HashSet<long> GetRoute(long start) => GetRoute([start]);
 
     public HashSet<long> GetRoute(IEnumerable<long> starts)
@@ -25,7 +27,7 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
 
             Walk(start, n => Sources.GetValueOrDefault(n) ?? [], route);
 
-            Walk(start, n => uses[n], route);
+            Walk(start, n => n != start && Fed.Contains(n) ? [] : uses[n], route);
         }
 
         foreach (var node in route.ToList())
@@ -37,6 +39,39 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
         }
 
         return route;
+    }
+
+    public HashSet<long> GetFeeding(IEnumerable<long> starts)
+    {
+        var direct = new HashSet<long>();
+
+        foreach (var start in starts)
+        {
+            direct.Add(start);
+
+            Walk(start, n => Fed.Contains(n) ? [] : Sources.GetValueOrDefault(n) ?? [], direct);
+        }
+
+        var feeding = new HashSet<long>();
+
+        foreach (var fed in direct.Where(Fed.Contains))
+        {
+            Walk(fed, n => Sources.GetValueOrDefault(n) ?? [], feeding);
+        }
+
+        feeding.ExceptWith(direct);
+
+        foreach (var node in feeding.ToList())
+        {
+            if (Via.TryGetValue(node, out var via))
+            {
+                feeding.UnionWith(via);
+            }
+        }
+
+        feeding.ExceptWith(direct);
+
+        return feeding;
     }
 
     public HashSet<long> GetVia(IReadOnlySet<long> route)
@@ -68,7 +103,7 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
         {
             var ancestors = new HashSet<long>();
 
-            Walk(node, n => Sources.GetValueOrDefault(n) ?? [], ancestors);
+            Walk(node, n => Fed.Contains(n) ? [] : Sources.GetValueOrDefault(n) ?? [], ancestors);
 
             if (!ancestors.Overlaps(held))
             {

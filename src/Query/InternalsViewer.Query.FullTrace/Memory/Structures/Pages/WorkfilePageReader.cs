@@ -4,6 +4,7 @@ using InternalsViewer.Internals.Engine.Records.FixedVarRecordType;
 using InternalsViewer.Internals.Services.Loaders.Records.FixedVar;
 using InternalsViewer.Internals.Services.Pages.Parsers;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
@@ -45,6 +46,42 @@ public static class WorkfilePageReader
             : GetRecords(page, (offset, slot) => GetSortRecord(page, offset, slot, sortLayout));
 
         return new WorkfilePage(page, records, layout);
+    }
+
+    public static string? GetRecordText(MemoryHistoryStore store, ulong address, TracePosition position)
+    {
+        if (store.GetBlock(address, position) is not (>= 0 and var block) || store.Blocks[block].Size != PageData.Size)
+        {
+            return null;
+        }
+
+        var pageAddress = store.Blocks[block].Address;
+
+        var data = new byte[PageData.Size];
+
+        var reader = new MemoryHistoryReader(store, position);
+
+        if (reader.Read(pageAddress, data.AsSpan(0, PageHeader.Size)) != PageHeader.Size || data[0] != HeaderVersion)
+        {
+            return null;
+        }
+
+        var header = PageHeaderParser.Parse(data, true);
+
+        var tableSize = header.SlotCount * sizeof(ushort);
+
+        var tableStart = PageData.Size - tableSize;
+
+        if (header.PageType is not (PageType.WorkFile or PageType.Sort)
+            || tableSize > PageData.Size - PageHeader.Size
+            || reader.Read(pageAddress + (ulong)tableStart, data.AsSpan(tableStart)) != tableSize)
+        {
+            return null;
+        }
+
+        var slot = Array.IndexOf(new DataPage { Data = data, PageHeader = header }.OffsetTable, (ushort)(address - pageAddress));
+
+        return slot >= 0 ? $"0x{address:X} ({header.PageTypeName} Page Slot {slot})" : null;
     }
 
     public static PageType? GetPageType(MemoryHistoryStore store, int block)

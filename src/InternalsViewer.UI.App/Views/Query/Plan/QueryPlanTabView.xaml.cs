@@ -226,6 +226,7 @@ public sealed partial class QueryPlanTabView : UserControl, IDisposable
             p.EmittingNodes = ViewModel?.EmittingPlanNodes;
             p.CurrentStep = ViewModel?.CurrentGuideMarker;
             p.IsFullTrace = ViewModel?.IsFullTrace == true;
+            p.IsGuideMode = ViewModel?.Layout.IsGuideMode == true;
             p.ShowActivity(ViewModel?.PlanActivity ?? PlanActivity.Empty);
             p.Events = ViewModel?.Events;
             p.AreAnnotationsVisible = ViewModel?.IsAnnotationsVisible == true;
@@ -337,6 +338,7 @@ public sealed partial class QueryPlanTabView : UserControl, IDisposable
             planControl.EmittingNodes = viewModel.EmittingPlanNodes;
             planControl.CurrentStep = viewModel.CurrentGuideMarker;
             planControl.IsFullTrace = viewModel.IsFullTrace;
+            planControl.IsGuideMode = viewModel.Layout.IsGuideMode;
             planControl.ShowActivity(viewModel.PlanActivity);
             planControl.Events = viewModel.Events;
             planControl.AreAnnotationsVisible = viewModel.IsAnnotationsVisible;
@@ -602,6 +604,8 @@ public sealed partial class QueryPlanTabView : UserControl, IDisposable
     {
         if (e.PropertyName == nameof(QueryLayoutViewModel.IsGuideMode))
         {
+            ApplyToPlans(p => p.IsGuideMode = ViewModel?.Layout.IsGuideMode == true);
+
             DispatcherQueue.TryEnqueue(FitPlan);
         }
     }

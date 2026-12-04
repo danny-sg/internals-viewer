@@ -323,12 +323,7 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
     private double GetRaisedTop(QueryTreeLayoutNode node, QueryTreeLayoutNode child, double column, double top)
     {
-        if (!Tree.IsLeftRight
-            || child.Container is not { } own
-            || own != child.Node.Id
-            || node.Container is not { } container
-            || container == own
-            || !Tree.ById.TryGetValue(container, out var root))
+        if (node.GetRaisedContainer(child) is not { } root)
         {
             return top;
         }

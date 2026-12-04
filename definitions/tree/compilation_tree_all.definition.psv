@@ -41,6 +41,7 @@ Version|All
 #     is not recorded, such as the references the compiled plan registers.
 # Hide|<Stage>|<Class>
 #     when Stage is selected, objects of Class, or of a class derived from it, are left out with everything only they lead to.
+#     An object reached through a field turned on in the field menu is still shown.
 # Role|<Operator Class>|<Child Index>|<Label>
 #     the child of an expression whose operator is Operator Class, at Child Index of its children, plays the part Label. Use
 #     it where an operator keeps a part, such as its TOP, in a fixed child slot. The {Role} key shows it.
@@ -327,6 +328,13 @@ Version|All
 # Hash Table|<Class>
 #     a Class object is a hash table. Its box lists its partitions as Partitions, each a box of its own that lists the
 #     bucket pages, bitmap pages and workfile pages it uses, read the way the Hash Table document reads them.
+# Sort Table|<Class>
+#     a Class object describes a sort. Its box lists the record pages and compare pages of the sort it belongs to, read
+#     the way the Sort Table document reads them. The page holding the row its rowset is on is highlighted.
+# Sort Insert|<Class>
+#     a Class object inserts the rows it is given into the sort of the iterator it belongs to, such as the row a sort's
+#     push executor writes. The record pages of that sort take their values from the columns it writes, so a value read
+#     back out of the sort leads to where it was inserted from.
 # Record|<Class>|<Field>|<Slot Field>
 #     Field of a Class object points at a record on a buffer pool page, such as the row a rowset is on. The box shows the
 #     record as page and slot, as a value it refers to. Slot Field is optional: with it, Field points at the page's
@@ -528,9 +536,13 @@ Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link
 Field|CQScanRowsetNew|Row Bindings|Own,Collapse,Optional
 Field|CQScanRowsetNew|Client Row|Own,Used:Query Run,Object Link
 Field|CQScanRowsetNew|Rowset|On
+Field|CQScanSortNew|Rowset|Own,Right,Container
+Field|CQScanSortNew|Push Row Executor|Own,Right,Container
+Field|CQScanSortNew|First Row Executor|Own,Right,Collapse,Container
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
 Field|CQScanTopNew|Top Count Expression|Own,Collapse
+Field|CQScanTopSortNew|Top Count|Property
 Field|CQueryExecContext|Query Scan|On
 Field|CQueryScan|Query Scan Context|Skip
 Field|CQueryScan|Root Iterator|On
@@ -561,6 +573,7 @@ Field|CValHashSwitch|Reader|Link
 Field|CValParamNth|Parameter Table|On
 Field|CValRefPrefetch|Producer|Skip
 Field|CValRefPrefetch|Storage Reference|Name From
+Field|CValRow|Bindings|Own,Container
 Field|CValRowHash|Bindings|Own,Container
 Field|CValSetRange|Range Interval|Container
 Field|CValSetRange|Rowset|Link
@@ -571,7 +584,7 @@ Field|CXCodeInst|Stack Change|Stack
 Field|CXCodeInst|Operands|Container
 Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
 Field|CXStmtQuery|Output Executor|Own,Used:Query Run
-Field|CXStmtQuery|Query Scan|On
+Field|CXStmtQuery|Query Scan|On,Own
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
@@ -583,7 +596,10 @@ Field|RowsetNewSS|Predicate|Collapse
 Field|RowsetNewSS|Row|Own
 Field|RowsetNewSS|First Accessor|Optional
 Field|RowsetNewSS|Last Accessor|Optional
+Field|RowsetSorted|Sort Descriptor|Own
+Field|RowsetTopN|Top N Descriptor|Own
 Field|SingleColAccessor|Bindings|Own
+Field|TOPNDES|Sort Descriptor|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
 Evaluation Stack|CEsExec|Evaluation Stack|Program|Maximum Stack Depth
 Owner Name|RowsetNewSS|Plan Object.Table Alias
@@ -627,6 +643,8 @@ Value|CObjName|{Name}
 Binding|*::PvalInvokeSpecific|0|CValRefComp|Interface|CValRef|Bound Value
 Fill|RowsetNewSS::FetchNextRow|0|5
 No Fill|RowsetNewSS::FetchNextRow|0x40EC6
+Fill|RowsetSorted::GetData|0|3
+Fill|RowsetTopN::GetData|0|3
 Fill|CValOdsRow::SetDataX|2|0|Direct Select
 Fill|CColMetaData::CCols|1|0
 Fill Writer|CColMetaData::CCols|0|CValOdsRow::SetDataX|0
@@ -646,13 +664,14 @@ Class Text|CValOdsRow|{Name}|
 Class Text|CVal|{Name}|{Value},{!Value}Operand {Index}
 Class Text|ParamID|{Value}|{Value Type}
 Class Text|CRangeEnumeratorMult::CRangeElem|Range|{Value}
-Class Text|CColMetaDataCached|ODS Row|
+Class Text|CColMetaDataCached|TDS Buffer|
 Class Text|CEsExec|{Field?Name}|
 Class Text|FastFunction|{Function}|{Match}
 Class Text|COneColMD|{Column}|{Value}
 Class Text|Prefetch Buffer Slot|{Name}|{Value}
 Class Text|Evaluation Stack Slot|{Name}|{Value}
 Class Text|Hash Table Page|{Name}|{Name}
+Class Text|Sort Table Page|{Name}|{Name}
 Class Text|CHashWorkfilePartitionInstance|Partition {Index}|
 Class Text|ColumnBinding|{Value?Ordinal}|{Type}
 Headings|CXCodeInst|Handler|Operand|Stack
@@ -681,11 +700,15 @@ Read|CValSSInRow|Record
 Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
 Record|HeapRowObject|Buffer|Slot
+Record|RowsetSorted|Row
+Record|RowsetTopN|Row
 Hash Row|CValHash|Partition
 HoBt Name|CTableAlias|HoBt Id
 Column Name|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Same Column|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Hash Table|CHashWorkfilePartitionGroup
+Sort Table|SORTDES
+Sort Insert|CValRowNoHrow
 Object Name|CTableMetadata|Object Id
 Arguments|BlContainsStrStr|String,Pattern,Escape
 Arguments|StrLikeRangeStartStr|Pattern,Escape

@@ -50,6 +50,40 @@ public class QueryTreeValueRouteTests
                      (QueryTreeValueRoute.Create([20], scene).IsActual(fill), QueryTreeValueRoute.Create([20, 21], scene).IsActual(fill)));
     }
 
+    [Fact]
+    public void A_Value_Read_From_A_Fed_Node_Is_Actual_From_That_Node_And_What_Fed_It_Earlier_Is_Sourced()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>>
+                                           {
+                                               [2] = [1, 5],
+                                               [3] = [2],
+                                               [6] = [3],
+                                               [4] = [6],
+                                               [5] = [4]
+                                           },
+                                           new Dictionary<long, IReadOnlyList<long>>())
+        {
+            Fed = [3]
+        };
+
+        List<QueryTreeNode> nodes =
+        [
+        Node(10, new QueryTreeRow { Name = "Scan Slot", Node = 1, IsHeld = true }),
+        Node(20, new QueryTreeRow { Name = "Binding", Node = 2 }),
+        Node(30, new QueryTreeRow { Name = "Record Page", Node = 3, IsHeld = true }),
+        Node(40, new QueryTreeRow { Name = "Sort Slot", Node = 4, IsHeld = true }),
+        Node(50, new QueryTreeRow { Name = "Load", Node = 5 }),
+        Node(60, new QueryTreeRow { Name = "Rowset", Node = 6 })
+        ];
+
+        var scene = new QueryTreeScene(nodes, [], [], [], 0, 0, -1) { Lineage = lineage };
+
+        var route = QueryTreeValueRoute.Create([4], scene);
+
+        Assert.Equal(("1,2,5", true, true, true),
+                     (string.Join(",", route.Sourced.Order()), route.IsActualNode(3), route.IsActualNode(6), route.IsActualNode(4)));
+    }
+
     private static QueryTreeNode Node(long node, params QueryTreeRow[] rows)
         => new() { Id = node, Name = $"Node {node}", Detail = string.Empty, Rows = rows };
 }

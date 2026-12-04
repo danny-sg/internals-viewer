@@ -18,6 +18,8 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Graph;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks;
@@ -348,7 +350,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              wrappers,
                                                              h => StorageIds.GetHoBt(h)?.Name,
                                                              o => StorageIds.GetObjectName(o),
-                                                             (h, c) => StorageIds.GetColumnName(h, c)))];
+                                                             (h, c) => StorageIds.GetColumnName(h, c),
+                                                             i => TraceSortTableReader.GetPages(MemoryHistory, AddressMap, i)))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
@@ -398,7 +401,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         => BufferPool.GetFrameReference(address, position) is { } reference
            && BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
             ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
-            : null;
+            : WorkfilePageReader.GetRecordText(MemoryHistory, address, position);
 
     private string? GetBufferRecordText(ulong buffer, int slot, TracePosition position)
         => slot >= 0 && BufferPool.GetReference(buffer, position) is { IsBuffer: true } reference

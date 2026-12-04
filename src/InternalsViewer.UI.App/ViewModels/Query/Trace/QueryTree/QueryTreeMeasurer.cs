@@ -79,27 +79,29 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
     private static void KeepInsideSidesOutside(QueryTreeLayoutNode node, List<QueryTreeLayoutNode> inside)
     {
+        var aboveRight = node.ContainedWidth;
+
         foreach (var child in inside)
         {
-            if (child.GetSide() is not { Count: > 0 } childSide || childSide.TrueForAll(c => c.Container == node.Container))
+            if (child.GetSide() is { Count: > 0 } childSide && !childSide.TrueForAll(c => c.Container == node.Container))
             {
-                continue;
+                var right = child.GetRaisedContainer(childSide[0]) is not null ? aboveRight : node.ContainedWidth;
+
+                var shift = right - (node.GetInsideLeft(child) + child.Inset + child.MainWidth + child.SideShift);
+
+                if (shift > 0)
+                {
+                    child.SideShift += shift;
+
+                    child.Width = Math.Max(child.Width,
+                                           child.MainWidth + child.GetSideGap(childSide) + childSide.Max(c => c.Before)
+                                           + childSide.Max(c => c.Width)
+                                           + child.SideShift
+                                           + child.Inset);
+                }
             }
 
-            var shift = node.ContainedWidth - (node.GetInsideLeft(child) + child.Inset + child.MainWidth + child.SideShift);
-
-            if (shift <= 0)
-            {
-                continue;
-            }
-
-            child.SideShift += shift;
-
-            child.Width = Math.Max(child.Width,
-                                   child.MainWidth + child.GetSideGap(childSide) + childSide.Max(c => c.Before)
-                                   + childSide.Max(c => c.Width)
-                                   + child.SideShift
-                                   + child.Inset);
+            aboveRight = Math.Max(aboveRight, node.GetInsideLeft(child) + child.Inset + child.Width);
         }
     }
 

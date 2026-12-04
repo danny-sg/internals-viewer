@@ -185,6 +185,11 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
     public double GetNearColumn(List<QueryTreeLayoutNode> near)
         => NodeOffset + Node.Width + GetLaneSpace(GetOwnedSets(), true) + GetSideGap(near) + near.Max(c => c.Before);
 
+    public QueryTreeLayoutNode? GetRaisedContainer(QueryTreeLayoutNode side)
+        => Tree.IsLeftRight && side.Container is { } own && own == side.Node.Id && Container is { } container && container != own
+            ? Tree.ById.GetValueOrDefault(container)
+            : null;
+
     private static int GetEdges(long? upper, long? lower)
         => upper is not null && upper == lower ? 0 : (upper is null ? 0 : 1) + (lower is null ? 0 : 1);
 

@@ -4,6 +4,7 @@ using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Usage;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
@@ -20,7 +21,13 @@ public static class TraceSortTableReader
 
     private const string RowsetClass = "RowsetSorted";
 
+    private const string TopNRowsetClass = "RowsetTopN";
+
+    private const string TopNDescriptorClass = "TOPNDES";
+
     private const string DescriptorClass = "SORTDES";
+
+    public static bool IsIterator(EngineLayout layout, string? className) => layout.IsClass(className, IteratorClass);
 
     public static ulong? GetIterator(MemoryHistoryStore store, AddressMap addressMap, IEnumerable<TraceOperatorLifetime> lifetimes)
     {
@@ -31,7 +38,7 @@ public static class TraceSortTableReader
                 if (store.GetBlock(instance, lifetime.Constructed.Position) is >= 0 and var block
                     && store.Blocks[block] is { } info
                     && info.Address == instance
-                    && addressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition) == IteratorClass)
+                    && IsIterator(store.Layout, addressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition)))
                 {
                     return instance;
                 }
@@ -79,7 +86,7 @@ public static class TraceSortTableReader
 
             if (info.Iterator == iterator)
             {
-                blocks.Add((block, GetMemoryCategory(addressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition))));
+                blocks.Add((block, GetMemoryCategory(store.Layout, addressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition))));
             }
         }
 
@@ -87,6 +94,7 @@ public static class TraceSortTableReader
     }
 
     public static TraceSortTable? Read(MemoryHistoryStore store,
+                                       AddressMap addressMap,
                                        IReadOnlyList<(int Block, TraceSortPartType Type)> pages,
                                        ulong iterator,
                                        TracePosition position)
@@ -100,7 +108,9 @@ public static class TraceSortTableReader
             return null;
         }
 
-        TryRead(memory, rowset, layout.SortRowset.DescriptorField, out ulong descriptor);
+        var rowsetClass = IsTopNRowset(store, addressMap, rowset, position) ? TopNRowsetClass : RowsetClass;
+
+        var descriptor = ReadDescriptor(memory, layout, rowset, rowsetClass == TopNRowsetClass);
 
         var cursor = 0UL;
 
@@ -123,6 +133,7 @@ public static class TraceSortTableReader
 
         return new TraceSortTable(iterator,
                                   rowset,
+                                  rowsetClass,
                                   descriptor < TraceAddress.MinimumAddress ? 0 : descriptor,
                                   cursor,
                                   recordPages,
@@ -131,15 +142,35 @@ public static class TraceSortTableReader
                                   runs);
     }
 
-    private static string? GetMemoryCategory(string? label) => label switch
+    private static string? GetMemoryCategory(EngineLayout layout, string? label) => label switch
     {
         WorkfilePageReader.ClassName => "Record Pages",
         ComparePageClass => "Compare Pages",
-        RowsetClass => "Rowset",
+        RowsetClass or TopNRowsetClass => "Rowset",
+        TopNDescriptorClass => "Top N Descriptor",
         DescriptorClass => "Sort Descriptor",
-        IteratorClass => "Sort Iterator",
+        _ when IsIterator(layout, label) => "Sort Iterator",
         _ => null
     };
+
+    private static bool IsTopNRowset(MemoryHistoryStore store, AddressMap addressMap, ulong rowset, TracePosition position)
+        => store.GetBlock(rowset, position) is >= 0 and var block
+           && store.Blocks[block] is { } info
+           && addressMap.GetLabel(info.Address, info.FromPosition, info.ToPosition) == TopNRowsetClass;
+
+    private static ulong ReadDescriptor(MemoryHistoryReader memory, EngineLayout layout, ulong rowset, bool isTopN)
+    {
+        if (!isTopN)
+        {
+            return TryRead(memory, rowset, layout.SortRowset.DescriptorField, out ulong descriptor) ? descriptor : 0;
+        }
+
+        return TryRead(memory, rowset, layout.TopNRowset.DescriptorField, out ulong topN)
+               && topN >= TraceAddress.MinimumAddress
+               && TryRead(memory, topN, layout.TopNRowset.SortDescriptorField, out ulong sort)
+            ? sort
+            : 0;
+    }
 
     private static List<TraceSortEntry> ReadEntries(ITraceMemoryReader memory, List<ulong> pages)
     {

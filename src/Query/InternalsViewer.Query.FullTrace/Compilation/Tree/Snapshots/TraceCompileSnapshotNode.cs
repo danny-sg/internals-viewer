@@ -98,6 +98,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsHeld { get; init; }
 
+    public bool IsFed { get; init; }
+
     public bool IsUpdated { get; init; }
 
     public string? Value { get; init; }

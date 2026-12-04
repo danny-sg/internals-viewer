@@ -259,7 +259,6 @@
                               MinZoomFactor="0.25"
                               MaxZoomFactor="4.0"
                               Background="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}"
-                              Padding="8"
                               IsTabStop="True"
                               UseSystemFocusVisuals="False"
                               ContextRequested="OnPlanContextRequested"

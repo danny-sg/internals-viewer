@@ -106,6 +106,10 @@ public sealed class QueryTreeNode
 
     public Action? ToggleContainer { get; init; }
 
+    public Action? SetStart { get; init; }
+
+    public Action? ClearStart { get; init; }
+
     public Action? StepBack { get; init; }
 
     public Action? Step { get; init; }

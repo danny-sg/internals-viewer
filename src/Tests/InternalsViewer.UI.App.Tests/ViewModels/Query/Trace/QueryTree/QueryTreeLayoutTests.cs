@@ -617,6 +617,41 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Container_Raised_Beside_Its_Parent_Container_Sits_Right_Of_The_Nodes_Hanging_Out_Of_It()
+    {
+        static QueryTreeNode Member(int id, int container, string name, params string[] rows) => new()
+        {
+            Id = id,
+            Name = name,
+            Detail = string.Empty,
+            Container = container,
+            Rows = [.. rows.Select(r => new QueryTreeRow { Name = r })]
+        };
+
+        var plan = Member(3, 1, "CXteScalar", "Input 0", "Compiled Plan");
+
+        var (scan, scalar) = (Node(4), Node(5));
+
+        var scene = Build([new(Member(1, 1, "CQScanProfileNew", "Plan Object"), -1, false),
+                           new(Member(2, 1, "CQScanComputeScalarNew", "Inputs"), 1, false, IsOwned: true),
+                           new(plan, 1, false, 0),
+                           new(scan, 3, false, 0),
+                           new(scalar, 3, false, 1),
+                           new(Member(6, 6, "CQScanProfileNew", "Plan Object", "Inputs"), 2, false, 0),
+                           new(Member(7, 6, "CQScanTableScanNew", "Rowset", "Client Row", "Prefetch Buffer", "Current Row"),
+                               6,
+                               false,
+                               IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var raised = scene.Containers.Single(c => c.Node == 6);
+
+        Assert.Equal((false, true),
+                     (scene.Nodes.Exists(n => n.Container != 6 && Overlaps(n.X, n.Y, n.Width, n.Height, raised)),
+                      raised.Y < scan.Y));
+    }
+
+    [Fact]
     public void A_Plan_Object_Hangs_Below_Its_Iterator_And_Keeps_Its_Container_Clear_Of_The_Inputs()
     {
         var profile = new QueryTreeNode { Id = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };

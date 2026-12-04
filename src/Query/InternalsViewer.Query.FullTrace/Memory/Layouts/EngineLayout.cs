@@ -105,6 +105,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public SortRowsetLayout SortRowset { get; } = new(Get(structures, "RowsetSorted"));
 
+    public TopNRowsetLayout TopNRowset { get; } = new(Get(structures, "RowsetTopN"), Get(structures, "TOPNDES"));
+
     public SortDescriptorLayout SortDescriptor { get; } = new(Get(structures, "SORTDES"));
 
     public SortEntryLayout SortEntry { get; } = new(Get(structures, "SortEntry"));
@@ -157,6 +159,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     public bool IsClass(string? className, string baseClass) => GetClassChain(className).Any(s => s.Name == baseClass);
 
     public bool HasUserFields(string? className) => GetClassChain(className).Any(s => s.HasUserFields);
+
+    public bool HasFields(string? className) => GetClassChain(className).Any(s => s.Fields.Count > 0);
 
     public List<string> GetClassNames(string? className) => [.. GetClassChain(className).Select(s => s.Name)];
 
@@ -744,6 +748,13 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField DescriptorField { get; } = structure.Get("Sort Descriptor");
 
         public IReadOnlyList<MemoryField> Fields => structure.Fields;
+    }
+
+    public sealed class TopNRowsetLayout(MemoryStructure rowset, MemoryStructure descriptor)
+    {
+        public MemoryField DescriptorField { get; } = rowset.Get("Top N Descriptor");
+
+        public MemoryField SortDescriptorField { get; } = descriptor.Get("Sort Descriptor");
     }
 
     public sealed class SortDescriptorLayout(MemoryStructure structure)

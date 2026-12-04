@@ -1,3 +1,6 @@
+using InternalsViewer.Query.FullTrace.Memory.Address;
+using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Tests.Memory.History;
@@ -17,6 +20,8 @@ public class TraceSortTableReaderTests
     private const ulong RecordPage = 0x40000;
 
     private const ulong ComparePage = 0x50000;
+
+    private const ulong TopNDescriptor = 0x60000;
 
     private const ulong EntrySize = 0x28;
 
@@ -78,15 +83,37 @@ public class TraceSortTableReaderTests
         Assert.Null(table.FindPart(0x90000, 0x100));
     }
 
-    private static TraceSortTable Read(ulong currentList = Second, ulong cursor = 0)
+    [Fact]
+    public void A_Top_N_Rowset_Reaches_Its_Sort_Descriptor_Through_Its_Top_N_Descriptor()
+    {
+        var table = Read(isTopN: true);
+
+        Assert.Equal(("RowsetTopN", Descriptor), (table.RowsetClass, table.Descriptor));
+
+        Assert.Equal(["Run 1", "Current List"], table.Runs.Select(r => r.Field.Name));
+    }
+
+    [Theory]
+    [InlineData("CQScanSortNew", true)]
+    [InlineData("CQScanTopSortNew", true)]
+    [InlineData("CQScanRangeNew", false)]
+    [InlineData(null, false)]
+    public void A_Sort_Table_Opens_For_A_Sort_Or_A_Top_N_Sort_Iterator(string? className, bool expected)
+        => Assert.Equal(expected, TraceSortTableReader.IsIterator(EngineLayout.Latest, className));
+
+    private static TraceSortTable Read(ulong currentList = Second, ulong cursor = 0, bool isTopN = false)
     {
         var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(Iterator, 0x238),
                                                     MemoryHistoryStoreHelper.Block(Rowset, 0x470),
                                                     MemoryHistoryStoreHelper.Block(Descriptor, 0x260),
                                                     MemoryHistoryStoreHelper.Block(RecordPage, 0x2000),
-                                                    MemoryHistoryStoreHelper.Block(ComparePage, 0x2000)],
+                                                    MemoryHistoryStoreHelper.Block(ComparePage, 0x2000),
+                                                    MemoryHistoryStoreHelper.Block(TopNDescriptor, 0x50)],
                                                    [(1, Iterator + 0x48, Pointer(Rowset)),
-                                                    (1, Rowset + 0x18, Pointer(Descriptor)),
+                                                    .. isTopN
+                                                        ? [(1UL, Rowset + 0x10, Pointer(TopNDescriptor)),
+                                                           (1UL, TopNDescriptor + 0x20, Pointer(Descriptor))]
+                                                        : new[] { (1UL, Rowset + 0x18, Pointer(Descriptor)) },
                                                     (1, Descriptor + 0x78, Pointer(First)),
                                                     (1, Descriptor + 0x170, Pointer(cursor)),
                                                     (1, Descriptor + 0x178, Pointer(currentList)),
@@ -101,7 +128,12 @@ public class TraceSortTableReaderTests
             (MemoryHistoryStoreHelper.GetBlock(store, ComparePage), TraceSortPartType.ComparePage)
         ];
 
-        return TraceSortTableReader.Read(store, pages, Iterator, At(5))!;
+        var topNRowset = new AddressEntry(Rowset, 1, 0, 0, At(1), TracePosition.Unknown, -1, 9, AddressMapOperation.Constructed,
+                                          "RowsetTopN");
+
+        var addressMap = isTopN ? AddressMap.Build([topNRowset], _ => null) : AddressMap.Empty;
+
+        return TraceSortTableReader.Read(store, addressMap, pages, Iterator, At(5))!;
     }
 
     private static IEnumerable<(ulong Sequence, ulong Address, byte[] Bytes)> Entry(ulong entry, ulong record, ulong next)

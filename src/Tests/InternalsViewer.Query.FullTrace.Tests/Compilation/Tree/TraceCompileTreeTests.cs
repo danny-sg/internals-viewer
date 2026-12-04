@@ -11,6 +11,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
 using InternalsViewer.Query.FullTrace.Replay.Native;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
@@ -106,6 +107,8 @@ public class TraceCompileTreeTests
 
     private const ulong RecordAddress = 0x1F4_0002_8079;
 
+    private const string SortRecord = "0x1F400028079 (Sort Page Slot 3)";
+
     private const ulong DirectValues = 0x1F4_0002_9000;
 
     private const ulong FastFunctions = 0x1F4_0002_A000;
@@ -117,6 +120,14 @@ public class TraceCompileTreeTests
     private const ulong Partition = 0x1F4_0002_D000;
 
     private const ulong WorkfilePage = 0x1F4_0002_E000;
+
+    private const ulong SortPage = 0x1F4_0002_8000;
+
+    private const ulong ComparePage = 0x1F4_0002_F000;
+
+    private const ulong TopNDescriptor = 0x1F4_0003_0000;
+
+    private const ulong SortDescriptor = 0x1F4_0003_1000;
 
     private const ulong CompareHandler = 0x7FF8_0000_5000;
 
@@ -1426,6 +1437,42 @@ public class TraceCompileTreeTests
                       nodes.Any(n => n.Address == Compiled)));
     }
 
+    [Fact]
+    public void A_Run_Hangs_The_Query_Scan_Below_The_Statement_That_Owns_It()
+    {
+        const ulong Statement = Top;
+
+        const ulong Scan = Iterator;
+
+        var store = BuildWithReads([Block(Statement, 0x100, 1), Block(Scan, 0x200, 140)],
+                                   [(150, Statement + 0xC0, BitConverter.GetBytes(Scan)),
+                                    (160, Statement + 0x0C, [1])],
+                                   [],
+                                   Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)));
+
+        Dictionary<ulong, string> classes = new() { [Statement] = "CXStmtSelect", [Scan] = "CQueryScan" };
+
+        TraceStage[] stages =
+        [
+            Compile,
+            Stage("Execution Setup", 120, 200, TraceStageRole.Execution),
+            Stage("Query Run", 160, 190, TraceStageRole.Run, 1),
+            Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
+        ];
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          stages,
+                                          [Construct(Statement, "CXStmtSelect", 110), Construct(Scan, "CQueryScan", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var nodes = tree.GetSnapshot(At(160), 2).Nodes;
+
+        var scan = nodes.Single(n => n.Address == Scan);
+
+        Assert.Equal((nodes.Single(n => n.Address == Statement).Key, "Query Scan", true), (scan.Parent, scan.Field, scan.IsOwned));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -1569,6 +1616,53 @@ public class TraceCompileTreeTests
 
         Assert.Equal(((long?)Wrapper, (long?)Wrapper, (long?)null),
                      (GetNode(snapshot, Wrapper).Container, GetNode(snapshot, Iterator).Container, GetNode(snapshot, Child).Container));
+    }
+
+    [Fact]
+    public void A_Plan_Object_Joins_The_Container_Of_Its_Operator_When_Its_Parents_Plan_Object_Also_Leads_To_It()
+    {
+        var store = Build([Block(Wrapper, 0xE8, 140),
+                           Block(Wrapped, 0x10, 140),
+                           Block(Iterator, 0xE8, 140),
+                           Block(Children, 0x10, 140),
+                           Block(Child, 0xE8, 140),
+                           Block(Top, 0xB0, 50),
+                           Block(Inputs, 0x10, 50),
+                           Block(Range, 0x1E8, 50)],
+                          [(50, Top + 0x18, BitConverter.GetBytes(Inputs)),
+                           (50, Inputs, BitConverter.GetBytes(Range)),
+                           (150, Wrapper + 0x08, BitConverter.GetBytes(Wrapped)),
+                           (150, Wrapper + 0x10, BitConverter.GetBytes(Top)),
+                           (150, Wrapped, BitConverter.GetBytes(Iterator)),
+                           (150, Iterator + 0x08, BitConverter.GetBytes(Children)),
+                           (150, Iterator + 0x20, [1]),
+                           (150, Children, BitConverter.GetBytes(Child)),
+                           (150, Child + 0x10, BitConverter.GetBytes(Range)),
+                           (150, Child + 0x20, [1])]);
+
+        Dictionary<ulong, string> classes = new() { [Top] = "CXteTop", [Range] = "CXteRange" };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Wrapper, "CQScanProfileNew", 140),
+                                           Construct(Iterator, "CQScanTopNew", 140),
+                                           Construct(Child, "CQScanProfileNew", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["CQScanProfileNew"] = new HashSet<string> { "Plan Object" },
+                                                ["CXteTop"] = new HashSet<string> { "Inputs" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>());
+
+        var nodes = tree.GetSnapshot(At(160), 1, fields).Nodes;
+
+        var (parentPlan, plan) = (nodes.Single(n => n.Address == Top), nodes.Single(n => n.Address == Range));
+
+        Assert.Equal(((long?)Wrapper, (long?)Child, (long)Child, "Plan Object", true),
+                     (parentPlan.Container, plan.Container, plan.Parent, plan.Field, parentPlan.Links.Contains(plan.Key)));
     }
 
     [Fact]
@@ -2146,6 +2240,78 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Top_N_Rowset_Shows_The_Sort_Record_Its_Last_Fill_Copied_Into_The_Row_Buffer()
+    {
+        var snapshot = BuildTopNFetch().GetSnapshot(At(160));
+
+        var buffer = snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer");
+
+        var rowset = snapshot.Nodes.Single(n => n.Address == Rowset);
+
+        Assert.Equal(("RowsetTopN", SortRecord, true), (rowset.LayoutClass, rowset.Value, buffer.Sources.Contains(rowset.Key)));
+    }
+
+    [Fact]
+    public void A_Sort_Descriptor_Lists_The_Pages_Of_Its_Sort_And_Marks_The_Page_Its_Row_Is_On()
+    {
+        var snapshot = BuildTopNSort().GetSnapshot(At(160));
+
+        var descriptor = snapshot.Nodes.Single(n => n.Address == SortDescriptor);
+
+        var record = snapshot.Nodes.Single(n => n.Field == "Record Pages");
+
+        var compare = snapshot.Nodes.Single(n => n.Field == "Compare Pages");
+
+        var rowset = snapshot.Nodes.Single(n => n.Address == Rowset);
+
+        Assert.Equal((descriptor.Key, descriptor.Key, SortPage, ComparePage, true, false, true),
+                     (record.Parent,
+                      compare.Parent,
+                      record.Address,
+                      compare.Address,
+                      record.IsCurrent,
+                      compare.IsCurrent,
+                      rowset.Sources.Contains(record.Key)));
+    }
+
+    [Fact]
+    public void A_Sort_Descriptor_Lists_No_Pages_That_Are_Freed()
+    {
+        var snapshot = BuildTopNSort(pagesFreedAt: 158).GetSnapshot(At(160));
+
+        Assert.DoesNotContain(snapshot.Nodes, n => n.Field is "Record Pages" or "Compare Pages");
+    }
+
+    [Fact]
+    public void A_Sort_Insert_Feeds_The_Record_Pages_Of_Its_Sort_From_The_Column_The_Store_Writes()
+    {
+        var snapshot = BuildSortInsert().GetSnapshot(At(160));
+
+        var load = snapshot.Nodes.Single(n => n.Address == Instructions);
+
+        var store = snapshot.Nodes.Single(n => n.Address == Instructions + 0x20);
+
+        var binding = snapshot.Nodes.Single(n => n.Address == Columns);
+
+        var page = snapshot.Nodes.Single(n => n.Field == "Record Pages");
+
+        Assert.Equal(($"{load.Key}", true, $"{binding.Key}", true),
+                     (string.Join(",", binding.Sources), binding.Via.Contains(store.Key), string.Join(",", page.Sources), page.IsFed));
+    }
+
+    [Fact]
+    public void A_Sorted_Rowset_Shows_The_Record_Its_Row_Points_At_On_A_Record_Page()
+    {
+        var snapshot = BuildSortInsert().GetSnapshot(At(160));
+
+        var rowset = snapshot.Nodes.Single(n => n.Address == Rowset);
+
+        var page = snapshot.Nodes.Single(n => n.Field == "Record Pages");
+
+        Assert.Equal((SortRecord, true, true), (rowset.Value, rowset.Sources.Contains(page.Key), page.IsHeld));
+    }
+
+    [Fact]
     public void A_Fill_Updates_Its_Buffer_But_Not_The_Rows_It_Copied_From()
     {
         var tree = BuildFetch();
@@ -2218,20 +2384,6 @@ public class TraceCompileTreeTests
     {
         const ulong Row = Table;
 
-        var column = new byte[0x50];
-
-        BitConverter.GetBytes(4).CopyTo(column, 0x00);
-
-        BitConverter.GetBytes((ushort)1).CopyTo(column, 0x04);
-
-        BitConverter.GetBytes(8).CopyTo(column, 0x28);
-
-        BitConverter.GetBytes((ushort)4).CopyTo(column, 0x3C);
-
-        column[0x3E] = 0x38;
-
-        BitConverter.GetBytes(1u).CopyTo(column, 0x40);
-
         var store = Build([Block(Iterator, 0xE8, 140),
                            Block(Rowset, 0x100, 140),
                            Block(Row, 0x60, 140),
@@ -2243,7 +2395,7 @@ public class TraceCompileTreeTests
                            (150, Iterator + 0x88, BitConverter.GetBytes(Bindings)),
                            (150, Bindings + 0x60, BitConverter.GetBytes((ushort)1)),
                            (150, Bindings + 0x70, BitConverter.GetBytes(Columns)),
-                           (150, Columns, column),
+                           (150, Columns, GetFetchColumn()),
                            (150, Rowset + 0xB8, BitConverter.GetBytes(Row)),
                            (154, Row + 0x50, BitConverter.GetBytes(RecordAddress)),
                            (155, RowBuffer + 0x08, BitConverter.GetBytes(42L)),
@@ -2259,6 +2411,166 @@ public class TraceCompileTreeTests
                                       (a, _) => classes.GetValueOrDefault(a),
                                       fills: [(Rowset + 0xB8, RowBuffer + 0x20, At(155), null)],
                                       getRecord: (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null);
+    }
+
+    private static TraceCompileTree BuildTopNFetch()
+    {
+        var store = Build([Block(Iterator, 0xE8, 140),
+                           Block(Rowset, 0x100, 140),
+                           Block(Bindings, 0x110, 140),
+                           Block(Columns, 0x50, 140),
+                           Block(RowBuffer, 0x40, 140)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset)),
+                           (150, Iterator + 0x80, BitConverter.GetBytes(RowBuffer)),
+                           (150, Iterator + 0x88, BitConverter.GetBytes(Bindings)),
+                           (150, Bindings + 0x60, BitConverter.GetBytes((ushort)1)),
+                           (150, Bindings + 0x70, BitConverter.GetBytes(Columns)),
+                           (150, Columns, GetFetchColumn()),
+                           (154, Rowset + 0x48, BitConverter.GetBytes(RecordAddress)),
+                           (155, RowBuffer + 0x08, BitConverter.GetBytes(42L)),
+                           (158, Rowset + 0x48, BitConverter.GetBytes(RecordAddress + 0x7E))]);
+
+        Dictionary<ulong, string> classes = new() { [Rowset] = "RowsetTopN" };
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Iterator, "CQScanTopSortNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      fills: [(Rowset, RowBuffer, At(155), null)],
+                                      getRecord: (a, p) => a == RecordAddress && p == At(155) ? SortRecord : null);
+    }
+
+    private static TraceCompileTree BuildTopNSort(ulong? pagesFreedAt = null)
+    {
+        var store = Build([Block(Iterator, 0xE8, 140),
+                           Block(Rowset, 0x100, 140),
+                           Block(TopNDescriptor, 0x50, 140),
+                           Block(SortDescriptor, 0x260, 140),
+                           Block(SortPage, 0x1000, 140, pagesFreedAt),
+                           Block(ComparePage, 0x1000, 140, pagesFreedAt)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset)),
+                           (150, Rowset + 0x10, BitConverter.GetBytes(TopNDescriptor)),
+                           (150, TopNDescriptor + 0x20, BitConverter.GetBytes(SortDescriptor)),
+                           (150, SortDescriptor + 0x58, BitConverter.GetBytes((ushort)0x7E)),
+                           (151, RecordAddress, [0x10]),
+                           (152, ComparePage + 0x08, BitConverter.GetBytes(RecordAddress)),
+                           (154, Rowset + 0x48, BitConverter.GetBytes(RecordAddress))],
+                          owners: [0, 0, Iterator, Iterator, Iterator, Iterator]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "RowsetTopN",
+            [TopNDescriptor] = "TOPNDES",
+            [SortDescriptor] = "SORTDES"
+        };
+
+        List<(int Block, TraceSortPartType Type)> pages =
+        [
+            (GetBlock(store, SortPage), TraceSortPartType.RecordPage),
+            (GetBlock(store, ComparePage), TraceSortPartType.ComparePage)
+        ];
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Iterator, "CQScanTopSortNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      getRecord: (a, _) => a == RecordAddress ? SortRecord : null,
+                                      getSortPages: i => i == Iterator ? pages : []);
+    }
+
+    private static TraceCompileTree BuildSortInsert()
+    {
+        const ulong RowNoHrow = Name;
+
+        var store = Build([Block(Iterator, 0x220, 140),
+                           Block(Rowset, 0x200, 140),
+                           Block(SortDescriptor, 0x260, 140),
+                           Block(SortPage, 0x1000, 140),
+                           Block(ComparePage, 0x1000, 140),
+                           Block(Executor, 0x88, 140),
+                           Block(Compiled, 0x80, 1),
+                           Block(Instructions, 0x60, 1),
+                           Block(Inputs, 0x10, 1),
+                           Block(RowNoHrow, 0x50, 1),
+                           Block(Constant, 0x58, 1),
+                           Block(Bindings, 0x80, 1),
+                           Block(Columns, 0x50, 1)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset)),
+                           (150, Iterator + 0x1F0, BitConverter.GetBytes(Executor)),
+                           (150, Rowset + 0x18, BitConverter.GetBytes(SortDescriptor)),
+                           (150, SortDescriptor + 0x58, BitConverter.GetBytes((ushort)0x7E)),
+                           (151, RecordAddress, [0x10]),
+                           (152, ComparePage + 0x08, BitConverter.GetBytes(RecordAddress)),
+                           (154, Rowset + 0x170, BitConverter.GetBytes(RecordAddress)),
+                           (150, Executor + 0x10, BitConverter.GetBytes(Compiled)),
+                           (5, Compiled + 0x18, BitConverter.GetBytes(Instructions)),
+                           (5, Compiled + 0x28, BitConverter.GetBytes(Inputs)),
+                           (5, Compiled + 0x30, BitConverter.GetBytes(2)),
+                           (5, Inputs, BitConverter.GetBytes(RowNoHrow)),
+                           (5, Inputs + 8, BitConverter.GetBytes(Constant)),
+                           (5, Instructions, BitConverter.GetBytes(LoadHandler)),
+                           (5, Instructions + 0x08, BitConverter.GetBytes(-1)),
+                           (5, Instructions + 0x0C, BitConverter.GetBytes(0)),
+                           (5, Instructions + 0x20, BitConverter.GetBytes(StoreHandler)),
+                           (5, Instructions + 0x28, BitConverter.GetBytes(1)),
+                           (5, Instructions + 0x2C, BitConverter.GetBytes(0)),
+                           (4, Instructions + 0x40, BitConverter.GetBytes(LoadHandler)),
+                           (5, Instructions + 0x40, new byte[0x10]),
+                           (5, RowNoHrow + 0x08, [1]),
+                           (5, RowNoHrow + 0x28, BitConverter.GetBytes(Bindings)),
+                           (5, Bindings, BitConverter.GetBytes(0x10000UL)),
+                           (5, Bindings + 0x60, BitConverter.GetBytes((ushort)1)),
+                           (5, Bindings + 0x70, BitConverter.GetBytes(Columns)),
+                           (5, Columns, GetFetchColumn()),
+                           (5, Constant + 0x30, BitConverter.GetBytes(0x138UL)),
+                           (40, Compiled + 0x20, [1])],
+                          owners: [0, 0, Iterator, Iterator, Iterator, 0, 0, 0, 0, Iterator, 0, 0, 0]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "RowsetSorted",
+            [SortDescriptor] = "SORTDES",
+            [Executor] = "CEsExec",
+            [RowNoHrow] = "CValRowNoHrow",
+            [Constant] = "CValEsConstXVar",
+            [Bindings] = "AccBindings"
+        };
+
+        List<(int Block, TraceSortPartType Type)> pages =
+        [
+            (GetBlock(store, SortPage), TraceSortPartType.RecordPage),
+            (GetBlock(store, ComparePage), TraceSortPartType.ComparePage)
+        ];
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Compiled, "CEsComp", 3), Construct(Iterator, "CQScanSortNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      getSymbol: a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
+                                      getRecord: (a, _) => a == RecordAddress ? SortRecord : null,
+                                      getSortPages: i => i == Iterator ? pages : []);
+    }
+
+    private static byte[] GetFetchColumn()
+    {
+        var column = new byte[0x50];
+
+        BitConverter.GetBytes(4).CopyTo(column, 0x00);
+
+        BitConverter.GetBytes((ushort)1).CopyTo(column, 0x04);
+
+        BitConverter.GetBytes(8).CopyTo(column, 0x28);
+
+        BitConverter.GetBytes((ushort)4).CopyTo(column, 0x3C);
+
+        column[0x3E] = 0x38;
+
+        BitConverter.GetBytes(1u).CopyTo(column, 0x40);
+
+        return column;
     }
 
     [Fact]
@@ -2425,7 +2737,7 @@ public class TraceCompileTreeTests
 
         var properties = nodes.Single(n => n.Address == Bindings).Properties;
 
-        Assert.Equal(("TextField", $"HoBt Id={BindingsHoBtId} (dbo.HeapTable)"),
+        Assert.Equal(("TextField", $"HoBt Id={BindingsHoBtId} dbo.HeapTable"),
                      (nodes.Single(n => n.Name == "ColumnBinding").Title, string.Join(",", properties.Select(p => $"{p.Name}={p.Value}"))));
     }
 
@@ -2636,12 +2948,14 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Rowset_Shows_Its_HoBt_Id_With_The_Name_Of_Its_HoBt()
+    public void A_Rowset_Shows_Its_HoBt_Id_As_An_Id_Described_By_The_Name_Of_Its_HoBt()
     {
         var rowset = BuildRowset().GetSnapshot(At(160), 1).Nodes.Single(n => n.Name == "RowsetNewSS");
 
-        Assert.Equal($"HoBt Id={RowsetHoBtId} (dbo.ClusteredTable.pk_ClusteredTable)",
-                     string.Join(",", rowset.Properties.Select(p => $"{p.Name}={p.Value}")));
+        var hobt = rowset.Properties.Single();
+
+        Assert.Equal(("HoBt Id", $"{RowsetHoBtId} dbo.ClusteredTable.pk_ClusteredTable", true, (ulong?)null),
+                     (hobt.Name, hobt.Value, hobt.IsId, hobt.Address));
     }
 
     [Fact]
@@ -2671,7 +2985,7 @@ public class TraceCompileTreeTests
 
         var choices = tree.GetFieldChoices("HeapRowObject", 1).ToDictionary(c => c.Name, c => c.IsDefault);
 
-        Assert.Equal(($"HoBt Id={RowsetHoBtId} (dbo.ClusteredTable.pk_ClusteredTable)", false),
+        Assert.Equal(($"HoBt Id={RowsetHoBtId} dbo.ClusteredTable.pk_ClusteredTable", false),
                      (string.Join(",", row.Properties.Select(p => $"{p.Name}={p.Value}")), choices["Execution Context"]));
     }
 
@@ -2750,6 +3064,43 @@ public class TraceCompileTreeTests
 
         Assert.Equal((string.Empty, $"{Column},{Value}", false, true),
                      (GetColumns(planOnly), GetColumns(withColumns), IsDefault(1), IsDefault(TraceCompileTree.AllStages)));
+    }
+
+    [Fact]
+    public void A_Class_Hidden_In_A_Stage_Is_Shown_Through_A_Field_Turned_On_In_Its_Menu()
+    {
+        const ulong Outputs = Columns;
+
+        var store = Build([Block(Iterator, 0xE8, 140), Block(Operator, 0x1E8, 140), Block(Outputs, 0x50, 140)],
+                          [(150, Iterator + 0x10, BitConverter.GetBytes(Operator)),
+                           (150, Operator + 0x30, BitConverter.GetBytes(Outputs)),
+                           (150, Outputs + 0x0C, [1])]);
+
+        Dictionary<ulong, string> classes = new() { [Operator] = "CXteRange", [Outputs] = "CBndOutputs" };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var planOnly = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                              {
+                                                  ["CQScanTableScanNew"] = new HashSet<string> { "Plan Object" }
+                                              },
+                                              new Dictionary<string, IReadOnlySet<string>>());
+
+        var withOutputs = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                                 {
+                                                     ["CQScanTableScanNew"] = new HashSet<string> { "Plan Object" },
+                                                     ["CXteRange"] = new HashSet<string> { "Output Columns" }
+                                                 },
+                                                 new Dictionary<string, IReadOnlySet<string>>());
+
+        bool IsShown(TraceCompileFields fields)
+            => tree.GetSnapshot(At(160), 1, fields).Nodes.Any(n => n.Address == Outputs && n.Field == "Output Columns");
+
+        Assert.Equal((false, true), (IsShown(planOnly), IsShown(withOutputs)));
     }
 
     [Fact]

@@ -121,9 +121,53 @@ public class MemoryToolsTests
 
         Assert.Contains("memory history: 1 watched blocks, 2 writes", text);
         Assert.Contains("1 blocks selected", text);
-        Assert.Contains("#  Address  Size  Type      Iterator  Thread  From  To    Writes  Allocated in", text);
-        Assert.Contains("0  0xA      16    iterator  0x9000    7       16:0  1F:0  2       sqlmin!CQScanRowsetNew::GetRow", text);
+        Assert.Contains("#  Address  Size  Type      Iterator  Thread  From  To    Writes  Reads  Allocated in", text);
+        Assert.Contains("0  0xA      16    iterator  0x9000    7       16:0  1F:0  2       0      sqlmin!CQScanRowsetNew::GetRow", text);
         Assert.DoesNotContain("block 0", text);
+    }
+
+    [Fact]
+    public async Task Memory_History_Counts_The_Calls_That_Read_Each_Block()
+    {
+        var (resolver, _) = CreateResolver(WithMemoryHistory(Create(), isRead: true));
+
+        var tools = new MemoryTools(resolver);
+
+        var text = await tools.MemoryHistory();
+
+        Assert.Contains("memory history: 1 watched blocks, 2 writes, 3 reads by call", text);
+        Assert.Contains("0  0xA      16    iterator  0x9000    7       16:0  1F:0  2       3      sqlmin!CQScanRowsetNew::GetRow", text);
+        Assert.Contains("1 blocks selected", await tools.MemoryHistory(sort: "reads"));
+
+        await Assert.ThrowsAsync<McpException>(() => tools.MemoryHistory(sort: "calls"));
+    }
+
+    [Fact]
+    public async Task Memory_History_Shows_The_Reads_Of_One_Block()
+    {
+        var (resolver, _) = CreateResolver(WithMemoryHistory(Create(), isRead: true));
+
+        var text = await new MemoryTools(resolver).MemoryHistory(block: 0, reads: true);
+
+        Assert.Contains("block 0 0xA size 16: 2 writes by 1 functions, read in 3 calls by 2 functions", text);
+        Assert.Contains("readers (calls): sqlmin!CQScanRowsetNew::GetRow x2, sqlmin!CQueryScan::GetRow x1", text);
+        Assert.Contains("most read ranges (offset/length): +0x0/12 x1, +0x8/4 x1, +0x0/8 x1", text);
+        Assert.Contains("18:0 +0x0/12 x3 by sqlmin!CQScanRowsetNew::GetRow call", text);
+        Assert.Contains("20:0 +0x8/4 x1 by sqlmin!CQScanRowsetNew::GetRow call", text);
+        Assert.Contains("28:0 +0x0/8 x2 by sqlmin!CQueryScan::GetRow call", text);
+        Assert.DoesNotContain("Initialised", text);
+    }
+
+    [Fact]
+    public async Task Memory_History_Keeps_The_Reads_Covering_One_Field()
+    {
+        var (resolver, _) = CreateResolver(WithMemoryHistory(Create(), isRead: true));
+
+        var text = await new MemoryTools(resolver).MemoryHistory(block: 0, reads: true, field: "0xA");
+
+        Assert.Contains("18:0 +0x0/12 x3", text);
+        Assert.Contains("20:0 +0x8/4 x1", text);
+        Assert.DoesNotContain("28:0 +0x0/8", text);
     }
 
     [Fact]
@@ -187,7 +231,7 @@ public class MemoryToolsTests
             ], t.Store.Timeline.GetNode)
         });
 
-    private static QueryExportContent WithMemoryHistory(QueryExportContent run)
+    private static QueryExportContent WithMemoryHistory(QueryExportContent run, bool isRead = false)
     {
         var timeline = run.ExtraOf<TraceResult>()!.Store.Timeline;
 
@@ -199,12 +243,23 @@ public class MemoryToolsTests
             new(At(0x17), timeline.GetInnermostSpanId(7, At(0x17)), 8, 4, 1, MemoryHistoryAccessType.Changed)
         ];
 
+        MemoryHistoryAccessEntry[] reads = isRead
+            ?
+            [
+                new(At(0x18), timeline.GetInnermostSpanId(7, At(0x18)), 0, 12, 3, MemoryHistoryAccessType.Read),
+                new(At(0x20), timeline.GetInnermostSpanId(7, At(0x20)), 8, 4, 1, MemoryHistoryAccessType.Read),
+                new(At(0x28), timeline.GetInnermostSpanId(7, At(0x28)), 0, 8, 2, MemoryHistoryAccessType.Read)
+            ]
+            : [];
+
         byte[] data = [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x2A, 0x00, 0x00, 0x00];
 
         var history = new MemoryHistoryStore(blocks,
                                              MemoryHistoryAccessTable.Build(writes, data, MemoryHistoryStore.WriteCacheSlots),
                                              new Dictionary<int, ulong> { [1] = Scan },
-                                             timeline);
+                                             timeline,
+                                             MemoryHistoryAccessTable.Build(reads, [], MemoryHistoryStore.ReadCacheSlots),
+                                             [0, reads.Length]);
 
         return WithTrace(run, t => t with { MemoryHistory = history });
     }
