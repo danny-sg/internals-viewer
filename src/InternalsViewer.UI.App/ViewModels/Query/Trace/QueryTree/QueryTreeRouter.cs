@@ -41,6 +41,10 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private const double JogLimit = 24;
 
+    private const int SimpleLineCount = 3;
+
+    private const double LeavingCost = 2 * BendCost;
+
     private const double JunctionGap = 2;
 
     private const double Lead = QueryTreeHop.Lead;
@@ -108,6 +112,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                                               RoundUp(g.Value.Y + InnerMargin),
                                               RoundDown(g.Value.X + g.Value.Width - InnerMargin),
                                               RoundDown(g.Value.Y + g.Value.Height - InnerMargin)));
+
+    private Dictionary<long, long> EnclosingContainers { get; } = GetEnclosingContainers(nodes, containers);
 
     private List<Area> LabelAreas { get; } = [];
 
@@ -297,23 +303,67 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                                                 && l.Connection.IsDotted == isDotted)
                                     .ToList();
 
-        if (GetInner(source, target) is { } inner
-            && RouteIn(source, target, exits, entries, merges, panels, isRerouting, inner) is { } inside)
+        var branches = HorizontalLines.Concat(VerticalLines)
+                                      .Where(l => IsBranch(l) && l.Connection.IsDotted == isDotted)
+                                      .ToList();
+
+        var inside = GetInner(source, target) is { } inner
+            ? RouteIn(source, target, exits, entries, merges, branches, panels, isRerouting, inner)
+            : null;
+
+        Found? outside = null;
+
+        if (inside is null)
         {
-            return inside;
+            outside = RouteIn(source, target, exits, entries, merges, branches, panels, isRerouting, null);
+        }
+        else if (isRightOnly
+                 && inside.Lines.Count > SimpleLineCount
+                 && GetContainer(source) is { } container
+                 && ContainerAreas.TryGetValue(container, out var outer))
+        {
+            var outerExits = GetExits(source, row, isRightOnly, outer, arrow == QueryTreeArrow.Source);
+
+            var outerEntries = GetEntries(target, targetRow, isRightEntryOnly, outer, arrow == QueryTreeArrow.Target);
+
+            List<Area> obstacles =
+            [
+                .. GetObstacles(source, target),
+                outer,
+                .. outerExits.Concat(outerEntries).Where(c => c.IsArrow).Select(GetArrowArea)
+            ];
+
+            outside = RouteIn(source, target, outerExits, outerEntries, merges, branches, obstacles, isRerouting, null);
         }
 
-        return RouteIn(source, target, exits, entries, merges, panels, isRerouting, null);
+        if ((inside is null || (outside is not null && IsSimpler(outside, inside)) ? outside : inside) is not { } found)
+        {
+            return null;
+        }
+
+        Commit(source, found.Start);
+
+        Commit(target, found.End);
+
+        return new QueryTreeRoute(found.Lines, [.. found.Start.Path, .. found.Lines, .. found.End.Path]);
     }
 
-    private QueryTreeRoute? RouteIn(QueryTreeNode source,
-                                    QueryTreeNode target,
-                                    List<Candidate> exits,
-                                    List<Candidate> entries,
-                                    List<RoutedLine> merges,
-                                    List<Area> panels,
-                                    bool isRerouting,
-                                    Area? inner)
+    private bool IsSimpler(Found outside, Found inside)
+    {
+        var connection = new QueryTreeConnection(Current.Source, Current.Row, Current.Target, [], TargetRow: Current.TargetRow);
+
+        return GetCost(connection, outside.Lines).Cost + LeavingCost < GetCost(connection, inside.Lines).Cost;
+    }
+
+    private Found? RouteIn(QueryTreeNode source,
+                           QueryTreeNode target,
+                           List<Candidate> exits,
+                           List<Candidate> entries,
+                           List<RoutedLine> merges,
+                           List<RoutedLine> branches,
+                           List<Area> panels,
+                           bool isRerouting,
+                           Area? inner)
     {
         for (var attempt = 0; attempt <= (isRerouting ? 0 : MaximumRegionTries + 2); attempt++)
         {
@@ -339,7 +389,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                 region = region.Intersect(area);
             }
 
-            var grid = new Grid(this, region, exits, entries, merges, panels);
+            var grid = new Grid(this, region, exits, entries, merges, branches, panels);
 
             var found = isAvoiding
                 ? grid.Search(isRerouting ? RerouteExpansions : AvoidingExpansions, AvoidingEstimateWeight)
@@ -347,13 +397,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
             if (found is { } route)
             {
-                var lines = Straighten(route.Lines, source, target, panels);
-
-                Commit(source, route.Start);
-
-                Commit(target, route.End);
-
-                return new QueryTreeRoute(lines, route.Start.Path.Concat(lines).Concat(route.End.Path).ToList());
+                return route with { Lines = Straighten(route.Lines, source, target, panels) };
             }
         }
 
@@ -384,7 +428,32 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         return junctions;
     }
 
-    private static long? GetContainer(QueryTreeNode node) => node.Container ?? node.Panel;
+    private static Dictionary<long, long> GetEnclosingContainers(IReadOnlyList<QueryTreeNode> nodes,
+                                                                 IReadOnlyDictionary<long, QueryTreePanel> containers)
+    {
+        var enclosing = new Dictionary<long, long>();
+
+        foreach (var node in nodes.Where(n => n.Container is null && n.Panel is null))
+        {
+            var found = containers.Where(c => c.Value.X <= node.X
+                                              && c.Value.Y <= node.Y
+                                              && c.Value.X + c.Value.Width >= node.X + node.Width
+                                              && c.Value.Y + c.Value.Height >= node.Y + node.Height)
+                                  .OrderBy(c => c.Value.Width * c.Value.Height)
+                                  .Select(c => (long?)c.Key)
+                                  .FirstOrDefault();
+
+            if (found is { } container)
+            {
+                enclosing[node.Id] = container;
+            }
+        }
+
+        return enclosing;
+    }
+
+    private long? GetContainer(QueryTreeNode node)
+        => node.Container ?? node.Panel ?? (EnclosingContainers.TryGetValue(node.Id, out var container) ? container : null);
 
     private Area? GetInner(QueryTreeNode source, QueryTreeNode target)
         => GetContainer(source) is { } container && GetContainer(target) == container && InnerAreas.TryGetValue(container, out var area)
@@ -501,7 +570,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private static Area Inflate(QueryTreeNode node)
     {
-        var clearance = GetContainer(node) is null ? Clearance : ContainedClearance;
+        var clearance = (node.Container ?? node.Panel) is null ? Clearance : ContainedClearance;
 
         return new(RoundDown(node.X - clearance),
                    RoundDown(node.Y - clearance),
@@ -808,7 +877,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                Nodes.Max(n => n.X + n.Width) + RegionMargin,
                Nodes.Max(n => n.Y + n.Height) + RegionMargin);
 
-    private bool IsCovered(double x, double y, bool isHorizontal)
+    private bool IsCovered(double x, double y, bool isHorizontal, bool isSplit)
     {
         var lines = isHorizontal ? HorizontalLines : VerticalLines;
 
@@ -832,7 +901,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                 continue;
             }
 
-            if (!IsOwn(routed))
+            if (!IsOwn(routed) && !(isSplit && IsBranch(routed)))
             {
                 return true;
             }
@@ -845,6 +914,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         => line.IsLink && line.Connection.Target == Current.Target && line.Connection.TargetRow == Current.TargetRow;
 
     private bool IsSibling(in RoutedLine line) => line.Connection.Source == Current.Source && line.Connection.Row == Current.Row;
+
+    private bool IsBranch(in RoutedLine line) => line.IsLink && IsSibling(line) && !IsOwn(line);
 
     private List<QueryTreeLine> Straighten(List<QueryTreeLine> lines,
                                            QueryTreeNode source,
@@ -1070,6 +1141,11 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
             var shared = Math.Min(end, high) - Math.Max(start, low);
 
+            if (distance <= 1 && shared <= Tolerance && IsBranch(routed))
+            {
+                continue;
+            }
+
             if (isEnforced && shared > Tolerance && distance < LaneGap - Tolerance && !isOwn && !IsSibling(routed))
             {
                 return double.PositiveInfinity;
@@ -1102,7 +1178,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                 break;
             }
 
-            if (IsOwn(routed))
+            if (IsOwn(routed) || (Math.Abs(position - from) <= Tolerance && IsBranch(routed)))
             {
                 continue;
             }
@@ -1197,6 +1273,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                     List<Candidate> exits,
                     List<Candidate> entries,
                     List<RoutedLine> merges,
+                    List<RoutedLine> branches,
                     List<Area> panels)
         {
             Router = router;
@@ -1214,7 +1291,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                 ys.Add(candidate.OutsideY);
             }
 
-            foreach (var line in merges.Select(l => l.Line))
+            foreach (var line in merges.Concat(branches).Select(l => l.Line))
             {
                 xs.Add(line.X1);
 
@@ -1254,7 +1331,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                 Block(obstacle);
             }
 
-            Starts = [.. exits.Select(GetPort).OfType<Port>()];
+            Starts = [.. exits.Select(GetPort).OfType<Port>(), .. branches.SelectMany(GetSplitPorts)];
 
             Ends = [.. entries.Select(GetPort).OfType<Port>(), .. merges.SelectMany(GetMergePorts)];
 
@@ -1317,7 +1394,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
                 var cost = Math.Abs(x - start.EdgeX)
                            + Math.Abs(y - start.EdgeY)
-                           + Router.GetPenalty(start.EdgeX, start.EdgeY, x, y, false)
+                           + (start.Side is null ? 0 : Router.GetPenalty(start.EdgeX, start.EdgeY, x, y, false))
                            + GetPortCost(start);
 
                 ref var known = ref CollectionsMarshal.GetValueRefOrAddDefault(states, state, out var exists);
@@ -1480,6 +1557,44 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
         private IEnumerable<Port> GetMergePorts(RoutedLine routed)
         {
+            foreach (var (column, row, isHorizontal) in GetPoints(routed))
+            {
+                var (x, y) = (Xs[column], Ys[row]);
+
+                if (IsNearNode(routed, x, y)
+                    || Router.IsCovered(x, y, isHorizontal, false)
+                    || (routed.Connection.Source != Router.Current.Source && IsNearExit(routed, x, y)))
+                {
+                    continue;
+                }
+
+                var path = routed.Connection.Lines.Skip(routed.Index + 1).Prepend(routed.Line with { X1 = x, Y1 = y });
+
+                yield return new Port(column, row, isHorizontal ? Vertical : Horizontal, x, y, null, GetPath(path));
+            }
+        }
+
+        private IEnumerable<Port> GetSplitPorts(RoutedLine routed)
+        {
+            var end = routed.Connection.Lines[^1];
+
+            foreach (var (column, row, isHorizontal) in GetPoints(routed))
+            {
+                var (x, y) = (Xs[column], Ys[row]);
+
+                if (Math.Abs(x - end.X2) + Math.Abs(y - end.Y2) <= KeepOut || Router.IsCovered(x, y, isHorizontal, true))
+                {
+                    continue;
+                }
+
+                var path = routed.Connection.Lines.Take(routed.Index).Append(routed.Line with { X2 = x, Y2 = y });
+
+                yield return new Port(column, row, isHorizontal ? Vertical : Horizontal, x, y, null, GetPath(path));
+            }
+        }
+
+        private IEnumerable<(int Column, int Row, bool IsHorizontal)> GetPoints(RoutedLine routed)
+        {
             var line = routed.Line;
 
             var isHorizontal = IsHorizontal(line);
@@ -1499,27 +1614,14 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             {
                 var (column, row) = isHorizontal ? (index, fixedIndex) : (fixedIndex, index);
 
-                var (x, y) = (Xs[column], Ys[row]);
-
-                if (Obstacles.Exists(o => o.Contains(x, y))
-                    || IsNearNode(routed, x, y)
-                    || Router.IsCovered(x, y, isHorizontal)
-                    || IsNearExit(routed, x, y))
+                if (!Obstacles.Exists(o => o.Contains(Xs[column], Ys[row])))
                 {
-                    continue;
+                    yield return (column, row, isHorizontal);
                 }
-
-                var path = routed.Connection.Lines.Skip(routed.Index + 1).Prepend(line with { X1 = x, Y1 = y });
-
-                yield return new Port(column,
-                                      row,
-                                      isHorizontal ? Vertical : Horizontal,
-                                      x,
-                                      y,
-                                      null,
-                                      path.Where(l => Math.Abs(l.X1 - l.X2) + Math.Abs(l.Y1 - l.Y2) > Tolerance).ToList());
             }
         }
+
+        private static List<QueryTreeLine> GetPath(IEnumerable<QueryTreeLine> lines) => [.. lines.Where(l => GetLength(l) > Tolerance)];
 
         private static bool IsNearNode(RoutedLine routed, double x, double y)
             => routed.Index == 0 && Math.Abs(x - routed.Line.X1) + Math.Abs(y - routed.Line.Y1) <= KeepOut;

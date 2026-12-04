@@ -113,6 +113,8 @@ public sealed class TraceCompileTree : IMemoryNameLookup
 
     internal Func<ulong, int, string?> GetColumnName { get; private init; } = (_, _) => null;
 
+    internal Func<ulong, string?> GetStaticClass { get; private init; } = _ => null;
+
     internal IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)> Writers { get; private init; } = [];
 
     internal IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> IteratorWrappers { get; private init; }
@@ -157,7 +159,8 @@ public sealed class TraceCompileTree : IMemoryNameLookup
                                          Func<ulong, string?>? getHoBtName = null,
                                          Func<int, string?>? getObjectName = null,
                                          Func<ulong, int, string?>? getColumnName = null,
-                                         Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null)
+                                         Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null,
+                                         Func<ulong, string?>? getStaticClass = null)
     {
         var thread = compile.ThreadId;
 
@@ -235,7 +238,8 @@ public sealed class TraceCompileTree : IMemoryNameLookup
             GetHoBtName = getHoBtName ?? (_ => null),
             GetObjectName = getObjectName ?? (_ => null),
             GetColumnName = getColumnName ?? ((_, _) => null),
-            GetSortPages = getSortPages ?? (_ => [])
+            GetSortPages = getSortPages ?? (_ => []),
+            GetStaticClass = getStaticClass ?? (_ => null)
         };
     }
 

@@ -78,7 +78,11 @@ public sealed class QueryTreeNode
 
     public bool IsOutside { get; init; }
 
+    public bool IsIdle { get; init; }
+
     public bool IsObjectLink { get; init; }
+
+    public bool IsBottomRight { get; init; }
 
     public bool IsData { get; init; }
 

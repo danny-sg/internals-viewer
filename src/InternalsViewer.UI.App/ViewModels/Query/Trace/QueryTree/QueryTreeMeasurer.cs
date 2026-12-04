@@ -41,6 +41,8 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
             mainHeight = Math.Max(mainHeight, tops[^1] + near[^1].Height);
         }
 
+        (main, mainHeight) = MeasureCorners(node, main, mainHeight);
+
         node.MainWidth = main;
 
         var width = main;
@@ -105,6 +107,70 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
         }
     }
 
+    private (double Width, double Height) MeasureCorners(QueryTreeLayoutNode node, double main, double mainHeight)
+    {
+        var corners = node.GetCorners();
+
+        if (corners.Count == 0)
+        {
+            return (main, mainHeight);
+        }
+
+        var bottom = GetContainedBottom(node);
+
+        foreach (var corner in corners)
+        {
+            bottom += RowGap + corner.GetDropLift(true) + corner.Above;
+
+            corner.CornerTop = bottom;
+
+            bottom += corner.Height;
+
+            main = Math.Max(main, corner.CornerLeft + corner.Width);
+        }
+
+        return (main, Math.Max(mainHeight, bottom));
+    }
+
+    private double GetContainedBottom(QueryTreeLayoutNode node)
+    {
+        List<QueryTreeLayoutNode> roots = [.. node.GetOwnedSets().Where(node.IsInside).SelectMany(s => s), .. node.GetNear()];
+
+        if (roots.Count == 0)
+        {
+            return node.Node.Height;
+        }
+
+        return Placer.PlaceTrial(node, () =>
+        {
+            var right = node.Node.X - node.NodeOffset + node.ContainedWidth;
+
+            return GetSubtree(roots).Where(n => n.Container == node.Container || n.Node.X < right)
+                                    .Select(n => n.Node.Y + n.Node.Height - node.Node.Y)
+                                    .Append(node.Node.Height)
+                                    .Max();
+        });
+    }
+
+    private static void SetCornerLefts(QueryTreeLayoutNode node)
+    {
+        var right = node.ContainedWidth;
+
+        if (node.GetNear() is { Count: > 0 } near)
+        {
+            var column = node.GetNearColumn(near);
+
+            right = near.Where(c => c.Container == node.Container).Select(c => column + c.Inset + c.ContainedWidth).Append(right).Max();
+        }
+
+        foreach (var corner in node.GetCorners())
+        {
+            corner.CornerLeft = Math.Max(node.NodeOffset + corner.Before, right - corner.Inset - corner.ContainedWidth);
+
+            node.ContainedWidth = Math.Max(node.ContainedWidth, corner.CornerLeft + corner.Inset + corner.ContainedWidth);
+        }
+    }
+
     private static double GetOutputSpace(QueryTreeLayoutNode node)
         => node.GetOutputs() is { Count: > 0 } outputs ? outputs.Max(c => c.Before + c.Width) + ColumnGap : 0;
 
@@ -163,6 +229,8 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
         {
             node.NodeOffset = 0;
 
+            SetCornerLefts(node);
+
             return (owner.Width, owner.Height);
         }
 
@@ -185,6 +253,8 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
         node.ContainedWidth = Math.Max(node.NodeOffset + owner.Width + rightSpace,
                                        inside.Count > 0 ? inside.Max(c => node.GetInsideLeft(c) + c.Inset + c.ContainedWidth) : 0);
+
+        SetCornerLefts(node);
 
         KeepInsideSidesOutside(node, inside);
 

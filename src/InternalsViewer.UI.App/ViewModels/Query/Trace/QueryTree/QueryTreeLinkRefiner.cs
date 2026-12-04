@@ -83,6 +83,8 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
             : new Segment(index, false, line.Y1, before.Y1, after.Y2);
     }
 
+    private static int GetStart(QueryTreeLinkRoute route) => FindWindow(route.Connection.Lines, [.. route.Lines]);
+
     private static QueryTreeLinkRoute GetMoved(QueryTreeLinkRoute route, Segment segment, double position)
     {
         var (index, isVertical) = (segment.Index, segment.IsVertical);
@@ -97,7 +99,14 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
         moved[index + 1] = isVertical ? moved[index + 1] with { X1 = position } : moved[index + 1] with { Y1 = position };
 
-        var path = moved.Concat(route.Connection.Lines.Skip(route.Lines.Count)).ToList();
+        var start = GetStart(route);
+
+        List<QueryTreeLine> path =
+        [
+            .. route.Connection.Lines.Take(start),
+            .. moved,
+            .. route.Connection.Lines.Skip(start + route.Lines.Count)
+        ];
 
         return route with { Lines = moved, Connection = route.Connection with { Lines = path } };
     }
@@ -137,11 +146,14 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
     private static double GetLeftSign(QueryTreeLine line)
         => IsHorizontal(line) ? -Math.Sign(line.X2 - line.X1) : Math.Sign(line.Y2 - line.Y1);
 
-    private static bool IsBundled(QueryTreeLinkRoute route)
+    private bool IsBundled(QueryTreeLinkRoute route)
         => route.Label is null
            && route.Link.TargetRow >= 0
            && route.Lines.Count > 2
-           && route.Lines.Count == route.Connection.Lines.Count;
+           && route.Lines.Count == route.Connection.Lines.Count
+           && !IsShared(route);
+
+    private bool IsShared(QueryTreeLinkRoute route) => Routes.Exists(r => r.Link != route.Link && IsCopied(r, route.Lines));
 
     private static (long Source, long Target, bool IsDotted) GetBundleKey(QueryTreeLinkRoute route)
         => (route.Link.Source, route.Link.Target, route.Link.IsDotted);
@@ -331,18 +343,42 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
     {
         var limit = Router.Expansions * (1 + RerouteWorkShare);
 
-        var incoming = Routes.GroupBy(r => r.Link.Target)
-                             .Select(g => (Routes: g.ToList(), Cost: GetCost(g)))
-                             .Where(g => g.Cost.Crossings > 0)
-                             .OrderByDescending(g => g.Cost.Crossings)
-                             .ThenByDescending(g => g.Cost.Total)
-                             .Select(g => g.Routes)
-                             .ToList();
+        var incoming = GetGroups().Select(g => (Routes: g, Cost: GetCost(g)))
+                                  .Where(g => g.Cost.Crossings > 0)
+                                  .OrderByDescending(g => g.Cost.Crossings)
+                                  .ThenByDescending(g => g.Cost.Total)
+                                  .Select(g => g.Routes)
+                                  .ToList();
 
         foreach (var targetRoutes in incoming.TakeWhile(_ => Router.Expansions <= limit))
         {
             Reroute(targetRoutes);
         }
+    }
+
+    private List<List<QueryTreeLinkRoute>> GetGroups()
+    {
+        var groups = Enumerable.Range(0, Routes.Count).ToArray();
+
+        int Find(int index) => groups[index] == index ? index : groups[index] = Find(groups[index]);
+
+        var indexed = Routes.Select((r, i) => (r.Link, Index: i)).ToList();
+
+        List<List<int>> joined =
+        [
+            .. indexed.GroupBy(p => p.Link.Target).Select(g => g.Select(p => p.Index).ToList()),
+            .. indexed.GroupBy(p => (p.Link.Source, p.Link.Row)).Select(g => g.Select(p => p.Index).ToList())
+        ];
+
+        foreach (var members in joined)
+        {
+            foreach (var index in members.Skip(1))
+            {
+                groups[Find(index)] = Find(members[0]);
+            }
+        }
+
+        return [.. Routes.Select((r, i) => (Route: r, Group: Find(i))).GroupBy(p => p.Group).Select(g => g.Select(p => p.Route).ToList())];
     }
 
     private void Reroute(List<QueryTreeLinkRoute> targetRoutes)
@@ -546,7 +582,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
         for (var index = 0; index < Routes.Count; index++)
         {
-            if (Routes[index].Label is not null)
+            if (Routes[index].Label is not null || GetStart(Routes[index]) > 0)
             {
                 continue;
             }
@@ -754,12 +790,22 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
             var isSelf = ReferenceEquals(other, route);
 
-            if (!isSelf && (!other.Connection.IsSameTarget(route.Connection) || other.Link == route.Link))
+            if (!isSelf && other.Link == route.Link)
             {
                 continue;
             }
 
-            if (FindWindow(other.Connection.Lines, window) is >= 0 and var offset)
+            if (!isSelf && !other.Connection.IsSameTarget(route.Connection))
+            {
+                if (IsCopied(other, window))
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
+            if (FindWindow(other.Connection.Lines, window) is >= 0 and var offset && GetStart(other) == 0)
             {
                 sharing.Add((index, offset));
 
@@ -854,7 +900,11 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
         var isSource = Flow.GetArrow(link.Source, link.Target, link.From, link.To, true) == QueryTreeArrow.Source;
 
-        if (route.Label is not null || lines.Count < 3 || (!isSource && route.Connection.Lines.Count != lines.Count))
+        var start = GetStart(route);
+
+        var isShared = isSource ? start > 0 : start + lines.Count != route.Connection.Lines.Count;
+
+        if (route.Label is not null || lines.Count < 3 || isShared)
         {
             return null;
         }
@@ -907,9 +957,19 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
     {
         var lines = route.Lines.Skip(segment - 1).Take(3).ToList();
 
-        return Routes.Exists(r => r.Connection.IsSameTarget(route.Connection)
-                                  && r.Link != route.Link
-                                  && r.Connection.Lines.Any(l => lines.Exists(m => IsTouching(l, m))));
+        return Routes.Exists(r => r.Link != route.Link
+                                  && (r.Connection.IsSameTarget(route.Connection)
+                                          ? r.Connection.Lines.Any(l => lines.Exists(m => IsTouching(l, m)))
+                                          : IsCopied(r, lines)));
+    }
+
+    private static bool IsCopied(QueryTreeLinkRoute other, IReadOnlyList<QueryTreeLine> lines)
+    {
+        var start = GetStart(other);
+
+        var copies = other.Connection.Lines.Take(start).Concat(other.Connection.Lines.Skip(start + other.Lines.Count));
+
+        return copies.Any(l => lines.Any(m => IsHorizontal(l) == IsHorizontal(m) && IsTouching(l, m)));
     }
 
     private (int Crossings, double Total) GetCost(IEnumerable<QueryTreeLinkRoute> routes)

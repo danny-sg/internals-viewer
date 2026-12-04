@@ -341,7 +341,7 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void Links_From_One_Row_To_Different_Nodes_Leave_By_Separate_Lines()
+    public void Links_From_One_Row_To_Different_Nodes_Leave_By_One_Line()
     {
         var source = new QueryTreeNode
         {
@@ -359,7 +359,7 @@ public class QueryTreeLayoutTests
 
         var shared = paths[0].Sum(l => paths[1].Count(o => RunAlong(l, o)));
 
-        Assert.Equal((2, 0), (scene.Lines.Count(l => IsOnEdge(l.X1, l.Y1, source)), shared));
+        Assert.Equal((1, true), (scene.Lines.Count(l => IsOnEdge(l.X1, l.Y1, source)), shared > 0));
     }
 
     [Fact]
@@ -514,6 +514,49 @@ public class QueryTreeLayoutTests
 
     private static bool Overlaps(double x, double y, double width, double height, QueryTreeContainer container)
         => x < container.X + container.Width && container.X < x + width && y < container.Y + container.Height && container.Y < y + height;
+
+    private static (QueryTreeNode Profile, QueryTreeNode Scan, QueryTreeNode Enumerator, QueryTreeNode Buffer) GetPrefetchContainer(
+        string slotName)
+    {
+        var profile = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Inputs" }]
+        };
+
+        var scan = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "CQScanRangeNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [.. new[] { "Rowset", "Prefetch Buffer", "Range Enumerator" }.Select(r => new QueryTreeRow { Name = r })]
+        };
+
+        var enumerator = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "CRangeEnumeratorSingle",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Executor", Detail = "Range Enumerator Executor For The Seek Key" }]
+        };
+
+        var buffer = new QueryTreeNode
+        {
+            Id = 4,
+            Name = "Prefetch Buffer",
+            Detail = string.Empty,
+            Container = 1,
+            IsBottomRight = true,
+            Rows = [new QueryTreeRow { Name = slotName, Detail = "0" }]
+        };
+
+        return (profile, scan, enumerator, buffer);
+    }
 
     [Fact]
     public void An_Owned_Object_Sits_Below_Its_Owner_And_A_Reference_Beside_It()
@@ -698,6 +741,79 @@ public class QueryTreeLayoutTests
                      (scene.Nodes.Exists(n => n.Container != 1 && Overlaps(n.X, n.Y, n.Width, n.Height, container)),
                       scene.Containers.Exists(c => c != container && Overlaps(c.X, c.Y, c.Width, c.Height, container)),
                       plan.Y > top.Y + top.Height));
+    }
+
+    [Fact]
+    public void A_Bottom_Right_Box_Sits_Below_Every_Other_Box_In_Its_Container_And_Lines_Up_With_The_Rightmost()
+    {
+        var (profile, scan, enumerator, buffer) = GetPrefetchContainer("Slot");
+
+        var scene = Build([new(profile, -1, false),
+                           new(scan, 1, false, 0),
+                           new(buffer, 2, false, 1, IsOwned: true),
+                           new(enumerator, 2, false, 2, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        QueryTreeNode[] others = [profile, scan, enumerator];
+
+        var line = scene.Connections.Single(c => c.Target == buffer.Id);
+
+        Assert.Equal((0, true, (scan.Id, 1)),
+                     (Math.Round(buffer.X + buffer.Width - others.Max(n => n.X + n.Width)),
+                      buffer.Y > others.Max(n => n.Y + n.Height),
+                      (line.Source, line.Row)));
+    }
+
+    [Fact]
+    public void A_Bottom_Right_Box_Wider_Than_Its_Container_Starts_At_Its_Left_And_Keeps_The_Boxes_Beside_It_Outside()
+    {
+        var (profile, scan, enumerator, buffer) = GetPrefetchContainer(new string('S', 120));
+
+        var rowset = new QueryTreeNode { Id = 5, Name = "RowsetNewSS", Detail = string.Empty };
+
+        var scene = Build([new(profile, -1, false),
+                           new(scan, 1, false, 0),
+                           new(buffer, 2, false, 1, IsOwned: true),
+                           new(enumerator, 2, false, 2, IsOwned: true),
+                           new(rowset, 2, false, 0)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        Assert.Equal((profile.X, false, true),
+                     (buffer.X,
+                      Overlaps(rowset.X, rowset.Y, rowset.Width, rowset.Height, container),
+                      Overlaps(buffer.X, buffer.Y, buffer.Width, buffer.Height, container)));
+    }
+
+    [Fact]
+    public void A_Bottom_Right_Box_Sits_Below_Its_Container_Not_Below_A_Column_Beside_It()
+    {
+        var (profile, scan, _, buffer) = GetPrefetchContainer("Slot");
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 5,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Row" }]
+        };
+
+        var row = new QueryTreeNode { Id = 6, Name = "HeapRowObject", Detail = string.Empty };
+
+        var scene = Build([new(profile, -1, false),
+                           new(scan, 1, false, 0),
+                           new(buffer, 2, false, 1, IsOwned: true),
+                           new(rowset, 2, false, 0),
+                           new(row, 5, false, 0, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var right = buffer.X + buffer.Width;
+
+        Assert.Equal((true, true, true),
+                     (buffer.Y > scan.Y + scan.Height,
+                      buffer.Y < row.Y + row.Height,
+                      rowset.X > right && row.X > right));
     }
 
     [Fact]

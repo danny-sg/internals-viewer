@@ -88,6 +88,86 @@ public class QueryTreeLinkRefinerTests
         Assert.Empty(scene.Build(2000, 2000, -1, QueryTreeLineage.Empty, links.GetConnections(), [], []).Hops);
     }
 
+    [Fact]
+    public void Links_From_One_Row_Into_Several_Rows_Of_A_Node_Leave_It_As_One_Line_And_Branch_Off_It()
+    {
+        var (source, target) = (Node(2, null, false, "a", "b"), Node(3, null, false, "r0", "r1", "r2", "r3"));
+
+        List<QueryTreeLayoutItem> items = [.. new[] { source, target }.Select(n => new QueryTreeLayoutItem(n, -1, false))];
+
+        QueryTreeNodeSizer.Size(items);
+
+        (source.X, source.Y, target.X, target.Y) = (0, 0, 400, 200);
+
+        var tree = new QueryTreeLayoutTree(items, true, [], false);
+
+        var scene = new QueryTreeSceneBuilder([source, target]);
+
+        scene.SetContainers();
+
+        var links = new QueryTreeLinkLayout(tree,
+                                            scene,
+                                            QueryTreeFlow.Empty,
+                                            [.. new[] { 0, 1, 2 }.Select(r => new QueryTreeLink(2, 1, 3, TargetRow: r))],
+                                            true);
+
+        new QueryTreeLinkRefiner(links, QueryTreeFlow.Empty, tree.EndLead).Refine();
+
+        Assert.Single(links.Routes.Select(r => (r.Connection.Lines[0].X1, r.Connection.Lines[0].Y1)).Distinct());
+
+        foreach (var route in links.Routes.Where(r => r.Connection.Lines[0] != r.Lines[0]))
+        {
+            var (x, y) = (route.Lines[0].X1, route.Lines[0].Y1);
+
+            Assert.Contains(links.Routes, o => o != route && o.Lines.Any(l => IsOn(l, x, y)));
+        }
+    }
+
+    [Fact]
+    public void Links_From_One_Row_Into_Different_Nodes_Leave_It_As_One_Line_And_Branch_Off_It()
+    {
+        List<QueryTreeNode> nodes = [Node(2, null, false, "a", "b"), Node(3, null, false, "r0", "r1"), Node(4, null, false, "r0", "r1")];
+
+        List<QueryTreeLayoutItem> items = [.. nodes.Select(n => new QueryTreeLayoutItem(n, -1, false))];
+
+        QueryTreeNodeSizer.Size(items);
+
+        (nodes[0].X, nodes[0].Y, nodes[1].X, nodes[1].Y, nodes[2].X, nodes[2].Y) = (0, 0, 400, 200, 400, 340);
+
+        var tree = new QueryTreeLayoutTree(items, true, [], false);
+
+        var scene = new QueryTreeSceneBuilder(nodes);
+
+        scene.SetContainers();
+
+        var links = new QueryTreeLinkLayout(tree,
+                                            scene,
+                                            QueryTreeFlow.Empty,
+                                            [
+                                                new QueryTreeLink(2, 1, 3, TargetRow: 0),
+                                                new QueryTreeLink(2, 1, 4, TargetRow: 0),
+                                                new QueryTreeLink(2, 1, 4, TargetRow: 1)
+                                            ],
+                                            true);
+
+        new QueryTreeLinkRefiner(links, QueryTreeFlow.Empty, tree.EndLead).Refine();
+
+        Assert.Single(links.Routes.Select(r => (r.Connection.Lines[0].X1, r.Connection.Lines[0].Y1)).Distinct());
+
+        foreach (var route in links.Routes.Where(r => r.Connection.Lines[0] != r.Lines[0]))
+        {
+            var (x, y) = (route.Lines[0].X1, route.Lines[0].Y1);
+
+            Assert.Contains(links.Routes, o => o != route && o.Lines.Any(l => IsOn(l, x, y)));
+        }
+    }
+
+    private static bool IsOn(QueryTreeLine line, double x, double y)
+        => x >= Math.Min(line.X1, line.X2) - 0.5
+           && x <= Math.Max(line.X1, line.X2) + 0.5
+           && y >= Math.Min(line.Y1, line.Y2) - 0.5
+           && y <= Math.Max(line.Y1, line.Y2) + 0.5;
+
     private static QueryTreeNode Node(long id, long? container, bool isRight, params string[] rows) => new()
     {
         Id = id,

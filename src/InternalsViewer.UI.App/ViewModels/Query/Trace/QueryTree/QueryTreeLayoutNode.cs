@@ -30,6 +30,8 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public bool IsOutput { get; } = isOutput;
 
+    public bool IsCorner { get; } = item.IsCorner;
+
     public bool IsRightPlaced { get; set; }
 
     public List<int>? OwnedOrder { get; set; }
@@ -66,11 +68,15 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public double OutsideGap { get; set; }
 
+    public double CornerLeft { get; set; }
+
+    public double CornerTop { get; set; }
+
     public long? BottomContainer { get; set; }
 
     private QueryTreeLayoutTree Tree { get; } = tree;
 
-    private bool IsBelowOrSide => !IsRightPlaced && !IsOutput;
+    private bool IsBelowOrSide => !IsRightPlaced && !IsOutput && !IsCorner;
 
     public static HashSet<QueryTreeLayoutNode> GetSubtree(IEnumerable<QueryTreeLayoutNode> roots)
     {
@@ -105,6 +111,8 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public List<QueryTreeLayoutNode> GetOutputs() => [.. Children.Where(c => c.IsOutput)];
 
+    public List<QueryTreeLayoutNode> GetCorners() => [.. Children.Where(c => c.IsCorner)];
+
     public List<List<QueryTreeLayoutNode>> GetOwnedSets()
     {
         var sets = GetBelow().GroupBy(c => c.Row).OrderByDescending(g => g.Key).Select(g => g.ToList()).ToList();
@@ -113,14 +121,17 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
             ? [.. sets.OrderBy(s => order.IndexOf(s[0].Row))]
             : sets;
 
-        return [.. ordered.OrderBy(s => IsInside(s) ? 0 : 1)];
+        return [.. ordered.OrderBy(GetSetRank)];
     }
 
     public List<QueryTreeLayoutNode> GetOutside(List<List<QueryTreeLayoutNode>> sets)
         => [.. sets.Where(s => !IsInside(s)).SelectMany(s => s)];
 
-    public bool IsInside(List<QueryTreeLayoutNode> members) 
+    public bool IsInside(List<QueryTreeLayoutNode> members)
         => Container is { } container && members[0].Container == container;
+
+    public int GetSetRank(List<QueryTreeLayoutNode> members)
+        => IsInside(members) ? 0 : members[0].Node.Panel is not null ? 2 : 1;
 
     public double GetOwnedLaneOffset(List<List<QueryTreeLayoutNode>> sets, int index)
         => sets.Take(index + 1).Count(s => !IsFromBottom(s) && s[0].IsOnRight == sets[index][0].IsOnRight) * OwnedLaneGap

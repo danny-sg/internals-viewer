@@ -345,17 +345,15 @@ public sealed partial class QueryTreeControl
 
     private bool IsDimmed => SelectedConnection is not null || SelectedRoute.Boxes.Count > 0;
 
-    private SKColor Dim(SKColor colour) => IsDimmed ? colour.WithAlpha(DimmedAlpha) : colour;
+    private SKColor Dim(SKColor colour, bool isIdle = false) => IsDimmed || isIdle ? colour.WithAlpha(DimmedAlpha) : colour;
 
     private void DrawArrows(SKCanvas canvas, QueryTreeScene scene, SceneView view)
     {
-        var colour = Dim(Paints.Line);
-
         foreach (var connection in scene.Connections)
         {
             if (!IsData(connection))
             {
-                DrawArrows(canvas, connection, view, view.Thickness, colour);
+                DrawArrows(canvas, connection, view, view.Thickness, Dim(Paints.Line, scene.Lineage.IsIdle(connection)));
             }
         }
     }
@@ -425,13 +423,13 @@ public sealed partial class QueryTreeControl
 
         Paints.Stroke.StrokeWidth = thickness;
 
-        Paints.Stroke.Color = Dim(Paints.Line);
-
         Paints.SetDotted(thickness);
 
-        Paints.DottedStroke.Color = Dim(Paints.Line);
+        Paints.Stroke.Color = Dim(Paints.Line, true);
 
-        foreach (var line in scene.Lines)
+        Paints.DottedStroke.Color = Dim(Paints.Line, true);
+
+        foreach (var line in scene.IdleLines)
         {
             if (view.IsVisible(line))
             {
@@ -439,7 +437,17 @@ public sealed partial class QueryTreeControl
             }
         }
 
-        Paints.Stroke.Color = Dim(Paints.Output);
+        Paints.Stroke.Color = Dim(Paints.Line);
+
+        Paints.DottedStroke.Color = Dim(Paints.Line);
+
+        foreach (var line in scene.Lines)
+        {
+            if (view.IsVisible(line) && !scene.IdleLines.Contains(line))
+            {
+                DrawLine(canvas, scene, line, view, thickness, line.IsDotted ? Paints.DottedStroke : Paints.Stroke);
+            }
+        }
 
         foreach (var connection in scene.Connections)
         {
@@ -447,6 +455,8 @@ public sealed partial class QueryTreeControl
             {
                 continue;
             }
+
+            Paints.Stroke.Color = Dim(Paints.Output, scene.Lineage.IsIdle(connection));
 
             foreach (var line in connection.Lines)
             {
@@ -546,18 +556,18 @@ public sealed partial class QueryTreeControl
 
         var thickness = view.Thickness;
 
-        var colour = Dim(Paints.DataLine);
-
         Paints.Stroke.StrokeWidth = thickness;
-
-        Paints.Stroke.Color = colour;
 
         Paints.SetDotted(thickness);
 
-        Paints.DottedStroke.Color = colour;
-
         foreach (var connection in scene.Connections.Where(IsData))
         {
+            var colour = Dim(Paints.DataLine, scene.Lineage.IsIdle(connection));
+
+            Paints.Stroke.Color = colour;
+
+            Paints.DottedStroke.Color = colour;
+
             foreach (var line in connection.Lines)
             {
                 if (view.IsVisible(line))
@@ -801,7 +811,7 @@ public sealed partial class QueryTreeControl
 
         var borderWidth = isHovered ? thickness * 2 : thickness;
 
-        var border = (node.IsOutside || !hasValues) && !isHovered ? Paints.DottedStroke : Paints.Stroke;
+        var border = (node.IsOutside || node.IsIdle || !hasValues) && !isHovered ? Paints.DottedStroke : Paints.Stroke;
 
         border.Color = borderColour;
 

@@ -26,6 +26,8 @@ Base|CRelOp_UnionAll|CRelOp_BaseSetOp
 Base|CScaOp_WindowAggFunc|CScaOp_AggFunc
 Base|CValRow|CVal
 Base|CValRowNoHrow|CValRow
+Base|CValSwitch|CValExec
+Base|CValQPNull|CVal
 CPhysOpJoin|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;3=Right Semi;4=Left Anti Semi;5=Right Anti Semi;6=Right Outer;7=Left Outer;8=Full Outer]}||
 CPhyOp_Apply|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
 CLogOp_Apply|Join Type|0x64|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
@@ -52,3 +54,8 @@ RowsetSorted|Row|0x168|8|Pointer||RowsetSorted::GetNextRows,CQScanTopSortNew::Ge
 SORTDES|Next Row Function|0x228|8|Function||::sort_init,::sort_initoutput
 TOPNDES|Cursor|0x40|8|Pointer||RowsetTopN::GetNextRows
 CValRow|Bindings|0x28|8|*AccBindings||CValRow::CValRow
+CValSwitch|Values|0x08|8|**CVal[]||CValRefOrdinal::PvalInvokeSpecific,CValRefJoin::PvalInvokeSpecific
+CValSwitch|Selector|0x10|8|Pointer||CValRefOrdinal::PvalInvokeSpecific,CValRefJoin::PvalInvokeSpecific
+CValHashSwitch|Selector|0x08|8|*CQScanHash||CQScanHash::CreateInputAndOutput
+CQScanMergeJoinNew|Switch Index|0x170|4|Number||CQScanMergeJoinNew::CQScanMergeJoinNew
+CQECtxt|Direct Select|0x3A|1|{0:byte:names[0=No;1=Yes]}||CXStmtQuery::InitForExecute,CXStmtQuery::SetupDirectSelectForRow

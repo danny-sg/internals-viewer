@@ -84,6 +84,28 @@ public class QueryTreeValueRouteTests
                      (string.Join(",", route.Sourced.Order()), route.IsActualNode(3), route.IsActualNode(6), route.IsActualNode(4)));
     }
 
+    [Fact]
+    public void A_Fill_On_A_Path_The_Row_Did_Not_Take_Is_Off_The_Route_Though_Both_Its_Ends_Are_On_It()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [20] = [10], [30] = [10] },
+                                           new Dictionary<long, IReadOnlyList<long>>())
+        {
+            IdleLinks = [(10, 20)]
+        };
+
+        List<QueryTreeNode> nodes = [Node(10), Node(20), Node(30)];
+
+        var idle = new QueryTreeConnection(10, -1, 20, [new QueryTreeLine(0, 0, 1, 0, false)], From: 10, To: 20);
+
+        var taken = new QueryTreeConnection(10, -1, 30, [new QueryTreeLine(0, 0, 1, 0, false)], From: 10, To: 30);
+
+        var scene = new QueryTreeScene(nodes, [], [idle, taken], [], 0, 0, -1) { Lineage = lineage };
+
+        var route = QueryTreeValueRoute.Create([10], scene);
+
+        Assert.Equal((true, false, true), (route.Route.Contains(20), route.IsOnRoute(idle), route.IsOnRoute(taken)));
+    }
+
     private static QueryTreeNode Node(long node, params QueryTreeRow[] rows)
         => new() { Id = node, Name = $"Node {node}", Detail = string.Empty, Rows = rows };
 }

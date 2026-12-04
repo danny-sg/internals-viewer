@@ -351,7 +351,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              h => StorageIds.GetHoBt(h)?.Name,
                                                              o => StorageIds.GetObjectName(o),
                                                              (h, c) => StorageIds.GetColumnName(h, c),
-                                                             i => TraceSortTableReader.GetPages(MemoryHistory, AddressMap, i)))];
+                                                             i => TraceSortTableReader.GetPages(MemoryHistory, AddressMap, i),
+                                                             GetStaticClass))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
@@ -475,6 +476,9 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         => ModuleSymbols.Find(address) is { } found
             ? (found.IsString ? ReadLiteralText(address) : null) ?? found.Symbol
             : null;
+
+    private string? GetStaticClass(ulong address)
+        => ModuleSymbols.GetDataName(address) is { } name ? StaticObjectResolver.GetClassName(name) : null;
 
     private string? ReadLiteral(ulong address)
     {

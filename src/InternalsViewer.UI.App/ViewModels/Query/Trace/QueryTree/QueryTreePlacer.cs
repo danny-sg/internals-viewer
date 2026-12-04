@@ -47,6 +47,11 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             PlaceSide(node, near, left + node.GetNearColumn(near));
         }
 
+        foreach (var corner in node.GetCorners())
+        {
+            Place(corner, left + corner.CornerLeft, top + corner.CornerTop);
+        }
+
         var side = node.GetSide();
 
         if (side.Count > 0)

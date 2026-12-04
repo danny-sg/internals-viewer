@@ -141,10 +141,20 @@ public class TraceCompileDefinitionTests
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsNoFill("RowsetNewSS::FetchNextRow", returnValue));
 
     [Fact]
-    public void A_Direct_Select_Scan_Owns_Its_Client_Row_And_Copies_Its_Buffer_Into_It()
-        => Assert.True(TraceCompileDefinition.Default.IsOwned(["CQScanRowsetNew"], "Client Row")
-                       && TraceCompileDefinition.Default.Fills.Any(r => r.Function.Matches("CValOdsRow::SetDataX")
-                                                                        && (r.ObjectSlot, r.TargetSlot) == (2, 0)));
+    public void A_Direct_Select_Scan_Hides_Its_Client_Row_While_The_Query_Runs()
+        => Assert.Equal((true, true, false),
+                        (TraceCompileDefinition.Default.IsOwned(["CQScanRowsetNew"], "Client Row"),
+                         TraceCompileDefinition.Default.IsSkipped("Query Run", ["CQScanRowsetNew"], "Client Row"),
+                         TraceCompileDefinition.Default.Fills.Any(r => r.Function.Matches("CValOdsRow::SetDataX"))));
+
+    [Fact]
+    public void A_Direct_Select_Copies_Its_Scan_Buffer_Into_The_Row_Sent_To_The_Client()
+        => Assert.Contains(TraceCompileDefinition.Default.InsideFills,
+                           f => f.Function.Matches("CColMetaData::CCols")
+                                && f.TargetSlot == 0
+                                && f.Caller.Matches("CValOdsRow::SetDataX")
+                                && f.CallerSlot == 2
+                                && f.Label == "Direct Select");
 
     [Fact]
     public void The_Output_Format_Lists_The_Columns_Its_Source_Fills()
@@ -165,6 +175,13 @@ public class TraceCompileDefinitionTests
     public void An_Optional_Part_Shows_Only_A_Positive_Count(string? count, string expected)
         => Assert.Equal(expected,
                         TraceCompileDefinition.Format("{Handler}[ ({Count})]", k => k == "Handler" ? "SetMultData" : count));
+
+    [Theory]
+    [InlineData("CValEsConstXVar")]
+    [InlineData("CValHashSwitch")]
+    [InlineData("CValOdsRow")]
+    public void Every_Operand_Shows_Its_Class_Beside_Its_Value(string className)
+        => Assert.True(TraceCompileDefinition.Default.IsNamedValue([className, "CVal"]));
 
     [Fact]
     public void The_Row_Sent_To_The_Client_Hangs_From_The_Stage()
@@ -407,6 +424,16 @@ public class TraceCompileDefinitionTests
         => Assert.Equal("Current Instruction", TraceCompileDefinition.Default.GetCurrentField(["CEsExec"]));
 
     [Fact]
+    public void A_Switch_Marks_The_Value_Its_Selector_Picks()
+    {
+        Assert.Equal("Selector", TraceCompileDefinition.Default.GetCurrentField(["CValSwitch"]));
+
+        Assert.Equal("Values", TraceCompileDefinition.Default.GetCurrentList(["CValSwitch"]));
+
+        Assert.Null(TraceCompileDefinition.Default.GetCurrentList(["CEsExec"]));
+    }
+
+    [Fact]
     public void An_In_Row_Value_Is_Named_By_Its_Reference_And_Lists_The_Record_It_Read()
     {
         var definition = TraceCompileDefinition.Default;
@@ -467,6 +494,12 @@ public class TraceCompileDefinitionTests
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsObjectLink(["CQScanRowsetNew"], field));
 
     [Theory]
+    [InlineData("Prefetch Buffer", true)]
+    [InlineData("Client Row", false)]
+    public void A_Scan_Keeps_Its_Prefetch_Buffer_In_The_Bottom_Right_Of_Its_Container(string field, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsBottomRight(["CQScanRowsetNew"], field));
+
+    [Theory]
     [InlineData("Query Run", true)]
     [InlineData("Execution Setup", false)]
     public void A_Hash_Switch_Leads_To_Its_Runtime_Reader_Once_The_Query_Runs(string stage, bool expected)
@@ -480,16 +513,32 @@ public class TraceCompileDefinitionTests
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsUsedField(stage, ["CXStmtQuery"], "Output Executor"));
 
     [Fact]
-    public void A_Direct_Select_Fill_Is_Labelled_And_Its_Client_Row_Sends_To_TDS()
-        => Assert.Equal(("Direct Select", "TDS"),
-                        (TraceCompileDefinition.Default.Fills.Single(f => f.Function.Matches("CValOdsRow::SetDataX")).Label,
+    public void A_Client_Row_Sends_Without_A_Box_For_Where_It_Sends()
+        => Assert.Equal((true, null),
+                        (TraceCompileDefinition.Default.IsSender(["CValOdsRow"]),
                          TraceCompileDefinition.Default.GetSendsTo(["CValOdsRow"])));
+
+    [Fact]
+    public void A_Statement_Output_Executor_Sits_Idle_On_A_Row_A_Direct_Select_Sends()
+    {
+        var path = TraceCompileDefinition.Default.Paths.Single(p => p.Name == "Direct Select");
+
+        Assert.Equal(("Direct Select", "CXStmtQuery", "Query Scan.Query Scan Context.Direct Select", "Yes"),
+                     (TraceCompileDefinition.Default.GetIdlePath(["CXStmtSelect", "CXStmtQuery"], "Output Executor"),
+                      path.Class,
+                      string.Join('.', path.FieldPath),
+                      path.Value));
+    }
 
     [Theory]
     [InlineData("Execution Context")]
     [InlineData("Query Execution Context")]
     public void A_Query_Scan_Starts_With_Its_Contexts_Collapsed(string field)
         => Assert.True(TraceCompileDefinition.Default.IsCollapsed(["CQueryScan"], field));
+
+    [Fact]
+    public void An_Executor_Starts_With_The_Values_It_Compares_Itself_Collapsed()
+        => Assert.True(TraceCompileDefinition.Default.IsCollapsed(["CEsExec"], "Operand Values"));
 
     [Fact]
     public void A_Query_Scan_Does_Not_Follow_Its_Query_Scan_Context()

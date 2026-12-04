@@ -58,6 +58,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string ObjectLinkKey = "Object Link";
 
+    private const string BottomRightKey = "Bottom Right";
+
     private const string OutputKey = "Output";
 
     private const string PanelKey = "Panel";
@@ -202,6 +204,10 @@ internal sealed partial class TraceCompileDefinition
 
     private const string NamedValueKey = "Named Value";
 
+    private const string PathKey = "Path";
+
+    private const string IdleKey = "Idle";
+
     private const string RecordKey = "Record";
 
     private const string HashRowKey = "Hash Row";
@@ -235,6 +241,8 @@ internal sealed partial class TraceCompileDefinition
     private const int MatchColumnCount = 6;
 
     private const int NoResultColumnCount = 4;
+
+    private const int PathColumnCount = 5;
 
     private const int CachedValueColumnCount = 5;
 
@@ -528,6 +536,8 @@ internal sealed partial class TraceCompileDefinition
 
     public IReadOnlyList<InsideFillRule> InsideFills { get; private init; } = [];
 
+    public List<PathRule> Paths { get; private init; } = [];
+
     private Dictionary<string, (string Type, string Details)> Types { get; }
 
     private Dictionary<string, string> Variants { get; }
@@ -582,7 +592,7 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<(string Class, string Field, string? Stage)> UsedFields { get; init; } = [];
 
-    private Dictionary<string, string> SendsTo { get; init; } = [];
+    private Dictionary<string, string?> SendsTo { get; init; } = [];
 
     private HashSet<(string Class, string Field)> NoRowFields { get; init; } = [];
 
@@ -594,7 +604,13 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<(string Class, string Field)> ObjectLinkFields { get; init; } = [];
 
+    private HashSet<(string Class, string Field)> BottomRightFields { get; init; } = [];
+
+    private Dictionary<(string Class, string Field), string> IdleFields { get; init; } = [];
+
     private Dictionary<string, StepRule> Steps { get; init; } = [];
+
+    private Dictionary<string, string> CurrentLists { get; init; } = [];
 
     private HashSet<string> ListedStages { get; init; } = [];
 
@@ -663,6 +679,8 @@ internal sealed partial class TraceCompileDefinition
 
     public string? GetCurrentField(IEnumerable<string> classNames) => Find(Currents, classNames);
 
+    public string? GetCurrentList(IEnumerable<string> classNames) => Find(CurrentLists, classNames);
+
     public bool IsOwned(IEnumerable<string> classNames, string field) => classNames.Any(c => Owned.Contains((c, field)));
 
     public bool IsOwned(IEnumerable<string> classNames) => classNames.Any(OwnedClasses.Contains);
@@ -724,6 +742,9 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsNamedValue(IEnumerable<string> classNames) => classNames.Any(NamedValues.Contains);
 
+    public string? GetIdlePath(IEnumerable<string> classNames, string field)
+        => classNames.Select(c => IdleFields.GetValueOrDefault((c, field))).FirstOrDefault(p => p is not null);
+
     public string? GetHashRowField(IEnumerable<string> classNames) => Find(HashRows, classNames);
 
     public RecordRule? GetRecord(IEnumerable<string> classNames)
@@ -763,8 +784,13 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsObjectLink(IEnumerable<string> classNames, string field) => classNames.Any(c => ObjectLinkFields.Contains((c, field)));
 
+    public bool IsBottomRight(IEnumerable<string> classNames, string field)
+        => classNames.Any(c => BottomRightFields.Contains((c, field)));
+
     public string? GetSendsTo(IEnumerable<string> classNames)
         => classNames.FirstOrDefault(SendsTo.ContainsKey) is { } className ? SendsTo[className] : null;
+
+    public bool IsSender(IEnumerable<string> classNames) => classNames.Any(SendsTo.ContainsKey);
 
     public bool IsUsedField(string? stage, IEnumerable<string> classNames, string field)
         => classNames.Any(c => UsedFields.Contains((c, field, null)) || stage is not null && UsedFields.Contains((c, field, stage)));
@@ -856,6 +882,8 @@ internal sealed partial class TraceCompileDefinition
 
         var currents = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        var currentLists = new Dictionary<string, string>(StringComparer.Ordinal);
+
         var owned = new HashSet<(string Class, string Field)>();
 
         var collapsedFields = new HashSet<(string Class, string Field)>();
@@ -898,13 +926,19 @@ internal sealed partial class TraceCompileDefinition
 
         var objectLinkFields = new HashSet<(string Class, string Field)>();
 
+        var bottomRightFields = new HashSet<(string Class, string Field)>();
+
+        var idleFields = new Dictionary<(string Class, string Field), string>();
+
+        var paths = new List<PathRule>();
+
         var fillWriters = new List<FillWriterRule>();
 
         var insideFills = new List<InsideFillRule>();
 
         var noFills = new List<NoFillRule>();
 
-        var sendsTo = new Dictionary<string, string>(StringComparer.Ordinal);
+        var sendsTo = new Dictionary<string, string?>(StringComparer.Ordinal);
 
         var replacements = new Dictionary<(string Class, string Field), string>();
 
@@ -1164,8 +1198,8 @@ internal sealed partial class TraceCompileDefinition
                                            columns.Length == LabelledFillColumnCount ? columns[4] : null));
                     break;
 
-                case SendsToKey when columns.Length == FieldColumnCount:
-                    sendsTo[columns[1]] = columns[2];
+                case SendsToKey when columns.Length is KeyColumnCount or FieldColumnCount:
+                    sendsTo[columns[1]] = columns.Length == FieldColumnCount ? columns[2] : null;
                     break;
 
                 case FillWriterKey when columns.Length == FillWriterColumnCount:
@@ -1283,6 +1317,10 @@ internal sealed partial class TraceCompileDefinition
 
                 case NamedValueKey when columns.Length == KeyColumnCount:
                     namedValues.Add(columns[1]);
+                    break;
+
+                case PathKey when columns.Length == PathColumnCount:
+                    paths.Add(new PathRule(columns[1], columns[2], columns[3].Split(PathSeparator), columns[4]));
                     break;
 
                 case RecordKey when columns.Length == FieldColumnCount:
@@ -1418,7 +1456,11 @@ internal sealed partial class TraceCompileDefinition
             RightFields = rightFields,
             NoFillLineFields = noFillLineFields,
             ObjectLinkFields = objectLinkFields,
+            BottomRightFields = bottomRightFields,
+            IdleFields = idleFields,
+            Paths = paths,
             Steps = steps,
+            CurrentLists = currentLists,
             EvaluationStacks = evaluationStacks,
             HeadingTexts = headingTexts,
             ListedStages = listedStages,
@@ -1481,6 +1523,14 @@ internal sealed partial class TraceCompileDefinition
                     objectLinkFields.Add((className, field));
                     break;
 
+                case [BottomRightKey]:
+                    bottomRightFields.Add((className, field));
+                    break;
+
+                case [IdleKey, var path]:
+                    idleFields[(className, field)] = path;
+                    break;
+
                 case [ContainerKey]:
                     containerFields.Add((className, field));
                     break;
@@ -1501,6 +1551,12 @@ internal sealed partial class TraceCompileDefinition
 
                 case [CurrentKey]:
                     currents[className] = field;
+                    break;
+
+                case [CurrentKey, var list]:
+                    currents[className] = field;
+
+                    currentLists[className] = list;
                     break;
 
                 case [StackKey]:
@@ -1644,6 +1700,8 @@ internal sealed partial class TraceCompileDefinition
     internal sealed record FillWriterRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot);
 
     internal sealed record InsideFillRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot, string? Label);
+
+    internal sealed record PathRule(string Name, string Class, string[] FieldPath, string Value);
 
     internal sealed record NoFillRule(GlobPattern Function, ulong ReturnValue);
 

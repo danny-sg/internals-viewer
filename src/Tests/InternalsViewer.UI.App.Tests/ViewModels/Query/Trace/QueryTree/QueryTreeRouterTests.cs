@@ -40,6 +40,54 @@ public class QueryTreeRouterTests
     }
 
     [Fact]
+    public void A_Link_Reaches_A_Node_That_Sits_In_A_Container_Without_Belonging_To_It()
+    {
+        var member = Node(1, 0, 0);
+
+        var inside = new QueryTreeNode { Id = 2, Name = "Node 2", Detail = string.Empty, X = 150, Y = 150, Width = 100, Height = 40 };
+
+        var containers = new Dictionary<long, QueryTreePanel> { [PanelId] = new(-6, -6, 262, 202) };
+
+        var route = new QueryTreeRouter([member, inside], 12, containers).Route(member, -1, inside);
+
+        Assert.NotNull(route);
+
+        Assert.DoesNotContain(route.Lines, l => Math.Min(l.X1, l.X2) < -6 || Math.Max(l.X1, l.X2) > 256 || Math.Max(l.Y1, l.Y2) > 196);
+    }
+
+    [Fact]
+    public void A_Link_Between_Nodes_In_A_Container_Goes_Round_Outside_It_When_That_Is_Much_Simpler()
+    {
+        var (source, wall, target) = (Node(1, 40, 20, 60), Node(2, 30, 120, 80), Node(3, 150, 260, 60));
+
+        (source.Width, wall.Width, target.Width) = (260, 422, 200);
+
+        var containers = new Dictionary<long, QueryTreePanel> { [PanelId] = new(0, 0, 460, 500) };
+
+        var route = new QueryTreeRouter([source, wall, target], 12, containers).Route(source, 0, target, isRightExitOnly: true);
+
+        Assert.NotNull(route);
+
+        Assert.Equal((3, target.X + target.Width), (route.Lines.Count, route.Lines[^1].X2));
+    }
+
+    [Fact]
+    public void A_Link_That_Goes_Round_Outside_Its_Container_Keeps_Clear_Of_The_Edge()
+    {
+        var (source, wall, target) = (Node(1, 40, 20, 60), Node(2, 30, 120, 80), Node(3, 150, 260, 60));
+
+        (source.Width, wall.Width, target.Width) = (260, 422, 200);
+
+        var containers = new Dictionary<long, QueryTreePanel> { [PanelId] = new(0, 0, 460, 500) };
+
+        var route = new QueryTreeRouter([source, wall, target], 12, containers).Route(source, 0, target, isRightExitOnly: true);
+
+        Assert.NotNull(route);
+
+        Assert.True(route.Lines.Single(IsVertical).X1 >= 460 + 6);
+    }
+
+    [Fact]
     public void A_Link_Keeps_Two_Lanes_Clear_Of_A_Data_Link_Beside_It()
     {
         var (dataSource, source) = (Node(1, 0, 0), Node(2, 0, 60));
@@ -261,6 +309,58 @@ public class QueryTreeRouterTests
         var second = router.Route(source, 1, target, targetRow: 1)!;
 
         Assert.DoesNotContain(second.Lines, l => first.Lines.Any(f => IsShared(f, l)));
+    }
+
+    [Fact]
+    public void A_Link_From_Another_Row_Into_The_Same_Row_Joins_The_First_Just_Outside_The_Node()
+    {
+        var (target, source) = (Node(1, 0, 0, 160), Node(2, 500, 150, 100));
+
+        var router = new QueryTreeRouter([target, source], 12, new Dictionary<long, QueryTreePanel>());
+
+        var first = router.Route(source, 0, target, targetRow: 4, isRightEntryOnly: true)!;
+
+        router.Add(new QueryTreeConnection(2, 0, 1, first.Path, TargetRow: 4), true);
+
+        var second = router.Route(source, 1, target, targetRow: 4, isRightEntryOnly: true)!;
+
+        Assert.All(second.Lines, l => Assert.InRange(Math.Min(l.X1, l.X2), source.X - 24, source.X));
+    }
+
+    [Fact]
+    public void A_Link_From_The_Same_Row_Into_Another_Row_Branches_Off_The_First_Just_Outside_The_Node()
+    {
+        var (source, target) = (Node(1, 0, 0, 60), Node(2, 400, 200, 120));
+
+        var router = new QueryTreeRouter([source, target], 12, new Dictionary<long, QueryTreePanel>());
+
+        var first = router.Route(source, 0, target, targetRow: 0)!;
+
+        router.Add(new QueryTreeConnection(1, 0, 2, first.Path, TargetRow: 0), true);
+
+        var second = router.Route(source, 0, target, targetRow: 2)!;
+
+        Assert.Equal((first.Path[0].X1, first.Path[0].Y1), (second.Path[0].X1, second.Path[0].Y1));
+
+        Assert.All(second.Lines, l => Assert.InRange(Math.Min(l.X1, l.X2), target.X - 24, target.X));
+    }
+
+    [Fact]
+    public void A_Link_From_The_Same_Row_Into_Another_Node_Branches_Off_The_First_Just_Outside_It()
+    {
+        var (source, first, second) = (Node(1, 0, 0, 60), Node(2, 400, 200), Node(3, 400, 320));
+
+        var router = new QueryTreeRouter([source, first, second], 12, new Dictionary<long, QueryTreePanel>());
+
+        var trunk = router.Route(source, 0, first)!;
+
+        router.Add(new QueryTreeConnection(1, 0, 2, trunk.Path), true);
+
+        var branch = router.Route(source, 0, second)!;
+
+        Assert.Equal((trunk.Path[0].X1, trunk.Path[0].Y1), (branch.Path[0].X1, branch.Path[0].Y1));
+
+        Assert.All(branch.Lines, l => Assert.InRange(Math.Min(l.X1, l.X2), second.X - 24, second.X));
     }
 
     [Theory]

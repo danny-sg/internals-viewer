@@ -13,6 +13,17 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
 
     public HashSet<long> Fed { get; init; } = [];
 
+    public HashSet<(long From, long To)> IdleLinks { get; init; } = [];
+
+    public HashSet<long> IdleNodes { get; init; } = [];
+
+    public bool IsIdle(QueryTreeConnection connection)
+        => IdleNodes.Contains(connection.Source)
+           || IdleNodes.Contains(connection.Target)
+           || (connection.From is { } from && IdleNodes.Contains(from))
+           || (connection.To is { } to && IdleNodes.Contains(to))
+           || (connection is { From: { } start, To: { } end } && IdleLinks.Contains((start, end)));
+
     public HashSet<long> GetRoute(long start) => GetRoute([start]);
 
     public HashSet<long> GetRoute(IEnumerable<long> starts)

@@ -109,7 +109,7 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
 
         foreach (var order in GetPermutations(sets.Count))
         {
-            if (!IsInsideFirst(node, sets, order))
+            if (!IsInRankOrder(node, sets, order))
             {
                 continue;
             }
@@ -167,10 +167,10 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
         return cost;
     }
 
-    private static bool IsInsideFirst(QueryTreeLayoutNode node,
+    private static bool IsInRankOrder(QueryTreeLayoutNode node,
                                       List<List<QueryTreeLayoutNode>> sets,
                                       IReadOnlyList<int> order)
-        => order.Select(i => node.IsInside(sets[i])).SkipWhile(i => i).All(i => !i);
+        => order.Zip(order.Skip(1)).All(p => node.GetSetRank(sets[p.First]) <= node.GetSetRank(sets[p.Second]));
 
     private static IEnumerable<int[]> GetPermutations(int count)
     {

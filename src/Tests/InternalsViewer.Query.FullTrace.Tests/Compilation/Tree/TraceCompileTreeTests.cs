@@ -970,6 +970,62 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void An_Operand_With_A_Box_Of_Its_Own_Shows_Its_Name_And_Value_On_The_Instruction_That_Loads_It()
+    {
+        var snapshot = BuildExecution(loadsOperand: true).GetSnapshot(At(160));
+
+        var load = snapshot.Nodes.Single(n => n.Address == Instructions);
+
+        Assert.Equal(("CValConstXVar", "42", true),
+                     (load.ValueName, load.Detail, snapshot.Nodes.Any(n => n.Name == "CValConstXVar")));
+    }
+
+    [Theory]
+    [InlineData((byte)0, false)]
+    [InlineData((byte)1, true)]
+    public void A_Statement_Output_Program_Sits_Idle_On_A_Row_The_Scan_Sends_Itself(byte directSelect, bool expected)
+    {
+        var snapshot = BuildExecution(loadsOperand: true, directSelect: directSelect, fills: [(RowBuffer, RuntimeValue, At(155), null)])
+            .GetSnapshot(At(160), flowsAfter: At(150));
+
+        var load = snapshot.Nodes.Single(n => n.Address == Instructions);
+
+        var value = snapshot.Nodes.Single(n => n.Name == "CValConstXVar");
+
+        var executor = snapshot.Nodes.Single(n => n.Address == Executor).Key;
+
+        Assert.Equal((expected, expected ? "Operand 0" : "42", !expected, !expected),
+                     (executor == value.IdleRoot,
+                      load.Detail,
+                      value.IsUpdated,
+                      value.Sources.Count > 0));
+    }
+
+    [Theory]
+    [InlineData((byte)0, true)]
+    [InlineData((byte)1, false)]
+    public void An_Idle_Statement_Output_Program_Marks_No_Current_Instruction(byte directSelect, bool expected)
+        => Assert.Equal(expected,
+                        BuildExecution(directSelect: directSelect).GetSnapshot(At(160))
+                                                                   .Nodes.Single(n => n.Address == Instructions + 0x20)
+                                                                   .IsCurrent);
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData((byte)0, false)]
+    public void A_Labelled_Fill_Leads_Its_Value_Unless_The_Row_Takes_Another_Path(byte? directSelect, bool expected)
+    {
+        var snapshot = BuildExecution(directSelect: directSelect, fills: [(RowBuffer, RuntimeValue, At(155), "Direct Select")])
+            .GetSnapshot(At(160));
+
+        var buffer = snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer");
+
+        var value = snapshot.Nodes.Single(n => n.Name == "CValConstXVar");
+
+        Assert.Equal((expected, !expected), (value.Sources.Contains(buffer.Key), buffer.IdleFills.Contains(value.Key)));
+    }
+
+    [Fact]
     public void Execution_Setup_Shows_The_Iterators_Without_Their_Plan_Objects()
     {
         var store = Build([Block(Top, 0xB0, 1), Block(Compiled, 0x80, 1), Block(Iterator, 0xE8, 140)],
@@ -1231,19 +1287,26 @@ public class TraceCompileTreeTests
 
         var column = snapshot.Nodes.Single(n => n.Address == Column);
 
-        Assert.Equal((executor.Key, 0), (column.Parent, executor.Properties.Count));
+        Assert.Equal((executor.Key, "Current Instruction"), (column.Parent, string.Join(",", executor.Properties.Select(p => p.Name))));
     }
 
     [Fact]
-    public void A_Client_Row_Sends_To_A_Dotted_Box_Out_Of_The_Row_It_Writes()
+    public void An_Executor_Lists_Its_Current_Instruction_Blank_Before_It_Has_One()
+    {
+        var executor = BuildSentRow().GetSnapshot(At(180)).Nodes.Single(n => n.Address == Executor);
+
+        Assert.Equal(("Current Instruction", string.Empty), (executor.Properties.Single().Name, executor.Properties.Single().Value));
+    }
+
+    [Fact]
+    public void A_Client_Row_Hangs_The_Row_It_Writes_With_No_Box_For_Where_It_Sends()
     {
         var snapshot = BuildSentRow(valueClass: "CValOdsRow", isOperand: true).GetSnapshot(At(180), 1);
 
         var column = snapshot.Nodes.Single(n => n.Address == Column);
 
-        var outside = snapshot.Nodes.Single(n => n.IsOutside);
-
-        Assert.Equal((snapshot.Nodes.Single(n => n.Address == Value).Key, column.Key), (column.Parent, outside.Parent));
+        Assert.Equal((snapshot.Nodes.Single(n => n.Address == Value).Key, false),
+                     (column.Parent, snapshot.Nodes.Any(n => n.IsOutside)));
     }
 
     [Fact]
@@ -1269,7 +1332,7 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Sent_Row_Sits_Below_Its_Sender_On_Its_Panel_And_What_It_Sends_To_Is_Off_It()
+    public void A_Sent_Row_Sits_Below_Its_Sender_On_Its_Panel()
     {
         var snapshot = BuildSentRow(valueClass: "CValOdsRow", isOperand: true).GetSnapshot(At(180), 1);
 
@@ -1277,10 +1340,7 @@ public class TraceCompileTreeTests
 
         var column = snapshot.Nodes.Single(n => n.Address == Column);
 
-        var outside = snapshot.Nodes.Single(n => n.IsOutside);
-
-        Assert.Equal(("Query Output", "Query Output", true, (string?)null),
-                     (sender.Panel, column.Panel, column.IsOwned, outside.Panel));
+        Assert.Equal(("Query Output", "Query Output", true), (sender.Panel, column.Panel, column.IsOwned));
     }
 
     [Fact]
@@ -1300,7 +1360,7 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Client_Row_Sends_Its_Row_To_A_Dotted_Box_Outside_The_Trace()
+    public void A_Client_Row_That_Writes_Into_No_Box_Draws_No_Box_For_Where_It_Sends()
     {
         var store = Build([Block(Iterator, 0x220, 140), Block(Value, 0x10, 140)],
                           [(150, Iterator + 0x168, BitConverter.GetBytes(Value)), (150, Value + 0x08, [1])]);
@@ -1315,9 +1375,7 @@ public class TraceCompileTreeTests
 
         var snapshot = tree.GetSnapshot(At(160), 1);
 
-        var outside = snapshot.Nodes.Single(n => n.IsOutside);
-
-        Assert.Equal(("TDS", snapshot.Nodes.Single(n => n.Address == Value).Key), (outside.Title, outside.Parent));
+        Assert.Equal((true, false), (snapshot.Nodes.Any(n => n.Address == Value), snapshot.Nodes.Any(n => n.IsOutside)));
     }
 
     [Theory]
@@ -1475,7 +1533,7 @@ public class TraceCompileTreeTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_Run_Shows_The_Statement_Output_Executor_Only_While_It_Wrote_The_Row_Last(bool isLatest)
+    public void A_Run_Shows_The_Statement_Output_Executor_Whichever_Writer_Wrote_The_Row_Last(bool isLatest)
     {
         const ulong Statement = Top;
 
@@ -1512,7 +1570,7 @@ public class TraceCompileTreeTests
 
         var snapshot = tree.GetSnapshot(At(160), 2);
 
-        Assert.Equal((isLatest, isLatest),
+        Assert.Equal((true, true),
                      (snapshot.Nodes.Any(n => n.Address == Executor), snapshot.Nodes.Any(n => n.Address == Compiled)));
     }
 
@@ -1825,6 +1883,15 @@ public class TraceCompileTreeTests
         Assert.Equal((executor.Key, "Operand Values", false),
                      (value.Parent, value.Field, snapshot.Nodes.Any(n => n.Name == "CValComp")));
     }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_Value_An_Executor_Compares_Itself_Starts_Folded_Into_Its_Row(bool hasInstructions, bool expected)
+        => Assert.Equal(expected,
+                        BuildExecution(hasInstructions: hasInstructions).GetSnapshot(At(160))
+                                                                        .Nodes.Single(n => n.Name == "CValConstXVar")
+                                                                        .IsCollapsed);
 
     [Fact]
     public void A_Value_That_Holds_Its_Direct_Value_Itself_Stays_And_Shows_It()
@@ -2697,6 +2764,90 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Switch_Lists_Each_Value_With_A_Static_Value_Among_Them()
+    {
+        var snapshot = BuildSwitch(0).GetSnapshot(At(160), 1);
+
+        var owner = snapshot.Nodes.Single(n => n.Name == "CValSwitch");
+
+        var values = snapshot.Nodes.Where(n => n.Parent == owner.Key && n.Field == "Values").OrderBy(n => n.Index).ToList();
+
+        Assert.Equal(("0,1,2", "CValConstXVar,CValQPNull,CValConstXVar", "NULL"),
+                     (string.Join(",", values.Select(v => v.Index)), string.Join(",", values.Select(v => v.Name)), values[1].Detail));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_Switch_Lists_Its_Selector_And_Marks_The_Value_It_Selects(int selected)
+    {
+        var snapshot = BuildSwitch(selected).GetSnapshot(At(160), 1);
+
+        var owner = snapshot.Nodes.Single(n => n.Name == "CValSwitch");
+
+        var current = snapshot.Nodes.Single(n => n.IsCurrent);
+
+        Assert.Equal((owner.Key, selected, $"{selected}"),
+                     (current.Parent, current.Index, owner.Properties.Single(p => p.Name == "Selector").Value));
+    }
+
+    private const ulong StaticValue = 0x7FF8_0000_7000;
+
+    private static EngineLayout SwitchLayout
+        => field ??= EngineLayoutReader.Read("Test",
+                                             new StringReader(DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"))
+                                                              + "\nBase|CValSwitch|CValExec"
+                                                              + "\nBase|CValQPNull|CVal"
+                                                              + "\nCValSwitch|Values|0x08|8|**CVal[]||"
+                                                              + "\nCValSwitch|Selector|0x10|8|Pointer||"
+                                                              + "\nCQScanMergeJoinNew|Test Switch|0x1E0|8|*CValSwitch||\n"));
+
+    private static TraceCompileTree BuildSwitch(int selected)
+    {
+        const ulong Switch = Value;
+
+        const ulong Values = Inputs;
+
+        const ulong First = Rowset;
+
+        const ulong Third = Executor;
+
+        var store = Build([Block(Iterator, 0x200, 140),
+                           Block(Switch, 0x20, 140),
+                           Block(Values, 0x18, 140),
+                           Block(First, 0x20, 140),
+                           Block(Third, 0x20, 140)],
+                          [(150, Iterator + 0x1E0, BitConverter.GetBytes(Switch)),
+                           (150, Switch + 0x08, BitConverter.GetBytes(Values)),
+                           (150, Switch + 0x10, BitConverter.GetBytes(Iterator + 0x138)),
+                           (150, Values, BitConverter.GetBytes(First)),
+                           (150, Values + 0x08, BitConverter.GetBytes(StaticValue)),
+                           (150, Values + 0x10, BitConverter.GetBytes(Third)),
+                           (150, First, BitConverter.GetBytes(PrimaryVtable)),
+                           (150, Third, BitConverter.GetBytes(PrimaryVtable)),
+                           (155, Iterator + 0x138, BitConverter.GetBytes(selected))])
+            .WithLayout(SwitchLayout);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Switch] = "CValSwitch",
+            [First] = "CValConstXVar",
+            [Third] = "CValConstXVar"
+        };
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Iterator, "CQScanMergeJoinNew", 140),
+                                       Construct(Switch, "CValSwitch", 142),
+                                       Construct(First, "CValConstXVar", 143),
+                                       Construct(Third, "CValConstXVar", 144)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      getStaticClass: a => a == StaticValue ? "CValQPNull" : null);
+    }
+
+    [Fact]
     public void A_Pointer_Into_An_Object_Leads_To_The_Object()
     {
         var store = Build([Block(Iterator, 0xE8, 140), Block(Rowset, 0x110, 140), Block(Executor, 0x58, 140)],
@@ -2982,6 +3133,16 @@ public class TraceCompileTreeTests
         var (buffer, instruction) = (nodes.Single(n => n.Name == "Prefetch Buffer"), nodes.Single(n => n.Address == Instructions));
 
         Assert.Equal((true, false), (buffer.IsObjectLink, instruction.IsObjectLink));
+    }
+
+    [Fact]
+    public void A_Scan_Marks_Its_Prefetch_Buffer_For_The_Bottom_Right_Of_Its_Container()
+    {
+        var nodes = BuildExecution(isVariant: true).GetSnapshot(At(160)).Nodes;
+
+        var (buffer, instruction) = (nodes.Single(n => n.Name == "Prefetch Buffer"), nodes.Single(n => n.Address == Instructions));
+
+        Assert.Equal((true, false), (buffer.IsBottomRight, instruction.IsBottomRight));
     }
 
     [Fact]
@@ -3613,9 +3774,19 @@ public class TraceCompileTreeTests
     private static TraceCompileTree BuildExecution(bool isVariant = false,
                                                    bool hasInstructions = true,
                                                    byte? fastEvaluation = null,
-                                                   bool ownsDirectValue = false)
+                                                   bool ownsDirectValue = false,
+                                                   bool loadsOperand = false,
+                                                   byte? directSelect = null,
+                                                   IReadOnlyList<(ulong Source,
+                                                                  ulong Target,
+                                                                  TracePosition Position,
+                                                                  string? Label)>? fills = null)
     {
         const ulong Statement = Top;
+
+        const ulong QueryScan = Wrapper;
+
+        const ulong ScanContext = Wrapped;
 
         var column = new byte[0x50];
 
@@ -3675,11 +3846,15 @@ public class TraceCompileTreeTests
                              (50, FastFunctions + 0x08, BitConverter.GetBytes(4))]);
         }
 
-        if (isVariant)
+        if (isVariant || loadsOperand)
         {
             writes.AddRange([(50, Instructions + 0x08, BitConverter.GetBytes(-1)),
-                             (50, Instructions + 0x0C, BitConverter.GetBytes(0)),
-                             (130, Executor + 0x30, BitConverter.GetBytes(DirectValues)),
+                             (50, Instructions + 0x0C, BitConverter.GetBytes(0))]);
+        }
+
+        if (isVariant)
+        {
+            writes.AddRange([(130, Executor + 0x30, BitConverter.GetBytes(DirectValues)),
                              (145, DirectValues, BitConverter.GetBytes(RowBuffer))]);
         }
         else
@@ -3693,6 +3868,13 @@ public class TraceCompileTreeTests
                              (145, DirectValues, BitConverter.GetBytes(Range)),
                              (145, Range, [0x00, 0x38]),
                              (145, Range + 0x08, BitConverter.GetBytes(50L))]);
+        }
+
+        if (directSelect is { } direct)
+        {
+            writes.AddRange([(130, Statement + 0xC0, BitConverter.GetBytes(QueryScan)),
+                             (130, QueryScan + 0x58, BitConverter.GetBytes(ScanContext)),
+                             (130, ScanContext + 0x3A, [direct])]);
         }
 
         var store = Build([Block(Statement, 0x100, 1),
@@ -3709,12 +3891,19 @@ public class TraceCompileTreeTests
                            Block(Columns, 0x50, 140),
                            Block(RowBuffer, 0x20, 140),
                            Block(FastFunctions, 0x18, 1),
-                           Block(Range, 0x20, 140)],
+                           Block(Range, 0x20, 140),
+                           Block(QueryScan, 0x60, 1),
+                           Block(ScanContext, 0x40, 1)],
                           [.. writes]);
 
         if (fastEvaluation is not null)
         {
             store = store.WithLayout(FastLayout);
+        }
+
+        if (directSelect is not null)
+        {
+            store = store.WithLayout(DirectSelectLayout);
         }
 
         Dictionary<ulong, string> classes = new()
@@ -3741,8 +3930,14 @@ public class TraceCompileTreeTests
                                           ? "GetDataFromXvar"
                                           : a == CompareHandler
                                               ? "CXVariantCompare<56,56>::Compare"
-                                              : null);
+                                              : null,
+                                      fills: fills);
     }
+
+    private static EngineLayout DirectSelectLayout
+        => field ??= EngineLayoutReader.Read("Test",
+                                             new StringReader(DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"))
+                                                              + "\nCQECtxt|Direct Select|0x3A|1|{0:byte:names[0=No;1=Yes]}||\n"));
 
     private static EngineLayout FastLayout
         => field ??= EngineLayoutReader.Read("Test",

@@ -96,6 +96,19 @@ public class QueryTreeRowPlanTests
         Assert.Equal(("0|CValRefSS||0; 1|CValRefSS||0", 0, 1), (Describe(plan, 1), plan.Anchors[2], plan.Anchors[3]));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_List_Highlights_The_Item_In_Use(bool isList)
+    {
+        var plan = Build(Node(1, -1, Linked, "CValSwitch") with { IsList = isList },
+                         Node(2, 1, Linked, "CValConstXVar", "Values", 0),
+                         Node(3, 1, Linked, "CValQPNull", "Values", 1) with { IsCurrent = true },
+                         Node(4, 1, Linked, "CValConstXVar", "Values", 2));
+
+        Assert.Equal("False,True,False", string.Join(",", plan.Rows[1].Select(r => r.IsCurrent)));
+    }
+
     [Fact]
     public void A_Wrapped_Iterator_Shows_Its_Own_Fields_Beneath_Its_Row()
     {

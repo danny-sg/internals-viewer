@@ -99,6 +99,29 @@ public class QueryTreeLineageTests
         Assert.Equal("1>6,8>3", string.Join(",", lineage.GetNodeFlows(nodes).Order().Select(f => $"{f.From}>{f.To}")));
     }
 
+    [Theory]
+    [InlineData(1, -1, 2, null, null, true)]
+    [InlineData(3, 0, 4, 2L, 4L, true)]
+    [InlineData(3, 0, 4, 5L, 4L, true)]
+    [InlineData(3, 0, 4, 6L, 4L, false)]
+    public void A_Line_Is_Idle_When_It_Touches_An_Idle_Box_Or_Is_A_Fill_On_A_Path_Not_Taken(long source,
+                                                                                            int row,
+                                                                                            long target,
+                                                                                            long? from,
+                                                                                            long? to,
+                                                                                            bool expected)
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>>(), new Dictionary<long, IReadOnlyList<long>>())
+        {
+            IdleNodes = [2],
+            IdleLinks = [(5, 4)]
+        };
+
+        var connection = new QueryTreeConnection(source, row, target, [new QueryTreeLine(0, 0, 1, 0, false)], From: from, To: to);
+
+        Assert.Equal(expected, lineage.IsIdle(connection));
+    }
+
     private static QueryTreeNode Node(long node, params QueryTreeRow[] rows)
         => new() { Id = node, Name = $"Node {node}", Detail = string.Empty, Rows = rows };
 }

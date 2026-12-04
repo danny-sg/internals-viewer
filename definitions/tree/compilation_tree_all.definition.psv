@@ -117,6 +117,10 @@ Version|All
 #   Container
 #     the object Field of a Class object leads to joins the container that Class object is in, such as the iterator a
 #     profiling iterator leads to through Inputs and the iterator's prefetch buffer.
+#   Bottom Right
+#     in a Left Right layout the object Field leads to sits in the bottom right corner of its container, below every other
+#     box in the container and lined up with the right of the rightmost, such as a scan's prefetch buffer. Its line still
+#     leaves the row for Field.
 #   Property, Property:<Replaces>
 #     a box for an object of Class, or of a class derived from it, lists Field and its value as a row, above the rows for
 #     the fields it links from. Use it for a value worth reading on the box itself, such as a plan object's Node Id.
@@ -125,9 +129,10 @@ Version|All
 #     Replaces is optional: it names a field whose result Field holds, such as an iterator's count worked out from an
 #     expression. Once Field is written after Replaces was last set, Field is listed in its place: that field is not
 #     followed, and what it leads to is not shown on its own. Until then the field is followed and Field is not listed.
-#   Current
+#   Current, Current:<List Field>
 #     Field of a Class object points at the list element it is working on, such as the instruction an executor is running.
-#     That element's row is highlighted, and the object lists Field with the element's index.
+#     That element's row is highlighted, and the object lists Field with the element's index. With List Field, Field
+#     points at a number instead, the index of the element of List Field in use, such as the value a switch returns.
 #   Step, Step:<Turned On>
 #     a box for a Class object has step buttons before its title that move the playhead to the previous or the next time
 #     Field changes, such as an executor moving between its instructions. A button is greyed out when Field does not
@@ -157,6 +162,10 @@ Version|All
 #     the box a Class object leads to through Field, and everything below it, is drawn on a shaded panel named Name. The
 #     panel stops at the boxes reached through End Field, which are on it without what they lead to, such as a
 #     statement's output program and its operands.
+#   Idle:<Path>
+#     what Field leads to sits idle on a row that takes the path a Path line names: its box is drawn dotted, and it and
+#     the boxes below it show no values and lead no data lines, such as a statement's output program on a row a direct
+#     select sends.
 # Listed Fields|<Stage>
 #     when Stage is selected, a field of the Layout files starts off unless a line here names it: a Field line with any
 #     rule other than Skip and Optional, or a Reference, Hash Row, Record or Run Values line. Every field is still in the
@@ -259,6 +268,11 @@ Version|All
 #     an object of Class sends what it writes to Name, which is outside the trace, such as a client row writing the row
 #     into the TDS stream. A dotted box named Name hangs from the box that object writes into, or from the object itself
 #     when it writes into no box, and the other objects of Class link to it.
+# Path|<Name>|<Class>|<Field Path>|<Value>
+#     a row takes the path Name while the field reached from a Class object through Field Path, fields separated by dots,
+#     reads Value, such as a direct select, which the scan sends itself rather than through the statement's output
+#     program. A fill labelled Name lights only on a row that takes the path, and a field with the Idle:<Name> rule sits
+#     idle on it. When the field is not in the Layout files the path is not known, and nothing changes.
 # Class Text|<Class>|<Title>|<Detail>
 #     box text for a linked object of Class, in place of the Linked Object text. Keys are the same as for Text, and
 #     {!Key} keeps its part only when Key has no value, so a part can stand in for a value that is not known.
@@ -388,6 +402,7 @@ Node|CValConst*||
 Node|CValHashSwitch||
 Node|CValHashCachedSwitch||
 Node|CValSSTable||
+Node|CValQPNull||
 Node|CVal*|Bound Value|
 Level|Statement|0
 Level|Plan Object|1
@@ -412,7 +427,7 @@ Embed|CFmtTds
 Embed|COneColMD
 Embed|CRangeEnumeratorMult::CRangeElem
 Embed|CValEsConstXVar
-Named Value|CValEsConstXVar
+Named Value|CVal
 Own|CValOdsRow
 Execution|Iterator
 Execution|Bound Value
@@ -488,7 +503,7 @@ Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
 Field|CEsExec|Program|Own,No Row,Container
-Field|CEsExec|Operand Values|Container
+Field|CEsExec|Operand Values|Container,Collapse
 Field|CEsComp|Instructions|Container
 Field|CEsExec|Current Instruction|Current,Step:Evaluation Stack
 Field|CEsCompFull|Collations|Used
@@ -537,18 +552,18 @@ Field|CQScanProfileNew|Inputs|Container
 Field|CQScanRangeNew|Current Range|Property
 Field|CQScanRangeNew|Range Is Set|Property
 Field|CQScanRangeNew|Range Enumerator|Own,Collapse,Container
-Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link
+Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link,Bottom Right
 Field|CQScanRowsetNew|Row Bindings|Own,Collapse,Optional
-Field|CQScanRowsetNew|Client Row|Own,Used:Query Run,Object Link
+Field|CQScanRowsetNew|Client Row|Own,Skip:Query Run,Object Link
 Field|CQScanRowsetNew|Rowset|On
 Field|CQScanSortNew|Rowset|Own,Right,Container
-Field|CQScanSortNew|Push Row Executor|Own,Right,Container
+Field|CQScanSortNew|Push Row Executor|Own,Right,Collapse,Container
 Field|CQScanSortNew|First Row Executor|Own,Right,Collapse,Container
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
 Field|CQScanTopNew|Top Count Expression|Own,Collapse
 Field|CQScanTopSortNew|Top Count|Property
-Field|CQueryExecContext|Query Scan|On
+Field|CQueryExecContext|Query Scan|On,Right
 Field|CQueryScan|Query Scan Context|Skip
 Field|CQueryScan|Root Iterator|On
 Field|CQueryScan|Execution Context|Collapse
@@ -585,12 +600,14 @@ Field|CValSetRange|Rowset|Link
 Field|CValSSInRow|Rowset|Link
 Field|CValSSInRow|Accessor|Own,Collapse
 Field|CValSSTable|Rowset|Link
+Field|CValSwitch|Values|On
+Field|CValSwitch|Selector|Current:Values
 Field|CXCodeInst|Stack Change|Stack
 Field|CXCodeInst|Operands|Container
 Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
 Field|CXStmtQuery|Output Executor|Own,Used:Query Run
 Field|CXStmtQuery|Query Scan|On,Own
-Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands
+Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
 Field|HeapRowObject|HoBt Id|Property
@@ -632,9 +649,10 @@ List|CRelOp_FromList
 List|CBndOutputs
 List|CRangeEnumeratorMult
 List|CColMetaDataCached
+List|CValSwitch
 Detach|CColMetaDataCached
 Holds|CValSSTable
-Sends To|CValOdsRow|TDS
+Sends To|CValOdsRow
 Container|CQScanProfileNew
 Container|CQScanLightProfileNew
 List|Prefetch Buffer
@@ -650,10 +668,11 @@ Fill|RowsetNewSS::FetchNextRow|0|5
 No Fill|RowsetNewSS::FetchNextRow|0x40EC6
 Fill|RowsetSorted::GetData|0|3
 Fill|RowsetTopN::GetData|0|3
-Fill|CValOdsRow::SetDataX|2|0|Direct Select
 Fill|CColMetaData::CCols|1|0
 Fill Writer|CColMetaData::CCols|0|CValOdsRow::SetDataX|0
 Fill Writer|CColMetaData::CCols|0|SetMultData|0
+Fill Inside|CColMetaData::CCols|0|CValOdsRow::SetDataX|2|Direct Select
+Path|Direct Select|CXStmtQuery|Query Scan.Query Scan Context.Direct Select|Yes
 Fill Inside|memcpy|0|IndexDataSetSession::FetchRowByKeyValueInternal|3
 Fill Inside|memcpy|0|HeapDataSetSession::FetchRowByKeyValueInternal|3
 Fill Values|COneColMD|Type Id|0x20|Type Details
@@ -666,6 +685,7 @@ Class Text|DRgCId|{Field}|{Value}
 Class Text|CXCodeInst|{Handler?'End'}|{Jump},{Match},{Value},{!Value}{Role},{!Value}{!Role}Operand {Parameter 1}
 Class Text|CValEsConstXVar|{Name}|{Value},{!Value}Operand {Index},{!Value}{Value Type}
 Class Text|CValOdsRow|{Name}|
+Class Text|CValQPNull|{Name}|NULL
 Class Text|CVal|{Name}|{Value},{!Value}Operand {Index}
 Class Text|ParamID|{Value}|{Value Type}
 Class Text|CRangeEnumeratorMult::CRangeElem|Range|{Value}

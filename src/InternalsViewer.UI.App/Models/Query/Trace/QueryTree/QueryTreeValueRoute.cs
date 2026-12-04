@@ -28,6 +28,8 @@ public sealed class QueryTreeValueRoute
                                  .ToHashSet();
 
         Via = scene.Lineage.GetVia(route);
+
+        Lineage = scene.Lineage;
     }
 
     public static QueryTreeValueRoute Empty { get; } = new([], QueryTreeScene.Empty);
@@ -44,10 +46,14 @@ public sealed class QueryTreeValueRoute
 
     private IReadOnlySet<long> Via { get; }
 
+    private QueryTreeLineage Lineage { get; }
+
     public static QueryTreeValueRoute Create(IEnumerable<long> starts, QueryTreeScene scene) => new([.. starts], scene);
 
     public bool IsOnRoute(QueryTreeConnection connection)
-        => IsOnRoute(connection.From, connection.Source) && IsOnRoute(connection.To, connection.Target);
+        => IsOnRoute(connection.From, connection.Source)
+           && IsOnRoute(connection.To, connection.Target)
+           && !Lineage.IsIdle(connection);
 
     public bool IsObjectLink(QueryTreeConnection connection)
         => connection is { From: null, To: null } && NodesById.TryGetValue(connection.Target, out var node) && node.IsObjectLink;

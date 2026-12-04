@@ -324,6 +324,7 @@ internal sealed class QueryTreeRowPlan
                     IsData = IsData(item),
                     IsHeld = IsHeld(item),
                     IsRight = item.IsRight,
+                    IsCurrent = item.IsCurrent,
                     Node = item.Key
                 });
             }
@@ -469,6 +470,7 @@ internal sealed class QueryTreeRowPlan
                 IsData = IsData(member),
                 IsHeld = IsHeld(member),
                 IsRight = isRight,
+                IsCurrent = member.IsCurrent,
                 Node = member.Key,
                 Offset = position == 0 ? GetFieldOffset(owner, field) : null
             });

@@ -96,6 +96,18 @@ internal sealed class QueryTreeLayout
             }
         }
 
+        var corners = direction == TraceCompileDirection.LeftRight ? FindCorners(items) : new Dictionary<long, long>();
+
+        if (corners.Count > 0)
+        {
+            links = [.. items.Where(i => corners.ContainsKey(i.Node.Id)).Select(i => new QueryTreeLink(i.Parent, i.Row, i.Node.Id)),
+                     .. links];
+
+            items = [.. items.Select(i => corners.TryGetValue(i.Node.Id, out var root)
+                                              ? i with { Parent = root, Row = -1, IsCorner = true }
+                                              : i)];
+        }
+
         var layout = new QueryTreeLayout(items, links, direction, lineage ?? QueryTreeLineage.Empty, [.. outputs.Keys]);
 
         return layout.BuildScene(focus, branches, nodeLinks);
@@ -197,28 +209,40 @@ internal sealed class QueryTreeLayout
             if (containers is [{ } container]
                 && container != item.Node.Container
                 && nodes.ContainsKey(container)
-                && IsUnder(container, item.Parent))
+                && IsUnder(parents, container, item.Parent))
             {
                 outputs[item.Node.Id] = container;
             }
         }
 
         return outputs;
+    }
 
-        bool IsUnder(long node, long ancestor)
+    private static Dictionary<long, long> FindCorners(IReadOnlyList<QueryTreeLayoutItem> items)
+    {
+        var parents = items.DistinctBy(i => i.Node.Id).ToDictionary(i => i.Node.Id, i => i.Parent);
+
+        return items.DistinctBy(i => i.Node.Id)
+                    .Where(i => i.Node is { IsBottomRight: true, Container: { } container }
+                                && container != i.Node.Id
+                                && parents.ContainsKey(container)
+                                && IsUnder(parents, i.Node.Id, container))
+                    .ToDictionary(i => i.Node.Id, i => i.Node.Container!.Value);
+    }
+
+    private static bool IsUnder(Dictionary<long, long> parents, long node, long ancestor)
+    {
+        for (var depth = 0; depth < parents.Count && parents.TryGetValue(node, out var parent); depth++)
         {
-            for (var depth = 0; depth < items.Count && parents.TryGetValue(node, out var parent); depth++)
+            if (parent == ancestor)
             {
-                if (parent == ancestor)
-                {
-                    return true;
-                }
-
-                node = parent;
+                return true;
             }
 
-            return false;
+            node = parent;
         }
+
+        return false;
     }
 
     private QueryTreeScene BuildScene(int focus, List<QueryTreeEdge> branches, List<QueryTreeEdge> nodeLinks)

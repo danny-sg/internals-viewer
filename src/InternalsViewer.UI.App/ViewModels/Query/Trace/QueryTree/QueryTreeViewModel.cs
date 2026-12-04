@@ -1142,7 +1142,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
                                                     .ToDictionary(n => n.Key, n => n.Via))
         {
             Updated = [.. snapshots.Where(n => n.IsUpdated).Select(n => n.Key).Distinct()],
-            Fed = [.. snapshots.Where(n => n.IsFed).Select(n => n.Key)]
+            Fed = [.. snapshots.Where(n => n.IsFed).Select(n => n.Key)],
+            IdleLinks = [.. snapshots.SelectMany(n => n.IdleFills.Select(t => (n.Key, t)))],
+            IdleNodes = [.. snapshots.Where(n => n.IdleRoot is not null).Select(n => n.Key)]
         };
 
         var (previousInstruction, nextInstruction) = GetInstructionSteps(tree, root, nodeSnapshots);
@@ -1467,7 +1469,9 @@ public sealed partial class QueryTreeViewModel : ObservableObject
             IsNew = isNew,
             IsCollapsed = isCollapsed,
             IsOutside = snapshot.IsOutside,
+            IsIdle = snapshot.IdleRoot == snapshot.Key,
             IsObjectLink = snapshot.IsObjectLink,
+            IsBottomRight = snapshot.IsBottomRight,
             IsData = QueryTreeRowPlan.IsData(snapshot),
             IsHeld = QueryTreeRowPlan.IsHeld(snapshot),
             Open = block >= 0 ? () => ShowMemory(block, snapshot.Address, at) : null,

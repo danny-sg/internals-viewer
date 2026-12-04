@@ -1,4 +1,5 @@
 using InternalsViewer.Internals.Engine.Pages.Enums;
+using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
@@ -8,8 +9,6 @@ namespace InternalsViewer.Query.FullTrace.Timeline.Tracks.Sources;
 
 internal static class TracePageFetchTrackBuilder
 {
-    private const int PfsInterval = 8088;
-
     public static TraceTickSeries Build(TraceStore store,
                                         TracePageAccessList accesses,
                                         TraceBufferPool pool,
@@ -38,7 +37,5 @@ internal static class TracePageFetchTrackBuilder
     internal static PageType GetPageType(TracePageAccess access, TraceBufferPool pool)
         => pool.GetPageLayout(access.Page, access.DatabaseId)?.PageHeader.PageType is { } type and not PageType.None
             ? type
-            : IsPfs(access.Page.PageId) ? PageType.Pfs : PageType.None;
-
-    private static bool IsPfs(int pageId) => pageId == 1 || (pageId > 0 && pageId % PfsInterval == 0);
+            : PageHelpers.IsPfs(access.Page.PageId) ? PageType.Pfs : PageType.None;
 }

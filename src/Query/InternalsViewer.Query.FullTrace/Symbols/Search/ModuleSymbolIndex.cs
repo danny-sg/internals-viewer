@@ -47,6 +47,11 @@ internal sealed class ModuleSymbolIndex
             ? table.GetDecoratedName(symbol)
             : null;
 
+    public string? GetDataName(ulong value)
+        => Locate(value) is (_, { } table, var rva, >= 0 and var symbol) && table.GetRva(symbol) == rva && !table.IsFunction(symbol)
+            ? table.GetName(symbol)
+            : null;
+
     public string? GetSignature(ulong value)
         => Locate(value) is (_, { } table, var rva, >= 0 and var symbol) && table.GetRva(symbol) == rva
             ? table.GetSignature(symbol)

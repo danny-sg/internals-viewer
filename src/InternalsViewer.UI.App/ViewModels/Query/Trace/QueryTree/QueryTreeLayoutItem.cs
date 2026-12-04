@@ -7,4 +7,5 @@ internal readonly record struct QueryTreeLayoutItem(QueryTreeNode Node,
                                                     bool IsNewLink,
                                                     int Row = -1,
                                                     bool IsOwned = false,
-                                                    bool IsRight = false);
+                                                    bool IsRight = false,
+                                                    bool IsCorner = false);

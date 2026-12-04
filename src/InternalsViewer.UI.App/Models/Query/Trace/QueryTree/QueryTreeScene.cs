@@ -43,6 +43,8 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public Dictionary<long, QueryTreeNode> NodesById => field ??= Nodes.DistinctBy(n => n.Id).ToDictionary(n => n.Id);
 
+    public HashSet<QueryTreeLine> IdleLines => field ??= GetIdleLines();
+
     public ReadOnlySpan<QueryTreeHop> GetHops(QueryTreeLine line)
     {
         if (Math.Abs(line.Y1 - line.Y2) >= Tolerance || Hops.Length == 0)
@@ -81,5 +83,19 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
         }
 
         return Hops.AsSpan(low, end - low);
+    }
+
+    private HashSet<QueryTreeLine> GetIdleLines()
+    {
+        if (Lineage.IdleNodes.Count == 0 && Lineage.IdleLinks.Count == 0)
+        {
+            return [];
+        }
+
+        var idle = Connections.Where(Lineage.IsIdle).SelectMany(c => c.Lines).ToHashSet();
+
+        idle.ExceptWith(Connections.Where(c => !Lineage.IsIdle(c)).SelectMany(c => c.Lines));
+
+        return idle;
     }
 }

@@ -103,6 +103,8 @@ public class QueryTreeLayoutSceneTests
         var stopping = lines.SelectMany((a, index) => lines.Skip(index + 1).Select(b => (A: a, B: b)))
                             .Count(p => !ReferenceEquals(p.A.Connection, p.B.Connection)
                                         && !p.A.Connection.IsSameTarget(p.B.Connection)
+                                        && !IsDrawnBy(p.A.Line, p.B.Connection)
+                                        && !IsDrawnBy(p.B.Line, p.A.Connection)
                                         && IsStoppingShort(p.A.Line, p.B.Line));
 
         Assert.Equal(0, stopping);
@@ -164,6 +166,19 @@ public class QueryTreeLayoutSceneTests
         var isClose = distance > Tolerance && distance < QueryTreeLayout.LinkGap - Tolerance;
 
         return isClose && shared > -QueryTreeLayout.LinkGap && shared <= Tolerance;
+    }
+
+    private static bool IsDrawnBy(QueryTreeLine line, QueryTreeConnection connection)
+    {
+        var isHorizontal = IsHorizontal(line);
+
+        var (low, high) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
+
+        return connection.Lines.Any(l => IsHorizontal(l) == isHorizontal
+                                         && Math.Abs(isHorizontal ? l.Y1 - line.Y1 : l.X1 - line.X1) < Tolerance
+                                         && (isHorizontal ? GetSpan(l.X1, l.X2) : GetSpan(l.Y1, l.Y2)) is var (start, end)
+                                         && start <= low + Tolerance
+                                         && end >= high - Tolerance);
     }
 
     private static int CountSteps(QueryTreeScene scene, HashSet<(long Source, int Row, long Target)> links)
