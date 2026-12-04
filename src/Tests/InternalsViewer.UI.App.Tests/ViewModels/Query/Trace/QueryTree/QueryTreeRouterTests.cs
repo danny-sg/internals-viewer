@@ -62,6 +62,42 @@ public class QueryTreeRouterTests
     }
 
     [Fact]
+    public void A_Link_Crosses_Another_Route_Rather_Than_Run_Closer_Than_A_Lane_Beside_It()
+    {
+        var (source, target, other, end) = (Node(1, 0, 0), Node(2, 0, 120), Node(3, 300, -300), Node(4, 300, 300));
+
+        var router = new QueryTreeRouter([source, target, other, end], 12, new Dictionary<long, QueryTreePanel>());
+
+        router.Add(new QueryTreeConnection(3, -1, 4, [new QueryTreeLine(111, -100, 111, 25, false)]), true);
+
+        var route = router.Route(source, -1, target, isRightExitOnly: true, isRightEntryOnly: true)!;
+
+        Assert.DoesNotContain(route.Path, l => IsVertical(l) && Math.Abs(l.X1 - 111) < 12 && Math.Min(l.Y1, l.Y2) < 25);
+    }
+
+    [Fact]
+    public void A_Link_Hemmed_In_Closer_Than_A_Lane_On_Every_Side_Still_Gets_A_Route()
+    {
+        var (source, target, other, end) = (Node(1, 0, 0), Node(2, 0, 120), Node(3, 300, -300), Node(4, 300, 300));
+
+        var router = new QueryTreeRouter([source, target, other, end], 12, new Dictionary<long, QueryTreePanel>());
+
+        router.Add(new QueryTreeConnection(3,
+                                           -1,
+                                           4,
+                                           [
+                                               new QueryTreeLine(100, 5, 400, 5, false),
+                                               new QueryTreeLine(400, 5, 400, 17, false),
+                                               new QueryTreeLine(400, 17, 100, 17, false)
+                                           ]),
+                   true);
+
+        router.Add(new QueryTreeConnection(3, -1, 4, [new QueryTreeLine(111, -300, 111, 300, false)]), true);
+
+        Assert.NotNull(router.Route(source, -1, target, isRightExitOnly: true, isRightEntryOnly: true));
+    }
+
+    [Fact]
     public void A_Link_To_A_Row_Enters_The_Target_Beside_That_Row()
     {
         var source = Node(1, 0, 0);

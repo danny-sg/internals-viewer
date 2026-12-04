@@ -22,4 +22,6 @@ public interface ITimeTravelRecording : IAsyncDisposable
     Task StartAsync(CancellationToken cancellationToken);
 
     Task<TimeTravelTraceFile> StopAsync(CancellationToken cancellationToken);
+
+    Task DetachAsync(CancellationToken cancellationToken);
 }

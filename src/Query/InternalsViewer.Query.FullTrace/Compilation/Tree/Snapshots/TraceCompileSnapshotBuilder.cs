@@ -2820,12 +2820,20 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
     {
         foreach (var item in Items.Values.Where(i => i.Type == TraceCompileNodeType.EmbeddedObject).OrderByDescending(GetDepth).ToList())
         {
-            foreach (var source in item.ValueSources.Where(s => s.Type == TraceCompileNodeType.EmbeddedObject
-                                                                && s.Parent == item.Key
-                                                                && s.Links.Count == 0
-                                                                && !Items.Values.Any(i => i.Parent == s.Key)))
+            var folded = item.ValueSources.Where(s => s.Type == TraceCompileNodeType.EmbeddedObject
+                                                      && s.Parent == item.Key
+                                                      && s.Links.Count == 0
+                                                      && !Items.Values.Any(i => i.Parent == s.Key))
+                             .ToList();
+
+            foreach (var source in folded)
             {
                 Items.Remove(source.Key);
+            }
+
+            if (item.ValueSources is [var single] && folded.Count == 1 && Definition.IsNamedValue(GetRuleClasses(single.LayoutClass)))
+            {
+                item.ValueName = single.Name;
             }
         }
     }
@@ -3169,6 +3177,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 ChildGroups = item.ChildGroups,
                 ValueType = item.ValueType,
                 Value = item.Value,
+                ValueName = item.ValueName,
                 IsData = item.IsData,
                 IsHeld = item.IsHeld,
                 IsFed = item.IsFed,
@@ -3321,10 +3330,30 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                                                                && !Definition.IsEvaluationStack(classes, f))
                                                    .Select(f => (Name: f, Value: GetPropertyText(item, f)))
                                                    .Where(p => p.Value is { Length: > 0 } || fields.IsShown(item.LayoutClass, p.Name))
-                                                   .Select(p => new TraceCompileProperty(p.Name,
-                                                                                         p.Value ?? string.Empty,
-                                                                                         Address: GetPointerAddress(item, p.Name),
-                                                                                         IsId: GetIdField(item, p.Name) is not null))];
+                                                   .SelectMany(p => GetFieldProperties(item, p.Name, p.Value))];
+
+    private List<TraceCompileProperty> GetFieldProperties(Item item, string field, string? value)
+        => GetPointerArrayProperties(item, field)
+           ?? [new TraceCompileProperty(field,
+                                        value ?? string.Empty,
+                                        Address: GetPointerAddress(item, field),
+                                        IsId: GetIdField(item, field) is not null)];
+
+    private List<TraceCompileProperty>? GetPointerArrayProperties(Item item, string field)
+    {
+        if (FindField(item.LayoutClass, field) is not { IsPointerArray: true } arrayField
+            || item.Address == 0
+            || !Memory.TryRead(item.Address + (ulong)arrayField.Offset, out ulong pointer)
+            || labels.GetPointerArray(pointer, at) is not { } elements)
+        {
+            return null;
+        }
+
+        return [.. elements.Select(e => new TraceCompileProperty(field,
+                                                                  GetPointerText(e.Value),
+                                                                  Address: e.Value,
+                                                                  Index: e.Offset / PointerSize))];
+    }
 
     private string? GetPropertyText(Item item, string field)
     {
@@ -3343,9 +3372,7 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
                 return value;
             }
 
-            var address = MemoryValueText.GetAddressText(pointer);
-
-            return labels.GetPointerDescription(pointer, at) is { } description ? $"{address} {description}" : address;
+            return GetPointerText(pointer);
         }
 
         if (GetIdField(item, field) is { } idField)
@@ -3356,6 +3383,13 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
         return field != ValueKey && FindField(item.LayoutClass, field) is not null
             ? GetFieldText(item.Address, item.LayoutClass, field)
             : GetText(item, field);
+    }
+
+    private string GetPointerText(ulong pointer)
+    {
+        var address = MemoryValueText.GetAddressText(pointer);
+
+        return labels.GetPointerDescription(pointer, at) is { } description ? $"{address} {description}" : address;
     }
 
     private MemoryField? GetPointerField(Item item, string field)
@@ -4170,6 +4204,8 @@ internal sealed class TraceCompileSnapshotBuilder(TraceCompileTree tree,
         public string? ValueType { get; set; }
 
         public string? Value { get; set; }
+
+        public string? ValueName { get; set; }
 
         public bool IsData { get; set; }
 

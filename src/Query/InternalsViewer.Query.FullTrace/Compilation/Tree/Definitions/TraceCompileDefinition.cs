@@ -200,6 +200,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string SortInsertKey = "Sort Insert";
 
+    private const string NamedValueKey = "Named Value";
+
     private const string RecordKey = "Record";
 
     private const string HashRowKey = "Hash Row";
@@ -564,6 +566,8 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<string> SortInserts { get; init; } = [];
 
+    private HashSet<string> NamedValues { get; init; } = [];
+
     private Dictionary<string, RecordRule> Records { get; init; } = [];
 
     private Dictionary<string, string> HashRows { get; init; } = [];
@@ -717,6 +721,8 @@ internal sealed partial class TraceCompileDefinition
     public bool IsSortTable(IEnumerable<string> classNames) => classNames.Any(SortTables.Contains);
 
     public bool IsSortInsert(IEnumerable<string> classNames) => classNames.Any(SortInserts.Contains);
+
+    public bool IsNamedValue(IEnumerable<string> classNames) => classNames.Any(NamedValues.Contains);
 
     public string? GetHashRowField(IEnumerable<string> classNames) => Find(HashRows, classNames);
 
@@ -975,6 +981,8 @@ internal sealed partial class TraceCompileDefinition
         var sortTables = new HashSet<string>(StringComparer.Ordinal);
 
         var sortInserts = new HashSet<string>(StringComparer.Ordinal);
+
+        var namedValues = new HashSet<string>(StringComparer.Ordinal);
 
         var records = new Dictionary<string, RecordRule>(StringComparer.Ordinal);
 
@@ -1273,6 +1281,10 @@ internal sealed partial class TraceCompileDefinition
                     sortInserts.Add(columns[1]);
                     break;
 
+                case NamedValueKey when columns.Length == KeyColumnCount:
+                    namedValues.Add(columns[1]);
+                    break;
+
                 case RecordKey when columns.Length == FieldColumnCount:
                     records[columns[1]] = new RecordRule(columns[2], null);
 
@@ -1390,6 +1402,7 @@ internal sealed partial class TraceCompileDefinition
             HashTables = hashTables,
             SortTables = sortTables,
             SortInserts = sortInserts,
+            NamedValues = namedValues,
             Records = records,
             HashRows = hashRows,
             Jumps = jumps,

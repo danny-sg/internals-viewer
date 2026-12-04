@@ -1370,6 +1370,7 @@ public sealed partial class QueryTreeViewModel : ObservableObject
             Index = index ?? string.Empty,
             Name = name ?? snapshot.Title,
             Detail = detail,
+            ValueName = detail == snapshot.Value ? snapshot.ValueName : null,
             Cells = [.. snapshot.Cells.Select(c => new QueryTreeCell(c.Value,
                                                                      c.Address is not null,
                                                                      c.Address is > 0 and var address ? GetOpen(address, at) : null,

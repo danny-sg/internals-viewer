@@ -937,7 +937,7 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Constant_Operand_Shows_Its_Value_Under_The_Instruction_That_Loads_It()
+    public void A_Constant_Operand_Shows_Its_Name_And_Value_On_The_Instruction_That_Loads_It()
     {
         var store = Build([Block(Compiled, 0x80, 1), Block(Instructions, 0x40, 1), Block(Inputs, 0x10, 1), Block(Constant, 0x58, 1)],
                           [(5, Compiled + 0x18, BitConverter.GetBytes(Instructions)),
@@ -965,9 +965,8 @@ public class TraceCompileTreeTests
 
         var instruction = snapshot.Nodes.Single(n => n.Address == Instructions);
 
-        var constant = snapshot.Nodes.Single(n => n.Address == Constant);
-
-        Assert.Equal((instruction.Key, "2", "2"), (constant.Parent, constant.Detail, instruction.Detail));
+        Assert.Equal(("2", "CValEsConstXVar", false),
+                     (instruction.Detail, instruction.ValueName, snapshot.Nodes.Any(n => n.Address == Constant)));
     }
 
     [Fact]
@@ -1795,6 +1794,23 @@ public class TraceCompileTreeTests
 
         Assert.Equal((false, true, "42"),
                      (snapshot.Nodes.Any(n => n.Name is "CValConstXVar" or "CValComp"), load.Links.Contains(buffer.Key), load.Detail));
+    }
+
+    [Fact]
+    public void A_Pointer_Array_Field_Lists_Each_Element_With_Its_Index_And_Address()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["CEsExec"] = new HashSet<string> { "Direct Values" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>());
+
+        var executor = BuildExecution(isVariant: true).GetSnapshot(At(160), fields: fields).Nodes.Single(n => n.Name == "CEsExec");
+
+        var element = executor.Properties.Single(p => p.Name == "Direct Values");
+
+        Assert.Equal((0, RowBuffer, true),
+                     (element.Index, element.Address, element.Value.StartsWith($"0x{RowBuffer:X16}", StringComparison.Ordinal)));
     }
 
     [Fact]

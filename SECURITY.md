@@ -15,9 +15,8 @@ adds I/O load, and some features go further:
 
 - Clear Buffer Pool, on by default for a traced query, runs `CHECKPOINT` and then `DBCC DROPCLEANBUFFERS`,
   so every database on the instance loses its cached pages.
-- Full Trace restarts the SQL Server service before recording it with Time Travel Debugging, when an earlier
-  recording is still loaded in it, which drops every connection, and the instance runs many times slower
-  while recording.
+- Full Trace restarts the SQL Server service at the end of each run recorded with Time Travel Debugging, to
+  detach the recorder, which drops every connection, and the instance runs many times slower while recording.
 
 Harm caused by running the tool against a server you depend on is not a vulnerability and will not get an
 advisory. If you think the app could have warned you better, open an ordinary issue.
@@ -143,9 +142,9 @@ move the app to the things it is explaining. It is off until you turn on Enable 
 
 Recording with Time Travel Debugging needs administrator rights and shows a UAC prompt.
 `InternalsViewer.TraceHarness.exe` is started elevated to record SQL Server with Microsoft's TTD. It checks
-that the TTD binaries are signed by Microsoft before running them, restarts the SQL Server service before
-attaching when an earlier recording is still loaded in it, and writes the recording under
-`%ProgramData%\InternalsViewer\TimeTravel`.
+that the TTD binaries are signed by Microsoft before running them, restarts the SQL Server service at the end of
+the run to detach the recorder (or before attaching, when an earlier recording is still loaded in it), and writes the
+recording under `%ProgramData%\InternalsViewer\TimeTravel`.
 
 Nothing else in the app runs elevated.
 

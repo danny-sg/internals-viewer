@@ -39,6 +39,8 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
     {
         Reroute();
 
+        Order();
+
         Shift();
 
         Straighten();
@@ -122,6 +124,209 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
         }
     }
 
+    private static string GetTurns(IReadOnlyList<QueryTreeLine> lines) => string.Concat(lines.Select(GetHeading));
+
+    private static char GetHeading(QueryTreeLine line)
+        => IsHorizontal(line) ? (line.X2 > line.X1 ? 'E' : 'W') : (line.Y2 > line.Y1 ? 'S' : 'N');
+
+    private static double GetLeftness(QueryTreeLine line, double x, double y)
+        => Math.Sign(line.Y2 - line.Y1) * x - Math.Sign(line.X2 - line.X1) * y;
+
+    private static double GetAt(QueryTreeLine line) => IsHorizontal(line) ? line.Y1 : line.X1;
+
+    private static double GetLeftSign(QueryTreeLine line)
+        => IsHorizontal(line) ? -Math.Sign(line.X2 - line.X1) : Math.Sign(line.Y2 - line.Y1);
+
+    private static bool IsBundled(QueryTreeLinkRoute route)
+        => route.Label is null
+           && route.Link.TargetRow >= 0
+           && route.Lines.Count > 2
+           && route.Lines.Count == route.Connection.Lines.Count;
+
+    private static (long Source, long Target, bool IsDotted) GetBundleKey(QueryTreeLinkRoute route)
+        => (route.Link.Source, route.Link.Target, route.Link.IsDotted);
+
+    private static bool IsRising(List<double> values) => values.Zip(values.Skip(1)).All(p => p.Second > p.First + Tolerance);
+
+    private static List<(QueryTreeLinkRoute Route, QueryTreeLinkRoute Placed)>? GetOrdered(List<QueryTreeLinkRoute> bundle)
+    {
+        if (bundle.Select(r => GetTurns(r.Lines)).Distinct().Skip(1).Any())
+        {
+            return null;
+        }
+
+        var ranked = bundle.OrderBy(r => GetLeftness(r.Lines[0], r.Lines[0].X1, r.Lines[0].Y1)).ToList();
+
+        var starts = ranked.Select(r => GetLeftness(r.Lines[0], r.Lines[0].X1, r.Lines[0].Y1)).ToList();
+
+        var ends = ranked.Select(r => GetLeftness(r.Lines[^1], r.Lines[^1].X2, r.Lines[^1].Y2)).ToList();
+
+        if (!IsRising(starts) || !IsRising(ends))
+        {
+            return null;
+        }
+
+        var positions = ranked.Select(r => r.Lines.Select(GetAt).ToArray()).ToList();
+
+        var isChanged = false;
+
+        for (var index = 1; index + 1 < positions[0].Length; index++)
+        {
+            var line = ranked[0].Lines[index];
+
+            var sorted = positions.Select(p => p[index]).OrderBy(p => GetLeftness(line, p, p)).ToList();
+
+            for (var rank = 0; rank < ranked.Count; rank++)
+            {
+                isChanged |= Math.Abs(positions[rank][index] - sorted[rank]) > Tolerance;
+
+                positions[rank][index] = sorted[rank];
+            }
+        }
+
+        if (!isChanged)
+        {
+            return null;
+        }
+
+        var ordered = new List<(QueryTreeLinkRoute Route, QueryTreeLinkRoute Placed)>();
+
+        for (var rank = 0; rank < ranked.Count; rank++)
+        {
+            var lines = ranked[rank].Lines;
+
+            if (GetPlaced(ranked[rank], lines, positions[rank], (lines[0].X1, lines[0].Y1), (lines[^1].X2, lines[^1].Y2)) is not { } placed)
+            {
+                return null;
+            }
+
+            ordered.Add((ranked[rank], placed));
+        }
+
+        return ordered;
+    }
+
+    private static QueryTreeLinkRoute? GetPlaced(QueryTreeLinkRoute route,
+                                                 IReadOnlyList<QueryTreeLine> template,
+                                                 double[] positions,
+                                                 (double X, double Y) start,
+                                                 (double X, double Y) end)
+    {
+        var points = new List<(double X, double Y)> { start };
+
+        for (var index = 1; index < template.Count; index++)
+        {
+            points.Add(IsHorizontal(template[index - 1])
+                           ? (positions[index], positions[index - 1])
+                           : (positions[index - 1], positions[index]));
+        }
+
+        points.Add(end);
+
+        var placed = new List<QueryTreeLine>();
+
+        for (var index = 0; index < template.Count; index++)
+        {
+            var (from, to) = (points[index], points[index + 1]);
+
+            var line = route.Lines[0] with { X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y };
+
+            if (GetLength(line) <= Tolerance || GetHeading(line) != GetHeading(template[index]))
+            {
+                return null;
+            }
+
+            placed.Add(line);
+        }
+
+        return route with { Lines = placed, Connection = route.Connection with { Lines = placed } };
+    }
+
+    private static IEnumerable<QueryTreeLine> GetPlacedParts(IReadOnlyList<QueryTreeLine> lines, IReadOnlyList<QueryTreeLine> placed)
+    {
+        for (var index = 1; index + 1 < placed.Count; index++)
+        {
+            yield return placed[index];
+        }
+
+        var (first, last) = (placed[0], placed[^1]);
+
+        if (!IsStartMoved(lines, placed) && GetLength(first) > GetLength(lines[0]) + Tolerance)
+        {
+            yield return first with { X1 = lines[0].X2, Y1 = lines[0].Y2 };
+        }
+
+        if (!IsEndMoved(lines, placed) && GetLength(last) > GetLength(lines[^1]) + Tolerance)
+        {
+            yield return last with { X2 = lines[^1].X1, Y2 = lines[^1].Y1 };
+        }
+    }
+
+    private static IEnumerable<QueryTreeLine> GetMovedEnds(IReadOnlyList<QueryTreeLine> lines, IReadOnlyList<QueryTreeLine> placed)
+    {
+        if (IsStartMoved(lines, placed))
+        {
+            yield return placed[0];
+        }
+
+        if (IsEndMoved(lines, placed))
+        {
+            yield return placed[^1];
+        }
+    }
+
+    private static bool IsStartMoved(IReadOnlyList<QueryTreeLine> lines, IReadOnlyList<QueryTreeLine> placed)
+        => Math.Abs(placed[0].X1 - lines[0].X1) + Math.Abs(placed[0].Y1 - lines[0].Y1) > Tolerance;
+
+    private static bool IsEndMoved(IReadOnlyList<QueryTreeLine> lines, IReadOnlyList<QueryTreeLine> placed)
+        => Math.Abs(placed[^1].X2 - lines[^1].X2) + Math.Abs(placed[^1].Y2 - lines[^1].Y2) > Tolerance;
+
+    private List<(QueryTreeLinkRoute Route, QueryTreeLinkRoute Placed)>? GetFollowed(List<QueryTreeLinkRoute> bundle,
+                                                                                    QueryTreeLinkRoute leader,
+                                                                                    int anchor)
+    {
+        var template = leader.Lines;
+
+        var (first, last) = (template[0], template[^1]);
+
+        if (!IsHorizontal(first)
+            || !IsHorizontal(last)
+            || bundle.Exists(r => !IsHorizontal(r.Lines[0]) || !IsHorizontal(r.Lines[^1]) || !Links.HasSameSides(r.Link, leader.Link)))
+        {
+            return null;
+        }
+
+        var ranked = bundle.OrderBy(r => GetLeftness(first, first.X1, r.Lines[0].Y1)).ToList();
+
+        if (!IsRising([.. ranked.Select(r => GetLeftness(first, first.X1, r.Lines[0].Y1))])
+            || !IsRising([.. ranked.Select(r => GetLeftness(last, last.X2, r.Lines[^1].Y2))]))
+        {
+            return null;
+        }
+
+        var ordered = new List<(QueryTreeLinkRoute Route, QueryTreeLinkRoute Placed)>();
+
+        for (var rank = 0; rank < ranked.Count; rank++)
+        {
+            var route = ranked[rank];
+
+            var offset = (rank - anchor) * LinkGap;
+
+            var positions = template.Select(l => GetAt(l) + offset * GetLeftSign(l)).ToArray();
+
+            (positions[0], positions[^1]) = (route.Lines[0].Y1, route.Lines[^1].Y2);
+
+            if (GetPlaced(route, template, positions, (first.X1, route.Lines[0].Y1), (last.X2, route.Lines[^1].Y2)) is not { } placed)
+            {
+                return null;
+            }
+
+            ordered.Add((route, placed));
+        }
+
+        return ordered.TrueForAll(o => o.Placed.Lines.SequenceEqual(o.Route.Lines)) ? null : ordered;
+    }
+
     private void Reroute()
     {
         var limit = Router.Expansions * (1 + RerouteWorkShare);
@@ -190,6 +395,92 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
             Links.AddRoute(route);
         }
     }
+
+    private void Order()
+    {
+        var keys = Routes.Where(IsBundled)
+                         .GroupBy(GetBundleKey)
+                         .Where(g => g.Count() > 1)
+                         .Select(g => g.Key)
+                         .ToList();
+
+        foreach (var key in keys)
+        {
+            if (GetOrdered(GetBundle(key)) is { } ordered)
+            {
+                Replace(ordered);
+            }
+
+            for (var index = 0; index < GetBundle(key).Count; index++)
+            {
+                for (var anchor = 0; anchor < GetBundle(key).Count; anchor++)
+                {
+                    var bundle = GetBundle(key);
+
+                    if (GetFollowed(bundle, bundle[index], anchor) is { } followed)
+                    {
+                        Replace(followed);
+                    }
+                }
+            }
+        }
+    }
+
+    private List<QueryTreeLinkRoute> GetBundle((long Source, long Target, bool IsDotted) key)
+        => [.. Routes.Where(r => IsBundled(r) && GetBundleKey(r) == key)];
+
+    private void Replace(List<(QueryTreeLinkRoute Route, QueryTreeLinkRoute Placed)> ordered)
+    {
+        var before = GetCost(ordered.Select(o => o.Route));
+
+        foreach (var (route, _) in ordered)
+        {
+            Links.RemoveRoute(route);
+        }
+
+        var added = new List<QueryTreeLinkRoute>();
+
+        foreach (var (route, placed) in ordered)
+        {
+            if (!placed.Lines.SequenceEqual(route.Lines) && !IsClear(route, placed))
+            {
+                break;
+            }
+
+            Links.AddRoute(placed);
+
+            added.Add(placed);
+        }
+
+        var after = GetCost(added);
+
+        var isBetter = after.Crossings < before.Crossings
+                       || (after.Crossings == before.Crossings && after.Total < before.Total - Tolerance);
+
+        if (added.Count == ordered.Count && isBetter && added.TrueForAll(r => !Router.IsNearJunction(r.Connection, r.Lines)))
+        {
+            foreach (var (route, placed) in ordered)
+            {
+                Routes[Routes.IndexOf(route)] = placed;
+            }
+
+            return;
+        }
+
+        foreach (var placed in added)
+        {
+            Links.RemoveRoute(placed);
+        }
+
+        foreach (var (route, _) in ordered)
+        {
+            Links.AddRoute(route);
+        }
+    }
+
+    private bool IsClear(QueryTreeLinkRoute route, QueryTreeLinkRoute placed)
+        => Router.IsClear(placed.Connection, GetPlacedParts(route.Lines, placed.Lines))
+           && Router.IsClearAcrossContainers(placed.Connection, GetMovedEnds(route.Lines, placed.Lines));
 
     private void Shift()
     {

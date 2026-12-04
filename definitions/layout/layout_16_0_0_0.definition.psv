@@ -19,6 +19,8 @@ Version|16.0.0.0-16.*.*.*
 # <Class>|<Field>|<0xOffset>|<Length>|<Field Type>|<Count>|<Writers>
 #   Field Type is one of:
 #     Pointer, Number, Hex, Function        a pointer, a number, a hex number, or a pointer to code
+#     Pointer[]                             a pointer to an array of pointers, read to the end of the memory block.
+#                                           Each element is listed with what it points at
 #     Text                                  a pointer to UTF-16 text, read until unknown memory or a control character
 #     Literal                               a pointer to text in a module's image, such as a built-in function's
 #                                           name, read from the module file
@@ -407,7 +409,7 @@ CEsExec|Program|0x10|8|*CEsComp||
 CEsExec|Evaluation Stack|0x18|8|Pointer||
 CEsExec|Current Instruction|0x20|8|Pointer||
 CEsExec|Operand Values|0x28|8|**CVal[]||
-CEsExec|Direct Values|0x30|8|Pointer||
+CEsExec|Direct Values|0x30|8|Pointer[]||
 CEsExec|Temporary Buffers|0x38|8|Pointer||
 CEsExec|Execution Context|0x48|8|Pointer||
 CEsExec|Query Execution Context|0x50|8|Pointer||

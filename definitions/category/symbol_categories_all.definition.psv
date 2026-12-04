@@ -64,6 +64,16 @@ sqlmin|*|lmlink*|Iterator
 sqlmin|*|lmAddCurToList*|Iterator
 sqlmin|*|sort_*|Iterator
 sqlmin|*|soAllocRecBuf*|Iterator
+sqlmin|*|soGetRowBuf|Iterator
+sqlmin|*|soGetAllSorted|Iterator
+sqlmin|*|soTotalPhase1Bufs|Iterator
+sqlmin|*|soFreeBobBufs|Iterator
+sqlmin|*|sortcmp|Iterator
+sqlmin|*|rcSetFastKey|Iterator
+sqlmin|*|topn_*|Iterator
+sqlmin|*|build_topn_collist|Iterator
+sqlmin|*|CreateRowsetTopN|Iterator
+sqlmin|SortKeyInfo*|*|Iterator
 sqlmin|CQScanTop*|*|Iterator
 sqlmin|CQScanRange*|*|Iterator
 sqlmin|CQScanIndex*|*|Iterator
@@ -525,8 +535,10 @@ sqlmin|CHashWorkfilePartitionInstance|FreeHashBucketPage|Memory
 *|*|SEDropRowset*|Storage
 *|*|SEDropWorktableRowset*|Storage
 *|*|SETruncateWorktableRowset*|Storage
+*|*|SETruncateRowset*|Storage
 *|*|CreateWorkRowset*|Storage
 *|*|CreateFakeWorkRowset*|Storage
+*|*|CreateFakeWorkTable*|Storage
 *|*|DropWorkTableRobustInternal*|Storage
 *|*|IncrWorktableUseCount*|Storage
 *|*|DecrWorktableUseCountAndDropIfZero*|Storage
@@ -542,6 +554,7 @@ sqlmin|CHashWorkfilePartitionInstance|FreeHashBucketPage|Memory
 *|*|SendBlob*|LargeObjectStorage
 
 *|*|PqsWrapQScan*|QueryExecution
+*|*|PqsProfile|QueryExecution
 
 # -----------------------------------------------------------------------------------------------------------------------------------------
 # Columnstore
@@ -1368,6 +1381,7 @@ sqldk|CFeatureSwitchesDk*|*|SqlOs
 *|CSymTab*|*|Compilation
 *|SqlSemantics*|*|Compilation
 *|CSemanticActionCounter*|*|Compilation
+*|COrdByList*|*|Compilation
 *|CNS*|*|QueryBinding
 *|CNameSpace*|*|QueryBinding
 *|CBindEnv*|*|QueryBinding
@@ -1382,6 +1396,7 @@ sqldk|CFeatureSwitchesDk*|*|SqlOs
 *|CTVFInfo*|*|QueryBinding
 *|CTVFLogIndexStatsInfo*|*|QueryBinding
 *|TStreamingInternalTVFInfo*|*|QueryBinding
+*|CStreamingCLRTVFInfo*|*|QueryBinding
 *|CSbEndpointTVFInfo*|*|QueryBinding
 *|CDBMWitnessTVFInstantiate*|*|QueryBinding
 *|CViewUtil*|*|QueryBinding
@@ -1421,6 +1436,8 @@ sqldk|CFeatureSwitchesDk*|*|SqlOs
 *|*|GenIdentifierBase|Compilation
 *|*|GenLogOp|Compilation
 *|*|GenNot|Compilation
+*|*|GenOrdByElem|Compilation
+*|*|GenOrdByList|Compilation
 *|*|GenPrefixedColumn|Compilation
 *|*|GenPrjEl|Compilation
 *|*|GenProject|Compilation
@@ -1431,6 +1448,7 @@ sqldk|CFeatureSwitchesDk*|*|SqlOs
 *|*|GenVarValref|Compilation
 *|*|Create*Expr|Compilation
 *|*|PexprBuildStmtList|Compilation
+*|*|PexprBuildAssign|Compilation
 *|*|PexprExtractVarValues|Compilation
 *|*|FExpectKeyword|Compilation
 *|*|FEqWstrKeywords|Compilation
@@ -1461,6 +1479,7 @@ sqldk|CFeatureSwitchesDk*|*|SqlOs
 *|*|FContainsRegexpFunctions|QueryBinding
 *|*|FRegexpIntrinsic|QueryBinding
 *|*|FWildcardProject|QueryBinding
+*|*|CheckIsTypeComparable|QueryBinding
 *|*|FinalizeXmlScalarExpr|QueryBinding
 *|*|SanitizeText|QueryBinding
 
@@ -2109,7 +2128,6 @@ sqlmin|*|AccountForDescIdx|StorageEngine
 *|*|ConvertR8I4|ExpressionEvaluation
 *|*|ManipData|ExpressionEvaluation
 *|*|GetIdtFuncs|ExpressionEvaluation
-*|*|PqsProfile|Tracing
 *|*|FShouldSetupDistributedQueryContext|QueryExecution
 *|FidoForkEntryLobSrc*|*|LargeObjectStorage
 *|CHadrArBuildState*|*|Storage
@@ -2157,6 +2175,7 @@ sqlmin|*|AccountForReleasedBufs|SqlOs
 sqlmin|*|CBufConfigMinQueryMem|Memory
 sqlmin|*|GetMemoryClerkForGrants|Memory
 sqlmin|*|PbufGetGrantedBufs|Memory
+sqlmin|*|PbufGetGrantedBuf|Memory
 sqlmin|*|PvGetGrantedPage|Memory
 sqlmin|*|ReleaseGrantedBufs|Memory
 sqlmin|*|ReleaseGrantedPage|Memory
@@ -2352,3 +2371,10 @@ sqlmin|CAutoShutdown<CBpNativeShuffle*|*|BatchOperator
 sqlmin|TopNSS*|*|Iterator
 *|*|VerifyKeySizes*|Storage
 *|WritePageRecorder*|*|PageAccess
+sqllang|COrder|Init|Compilation
+sqllang|*|PvrIsSortPreserved|Optimization
+sqllang|CSsbRCMappingEntry|GetPrimaryKey|Optimization
+sqllang|MergeStats_ExecUnit|GetCancellableWI|QueryBinding
+sqllang|AutoEncryptionLock|Release|Iterator
+sqlmin|DiscoveredTablePropertiesInternalTable::Entry|IsValidObject|Iterator
+sqlmin|*|CbGetSeCompatibleMaxRowSize|Storage

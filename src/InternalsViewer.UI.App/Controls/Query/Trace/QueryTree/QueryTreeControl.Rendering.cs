@@ -222,8 +222,9 @@ public sealed partial class QueryTreeControl
             var end = row.IsNameOnly
                 ? nameLeft + Paints.NameFont.MeasureText(row.Name)
                 : row.Detail.Length > 0
-                    ? valueLeft + Math.Max(MeasureValue(row.Detail, row.IsAddress, row.IsId),
-                                           row.IsData ? (float)QueryTreeNode.DataValueWidth : 0)
+                    ? valueLeft
+                      + GetValueNameSpace(row, 1)
+                      + Math.Max(MeasureValue(row.Detail, row.IsAddress, row.IsId), row.IsData ? (float)QueryTreeNode.DataValueWidth : 0)
                     : valueLeft;
 
             right = Math.Max(right, end + marks);
@@ -1171,7 +1172,9 @@ public sealed partial class QueryTreeControl
 
                 var text = MeasureValue(row.Detail, row.IsAddress, row.IsId) + chevron;
 
-                widest = Math.Max(widest, row.IsData ? Math.Max(text, (float)QueryTreeNode.DataValueWidth * unit) : text);
+                widest = Math.Max(widest,
+                                  GetValueNameSpace(row, unit)
+                                  + (row.IsData ? Math.Max(text, (float)QueryTreeNode.DataValueWidth * unit) : text));
             }
             else if (row.Depth == depth - 1 && row.Headings.Count > 1)
             {
@@ -1220,6 +1223,14 @@ public sealed partial class QueryTreeControl
 
         return Math.Max((float)QueryTreeNode.CellWidth * unit, widest + RowColumnGap * unit);
     }
+
+    private float GetValueNameSpace(QueryTreeRow row, float unit)
+        => row.ValueName is { } name ? Paints.NameFont.MeasureText(name) + RowColumnGap * unit : 0;
+
+    private float GetValueLine(QueryTreeRow row, RowColumns columns, float unit)
+        => row.ValueName is null
+            ? columns.GetLine(row.Depth)
+            : MathF.Round(columns.Values[row.Depth] + GetValueNameSpace(row, unit) - columns.Gap / 2);
 
     private float MeasureValue(string text, bool isAddress, bool isId)
     {
@@ -1318,7 +1329,7 @@ public sealed partial class QueryTreeControl
                     ? GetRouteFill(rowNode)
                     : row.IsHeld ? Paints.Outside : Paints.Reference;
 
-                var dataLeft = row.IsValue ? GetCellLeft(rect, columns, row.Depth) : columns.GetLine(row.Depth);
+                var dataLeft = row.IsValue ? GetCellLeft(rect, columns, row.Depth) : GetValueLine(row, columns, unit);
 
                 canvas.DrawRect(new SKRect(dataLeft, top, rect.Right, bottom), Paints.Fill);
             }
@@ -1329,9 +1340,18 @@ public sealed partial class QueryTreeControl
             {
                 Paints.Fill.Color = GetRouteFill(held);
 
-                var left = row.IsNameOnly ? GetCellLeft(rect, columns, row.Depth) : columns.GetLine(row.Depth);
+                var left = row.IsNameOnly ? GetCellLeft(rect, columns, row.Depth) : GetValueLine(row, columns, unit);
 
                 canvas.DrawRect(new SKRect(left, top, rect.Right, bottom), Paints.Fill);
+            }
+
+            var hasValueName = row.ValueName is not null && !row.IsNameOnly && !isHeading;
+
+            if (hasValueName)
+            {
+                Paints.Fill.Color = Paints.Node;
+
+                canvas.DrawRect(new SKRect(columns.GetLine(row.Depth), top, GetValueLine(row, columns, unit), bottom), Paints.Fill);
             }
 
             if (columns.HasOffsets)
@@ -1370,6 +1390,11 @@ public sealed partial class QueryTreeControl
             if (!isSpanning)
             {
                 DrawCellLines(canvas, columns, row.Depth, top, bottom, thickness);
+            }
+
+            if (hasValueName)
+            {
+                DrawColumnLine(canvas, GetValueLine(row, columns, unit), top, bottom, thickness);
             }
 
             if (isHeading)
@@ -1514,9 +1539,21 @@ public sealed partial class QueryTreeControl
                 DrawChevron(canvas, valueRight, GetRowTop(node, rect, index, unit) + RowHeight * unit / 2, row.IsCollapsed, unit);
             }
 
-            if (row.Detail.Length > 0 && !row.IsNameOnly && valueLeft < textRight && (hasValues || !row.IsData))
+            if (row.ValueName is { } valueName && !row.IsNameOnly && valueLeft < textRight)
             {
-                DrawValue(canvas, row.Detail, row.IsAddress, row.IsId, row.Open, valueLeft, textRight, baseline);
+                canvas.DrawText(Trim(valueName, Paints.NameFont, textRight - valueLeft),
+                                valueLeft,
+                                baseline,
+                                SKTextAlign.Left,
+                                Paints.NameFont,
+                                Paints.TextPaint);
+            }
+
+            var detailLeft = valueLeft + GetValueNameSpace(row, unit);
+
+            if (row.Detail.Length > 0 && !row.IsNameOnly && detailLeft < textRight && (hasValues || !row.IsData))
+            {
+                DrawValue(canvas, row.Detail, row.IsAddress, row.IsId, row.Open, detailLeft, textRight, baseline);
             }
 
             for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)

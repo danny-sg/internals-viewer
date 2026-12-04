@@ -86,19 +86,7 @@ internal sealed class QueryTreeRowPlan
 
             plan.Rows[snapshot.Key] = rows;
 
-            rows.AddRange(snapshot.Properties.Select(p => new QueryTreeRow
-            {
-                Name = p.IsValue ? string.Empty : p.Name,
-                Detail = p.Value,
-                IsData = p.IsData,
-                IsHeld = p.IsHeld,
-                IsValue = p.IsValue,
-                IsAddress = p.Address is not null,
-                IsId = p.IsId,
-                Open = p.Address is > 0 and var address ? plan.GetOpen(address) : null,
-                Node = snapshot.Key,
-                Offset = plan.GetFieldOffset(snapshot, p.Name)
-            }));
+            plan.AddProperties(snapshot, rows, 0);
 
             plan.AddFields(snapshot, rows, 0, HeaderRow);
         }
@@ -197,6 +185,37 @@ internal sealed class QueryTreeRowPlan
             rows[index].Cells = [.. columns.Select(c => names.IndexOf(c) is >= 0 and var cell && cell < cells.Count
                                                         ? cells[cell]
                                                         : new QueryTreeCell(string.Empty))];
+        }
+    }
+
+    private void AddProperties(TraceCompileSnapshotNode snapshot, List<QueryTreeRow> rows, int depth)
+    {
+        string? list = null;
+
+        foreach (var property in snapshot.Properties)
+        {
+            var isElement = property.Index >= 0;
+
+            var isFirst = isElement && list != property.Name;
+
+            list = isElement ? property.Name : null;
+
+            rows.Add(new QueryTreeRow
+            {
+                Index = isElement ? property.Index.ToString(CultureInfo.InvariantCulture) : string.Empty,
+                Label = isFirst ? property.Name : string.Empty,
+                Name = property.IsValue || isElement ? string.Empty : property.Name,
+                Detail = property.Value,
+                Depth = isElement ? depth + 1 : depth,
+                IsData = property.IsData,
+                IsHeld = property.IsHeld,
+                IsValue = property.IsValue,
+                IsAddress = property.Address is not null,
+                IsId = property.IsId,
+                Open = property.Address is > 0 and var address ? GetOpen(address) : null,
+                Node = snapshot.Key,
+                Offset = isElement && !isFirst ? null : GetFieldOffset(snapshot, property.Name)
+            });
         }
     }
 
@@ -490,20 +509,7 @@ internal sealed class QueryTreeRowPlan
 
         if (snapshot.IsNested)
         {
-            rows.AddRange(snapshot.Properties.Select(p => new QueryTreeRow
-            {
-                Name = p.IsValue ? string.Empty : p.Name,
-                Detail = p.Value,
-                Depth = depth + 1,
-                IsData = p.IsData,
-                IsHeld = p.IsHeld,
-                IsValue = p.IsValue,
-                IsAddress = p.Address is not null,
-                IsId = p.IsId,
-                Open = p.Address is > 0 and var address ? GetOpen(address) : null,
-                Node = snapshot.Key,
-                Offset = GetFieldOffset(snapshot, p.Name)
-            }));
+            AddProperties(snapshot, rows, depth + 1);
 
             AddFields(snapshot, rows, depth + 1, row);
 

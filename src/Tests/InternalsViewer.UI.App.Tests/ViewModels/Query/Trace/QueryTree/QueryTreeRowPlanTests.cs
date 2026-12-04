@@ -218,6 +218,23 @@ public class QueryTreeRowPlanTests
     }
 
     [Fact]
+    public void An_Array_Property_Lists_Each_Element_As_An_Indexed_Row_Under_Its_Name()
+    {
+        var plan = Build(Node(1, -1, Linked, "CEsExec") with
+                         {
+                             Properties = [new TraceCompileProperty("Evaluator", "CEsExec::GeneralEval4"),
+                                           new TraceCompileProperty("Direct Values", "0x10 Prefetch Buffer", Address: 0x10, Index: 0),
+                                           new TraceCompileProperty("Direct Values", "0x20 CValEsConstXVar", Address: 0x20, Index: 2),
+                                           new TraceCompileProperty("Current Instruction", "7")]
+                         });
+
+        Assert.Equal("||Evaluator|CEsExec::GeneralEval4|0|False; "
+                     + "Direct Values|0||0x10 Prefetch Buffer|1|True; |2||0x20 CValEsConstXVar|1|True; "
+                     + "||Current Instruction|7|0|False",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Index}|{r.Name}|{r.Detail}|{r.Depth}|{r.IsAddress}")));
+    }
+
+    [Fact]
     public void A_Held_Value_Is_Marked_Apart_From_A_Value_That_Refers_To_It()
     {
         TraceCompileSnapshotNode[] nodes =

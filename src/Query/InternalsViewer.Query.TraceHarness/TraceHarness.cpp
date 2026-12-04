@@ -594,7 +594,7 @@ namespace
         return names;
     }
 
-    DWORD RestartService(DWORD processId)
+    DWORD RestartService(DWORD processId, std::wstring const& reason)
     {
         ServiceHandle manager(OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT | SC_MANAGER_ENUMERATE_SERVICE));
 
@@ -636,9 +636,21 @@ namespace
             StartNamedService(manager.Get(), *dependent, dependentStatus);
         }
 
-        Log(L"Service " + name + L" restarted to clear an earlier recording, now process " + std::to_wstring(status.dwProcessId));
+        Log(L"Service " + name + L" restarted " + reason + L", now process " + std::to_wstring(status.dwProcessId));
 
         return status.dwProcessId;
+    }
+
+    bool DetachRecorder(DWORD processId)
+    {
+        auto loaded = false;
+
+        if (!IsRecorderLoaded(processId, loaded))
+        {
+            return false;
+        }
+
+        return !loaded || RestartService(processId, L"to detach the recording") != 0;
     }
 
     bool WriteProcess(std::wstring const& directory, DWORD processId, bool restarted)
@@ -729,8 +741,15 @@ namespace
         auto attach = OpenSignal(options, L"Attach");
         auto ready = OpenSignal(options, L"Ready");
         auto stop = OpenSignal(options, L"Stop");
+        auto stopped = OpenSignal(options, L"Stopped");
+        auto detach = OpenSignal(options, L"Detach");
 
-        if (!prepared.IsValid() || !attach.IsValid() || !ready.IsValid() || !stop.IsValid())
+        if (!prepared.IsValid()
+            || !attach.IsValid()
+            || !ready.IsValid()
+            || !stop.IsValid()
+            || !stopped.IsValid()
+            || !detach.IsValid())
         {
             return 1;
         }
@@ -764,7 +783,7 @@ namespace
 
         if (loaded)
         {
-            processId = RestartService(processId);
+            processId = RestartService(processId, L"to clear an earlier recording");
 
             if (processId == 0)
             {
@@ -848,7 +867,13 @@ namespace
 
         WaitForSingleObject(recorder.Get(), StopTimeout);
 
-        return 0;
+        SetEvent(stopped.Get());
+
+        HANDLE const release[] = { detach.Get(), parent.Get() };
+
+        WaitForMultipleObjects(2, release, FALSE, INFINITE);
+
+        return DetachRecorder(processId) ? 0 : 1;
     }
 }
 

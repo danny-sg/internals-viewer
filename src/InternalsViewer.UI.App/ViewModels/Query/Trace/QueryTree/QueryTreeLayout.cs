@@ -227,34 +227,25 @@ internal sealed class QueryTreeLayout
 
         planner.SetRightPlaced();
 
-        var size = ArrangeNodes();
-
-        var linkLayout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links);
+        ArrangeNodes();
 
         var spacer = new QueryTreeSpacer(Tree, Scene);
 
-        var isMoved = spacer.AddSpace(linkLayout.Lines);
-
-        if (isMoved)
+        if (spacer.AddSpace(new QueryTreeLinkLayout(Tree, Scene, Flow, Links, false).Lines))
         {
             ArrangeNodes();
         }
 
         if (spacer.AlignColumns())
         {
-            isMoved = true;
-
             ArrangeNodes();
         }
 
-        isMoved |= planner.Order();
+        planner.Order();
 
-        if (isMoved)
-        {
-            size = ArrangeNodes();
+        var size = ArrangeNodes();
 
-            linkLayout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links);
-        }
+        var linkLayout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, true);
 
         new QueryTreeLinkRefiner(linkLayout, Flow, Tree.EndLead).Refine();
 

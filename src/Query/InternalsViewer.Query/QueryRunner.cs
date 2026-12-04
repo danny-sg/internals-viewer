@@ -35,17 +35,19 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
                                 ColumnstorePageMapper? columnstorePageMapper = null,
                                 ITimeTravelRecorder? timeTravelRecorder = null)
 {
-    private const string PreparingRecordingStep = "Preparing Full Trace Recording";
+    private const string PreparingRecordingStep = "Preparing Full Trace recording";
 
-    private const string WarmingUpStep = "Warming Up";
+    private const string WarmingUpStep = "Warming up";
 
-    private const string StartingTraceStep = "Starting Trace";
+    private const string StartingTraceStep = "Starting trace";
 
-    private const string RunningStep = "Running Query";
+    private const string RunningStep = "Running query";
 
-    private const string StoppingTraceStep = "Stopping Trace";
+    private const string StoppingTraceStep = "Stopping trace";
 
-    private const string ReadingEventsStep = "Reading Events";
+    private const string ReadingEventsStep = "Reading events";
+
+    private const string DetachingTraceStep = "Restarting SQL Server service to detach trace";
 
     private const string ClearPlanCacheSql = "ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE";
 
@@ -85,10 +87,6 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
         var sessionId = $"QueryReplay_{Guid.NewGuid():N}";
 
-        long rowCount;
-
-        List<QueryResultSet> resultSets;
-
         Func<EngineEvent, bool>? endMarker = null;
 
         var isReplayMode = false;
@@ -99,6 +97,10 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         {
             var directSteps = new StepProgress(new StepLoggerProgress(progress, Logger), DirectSteps);
 
+            long rowCount;
+
+            List<QueryResultSet> resultSets;
+            
             try
             {
                 directSteps.Begin(RunningStep);
@@ -350,6 +352,15 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
             }
 
             steps.Complete();
+
+            if (recording is not null)
+            {
+                steps.Begin(DetachingTraceStep);
+
+                await recording.DetachAsync(cancellationToken);
+
+                steps.Complete();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -909,6 +920,11 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         steps.Add(new ProgressStep(RunningStep, 30));
         steps.Add(new ProgressStep(StoppingTraceStep, 10));
         steps.Add(new ProgressStep(ReadingEventsStep, 15));
+
+        if (recording)
+        {
+            steps.Add(new ProgressStep(DetachingTraceStep, 10));
+        }
 
         return steps;
     }

@@ -13,6 +13,8 @@ internal static class EngineLayoutReader
 
     internal const string PointerFieldType = "Pointer";
 
+    internal const string PointerArrayFieldType = "Pointer[]";
+
     internal const string NumberFieldType = "Number";
 
     internal const string HexFieldType = "Hex";
@@ -202,6 +204,8 @@ internal static class EngineLayoutReader
                 ? $"{MemoryFieldDecoder.Bitmap}{ArrayStart}{field.CountField}{ArrayEnd}"
                 : field.Decoder is { } decoder
                 ? decoder.ToString()
+                : field.IsPointerArray
+                ? PointerArrayFieldType
                 : field.IsFunction
                     ? FunctionFieldType
                     : field.IsText
@@ -265,6 +269,7 @@ internal static class EngineLayoutReader
         {
             IsArray = array is { IsPointers: true },
             IsObjectArray = array is { IsPointers: false },
+            IsPointerArray = fieldType == PointerArrayFieldType,
             CountField = array?.CountField ?? bitmapCount,
             Writers = columns[6].Length == 0 ? [] : columns[6].Split(WriterSeparator),
             IsNumber = fieldType is NumberFieldType or HexFieldType || decoder is not null || format is not null,
@@ -274,8 +279,8 @@ internal static class EngineLayoutReader
             IsFunction = fieldType == FunctionFieldType,
             IsText = fieldType == TextFieldType,
             IsLiteral = fieldType == LiteralFieldType,
-            Structure = fieldType is PointerFieldType or FunctionFieldType or NumberFieldType or HexFieldType or TextFieldType
-                                  or LiteralFieldType
+            Structure = fieldType is PointerFieldType or PointerArrayFieldType or FunctionFieldType or NumberFieldType or HexFieldType
+                                  or TextFieldType or LiteralFieldType
                         || decoder is not null
                         || target is not null
                         || format is not null

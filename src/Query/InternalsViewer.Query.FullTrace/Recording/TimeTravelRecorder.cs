@@ -61,7 +61,12 @@ public sealed class TimeTravelRecorder(IWinDbgSettings settings, ILogger<TimeTra
                                       + "review and accept it");
         }
 
-        var recording = new TimeTravelRecording(directory, CreateTraceDirectory(sessionId, process), process.ProcessId, sessionId, logger);
+        var recording = new TimeTravelRecording(directory,
+                                                CreateTraceDirectory(sessionId, process),
+                                                process.ProcessId,
+                                                sessionId,
+                                                connectionString,
+                                                logger);
 
         try
         {
@@ -69,7 +74,7 @@ public sealed class TimeTravelRecorder(IWinDbgSettings settings, ILogger<TimeTra
 
             if (recording.Restarted)
             {
-                await WaitForDatabaseAsync(connectionString, cancellationToken);
+                await WaitForDatabaseAsync(connectionString, logger, cancellationToken);
             }
         }
         catch
@@ -96,7 +101,7 @@ public sealed class TimeTravelRecorder(IWinDbgSettings settings, ILogger<TimeTra
     public Task AcceptLicenceAsync(CancellationToken cancellationToken)
         => TimeTravelLicence.AcceptAsync(PrepareTimeTravel(), cancellationToken);
 
-    private async Task WaitForDatabaseAsync(string connectionString, CancellationToken cancellationToken)
+    internal static async Task WaitForDatabaseAsync(string connectionString, ILogger logger, CancellationToken cancellationToken)
     {
         SqlConnection.ClearAllPools();
 

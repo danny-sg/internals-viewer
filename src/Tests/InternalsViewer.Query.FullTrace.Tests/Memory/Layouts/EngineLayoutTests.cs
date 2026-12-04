@@ -223,6 +223,15 @@ public class EngineLayoutTests
     }
 
     [Fact]
+    public void A_Field_Whose_Type_Is_A_Pointer_Array_Is_A_Pointer_To_Pointers()
+    {
+        var field = EngineLayout.Latest.GetStructure("CEsExec").Get("Direct Values");
+
+        Assert.Equal((true, true, null, null, "Pointer[]"),
+                     (field.IsPointerArray, field.IsPointer, field.Structure, field.Target, EngineLayoutReader.GetFieldType(field)));
+    }
+
+    [Fact]
     public void An_Object_Array_Reads_Its_Target_And_Count_Field()
     {
         var instructions = EngineLayout.Latest.GetStructure("CEsComp").Get("Instructions");

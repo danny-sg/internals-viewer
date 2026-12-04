@@ -8,7 +8,12 @@ using InternalsViewer.Query.Recording;
 namespace InternalsViewer.Query.FullTrace.Recording;
 
 [SupportedOSPlatform("windows")]
-internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirectory, int processId, string sessionId, ILogger logger)
+internal sealed class TimeTravelRecording(string ttdDirectory,
+                                          string traceDirectory,
+                                          int processId,
+                                          string sessionId,
+                                          string connectionString,
+                                          ILogger logger)
     : ITimeTravelRecording
 {
     private const int ElevationDeclined = 1223;
@@ -22,6 +27,7 @@ internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirec
     private static readonly TimeSpan PrepareTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan StopTimeout = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan DetachTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
@@ -41,6 +47,10 @@ internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirec
 
     private EventWaitHandle? Stop { get; set; }
 
+    private EventWaitHandle? Stopped { get; set; }
+
+    private EventWaitHandle? Detach { get; set; }
+
     private Process? Host { get; set; }
 
     private static string HostExecutable => Path.Combine(AppContext.BaseDirectory, "runtimes", "win-x64", "native", HostName);
@@ -51,6 +61,8 @@ internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirec
         Attach = CreateEvent("Attach");
         Ready = CreateEvent("Ready");
         Stop = CreateEvent("Stop");
+        Stopped = CreateEvent("Stopped");
+        Detach = CreateEvent("Detach");
 
         logger.LogInformation("Preparing TTD recording of process {ProcessId} into {Directory}", ProcessId, traceDirectory);
 
@@ -94,18 +106,14 @@ internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirec
 
     public async Task<TimeTravelTraceFile> StopAsync(CancellationToken cancellationToken)
     {
-        if (Host is null || Stop is null)
+        if (Host is null || Stop is null || Stopped is null)
         {
             throw new InvalidOperationException("The recording was not started");
         }
 
         Stop.Set();
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-
-        timeout.CancelAfter(StopTimeout);
-
-        await Host.WaitForExitAsync(timeout.Token);
+        await WaitAsync(() => Stopped.WaitOne(0), StopTimeout, "TTD did not stop recording", cancellationToken);
 
         var trace = new DirectoryInfo(traceDirectory).GetFiles("*.run")
                                                      .OrderByDescending(f => f.LastWriteTimeUtc)
@@ -117,11 +125,31 @@ internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirec
         return new TimeTravelTraceFile(trace.FullName, Path.Combine(ttdDirectory, "TTDReplay.dll"));
     }
 
+    public async Task DetachAsync(CancellationToken cancellationToken)
+    {
+        if (Host is null || Detach is null)
+        {
+            throw new InvalidOperationException("The recording was not started");
+        }
+
+        Detach.Set();
+
+        await WaitAsync(() => Host.HasExited, DetachTimeout, "SQL Server was not restarted to detach the recording", cancellationToken);
+
+        if (Host.ExitCode != 0)
+        {
+            throw new DebuggerException($"SQL Server could not be restarted to detach the recording. {ReadLogs()}");
+        }
+
+        await TimeTravelRecorder.WaitForDatabaseAsync(connectionString, logger, cancellationToken);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (Host is { HasExited: false } host)
         {
             Stop?.Set();
+            Detach?.Set();
 
             using var timeout = new CancellationTokenSource(DisposeTimeout);
 
@@ -140,6 +168,8 @@ internal sealed class TimeTravelRecording(string ttdDirectory, string traceDirec
         Attach?.Dispose();
         Ready?.Dispose();
         Stop?.Dispose();
+        Stopped?.Dispose();
+        Detach?.Dispose();
     }
 
     private EventWaitHandle CreateEvent(string purpose)

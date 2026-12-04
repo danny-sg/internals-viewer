@@ -14,6 +14,8 @@ public sealed class QueryTreeRow
 
     public string Detail { get; set; } = string.Empty;
 
+    public string? ValueName { get; init; }
+
     public List<QueryTreeCell> Cells { get; set; } = [];
 
     public int Depth { get; init; }

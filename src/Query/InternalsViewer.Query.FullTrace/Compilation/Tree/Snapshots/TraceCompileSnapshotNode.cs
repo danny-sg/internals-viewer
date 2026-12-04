@@ -104,6 +104,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public string? Value { get; init; }
 
+    public string? ValueName { get; init; }
+
     public ulong NamingAddress { get; init; }
 
     public string ObjectClass { get; init; } = string.Empty;

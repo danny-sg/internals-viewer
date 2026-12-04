@@ -73,7 +73,7 @@ What it does not provide matters as much. There are no symbols, no call tree, no
 
 Attaching a recorder to a service needs administrator rights, which Internals Viewer does not run with. So each run starts a small helper elevated, `InternalsViewer.TraceHarness.exe` (Internals Viewer Trace Harness), with a single UAC prompt.
 
-The app and the harness talk through four named events - **Prepared**, **Attach**, **Ready** and **Stop** - named after the query's session so two Query tabs never cross. That lets the harness start before the query's connection opens, attach at the last possible moment and stop as soon as the query is done, all under the one prompt. Starting `TTD.exe` elevated directly would mean a prompt for each step and no way to check what was being run.
+The app and the harness talk through six named events - **Prepared**, **Attach**, **Ready**, **Stop**, **Stopped** and **Detach** - named after the query's session so two Query tabs never cross. That lets the harness start before the query's connection opens, attach at the last possible moment, stop as soon as the query is done and restart SQL Server once the app has finished with it, all under the one prompt. Starting `TTD.exe` elevated directly would mean a prompt for each step and no way to check what was being run.
 
 Because it runs as administrator, the harness is careful about what it trusts:
 
@@ -87,18 +87,23 @@ The harness writes its own log, TTD's output and the recording into a folder per
 
 TTD cannot be unloaded from a process. Once a `sqlservr.exe` has been recorded the recorder stays inside it, and attaching again only signals that recorder to restart tracing - which then records just the thread that signalled it. That is one useful recording per SQL Server process.
 
-So before attaching, the harness lists the modules loaded in SQL Server. If TTD is among them it restarts the service through the service control manager - stopping the services that depend on it, such as SQL Server Agent, then SQL Server, then starting them all again - and records the new process. It hands the new process id back to the app, which waits for the database to come back online before carrying on. A freshly started instance needs no restart, and nothing is restarted at the end.
+So the harness restarts the service at the end of each run, through the service control manager - stopping the services that depend on it, such as SQL Server Agent, then SQL Server, then starting them all again. It waits for the **Detach** event, which the app sets once it has read everything it needs from that SQL Server process, and the app waits for the database to come back online before the results appear. If the app closes first, the harness restarts the service anyway, so a recorder is never left behind.
+
+Restarting at the end, rather than before the next recording, leaves a clean instance for whatever is set up between runs. A transaction held open in another session, to make the recorded query wait on its lock, is still there when the next recording starts.
+
+Before attaching, the harness still lists the modules loaded in SQL Server. If TTD is among them, because an earlier run could not finish, it restarts the service first and records the new process. It hands the new process id back to the app, which waits for the database to come back online before carrying on.
 
 ### The run
 
 A Full Trace run goes:
 
-1. **Prepare** - the harness starts and restarts SQL Server if it has to, before the query's connection opens
+1. **Prepare** - the harness starts, and restarts SQL Server if an earlier recording is still loaded in it, before the query's connection opens
 2. **Warm up** - unless **Clear Buffer Pool** is on, the query runs once untraced inside a transaction that is rolled back, so reading its pages from disk is not in the recording
 3. **Snapshot the memory clerks** - `sys.dm_os_memory_clerks` and `sys.dm_os_memory_objects`, for naming memory later
 4. **Attach** - the event session is created, the database's plan cache is cleared with `ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE`, and the harness attaches TTD to the process with `-module sqlmin.dll -module sqllang.dll` just before the session starts
 5. **Run the query** - its results are read, then the harness runs `TTD.exe -stop` and the recording is closed
 6. **Snapshot the memory clerks again** - while it is still the same SQL Server process
+7. **Detach** - once the events have been read, the harness restarts SQL Server and the app waits for the database to come back online
 
 Clearing the plan cache puts compiling the plan in the recording, and that is on purpose. SQL Server builds some of what a plan runs with once, keeps it with the cached plan and reuses it on every run. The accessors that scans and seeks read rows through are one example. A plan compiled by the warm-up, or by any earlier run, would leave them out of the recording, and Memory History could not follow them.
 

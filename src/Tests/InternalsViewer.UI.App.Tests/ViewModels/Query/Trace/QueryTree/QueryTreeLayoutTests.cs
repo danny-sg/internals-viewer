@@ -1298,6 +1298,36 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Value_Shown_With_Its_Name_Makes_Room_For_The_Name()
+    {
+        QueryTreeNode Program(string? valueName) => new()
+        {
+            Id = 0,
+            Name = "CEsCompFull",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Instructions", Headings = ["Handler", "Operand", "Stack"] },
+                    new QueryTreeRow
+                    {
+                        Index = "1",
+                        Name = "CValEsConstXVar::EsGetData8",
+                        Detail = "2",
+                        ValueName = valueName,
+                        Depth = 1,
+                        IsData = true,
+                        Cells = [new("Push 1")]
+                    }]
+        };
+
+        var (plain, named) = (Program(null), Program("CValEsConstXVar"));
+
+        Build([new(plain, -1, false)]);
+
+        Build([new(named, -1, false)]);
+
+        Assert.True(named.Width - plain.Width >= "CValEsConstXVar".Length * 6);
+    }
+
+    [Fact]
     public void A_Table_Leaves_Its_Values_The_Same_Room_As_A_Plain_Row()
     {
         var bindings = new QueryTreeNode

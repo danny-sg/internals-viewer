@@ -6,4 +6,5 @@ public sealed record TraceCompileProperty(string Name,
                                           bool IsHeld = false,
                                           bool IsValue = false,
                                           ulong? Address = null,
-                                          bool IsId = false);
+                                          bool IsId = false,
+                                          int Index = -1);

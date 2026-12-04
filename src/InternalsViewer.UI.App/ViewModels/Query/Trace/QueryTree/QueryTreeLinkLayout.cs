@@ -26,13 +26,14 @@ internal sealed class QueryTreeLinkLayout
     public QueryTreeLinkLayout(QueryTreeLayoutTree tree,
                                QueryTreeSceneBuilder scene,
                                QueryTreeFlow flow,
-                               IReadOnlyList<QueryTreeLink> links)
+                               IReadOnlyList<QueryTreeLink> links,
+                               bool isSpacingEnforced)
     {
         Tree = tree;
 
         Scene = scene;
 
-        Router = new QueryTreeRouter(scene.Nodes, LinkGap, scene.GetContainerAreas(), flow);
+        Router = new QueryTreeRouter(scene.Nodes, LinkGap, scene.GetContainerAreas(), flow, isSpacingEnforced);
 
         foreach (var connection in scene.Connections)
         {
@@ -78,16 +79,18 @@ internal sealed class QueryTreeLinkLayout
     {
         var (source, target) = (Tree.ById[link.Source], Tree.ById[link.Target]);
 
+        var (isRightExitOnly, isRightEntryOnly) = GetSides(link);
+
         var route = Router.Route(source.Node,
                                  link.Row,
                                  target.Node,
                                  link.IsDotted,
-                                 Tree.IsLeftRight && (source.IsOwned || IsRightRow(source.Node, link.Row)),
+                                 isRightExitOnly,
                                  isRerouting,
                                  link.TargetRow,
                                  link.From,
                                  link.To,
-                                 Tree.IsLeftRight && IsRightRow(target.Node, link.TargetRow));
+                                 isRightEntryOnly);
 
         if (route is null && isRerouting)
         {
@@ -111,6 +114,8 @@ internal sealed class QueryTreeLinkLayout
 
         return new QueryTreeLinkRoute(link, lines, connection, label);
     }
+
+    public bool HasSameSides(QueryTreeLink first, QueryTreeLink second) => GetSides(first) == GetSides(second);
 
     public void AddRoute(QueryTreeLinkRoute route)
     {
@@ -204,6 +209,14 @@ internal sealed class QueryTreeLinkLayout
         route.Add(new QueryTreeLine(lane, toY, toX, toY, false));
 
         return route;
+    }
+
+    private (bool IsRightExitOnly, bool IsRightEntryOnly) GetSides(QueryTreeLink link)
+    {
+        var (source, target) = (Tree.ById[link.Source], Tree.ById[link.Target]);
+
+        return (Tree.IsLeftRight && (source.IsOwned || IsRightRow(source.Node, link.Row)),
+                Tree.IsLeftRight && IsRightRow(target.Node, link.TargetRow));
     }
 
     private double GetSpan(QueryTreeLink link)

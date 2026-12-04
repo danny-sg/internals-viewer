@@ -180,6 +180,13 @@ public class CategoryRuleTableTests
         Assert.Equal(SymbolCategory.StorageEngine, mappings.Classify("other", "Whatever", "Anything"));
     }
 
+    [Theory]
+    [InlineData("", "PqsProfile", SymbolCategory.QueryExecution)]
+    [InlineData("CProfileList", "SnapshotTimestats", SymbolCategory.Tracing)]
+    [InlineData("CProfileInfo", "FireProfileXEvent", SymbolCategory.XEventInfrastructure)]
+    public void Default_Keeps_Profile_Wrapper_Creation_Out_Of_Tracing(string className, string methodName, SymbolCategory expected)
+        => Assert.Equal(expected, CategoryRuleTable.Default.Classify("sqlmin", className, methodName));
+
     [Fact]
     public void A_Badge_And_A_Boundary_Are_Chosen_Independently()
     {
