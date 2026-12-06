@@ -287,5 +287,12 @@ Operator|CPhyOp_*
 Operator|CScaOp_*
 Operator|CAncOp_*
 Operator|RowsetNewSS
+Operator|CQScanRangeNew
+Operator|CRangeEnumerator*
+Operator|CRangeInterval
+Operator|CValSetRange
+Operator|CValFetchByKey
+Operator|KeyRangeObject
+Operator|CConstraintItvl*
 
 Batch|process_request
