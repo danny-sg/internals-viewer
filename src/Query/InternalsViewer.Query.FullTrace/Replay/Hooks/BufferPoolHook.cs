@@ -71,6 +71,10 @@ internal sealed class BufferPoolHook(AddressTable<BufferPoolFunctionType> functi
 
     private Dictionary<ulong, (uint Thread, TracePosition Position, int Size)> Buffers { get; } = [];
 
+    private Dictionary<ulong, bool[]> Captured { get; } = [];
+
+    private List<ReplayBufferSnapshot> Snapshots { get; } = [];
+
     private HashSet<(ulong Frame, PageAddress Page)> Layouts { get; } = [];
 
     private Dictionary<ulong, FrameLayout> PendingLayouts { get; } = [];
@@ -102,6 +106,8 @@ internal sealed class BufferPoolHook(AddressTable<BufferPoolFunctionType> functi
 
     public MemoryBlock[] GetBufferBlocks()
         => [.. Buffers.Select(b => new MemoryBlock(b.Key, (ulong)b.Value.Size, b.Value.Thread, b.Value.Position, TracePosition.Unknown))];
+
+    public ReplayBufferSnapshot[] GetBufferSnapshots() => [.. Snapshots];
 
     public void OnEntry(in TraceHookCall call, ITraceReplay replay)
     {
@@ -193,6 +199,40 @@ internal sealed class BufferPoolHook(AddressTable<BufferPoolFunctionType> functi
         if (!Buffers.TryGetValue(buffer, out var first) || start < first.Position)
         {
             Buffers[buffer] = (call.Thread, start, layout.Size);
+        }
+
+        AddSnapshots(buffer, call.Thread, start, call.Position, layout.Size, replay);
+    }
+
+    private void AddSnapshots(ulong buffer, uint thread, TracePosition start, TracePosition position, int size, ITraceReplay replay)
+    {
+        if (!Captured.TryGetValue(buffer, out var captured))
+        {
+            captured = new bool[size];
+
+            Captured[buffer] = captured;
+        }
+
+        Span<byte> bytes = stackalloc byte[size];
+
+        var offset = Array.IndexOf(captured, false);
+
+        while (offset >= 0)
+        {
+            var end = Array.IndexOf(captured, true, offset) is >= 0 and var known ? known : size;
+
+            var read = replay.Read(buffer + (ulong)offset, bytes[offset..end]);
+
+            if (read > 0)
+            {
+                var data = bytes.Slice(offset, read).ToArray();
+
+                Snapshots.Add(new ReplayBufferSnapshot(buffer + (ulong)offset, thread, start, position, data));
+
+                captured.AsSpan(offset, read).Fill(true);
+            }
+
+            offset = Array.IndexOf(captured, false, offset + read + (offset + read < end ? 1 : 0));
         }
     }
 

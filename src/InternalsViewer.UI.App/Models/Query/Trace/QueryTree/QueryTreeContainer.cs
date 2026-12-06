@@ -1,3 +1,5 @@
+using Windows.UI;
+
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
 public readonly record struct QueryTreeContainer(long Node,
@@ -11,4 +13,5 @@ public readonly record struct QueryTreeContainer(long Node,
                                                  Action? CollapseAll,
                                                  Action? Toggle = null,
                                                  bool IsCollapsed = false,
-                                                 bool IsPanel = false);
+                                                 bool IsPanel = false,
+                                                 Color? Colour = null);

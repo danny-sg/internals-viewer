@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Windows.UI;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -64,6 +65,8 @@ public sealed class QueryTreeNode
 
     public long? Container { get; set; }
 
+    public Color? ContainerColour { get; init; }
+
     public string? Align { get; init; }
 
     public double Height { get; set; }
@@ -77,6 +80,8 @@ public sealed class QueryTreeNode
     public bool IsCollapsed { get; init; }
 
     public bool IsOutside { get; init; }
+
+    public bool IsInOutputBand { get; init; }
 
     public bool IsIdle { get; init; }
 

@@ -97,6 +97,7 @@ internal static class ReplayFunctionScan
             PlanNodeFunctions = GetFunctionTable(functions, f => f.PlanNodeFunction),
             PlanObjects = PlanNodeFunctionLookup.GetPlanObjects(vtableClasses),
             BufferPoolFunctions = GetFunctionTable(functions, f => f.BufferPoolFunction),
+            PoolFunctions = GetFunctionTable(functions, f => f.PoolFunction),
             Vtables = vtableClasses,
             StackArguments = new AddressTable<int>(stackArguments)
         };
@@ -107,6 +108,8 @@ internal static class ReplayFunctionScan
                                                                              VtableResolver.Collector vtables)
     {
         var mappings = CategoryRuleTable.Default;
+
+        var pools = PoolBlockTable.Default;
 
         var functions = new Dictionary<uint, FunctionClassification>(table.FunctionCount);
 
@@ -125,20 +128,25 @@ internal static class ReplayFunctionScan
                 continue;
             }
 
-            FunctionClassification.Add(functions, rva, ClassifyFunction(mappings, moduleName, rva, name));
+            FunctionClassification.Add(functions, rva, ClassifyFunction(mappings, pools, moduleName, rva, name));
         }
 
         return functions;
     }
 
-    private static FunctionClassification ClassifyFunction(CategoryRuleTable mappings, string module, uint rva, ReadOnlySpan<char> symbol)
+    private static FunctionClassification ClassifyFunction(CategoryRuleTable mappings,
+                                                           PoolBlockTable pools,
+                                                           string module,
+                                                           uint rva,
+                                                           ReadOnlySpan<char> symbol)
         => new(IsExcluded(mappings, module, symbol),
                InstanceMethodLookup.IsInstanceMethod(symbol),
                IteratorSymbolLookup.IsInstanceClass(symbol),
                AllocationFunction.Classify(rva, symbol))
         {
             PlanNodeFunction = PlanNodeFunctionLookup.GetFunctionType(symbol),
-            BufferPoolFunction = BufferPoolFunctionLookup.GetFunctionType(symbol)
+            BufferPoolFunction = BufferPoolFunctionLookup.GetFunctionType(symbol),
+            PoolFunction = pools.GetFunction(symbol)
         };
 
     private static AddressTable<T> GetFunctionTable<T>(Dictionary<uint, FunctionClassification> functions,

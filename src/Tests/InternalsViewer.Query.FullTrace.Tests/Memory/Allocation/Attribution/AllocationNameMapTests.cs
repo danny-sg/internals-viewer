@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
+using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Memory.Allocation.Attribution;
@@ -40,6 +41,19 @@ public class AllocationNameMapTests
     [Fact]
     public void Initialize_Is_Not_Read_As_Init()
         => Assert.Null(AllocationNameMap.GetName(FrameFunction.Parse("sqlmin", "Initialize")));
+
+    [Fact]
+    public void A_Block_Handed_Out_From_A_Pool_Is_Named_By_The_Type_Of_The_Pool()
+    {
+        var pools = PoolBlockTable.Create(new Dictionary<string, string> { ["LockManager::GetLockOwnerBlocks"] = "LockOwner" });
+
+        var names = new AllocationNameMap(_ => FrameFunction.Parse("sqlmin", "LockManager::GetLockOwnerBlocks"),
+                                          [],
+                                          AllocationTypeTable.Create([]),
+                                          pools);
+
+        Assert.Equal("LockOwner", names.GetName(0));
+    }
 
     private static string? GetName((string Function, string? Site)[] allocations)
     {

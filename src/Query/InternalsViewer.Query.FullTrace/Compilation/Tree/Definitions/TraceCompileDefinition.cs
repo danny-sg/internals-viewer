@@ -58,6 +58,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string ObjectLinkKey = "Object Link";
 
+    private const string OriginKey = "Origin";
+
     private const string BottomRightKey = "Bottom Right";
 
     private const string OutputKey = "Output";
@@ -137,6 +139,12 @@ internal sealed partial class TraceCompileDefinition
     private const string SendsToKey = "Sends To";
 
     private const string ContainerKey = "Container";
+
+    private const int StyledContainerColumnCount = 5;
+
+    private const char ColourMark = '#';
+
+    private const int ColourDigitCount = 6;
 
     private const string NestKey = "Nest";
 
@@ -316,7 +324,7 @@ internal sealed partial class TraceCompileDefinition
                                    HashSet<string> lists,
                                    HashSet<string> detached,
                                    HashSet<string> holders,
-                                   HashSet<string> containers,
+                                   Dictionary<string, ContainerRule> containers,
                                    HashSet<(string Class, string Field)> containerFields,
                                    Dictionary<(string Class, string Field), string> nests,
                                    List<NameRule> names,
@@ -522,7 +530,7 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<string> Holders { get; }
 
-    private HashSet<string> Containers { get; }
+    private Dictionary<string, ContainerRule> Containers { get; }
 
     private HashSet<(string Class, string Field)> ContainerFields { get; }
 
@@ -602,7 +610,11 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<(string Class, string Field)> NoFillLineFields { get; init; } = [];
 
+    private HashSet<(string Class, string Field)> EmbeddedFields { get; init; } = [];
+
     private HashSet<(string Class, string Field)> ObjectLinkFields { get; init; } = [];
+
+    private HashSet<(string Class, string Field)> OriginFields { get; init; } = [];
 
     private HashSet<(string Class, string Field)> BottomRightFields { get; init; } = [];
 
@@ -633,6 +645,8 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsEmbedded(IEnumerable<string> classNames) => classNames.Any(Embedded.Contains);
 
+    public bool IsEmbedded(IEnumerable<string> classNames, string field) => classNames.Any(c => EmbeddedFields.Contains((c, field)));
+
     public IEnumerable<string> GetProperties(IEnumerable<string> classNames)
         => classNames.Where(Properties.ContainsKey).SelectMany(c => Properties[c]).Distinct();
 
@@ -642,7 +656,10 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsHolder(IEnumerable<string> classNames) => classNames.Any(Holders.Contains);
 
-    public bool IsContainer(IEnumerable<string> classNames) => classNames.Any(Containers.Contains);
+    public bool IsContainer(IEnumerable<string> classNames) => classNames.Any(Containers.ContainsKey);
+
+    public ContainerRule? GetContainer(IEnumerable<string> classNames)
+        => classNames.FirstOrDefault(Containers.ContainsKey) is { } className ? Containers[className] : null;
 
     public bool IsContainerField(IEnumerable<string> classNames, string field) => classNames.Any(c => ContainerFields.Contains((c, field)));
 
@@ -784,6 +801,8 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsObjectLink(IEnumerable<string> classNames, string field) => classNames.Any(c => ObjectLinkFields.Contains((c, field)));
 
+    public bool IsOrigin(IEnumerable<string> classNames, string field) => classNames.Any(c => OriginFields.Contains((c, field)));
+
     public bool IsBottomRight(IEnumerable<string> classNames, string field)
         => classNames.Any(c => BottomRightFields.Contains((c, field)));
 
@@ -924,7 +943,11 @@ internal sealed partial class TraceCompileDefinition
 
         var noFillLineFields = new HashSet<(string Class, string Field)>();
 
+        var embeddedFields = new HashSet<(string Class, string Field)>();
+
         var objectLinkFields = new HashSet<(string Class, string Field)>();
+
+        var originFields = new HashSet<(string Class, string Field)>();
 
         var bottomRightFields = new HashSet<(string Class, string Field)>();
 
@@ -968,7 +991,7 @@ internal sealed partial class TraceCompileDefinition
 
         var holders = new HashSet<string>(StringComparer.Ordinal);
 
-        var containers = new HashSet<string>(StringComparer.Ordinal);
+        var containers = new Dictionary<string, ContainerRule>(StringComparer.Ordinal);
 
         var containerFields = new HashSet<(string Class, string Field)>();
 
@@ -1166,7 +1189,13 @@ internal sealed partial class TraceCompileDefinition
                     break;
 
                 case ContainerKey when columns.Length == KeyColumnCount:
-                    containers.Add(columns[1]);
+                    containers[columns[1]] = new ContainerRule(null, null, null);
+                    break;
+
+                case ContainerKey when columns.Length == StyledContainerColumnCount:
+                    containers[columns[1]] = new ContainerRule(GetOptional(columns[2]),
+                                                               ReadColour(line, columns[3]),
+                                                               GetOptional(columns[4]));
                     break;
 
                 case DirectionKey when columns.Length == StageRuleColumnCount:
@@ -1206,14 +1235,14 @@ internal sealed partial class TraceCompileDefinition
                     fillWriters.Add(new FillWriterRule(GlobPattern.Parse(columns[1]),
                                                        int.Parse(columns[2], CultureInfo.InvariantCulture),
                                                        GlobPattern.Parse(columns[3]),
-                                                       int.Parse(columns[4], CultureInfo.InvariantCulture)));
+                                                       ReadSlot(columns[4])));
                     break;
 
                 case InsideFillKey when columns.Length is InsideFillColumnCount or LabelledInsideFillColumnCount:
                     insideFills.Add(new InsideFillRule(GlobPattern.Parse(columns[1]),
                                                        int.Parse(columns[2], CultureInfo.InvariantCulture),
                                                        GlobPattern.Parse(columns[3]),
-                                                       int.Parse(columns[4], CultureInfo.InvariantCulture),
+                                                       ReadSlot(columns[4]),
                                                        columns.Length == LabelledInsideFillColumnCount ? columns[5] : null));
                     break;
 
@@ -1455,7 +1484,9 @@ internal sealed partial class TraceCompileDefinition
             InputFields = inputFields,
             RightFields = rightFields,
             NoFillLineFields = noFillLineFields,
+            EmbeddedFields = embeddedFields,
             ObjectLinkFields = objectLinkFields,
+            OriginFields = originFields,
             BottomRightFields = bottomRightFields,
             IdleFields = idleFields,
             Paths = paths,
@@ -1519,8 +1550,16 @@ internal sealed partial class TraceCompileDefinition
                     noFillLineFields.Add((className, field));
                     break;
 
+                case [EmbedKey]:
+                    embeddedFields.Add((className, field));
+                    break;
+
                 case [ObjectLinkKey]:
                     objectLinkFields.Add((className, field));
+                    break;
+
+                case [OriginKey]:
+                    originFields.Add((className, field));
                     break;
 
                 case [BottomRightKey]:
@@ -1646,6 +1685,20 @@ internal sealed partial class TraceCompileDefinition
 
     private static string? GetOptional(string text) => text.Length == 0 ? null : text;
 
+    private static FillSlot ReadSlot(string text)
+        => text.Split(PathSeparator, 2) is [var slot, var field]
+            ? new FillSlot(int.Parse(slot, CultureInfo.InvariantCulture), field)
+            : new FillSlot(int.Parse(text, CultureInfo.InvariantCulture), null);
+
+    private static string? ReadColour(string line, string text)
+        => text.Length == 0
+            ? null
+            : text is [ColourMark, .. var digits]
+              && digits.Length == ColourDigitCount
+              && uint.TryParse(digits, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)
+                ? text
+                : throw Refuse(line);
+
     private static InvalidDataException Refuse(string line)
         => new($"{DefinitionFile.GetFileName(TreeFileType)} has a line it cannot read: {line}");
 
@@ -1697,9 +1750,11 @@ internal sealed partial class TraceCompileDefinition
 
     internal sealed record FillRule(GlobPattern Function, int ObjectSlot, int TargetSlot, string? Label);
 
-    internal sealed record FillWriterRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot);
+    internal sealed record FillWriterRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, FillSlot CallerSlot);
 
-    internal sealed record InsideFillRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, int CallerSlot, string? Label);
+    internal sealed record InsideFillRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, FillSlot CallerSlot, string? Label);
+
+    internal sealed record FillSlot(int Slot, string? Field);
 
     internal sealed record PathRule(string Name, string Class, string[] FieldPath, string Value);
 
@@ -1708,6 +1763,8 @@ internal sealed partial class TraceCompileDefinition
     internal sealed record OutputRule(string Field, GlobPattern Condition);
 
     internal sealed record PanelRule(string Name, string EndField);
+
+    internal sealed record ContainerRule(string? Title, string? Colour, string? Icon);
 
     internal sealed record FillValuesRule(string TypeField, int Stride, string? DetailsField = null);
 

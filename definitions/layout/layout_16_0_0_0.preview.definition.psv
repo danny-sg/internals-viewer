@@ -28,6 +28,10 @@ Base|CValRow|CVal
 Base|CValRowNoHrow|CValRow
 Base|CValSwitch|CValExec
 Base|CValQPNull|CVal
+Base|AllocationOrderPageScanner|PageScanner
+Base|CacheOnlyPageScanner|PageScanner
+Base|PageIdOrderPageScanner|PageScanner
+Base|UnOrderPageScanner|PageScanner
 CPhysOpJoin|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;3=Right Semi;4=Left Anti Semi;5=Right Anti Semi;6=Right Outer;7=Left Outer;8=Full Outer]}||
 CPhyOp_Apply|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
 CLogOp_Apply|Join Type|0x64|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
@@ -59,3 +63,46 @@ CValSwitch|Selector|0x10|8|Pointer||CValRefOrdinal::PvalInvokeSpecific,CValRefJo
 CValHashSwitch|Selector|0x08|8|*CQScanHash||CQScanHash::CreateInputAndOutput
 CQScanMergeJoinNew|Switch Index|0x170|4|Number||CQScanMergeJoinNew::CQScanMergeJoinNew
 CQECtxt|Direct Select|0x3A|1|{0:byte:names[0=No;1=Yes]}||CXStmtQuery::InitForExecute,CXStmtQuery::SetupDirectSelectForRow
+LockOwner|Next Free Owner|0x00|8|*LockOwner||LockManager::AllocateLockOwnerBlocks,LockManager::GetLockOwnerBlocks,LockOwner::RemoveGrantedLockOwner
+LockOwner|Next Transaction Lock|0x08|8|Pointer||lck_lockInternal*,XactLockInfo::RemoveFromLockQueueInternal
+LockOwner|Previous Transaction Lock|0x10|8|Pointer||lck_lockInternal*,XactLockInfo::RemoveFromLockQueueInternal
+LockOwner|Lock|0x18|8|*Lock||LockManager::GetLockOwnerBlocks,lck_lockInternal*
+LockOwner|Transaction|0x28|8|*XactLockInfo||LockManager::GetLockOwnerBlocks,lck_lockInternal*
+LockOwner|Mode|0x36|1|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}||lck_lockInternal*
+Lock|Next Free Lock|0x00|8|*Lock||LockManager::AllocateLockBlocks,LockManager::GetLockBlocks,LockOwner::RemoveGrantedLockOwner
+Lock|Granted Owner|0x18|8|*LockOwner||lck_lockInternal*,LockOwner::RemoveGrantedLockOwner
+Lock|Granted Mode|0x5A|1|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}||lck_lockInternal*
+Lock|Resource|0x68|4|Number|3|lck_lockInternal*
+Lock|Database Id|0x74|2|Number||lck_lockInternal*
+Lock|Resource Type|0x76|1|{0:byte:names[1=Null;2=Database;3=File;5=Object;6=Page;7=Key;8=Extent;9=RID;10=Application;11=Metadata;12=HoBt;13=Allocation Unit;14=Online Index Build;15=Row Group;16=Transaction]}||LockManager::AllocateLockBlocks,lck_lockInternal*
+XactLockInfo|First Lock Owner|0x00|8|Pointer||XactLockInfo::XactLockInfo,lck_lockInternal*,XactLockInfo::RemoveFromLockQueueInternal
+XactLockInfo|Last Lock Owner|0x08|8|Pointer||XactLockInfo::XactLockInfo,lck_lockInternal*,XactLockInfo::RemoveFromLockQueueInternal
+XactLockInfo|Lock Count|0x64|4|Number||lck_lockInternal*,XactLockInfo::RemoveFromLockQueueInternal
+XactLockInfo|Lock Reference|0x108|0x10|LockReference|8|GetHoBtLockInternal,MDL::LockObjectLocal,LockReference::Release
+LockReference|Lock Owner|0x00|8|*LockOwner||GetHoBtLockInternal,MDL::LockObjectLocal,LockReference::Release
+LockReference|Transaction|0x08|8|Pointer||GetHoBtLockInternal,MDL::LockObjectLocal
+BTreeRow|Lock Owner|0x130|8|*LockOwner||BTreeRow::AcquireLock,BTreeRow::ReleaseLock,BTreeRow::BTreeRow
+BTreeRow|Transaction|0x138|8|*XactLockInfo||BTreeRow::AcquireLock
+PageContext|Lock Owner|0x90|8|*LockOwner||PageContext::AcquireLock,PageContext::ReleaseLock
+PageContext|Transaction|0x98|8|*XactLockInfo||PageContext::AcquireLock
+HeapRowObject|Page Lock Owner|0xD8|8|*LockOwner||HeapFragment::LockResource,LockReference::Release
+HeapRowObject|Row Lock Owner|0xA8|8|*LockOwner||HeapFragment::HeapFragment,HeapFragment::LockResource
+HeapRowObject|Page Handle|0x40|8|*PageHandle||HeapDataSetSession::GetNextRowValuesInternal
+PageHandle|Buffer|0x18|8|*BUF||FixPageNotThruLinkage
+HeapRowScanner|Page Scanner|0x28|8|*PageScanner||HeapPageManager::CreateScanner,HeapRowScanner::EndScan
+IndexPageManager|Execution Context|0x08|8|*DatasetExecContext||IndexPageManager::WakeUp
+IndexPageManager|B-Tree Manager|0x10|8|*BTreeMgr||IndexDataSetSession::Initialize
+IndexPageManager|Handle Version|0x40|4|Number||IndexPageManager::GetPageWithKey,IndexPageManager::GetNextPage
+IndexPageManager|Read Ahead B-Tree Manager|0x68|8|*BTreeMgr||IndexRowScanner::StartScan
+BTreeMgr|Execution Context|0x08|8|*DatasetExecContext||BTreeMgr::Init
+BTreeMgr|Statistics|0x10|8|Pointer||BTreeMgr::Init
+BTreeMgr|Buffer|0x18|8|*BUF||BTreeMgr::Seek,IndexPageManager::GetPageWithKey
+BTreeMgr|Root Latch|0x38|8|Pointer||HoBtAccess::GetVirtualRootWithLatch
+BTreeMgr|User Information|0x58|8|Pointer||BTreeMgr::Init
+BTreeMgr|Memory Object|0x60|8|Pointer||BTreeMgr::Init
+SearchInfo|Key Bindings|0x00|8|*SEBindings||SearchInfo::InitSlow
+SearchInfo|HoBt Access|0x08|8|*HoBtAccess||SearchInfo::InitSlow
+SearchInfo|Key|0x38|8|Hex||SearchInfo::InitSlow
+PageRef|Buffer|0x00|8|*BUF||BTreeMgr::Seek,PageContext::SetUp
+Size|LockOwner|0x40
+Size|Lock|0x80

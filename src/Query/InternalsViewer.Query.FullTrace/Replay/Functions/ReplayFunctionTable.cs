@@ -21,6 +21,8 @@ internal sealed record ReplayFunctionTable(ulong[] ExcludedFunctions,
 
     public AddressTable<BufferPoolFunctionType> BufferPoolFunctions { get; init; } = AddressTable<BufferPoolFunctionType>.Empty;
 
+    public AddressTable<PoolFunction> PoolFunctions { get; init; } = AddressTable<PoolFunction>.Empty;
+
     public AddressTable<string[]> Vtables { get; init; } = AddressTable<string[]>.Empty;
 
     public AddressTable<int> StackArguments { get; init; } = AddressTable<int>.Empty;
@@ -35,6 +37,7 @@ internal sealed record ReplayFunctionTable(ulong[] ExcludedFunctions,
             PlanNodeFunctions = AddressTable<PlanNodeFunctionType>.Merge(modules.Select(m => (m.Table.PlanNodeFunctions, m.Address))),
             PlanObjects = AddressTable<PlanObjectClass>.Merge(modules.Select(m => (m.Table.PlanObjects, m.Address))),
             BufferPoolFunctions = AddressTable<BufferPoolFunctionType>.Merge(modules.Select(m => (m.Table.BufferPoolFunctions, m.Address))),
+            PoolFunctions = AddressTable<PoolFunction>.Merge(modules.Select(m => (m.Table.PoolFunctions, m.Address))),
             Vtables = AddressTable<string[]>.Merge(modules.Select(m => (m.Table.Vtables, m.Address))),
             StackArguments = AddressTable<int>.Merge(modules.Select(m => (m.Table.StackArguments, m.Address)))
         };

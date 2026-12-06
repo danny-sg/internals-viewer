@@ -27,6 +27,10 @@ internal sealed class QueryTreeLayout
 
     public const double LinkGap = 12;
 
+    public const double OutputLane = Margin + LinkGap;
+
+    public const double OutputGutter = 3 * LinkGap;
+
     private QueryTreeLayout(IReadOnlyList<QueryTreeLayoutItem> items,
                             IReadOnlyList<QueryTreeLink> links,
                             TraceCompileDirection direction,
@@ -46,6 +50,8 @@ internal sealed class QueryTreeLayout
         Placer = new QueryTreePlacer(Tree, Scene);
 
         Measurer = new QueryTreeMeasurer(Tree, Placer, Scene);
+
+        Gutter = links.Any(Tree.IsLaneLink) ? OutputGutter : 0;
     }
 
     private IReadOnlyList<QueryTreeLink> Links { get; }
@@ -61,6 +67,10 @@ internal sealed class QueryTreeLayout
     private QueryTreePlacer Placer { get; }
 
     private QueryTreeMeasurer Measurer { get; }
+
+    private double Gutter { get; }
+
+    private double BandHeight { get; set; }
 
     public static QueryTreeScene Build(List<QueryTreeLayoutItem> items,
                                        int focus = -1,
@@ -124,23 +134,7 @@ internal sealed class QueryTreeLayout
             current.TryAdd(node.Id, node);
         }
 
-        var placed = new List<QueryTreeNode>();
-
-        var hidden = new HashSet<long>();
-
-        foreach (var laidOutNode in laidOut.Nodes)
-        {
-            if (current.TryGetValue(laidOutNode.Id, out var node) && IsSameShape(laidOutNode, node))
-            {
-                placed.Add(MoveTo(node, laidOutNode));
-            }
-            else
-            {
-                placed.Add(laidOutNode);
-
-                hidden.Add(laidOutNode.Id);
-            }
-        }
+        List<QueryTreeNode> placed = [.. laidOut.Nodes.Select(n => MoveTo(current[n.Id], n))];
 
         return new QueryTreeScene(placed,
                                   laidOut.Lines,
@@ -152,15 +146,12 @@ internal sealed class QueryTreeLayout
         {
             Containers = laidOut.Containers,
             Labels = laidOut.Labels,
-            ValuesHidden = hidden,
             Lineage = lineage ?? laidOut.Lineage,
             Branches = laidOut.Branches,
-            Links = laidOut.Links
+            Links = laidOut.Links,
+            OutputBandHeight = laidOut.OutputBandHeight
         };
     }
-
-    private static bool IsSameShape(QueryTreeNode laidOut, QueryTreeNode node)
-        => node.Rows.Count == laidOut.Rows.Count && node.IsCollapsed == laidOut.IsCollapsed && node.IsStage == laidOut.IsStage;
 
     private static QueryTreeNode MoveTo(QueryTreeNode node, QueryTreeNode laidOut)
     {
@@ -273,29 +264,40 @@ internal sealed class QueryTreeLayout
 
         new QueryTreeLinkRefiner(linkLayout, Flow, Tree.EndLead).Refine();
 
+        linkLayout.RouteLaneLinks();
+
         Scene.SetContainers();
 
-        return Scene.Build(size.Width, size.Height, focus, Lineage, linkLayout.GetConnections(), branches, nodeLinks);
+        return Scene.Build(size.Width, size.Height, focus, Lineage, linkLayout.GetConnections(), branches, nodeLinks, BandHeight);
     }
 
     private (double Width, double Height) ArrangeNodes()
     {
         Scene.Clear();
 
-        var size = Tree.IsLeftRight ? ArrangeDown() : ArrangeAcross();
+        var band = ArrangeBand();
+
+        BandHeight = band.Height;
+
+        var size = Tree.IsLeftRight ? ArrangeDown(band.Height) : ArrangeAcross(band.Height);
 
         Scene.SetContainers();
 
-        return size;
+        return (Math.Max(band.Width, size.Width), Math.Max(band.Height, size.Height));
     }
 
-    private (double Width, double Height) ArrangeAcross()
+    private (double Width, double Height) ArrangeBand()
     {
+        if (Tree.BandRoots.Count == 0)
+        {
+            return (0, 0);
+        }
+
         var left = Margin;
 
         var height = 0d;
 
-        foreach (var root in Tree.Roots)
+        foreach (var root in Tree.BandRoots)
         {
             left += root.Before;
 
@@ -311,9 +313,33 @@ internal sealed class QueryTreeLayout
         return (left - ColumnGap + Margin, height + Margin * 2);
     }
 
-    private (double Width, double Height) ArrangeDown()
+    private (double Width, double Height) ArrangeAcross(double bandHeight)
     {
-        var top = Margin;
+        var left = Margin + Gutter;
+
+        var top = bandHeight + Margin;
+
+        var height = 0d;
+
+        foreach (var root in Tree.Roots)
+        {
+            left += root.Before;
+
+            Measurer.Measure(root);
+
+            Placer.Place(root, left, top + root.Above);
+
+            left += root.Width + ColumnGap;
+
+            height = Math.Max(height, root.Above + root.Height);
+        }
+
+        return (left - ColumnGap + Margin, bandHeight + height + Margin * 2);
+    }
+
+    private (double Width, double Height) ArrangeDown(double bandHeight)
+    {
+        var top = bandHeight + Margin;
 
         var width = 0d;
 
@@ -323,13 +349,13 @@ internal sealed class QueryTreeLayout
 
             Measurer.Measure(root);
 
-            Placer.Place(root, Margin + root.Before, top);
+            Placer.Place(root, Margin + Gutter + root.Before, top);
 
             top += root.Height + ColumnGap;
 
             width = Math.Max(width, root.Before + root.Width);
         }
 
-        return (width + Margin * 2, top - ColumnGap + Margin);
+        return (Gutter + width + Margin * 2, top - ColumnGap + Margin);
     }
 }

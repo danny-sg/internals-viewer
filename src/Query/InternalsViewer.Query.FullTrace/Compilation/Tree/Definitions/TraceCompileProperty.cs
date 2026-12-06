@@ -1,3 +1,5 @@
+using InternalsViewer.Internals.Engine.Address;
+
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 
 public sealed record TraceCompileProperty(string Name,
@@ -7,4 +9,5 @@ public sealed record TraceCompileProperty(string Name,
                                           bool IsValue = false,
                                           ulong? Address = null,
                                           bool IsId = false,
-                                          int Index = -1);
+                                          int Index = -1,
+                                          PageAddress? Page = null);

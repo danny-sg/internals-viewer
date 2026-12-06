@@ -282,6 +282,7 @@ internal sealed class ReplaySession : IDisposable
                                          planNodeHook.GetPlanNodes())
                 {
                     BufferBlocks = bufferPoolHook.GetBufferBlocks(),
+                    BufferSnapshots = bufferPoolHook.GetBufferSnapshots(),
                     StackSnapshots = stackSnapshotHook?.Build() ?? StackSnapshotResult.Empty
                 };
             }

@@ -42,11 +42,15 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyDictionary<long, string> LinkFields { get; init; } = new Dictionary<long, string>();
 
+    public IReadOnlyDictionary<long, List<int>> LinkIndexes { get; init; } = new Dictionary<long, List<int>>();
+
     public IReadOnlyDictionary<string, string> LinkValues { get; init; } = new Dictionary<string, string>();
 
     public List<TraceCompileProperty> Properties { get; init; } = [];
 
     public IReadOnlyList<string> UnusedFields { get; init; } = [];
+
+    public List<string> EmptyFields { get; init; } = [];
 
     public bool IsList { get; init; }
 
@@ -55,6 +59,10 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public IReadOnlyList<string> Headings { get; init; } = [];
 
     public bool IsCurrent { get; init; }
+
+    public string? CurrentList { get; init; }
+
+    public int CurrentIndex { get; init; } = -1;
 
     public bool IsSteppable { get; init; }
 
@@ -95,6 +103,12 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public IReadOnlyList<TraceCompileProperty> Cells { get; init; } = [];
 
     public long? Container { get; init; }
+
+    public string? ContainerTitle { get; init; }
+
+    public string? ContainerColour { get; init; }
+
+    public string? ContainerIcon { get; init; }
 
     public string? ValueType { get; init; }
 

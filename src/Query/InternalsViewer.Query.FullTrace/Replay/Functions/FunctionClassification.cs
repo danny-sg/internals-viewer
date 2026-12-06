@@ -32,6 +32,8 @@ internal readonly record struct FunctionClassification(bool IsExcluded,
 
     public BufferPoolFunctionType? BufferPoolFunction { get; init; }
 
+    public PoolFunction? PoolFunction { get; init; }
+
     public bool IsInstanceMethod => HasInstanceMethod && InstanceClassesOnly;
 
     public static void Add(Dictionary<uint, FunctionClassification> functions, uint rva, FunctionClassification classification)
@@ -48,6 +50,7 @@ internal readonly record struct FunctionClassification(bool IsExcluded,
                AllocationFunction == other.AllocationFunction ? AllocationFunction : null)
         {
             PlanNodeFunction = other.PlanNodeFunction is null ? null : PlanNodeFunction,
-            BufferPoolFunction = BufferPoolFunction ?? other.BufferPoolFunction
+            BufferPoolFunction = BufferPoolFunction ?? other.BufferPoolFunction,
+            PoolFunction = PoolFunction ?? other.PoolFunction
         };
 }

@@ -230,6 +230,23 @@ public class BufferPoolHookTests
     }
 
     [Fact]
+    public void A_Fetched_Buffer_Keeps_The_Bytes_The_Replay_Knows_And_A_Later_Fetch_Adds_Only_Those_It_Did_Not()
+    {
+        var hook = Create();
+
+        var replay = Replay();
+
+        hook.OnReturn(Return(Buffer, 5), replay);
+
+        replay.Write(Buffer + 0x58, 3).Write(Buffer + 0x2C, (ushort)7);
+
+        hook.OnReturn(Return(Buffer, 9), replay);
+
+        Assert.Equal([(0ul, At(5), 8), (0x2Cul, At(5), 2), (0x70ul, At(5), 6), (0x58ul, At(9), 4)],
+                     hook.GetBufferSnapshots().Select(s => (s.Address - Buffer, s.Position, s.Data.Length)));
+    }
+
+    [Fact]
     public void A_Return_That_Is_Not_A_Page_Buffer_Is_Ignored()
     {
         var hook = Create();

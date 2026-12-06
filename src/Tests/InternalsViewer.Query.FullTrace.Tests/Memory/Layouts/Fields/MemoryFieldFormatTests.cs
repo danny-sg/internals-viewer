@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
@@ -119,6 +120,26 @@ public class MemoryFieldFormatTests
         Assert.Equal((isId, expected),
                      (format.IsId, format.GetId(value, new NameLookup()) is (var id, var name) ? $"{id}|{name}" : null));
     }
+
+    [Fact]
+    public void A_Page_Is_Read_As_File_And_Page_And_Gives_Its_Page_Address()
+    {
+        var format = MemoryFieldFormat.Parse("{0:ulong:page}");
+
+        const ulong Value = 0x0001_0000_4A24;
+
+        Assert.Equal(("1:18980", true, new PageAddress(1, 18980), false, null),
+                     (format.GetText(EngineLayout.Latest, Value),
+                      format.IsPage,
+                      format.GetPage(Value),
+                      MemoryFieldFormat.Parse("{0:ulong:hobt}").IsPage,
+                      MemoryFieldFormat.Parse("{0:ulong:hobt}").GetPage(Value)));
+    }
+
+    [Fact]
+    public void Page_Handle_Pages_Are_Read_As_Pages()
+        => Assert.Equal((true, true), (EngineLayout.Latest.GetStructure("PageHandle").Get("Page").Format?.IsPage,
+                                       EngineLayout.Latest.GetStructure("PageHandle").Get("IAM Page").Format?.IsPage));
 
     [Fact]
     public void HoBt_And_Object_Ids_Are_Read_As_Names()

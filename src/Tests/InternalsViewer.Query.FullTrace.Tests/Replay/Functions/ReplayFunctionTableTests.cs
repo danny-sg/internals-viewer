@@ -31,6 +31,7 @@ public class ReplayFunctionTableTests
             PlanNodeFunctions = Map((0x150, PlanNodeFunctionType.Constructor)),
             PlanObjects = Map((0x158, PlanObjectClass.Row)),
             BufferPoolFunctions = Map((0x130, BufferPoolFunctionType.Get)),
+            PoolFunctions = Map((0x140, new PoolFunction("LockManager::GetLockBlocks", "Lock"))),
             StackArguments = Map((0x70, 3))
         };
 
@@ -44,6 +45,7 @@ public class ReplayFunctionTableTests
         Assert.Equal((Base + 0x150, PlanNodeFunctionType.Constructor), Pair(Assert.Single(rebased.PlanNodeFunctions)));
         Assert.Equal((Base + 0x158, PlanObjectClass.Row), Pair(Assert.Single(rebased.PlanObjects)));
         Assert.Equal((Base + 0x130, BufferPoolFunctionType.Get), Pair(Assert.Single(rebased.BufferPoolFunctions)));
+        Assert.Equal(Base + 0x140, Assert.Single(rebased.PoolFunctions).Key);
         Assert.Equal((Base + 0x70, 3), Pair(Assert.Single(rebased.StackArguments)));
     }
 

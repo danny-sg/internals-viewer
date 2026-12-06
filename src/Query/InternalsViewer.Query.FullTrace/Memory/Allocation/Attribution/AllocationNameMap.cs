@@ -22,13 +22,18 @@ public sealed class AllocationNameMap
 
     private static readonly string[] ManagerSuffixes = ["Manager", "Mgr"];
 
-    internal AllocationNameMap(Func<int, FrameFunction?> getRequester, Dictionary<string, string> names, AllocationTypeTable types)
+    internal AllocationNameMap(Func<int, FrameFunction?> getRequester,
+                               Dictionary<string, string> names,
+                               AllocationTypeTable types,
+                               PoolBlockTable? pools = null)
     {
         GetRequester = getRequester;
 
         Names = names;
 
         Types = types;
+
+        Pools = pools ?? PoolBlockTable.Default;
     }
 
     private Func<int, FrameFunction?> GetRequester { get; }
@@ -37,9 +42,11 @@ public sealed class AllocationNameMap
 
     private AllocationTypeTable Types { get; }
 
+    private PoolBlockTable Pools { get; }
+
     public string? GetName(int replayNodeIndex)
         => GetRequester(replayNodeIndex) is { } function
-            ? Types.Get(function) ?? (Names.GetValueOrDefault(GetKey(function)))
+            ? Types.Get(function) ?? Pools.GetBlockType(function.Symbol) ?? Names.GetValueOrDefault(GetKey(function))
             : null;
 
     public static AllocationNameMap Build(MemoryHistoryStore store,

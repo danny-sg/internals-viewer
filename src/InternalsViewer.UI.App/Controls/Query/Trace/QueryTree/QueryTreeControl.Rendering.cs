@@ -114,6 +114,8 @@ public sealed partial class QueryTreeControl
 
         var view = GetView();
 
+        DrawOutputBand(canvas, scene, view);
+
         DrawContainers(canvas, scene, view);
 
         DrawLines(canvas, scene, view);
@@ -255,11 +257,27 @@ public sealed partial class QueryTreeControl
         canvas.DrawRect(rect, Paints.DottedStroke);
     }
 
+    private void DrawOutputBand(SKCanvas canvas, QueryTreeScene scene, SceneView view)
+    {
+        if (scene.OutputBandHeight <= 0)
+        {
+            return;
+        }
+
+        Paints.Fill.Color = Paints.OutputBand;
+
+        canvas.DrawRect(new SKRect(0,
+                                   MathF.Round(view.ToY(0)),
+                                   MathF.Ceiling(view.Width * view.Scale),
+                                   MathF.Round(view.ToY(scene.OutputBandHeight))),
+                        Paints.Fill);
+    }
+
     private void DrawContainers(SKCanvas canvas, QueryTreeScene scene, SceneView view)
     {
         foreach (var container in scene.Containers)
         {
-            Paints.Fill.Color = container.IsPanel ? Paints.Panel : Paints.Container;
+            Paints.Fill.Color = GetContainerFill(container);
 
             canvas.DrawRect(new SKRect(MathF.Round(view.ToX(container.X)),
                                        MathF.Round(view.ToY(container.Y)),
@@ -268,6 +286,13 @@ public sealed partial class QueryTreeControl
                             Paints.Fill);
         }
     }
+
+    private SKColor GetContainerFill(QueryTreeContainer container)
+        => container.IsPanel
+            ? Paints.Panel
+            : container.Colour is { } colour
+                ? new SKColor(colour.R, colour.G, colour.B, colour.A)
+                : Paints.Container;
 
     private void DrawContainerHeaders(SKCanvas canvas, QueryTreeScene scene, SceneView view)
     {
@@ -285,7 +310,7 @@ public sealed partial class QueryTreeControl
                                   MathF.Round(view.ToX(container.X + container.Width)),
                                   MathF.Round(view.ToY(container.Y + QueryTreeNode.OperatorHeight)));
 
-            Paints.Fill.Color = container.IsPanel ? Paints.Panel : Paints.Container;
+            Paints.Fill.Color = GetContainerFill(container);
 
             canvas.DrawRect(rect, Paints.Fill);
 
@@ -1314,7 +1339,7 @@ public sealed partial class QueryTreeControl
 
             var isHeading = row.Headings.Count > 0 && row.Depth + 1 < columns.Starts.Length;
 
-            if (!isHeading)
+            if (!isHeading && !row.IsHeader)
             {
                 Paints.Fill.Color = Paints.Value;
 

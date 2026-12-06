@@ -92,6 +92,22 @@ public class QueryExecutionCropperTests
     }
 
     [Fact]
+    public void A_Compilation_On_Its_Own_Root_Is_Dropped_Though_It_Calls_Iterator_Code()
+    {
+        var tree = new CallTree();
+
+        var transform = tree.AddCall(tree.Root, Frame("CSQLSource", "Transform", 0x30), 1);
+
+        var compile = tree.AddCall(transform, Frame("CSQLSource", "FCompile", 0x38), 1);
+
+        tree.AddCall(compile, Frame("CUpdUtil", "LoadConstraints", 0x58, SymbolCategory.Iterator), 1);
+
+        tree.AddCall(tree.AddCall(tree.Root, Frame("CSQLSource", "Execute", 0x20), 1), Frame("CXStmtQuery", "ErsqExecuteQuery", 0x40), 1);
+
+        Assert.Equal(["CXStmtQuery::ErsqExecuteQuery"], QueryExecutionCropper.GetRoots(tree).Select(n => n.Symbol));
+    }
+
+    [Fact]
     public void A_Tree_Without_The_Query_Execution_Is_Not_Cropped()
     {
         var tree = new CallTree();

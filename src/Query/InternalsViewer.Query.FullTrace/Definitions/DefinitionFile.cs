@@ -68,6 +68,7 @@ public static class DefinitionFile
     {
         using var reader = Open(fileType);
 
+        // ReSharper disable once AccessToDisposedClosure
         return Read(() => read(reader), reader);
     }
 

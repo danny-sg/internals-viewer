@@ -19,3 +19,5 @@ Version|All
 # After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
 #
 Function|Type
+LockManager::AllocateLockOwnerBlocks|LockOwner
+LockManager::AllocateLockBlocks|Lock

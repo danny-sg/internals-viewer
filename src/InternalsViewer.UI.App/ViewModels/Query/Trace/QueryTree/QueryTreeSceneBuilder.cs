@@ -65,7 +65,8 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                 QueryTreeLineage lineage,
                                 HashSet<QueryTreeConnection> links,
                                 List<QueryTreeEdge> branches,
-                                List<QueryTreeEdge> nodeLinks)
+                                List<QueryTreeEdge> nodeLinks,
+                                double outputBandHeight = 0)
     {
         var right = Lines.Select(l => Math.Max(l.X1, l.X2))
                          .Concat(Nodes.Select(n => n.X + n.Width))
@@ -86,7 +87,8 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
             Labels = [.. Labels],
             Lineage = lineage,
             Branches = branches,
-            Links = nodeLinks
+            Links = nodeLinks,
+            OutputBandHeight = outputBandHeight
         };
     }
 
@@ -109,7 +111,8 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                       root?.CollapseAll,
                                       root?.ToggleContainer,
                                       root?.IsContainerCollapsed == true,
-                                      isPanel);
+                                      isPanel,
+                                      isPanel ? null : root?.ContainerColour);
     }
 
     private static (long X, long Y) GetPoint(double x, double y) => ((long)Math.Round(x * 2), (long)Math.Round(y * 2));

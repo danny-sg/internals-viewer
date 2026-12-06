@@ -26,6 +26,9 @@ using InternalsViewer.Query.FullTrace.Replay;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
+using InternalsViewer.Query.FullTrace.Calls;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Helpers;
 
 namespace InternalsViewer.Query.FullTrace;
 
@@ -402,7 +405,8 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger,
             ? MemoryWatchPlanner.GetAllocations(store.Calls,
                                                   functions.AllocationFunctions,
                                                   capture.BufferBlocks,
-                                                  [.. builder.MemoryObjects.GetPageBlocks()])
+                                                  [.. builder.MemoryObjects.GetPageBlocks()],
+                                                  GetPoolHandouts(store.Calls, functions.PoolFunctions, builder.ServerVersion))
             : [];
 
         var pageReads = request.IsPageReadCaptured && builder.BufferPool.Count > 0
@@ -429,7 +433,8 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger,
                                                            firstPositions,
                                                            store.Timeline,
                                                            capture.StackSnapshots,
-                                                           builder.MemoryObjects.GetOwner);
+                                                           builder.MemoryObjects.GetOwner,
+                                                           capture.BufferSnapshots);
 
         Logger.LogInformation("{Objects} stack object(s) handed between functions, read {Snapshots} time(s) into {Changes} change(s)",
                               capture.StackSnapshots.Objects.Length,
@@ -437,6 +442,27 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger,
                               capture.StackSnapshots.RunCount);
 
         return new MemoryCapture(allocations, historyBuilder, pageReads);
+    }
+
+    private List<PoolHandoutList> GetPoolHandouts(TraceCallStore calls, AddressTable<PoolFunction> functions, Version? serverVersion)
+    {
+        foreach (var function in PoolBlockTable.Default.GetMissingFunctions(functions.Values))
+        {
+            Logger.LogWarning("{Function} is not in the symbols, so the blocks it hands out are not watched", function);
+        }
+
+        var layout = EngineLayout.Get(serverVersion);
+
+        var (handouts, typesWithoutSize) = MemoryWatchPlanner.GetPoolHandouts(calls, functions, layout.GetKnownSize);
+
+        foreach (var type in typesWithoutSize)
+        {
+            Logger.LogWarning("The layout has no size for {Type}, so the blocks pool functions hand out as one are not watched", type);
+        }
+
+        Logger.LogInformation("{Blocks} block(s) handed out from pools", handouts.Sum(h => h.Calls.Count));
+
+        return handouts;
     }
 
     private async Task<(MemoryHistoryStore History, TracePageReadList PageReads)> CaptureMemoryAsync(ReplaySession session,

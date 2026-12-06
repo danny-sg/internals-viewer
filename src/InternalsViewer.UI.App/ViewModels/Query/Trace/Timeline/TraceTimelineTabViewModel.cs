@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
@@ -203,6 +204,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             Query.OpenPageAtOffset(reference.Page, reference.Offset);
         }
     }
+
+    public void OpenPage(PageAddress pageAddress) => Query.OpenPage(pageAddress);
 
     public void OpenMemory(int block, ulong address, TracePosition position, int length = 1)
     {

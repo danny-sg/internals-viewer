@@ -270,6 +270,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         Paints.Step = GetColour(StepProbe, Paints.Step);
         Paints.Progress = GetColour(ProgressProbe, Paints.Progress);
         Paints.Active = GetColour(ActiveProbe, Paints.Active);
+        Paints.OutputBand = GetColour(OutputBandProbe, Paints.OutputBand);
 
         IndicatorOverlay.Paints.Apply(ActualTheme == ElementTheme.Dark, Paints.Accent);
     }
@@ -460,9 +461,15 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         {
             if (PressRow is { } row && ReferenceEquals(HitRow(node, position), row))
             {
-                if (HitListLabel(node, row, position) is { ToggleList: { } toggleList })
+                var label = HitLabel(node, row, position);
+
+                if (label is { ToggleList: { } toggleList })
                 {
                     toggleList();
+                }
+                else if (label is { LabelOpen: { } labelOpen })
+                {
+                    labelOpen();
                 }
                 else if (row.Toggle is { } toggle && IsOnChevron(node, position))
                 {
@@ -591,7 +598,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var isValue = row is { IsData: true, Node: not null }
                       || node is not null && row is null && step is null && IsOnValue(node, position)
-                      || HitListLabel(node, row, position) is not null;
+                      || HitLabel(node, row, position) is not null;
 
         SetCursor(HitResizeEdge(position) is not null
                       ? InputSystemCursorShape.SizeWestEast
@@ -933,9 +940,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }
            && Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.ActivitySpace + HeaderHeight;
 
-    private QueryTreeRow? HitListLabel(QueryTreeNode? node, QueryTreeRow? row, Point position)
+    private QueryTreeRow? HitLabel(QueryTreeNode? node, QueryTreeRow? row, Point position)
     {
-        if (node is null || row is null || GetListRow(node, row) is not { } labelled)
+        if (node is null || row is null || GetLabelRow(node, row) is not { } labelled)
         {
             return null;
         }
@@ -977,7 +984,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return null;
     }
 
-    private static QueryTreeRow? GetListRow(QueryTreeNode node, QueryTreeRow row)
+    private static QueryTreeRow? GetLabelRow(QueryTreeNode node, QueryTreeRow row)
     {
         if (GetRowIndex(node, row) is not (>= 0 and var index))
         {
@@ -991,7 +998,11 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             start--;
         }
 
-        return node.Rows[start] is { ToggleList: not null, Depth: > 0 } labelled && labelled.Depth == row.Depth ? labelled : null;
+        return node.Rows[start] is { Depth: > 0 } labelled
+               && labelled.Depth == row.Depth
+               && (labelled.ToggleList is not null || labelled.LabelOpen is not null)
+            ? labelled
+            : null;
     }
 
     private bool IsOnChevron(QueryTreeNode node, Point position)
@@ -1102,7 +1113,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             {
                 AddCollapseItems(menu, row.IsCollapsed, toggle, null, null);
             }
-            else if (GetListRow(node, row) is { ToggleList: { } toggleList } list)
+            else if (GetLabelRow(node, row) is { ToggleList: { } toggleList } list)
             {
                 AddCollapseItems(menu, list.IsListCollapsed, toggleList, null, null);
             }

@@ -321,9 +321,9 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var names = TraceCallNameReader.Read(Store, MemoryHistory, GetObjectClass);
 
-        var fills = TraceCallFillReader.Read(Store);
+        var fills = TraceCallFillReader.Read(Store, MemoryHistory, GetObjectClass);
 
-        var writers = TraceCallFillReader.ReadWriters(Store);
+        var writers = TraceCallFillReader.ReadWriters(Store, MemoryHistory, GetObjectClass);
 
         var boundValues = TraceValueBindingReader.ReadValues(Store, MemoryHistory.Layout);
 

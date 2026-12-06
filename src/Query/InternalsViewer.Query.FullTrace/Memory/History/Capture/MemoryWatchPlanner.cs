@@ -15,9 +15,11 @@ internal static class MemoryWatchPlanner
     public static MemoryHistoryAllocation[] GetAllocations(TraceCallStore calls,
                                                            IEnumerable<AllocationFunction> functions,
                                                            MemoryBlock[]? buffers = null,
-                                                           MemoryBlock[]? pages = null)
+                                                           MemoryBlock[]? pages = null,
+                                                           List<PoolHandoutList>? pools = null)
     {
-        var events = new List<(TracePosition Position, ulong Pointer, ulong Bytes, uint Thread, bool IsClerkPage, bool IsArray)>();
+        var events =
+            new List<(TracePosition Position, ulong Pointer, ulong Bytes, uint Thread, bool IsClerkPage, bool IsArray, bool IsPool)>();
 
         foreach (var function in functions.Where(IsWatched))
         {
@@ -39,7 +41,7 @@ internal static class MemoryWatchPlanner
 
                 if (function.GetReleased(call) is not 0 and var released)
                 {
-                    events.Add((list.GetFromPosition(index), released, 0, thread, false, false));
+                    events.Add((list.GetFromPosition(index), released, 0, thread, false, false, false));
                 }
 
                 if (function.IsAllocation
@@ -51,16 +53,29 @@ internal static class MemoryWatchPlanner
                                 bytes,
                                 thread,
                                 function.CarriesClerk,
-                                function.Operation == AllocationOperation.AllocateArray));
+                                function.Operation == AllocationOperation.AllocateArray,
+                                false));
                 }
             }
         }
 
-        var live = new Dictionary<ulong, List<(ulong Bytes, uint Thread, TracePosition Start, bool IsClerkPage, bool IsArray)>>();
+        foreach (var (list, size) in pools ?? [])
+        {
+            for (var index = 0; index < list.Count; index++)
+            {
+                if (list[index].ReturnedValue is >= TraceAddress.MinimumAddress and var pointer)
+                {
+                    events.Add((list.GetFromPosition(index), pointer, size, list.GetThreadId(index), false, false, true));
+                }
+            }
+        }
+
+        var live = new Dictionary<ulong,
+            List<(ulong Bytes, uint Thread, TracePosition Start, bool IsClerkPage, bool IsArray, bool IsPool)>>();
 
         var allocations = new List<MemoryHistoryAllocation>();
 
-        foreach (var (position, pointer, bytes, thread, isClerkPage, isArray) in events.OrderBy(e => e.Position))
+        foreach (var (position, pointer, bytes, thread, isClerkPage, isArray, isPool) in events.OrderBy(e => e.Position))
         {
             if (bytes == 0)
             {
@@ -79,9 +94,20 @@ internal static class MemoryWatchPlanner
 
             open ??= [];
 
+            if (isPool && open.FindIndex(o => o.IsPool && o.Bytes == bytes) is >= 0 and var handedOut)
+            {
+                var previous = open[handedOut];
+
+                var block = new MemoryBlock(pointer, previous.Bytes, previous.Thread, previous.Start, position);
+
+                allocations.Add(new MemoryHistoryAllocation(block, previous.IsClerkPage, IsArray: previous.IsArray));
+
+                open.RemoveAt(handedOut);
+            }
+
             if (!open.Exists(o => o.Bytes == bytes))
             {
-                open.Add((bytes, thread, position, isClerkPage, isArray));
+                open.Add((bytes, thread, position, isClerkPage, isArray, isPool));
             }
         }
 
@@ -102,6 +128,34 @@ internal static class MemoryWatchPlanner
                              .Select(p => new MemoryHistoryAllocation(p, IsClerkPage: false)));
 
         return [.. allocations.OrderBy(a => a.Block.FromPosition).ThenBy(a => a.Block.Address)];
+    }
+
+    public static (List<PoolHandoutList> Handouts, List<string> TypesWithoutSize) GetPoolHandouts(TraceCallStore calls,
+                                                                                                   AddressTable<PoolFunction> functions,
+                                                                                                   Func<string, int> getSize)
+    {
+        var handouts = new List<PoolHandoutList>();
+
+        var typesWithoutSize = new List<string>();
+
+        foreach (var list in calls.GetCallLists())
+        {
+            if (!functions.TryGetValue(list.FunctionAddress, out var function))
+            {
+                continue;
+            }
+
+            if (getSize(function.BlockType) is > 0 and var size)
+            {
+                handouts.Add(new PoolHandoutList(list, (ulong)size));
+            }
+            else if (!typesWithoutSize.Contains(function.BlockType))
+            {
+                typesWithoutSize.Add(function.BlockType);
+            }
+        }
+
+        return (handouts, typesWithoutSize);
     }
 
     public static WatchRange[] GetRanges(IEnumerable<MemoryBlock> blocks, IEnumerable<WatchRange> others)

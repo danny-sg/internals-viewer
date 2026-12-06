@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
@@ -18,7 +19,8 @@ internal sealed class QueryTreeRowPlan
                              IReadOnlySet<(long Owner, string Field)>? toggledLists,
                              Action<long, string>? toggleList,
                              Func<ulong, Action?>? getOpen,
-                             bool isOffsetVisible)
+                             bool isOffsetVisible,
+                             Func<PageAddress, Action?>? getOpenPage)
     {
         IsOffsetVisible = isOffsetVisible;
 
@@ -27,6 +29,8 @@ internal sealed class QueryTreeRowPlan
         ToggledLists = toggledLists ?? new HashSet<(long Owner, string Field)>();
 
         GetOpen = getOpen ?? (_ => null);
+
+        GetOpenPage = getOpenPage ?? (_ => null);
 
         ToggleList = toggleList;
 
@@ -40,6 +44,31 @@ internal sealed class QueryTreeRowPlan
         CreateRow = createRow;
 
         GetOperatorName = getOperatorName ?? (_ => null);
+    }
+
+    private QueryTreeRowPlan(QueryTreeRowPlan owner)
+    {
+        IsOffsetVisible = owner.IsOffsetVisible;
+
+        Snapshots = owner.Snapshots;
+
+        ToggledLists = owner.ToggledLists;
+
+        GetOpen = owner.GetOpen;
+
+        GetOpenPage = owner.GetOpenPage;
+
+        ToggleList = owner.ToggleList;
+
+        Children = owner.Children;
+
+        Titles = owner.Titles;
+
+        Expressions = owner.Expressions;
+
+        CreateRow = owner.CreateRow;
+
+        GetOperatorName = owner.GetOperatorName;
     }
 
     public Dictionary<long, List<QueryTreeRow>> Rows { get; } = [];
@@ -70,15 +99,25 @@ internal sealed class QueryTreeRowPlan
 
     private Func<ulong, Action?> GetOpen { get; }
 
+    private Func<PageAddress, Action?> GetOpenPage { get; }
+
     public static QueryTreeRowPlan Build(IReadOnlyList<TraceCompileSnapshotNode> snapshots,
                                          Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> createRow,
                                          Func<TraceCompileSnapshotNode, string?>? getOperatorName = null,
                                          IReadOnlySet<(long Owner, string Field)>? toggledLists = null,
                                          Action<long, string>? toggleList = null,
                                          Func<ulong, Action?>? getOpen = null,
-                                         bool isOffsetVisible = false)
+                                         bool isOffsetVisible = false,
+                                         Func<PageAddress, Action?>? getOpenPage = null)
     {
-        var plan = new QueryTreeRowPlan(snapshots, createRow, getOperatorName, toggledLists, toggleList, getOpen, isOffsetVisible);
+        var plan = new QueryTreeRowPlan(snapshots,
+                                        createRow,
+                                        getOperatorName,
+                                        toggledLists,
+                                        toggleList,
+                                        getOpen,
+                                        isOffsetVisible,
+                                        getOpenPage);
 
         foreach (var snapshot in snapshots.Where(n => !IsEmbedded(n)))
         {
@@ -119,6 +158,12 @@ internal sealed class QueryTreeRowPlan
 
     private int? GetMemberFieldOffset(TraceCompileSnapshotNode member, string? field)
         => Snapshots.TryGetValue(member.Parent, out var owner) ? GetFieldOffset(owner, field) : null;
+
+    private static bool IsAfter(TraceCompileSnapshotNode owner, string? field, string empty)
+        => field is not null
+           && owner.FieldOffsets.TryGetValue(field, out var offset)
+           && owner.FieldOffsets.TryGetValue(empty, out var emptyOffset)
+           && offset > emptyOffset;
 
     private static bool IsContainerField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
         => owner.Container is { } container && children.Exists(c => c.Field == field && c.Container == container);
@@ -211,8 +256,10 @@ internal sealed class QueryTreeRowPlan
                 IsHeld = property.IsHeld,
                 IsValue = property.IsValue,
                 IsAddress = property.Address is not null,
-                IsId = property.IsId,
-                Open = property.Address is > 0 and var address ? GetOpen(address) : null,
+                IsId = property.IsId || property.Page is not null,
+                Open = property.Address is > 0 and var address ? GetOpen(address)
+                    : property.Page is { } page ? GetOpenPage(page)
+                    : null,
                 Node = snapshot.Key,
                 Offset = isElement && !isFirst ? null : GetFieldOffset(snapshot, property.Name)
             });
@@ -229,6 +276,13 @@ internal sealed class QueryTreeRowPlan
                              .OrderBy(f => IsContainerField(owner, children, f) ? 1 : 0)
                              .ToList();
 
+        foreach (var empty in owner.EmptyFields.Where(f => !fields.Contains(f)))
+        {
+            var after = fields.FindIndex(f => IsContainerField(owner, children, f) || IsAfter(owner, f, empty));
+
+            fields.Insert(after < 0 ? fields.Count : after, empty);
+        }
+
         foreach (var field in fields)
         {
             var members = children.Where(c => c.Field == field).ToList();
@@ -238,6 +292,10 @@ internal sealed class QueryTreeRowPlan
             if (field is null)
             {
                 AddUnnamed(owner, members, targets, rows, depth, anchor);
+            }
+            else if (members.Count == 0 && targets.Count == 0)
+            {
+                AddEmpty(owner, field, rows, depth);
             }
             else if (owner.IsList && members.Count > 0 && members.TrueForAll(m => m.Index >= 0))
             {
@@ -251,6 +309,10 @@ internal sealed class QueryTreeRowPlan
                 }
 
                 AddTargets(owner, field, [], targets, rows, depth);
+            }
+            else if (IsMixedList(owner, members, targets))
+            {
+                AddTargets(owner, field, members, targets, rows, depth);
             }
             else
             {
@@ -277,6 +339,16 @@ internal sealed class QueryTreeRowPlan
             }
         }
     }
+
+    private void AddEmpty(TraceCompileSnapshotNode owner, string field, List<QueryTreeRow> rows, int depth)
+        => rows.Add(new QueryTreeRow
+        {
+            Name = field,
+            Detail = string.Empty,
+            Depth = depth,
+            Node = owner.Key,
+            Offset = GetFieldOffset(owner, field)
+        });
 
     private void AddUnnamed(TraceCompileSnapshotNode owner,
                             List<TraceCompileSnapshotNode> members,
@@ -324,7 +396,7 @@ internal sealed class QueryTreeRowPlan
                     IsData = IsData(item),
                     IsHeld = IsHeld(item),
                     IsRight = item.IsRight,
-                    IsCurrent = item.IsCurrent,
+                    IsCurrent = IsCurrent(item),
                     Node = item.Key
                 });
             }
@@ -403,12 +475,14 @@ internal sealed class QueryTreeRowPlan
 
         members = [.. members.Where(m => !m.IsFromHeader)];
 
-        if (members.Count + targets.Count == 0)
+        var count = members.Count + targets.Sum(t => GetLinkIndexes(owner, t).Count);
+
+        if (count == 0)
         {
             return;
         }
 
-        if (members.Count + targets.Count > 1)
+        if (count > 1)
         {
             AddList(owner, field, members, targets, rows, depth);
 
@@ -451,54 +525,87 @@ internal sealed class QueryTreeRowPlan
                          List<QueryTreeRow> rows,
                          int depth)
     {
-        var position = 0;
+        var entries = members.Select(m => new ListEntry(m.Index, m.Key, false))
+                             .Concat(targets.SelectMany(t => GetLinkIndexes(owner, t).Select(i => new ListEntry(i, t, true))))
+                             .OrderBy(e => e.Index < 0 ? int.MaxValue : e.Index)
+                             .ToList();
 
         var isRight = members.Exists(m => m.IsRight);
 
-        foreach (var member in members.OrderBy(m => m.Index < 0 ? int.MaxValue : m.Index))
+        for (var position = 0; position < entries.Count; position++)
         {
-            Anchors[member.Key] = rows.Count;
+            var entry = entries[position];
+
+            var index = entry.Index >= 0 ? entry.Index : position;
+
+            var node = Snapshots.GetValueOrDefault(entry.Key);
+
+            if (!entry.IsLink && node is not null && IsEmbedded(node))
+            {
+                var row = rows.Count;
+
+                AddEmbedded(node, depth + 1, index.ToString(CultureInfo.InvariantCulture), null, rows);
+
+                if (position == 0)
+                {
+                    rows[row].Label = field;
+
+                    rows[row].Offset = GetFieldOffset(owner, field);
+                }
+
+                continue;
+            }
+
+            if (entry.IsLink)
+            {
+                LinkAnchors.TryAdd((owner.Key, entry.Key), rows.Count);
+            }
+            else
+            {
+                Anchors[entry.Key] = rows.Count;
+            }
 
             rows.Add(new QueryTreeRow
             {
-                Index = (member.Index >= 0 ? member.Index : position).ToString(CultureInfo.InvariantCulture),
+                Index = index.ToString(CultureInfo.InvariantCulture),
                 Label = position == 0 ? field : string.Empty,
-                Name = member.Title,
-                Detail = GetOperatorName(member) ?? GetListDetail(member),
+                Name = node?.Title ?? string.Empty,
+                Detail = node is null ? string.Empty : GetOperatorName(node) ?? GetListDetail(node),
                 Depth = depth + 1,
-                IsExpression = Expressions.Contains(member.Key),
-                IsData = IsData(member),
-                IsHeld = IsHeld(member),
+                IsExpression = Expressions.Contains(entry.Key),
+                IsData = node is not null && IsData(node),
+                IsHeld = node is not null && IsHeld(node),
                 IsRight = isRight,
-                IsCurrent = member.IsCurrent,
-                Node = member.Key,
+                IsCurrent = entry.IsLink ? IsCurrentIndex(owner, field, index) : node is not null && IsCurrent(node),
+                Node = entry.IsLink ? null : entry.Key,
                 Offset = position == 0 ? GetFieldOffset(owner, field) : null
             });
-
-            position++;
-        }
-
-        foreach (var target in targets)
-        {
-            LinkAnchors[(owner.Key, target)] = rows.Count;
-
-            rows.Add(new QueryTreeRow
-            {
-                Index = position.ToString(CultureInfo.InvariantCulture),
-                Label = position == 0 ? field : string.Empty,
-                Name = Titles.GetValueOrDefault(target, string.Empty),
-                Depth = depth + 1,
-                IsExpression = Expressions.Contains(target),
-                IsRight = isRight,
-                Offset = position == 0 ? GetFieldOffset(owner, field) : null
-            });
-
-            position++;
         }
     }
 
+    private static bool IsMixedList(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> members, List<long> targets)
+        => members.Exists(IsEmbedded)
+           && members.TrueForAll(m => m.Index >= 0)
+           && (members.Exists(m => !IsEmbedded(m)) || targets.Exists(owner.LinkIndexes.ContainsKey));
+
+    private static List<int> GetLinkIndexes(TraceCompileSnapshotNode owner, long target)
+        => owner.LinkIndexes.TryGetValue(target, out var indexes) && indexes.Count > 0 ? indexes : [-1];
+
+    private bool IsCurrent(TraceCompileSnapshotNode item)
+        => item.IsCurrent || (Snapshots.TryGetValue(item.Parent, out var owner) && IsCurrentIndex(owner, item.Field, item.Index));
+
+    private static bool IsCurrentIndex(TraceCompileSnapshotNode owner, string? field, int index)
+        => index >= 0 && owner.CurrentList is { } list && list == field && owner.CurrentIndex == index;
+
     private void AddEmbedded(TraceCompileSnapshotNode snapshot, int depth, string? index, string? name, List<QueryTreeRow> rows)
     {
+        if (snapshot.IsNested)
+        {
+            AddNested(snapshot, depth + 1, index, name, rows);
+
+            return;
+        }
+
         var row = rows.Count;
 
         EmbeddedRows[snapshot.Key] = row;
@@ -507,16 +614,9 @@ internal sealed class QueryTreeRowPlan
 
         created.Offset = snapshot.Index < 0 ? GetMemberFieldOffset(snapshot, snapshot.Field) : null;
 
+        created.IsCurrent = IsCurrent(snapshot);
+
         rows.Add(created);
-
-        if (snapshot.IsNested)
-        {
-            AddProperties(snapshot, rows, depth + 1);
-
-            AddFields(snapshot, rows, depth + 1, row);
-
-            return;
-        }
 
         foreach (var child in Children[snapshot.Key])
         {
@@ -535,4 +635,72 @@ internal sealed class QueryTreeRowPlan
             LinkAnchors[(snapshot.Key, target)] = row;
         }
     }
+
+    private void AddNested(TraceCompileSnapshotNode snapshot, int depth, string? index, string? name, List<QueryTreeRow> rows)
+    {
+        var title = CreateRow(snapshot, depth, index, snapshot.Title);
+
+        title.Label = name ?? snapshot.Field ?? string.Empty;
+
+        title.Offset = snapshot.Index < 0 ? GetMemberFieldOffset(snapshot, snapshot.Field) : null;
+
+        title.IsCurrent = IsCurrent(snapshot);
+
+        var nested = new QueryTreeRowPlan(this);
+
+        var nestedRows = new List<QueryTreeRow> { title };
+
+        nested.AddProperties(snapshot, nestedRows, depth);
+
+        nested.AddFields(snapshot, nestedRows, depth, 0);
+
+        foreach (var row in nestedRows)
+        {
+            row.FieldMenu ??= title.FieldMenu;
+        }
+
+        var shift = 0;
+
+        if (index is null && nestedRows is [_, { Label.Length: 0 } first, ..] && first.Depth == depth)
+        {
+            first.Label = title.Label;
+
+            first.LabelOpen = title.Open;
+
+            first.Offset ??= title.Offset;
+
+            first.IsCurrent |= title.IsCurrent;
+
+            nestedRows.RemoveAt(0);
+
+            shift = -1;
+        }
+        else
+        {
+            title.IsHeader = true;
+        }
+
+        var start = rows.Count;
+
+        EmbeddedRows[snapshot.Key] = start;
+
+        rows.AddRange(nestedRows);
+
+        AddAnchors(Anchors, nested.Anchors, start, shift);
+
+        AddAnchors(LinkAnchors, nested.LinkAnchors, start, shift);
+
+        AddAnchors(EmbeddedRows, nested.EmbeddedRows, start, shift);
+    }
+
+    private static void AddAnchors<TKey>(Dictionary<TKey, int> anchors, Dictionary<TKey, int> nested, int start, int shift)
+        where TKey : notnull
+    {
+        foreach (var (key, row) in nested)
+        {
+            anchors[key] = row < 0 ? row : start + Math.Max(row + shift, 0);
+        }
+    }
+
+    private readonly record struct ListEntry(int Index, long Key, bool IsLink);
 }

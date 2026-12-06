@@ -1,5 +1,8 @@
+using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
 
@@ -7,7 +10,10 @@ namespace InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 
 internal static class TraceCallFillReader
 {
-    public static List<(ulong Source, ulong Target, TracePosition Position, string? Label)> Read(TraceStore store)
+    public static List<(ulong Source, ulong Target, TracePosition Position, string? Label)> Read(
+        TraceStore store,
+        MemoryHistoryStore history,
+        Func<ulong, TracePosition, string?> getClass)
     {
         var fills = new HashSet<(ulong Source, ulong Target, TracePosition Position, string? Label)>();
 
@@ -39,7 +45,7 @@ internal static class TraceCallFillReader
         {
             foreach (var (span, call, callerCall, _, _) in GetCallsInside(store, rule.Function, rule.Caller, true))
             {
-                var source = callerCall.GetSlot(rule.CallerSlot);
+                var source = GetSlot(callerCall, rule.CallerSlot, span.From.Position, history, getClass);
 
                 var target = call.GetSlot(rule.TargetSlot);
 
@@ -53,7 +59,10 @@ internal static class TraceCallFillReader
         return [.. fills.OrderBy(f => f.Position)];
     }
 
-    public static List<(ulong Writer, ulong Target, TracePosition Position)> ReadWriters(TraceStore store)
+    public static List<(ulong Writer, ulong Target, TracePosition Position)> ReadWriters(
+        TraceStore store,
+        MemoryHistoryStore history,
+        Func<ulong, TracePosition, string?> getClass)
     {
         var writes = new HashSet<(ulong Writer, ulong Target, TracePosition Position)>();
 
@@ -61,7 +70,7 @@ internal static class TraceCallFillReader
         {
             foreach (var (span, call, callerCall, _, _) in GetCallsInside(store, rule.Function, rule.Caller, false))
             {
-                var writer = callerCall.GetSlot(rule.CallerSlot);
+                var writer = GetSlot(callerCall, rule.CallerSlot, span.From.Position, history, getClass);
 
                 var target = call.GetSlot(rule.TargetSlot);
 
@@ -88,6 +97,26 @@ internal static class TraceCallFillReader
         }
 
         return [.. ends.OrderBy(e => e.Point.Position)];
+    }
+
+    private static ulong GetSlot(TraceArgumentCall call,
+                                 TraceCompileDefinition.FillSlot slot,
+                                 TracePosition position,
+                                 MemoryHistoryStore history,
+                                 Func<ulong, TracePosition, string?> getClass)
+    {
+        var value = call.GetSlot(slot.Slot);
+
+        if (slot.Field is not { } name || value == 0)
+        {
+            return value;
+        }
+
+        return getClass(value, position) is { } className
+               && history.Layout.GetFields(className).Find(f => f.Name == name) is { } field
+               && new MemoryHistoryReader(history, position).TryRead(value + (ulong)field.Offset, out ulong pointer)
+            ? pointer
+            : 0;
     }
 
     private static IEnumerable<CallInside> GetCallsInside(TraceStore store, GlobPattern function, GlobPattern caller, bool isDirect)

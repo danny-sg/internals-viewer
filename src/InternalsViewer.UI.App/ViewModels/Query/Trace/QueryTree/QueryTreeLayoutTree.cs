@@ -39,7 +39,7 @@ internal sealed class QueryTreeLayoutTree
             }
             else
             {
-                Roots.Add(node);
+                (node.Node.IsInOutputBand ? BandRoots : Roots).Add(node);
             }
         }
     }
@@ -52,7 +52,16 @@ internal sealed class QueryTreeLayoutTree
 
     public List<QueryTreeLayoutNode> Roots { get; } = [];
 
+    public List<QueryTreeLayoutNode> BandRoots { get; } = [];
+
     public Dictionary<long, QueryTreeLayoutNode> ById { get; } = [];
 
     public Dictionary<string, double> AlignLefts { get; } = [];
+
+    public bool IsLaneLink(QueryTreeLink link)
+        => link.Label is null
+           && ById.TryGetValue(link.Target, out var target)
+           && target.Node.IsInOutputBand
+           && ById.TryGetValue(link.Source, out var source)
+           && !source.Node.IsInOutputBand;
 }

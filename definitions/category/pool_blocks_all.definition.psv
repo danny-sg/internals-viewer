@@ -1,0 +1,25 @@
+Version|All
+#
+# PURPOSE
+# Functions that hand out a block from a pool, so the block is watched in the Memory History.
+# A pool the engine filled before the trace has no allocation in the trace, so the memory it hands out is not watched.
+# Each call of a function here makes its return value a block of the type, from the start of the call until the same
+# address is handed out again or the trace ends.
+#
+# FORMAT
+# Function|Type
+#   Function  the function that returns the block, Class::Method
+#   Type      the class of the block. Its size is the class's size in the Layout file for the server's version: its Size
+#             line, or the end of its last field when it has none. A class the Layout file does not know is not watched
+#
+# HOW TO UPDATE
+# - Add a line per pool function, and a Size line for its class to the Layout files.
+#
+# Lines starting with # and blank lines are ignored. The first other line must be the Version line. Columns are separated by |.
+# File names are Name_Version.definition.psv: Version is All, or the SQL Server major version and the definition number,
+# such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Definitions\DefinitionFile.cs.
+# After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
+#
+Function|Type
+LockManager::GetLockOwnerBlocks|LockOwner
+LockManager::GetLockBlocks|Lock

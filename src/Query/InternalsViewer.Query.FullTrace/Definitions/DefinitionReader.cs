@@ -4,7 +4,7 @@ public sealed class DefinitionReader : StringReader
 {
     private const char LineBreak = '\n';
 
-    private static long readCount;
+    private static long _readCount;
 
     public DefinitionReader(string path, string text) : this(path, GetLines(path, text))
     {
@@ -31,7 +31,7 @@ public sealed class DefinitionReader : StringReader
     {
         var line = base.ReadLine();
 
-        ReadOrder = Interlocked.Increment(ref readCount);
+        ReadOrder = Interlocked.Increment(ref _readCount);
 
         if (line is null)
         {
@@ -47,7 +47,7 @@ public sealed class DefinitionReader : StringReader
 
     public override string ReadToEnd()
     {
-        ReadOrder = Interlocked.Increment(ref readCount);
+        ReadOrder = Interlocked.Increment(ref _readCount);
 
         IsEnd = true;
 
@@ -55,7 +55,9 @@ public sealed class DefinitionReader : StringReader
     }
 
     internal static List<DefinitionLine> GetLines(string path, string text)
-        => [.. text.ReplaceLineEndings(LineBreak.ToString()).Split(LineBreak).Select((t, i) => new DefinitionLine(t, path, i + 1))];
+        => [.. text.ReplaceLineEndings(LineBreak.ToString())
+                   .Split(LineBreak)
+                   .Select((t, i) => new DefinitionLine(t, path, i + 1))];
 
     internal DefinitionFileException GetException(Exception exception)
         => IsEnd || LineCount == 0

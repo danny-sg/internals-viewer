@@ -41,6 +41,8 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public List<QueryTreeEdge> Links { get; init; } = [];
 
+    public double OutputBandHeight { get; init; }
+
     public Dictionary<long, QueryTreeNode> NodesById => field ??= Nodes.DistinctBy(n => n.Id).ToDictionary(n => n.Id);
 
     public HashSet<QueryTreeLine> IdleLines => field ??= GetIdleLines();

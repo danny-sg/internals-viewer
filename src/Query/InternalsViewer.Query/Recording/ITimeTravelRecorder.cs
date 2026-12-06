@@ -10,6 +10,10 @@ public interface ITimeTravelRecorder
 
     Task<ITimeTravelRecording> PrepareAsync(string connectionString, string sessionId, CancellationToken cancellationToken);
 
+    Task DetachAsync(ITimeTravelRecording recording);
+
+    Task WaitForDetachAsync(CancellationToken cancellationToken);
+
     void PrepareRecorder();
 
     string ReadLicence();

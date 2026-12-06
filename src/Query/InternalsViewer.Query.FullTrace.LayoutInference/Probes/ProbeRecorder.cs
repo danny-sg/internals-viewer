@@ -124,8 +124,11 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
             throw new ProbeException("The query ran but no Full Trace was recorded");
         }
 
-        var trace = await Loader.LoadAsync(request, progress, cancellationToken)
-                    ?? throw new ProbeException("The Full Trace recording could not be loaded");
+        var loading = Loader.LoadAsync(request, progress, cancellationToken);
+
+        await Recorder.WaitForDetachAsync(CancellationToken.None);
+
+        var trace = await loading ?? throw new ProbeException("The Full Trace recording could not be loaded");
 
         var content = new QueryExportContent
         {

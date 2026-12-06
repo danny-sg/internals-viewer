@@ -26,7 +26,7 @@ public sealed class QueryTreeRow
 
     public bool IsNew { get; init; }
 
-    public bool IsCurrent { get; init; }
+    public bool IsCurrent { get; set; }
 
     public bool IsOutput { get; init; }
 
@@ -43,6 +43,8 @@ public sealed class QueryTreeRow
     public bool IsHeld { get; init; }
 
     public bool IsRight { get; init; }
+
+    public bool IsHeader { get; set; }
 
     public long? Node { get; init; }
 
@@ -66,7 +68,9 @@ public sealed class QueryTreeRow
 
     public Action? Open { get; init; }
 
-    public QueryTreeFieldMenu? FieldMenu { get; init; }
+    public Action? LabelOpen { get; set; }
+
+    public QueryTreeFieldMenu? FieldMenu { get; set; }
 
     public Action<bool>? Hover { get; init; }
 

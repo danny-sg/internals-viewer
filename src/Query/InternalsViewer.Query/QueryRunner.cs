@@ -103,6 +103,8 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
             
             try
             {
+                await WaitForDetachAsync(cancellationToken);
+
                 directSteps.Begin(RunningStep);
 
                 (rowCount, resultSets) = await RunQueryDirect(payload.SqlText,
@@ -260,6 +262,8 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
         try
         {
+            await WaitForDetachAsync(cancellationToken);
+
             if (eventOptions.RecordTimeTravel)
             {
                 recording = await PrepareTimeTravelRecording(connectionString, sessionId, progress, steps, cancellationToken);
@@ -353,13 +357,11 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
             steps.Complete();
 
-            if (recording is not null)
+            if (recording is not null && TimeTravelRecorder is { } recorder)
             {
-                steps.Begin(DetachingTraceStep);
+                _ = DetachAsync(recorder, recording, messages);
 
-                await recording.DetachAsync(cancellationToken);
-
-                steps.Complete();
+                recording = null;
             }
         }
         catch (OperationCanceledException)
@@ -902,6 +904,34 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         return recording;
     }
 
+    private async Task WaitForDetachAsync(CancellationToken cancellationToken)
+    {
+        if (TimeTravelRecorder is not null)
+        {
+            await TimeTravelRecorder.WaitForDetachAsync(cancellationToken);
+        }
+    }
+
+    private async Task DetachAsync(ITimeTravelRecorder recorder, ITimeTravelRecording recording, IProgress<ProgressDetail> progress)
+    {
+        var started = Stopwatch.GetTimestamp();
+
+        progress.Report(new ProgressDetail(DetachingTraceStep) { IsStep = true });
+
+        try
+        {
+            await recorder.DetachAsync(recording);
+
+            progress.Report(new ProgressDetail(DetachingTraceStep) { IsStep = true, Elapsed = Stopwatch.GetElapsedTime(started) });
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "SQL Server could not be restarted to detach the Full Trace recording");
+
+            progress.Report(new ProgressDetail(DetachingTraceStep) { IsStep = true, Outcome = $"Failed: {exception.Message}" });
+        }
+    }
+
     private static List<ProgressStep> TraceSteps(bool recording, bool warmUp)
     {
         var steps = new List<ProgressStep>();
@@ -920,11 +950,6 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         steps.Add(new ProgressStep(RunningStep, 30));
         steps.Add(new ProgressStep(StoppingTraceStep, 10));
         steps.Add(new ProgressStep(ReadingEventsStep, 15));
-
-        if (recording)
-        {
-            steps.Add(new ProgressStep(DetachingTraceStep, 10));
-        }
 
         return steps;
     }

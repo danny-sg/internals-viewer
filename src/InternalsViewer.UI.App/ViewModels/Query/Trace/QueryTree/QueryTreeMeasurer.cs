@@ -45,6 +45,8 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
         node.MainWidth = main;
 
+        node.MainHeight = mainHeight;
+
         var width = main;
 
         var height = mainHeight;
@@ -68,6 +70,11 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
             && node.GetOutside(node.GetOwnedSets()) is { Count: > 0 } outside)
         {
             FitOutside(node, side, outside, mainHeight, height);
+        }
+
+        if (Tree.IsLeftRight && below.Count > 0)
+        {
+            RaisePanels(node);
         }
 
         node.Width = Math.Max(Math.Max(main, width + node.SideShift), node.OwnedWidth) + node.Inset;
@@ -260,16 +267,12 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
         node.OwnedWidth = node.NodeOffset + Math.Max(below.Max(c => OwnedIndent + c.Before + c.Width), owner.Width + rightSpace);
 
-        var upper = node.Container;
-
-        foreach (var child in node.GetOutside(sets))
+        foreach (var child in below)
         {
-            var gap = RowGap + child.GetDropLift(false) + GetBranchGap(upper, child.Container);
-
-            node.OwnedHeight += gap + child.Above + child.Height;
-
-            upper = child.BottomContainer;
+            child.Rise = 0;
         }
+
+        SetOwnedHeight(node, sets);
 
         var insideWidth = inside.Count > 0 ? node.NodeOffset + inside.Max(c => OwnedIndent + c.Before + c.Width) : 0;
 
@@ -322,6 +325,79 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
         node.OwnedTop = height + best.Move;
 
         node.SideShift = best.Shift;
+    }
+
+    private static void SetOwnedHeight(QueryTreeLayoutNode node, List<List<QueryTreeLayoutNode>> sets)
+    {
+        node.OwnedHeight = 0;
+
+        var upper = node.Container;
+
+        foreach (var child in node.GetOutside(sets))
+        {
+            var top = node.OwnedHeight;
+
+            var bottom = top + RowGap + child.GetDropLift(false) + GetBranchGap(upper, child.Container) + child.Above + child.Height
+                         - child.Rise;
+
+            if (bottom > top)
+            {
+                node.OwnedHeight = bottom;
+
+                upper = child.BottomContainer;
+            }
+        }
+    }
+
+    private static double GetColumnBottom(QueryTreeLayoutNode node)
+        => Math.Max(Math.Max(node.MainHeight, GetOutputHeight(node)), node.OwnedHeight > 0 ? node.OwnedTop + node.OwnedHeight : 0);
+
+    private void RaisePanels(QueryTreeLayoutNode node)
+    {
+        var sets = node.GetOwnedSets();
+
+        var outside = node.GetOutside(sets);
+
+        var isRaised = false;
+
+        for (var index = 1; index < outside.Count; index++)
+        {
+            var (above, panel) = (outside[index - 1], outside[index]);
+
+            if (panel.Node.Panel is null || panel.IsOnRight || above.GetSide() is not { Count: > 0 } side)
+            {
+                continue;
+            }
+
+            var rise = above.Height - GetColumnBottom(above)
+                       + GetBranchGap(above.BottomContainer, panel.Container)
+                       - GetBranchGap(above.Container, panel.Container);
+
+            if (rise <= Tolerance)
+            {
+                continue;
+            }
+
+            var (sideAreas, panelAreas) = Placer.PlaceTrial(node, () => (GetAreas(side), GetAreas([panel])));
+
+            above.SideShift += GetSideShift(sideAreas, panelAreas, -rise, OutsideClearance + above.OutsideGap);
+
+            above.Width = Math.Max(above.Width,
+                                   above.MainWidth + above.GetSideGap(side) + side.Max(c => c.Before) + side.Max(c => c.Width)
+                                   + above.SideShift
+                                   + above.Inset);
+
+            panel.Rise = rise;
+
+            isRaised = true;
+        }
+
+        if (isRaised)
+        {
+            SetOwnedHeight(node, sets);
+
+            node.OwnedWidth = Math.Max(node.OwnedWidth, outside.Max(c => node.NodeOffset + OwnedIndent + c.Before + c.Width));
+        }
     }
 
     private List<Area> GetAreas(List<QueryTreeLayoutNode> roots)

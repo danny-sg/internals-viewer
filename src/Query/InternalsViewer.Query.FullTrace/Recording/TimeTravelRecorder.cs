@@ -43,6 +43,8 @@ public sealed class TimeTravelRecorder(IWinDbgSettings settings, ILogger<TimeTra
 
     private static string RecorderRoot => Path.Combine(Root, "Recorder");
 
+    private Task Detaching { get; set; } = Task.CompletedTask;
+
     public async Task<ITimeTravelRecording> PrepareAsync(string connectionString, string sessionId, CancellationToken cancellationToken)
     {
         var process = await SqlServerProcess.GetAsync(connectionString, cancellationToken);
@@ -86,6 +88,15 @@ public sealed class TimeTravelRecorder(IWinDbgSettings settings, ILogger<TimeTra
 
         return recording;
     }
+
+    public Task DetachAsync(ITimeTravelRecording recording)
+    {
+        Detaching = DetachAndDisposeAsync(recording);
+
+        return Detaching;
+    }
+
+    public Task WaitForDetachAsync(CancellationToken cancellationToken) => Task.WhenAny(Detaching).WaitAsync(cancellationToken);
 
     public void PrepareRecorder() => PrepareTimeTravel();
 
@@ -134,6 +145,14 @@ public sealed class TimeTravelRecorder(IWinDbgSettings settings, ILogger<TimeTra
             }
 
             await Task.Delay(RetryDelay, cancellationToken);
+        }
+    }
+
+    private static async Task DetachAndDisposeAsync(ITimeTravelRecording recording)
+    {
+        await using (recording)
+        {
+            await recording.DetachAsync(CancellationToken.None);
         }
     }
 

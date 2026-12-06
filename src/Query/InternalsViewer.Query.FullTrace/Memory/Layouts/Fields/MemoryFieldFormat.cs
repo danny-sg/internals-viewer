@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using InternalsViewer.Internals.Engine.Address;
+using InternalsViewer.Internals.Engine.Parsers;
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Query.FullTrace.Locators.Values;
@@ -46,6 +48,8 @@ public sealed class MemoryFieldFormat
 
     private const string ObjectConverter = "object";
 
+    private const string PageConverter = "page";
+
     private const char NameSeparator = ';';
 
     private const char NameValueSeparator = '=';
@@ -80,6 +84,10 @@ public sealed class MemoryFieldFormat
     public string Text { get; }
 
     public bool IsId => Segments is [{ Placeholder.Converter: HoBtConverter or ObjectConverter }];
+
+    public bool IsHoBtId => Segments is [{ Placeholder.Converter: HoBtConverter }];
+
+    public bool IsPage => Segments is [{ Placeholder.Converter: PageConverter }];
 
     private List<Segment> Segments { get; }
 
@@ -166,6 +174,11 @@ public sealed class MemoryFieldFormat
             ? (placeholder.GetId(value), placeholder.GetName(value, names))
             : null;
 
+    public PageAddress? GetPage(ulong value)
+        => Segments is [{ Placeholder: { Converter: PageConverter } placeholder }] ? ToPage((ulong)placeholder.Read(value)) : null;
+
+    private static PageAddress ToPage(ulong value) => PageAddressParser.Parse(BitConverter.GetBytes(value));
+
     private static void Append(StringBuilder text, List<Segment> segments, EngineLayout layout, ulong value, IMemoryNameLookup? names)
     {
         foreach (var segment in segments)
@@ -208,7 +221,7 @@ public sealed class MemoryFieldFormat
 
         if (name is not (null or EnumConverter or FlagsConverter or BitmapConverter or HexConverter or NegativeConverter
                          or LatchConverter or TypeInfoConverter or SqlTypeConverter or NamesConverter or HoBtConverter
-                         or ObjectConverter))
+                         or ObjectConverter or PageConverter))
         {
             throw Refuse(text);
         }
@@ -338,6 +351,7 @@ public sealed class MemoryFieldFormat
                     : $"{HexPrefix}{unsigned:X2}",
                 NamesConverter => Names!.TryGetValue(number, out var found) ? found : $"{number}",
                 HoBtConverter or ObjectConverter => GetName(value, names) is { } name ? $"{GetId(value)} ({name})" : GetId(value),
+                PageConverter => ToPage(unsigned) is var page ? $"{page.FileId}:{page.PageId}" : string.Empty,
                 _ => IsSigned ? $"{number}" : $"{unsigned}"
             };
         }

@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture.StackObjects;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture.Watches;
 using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
@@ -13,9 +14,12 @@ internal sealed class MemoryHistoryBuilder
                                   IReadOnlyDictionary<ulong, TracePosition> iterators,
                                   TraceTimeline? timeline,
                                   StackSnapshotResult? stack = null,
-                                  Func<ulong, TracePosition, MemoryObjectReference?>? getPageOwner = null)
+                                  Func<ulong, TracePosition, MemoryObjectReference?>? getPageOwner = null,
+                                  ReplayBufferSnapshot[]? bufferSnapshots = null)
     {
         Stacks = new WatchHitCallResolver(timeline);
+
+        BufferSnapshots = [.. (bufferSnapshots ?? []).OrderBy(s => s.Position)];
 
         Timeline = timeline;
 
@@ -71,6 +75,8 @@ internal sealed class MemoryHistoryBuilder
 
     private StackSnapshotResult Stack { get; }
 
+    private ReplayBufferSnapshot[] BufferSnapshots { get; }
+
     private int[] Sites { get; }
 
     public void AddRead(WatchHit hit) => Reads.Add(hit);
@@ -84,10 +90,7 @@ internal sealed class MemoryHistoryBuilder
 
         var order = WatchHitOrder.Get(watched);
 
-        foreach (var (hit, bytes) in order.GetHits())
-        {
-            recorder.Count(hit, bytes.AsSpan(hit.DataOffset, hit.Size));
-        }
+        Record(recorder, order, isWriting: false);
 
         ApplySnapshots(recorder);
 
@@ -104,10 +107,7 @@ internal sealed class MemoryHistoryBuilder
 
         recorder.BeginWriting(firstWrites);
 
-        foreach (var (hit, bytes) in order.GetHits())
-        {
-            recorder.Write(hit, bytes.AsSpan(hit.DataOffset, hit.Size));
-        }
+        Record(recorder, order, isWriting: true);
 
         ApplySnapshots(recorder);
 
@@ -120,6 +120,41 @@ internal sealed class MemoryHistoryBuilder
         var store = new MemoryHistoryStore(kept, writeTable, recorder.Iterators, Timeline, readTable, readStarts, instances);
 
         return (store, recorder.Counts);
+    }
+
+    private void Record(MemoryHistoryWriteBuilder recorder, WatchHitOrder order, bool isWriting)
+    {
+        var snapshot = 0;
+
+        foreach (var (hit, bytes) in order.GetHits())
+        {
+            snapshot = ApplyBufferSnapshots(recorder, snapshot, hit.Position);
+
+            if (isWriting)
+            {
+                recorder.Write(hit, bytes.AsSpan(hit.DataOffset, hit.Size));
+            }
+            else
+            {
+                recorder.Count(hit, bytes.AsSpan(hit.DataOffset, hit.Size));
+            }
+        }
+
+        ApplyBufferSnapshots(recorder, snapshot, null);
+    }
+
+    private int ApplyBufferSnapshots(MemoryHistoryWriteBuilder recorder, int next, TracePosition? before)
+    {
+        while (next < BufferSnapshots.Length && (before is not { } position || BufferSnapshots[next].Position <= position))
+        {
+            var snapshot = BufferSnapshots[next++];
+
+            var hit = new ChunkHit(snapshot.Position, snapshot.Address, 0, snapshot.Thread, snapshot.Data.Length);
+
+            recorder.ApplyBufferSnapshot(hit, snapshot.Start, snapshot.Data);
+        }
+
+        return next;
     }
 
     private void ApplySnapshots(MemoryHistoryWriteBuilder recorder)

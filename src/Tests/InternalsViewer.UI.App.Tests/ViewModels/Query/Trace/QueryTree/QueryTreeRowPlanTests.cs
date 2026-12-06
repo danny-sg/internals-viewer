@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
@@ -101,24 +102,164 @@ public class QueryTreeRowPlanTests
     [InlineData(false)]
     public void A_List_Highlights_The_Item_In_Use(bool isList)
     {
-        var plan = Build(Node(1, -1, Linked, "CValSwitch") with { IsList = isList },
+        var plan = Build(Node(1, -1, Linked, "CValSwitch") with { IsList = isList, CurrentList = "Values", CurrentIndex = 1 },
                          Node(2, 1, Linked, "CValConstXVar", "Values", 0),
-                         Node(3, 1, Linked, "CValQPNull", "Values", 1) with { IsCurrent = true },
+                         Node(3, 1, Linked, "CValQPNull", "Values", 1),
                          Node(4, 1, Linked, "CValConstXVar", "Values", 2));
 
         Assert.Equal("False,True,False", string.Join(",", plan.Rows[1].Select(r => r.IsCurrent)));
     }
 
     [Fact]
-    public void A_Wrapped_Iterator_Shows_Its_Own_Fields_Beneath_Its_Row()
+    public void A_List_Shows_A_Repeated_Item_At_Each_Of_Its_Indexes()
+    {
+        var plan = Build(Node(1, -1, Linked, "CValSwitch") with
+                         {
+                             CurrentList = "Values",
+                             CurrentIndex = 2,
+                             Links = [3],
+                             LinkFields = new Dictionary<long, string> { [3] = "Values" },
+                             LinkIndexes = new Dictionary<long, List<int>> { [3] = [1, 2] }
+                         },
+                         Node(2, 1, Linked, "CValConstXVar", "Values", 0),
+                         Node(3, -1, Linked, "CValQPNull") with { Detail = "NULL" });
+
+        Assert.Equal(("0|Values|CValConstXVar|; 1||CValQPNull|NULL; 2||CValQPNull|NULL", "False,False,True", 1),
+                     (string.Join("; ", plan.Rows[1].Select(r => $"{r.Index}|{r.Label}|{r.Name}|{r.Detail}")),
+                      string.Join(",", plan.Rows[1].Select(r => r.IsCurrent)),
+                      plan.LinkAnchors[(1, 3)]));
+    }
+
+    [Fact]
+    public void A_List_Shows_An_Embedded_Item_In_Place_Among_Its_Other_Items()
+    {
+        var plan = Build(Node(1, -1, Linked, "CValSwitch") with
+                         {
+                             CurrentList = "Values",
+                             CurrentIndex = 0,
+                             Links = [3],
+                             LinkFields = new Dictionary<long, string> { [3] = "Values" },
+                             LinkIndexes = new Dictionary<long, List<int>> { [3] = [2] }
+                         },
+                         Node(2, 1, Embedded, "CValConstXVar", "Values", 0) with { Detail = "1" },
+                         Node(3, 1, Linked, "CValQPNull", "Values", 1) with { Detail = "NULL" });
+
+        Assert.Equal(("0|Values|CValConstXVar|1; 1||CValQPNull|NULL; 2||CValQPNull|NULL", "True,False,False", 0, 1, 2),
+                     (string.Join("; ", plan.Rows[1].Select(r => $"{r.Index}|{r.Label}|{r.Name}|{r.Detail}")),
+                      string.Join(",", plan.Rows[1].Select(r => r.IsCurrent)),
+                      plan.EmbeddedRows[2],
+                      plan.Anchors[3],
+                      plan.LinkAnchors[(1, 3)]));
+    }
+
+    [Fact]
+    public void A_Wrapped_Iterator_Shows_Its_Own_Fields_Beside_The_Name_Of_Its_Field()
     {
         var plan = Build(Node(1, -1, Linked, "CQScanProfileNew"),
                          Node(2, 1, Embedded, "CQScanTopNew", "Iterator") with { IsNested = true },
                          Node(3, 2, Linked, "CQScanProfileNew", "Inputs", 0),
                          Node(4, 2, Linked, "CEsExec", "Top Count Expression"));
 
-        Assert.Equal(("|Iterator|CQScanTopNew|0; |Inputs|CQScanProfileNew|1; |Top Count Expression|CEsExec|1", 1, 2),
-                     (Describe(plan, 1), plan.Anchors[3], plan.Anchors[4]));
+        Assert.Equal(("Iterator", "|Inputs|CQScanProfileNew|1; |Top Count Expression|CEsExec|1", 0, 1),
+                     (plan.Rows[1][0].Label, Describe(plan, 1), plan.Anchors[3], plan.Anchors[4]));
+    }
+
+    [Fact]
+    public void A_Nested_Object_Has_No_Title_Row_And_The_Name_Of_Its_Field_Labels_Its_First_Row()
+    {
+        var plan = Build(Node(1, -1, Linked, "LockOwner"),
+                         Node(2, 1, Embedded, "Lock", "Lock") with
+                         {
+                             IsNested = true,
+                             Properties = [new TraceCompileProperty("Resource Type", "RID")]
+                         });
+
+        var first = plan.Rows[1][0];
+
+        Assert.Equal(("Lock", false, "|Resource Type|RID|1"), (first.Label, first.IsHeader, Describe(plan, 1)));
+    }
+
+    [Fact]
+    public void A_Nested_Object_Keeps_Its_Title_Row_Only_When_It_Has_No_Rows_Or_Starts_With_A_List()
+    {
+        var plan = Build(Node(1, -1, Linked, "LockOwner") with { Properties = [new TraceCompileProperty("Owner Id", "7")] },
+                         Node(2, 1, Embedded, "Lock", "Lock") with { IsNested = true },
+                         Node(3, 1, Embedded, "CQScanMergeJoinNew", "Iterator") with { IsNested = true },
+                         Node(4, 3, Linked, "CQScanTableScanNew", "Inputs", 0),
+                         Node(5, 3, Linked, "CQScanIndexScanNew", "Inputs", 1),
+                         Node(6, 1, Embedded, "PageContext", "Page Context") with
+                         {
+                             IsNested = true,
+                             Properties = [new TraceCompileProperty("Slot", "3")]
+                         },
+                         Node(7, 6, Linked, "BUF", "Buffer"));
+
+        Assert.Equal(("|Owner Id|7|0; |Lock|Lock|1; |CQScanMergeJoinNew|CQScanMergeJoinNew|1; 0|CQScanTableScanNew||2; "
+                      + "1|CQScanIndexScanNew||2; |Slot|3|1; |Buffer|BUF|1",
+                      ",Lock,Iterator,Inputs,,Page Context,",
+                      "False,True,True,False,False,False,False",
+                      (1, 2, 3, 4, 5, 6)),
+                     (Describe(plan, 1),
+                      string.Join(",", plan.Rows[1].Select(r => r.Label)),
+                      string.Join(",", plan.Rows[1].Select(r => r.IsHeader)),
+                      (plan.EmbeddedRows[2],
+                       plan.EmbeddedRows[3],
+                       plan.Anchors[4],
+                       plan.Anchors[5],
+                       plan.EmbeddedRows[6],
+                       plan.Anchors[7])));
+    }
+
+    [Fact]
+    public void The_Rows_Of_A_Nested_Object_Open_Its_Own_Field_Menu()
+    {
+        var lockMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
+
+        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
+                                           {
+                                               Properties = [new TraceCompileProperty("Owner Id", "7")]
+                                           },
+                                           Node(2, 1, Embedded, "Lock", "Lock") with
+                                           {
+                                               IsNested = true,
+                                               Properties = [new TraceCompileProperty("Resource Type", "RID"),
+                                                             new TraceCompileProperty("Mode", "X")]
+                                           }],
+                                          (n, depth, index, name) => new QueryTreeRow
+                                          {
+                                              Index = index ?? string.Empty,
+                                              Name = name ?? n.Title,
+                                              Depth = depth,
+                                              FieldMenu = n.Key == 2 ? lockMenu : null
+                                          });
+
+        Assert.Equal("False,True,True", string.Join(",", plan.Rows[1].Select(r => ReferenceEquals(r.FieldMenu, lockMenu))));
+    }
+
+    [Fact]
+    public void The_Label_Of_A_Nested_Object_Opens_Its_Memory()
+    {
+        Action openLock = () => { };
+
+        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
+                                           {
+                                               Properties = [new TraceCompileProperty("Owner Id", "7")]
+                                           },
+                                           Node(2, 1, Embedded, "Lock", "Lock") with
+                                           {
+                                               IsNested = true,
+                                               Properties = [new TraceCompileProperty("Resource Type", "RID")]
+                                           }],
+                                          (n, depth, index, name) => new QueryTreeRow
+                                          {
+                                              Index = index ?? string.Empty,
+                                              Name = name ?? n.Title,
+                                              Depth = depth,
+                                              Open = n.Key == 2 ? openLock : null
+                                          });
+
+        Assert.Equal("False|False,True|False",
+                     string.Join(",", plan.Rows[1].Select(r => $"{ReferenceEquals(r.LabelOpen, openLock)}|{r.Open is not null}")));
     }
 
     [Fact]
@@ -132,7 +273,7 @@ public class QueryTreeRowPlanTests
                          },
                          Node(3, 2, Linked, "CQScanProfileNew", "Inputs", 0));
 
-        Assert.Equal("|Iterator|CQScanTopNew|0; |Top Count|100|1; |Inputs|CQScanProfileNew|1", Describe(plan, 1));
+        Assert.Equal("|Top Count|100|1; |Inputs|CQScanProfileNew|1", Describe(plan, 1));
     }
 
     [Fact]
@@ -391,6 +532,57 @@ public class QueryTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Page_Row_Is_Drawn_As_An_Id_And_Opens_The_Page()
+    {
+        PageAddress? opened = null;
+
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, Linked, "PageHandle") with
+            {
+                Properties = [new TraceCompileProperty("Page", "1:18980", Page: new PageAddress(1, 18980))]
+            }
+        ];
+
+        var plan = QueryTreeRowPlan.Build(nodes,
+                                          (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                          getOpenPage: p => () => opened = p);
+
+        var row = plan.Rows[1].Single();
+
+        row.Open?.Invoke();
+
+        Assert.Equal((true, false, new PageAddress(1, 18980)), (row.IsId, row.IsAddress, opened));
+    }
+
+    [Fact]
+    public void An_Empty_Pointer_Keeps_The_Place_Its_Object_Takes_Among_The_Fields()
+    {
+        var offsets = new Dictionary<string, int> { ["Page Handle"] = 0x40, ["Row Lock Owner"] = 0xA8, ["Page Lock Owner"] = 0xD8 };
+
+        var heapRow = Node(1, -1, Linked, "HeapRowObject") with
+        {
+            FieldOffsets = offsets,
+            Properties = [new TraceCompileProperty("HoBt Id", "5")]
+        };
+
+        var empty = Build(heapRow with { EmptyFields = ["Page Lock Owner", "Row Lock Owner"] },
+                          Node(2, 1, Linked, "PageHandle", "Page Handle"));
+
+        var filled = Build(heapRow,
+                           Node(2, 1, Linked, "PageHandle", "Page Handle"),
+                           Node(3, 1, Linked, "LockOwner", "Row Lock Owner"),
+                           Node(4, 1, Linked, "LockOwner", "Page Lock Owner"));
+
+        const string Names = "HoBt Id,Page Handle,Row Lock Owner,Page Lock Owner";
+
+        Assert.Equal((Names, Names, "5|PageHandle||"),
+                     (string.Join(",", empty.Rows[1].Select(r => r.Name)),
+                      string.Join(",", filled.Rows[1].Select(r => r.Name)),
+                      string.Join("|", empty.Rows[1].Select(r => r.Detail))));
+    }
+
+    [Fact]
     public void A_List_With_More_Than_One_Column_Names_Them_On_A_Heading_Row_And_A_List_With_One_Does_Not()
     {
         var plan = BuildTable(Node(1, -1, Linked, "CXteRange"),
@@ -497,22 +689,23 @@ public class QueryTreeRowPlanTests
     }
 
     [Fact]
-    public void An_Embedded_Object_Shows_The_Offset_Of_Its_Field_And_Its_Own_Fields_From_Its_Start()
+    public void A_Nested_Object_Shows_Its_Own_Fields_From_Its_Start_And_The_Offset_Of_Its_Field_Only_On_A_Title_Row()
     {
         var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "CQScanRangeNew") with
                                            {
-                                               FieldOffsets = new Dictionary<string, int> { ["Range Interval"] = 0x40 }
+                                               FieldOffsets = new Dictionary<string, int> { ["Range Interval"] = 0x40, ["Seek Key"] = 0x48 }
                                            },
                                            Node(2, 1, Embedded, "CRangeInterval", "Range Interval") with
                                            {
                                                IsNested = true,
                                                Properties = [new TraceCompileProperty("Low", "1")],
                                                FieldOffsets = new Dictionary<string, int> { ["Low"] = 0x08 }
-                                           }],
+                                           },
+                                           Node(3, 1, Embedded, "CSeekKey", "Seek Key") with { IsNested = true }],
                                           CreateTableRow,
                                           isOffsetVisible: true);
 
-        Assert.Equal("+0x40|+0x8", DescribeOffsets(plan, 1));
+        Assert.Equal("+0x8|+0x48", DescribeOffsets(plan, 1));
     }
 
     private static TraceCompileSnapshotNode Node(long key,

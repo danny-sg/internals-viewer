@@ -297,10 +297,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         panels.AddRange(exits.Concat(entries).Where(c => c.IsArrow).Select(GetArrowArea));
 
         var merges = HorizontalLines.Concat(VerticalLines)
-                                    .Where(l => l.IsLink
-                                                && l.Connection.Target == target.Id
-                                                && l.Connection.TargetRow == targetRow
-                                                && l.Connection.IsDotted == isDotted)
+                                    .Where(l => IsOwn(l) && l.Connection.IsDotted == isDotted)
                                     .ToList();
 
         var branches = HorizontalLines.Concat(VerticalLines)
@@ -911,7 +908,9 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
     }
 
     private bool IsOwn(in RoutedLine line)
-        => line.IsLink && line.Connection.Target == Current.Target && line.Connection.TargetRow == Current.TargetRow;
+        => (line.IsLink || line.Connection.Source == Current.Source)
+           && line.Connection.Target == Current.Target
+           && line.Connection.TargetRow == Current.TargetRow;
 
     private bool IsSibling(in RoutedLine line) => line.Connection.Source == Current.Source && line.Connection.Row == Current.Row;
 

@@ -502,7 +502,7 @@ RowsetNewSS|Memory Object|0x130|8|Pointer||RowsetNewSS::Init
 RowsetNewSS|First Accessor|0x140|8|*SingleColAccessor||RowsetNewSS::CreateInRowExprAccessor,RowsetNewSS::ReleaseInRowExprAccessor
 RowsetNewSS|Last Accessor|0x148|8|*SingleColAccessor||RowsetNewSS::CreateInRowExprAccessor,RowsetNewSS::ReleaseInRowExprAccessor
 BTreeRow|Record|0x50|8|Pointer||IndexRowScanner::*,IndexDataSetSession::GetNextRowValuesInternal,IndexDataSetSession::GetRowByKeyValue
-BTreeRow|Saved Page|0x100|6|{4:ushort}:{0:uint}||BTreeRow::SaveCurrentPosition
+BTreeRow|Saved Page|0x100|6|{0:ulong:page}||BTreeRow::SaveCurrentPosition
 BTreeRow|Page Context|0x18|8|*PageContext||IndexDataSetSession::GetRowByKeyValue,IndexDataSetSession::GetNextRowValuesInternal
 BTreeRow|Page|0x20|8|Pointer||IndexDataSetSession::GetRowByKeyValue,IndexRowScanner::MoveKeyOrderToRowOnNextPage
 BTreeRow|Execution Context|0x28|8|*DatasetExecContext||BTreeRowFactory::AllocateNewBTreeRow,BTreeRow::WakeUp
@@ -553,7 +553,7 @@ IndexDataSetSession|Lookup Row|0x3B8|8|*BTreeRow||IndexDataSetSession::GetRowByK
 IndexDataSetSession|Key Range|0x3C8|8|*KeyRangeObject||IndexDataSetSession::SetRangeInternal
 IndexRowScanner|Row|0xB0|0xBD0|BTreeRow||
 IndexRowScanner|HoBt Id|0xC88|8|{0:ulong:hobt}||IndexRowScanner::StartScan
-IndexRowScanner|Root Page|0xD20|6|{4:ushort}:{0:uint}||IndexPageManager::GetPageWithKey
+IndexRowScanner|Root Page|0xD20|6|{0:ulong:page}||IndexPageManager::GetPageWithKey
 IndexRowScanner|Execution Context|0x18|8|*DatasetExecContext||IndexDataSetSession::StartScan,IndexRowScanner::IndexRowScanner
 IndexRowScanner|B-Tree Parameters|0x20|8|*BTreeParams||IndexRowScanner::Initialize,IndexRowScanner::IndexRowScanner
 IndexRowScanner|Lock Info|0x28|8|*LckInfo||IndexRowScanner::StartScan
@@ -701,8 +701,8 @@ ColumnBinding|Scale|0x45|1|Number||
 ColumnBindingInfrequent|Length Offset|0x18|4|Number||
 AllocationPageId|Page Id|0x08|8|Number||
 PageHandle|Buffer|0x18|8|Pointer||
-PageHandle|IAM Page|0x88|6|{4:ushort}:{0:uint}||HeapPageManager::GetNextPage
-PageHandle|Page|0x90|6|{4:ushort}:{0:uint}||HeapPageManager::GetNextPage
+PageHandle|IAM Page|0x88|6|{0:ulong:page}||HeapPageManager::GetNextPage
+PageHandle|Page|0x90|6|{0:ulong:page}||HeapPageManager::GetNextPage
 CBpSoftPartitionPageHeader|Magic|0x1C|4|Hex||
 CBpOverflowBucketPage|Magic|0x48|4|Hex||
 ColumnStoreObjectKey|HoBt Id|0x04|6|Hex||

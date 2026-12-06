@@ -20,7 +20,7 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void Placing_New_Values_Keeps_The_Laid_Out_Positions_And_Skips_A_Node_Whose_Rows_Changed()
+    public void Placing_New_Values_Keeps_The_Laid_Out_Positions()
     {
         static QueryTreeNode Valued(int node, params string[] values) => new()
         {
@@ -32,12 +32,12 @@ public class QueryTreeLayoutTests
 
         var laidOut = Build([Item(0, -1), new QueryTreeLayoutItem(Valued(1, "1"), 0, false), Item(2, 0)]);
 
-        var placed = Place(laidOut, [Node(0), Valued(1, "2"), Valued(2, "Extra")]);
+        var placed = Place(laidOut, [Node(0), Valued(1, "2"), Node(2)]);
 
         var (before, after) = (laidOut.Nodes[1], placed.Nodes[1]);
 
-        Assert.Equal(("2", before.X, before.Y, before.Width, laidOut.Nodes[2], laidOut.Lines),
-                     (after.Rows[0].Detail, after.X, after.Y, after.Width, placed.Nodes[2], placed.Lines));
+        Assert.Equal(("2", before.X, before.Y, before.Width, laidOut.Lines),
+                     (after.Rows[0].Detail, after.X, after.Y, after.Width, placed.Lines));
     }
 
     [Fact]
@@ -309,6 +309,68 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void An_Output_Box_Sits_At_The_Top_Left_On_A_Band_Above_The_Tree()
+    {
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], direction: TraceCompileDirection.LeftRight);
+
+        var output = scene.Nodes.Single(n => n.IsInOutputBand);
+
+        var tree = scene.Nodes.Where(n => !n.IsInOutputBand).ToList();
+
+        Assert.Equal((Margin, Margin, output.Y + output.Height + Margin, true),
+                     (output.X, output.Y, scene.OutputBandHeight, tree.TrueForAll(n => n.Y >= scene.OutputBandHeight + Margin)));
+    }
+
+    [Theory]
+    [InlineData(TraceCompileDirection.LeftRight)]
+    [InlineData(TraceCompileDirection.TopDown)]
+    public void A_Line_Into_The_Output_Band_Runs_To_The_Left_Edge_And_Then_Up(TraceCompileDirection direction)
+    {
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], links: [new(1, -1, 2)], direction: direction);
+
+        var output = scene.Nodes.Single(n => n.IsInOutputBand);
+
+        var lines = scene.Connections.Single(c => c.Target == 2).Lines;
+
+        var (across, up) = (lines[^2], lines[^1]);
+
+        Assert.Equal((OutputLane, OutputLane, output.Y + output.Height, true, OutputLane, true),
+                     (up.X1, up.X2, up.Y2, up.Y1 > up.Y2, across.X2, across.X1 > across.X2));
+    }
+
+    [Fact]
+    public void The_Tree_Moves_Right_To_Leave_The_Left_Edge_To_Lines_Into_The_Output_Band()
+    {
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], links: [new(1, -1, 2)], direction: TraceCompileDirection.LeftRight);
+
+        Assert.Equal((Margin + OutputGutter, Margin), (scene.Nodes[0].X, scene.Nodes.Single(n => n.IsInOutputBand).X));
+    }
+
+    [Fact]
+    public void A_Labelled_Line_Into_The_Output_Band_Takes_Its_Own_Route()
+    {
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)],
+                          links: [new(1, -1, 2, true, "Direct Select")],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var output = scene.Nodes.Single(n => n.IsInOutputBand);
+
+        var last = scene.Connections.Single(c => c.Target == 2).Lines[^1];
+
+        Assert.Equal((Margin, false), (scene.Nodes[0].X, last.X1 == OutputLane && last.Y2 == output.Y + output.Height));
+    }
+
+    [Fact]
+    public void Placing_New_Values_Keeps_The_Output_Band()
+    {
+        var laidOut = Build([Item(0, -1), OutputItem(1)], direction: TraceCompileDirection.LeftRight);
+
+        var placed = Place(laidOut, [Node(0), OutputItem(1).Node]);
+
+        Assert.Equal((true, laidOut.OutputBandHeight), (laidOut.OutputBandHeight > 0, placed.OutputBandHeight));
+    }
+
+    [Fact]
     public void A_Link_To_The_Node_Below_Leaves_From_The_Bottom_And_Enters_At_The_Top()
     {
         var scene = Build([Item(0, -1), Item(1, 0), Item(2, 0)], links: [new(1, -1, 2)], direction: TraceCompileDirection.LeftRight);
@@ -372,6 +434,28 @@ public class QueryTreeLayoutTests
         var target = scene.Nodes[0];
 
         Assert.Equal(1, scene.Lines.Count(l => IsOnEdge(l.X2, l.Y2, target) || IsOnEdge(l.X1, l.Y1, target)));
+    }
+
+    [Theory]
+    [InlineData(TraceCompileDirection.TopDown)]
+    [InlineData(TraceCompileDirection.LeftRight)]
+    public void A_Link_Into_A_Child_From_Another_Row_Of_Its_Parent_Joins_The_Line_To_The_Child(TraceCompileDirection direction)
+    {
+        var parent = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CValSwitch",
+            Detail = string.Empty,
+            Rows = [.. Enumerable.Range(0, 3).Select(i => new QueryTreeRow { Name = $"{i}", Detail = "NULL" })]
+        };
+
+        List<QueryTreeLayoutItem> items = [new(parent, -1, false), new(Node(1), 0, false, 0), new(Node(2), 0, false, 1)];
+
+        var scene = Build(items, links: [new(0, 2, 2)], direction: direction);
+
+        var child = scene.Nodes.Single(n => n.Id == 2);
+
+        Assert.Equal(1, scene.Lines.Count(l => IsOnEdge(l.X2, l.Y2, child) || IsOnEdge(l.X1, l.Y1, child)));
     }
 
     [Fact]
@@ -1016,6 +1100,33 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Container_Takes_The_Title_Icon_And_Colour_Of_The_Object_That_Starts_It()
+    {
+        var colour = Windows.UI.Color.FromArgb(0xFF, 0xFC, 0xF0, 0xF0);
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Operator = "Rowset",
+            OperatorIcon = "Database",
+            Container = 1,
+            ContainerColour = colour,
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode { Id = 2, Name = "IndexDataSetSession", Detail = string.Empty, Container = 1 };
+
+        var scene = Build([new(rowset, -1, false), new(session, 1, false, 0, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        Assert.Equal(("Rowset", "Database", (Windows.UI.Color?)colour), (container.Operator, container.OperatorIcon, container.Colour));
+    }
+
+    [Fact]
     public void A_Line_Into_An_Owned_Node_With_A_Header_Enters_From_The_Side_At_Its_Title()
     {
         var output = new QueryTreeNode { Id = 6, Name = "Output Executor", Detail = string.Empty, Operator = "Query Output", Panel = 6 };
@@ -1085,6 +1196,40 @@ public class QueryTreeLayoutTests
 
         Assert.Equal((true, true, true),
                      (panel.Y > scene.Nodes[0].Y + scene.Nodes[0].Height, panel.Y + panel.Height < child.Max(n => n.Y + n.Height), isClear));
+    }
+
+    [Fact]
+    public void A_Panel_Rises_Under_The_Owned_Box_Above_It_Clear_Of_That_Box_Side_Column()
+    {
+        var owner = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "Statement",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Query Scan" }, new QueryTreeRow { Name = "Output Executor" }]
+        };
+
+        var output = new QueryTreeNode { Id = 6, Name = "Output Executor", Detail = string.Empty, Operator = "Query Output", Panel = 6 };
+
+        var scene = Build([new(owner, -1, false),
+                           new(Node(1), 0, false, 0, IsOwned: true),
+                           Item(2, 1),
+                           new(Node(3), 2, false, IsOwned: true),
+                           new(Node(4), 2, false, IsOwned: true),
+                           new(Node(5), 2, false, IsOwned: true),
+                           new(output, 0, false, 1, IsOwned: true)],
+                          direction: TraceCompileDirection.LeftRight);
+
+        var panel = scene.Containers.Single(c => c.IsPanel);
+
+        var scan = scene.Nodes.Single(n => n.Id == 1);
+
+        var side = scene.Nodes.Where(n => n.Id is >= 2 and <= 5).ToList();
+
+        var isClear = side.TrueForAll(n => n.X > panel.X + panel.Width || n.Y > panel.Y + panel.Height || n.Y + n.Height < panel.Y);
+
+        Assert.Equal((true, true, true),
+                     (panel.Y > scan.Y + scan.Height, panel.Y < side.Max(n => n.Y + n.Height), isClear));
     }
 
     [Fact]
@@ -2304,6 +2449,9 @@ public class QueryTreeLayoutTests
     private static QueryTreeLayoutItem Item(int node, int parent) => new(Node(node), parent, false);
 
     private static QueryTreeNode Node(int node) => new() { Id = node, Name = $"Node {node}", Detail = string.Empty };
+
+    private static QueryTreeLayoutItem OutputItem(int node)
+        => new(new QueryTreeNode { Id = node, Name = "TDS Buffer", Detail = string.Empty, IsInOutputBand = true }, -1, false);
 
     private static QueryTreeLayoutItem StageItem(int node, int parent)
         => new(new QueryTreeNode { Id = node, Name = $"Stage {node}", Detail = string.Empty, IsStage = true }, parent, false);

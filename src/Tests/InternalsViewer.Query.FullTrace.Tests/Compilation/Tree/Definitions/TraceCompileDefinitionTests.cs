@@ -42,6 +42,37 @@ public class TraceCompileDefinitionTests
     public void A_Profiling_Iterator_Starts_An_Operator_Container(string className, bool expected)
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainer([className]));
 
+    [Fact]
+    public void A_Rowset_Starts_A_Pale_Red_Storage_Engine_Container_Headed_By_Its_Name_And_A_Database_Icon()
+        => Assert.Equal(new TraceCompileDefinition.ContainerRule("{Value?'Rowset'}", "#FCF0F0", "Database"),
+                        TraceCompileDefinition.Default.GetContainer(["RowsetNewSS"]));
+
+    [Fact]
+    public void An_Operator_Container_Has_No_Title_Colour_Or_Icon_Of_Its_Own()
+        => Assert.Equal(new TraceCompileDefinition.ContainerRule(null, null, null),
+                        TraceCompileDefinition.Default.GetContainer(["CQScanProfileNew"]));
+
+    [Theory]
+    [InlineData("RowsetNewSS", "Data Set Session", true)]
+    [InlineData("RowsetNewSS", "Row", true)]
+    [InlineData("RowsetNewSS", "Predicate", true)]
+    [InlineData("IndexDataSetSession", "Active Row Scanner", true)]
+    [InlineData("IndexRowScanner", "Key Range", true)]
+    [InlineData("RowsetNewSS", "First Accessor", false)]
+    public void A_Rowset_Container_Holds_Its_Session_Row_Scanner_Key_Range_And_Row(string className, string field, bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsContainerField([className], field));
+
+    [Theory]
+    [InlineData("Container|RowsetNewSS|Rowset|FCF0F0|Database")]
+    [InlineData("Container|RowsetNewSS|Rowset|#FCF0F|Database")]
+    [InlineData("Container|RowsetNewSS|Rowset|#FCF0FG|Database")]
+    [InlineData("Container|RowsetNewSS|Rowset|#FCF0F0")]
+    [InlineData("Container|RowsetNewSS|Rowset")]
+    public void A_Container_Line_It_Cannot_Read_Is_Refused(string line)
+        => Assert.Contains(line,
+                           Assert.Throws<InvalidDataException>(() => TraceCompileDefinition.Read(new StringReader($"Version|All\n{line}\n")))
+                                 .Message);
+
     [Theory]
     [InlineData("CQScanRowsetNew", "Row Bindings", true)]
     [InlineData("CStmtSelect", "Output Format", true)]
@@ -68,16 +99,42 @@ public class TraceCompileDefinitionTests
                          TraceCompileDefinition.Default.GetThirdText(["Evaluation Stack Slot"])));
 
     [Theory]
-    [InlineData("Query Run", "BTreeRow", "Page Context", true)]
+    [InlineData("Query Run", "PageContext", "Page Handle", true)]
+    [InlineData("Query Run", "BTreeRow", "Page Context", false)]
+    [InlineData("Query Run", "PageContext", "Buffer", false)]
     [InlineData("Query Run", "CQScanNew", "Inputs", false)]
     [InlineData("Query Run", "CEsExec", "Program", false)]
     [InlineData("Query Run", "CXCodeInst", "Parameter 1", false)]
     [InlineData("Query Run", "CValHash", "Partition", false)]
     [InlineData("Query Run", "CRangeEnumeratorMult", "Ranges", false)]
+    [InlineData("Query Run", "HeapRowObject", "Row Lock Owner", false)]
+    [InlineData("Query Run", "PageContext", "Lock Owner", false)]
+    [InlineData("Query Run", "LockOwner", "Lock", false)]
+    [InlineData("Query Run", "LockOwner", "Transaction", true)]
+    [InlineData("Query Run", "HeapRowObject", "Page Handle", false)]
+    [InlineData("Query Run", "PageHandle", "Buffer", false)]
+    [InlineData("Query Run", "BUF", "Latch State", false)]
     [InlineData("Execution Setup", "BTreeRow", "Page Context", false)]
     [InlineData(null, "BTreeRow", "Page Context", false)]
     public void In_A_Listed_Stage_A_Field_Starts_Off_Unless_A_Line_Names_It(string? stage, string className, string field, bool expected)
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsStartedOff(stage, [className], field));
+
+    [Fact]
+    public void A_Lock_Lists_Every_Value_It_Holds()
+        => Assert.Equal(["Resource Type", "Database Id", "Resource 0", "Resource 1", "Resource 2", "Granted Mode"],
+                        TraceCompileDefinition.Default.GetProperties(["Lock"]));
+
+    [Fact]
+    public void A_Lock_Is_Drawn_Inside_Its_Lock_Owner()
+        => Assert.Equal("Lock", TraceCompileDefinition.Default.GetNest(["LockOwner"], "Lock"));
+
+    [Fact]
+    public void A_Page_Handle_Is_Drawn_Inside_Its_Heap_Row()
+        => Assert.Equal("Page Handle", TraceCompileDefinition.Default.GetNest(["HeapRowObject"], "Page Handle"));
+
+    [Fact]
+    public void A_Buffer_Lists_Its_Latch_State()
+        => Assert.Equal(["Latch State"], TraceCompileDefinition.Default.GetProperties(["BUF"]));
 
     [Fact]
     public void A_Hash_Partition_Lists_Only_Its_Row_Count()
@@ -153,7 +210,16 @@ public class TraceCompileDefinitionTests
                            f => f.Function.Matches("CColMetaData::CCols")
                                 && f.TargetSlot == 0
                                 && f.Caller.Matches("CValOdsRow::SetDataX")
-                                && f.CallerSlot == 2
+                                && f.CallerSlot == new TraceCompileDefinition.FillSlot(2, null)
+                                && f.Label == "Direct Select");
+
+    [Fact]
+    public void A_Direct_Select_Seek_Copies_Its_Scan_Buffer_Into_The_Row_Sent_To_The_Client()
+        => Assert.Contains(TraceCompileDefinition.Default.InsideFills,
+                           f => f.Function.Matches("CColMetaData::CCols")
+                                && f.TargetSlot == 0
+                                && f.Caller.Matches("CQScanRowsetNew::SendRowDirectSelect")
+                                && f.CallerSlot == new TraceCompileDefinition.FillSlot(0, "Prefetch Buffer")
                                 && f.Label == "Direct Select");
 
     [Fact]
@@ -434,6 +500,18 @@ public class TraceCompileDefinitionTests
     }
 
     [Fact]
+    public void A_Switch_Takes_The_Value_Of_Its_Values_And_A_Static_Null_Reads_As_Null()
+        => Assert.Equal((true, "NULL"),
+                        (TraceCompileDefinition.Default.GetValueFields(["CValSwitch"]).Contains("Values"),
+                         TraceCompileDefinition.Default.GetValueText(["CValQPNull"], _ => null)));
+
+    [Fact]
+    public void A_Switch_Shows_Its_Values_Inside_It_Without_Embedding_Them_Everywhere()
+        => Assert.Equal((true, false),
+                        (TraceCompileDefinition.Default.IsEmbedded(["CValSwitch"], "Values"),
+                         TraceCompileDefinition.Default.IsEmbedded(["CValConstXVar"])));
+
+    [Fact]
     public void An_In_Row_Value_Is_Named_By_Its_Reference_And_Lists_The_Record_It_Read()
     {
         var definition = TraceCompileDefinition.Default;
@@ -550,16 +628,50 @@ public class TraceCompileDefinitionTests
                         (TraceCompileDefinition.Default.GetStart("Query Run"), TraceCompileDefinition.Default.GetStart("Execution Setup")));
 
     [Fact]
+    public void An_Output_Program_Writes_Into_The_Statement_Row_On_Every_Row_It_Sends()
+        => Assert.Contains(TraceCompileDefinition.Default.FillWriters,
+                           w => w.Function.Matches("CColMetaData::PtiVirtual")
+                                && w.TargetSlot == 0
+                                && w.Caller.Matches("SetMultData")
+                                && w.CallerSlot == new TraceCompileDefinition.FillSlot(0, null));
+
+    [Fact]
     public void A_Direct_Select_Client_Row_Lists_The_Row_It_Sends()
         => Assert.Contains(TraceCompileDefinition.Default.FillWriters,
-                           w => w.Function.Matches("CColMetaData::CCols") && w.Caller.Matches("CValOdsRow::SetDataX") && w.CallerSlot == 0);
+                           w => w.Function.Matches("CColMetaData::CCols")
+                                && w.Caller.Matches("CValOdsRow::SetDataX")
+                                && w.CallerSlot == new TraceCompileDefinition.FillSlot(0, null));
+
+    [Fact]
+    public void A_Direct_Select_Seek_Writes_The_Row_It_Sends_Through_Its_Client_Row()
+        => Assert.Contains(TraceCompileDefinition.Default.FillWriters,
+                           w => w.Function.Matches("CColMetaData::CCols")
+                                && w.TargetSlot == 0
+                                && w.Caller.Matches("CQScanRowsetNew::SendRowDirectSelect")
+                                && w.CallerSlot == new TraceCompileDefinition.FillSlot(0, "Client Row"));
+
+    [Theory]
+    [InlineData("Fill Writer|Function|0|Caller|1.Held Object")]
+    [InlineData("Fill Inside|Function|0|Caller|1.Held Object|Label")]
+    public void A_Fill_Caller_Slot_Can_Name_A_Field_Of_Its_Object(string line)
+    {
+        const string required = "Version|All\nStages|Compilation\nLink Depth|6\nBinding|Function|0|Reference|Interface|Value|Bound Value\n";
+
+        var definition = TraceCompileDefinition.Read(new StringReader($"{required}{line}\n"));
+
+        Assert.Equal(new TraceCompileDefinition.FillSlot(1, "Held Object"),
+                     definition.FillWriters.Select(w => w.CallerSlot).Concat(definition.InsideFills.Select(f => f.CallerSlot)).Single());
+    }
 
     [Theory]
     [InlineData("IndexDataSetSession::FetchRowByKeyValueInternal")]
     [InlineData("HeapDataSetSession::FetchRowByKeyValueInternal")]
     public void A_Key_Fetch_Fills_Its_Scan_Buffer_With_The_Row_It_Copies(string caller)
         => Assert.Contains(TraceCompileDefinition.Default.InsideFills,
-                           f => f.Function.Matches("memcpy") && f.TargetSlot == 0 && f.Caller.Matches(caller) && f.CallerSlot == 3);
+                           f => f.Function.Matches("memcpy")
+                                && f.TargetSlot == 0
+                                && f.Caller.Matches(caller)
+                                && f.CallerSlot == new TraceCompileDefinition.FillSlot(3, null));
 
     [Theory]
     [InlineData("Field|CQScanHash|Inputs|Owned")]

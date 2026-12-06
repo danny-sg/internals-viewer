@@ -1,6 +1,7 @@
 using InternalsViewer.Query.FullTrace.Replay.Functions;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Replay.Functions;
@@ -42,6 +43,14 @@ public class ReplayFunctionScanTests
         var functions = Scan(("CQScanRangeNew::Open(unsigned __int64 *)", "?Open@CQScanRangeNew@@UEAAXPEA_K@Z"));
 
         Assert.Equal([new InstanceMethod(Function, 0)], functions.InstanceMethods);
+    }
+
+    [Fact]
+    public void A_Function_The_Pool_Table_Names_Is_A_Pool_Function()
+    {
+        var functions = Scan(("LockManager::GetLockOwnerBlocks(void)", "?GetLockOwnerBlocks@LockManager@@QEAAPEAVLockOwner@@XZ"));
+
+        Assert.Equal(new PoolFunction("LockManager::GetLockOwnerBlocks", "LockOwner"), functions.PoolFunctions[Function]);
     }
 
     private static ReplayFunctionTable Scan(params (string Signature, string DecoratedName)[] symbols)

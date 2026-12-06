@@ -44,5 +44,7 @@ internal sealed record ReplayCapture(CallNode[] CallNodes,
 {
     public MemoryBlock[] BufferBlocks { get; init; } = [];
 
+    public ReplayBufferSnapshot[] BufferSnapshots { get; init; } = [];
+
     public StackSnapshotResult StackSnapshots { get; init; } = StackSnapshotResult.Empty;
 }

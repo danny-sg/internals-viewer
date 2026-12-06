@@ -107,6 +107,10 @@ Version|All
 #     not a Property start off, and the others start on. A field turned on whose object is a node type the stage does
 #     not show still draws a box for that object, without following its fields, such as an iterator's plan object once
 #     the query runs.
+#   Embed
+#     the objects Field of a Class object leads to are shown inside its box, as an Embed line shows a class, such as the
+#     values a switch chooses between. An object reached from more than one place is shown once as a box of its own, and
+#     the other elements of the array stay inside, listed with it in index order.
 #   No Fill Line
 #     a Fill into what Field leads to draws no line, such as a scan's prefetch buffer, which the scan's rowset fills.
 #     Both hang from the scan, so the line adds nothing.
@@ -114,6 +118,10 @@ Version|All
 #     the line to what Field leads to only shows that the Class object holds it, and a data path never runs along it,
 #     such as a scan's prefetch buffer and the client row the scan sends a direct select through. The values reach them
 #     along fill lines instead.
+#   Origin
+#     Field is where the pointer to an object is first set, and other fields copy it from there, such as the current row
+#     of a heap data set session, which its rowset copies to its own row. When several fields lead to the object, it
+#     hangs from Field and the others link to it. When Field is empty, the object hangs from the field that holds it.
 #   Container
 #     the object Field of a Class object leads to joins the container that Class object is in, such as the iterator a
 #     profiling iterator leads to through Inputs and the iterator's prefetch buffer.
@@ -132,7 +140,8 @@ Version|All
 #   Current, Current:<List Field>
 #     Field of a Class object points at the list element it is working on, such as the instruction an executor is running.
 #     That element's row is highlighted, and the object lists Field with the element's index. With List Field, Field
-#     points at a number instead, the index of the element of List Field in use, such as the value a switch returns.
+#     points at a number instead, the index of the element of List Field in use, such as the value a switch returns. A
+#     Value line on List Field then takes only the value of that element.
 #   Step, Step:<Turned On>
 #     a box for a Class object has step buttons before its title that move the playhead to the previous or the next time
 #     Field changes, such as an executor moving between its instructions. A button is greyed out when Field does not
@@ -232,11 +241,13 @@ Version|All
 #     a call to Function made inside a call to Caller fills the memory in its Target Slot for the object in the caller's
 #     Caller Slot. A line leads to what it last filled from that object, or from the object under it that sends what it
 #     writes, as a Sends To line names, such as the client row a direct select scan writes the row sent to the client
-#     through, or the client row an output program writes it through.
+#     through, or the client row an output program writes it through. Caller Slot can name a field of that object after
+#     a full stop, such as 0.Client Row, for a caller that writes through an object it holds rather than one it is passed.
 # Fill Inside|<Function Pattern>|<Target Slot>|<Caller Pattern>|<Caller Slot>|<Label>
 #     a call to Function made directly inside a call to Caller writes into the memory in its Target Slot for the object
 #     in the caller's Caller Slot, such as the copy a key lookup makes of the row it found into its scan's prefetch
-#     buffer. It is drawn and followed like a Fill. Label is optional.
+#     buffer. It is drawn and followed like a Fill. Label is optional. Caller Slot can name a field of that object, as in
+#     a Fill Writer line, such as the scan's prefetch buffer a direct select seek sends its row from.
 # No Fill|<Function Pattern>|<Return Value>
 #     a call to Function that returns Return Value, in hex, writes nothing, so it is not a Fill, such as the fetch that
 #     finds a rowset has no more rows. The fill before it stays the latest.
@@ -254,13 +265,20 @@ Version|All
 #     Node Types also include Stage, Linked Object and Embedded Object here.
 #     [Text] is left out when a key in it has no value or a number of 0 or less, without leaving out the part around it.
 # Container|<Class>
+# Container|<Class>|<Title>|<Colour>|<Icon>
 #     an object of Class starts a container, such as a plan operator's profiling iterator. The container is drawn round
 #     its members with 6 pixels of padding, and lines that do not lead to one of its members route around it.
+#     Title, Colour and Icon are optional. Title is written like the Text title for the object that starts the container,
+#     and heads the container in place of an operator name, such as the HoBt a rowset reads. Colour is the container's
+#     background as #RRGGBB, such as the storage engine's pale red. Icon names a plan icon drawn before the title in
+#     place of an operator's icon, such as the storage engine's Database cylinder.
 # Detach|<Class>
 #     a box of Class hangs directly from the stage rather than from the object that leads to it, which links to it
 #     instead, such as the row sent to the client. When the stage writes into it, as a Fill Writer line finds, it hangs
 #     from the object that last sent what was written instead, and nothing else links to it. It is then drawn below that
-#     object and on its panel.
+#     object and on its panel. The Execution Trace draws it in the Output band across the top instead, linked from that
+#     object, and its Output button hides it. A line into the band runs to the left edge and then up, unless it has a
+#     label, such as the Direct Select line from a scan.
 # Holds|<Class>
 #     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
 #     path counts it as where the value is held, such as the table value a hash join probe reads.
@@ -500,6 +518,9 @@ Interface|CValComp|CValRef|CValRefComp|Interface|Owner
 Field|AccBindings|HoBt Id|Property
 Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
+Field|BTreeRow|Lock Owner|Own,Container
+Field|BTreeRow|Page Context|Nest:Page Context
+Field|BUF|Latch State|Property
 Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
 Field|CEsExec|Program|Own,No Row,Container
@@ -600,7 +621,7 @@ Field|CValSetRange|Rowset|Link
 Field|CValSSInRow|Rowset|Link
 Field|CValSSInRow|Accessor|Own,Collapse
 Field|CValSSTable|Rowset|Link
-Field|CValSwitch|Values|On
+Field|CValSwitch|Values|On,Embed
 Field|CValSwitch|Selector|Current:Values
 Field|CXCodeInst|Stack Change|Stack
 Field|CXCodeInst|Operands|Container
@@ -610,12 +631,34 @@ Field|CXStmtQuery|Query Scan|On,Own
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
+Field|HeapDataSetSession|Active Row Scanner|Nest:Active Row Scanner
+Field|HeapDataSetSession|Current Row|Own,Container,Origin
 Field|HeapRowObject|HoBt Id|Property
 Field|HeapRowObject|Execution Context|Optional
-Field|RowsetNewSS|Data Set Session|Skip
+Field|HeapRowObject|Row Lock Owner|Own,Container
+Field|HeapRowObject|Page Lock Owner|Own,Container
+Field|HeapRowObject|Page Handle|Nest:Page Handle
+Field|HeapRowScanner|Page Scanner|Own,Container
+Field|IndexDataSetSession|Active Row Scanner|Own,Right,Container
+Field|IndexRowScanner|Key Range|Own,Right,Container
+Field|IndexRowScanner|Root Page|Property
+Field|Lock|Resource Type|Property
+Field|Lock|Database Id|Property
+Field|Lock|Resource 0|Property
+Field|Lock|Resource 1|Property
+Field|Lock|Resource 2|Property
+Field|Lock|Granted Mode|Property
+Field|LockOwner|Lock|Nest:Lock
+Field|LockOwner|Mode|Property
+Field|PageContext|Buffer|Own,Right,Container
+Field|PageContext|Lock Owner|Own,Container
+Field|PageHandle|Buffer|Own,Right,Container,Origin
+Field|PageHandle|IAM Page|Property
+Field|PageHandle|Page|Property
+Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
-Field|RowsetNewSS|Predicate|Collapse
-Field|RowsetNewSS|Row|Own
+Field|RowsetNewSS|Predicate|Collapse,Container
+Field|RowsetNewSS|Row|Own,Container
 Field|RowsetNewSS|First Accessor|Optional
 Field|RowsetNewSS|Last Accessor|Optional
 Field|RowsetSorted|Sort Descriptor|Own
@@ -649,18 +692,20 @@ List|CRelOp_FromList
 List|CBndOutputs
 List|CRangeEnumeratorMult
 List|CColMetaDataCached
-List|CValSwitch
 Detach|CColMetaDataCached
 Holds|CValSSTable
 Sends To|CValOdsRow
 Container|CQScanProfileNew
 Container|CQScanLightProfileNew
+Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database
 List|Prefetch Buffer
 Value|CTableMetadata|Name
 Value|CIndex|Name
 Value|CIndex|Table
 Value|CScaOp_Intrinsic|Function
 Value|CXCodeInst|Operands
+Value|CValSwitch|Values
+Value|CValQPNull|{'NULL'}
 Value|CObjName|{Schema}.{Name}
 Value|CObjName|{Name}
 Binding|*::PvalInvokeSpecific|0|CValRefComp|Interface|CValRef|Bound Value
@@ -670,8 +715,10 @@ Fill|RowsetSorted::GetData|0|3
 Fill|RowsetTopN::GetData|0|3
 Fill|CColMetaData::CCols|1|0
 Fill Writer|CColMetaData::CCols|0|CValOdsRow::SetDataX|0
-Fill Writer|CColMetaData::CCols|0|SetMultData|0
+Fill Writer|CColMetaData::CCols|0|CQScanRowsetNew::SendRowDirectSelect|0.Client Row
+Fill Writer|CColMetaData::PtiVirtual|0|SetMultData|0
 Fill Inside|CColMetaData::CCols|0|CValOdsRow::SetDataX|2|Direct Select
+Fill Inside|CColMetaData::CCols|0|CQScanRowsetNew::SendRowDirectSelect|0.Prefetch Buffer|Direct Select
 Path|Direct Select|CXStmtQuery|Query Scan.Query Scan Context.Direct Select|Yes
 Fill Inside|memcpy|0|IndexDataSetSession::FetchRowByKeyValueInternal|3
 Fill Inside|memcpy|0|HeapDataSetSession::FetchRowByKeyValueInternal|3

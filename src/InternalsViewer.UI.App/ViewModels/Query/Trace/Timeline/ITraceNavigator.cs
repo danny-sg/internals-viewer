@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
@@ -21,6 +22,8 @@ public interface ITraceNavigator
     void Search(string text);
 
     void OpenBufferPage(TraceBufferReference reference);
+
+    void OpenPage(PageAddress pageAddress);
 
     void OpenMemory(int block, ulong address, TracePosition position, int length = 1);
 

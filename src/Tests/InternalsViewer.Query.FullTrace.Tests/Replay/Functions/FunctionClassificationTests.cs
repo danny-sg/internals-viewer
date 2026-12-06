@@ -80,6 +80,20 @@ public class FunctionClassificationTests
         Assert.Equal(BufferPoolFunctionType.Get, folded.BufferPoolFunction);
     }
 
+    [Fact]
+    public void The_First_Pool_Function_At_An_Address_Is_Kept()
+    {
+        var lockBlocks = new PoolFunction("LockManager::GetLockBlocks", "Lock");
+
+        var ownerBlocks = new PoolFunction("LockManager::GetLockOwnerBlocks", "LockOwner");
+
+        var folded = Fold(Classification(),
+                          Classification() with { PoolFunction = lockBlocks },
+                          Classification() with { PoolFunction = ownerBlocks });
+
+        Assert.Equal(lockBlocks, folded.PoolFunction);
+    }
+
     private static FunctionClassification Fold(params FunctionClassification[] classifications)
     {
         var functions = new Dictionary<uint, FunctionClassification>();

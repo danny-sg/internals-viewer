@@ -52,6 +52,8 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public double MainWidth { get; set; }
 
+    public double MainHeight { get; set; }
+
     public double ContainedWidth { get; set; }
 
     public double OwnedWidth { get; set; }
@@ -67,6 +69,8 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
     public double SideShift { get; set; }
 
     public double OutsideGap { get; set; }
+
+    public double Rise { get; set; }
 
     public double CornerLeft { get; set; }
 

@@ -3,6 +3,7 @@ using System.Text;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Memory;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture;
 using InternalsViewer.Query.FullTrace.Memory.History.Enums;
@@ -484,6 +485,36 @@ public class MemoryHistoryBuilderTests
                                                                  null).Build(watched);
 
         Assert.Equal((1, 0, 1), (counts.CapturedCount, counts.BufferPoolCount, store.Blocks[0].WriteCount));
+    }
+
+    [Fact]
+    public void A_Buffer_Descriptor_Starts_From_The_Bytes_Its_Fetch_Returned_Without_Hiding_What_The_Fetch_Wrote()
+    {
+        var (timeline, _) = BuildTimeline();
+
+        var watched = Watched((Hit(65, Owned + 0x58, 4), [3, 0, 0, 0]), (Hit(80, Owned, 1), [0x21]));
+
+        var bytes = new byte[0x60];
+
+        bytes[0] = 0x20;
+
+        bytes[0x58] = 3;
+
+        var (store, _) = new MemoryHistoryBuilder([new MemoryHistoryAllocation(Block(Owned, 0xC0, from: 60), false, IsBuffer: true)],
+                                                  [0],
+                                                  new Dictionary<ulong, TracePosition>(),
+                                                  timeline,
+                                                  bufferSnapshots: [new ReplayBufferSnapshot(Owned, Thread, At(60), At(70), bytes)])
+            .Build(watched);
+
+        var writes = store.GetWrites(0);
+
+        Assert.Equal([(At(65), 0x58, 4, MemoryHistoryAccessType.Initialised, 4),
+                      (At(70), 0, 0x58, MemoryHistoryAccessType.Initialised, 4),
+                      (At(70), 0x5C, 4, MemoryHistoryAccessType.Initialised, 4),
+                      (At(80), 0, 1, MemoryHistoryAccessType.Changed, 0)],
+                     writes.Select(w => (w.Position, w.Offset, (int)w.Length, w.Type, w.ReplayNodeIndex)));
+        Assert.Equal((0x20, 3), (store.GetBytes(writes[1])[0], store.GetImage(0, 2).Data[0x58]));
     }
 
     [Fact]

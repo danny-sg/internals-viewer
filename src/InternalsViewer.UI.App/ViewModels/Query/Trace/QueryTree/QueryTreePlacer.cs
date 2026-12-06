@@ -151,13 +151,22 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                 }
                 else
                 {
-                    y += RowGap + child.GetDropLift(false) + child.Above + GetBranchGap(upper, child.Container);
+                    var start = y;
+
+                    y += RowGap + child.GetDropLift(false) + child.Above + GetBranchGap(upper, child.Container) - child.Rise;
 
                     Place(child, GetLeft(child), y);
 
                     y += child.Height;
 
-                    upper = child.BottomContainer;
+                    if (y > start)
+                    {
+                        upper = child.BottomContainer;
+                    }
+                    else
+                    {
+                        y = start;
+                    }
                 }
 
                 var target = child.Node;

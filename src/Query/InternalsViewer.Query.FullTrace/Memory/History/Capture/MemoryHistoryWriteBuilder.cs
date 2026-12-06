@@ -94,6 +94,15 @@ internal sealed class MemoryHistoryWriteBuilder(WatchedBlockIndex lookup, WatchH
         AddChanges(hit, block, (int)(hit.Address - lookup.Blocks[block].Address), bytes);
     }
 
+    public void ApplyBufferSnapshot(ChunkHit hit, TracePosition start, ReadOnlySpan<byte> bytes)
+    {
+        Writer = GetWriter(hit with { Position = start });
+
+        LastInitialised = null;
+
+        Apply(hit, bytes);
+    }
+
     private (bool IsInBlock, bool IsBufferPool) Apply(ChunkHit hit, ReadOnlySpan<byte> bytes)
     {
         var address = hit.Address;

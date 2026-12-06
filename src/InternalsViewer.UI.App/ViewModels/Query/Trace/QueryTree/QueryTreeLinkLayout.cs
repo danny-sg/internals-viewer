@@ -23,6 +23,10 @@ internal sealed class QueryTreeLinkLayout
 
     private const double LabelOffset = 2;
 
+    private const long LaneTurnId = long.MinValue;
+
+    private const double LaneTurnWidth = 1;
+
     public QueryTreeLinkLayout(QueryTreeLayoutTree tree,
                                QueryTreeSceneBuilder scene,
                                QueryTreeFlow flow,
@@ -55,6 +59,13 @@ internal sealed class QueryTreeLinkLayout
                 continue;
             }
 
+            if (tree.IsLaneLink(link))
+            {
+                LaneLinks.Add(link);
+
+                continue;
+            }
+
             var route = RouteLink(link)!;
 
             AddRoute(route);
@@ -73,7 +84,21 @@ internal sealed class QueryTreeLinkLayout
 
     private QueryTreeSceneBuilder Scene { get; }
 
+    private List<QueryTreeLink> LaneLinks { get; } = [];
+
     public HashSet<QueryTreeConnection> GetConnections() => [.. Routes.Select(r => r.Connection)];
+
+    public void RouteLaneLinks()
+    {
+        foreach (var link in LaneLinks)
+        {
+            var route = RouteByLane(link);
+
+            AddRoute(route);
+
+            Routes.Add(route);
+        }
+    }
 
     public QueryTreeLinkRoute? RouteLink(QueryTreeLink link, bool isRerouting = false)
     {
@@ -209,6 +234,45 @@ internal sealed class QueryTreeLinkLayout
         route.Add(new QueryTreeLine(lane, toY, toX, toY, false));
 
         return route;
+    }
+
+    private QueryTreeLinkRoute RouteByLane(QueryTreeLink link)
+    {
+        var (source, target) = (Tree.ById[link.Source].Node, Tree.ById[link.Target].Node);
+
+        var middle = source.Y + GetRowMiddle(source, link.Row);
+
+        var turn = new QueryTreeNode
+        {
+            Id = LaneTurnId,
+            Name = string.Empty,
+            Detail = string.Empty,
+            X = OutputLane - LaneTurnWidth,
+            Y = middle - QueryTreeNode.HeaderHeight / 2,
+            Width = LaneTurnWidth,
+            Height = QueryTreeNode.HeaderHeight
+        };
+
+        var route = Router.Route(source, link.Row, turn, link.IsDotted, from: link.From, to: link.To, isRightEntryOnly: true);
+
+        List<QueryTreeLine> path = route?.Path ?? [new QueryTreeLine(source.X, middle, OutputLane, middle, false)];
+
+        var end = path[^1];
+
+        var lines = GetStyled([.. path, new QueryTreeLine(end.X2, end.Y2, end.X2, target.Y + target.Height, false)], link.IsDotted);
+
+        var connection = new QueryTreeConnection(link.Source,
+                                                 link.Row,
+                                                 link.Target,
+                                                 lines,
+                                                 source.Rows.ElementAtOrDefault(link.Row)?.IsOutput == true,
+                                                 link.IsDotted,
+                                                 target.IsOutside,
+                                                 link.TargetRow,
+                                                 link.From,
+                                                 link.To);
+
+        return new QueryTreeLinkRoute(link, lines, connection, null);
     }
 
     private (bool IsRightExitOnly, bool IsRightEntryOnly) GetSides(QueryTreeLink link)
