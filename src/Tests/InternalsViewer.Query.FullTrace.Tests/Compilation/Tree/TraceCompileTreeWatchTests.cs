@@ -47,6 +47,14 @@ public class TraceCompileTreeWatchTests
     }
 
     [Fact]
+    public void A_Hit_Names_The_Write_That_Made_It()
+    {
+        var tree = BuildTree(Build([Block(First, 0x10)], [(2, First, [1]), (20, First, [2]), (40, First, [3])]));
+
+        Assert.Equal([1, 2], tree.GetHits([CreatePath(0, 0, 1)], At(0), At(100)).Select(h => h.Write));
+    }
+
+    [Fact]
     public void A_Hit_Is_After_The_Start_And_Up_To_The_End_Of_Its_Range()
     {
         var tree = BuildTree(Build([Block(First, 0x10)], [(2, First, [1]), (20, First, [2]), (40, First, [3]), (60, First, [4])]));
@@ -194,7 +202,7 @@ public class TraceCompileTreeWatchTests
                                                List<TraceCompileWatchPath> paths,
                                                TracePosition after,
                                                TracePosition to)
-        => [.. tree.GetHits(paths, after, to).Select(h => h.Position)];
+        => [.. tree.GetHits(paths, after, to).Select(h => h.Point.Position)];
 
     private static TraceCompileWatchPath CreatePath(int block, int offset, int length)
         => new(new TraceCompileWatch(block, offset, length), [], length);

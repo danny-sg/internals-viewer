@@ -78,6 +78,14 @@ public sealed partial class QueryTreeControl
 
     private const float LabelInset = 2;
 
+    private const float TabIconWidth = 9;
+
+    private const float TabIconHeight = 7;
+
+    private const float TabIconTabWidth = 4;
+
+    private const float TabIconTabHeight = 2;
+
     private const string Ellipsis = "\u2026";
 
     private const float StepWidthShare = 0.9f;
@@ -357,10 +365,14 @@ public sealed partial class QueryTreeControl
                 DrawOperator(canvas, container.OperatorIcon, name, rect, unit);
             }
 
-            if (container.Toggle is not null)
-            {
-                var space = QueryTreeNode.ChevronSpace + ChevronMargin;
+            var space = QueryTreeNode.ChevronSpace + ChevronMargin;
 
+            if (container.IsInTab)
+            {
+                DrawTabIcon(canvas, rect.Right, rect.MidY, space, unit);
+            }
+            else if (container.Toggle is not null)
+            {
                 DrawChevron(canvas, rect.Right, rect.MidY, space, 0, container.IsCollapsed ? -1 : 1, unit);
             }
         }
@@ -1604,7 +1616,11 @@ public sealed partial class QueryTreeControl
                                 Paints.TextPaint);
             }
 
-            if (row.IsLinked)
+            if (row.IsInTab)
+            {
+                DrawTabIcon(canvas, valueRight, rowTop + RowHeight * unit / 2, QueryTreeNode.ChevronSpace, unit);
+            }
+            else if (row.IsLinked)
             {
                 DrawRowChevron(canvas, valueRight, GetRowTop(node, rect, index, unit) + RowHeight * unit / 2, row.IsCollapsed, unit);
             }
@@ -1649,7 +1665,7 @@ public sealed partial class QueryTreeControl
                           baseline);
             }
 
-            var isHovered = ReferenceEquals(row, HoveredRow) || IsMarkedRow(node, index);
+            var isHovered = ReferenceEquals(row, HoveredRow) && HoveredLabel is null || IsMarkedRow(node, index);
 
             if (!isHovered)
             {
@@ -1668,6 +1684,28 @@ public sealed partial class QueryTreeControl
 
             canvas.DrawRect(new SKRect(cellLeft + inset, top + inset, rect.Right - inset, bottom - inset), Paints.Stroke);
         }
+
+        DrawLabelScope(canvas, node, rect, columns, unit, thickness);
+    }
+
+    private void DrawLabelScope(SKCanvas canvas, QueryTreeNode node, SKRect rect, RowColumns columns, float unit, float thickness)
+    {
+        if (HoveredLabel is not { Depth: > 0 } label || GetRowIndex(node, label) is not (>= 0 and var index))
+        {
+            return;
+        }
+
+        var (top, _) = GetRowBounds(node, rect, index, unit);
+
+        var (_, bottom) = GetRowBounds(node, rect, index + QueryTreeRowLabel.GetSpan(node.Rows, index) - 1, unit);
+
+        var left = GetCellLeft(rect, columns, label.Depth - 1);
+
+        Paints.Stroke.Color = Paints.Accent;
+
+        Paints.Stroke.StrokeWidth = thickness;
+
+        canvas.DrawRect(new SKRect(left + thickness, top + thickness, rect.Right - thickness, bottom - thickness), Paints.Stroke);
     }
 
     private void DrawExpressionIcon(SKCanvas canvas, float left, float middle, float unit)
@@ -1754,6 +1792,41 @@ public sealed partial class QueryTreeControl
 
     private void DrawRowChevron(SKCanvas canvas, float right, float middle, bool isCollapsed, float unit)
         => DrawChevron(canvas, right, middle, QueryTreeNode.ChevronSpace, isCollapsed ? 1 : -1, 0, unit);
+
+    private void DrawTabIcon(SKCanvas canvas, float right, float middle, double space, float unit)
+    {
+        var left = right - (float)space * unit / 2 - TabIconWidth * unit / 2;
+
+        var top = middle - TabIconHeight * unit / 2;
+
+        var (iconRight, bottom) = (left + TabIconWidth * unit, top + TabIconHeight * unit);
+
+        var (tabRight, tabBottom) = (left + TabIconTabWidth * unit, top + TabIconTabHeight * unit);
+
+        Paints.ChevronStroke.Color = Paints.Heading;
+
+        Paints.ChevronStroke.StrokeWidth = Math.Max(1, 1.2f * unit);
+
+        var builder = Paints.PathBuilder;
+
+        builder.MoveTo(left, bottom);
+
+        builder.LineTo(left, top);
+
+        builder.LineTo(tabRight, top);
+
+        builder.LineTo(tabRight, tabBottom);
+
+        builder.LineTo(iconRight, tabBottom);
+
+        builder.LineTo(iconRight, bottom);
+
+        builder.Close();
+
+        using var path = builder.Detach();
+
+        canvas.DrawPath(path, Paints.ChevronStroke);
+    }
 
     private void DrawHeadings(SKCanvas canvas, QueryTreeRow row, RowColumns columns, float baseline, float right)
     {

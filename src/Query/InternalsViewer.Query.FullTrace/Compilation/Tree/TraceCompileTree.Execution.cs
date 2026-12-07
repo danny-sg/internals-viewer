@@ -4,6 +4,7 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
@@ -17,6 +18,10 @@ public sealed partial class TraceCompileTree
         = new();
 
     private ConcurrentDictionary<(int Root, string Fields), TraceCompileRunMap> RunMaps { get; } = new();
+
+    private ConcurrentDictionary<(int Root, int Block, int Offset, int Length, bool IsZeroUnset), bool> RunValues { get; } = new();
+
+    private ConcurrentDictionary<(int Root, string Fields, string Path, string ClassName, ulong Address), bool> RunObjects { get; } = new();
 
     internal List<TraceCompileTreeObject> GetStarts(int root)
     {
@@ -43,6 +48,22 @@ public sealed partial class TraceCompileTree
 
         return RunMaps.GetOrAdd((root, fields.Signature), _ => Survey(root, fields));
     }
+
+    internal bool HasRunValue(int root, ulong slot, MemoryField field, TracePosition at)
+    {
+        if (Store.GetBlock(slot, at) is not (>= 0 and var block))
+        {
+            return false;
+        }
+
+        var offset = (int)(slot - Store.Blocks[block].Address);
+
+        return RunValues.GetOrAdd((root, block, offset, field.Length, IsZeroUnset(field)),
+                                  k => FindRunValue(k.Root, slot, k.Block, k.Offset, k.Length, k.IsZeroUnset));
+    }
+
+    internal bool IsUsedInRun(int root, TraceCompileFields fields, string path, string className, ulong address, Func<bool> findUse)
+        => RunObjects.GetOrAdd((root, fields.Signature, path, className, address), _ => findUse());
 
     private TraceCompileRunMap Survey(int root, TraceCompileFields fields)
     {
@@ -125,4 +146,34 @@ public sealed partial class TraceCompileTree
 
         return addresses;
     }
+
+    private bool FindRunValue(int root, ulong slot, int block, int offset, int length, bool isZeroUnset)
+    {
+        var span = Stages[root].Span;
+
+        var positions = Store.GetWrites(block, offset, length, span.From.Position, span.To.Position)
+                             .Select(w => w.Position)
+                             .Prepend(span.From.Position);
+
+        var value = new byte[length];
+
+        foreach (var position in positions)
+        {
+            if (new MemoryHistoryReader(Store, position).Read(slot, value) == length
+                && (!isZeroUnset || value.AsSpan().ContainsAnyExcept((byte)0)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsZeroUnset(MemoryField field)
+        => field.Target is not null
+           || field.IsPointer
+           || field.IsFunction
+           || field.IsText
+           || field.IsLiteral
+           || field.Format is { IsPage: true } or { IsId: true };
 }

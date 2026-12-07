@@ -22,6 +22,6 @@ internal static class QueryTreeGeometry
             ? FoldedHeight / 2
             : node.TitleTop + QueryTreeNode.HeaderHeight / 2;
 
-    private static bool IsFolded(QueryTreeNode node) 
+    public static bool IsFolded(QueryTreeNode node)
         => node is { IsContainerCollapsed: true, Operator: not null };
 }

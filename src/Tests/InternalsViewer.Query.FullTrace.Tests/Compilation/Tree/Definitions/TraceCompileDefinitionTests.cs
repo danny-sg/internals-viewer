@@ -166,8 +166,8 @@ public class TraceCompileDefinitionTests
     }
 
     [Fact]
-    public void A_Buffer_Lists_Its_Page_And_Latch_State()
-        => Assert.Equal(["Page", "Latch State"], TraceCompileDefinition.Default.GetProperties(["BUF"]));
+    public void A_Buffer_Lists_Only_Its_Latch_State()
+        => Assert.Equal(["Latch State"], TraceCompileDefinition.Default.GetProperties(["BUF"]));
 
     [Fact]
     public void A_Hash_Partition_Lists_Only_Its_Row_Count()

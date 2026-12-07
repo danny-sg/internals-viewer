@@ -62,6 +62,8 @@ public sealed class QueryTreeRow
 
     public bool IsListCollapsed { get; set; }
 
+    public bool IsInTab { get; set; }
+
     public Action? ToggleList { get; set; }
 
     public Action? Toggle { get; set; }
@@ -69,6 +71,12 @@ public sealed class QueryTreeRow
     public Action? ExpandAll { get; set; }
 
     public Action? CollapseAll { get; set; }
+
+    public Action? OpenTab { get; set; }
+
+    public Action? OpenObjectTab { get; set; }
+
+    public Action? OpenLabelTab { get; set; }
 
     public Action? Open { get; init; }
 

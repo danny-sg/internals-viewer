@@ -58,6 +58,7 @@ syntax highlighting) and then run.
 | **Execute** | Runs the query and traces its execution. |
 | **Clear Buffer Pool** | Empties SQL Server's in-memory page cache before running, exposing the physical reads the query requires. |
 | **Disable Read-Ahead** | Turns off SQL Server's read-ahead prefetching, so reads appear one page at a time on the timeline. |
+| **Full Trace** | Records the query with Full Trace, the same as **Record Full Trace** on the Trace menu. Red while it is on, and only there when WinDbg with Time Travel Debugging is installed. |
 | **Messages** | Shows the row count and any error messages from the run. |
 
 > **Concept: buffer pool and read-ahead**

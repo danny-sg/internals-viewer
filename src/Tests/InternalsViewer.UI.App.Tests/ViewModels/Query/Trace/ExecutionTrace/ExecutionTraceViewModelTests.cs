@@ -1,7 +1,20 @@
+using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace;
+using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
+using InternalsViewer.UI.App.Models;
+using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
+using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.ExecutionTrace;
 
@@ -22,9 +35,9 @@ public class ExecutionTraceViewModelTests
     [Fact]
     public void Next_And_Previous_Breakpoint_Go_To_The_Nearest_Hit()
     {
-        TracePoint[] hits = [Row(10), Row(20), Row(30)];
+        TraceCompileWatchHit[] hits = [Hit(10), Hit(20), Hit(30)];
 
-        Assert.Equal((Row(30), Row(10), Row(20), Row(10), (TracePoint?)null),
+        Assert.Equal((Hit(30), Hit(10), Hit(20), Hit(10), (TraceCompileWatchHit?)null),
                      (ExecutionTraceViewModel.GetAdjacentHit(hits, At(20), true),
                       ExecutionTraceViewModel.GetAdjacentHit(hits, At(20), false),
                       ExecutionTraceViewModel.GetAdjacentHit(hits, At(15), true),
@@ -35,9 +48,9 @@ public class ExecutionTraceViewModelTests
     [Fact]
     public void Play_Stops_At_The_First_Hit_After_The_Previous_Playhead()
     {
-        TracePoint[] hits = [Row(10), Row(20), Row(30)];
+        TraceCompileWatchHit[] hits = [Hit(10), Hit(20), Hit(30)];
 
-        Assert.Equal((Row(20), Row(20), (TracePoint?)null),
+        Assert.Equal((Hit(20), Hit(20), (TraceCompileWatchHit?)null),
                      (ExecutionTraceViewModel.GetFirstHit(hits, At(10), At(25)),
                       ExecutionTraceViewModel.GetFirstHit(hits, At(15), At(20)),
                       ExecutionTraceViewModel.GetFirstHit(hits, At(20), At(29))));
@@ -94,9 +107,37 @@ public class ExecutionTraceViewModelTests
                       ExecutionTraceViewModel.GetFlowsAfter(false, At(20), At(20), At(5))));
     }
 
+    [Fact]
+    public async Task A_Trace_Opens_With_Saved_Fields()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+
+        try
+        {
+            var settings = new SettingsService(NullLogger<SettingsService>.Instance,
+                                               Options.Create(new SettingsOptions { ApplicationDataFolder = folder }));
+
+            await settings.SaveSettingAsync("QueryTreeObjectFields",
+                                            new Dictionary<string, SnapshotTreeFieldSetting> { ["CXStmtSelect"] = new() });
+
+            var trace = new ExecutionTraceViewModel(new MemoryHistoryViewModel((_, _) => { }),
+                                                    new Navigator(),
+                                                    (_, _, _) => { },
+                                                    settings);
+
+            Assert.True(SpinWait.SpinUntil(() => trace.EmptyText.Length > 0, TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     private static TracePosition At(ulong sequence) => new(sequence, 0);
 
     private static TracePoint Row(ulong sequence) => new(At(sequence), sequence);
+
+    private static TraceCompileWatchHit Hit(ulong sequence) => new(Row(sequence), (int)sequence);
 
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,
@@ -105,4 +146,37 @@ public class ExecutionTraceViewModelTests
                                                  string? field = null,
                                                  int index = -1)
         => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
+
+    private sealed class Navigator : ITraceNavigator
+    {
+        public void MovePlayhead(TracePoint point) { }
+
+        public void SelectMemoryWrite(int write) { }
+
+        public void SetPlaying(bool isPlaying) { }
+
+        public void ZoomToCall(CallTreeNode node, int callIndex) { }
+
+        public void ShowCallStackBelow(SnapshotTreeViewModel tree) { }
+
+        public void ShowCallStack(TracePoint point) { }
+
+        public void FindInCallTree(CallTreeNode node, int callIndex) { }
+
+        public void FindReferences(ulong value) { }
+
+        public void Search(string text) { }
+
+        public void OpenBufferPage(TraceBufferReference reference) { }
+
+        public void OpenPage(PageAddress pageAddress) { }
+
+        public void OpenMemory(int block, ulong address, TracePosition position, int length = 1) { }
+
+        public void OpenHashTable(ulong group, TraceHashPart? part) { }
+
+        public void OpenSortTable(ulong iterator, TraceSortPart? part) { }
+
+        public void HighlightMemory(int? block) { }
+    }
 }

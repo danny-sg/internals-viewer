@@ -519,12 +519,10 @@ Direction|Query Run|Left Right
 Start|Query Run|Statement
 Listed Fields|Query Run
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
-Field|AccBindings|HoBt Id|Property
 Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
-Field|BUF|Page|Property
 Field|BUF|Latch State|Property
 Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
@@ -636,24 +634,21 @@ Field|CXStmtQuery|Query Scan|On,Own
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
-Field|DatasetSession|Execution Context|Embed
-Field|DatasetSession|HoBt Access|Embed
+Field|DatasetSession|Execution Context|Embed,Optional
+Field|DatasetSession|HoBt Access|Embed,Optional
 Field|HeapDataSetSession|Row Scanner|Embed
-Field|HeapDataSetSession|Active Row Scanner|On
 Field|HeapDataSetSession|Heap Row|Embed,Container
-Field|HeapDataSetSession|Current Row|Origin
+Field|HeapDataSetSession|Current Row|Origin,Optional
 Field|HeapRowObject|Execution Context|Optional
 Field|HeapRowObject|Primary|Embed
 Field|HeapRowObject|Secondary|Embed
-Field|HeapFragment|HoBt Id|Property
 Field|HeapFragment|Row Lock Owner|Own,Container
 Field|HeapFragment|Page Lock Owner|Own,Container
 Field|HeapFragment|Page Handle|Nest:Page Handle
 Field|HeapRowScanner|Page Scanner|Own,Container
 Field|IndexDataSetSession|Row Scanner|Own,Right,Container
-Field|IndexDataSetSession|Active Row Scanner|On
-Field|IndexDataSetSession|Current Row|Origin
-Field|IndexDataSetSession|Row Factory|Embed
+Field|IndexDataSetSession|Current Row|Origin,Optional
+Field|IndexDataSetSession|Row Factory|Embed,Optional
 Field|IndexDataSetSession|Lookup Row|Own,Right,Container,Origin
 Field|IndexRowScanner|Row|Embed,Container
 Field|IndexRowScanner|Key Range|Own,Right,Container
@@ -670,7 +665,6 @@ Field|PageContext|Buffer|Own,Right,Container
 Field|PageContext|Lock Owner|Own,Container,Optional
 Field|PageHandle|Buffer|Own,Right,Container,Origin
 Field|PageHandle|IAM Page|Property
-Field|PageHandle|Page|Property
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container

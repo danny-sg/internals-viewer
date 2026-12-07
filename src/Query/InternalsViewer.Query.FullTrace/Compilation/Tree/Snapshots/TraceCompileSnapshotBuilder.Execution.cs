@@ -134,6 +134,8 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
             MarkHolders();
 
+            MarkUnusedProperties();
+
             HideFields();
 
             AddOutside();
@@ -146,6 +148,24 @@ internal abstract partial class TraceCompileSnapshotBuilder
         private protected override string? GetEmptyPointerClass(Item item, MemoryField field, ulong address)
             => GetRunClass(GetRunAddresses(item, field, address), null)
                ?? RunMap.Classes.GetValueOrDefault(GetFieldKey(item.Key, field, -1));
+
+        private protected override bool IsUnusedInRun(Item owner, MemoryField field, ulong ownerAddress)
+        {
+            if (field.IsArray
+                || field.IsObjectArray
+                || field.IsText
+                || Fields.IsShown(owner.ObjectPath, owner.LayoutClass, field.Name)
+                || Definition.GetProperties(GetRuleClasses(owner.LayoutClass)).Contains(field.Name))
+            {
+                return false;
+            }
+
+            var path = GetObjectPath(owner, field.Name);
+
+            var objects = GetRunObjects(owner, field, ownerAddress);
+
+            return objects.Count > 0 && objects.TrueForAll(o => !IsUsedObject(path, o.ClassName, o.Address, o.Position, 0));
+        }
 
         private protected override bool IsEmptyNode(Item owner, IReadOnlyList<string> classes, MemoryField field)
             => field is { IsArray: false, IsObjectArray: false, IsText: false }
@@ -294,6 +314,130 @@ internal abstract partial class TraceCompileSnapshotBuilder
             => addresses.Select(a => Tree.GetClass(a.Address, a.Position))
                         .FirstOrDefault(c => c is not null && (target is null ? Layout.HasFields(c) : Layout.IsClass(c, target)));
 
+        private List<(TracePosition Position, ulong Address, string ClassName)> GetRunObjects(Item owner,
+                                                                                             MemoryField field,
+                                                                                             ulong ownerAddress)
+        {
+            if (field.Structure is { } structure)
+            {
+                if ((field.Target ?? structure) is not { } target || !Layout.HasFields(target))
+                {
+                    return [];
+                }
+
+                return ownerAddress != 0
+                    ? [(At, ownerAddress + (ulong)field.Offset, target)]
+                    : [.. owner.RunAddresses.Select(a => (a.Position, a.Address + (ulong)field.Offset, target))];
+            }
+
+            if (!field.IsPointer || field.IsFunction || field.IsLiteral)
+            {
+                return [];
+            }
+
+            var objects = new List<(TracePosition Position, ulong Address, string ClassName)>();
+
+            foreach (var (position, address) in GetRunAddresses(owner, field, ownerAddress))
+            {
+                if (GetRunObject(address, position, field.Target) is not (var start, { } className))
+                {
+                    return [];
+                }
+
+                objects.Add((position, start, className));
+            }
+
+            return objects;
+        }
+
+        private (ulong Address, string? ClassName) GetRunObject(ulong address, TracePosition position, string? target)
+        {
+            var memory = new MemoryHistoryReader(Tree.Store, position);
+
+            string? ReadVtableClass(ulong slot) => memory.TryRead(slot, out ulong vtable) && vtable != 0 ? Tree.GetVtableClass(vtable) : null;
+
+            if (ReadVtableClass(address) is { } vtableClass && ReadVtableClass(address - PointerSize) == vtableClass)
+            {
+                var first = address - PointerSize;
+
+                for (var index = 0; index < MaximumInterfaces && ReadVtableClass(first - PointerSize) == vtableClass; index++)
+                {
+                    first -= PointerSize;
+                }
+
+                return (first, Tree.GetClass(first, position) ?? vtableClass);
+            }
+
+            if (target is not null
+                && !Known.ContainsKey(address)
+                && Tree.Store.GetBlock(address, position) is >= 0 and var block
+                && Tree.Store.Blocks[block].Address is var start
+                && start < address
+                && Tree.GetClass(start, position) is { } startClass
+                && Layout.IsClass(startClass, target))
+            {
+                return (start, startClass);
+            }
+
+            return (address, Tree.GetClass(address, position) ?? target);
+        }
+
+        private bool IsUsedObject(string path, string className, ulong address, TracePosition position, int depth)
+            => depth >= Definition.LinkDepth
+               || Definition.GetNodeType(className) is not null
+               || Tree.IsUsedInRun(Root, Fields, path, className, address, () => FindUse(path, className, address, position, depth));
+
+        private bool FindUse(string path, string className, ulong address, TracePosition position, int depth)
+        {
+            var record = Definition.GetRecord(GetRuleClasses(className))?.Field;
+
+            var candidates = GetFields(className).Where(f => !f.IsText && (f.Name == record || IsTicked(path, className, f.Name)))
+                                                 .ToList();
+
+            return candidates.Count == 0
+                   || candidates.Exists(f => Fields.IsShown(path, className, f.Name))
+                   || candidates.Exists(f => IsUsedField(path, f, address, position, depth));
+        }
+
+        private bool IsUsedField(string path, MemoryField field, ulong address, TracePosition position, int depth)
+        {
+            var slot = address + (ulong)field.Offset;
+
+            var fieldPath = $"{path}{PathSeparator}{field.Name}";
+
+            if (field.Structure is { } structure && (field.Target ?? structure) is var target && Layout.HasFields(target))
+            {
+                return IsUsedObject(fieldPath, target, slot, position, depth + 1);
+            }
+
+            if (field is { Target: { } pointed, IsArray: false, IsObjectArray: false })
+            {
+                return Tree.GetRunAddresses(Root, slot, position)
+                           .Exists(a => a.Address is >= MinimumAddress and <= MaximumAddress
+                                        && GetRunObject(a.Address, a.Position, pointed) is var (start, className)
+                                        && IsUsedObject(fieldPath, className ?? pointed, start, a.Position, depth + 1));
+            }
+
+            return Tree.HasRunValue(Root, slot, field, position);
+        }
+
+        private void MarkUnusedProperties()
+        {
+            foreach (var item in Items.Values.Where(i => i.Address != 0))
+            {
+                foreach (var name in Definition.GetProperties(GetRuleClasses(item.LayoutClass)))
+                {
+                    if (!Fields.IsShown(item.ObjectPath, item.LayoutClass, name)
+                        && FindField(item.LayoutClass, name) is
+                            { Structure: null, IsArray: false, IsObjectArray: false, IsPointerArray: false } field
+                        && !Tree.HasRunValue(Root, item.Address + (ulong)field.Offset, field, At))
+                    {
+                        item.UnusedFields.Add(name);
+                    }
+                }
+            }
+        }
+
         private void AddEmptyLinks(Item item, string className, int depth)
         {
             var classes = GetRuleClasses(className);
@@ -312,6 +456,13 @@ internal abstract partial class TraceCompileSnapshotBuilder
                 if (field.Target is null)
                 {
                     item.ObjectFields.Add(field.Name);
+                }
+
+                if (IsUnusedInRun(item, field.Target is null ? field with { Target = target } : field, 0))
+                {
+                    item.UnusedFields.Add(field.Name);
+
+                    continue;
                 }
 
                 if (IsEmptyNode(item, classes, field))
@@ -892,7 +1043,7 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
                     if (label is not null && ReadRecord(pushed.Memory, pushed.Variant, pushed.Position) is { } record)
                     {
-                        value.ReadProperty = new TraceCompileProperty(label, record);
+                        value.ReadProperty = new TraceCompileProperty(label, record, IsId: true);
                     }
 
                     if (isLoaded
@@ -1301,7 +1452,7 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
                 item.IsData = true;
 
-                item.ValueProperty = new TraceCompileProperty(RecordName, record, true);
+                item.ValueProperty = new TraceCompileProperty(RecordName, record, true, IsId: true);
 
                 if (Items.TryGetValue(item.Parent, out var owner))
                 {

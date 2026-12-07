@@ -36,8 +36,8 @@ internal static class QueryTreeNodeSizer
         {
             SetVertical(item.Node);
 
-            item.Node.Width = item.Node.DraggedWidth is { } dragged
-                ? Math.Max(NodeWidth, dragged)
+            item.Node.Width = item.Node is { IsContainerCollapsed: true, Operator: { } name } ? GetOperatorWidth(name)
+                : item.Node.DraggedWidth is { } dragged ? Math.Max(NodeWidth, dragged)
                 : item.Node.FixedWidth ?? GetWidth(item.Node);
 
             item.Node.Height = GetHeight(item.Node);
@@ -84,8 +84,7 @@ internal static class QueryTreeNodeSizer
 
         if (node.Operator is { } name)
         {
-            title = Math.Max(title,
-                             QueryTreeNode.IconSize + QueryTreeNode.IconGap + name.Length * NameCharacterWidth + TextPadding * 2);
+            title = Math.Max(title, GetOperatorWidth(name));
         }
 
         if (node.IsOutside)
@@ -176,6 +175,9 @@ internal static class QueryTreeNodeSizer
 
         return Math.Clamp(Math.Max(widest + TextPadding, title), NodeWidth, maximum);
     }
+
+    private static double GetOperatorWidth(string name)
+        => QueryTreeNode.IconSize + QueryTreeNode.IconGap + name.Length * NameCharacterWidth + TextPadding * 2;
 
     private static double GetDetailWidth(QueryTreeRow row) => row.MaximumDetailLength * RowValueCharacterWidth;
 

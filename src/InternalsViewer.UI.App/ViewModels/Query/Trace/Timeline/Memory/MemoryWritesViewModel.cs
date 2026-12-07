@@ -97,6 +97,14 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
         SelectedRow = table.Rows.FirstOrDefault(r => r.Id == index);
     }
 
+    public void Select(int index)
+    {
+        if (Table?.Rows.FirstOrDefault(r => r.Id == index) is { } row)
+        {
+            SelectedRow = row;
+        }
+    }
+
     public void Sort(int ordinal, ResultSortDirection? direction)
     {
         SortColumn = direction is null ? PositionColumn : ordinal;

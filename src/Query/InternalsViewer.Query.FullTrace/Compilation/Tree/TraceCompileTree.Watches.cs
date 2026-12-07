@@ -50,19 +50,19 @@ public sealed partial class TraceCompileTree
         return new TraceCompileWatchPath(root, [.. offsets], watches[0].Length);
     }
 
-    public List<TracePoint> GetHits(List<TraceCompileWatchPath> paths, TracePosition after, TracePosition to)
+    public List<TraceCompileWatchHit> GetHits(List<TraceCompileWatchPath> paths, TracePosition after, TracePosition to)
     {
-        var hits = new List<TracePoint>();
+        var hits = new List<TraceCompileWatchHit>();
 
         foreach (var path in paths)
         {
             AddHits(path, after, to, hits);
         }
 
-        return [.. hits.Distinct().OrderBy(h => h.Position)];
+        return [.. hits.DistinctBy(h => h.Point).OrderBy(h => h.Point.Position)];
     }
 
-    private void AddHits(TraceCompileWatchPath path, TracePosition after, TracePosition to, List<TracePoint> hits)
+    private void AddHits(TraceCompileWatchPath path, TracePosition after, TracePosition to, List<TraceCompileWatchHit> hits)
     {
         var root = Store.Blocks[path.Root.Block];
 
@@ -81,9 +81,12 @@ public sealed partial class TraceCompileTree
                 next = moved;
             }
 
-            foreach (var watch in watches)
+            for (var index = watches.Count - 1; index >= 0; index--)
             {
-                hits.AddRange(GetChanges(watch, position, next).Select(c => Store.GetPoint(c.Index)));
+                foreach (var change in GetChanges(watches[index], position, next))
+                {
+                    hits.Add(new TraceCompileWatchHit(Store.GetPoint(change.Index), change.Index));
+                }
             }
 
             position = next;

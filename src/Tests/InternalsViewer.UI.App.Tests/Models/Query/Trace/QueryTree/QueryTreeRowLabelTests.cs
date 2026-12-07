@@ -43,4 +43,35 @@ public class QueryTreeRowLabelTests
 
         Assert.Equal([0, 0, 1, 2, 3], rows.Select(QueryTreeRowLabel.GetLineDepth));
     }
+
+    [Fact]
+    public void Each_Label_Column_Of_A_Row_Belongs_To_The_Label_Above_It_At_That_Depth()
+    {
+        QueryTreeRow[] rows =
+        [
+        new() { Name = "HeapRowObject", Label = "Heap Row", Depth = 1 },
+        new() { Name = "Record", Label = "Primary", Depth = 2 },
+        new() { Name = "Slot", Depth = 2 },
+        new() { Name = "Page", Label = "Page Handle", Depth = 3 },
+        new() { Name = "Page", Label = "Buffer", Depth = 4 },
+        new() { Name = "Page Lock Owner", Depth = 2 }
+        ];
+
+        Assert.Equal(("0,1,3,4", "0,1,-1"),
+                     (string.Join(",", Enumerable.Range(0, 4).Select(c => QueryTreeRowLabel.GetLabelIndex(rows, 4, c))),
+                      string.Join(",", Enumerable.Range(0, 3).Select(c => QueryTreeRowLabel.GetLabelIndex(rows, 5, c)))));
+    }
+
+    [Fact]
+    public void A_Label_Does_Not_Reach_Past_A_Row_Outside_It()
+    {
+        QueryTreeRow[] rows =
+        [
+        new() { Name = "Column 1", Label = "Slots", Index = "0", Depth = 1 },
+        new() { Name = "Count", Depth = 0 },
+        new() { Name = "Column 2", Depth = 1 }
+        ];
+
+        Assert.Equal(-1, QueryTreeRowLabel.GetLabelIndex(rows, 2, 0));
+    }
 }

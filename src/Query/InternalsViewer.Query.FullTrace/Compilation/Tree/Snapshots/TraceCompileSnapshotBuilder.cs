@@ -235,6 +235,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
     private protected virtual string? GetEmptyPointerClass(Item item, MemoryField field, ulong address) => null;
 
+    private protected virtual bool IsUnusedInRun(Item owner, MemoryField field, ulong ownerAddress) => false;
+
     private protected virtual void AddTaken(Item instruction, Item?[] instructions, ExpressionStackDepth[] depths, int index)
     {
     }
@@ -347,6 +349,13 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 item.UnusedFields.Add(field.Name);
 
                 LeaveOut(used, field.Target);
+
+                continue;
+            }
+
+            if (IsTicked(item, className, field.Name) && IsUnusedInRun(item, field, address))
+            {
+                item.UnusedFields.Add(field.Name);
 
                 continue;
             }
@@ -2233,6 +2242,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                                                                              && !Definition.IsLinkOnly(classes, f)))
                                                    .Distinct()
                                                    .Where(f => !fields.IsHidden(item.ObjectPath, item.LayoutClass, f)
+                                                               && (!item.UnusedFields.Contains(f)
+                                                                   || fields.IsShown(item.ObjectPath, item.LayoutClass, f))
                                                                && IsListed(item, classes, f)
                                                                && !Definition.IsEvaluationStack(classes, f))
                                                    .Select(f => (Name: f, Value: GetPropertyText(item, f)))
@@ -2397,9 +2408,11 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         => children[item.Key].FirstOrDefault(c => c.Edge?.Field == field)?.Name
            ?? item.LinkFields.Where(l => l.Value == field && Items.ContainsKey(l.Key)).Select(l => Items[l.Key].Name).FirstOrDefault();
 
-    private bool IsTicked(Item item, string className, string field)
-        => fields.IsShown(item.ObjectPath, className, field)
-           || (GetDefaultFields(className).Contains(field) && !fields.IsHidden(item.ObjectPath, className, field));
+    private bool IsTicked(Item item, string className, string field) => IsTicked(item.ObjectPath, className, field);
+
+    private bool IsTicked(string objectPath, string className, string field)
+        => fields.IsShown(objectPath, className, field)
+           || (GetDefaultFields(className).Contains(field) && !fields.IsHidden(objectPath, className, field));
 
     private IEnumerable<string> GetTickedFields(Item item)
         => GetDefaultFields(item.LayoutClass).Where(f => !item.UnusedFields.Contains(f)

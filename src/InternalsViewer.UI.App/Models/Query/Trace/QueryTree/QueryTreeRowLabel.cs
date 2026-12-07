@@ -21,6 +21,19 @@ public static class QueryTreeRowLabel
         return span;
     }
 
+    public static int GetLabelIndex(IReadOnlyList<QueryTreeRow> rows, int index, int column)
+    {
+        for (var label = index; label >= 0 && rows[label].Depth > column; label--)
+        {
+            if (rows[label].Depth == column + 1 && rows[label].Label.Length > 0)
+            {
+                return label;
+            }
+        }
+
+        return -1;
+    }
+
     public static int GetLineDepth(QueryTreeRow row) => row.Label.Length > 0 ? Math.Max(row.Depth - 1, 0) : row.Depth;
 
     public static IReadOnlyList<string> Wrap(string label, int lineCount, Func<string, double> measure)

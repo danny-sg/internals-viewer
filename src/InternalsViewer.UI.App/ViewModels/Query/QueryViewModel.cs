@@ -467,7 +467,9 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
         PrepareTrace();
 
-        IsTracePromptVisible = settingsViewModel.IsTracePromptEnabled && App.GetService<ITimeTravelRecorder>().IsInstalled;
+        IsFullTraceAvailable = App.GetService<ITimeTravelRecorder>().IsInstalled;
+
+        IsTracePromptVisible = settingsViewModel.IsTracePromptEnabled && IsFullTraceAvailable;
 
         Schema = SchemaHelper.ToSqlSchema(database);
 
@@ -724,6 +726,8 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
     public bool IsTraceTimelineHintVisible => TraceTimeline is null && !IsTraceLoading;
 
     public bool IsFullTrace => TraceStore is not null;
+
+    public bool IsFullTraceAvailable { get; }
 
     public PlanActivity PlanActivity { get; private set; } = PlanActivity.Empty;
 

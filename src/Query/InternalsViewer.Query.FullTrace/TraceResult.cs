@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data;
+using System.Globalization;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
@@ -407,13 +408,16 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     private string? GetRecordText(ulong address, TracePosition position)
         => BufferPool.GetFrameReference(address, position) is { } reference
            && BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
-            ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
+            ? GetRowText(reference.Page, slot)
             : WorkfilePageReader.GetRecordText(MemoryHistory, address, position);
 
     private string? GetBufferRecordText(ulong buffer, int slot, TracePosition position)
         => slot >= 0 && BufferPool.GetReference(buffer, position) is { IsBuffer: true } reference
-            ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
+            ? GetRowText(reference.Page, slot)
             : null;
+
+    private static string GetRowText(PageAddress page, int slot)
+        => string.Create(CultureInfo.InvariantCulture, $"{page.FileId}:{page.PageId}:{slot}");
 
     private IReadOnlyList<TracePoint> GetRows(uint thread,
                                               TracePosition from,

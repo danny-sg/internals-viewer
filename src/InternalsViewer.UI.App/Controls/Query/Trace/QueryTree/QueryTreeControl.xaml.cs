@@ -50,6 +50,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const string ClearEmbedText = "Clear Embed";
 
+    private const string OpenInNewTabText = "Open in New Tab";
+
     private const string DefaultFieldsText = "Default";
 
     private const string ResetAllFieldsText = "Reset All";
@@ -182,6 +184,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeRow? HoveredRow { get; set; }
 
+    private QueryTreeRow? HoveredLabel { get; set; }
+
     private QueryTreeConnection? HoveredConnection { get; set; }
 
     private QueryTreeConnection? SelectedConnection { get; set; }
@@ -309,6 +313,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
 
         HoveredCell = null;
+
+        HoveredLabel = null;
 
         KeepPress(scene);
 
@@ -581,6 +587,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetHoveredCell(null);
 
+        SetHoveredLabel(null);
+
         SetHoveredConnection(null);
 
         HideToolTip();
@@ -598,6 +606,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
             SetHoveredCell(null);
 
+            SetHoveredLabel(null);
+
             SetHoveredConnection(null);
 
             HideToolTip();
@@ -614,6 +624,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         SetHover(node, row);
 
         SetHoveredCell(node is not null && row is not null ? HitCell(node, row, position) : null);
+
+        SetHoveredLabel(HitLabelCell(node, row, position));
 
         SetHoveredConnection(node is null ? HitConnection(position) : null);
 
@@ -663,6 +675,18 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         HoveredRow = row;
 
         (HoveredRow is null ? HoveredNode?.Hover : HoveredRow.Hover)?.Invoke(true);
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void SetHoveredLabel(QueryTreeRow? label)
+    {
+        if (ReferenceEquals(label, HoveredLabel))
+        {
+            return;
+        }
+
+        HoveredLabel = label;
 
         TreeCanvas.Invalidate();
     }
@@ -1020,6 +1044,32 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return x >= left && x < columns.GetLine(labelled.Depth - 1) ? labelled : null;
     }
 
+    private QueryTreeRow? HitLabelCell(QueryTreeNode? node, QueryTreeRow? row, Point position)
+    {
+        if (node is null || row is null || GetRowIndex(node, row) is not (>= 0 and var index))
+        {
+            return null;
+        }
+
+        var view = GetView(node);
+
+        var rect = GetNodeRect(node, view);
+
+        var columns = GetRowColumns(node, rect, view.Zoom * view.Scale);
+
+        var x = (float)(position.X * view.Scale);
+
+        for (var column = 0; column < row.Depth; column++)
+        {
+            if (x >= GetCellLeft(rect, columns, column) && x < columns.GetLine(column))
+            {
+                return QueryTreeRowLabel.GetLabelIndex(node.Rows, index, column) is >= 0 and var label ? node.Rows[label] : null;
+            }
+        }
+
+        return null;
+    }
+
     private QueryTreeCell? HitCell(QueryTreeNode node, QueryTreeRow row, Point position)
     {
         if (row.Cells.Count == 0)
@@ -1170,14 +1220,16 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         if (node is not null && row is not null)
         {
-            if (row.Toggle is { } toggle)
+            if (row is { IsInTab: false, Toggle: { } toggle })
             {
                 AddCollapseItems(menu, row.IsCollapsed, toggle, null, null);
             }
-            else if (GetLabelRow(node, row) is { ToggleList: { } toggleList } list)
+            else if (row.Toggle is null && GetLabelRow(node, row) is { ToggleList: { } toggleList } list)
             {
                 AddCollapseItems(menu, list.IsListCollapsed, toggleList, null, null);
             }
+
+            AddTabItem(menu, HitLabelCell(node, row, point) is { } label ? label.OpenLabelTab : row.OpenTab ?? row.OpenObjectTab);
 
             AddEmbedItems(menu, row);
         }
@@ -1194,7 +1246,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
         else if (container is { } found)
         {
-            AddCollapseItems(menu, found.IsCollapsed, found.Toggle, found.ExpandAll, found.CollapseAll);
+            if (!found.IsInTab)
+            {
+                AddCollapseItems(menu, found.IsCollapsed, found.Toggle, found.ExpandAll, found.CollapseAll);
+            }
+
+            AddTabItem(menu, found.OpenTab);
         }
 
         if (node is not null)
@@ -1379,6 +1436,18 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         {
             menu.Items.Add(new MenuFlyoutSeparator());
         }
+    }
+
+    private static void AddTabItem(MenuFlyout menu, Action? openTab)
+    {
+        if (openTab is null)
+        {
+            return;
+        }
+
+        menu.Items.Add(MenuItems.Create(OpenInNewTabText, openTab));
+
+        menu.Items.Add(new MenuFlyoutSeparator());
     }
 
     private static void AddStartItems(MenuFlyout menu, QueryTreeNode node)

@@ -105,6 +105,8 @@ public sealed class QueryTreeNode
 
     public bool IsContainerCollapsed { get; init; }
 
+    public bool IsContainerInTab { get; init; }
+
     public bool IsSteppable { get; init; }
 
     public IReadOnlyList<QueryTreeBadge> Badges { get; init; } = [];
@@ -124,6 +126,8 @@ public sealed class QueryTreeNode
     public Action? CollapseAll { get; init; }
 
     public Action? ToggleContainer { get; init; }
+
+    public Action? OpenContainerTab { get; init; }
 
     public Action? SetStart { get; init; }
 

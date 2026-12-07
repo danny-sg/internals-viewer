@@ -23,7 +23,7 @@ internal sealed class QueryTreeWidthMap(Dictionary<(long Id, bool IsCollapsed), 
 
         foreach (var item in items)
         {
-            if (item.Node.DraggedWidth is null)
+            if (item.Node.DraggedWidth is null && !QueryTreeGeometry.IsFolded(item.Node))
             {
                 widths.TryAdd((item.Node.Id, item.Node.IsCollapsed), item.Node.Width);
             }

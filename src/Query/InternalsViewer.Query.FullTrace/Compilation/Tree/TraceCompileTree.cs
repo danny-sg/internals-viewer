@@ -172,18 +172,20 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
 
         var shutdown = execution is null ? null : GetShutdown(execution, stages);
 
-        var to = shutdown?.Span.From.Position ?? execution?.Span.To.Position ?? compile.Span.To.Position;
+        var end = shutdown?.Span.From.Position ?? execution?.Span.To.Position ?? compile.Span.To.Position;
+
+        var to = shutdown?.Span.To.Position ?? end;
 
         var bindFrom = execution?.Span.From.Position ?? to;
 
-        var windowStages = stages.Where(s => s.ThreadId == thread && from <= s.Span.From.Position && s.Span.To.Position <= to)
+        var windowStages = stages.Where(s => s.ThreadId == thread && from <= s.Span.From.Position && s.Span.To.Position <= end)
                                  .OrderBy(s => s.Span.From.Position)
                                  .ThenByDescending(s => s.Span.To.Position)
                                  .ToList();
 
         if (shutdown is not null && windowStages.FindIndex(s => s.Role == TraceStageRole.Run) is >= 0 and var run)
         {
-            windowStages[run] = windowStages[run] with { Span = windowStages[run].Span with { To = shutdown.Span.From } };
+            windowStages[run] = windowStages[run] with { Span = windowStages[run].Span with { To = shutdown.Span.To } };
         }
 
         var rowPoints = windowStages.Find(s => s.Role == TraceStageRole.Run) is { } runStage
@@ -485,6 +487,8 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
         Starts.Clear();
 
         RunMaps.Clear();
+
+        RunObjects.Clear();
     }
 
     private TraceCompileSnapshotBuilder CreateBuilder(TracePosition position,

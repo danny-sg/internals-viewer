@@ -10,7 +10,7 @@ Full Trace is for development and test instances only. Every run needs administr
 
 ## Turning it on
 
-Turn on **Record Full Trace** on the Trace menu. The first time, a dialog explains what a recording involves - **Turn On** turns it on and **Cancel** leaves it off. Tick **Do Not Show Again** to stop the dialog appearing, and the **Time Travel Warning** [setting](/docs/user-guide/settings#time-travel-warning) brings it back.
+Turn on **Record Full Trace** on the Trace menu, or **Full Trace** on the [SQL Editor](/docs/user-guide/query/Editor)'s command bar. The first time, a dialog explains what a recording involves - **Turn On** turns it on and **Cancel** leaves it off. Tick **Do Not Show Again** to stop the dialog appearing, and the **Time Travel Warning** [setting](/docs/user-guide/settings#time-travel-warning) brings it back.
 
 While it is on, a red **Full Trace** badge sits at the end of the menu bar, because every **Execute** in that tab is recorded until it is turned off. Click the badge to turn it off. It is not remembered - a new Query tab always starts with it off.
 

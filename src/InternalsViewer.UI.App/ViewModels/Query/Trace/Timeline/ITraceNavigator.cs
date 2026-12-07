@@ -12,6 +12,8 @@ public interface ITraceNavigator
 {
     void MovePlayhead(TracePoint point);
 
+    void SelectMemoryWrite(int write);
+
     void SetPlaying(bool isPlaying);
 
     void ZoomToCall(CallTreeNode node, int callIndex);

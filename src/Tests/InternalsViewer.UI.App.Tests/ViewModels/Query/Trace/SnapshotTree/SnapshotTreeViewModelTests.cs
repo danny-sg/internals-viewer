@@ -1,6 +1,8 @@
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
@@ -65,6 +67,77 @@ public class SnapshotTreeViewModelTests
         var link = SnapshotTreeViewModel.GetLink(session, 2, owners, plan);
 
         Assert.Equal((1L, 1L, plan.EmbeddedRows[2], 2L), (link.Source, link.Target, link.TargetRow, link.To));
+    }
+
+    [Fact]
+    public void A_Row_Tab_Is_Held_On_The_Row_Its_Roots_Hang_From_And_A_Container_Tab_Is_Not()
+    {
+        var row = new SnapshotTreeTab([20, 21], false, "Row Scanner");
+
+        var container = new SnapshotTreeTab([30], true, "Hash Match");
+
+        Dictionary<long, int> anchors = new() { [20] = 2, [21] = 2, [30] = 4 };
+
+        Dictionary<long, (long Node, int Depth)> owners = new() { [20] = (1, 0), [21] = (1, 0), [30] = (1, 0) };
+
+        var rows = SnapshotTreeViewModel.GetTabRows([row, container], anchors, owners);
+
+        Assert.Equal(((1L, 2), true), (rows.Keys.Single(), ReferenceEquals(rows[(1, 2)], row)));
+    }
+
+    [Fact]
+    public void A_Label_Names_The_Object_It_Starts_And_A_List_Label_Does_Not()
+    {
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, -1, TraceCompileNodeType.LinkedObject, "HeapRowObject"),
+            Node(2, 1, TraceCompileNodeType.EmbeddedObject, "RowLocator", "Primary") with
+            {
+                IsNested = true,
+                Properties = [new TraceCompileProperty("Record", "(1:18976:43)")]
+            },
+            Node(3, 1, TraceCompileNodeType.EmbeddedObject, "Column 1", "Slots", 0)
+        ];
+
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Depth = depth
+                                             });
+
+        Dictionary<long, (long Node, int Depth)> owners = new() { [1] = (-1, 0), [2] = (1, 0), [3] = (1, 0) };
+
+        var rows = SnapshotTreeViewModel.GetObjectRows(plan, owners, [.. nodes])
+                                        .Select(r => (r.Row, IsLabel: SnapshotTreeViewModel.IsObjectLabel(r.Row, r.Snapshot)))
+                                        .Select(r => $"{r.Row.Name} {r.Row.Label} {r.IsLabel}");
+
+        Assert.Equal("Record Primary True, Column 1 Slots False", string.Join(", ", rows));
+    }
+
+    [Fact]
+    public void Only_A_Tab_Of_One_Embedded_Object_Closes_That_Object()
+    {
+        List<TraceCompileSnapshotNode> nodes =
+        [
+            Node(1, -1, TraceCompileNodeType.LinkedObject, "HeapDataSetSession"),
+            Node(2, 1, TraceCompileNodeType.EmbeddedObject, "HeapRowObject", "Heap Row"),
+            Node(3, 1, TraceCompileNodeType.EmbeddedObject, "HeapRowScanner", "Row Scanner"),
+            Node(4, 1, TraceCompileNodeType.LinkedObject, "LockOwner")
+        ];
+
+        List<SnapshotTreeTab> tabs =
+        [
+            new([2], false, "Heap Row"),
+            new([3], true, "Row Scanner"),
+            new([2, 3], false, "Session"),
+            new([4], false, "LockOwner")
+        ];
+
+        var objectTabs = SnapshotTreeViewModel.GetObjectTabs(tabs, nodes);
+
+        Assert.Equal((2L, true), (objectTabs.Keys.Single(), ReferenceEquals(objectTabs[2], tabs[0])));
     }
 
     private static TraceCompileSnapshotNode Node(long key,

@@ -1381,6 +1381,36 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Container_Takes_Its_Tab_From_The_Object_That_Starts_It()
+    {
+        var opened = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Operator = "Hash Match",
+            Container = 0,
+            IsContainerCollapsed = true,
+            IsContainerInTab = true
+        };
+
+        var closed = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Operator = "Index Seek",
+            Container = 1,
+            OpenContainerTab = () => { }
+        };
+
+        var containers = Build([new(opened, -1), new(closed, -1)]).Containers.ToDictionary(c => c.Node);
+
+        Assert.Equal((true, false, false, true),
+                     (containers[0].IsInTab, containers[0].OpenTab is not null, containers[1].IsInTab, containers[1].OpenTab is not null));
+    }
+
+    [Fact]
     public void Lines_From_The_Rows_Of_A_Collapsed_Container_Meet_Its_Header()
     {
         var root = new QueryTreeNode
@@ -1737,6 +1767,54 @@ public class QueryTreeLayoutTests
         Build(cleared);
 
         Assert.Equal((600, true), (dragged[0].Node.Width, cleared[0].Node.Width < 600));
+    }
+
+    [Fact]
+    public void A_Collapsed_Container_Is_Only_As_Wide_As_Its_Title()
+    {
+        QueryTreeNode Join(long id, string name) => new()
+        {
+            Id = id,
+            Name = "CQScanHashNew",
+            Detail = string.Empty,
+            Operator = name,
+            Container = id,
+            IsContainerCollapsed = true,
+            FixedWidth = 400,
+            Rows = [new QueryTreeRow { Name = "Build Input Values", Detail = new string('9', 60), MaximumDetailLength = 60 }]
+        };
+
+        var containers = Build([new(Join(0, "Hash Match"), -1), new(Join(1, "Clustered Index Seek"), -1)]).Containers
+                                                                                                        .ToDictionary(c => c.Node);
+
+        Assert.Equal((true, true), (containers[0].Width < QueryTreeNode.MinimumWidth, containers[1].Width > containers[0].Width));
+    }
+
+    [Fact]
+    public void A_Container_Opens_At_Its_Own_Width_After_Being_Laid_Out_Collapsed()
+    {
+        QueryTreeNode Join(bool isCollapsed) => new()
+        {
+            Id = 0,
+            Name = "CQScanHashNew",
+            Detail = string.Empty,
+            Operator = "Hash Match",
+            Container = 0,
+            IsContainerCollapsed = isCollapsed,
+            Rows = [new QueryTreeRow { Name = "Rows Remaining", Detail = "9" }]
+        };
+
+        List<QueryTreeLayoutItem> collapsed = [new(Join(true), -1)];
+
+        Build(collapsed);
+
+        List<QueryTreeLayoutItem> expanded = [new(Join(false), -1)];
+
+        QueryTreeWidthMap.Empty.With(collapsed).Apply(expanded);
+
+        Build(expanded);
+
+        Assert.Equal((true, (double?)null), (collapsed[0].Node.Width < expanded[0].Node.Width, expanded[0].Node.FixedWidth));
     }
 
     [Fact]

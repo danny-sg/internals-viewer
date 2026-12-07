@@ -594,6 +594,21 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
         };
     }
 
+    public void SelectStoreWrite(int write)
+    {
+        if (!IsOpen || IsSnapshot)
+        {
+            return;
+        }
+
+        var block = History.Store.Blocks[Block];
+
+        if (write >= block.FirstWrite && write < block.FirstWrite + block.WriteCount)
+        {
+            Writes.Select(write - block.FirstWrite);
+        }
+    }
+
     public void PinRange(int offset, int length)
     {
         if (Watches is not { } watches || length <= 0)

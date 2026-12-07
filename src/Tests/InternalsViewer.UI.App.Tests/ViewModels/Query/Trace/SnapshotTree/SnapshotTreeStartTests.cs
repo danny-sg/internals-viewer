@@ -1,5 +1,6 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
@@ -47,6 +48,64 @@ public class SnapshotTreeStartTests
     [Fact]
     public void Start_On_A_Node_Not_In_The_Tree_Changes_Nothing()
         => Assert.Equal(Nodes.Count, SnapshotTreeStart.Apply(Nodes, 99).Count);
+
+    [Fact]
+    public void A_Tab_Keeps_Its_Roots_Hanging_From_Nothing_With_Everything_Under_Them_Expanded()
+    {
+        var nodes = Nodes.Select(n => n.Key == 9 ? n with { IsCollapsed = true } : n).ToList();
+
+        var tab = SnapshotTreeStart.Apply(nodes, new SnapshotTreeTab([7, 8], false, "Prefetch Buffer")).ToDictionary(n => n.Key);
+
+        Assert.Equal(("7,8,9,10", -1L, -1L, false),
+                     (string.Join(",", tab.Keys.Order()), tab[7].Parent, tab[8].Parent, tab[9].IsCollapsed));
+    }
+
+    [Fact]
+    public void A_Container_Tab_Leaves_The_Containers_Inside_It_In_The_Tree_It_Came_From()
+    {
+        List<TraceCompileSnapshotNode> nodes =
+        [
+            Node(1, -1, Linked, "Iterator") with { Container = 1 },
+            Node(2, 1, Linked, "Rowset") with { Container = 1 },
+            Node(3, 2, Row, "Row", "Row"),
+            Node(4, 2, Linked, "Child Iterator") with { Container = 4 },
+            Node(5, 4, Linked, "Child Rowset") with { Container = 4 }
+        ];
+
+        Assert.Equal([1, 2, 3], SnapshotTreeStart.Apply(nodes, new SnapshotTreeTab([1], true, "Hash Match")).Select(n => n.Key).Order());
+    }
+
+    [Fact]
+    public void A_Tab_Whose_Roots_Are_Not_In_The_Tree_Is_Empty()
+        => Assert.Empty(SnapshotTreeStart.Apply(Nodes, new SnapshotTreeTab([99], false, "Row")));
+
+    [Fact]
+    public void An_Object_Opened_In_A_Tab_Is_Drawn_As_A_Box()
+    {
+        var root = SnapshotTreeStart.Apply(Nodes, new SnapshotTreeTab([9], false, "Slots")).Single();
+
+        Assert.Equal((false, -1L, (string?)null), (root.IsEmbedded, root.Parent, root.Field));
+    }
+
+    [Fact]
+    public void Closing_An_Object_Keeps_Its_Row_And_Moves_What_Is_In_It_To_The_Tab()
+    {
+        List<TraceCompileSnapshotNode> nodes =
+        [
+            Node(1, -1, Linked, "HeapDataSetSession") with { Links = [3, 4] },
+            Node(2, 1, Row, "HeapRowObject", "Primary") with { Properties = [new("Record", "(1:18976:43)")], Links = [4] },
+            Node(3, 2, Row, "PageHandle", "Page Handle"),
+            Node(4, 2, Linked, "LockOwner", "Page Lock Owner")
+        ];
+
+        var closed = SnapshotTreeStart.Close(nodes, [2]).ToDictionary(n => n.Key);
+
+        Assert.Equal(("1,2", "", 0, 0),
+                     (string.Join(",", closed.Keys.Order()),
+                      string.Join(",", closed[1].Links),
+                      closed[2].Properties.Count,
+                      closed[2].Links.Count));
+    }
 
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,

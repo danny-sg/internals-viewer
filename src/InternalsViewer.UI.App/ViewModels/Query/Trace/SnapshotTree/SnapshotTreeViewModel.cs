@@ -49,6 +49,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     private const string OffsetSettingKey = "QueryTreeOffsets";
 
+    private const string NoScopeText = "Not Present at the Playhead";
+
     [ObservableProperty]
     private QueryTreeScene _scene = QueryTreeScene.Empty;
 
@@ -74,9 +76,12 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                             ITraceNavigator navigator,
                                             Action<int, ulong, TracePosition> showMemory,
                                             SettingsService? settings,
-                                            UserLayoutStore? userLayouts)
+                                            UserLayoutStore? userLayouts,
+                                            SnapshotTreeTab? scope = null)
     {
         History = history;
+
+        Scope = scope;
 
         Settings = settings;
 
@@ -95,6 +100,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         _ = LoadViewSettingsAsync();
     }
 
+    public event EventHandler<SnapshotTreeTab>? TabRequested;
+
     public abstract string Title { get; }
 
     public TraceIndicatorState<QueryTreeIndicatorTarget> Indicator { get; } = new();
@@ -112,6 +119,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private protected TracePosition? Playhead { get; private set; }
 
     private protected abstract string NoTreeText { get; }
+
+    private protected SnapshotTreeTab? Scope { get; }
+
+    private protected virtual bool CanOpenTabs => false;
 
     private UserLayoutStore? UserLayouts { get; }
 
@@ -134,6 +145,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private SnapshotTreeActivityBuilder? ActivityBuilder { get; set; }
 
     private List<TaskCompletionSource> LoadWaiters { get; } = [];
+
+    private List<SnapshotTreeTab> Tabs { get; } = [];
 
     public void SetPlayhead(TracePosition? position)
     {
@@ -229,6 +242,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         Loader.Cancel();
 
         Scene = QueryTreeScene.Empty;
+
+        OnClosed();
     }
 
     public void ResetAllFields()
@@ -241,6 +256,14 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         FieldSettings.Clear();
 
         SaveFieldSettings();
+    }
+
+    public void CloseTab(SnapshotTreeTab tab)
+    {
+        if (Tabs.Remove(tab))
+        {
+            Refresh();
+        }
     }
 
     internal static (int Row, long Node) GetTargetRow(TraceCompileSnapshotNode snapshot,
@@ -291,6 +314,63 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         return new(node, row, target, TargetRow: targetRow, From: from, To: targetNode);
     }
 
+    internal static bool IsContainerRoot(TraceCompileSnapshotNode snapshot)
+        => (snapshot.Container ?? snapshot.PanelRoot) == snapshot.Key;
+
+    internal static Dictionary<(long Node, int Row), SnapshotTreeTab> GetTabRows(List<SnapshotTreeTab> tabs,
+                                                                                Dictionary<long, int> anchors,
+                                                                                Dictionary<long, (long Node, int Depth)> owners)
+    {
+        var rows = new Dictionary<(long Node, int Row), SnapshotTreeTab>();
+
+        foreach (var tab in tabs.Where(t => !t.IsContainer))
+        {
+            foreach (var root in tab.Roots)
+            {
+                if (anchors.TryGetValue(root, out var row) && row >= 0 && owners.TryGetValue(root, out var owner))
+                {
+                    rows.TryAdd((owner.Node, row), tab);
+                }
+            }
+        }
+
+        return rows;
+    }
+
+    internal static Dictionary<long, SnapshotTreeTab> GetObjectTabs(List<SnapshotTreeTab> tabs, List<TraceCompileSnapshotNode> snapshots)
+    {
+        var embedded = snapshots.Where(n => n.IsEmbedded).Select(n => n.Key).ToHashSet();
+
+        return tabs.Where(t => t is { IsContainer: false, Roots: [var root] } && embedded.Contains(root))
+                   .DistinctBy(t => t.Roots[0])
+                   .ToDictionary(t => t.Roots[0]);
+    }
+
+    internal static List<(QueryTreeRow Row, TraceCompileSnapshotNode Snapshot)> GetObjectRows(
+        SnapshotTreeRowPlan plan,
+        Dictionary<long, (long Node, int Depth)> owners,
+        List<TraceCompileSnapshotNode> snapshots)
+    {
+        var objectRows = new List<(QueryTreeRow Row, TraceCompileSnapshotNode Snapshot)>();
+
+        foreach (var snapshot in snapshots.Where(n => n.IsEmbedded).DistinctBy(n => n.Key))
+        {
+            if (plan.EmbeddedRows.TryGetValue(snapshot.Key, out var row)
+                && owners.TryGetValue(snapshot.Key, out var owner)
+                && plan.Rows.TryGetValue(owner.Node, out var rows)
+                && row >= 0
+                && row < rows.Count)
+            {
+                objectRows.Add((rows[row], snapshot));
+            }
+        }
+
+        return objectRows;
+    }
+
+    internal static bool IsObjectLabel(QueryTreeRow row, TraceCompileSnapshotNode snapshot)
+        => snapshot.Index < 0 && row.Index.Length == 0 && row.Label.Length > 0;
+
     private protected virtual SnapshotTreeRequest CreateRequest()
         => new(Playhead,
                Tree,
@@ -301,7 +381,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                FieldsVersion,
                IsActivityVisible ? GetActivityBuilder() : null,
                IsOffsetVisible,
-               FlowsAfter);
+               FlowsAfter)
+        {
+            Tabs = [.. Tabs]
+        };
 
     private protected virtual bool HasTree(int run) => true;
 
@@ -350,6 +433,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     }
 
     private protected virtual void OnLoaded(SnapshotTreeLoad load, bool isNewTree)
+    {
+    }
+
+    private protected virtual void OnClosed()
     {
     }
 
@@ -635,7 +722,9 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         Status = load.Status;
 
-        EmptyText = load.Tree is null ? NoTreeText : string.Empty;
+        EmptyText = load.Tree is null ? NoTreeText
+            : Scope is not null && load.Scene.Nodes.Count == 0 ? NoScopeText
+            : string.Empty;
 
         ActivityProgress = load.Progress;
 
@@ -701,9 +790,15 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var getWatch = GetWatchFactory(request, tree, watches, at, flowsAfter) ?? ((_, _, _) => null);
 
-        var started = state.Start is { } startNode ? SnapshotTreeStart.Apply(treeSnapshot.Nodes, startNode) : treeSnapshot.Nodes;
+        var scoped = Scope is { } scope ? SnapshotTreeStart.Apply(treeSnapshot.Nodes, scope) : treeSnapshot.Nodes;
 
-        var snapshots = Filter(started, request);
+        var started = state.Start is { } startNode ? SnapshotTreeStart.Apply(scoped, startNode) : scoped;
+
+        var objectTabs = GetObjectTabs(request.Tabs, started);
+
+        var closed = objectTabs.Count > 0 ? SnapshotTreeStart.Close(started, [.. objectTabs.Keys]) : started;
+
+        var snapshots = Filter(closed, request);
 
         var owners = GetOwners(snapshots);
 
@@ -735,8 +830,11 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                               .Select(n => (owners[n.Key].Node, plan.Anchors[n.Key]))
                                               .ToHashSet();
 
+        var tabRows = GetTabRows(request.Tabs, plan.Anchors, owners);
+
         var collapsedRows = collapsedByDefault.Concat(state.ToggledRows)
                                               .Where(r => collapsedByDefault.Contains(r) != state.ToggledRows.Contains(r))
+                                              .Concat(tabRows.Keys)
                                               .ToHashSet();
 
         var hidden = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row)
@@ -746,7 +844,11 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var containerNodes = nodeSnapshots.Select(n => (n.Key, owners[n.Key].Node, IsContainerRoot(n))).ToList();
 
-        var (inside, moved) = QueryTreeCollapse.GetContainerCollapse(containerNodes, state.CollapsedContainers);
+        var tabContainers = request.Tabs.Where(t => t.IsContainer).ToDictionary(t => t.Roots[0]);
+
+        var collapsedContainers = state.CollapsedContainers.Union(tabContainers.Keys).ToHashSet();
+
+        var (inside, moved) = QueryTreeCollapse.GetContainerCollapse(containerNodes, collapsedContainers);
 
         hidden.UnionWith(inside);
 
@@ -780,6 +882,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                   expander,
                                   nodeRows,
                                   state,
+                                  collapsedContainers,
+                                  tabContainers,
                                   GetFieldMenu(tree, root, snapshot),
                                   request.Activity is null ? null : GetActivity(request.Activity, snapshot, at));
 
@@ -794,9 +898,11 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var names = snapshots.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
 
-        MarkLinkedRows(plan, linkedRows, collapsedRows, expander);
-
         var shownSnapshots = nodeSnapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
+
+        MarkLinkedRows(plan, linkedRows, collapsedRows, expander, tabRows, anchored, shownSnapshots);
+
+        MarkObjectRows(GetObjectRows(plan, owners, snapshots), objectTabs);
 
         (long Node, int Row) GetShown(long node, int row)
         {
@@ -807,7 +913,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                 node = GetParent(snapshot);
             }
 
-            return (node, state.CollapsedContainers.Contains(node) ? -1 : row);
+            return (node, collapsedContainers.Contains(node) ? -1 : row);
         }
 
         var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
@@ -827,9 +933,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                      watches);
     }
 
-    private static bool IsContainerRoot(TraceCompileSnapshotNode snapshot)
-        => (snapshot.Container ?? snapshot.PanelRoot) == snapshot.Key;
-
     private static List<(long Node, int Row)> GetLinkedRows(ILookup<(long Node, int Row), long> anchored,
                                                             SnapshotTreeRowPlan plan,
                                                             List<QueryTreeLink> links)
@@ -842,7 +945,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private void MarkLinkedRows(SnapshotTreeRowPlan plan,
                                 List<(long Node, int Row)> linkedRows,
                                 HashSet<(long Node, int Row)> collapsedRows,
-                                QueryTreeExpander expander)
+                                QueryTreeExpander expander,
+                                Dictionary<(long Node, int Row), SnapshotTreeTab> tabRows,
+                                ILookup<(long Node, int Row), long> anchored,
+                                Dictionary<long, TraceCompileSnapshotNode> snapshots)
     {
         foreach (var (node, row) in linkedRows)
         {
@@ -852,12 +958,88 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
             rows[row].IsCollapsed = collapsedRows.Contains((node, row));
 
+            if (tabRows.TryGetValue((node, row), out var tab))
+            {
+                rows[row].IsInTab = true;
+
+                rows[row].Toggle = () => TabRequested?.Invoke(this, tab);
+
+                continue;
+            }
+
             rows[row].Toggle = () => Toggle(State.ToggledRows, (node, row));
 
             rows[row].ExpandAll = () => SetRowExpanded(expander, node, row, true);
 
             rows[row].CollapseAll = () => SetRowExpanded(expander, node, row, false);
+
+            var roots = anchored[(node, row)].Distinct().ToList();
+
+            var name = roots.Count == 1 && snapshots.TryGetValue(roots[0], out var first) ? first.Title : rows[row].Name;
+
+            rows[row].OpenTab = GetOpenTab(roots, false, name);
         }
+    }
+
+    private void MarkObjectRows(List<(QueryTreeRow Row, TraceCompileSnapshotNode Snapshot)> objectRows,
+                                Dictionary<long, SnapshotTreeTab> objectTabs)
+    {
+        foreach (var (row, snapshot) in objectRows)
+        {
+            var isLabel = IsObjectLabel(row, snapshot);
+
+            var open = GetOpenTab([snapshot.Key], false, isLabel ? row.Label : snapshot.Title);
+
+            if (isLabel)
+            {
+                row.OpenLabelTab ??= open;
+            }
+
+            if (!isLabel || row.IsHeader)
+            {
+                row.OpenObjectTab ??= open;
+            }
+
+            if (objectTabs.TryGetValue(snapshot.Key, out var tab))
+            {
+                row.IsLinked = true;
+
+                row.IsCollapsed = true;
+
+                row.IsInTab = true;
+
+                row.Toggle = () => TabRequested?.Invoke(this, tab);
+            }
+        }
+    }
+
+    private Action? GetOpenTab(List<long> roots, bool isContainer, string name)
+        => CanOpenTabs && roots.Count > 0 && Scope?.Roots.SequenceEqual(roots) != true
+            ? () => OpenTab(new SnapshotTreeTab(roots, isContainer, name))
+            : null;
+
+    private void OpenTab(SnapshotTreeTab tab)
+    {
+        var open = Tabs.Find(t => t.IsContainer == tab.IsContainer && t.Roots.SequenceEqual(tab.Roots));
+
+        if (open is null)
+        {
+            Tabs.Add(tab);
+
+            Refresh();
+        }
+
+        TabRequested?.Invoke(this, open ?? tab);
+    }
+
+    private Action? GetToggleContainer(TraceCompileSnapshotNode snapshot, SnapshotTreeTab? tab)
+    {
+        if (!IsContainerRoot(snapshot))
+        {
+            return null;
+        }
+
+        return tab is { } open ? () => TabRequested?.Invoke(this, open) : () => Toggle(State.CollapsedContainers, snapshot.Key);
     }
 
     private static TraceCompileTree GetTree(IReadOnlyList<TraceCompileTree> trees, TracePosition? playhead)
@@ -979,6 +1161,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                      QueryTreeExpander expander,
                                      IReadOnlyList<QueryTreeRow> rows,
                                      SnapshotTreeViewState state,
+                                     HashSet<long> collapsedContainers,
+                                     Dictionary<long, SnapshotTreeTab> tabContainers,
                                      QueryTreeFieldMenu? fieldMenu,
                                      QueryTreeActivity? activity)
     {
@@ -1020,15 +1204,19 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var run = GetNodeRun(tree, snapshot, fieldMenu);
 
+        var operatorName = plan is not null
+            ? GetOperatorName(plan)
+            : snapshot.PanelRoot == snapshot.Key ? snapshot.Panel : snapshot.ContainerTitle;
+
+        var containerTab = tabContainers.GetValueOrDefault(snapshot.Key);
+
         return new QueryTreeNode
         {
             Id = snapshot.Key,
             Name = snapshot.Title,
             Detail = snapshot.Detail,
             MaximumNameLength = snapshot.MaximumTitleLength,
-            Operator = plan is not null
-                ? GetOperatorName(plan)
-                : snapshot.PanelRoot == snapshot.Key ? snapshot.Panel : snapshot.ContainerTitle,
+            Operator = operatorName,
             OperatorIcon = plan is not null ? PlanIconResolver.GetAssetName(plan) : snapshot.ContainerIcon,
             Rows = rows,
             Activity = activity,
@@ -1052,10 +1240,14 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             Toggle = collapse.HasChildren(snapshot.Key) ? () => Toggle(State.CollapsedNodes, snapshot.Key) : null,
             ExpandAll = expander.HasToggles(snapshot.Key) ? () => SetNodeExpanded(expander, snapshot.Key, true) : null,
             CollapseAll = expander.HasToggles(snapshot.Key) ? () => SetNodeExpanded(expander, snapshot.Key, false) : null,
-            ToggleContainer = IsContainerRoot(snapshot) ? () => Toggle(State.CollapsedContainers, snapshot.Key) : null,
+            ToggleContainer = GetToggleContainer(snapshot, containerTab),
+            OpenContainerTab = IsContainerRoot(snapshot) && containerTab is null
+                ? GetOpenTab([snapshot.Key], true, operatorName ?? snapshot.Title)
+                : null,
             SetStart = setStart,
             ClearStart = clearStart,
-            IsContainerCollapsed = state.CollapsedContainers.Contains(snapshot.Key),
+            IsContainerCollapsed = collapsedContainers.Contains(snapshot.Key),
+            IsContainerInTab = containerTab is not null,
             IsSteppable = run.IsSteppable,
             StepBack = run.StepBack,
             Step = run.Step,
@@ -1119,6 +1311,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                  TracePosition? FlowsAfter)
     {
         public int Root { get; init; } = TraceCompileTree.AllStages;
+
+        public List<SnapshotTreeTab> Tabs { get; init; } = [];
     }
 
     private protected record SnapshotTreeLoad(TraceCompileTree? Tree,
