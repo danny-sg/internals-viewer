@@ -57,14 +57,12 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
         }
     }
 
-    public bool Order()
+    public void Order()
     {
         if (!Tree.IsLeftRight)
         {
-            return false;
+            return;
         }
-
-        var isChanged = false;
 
         foreach (var node in Tree.Nodes)
         {
@@ -92,11 +90,7 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
             }
 
             node.OwnedOrder = [.. order.Select(i => sets[i][0].Row)];
-
-            isChanged = true;
         }
-
-        return isChanged;
     }
 
     private static List<int> GetCheapestOrder(QueryTreeLayoutNode node,

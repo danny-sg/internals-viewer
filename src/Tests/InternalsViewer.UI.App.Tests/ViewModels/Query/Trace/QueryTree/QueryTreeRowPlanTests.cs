@@ -583,6 +583,26 @@ public class QueryTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Field_Whose_Object_Holds_Nothing_Yet_Leaves_Its_Value_Blank_And_Still_Leads_To_It()
+    {
+        var plan = Build(Node(1, -1, Linked, "IndexDataSetSession"),
+                         Node(2, 1, Linked, "BTreeMgr", "B-Tree Manager") with { IsEmpty = true },
+                         Node(3, 1, Linked, "PageHandle", "Page Handle"));
+
+        Assert.Equal(("|B-Tree Manager||0; |Page Handle|PageHandle|0", 0), (Describe(plan, 1), plan.Anchors[2]));
+    }
+
+    [Fact]
+    public void An_Embedded_Object_That_Holds_Nothing_Yet_Leaves_Its_Value_Blank()
+    {
+        var plan = Build(Node(1, -1, Linked, "LockOwner"),
+                         Node(2, 1, Embedded, "Lock", "Lock") with { IsEmpty = true },
+                         Node(3, 1, Embedded, "PageContext", "Page Context") with { IsNested = true, IsEmpty = true });
+
+        Assert.Equal("|Lock||0; |PageContext||1", Describe(plan, 1));
+    }
+
+    [Fact]
     public void A_List_With_More_Than_One_Column_Names_Them_On_A_Heading_Row_And_A_List_With_One_Does_Not()
     {
         var plan = BuildTable(Node(1, -1, Linked, "CXteRange"),
@@ -706,6 +726,50 @@ public class QueryTreeRowPlanTests
                                           isOffsetVisible: true);
 
         Assert.Equal("+0x8|+0x48", DescribeOffsets(plan, 1));
+    }
+
+    [Fact]
+    public void A_Row_Leading_To_A_Box_Offers_Embed_And_An_Embedded_Row_Offers_Clear_Embed()
+    {
+        var requested = new List<string>();
+
+        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "KeyRangeObject") with { LayoutClass = "KeyRangeObject" },
+                                           Node(2, 1, Linked, "SEBindings", "Start Key"),
+                                           Node(3, 1, Embedded, "SEBindings", "End Key")],
+                                          CreateTableRow,
+                                          getEmbed: (c, f) => () => requested.Add($"Embed {c} {f}"),
+                                          getClearEmbed: (c, f) => () => requested.Add($"Clear Embed {c} {f}"));
+
+        foreach (var row in plan.Rows[1])
+        {
+            row.Embed?.Invoke();
+
+            row.ClearEmbed?.Invoke();
+        }
+
+        Assert.Equal(["Embed KeyRangeObject Start Key", "Clear Embed KeyRangeObject End Key"], requested);
+    }
+
+    [Fact]
+    public void An_Embedded_Object_Drawn_As_Rows_Offers_Clear_Embed_On_The_Row_Labelled_With_Its_Field()
+    {
+        var requested = new List<string>();
+
+        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "KeyRangeObject") with { LayoutClass = "KeyRangeObject" },
+                                           Node(2, 1, Embedded, "SEBindings", "Start Key") with
+                                           {
+                                               IsNested = true,
+                                               Properties = [new TraceCompileProperty("Column Count", "2")]
+                                           }],
+                                          CreateTableRow,
+                                          getClearEmbed: (c, f) => () => requested.Add($"Clear Embed {c} {f}"));
+
+        var row = plan.Rows[1].Single(r => r.ClearEmbed is not null);
+
+        row.ClearEmbed!();
+
+        Assert.Equal(("Clear Embed KeyRangeObject Start Key", "Start Key", "Column Count", "2"),
+                     (string.Join("; ", requested), row.Label, row.Name, row.Detail));
     }
 
     private static TraceCompileSnapshotNode Node(long key,

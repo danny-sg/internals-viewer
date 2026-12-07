@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -8,8 +7,6 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal static class QueryTreeFocus
 {
-    private const long NoParent = -1;
-
     public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, long start)
     {
         var byKey = snapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
@@ -35,7 +32,7 @@ internal static class QueryTreeFocus
         {
             var snapshot = byKey[key];
 
-            while (IsEmbedded(snapshot) && byKey.TryGetValue(snapshot.Parent, out var parent))
+            while (snapshot.IsEmbedded && byKey.TryGetValue(snapshot.Parent, out var parent))
             {
                 snapshot = parent;
             }
@@ -76,7 +73,7 @@ internal static class QueryTreeFocus
         {
             var snapshot = byKey[key];
 
-            while (IsEmbedded(snapshot) && kept.Add(snapshot.Key) && byKey.TryGetValue(snapshot.Parent, out var parent))
+            while (snapshot.IsEmbedded && kept.Add(snapshot.Key) && byKey.TryGetValue(snapshot.Parent, out var parent))
             {
                 snapshot = parent;
             }
@@ -96,7 +93,7 @@ internal static class QueryTreeFocus
             Fills = [.. snapshot.Fills.Where(kept.Contains)]
         };
 
-        if (snapshot.Parent == NoParent || kept.Contains(snapshot.Parent))
+        if (snapshot.Parent == TraceCompileSnapshotNode.NoParent || kept.Contains(snapshot.Parent))
         {
             return focused;
         }
@@ -126,8 +123,6 @@ internal static class QueryTreeFocus
             }
         }
 
-        return NoParent;
+        return TraceCompileSnapshotNode.NoParent;
     }
-
-    private static bool IsEmbedded(TraceCompileSnapshotNode snapshot) => snapshot.Type == TraceCompileNodeType.EmbeddedObject;
 }

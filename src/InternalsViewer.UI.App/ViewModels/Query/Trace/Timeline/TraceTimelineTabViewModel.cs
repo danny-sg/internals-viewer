@@ -13,6 +13,7 @@ using InternalsViewer.UI.App.Controls.Docking;
 using InternalsViewer.UI.App.Controls.HexView;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
+using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Docking;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
@@ -456,9 +457,9 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     public void ShowPlaying()
     {
-        foreach (var document in TreeDocuments.Values)
+        foreach (var execution in TreeDocuments.Values.Select(d => d.Content).OfType<QueryTreeExecutionViewModel>())
         {
-            ((QueryTreeViewModel)document.Content).SetPlaying(IsPlaying);
+            execution.SetPlaying(IsPlaying);
         }
     }
 
@@ -901,11 +902,21 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             return;
         }
 
-        var tree = new QueryTreeViewModel(Query.MemoryHistory, this, OpenCompilationMemory, mode, Query.Settings);
+        var userLayouts = App.GetService<UserLayoutStore>();
 
-        tree.ChangesChanged += OnCompilationChangesChanged;
+        QueryTreeViewModel tree = mode == QueryTreeMode.Execution
+            ? new QueryTreeExecutionViewModel(Query.MemoryHistory, this, OpenCompilationMemory, Query.Settings, userLayouts)
+            : new QueryTreeCompilationViewModel(Query.MemoryHistory, this, OpenCompilationMemory, Query.Settings, userLayouts);
 
-        tree.SetPlaying(IsPlaying);
+        if (tree is QueryTreeCompilationViewModel compilation)
+        {
+            compilation.ChangesChanged += OnCompilationChangesChanged;
+        }
+
+        if (tree is QueryTreeExecutionViewModel execution)
+        {
+            execution.SetPlaying(IsPlaying);
+        }
 
         tree.SetPlayhead(Playhead);
 
@@ -931,7 +942,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private void ShowCompilationChanges()
     {
-        if (GetShownTree(QueryTreeMode.Compilation) is { Changes.Count: > 0 } compilation)
+        if (GetShownTree(QueryTreeMode.Compilation) is QueryTreeCompilationViewModel { Changes.Count: > 0 } compilation)
         {
             var changes = compilation.Changes;
 
@@ -990,7 +1001,10 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private void ReleaseCompilation(QueryTreeViewModel tree)
     {
-        tree.ChangesChanged -= OnCompilationChangesChanged;
+        if (tree is QueryTreeCompilationViewModel compilation)
+        {
+            compilation.ChangesChanged -= OnCompilationChangesChanged;
+        }
 
         ShowCompilationChanges();
     }

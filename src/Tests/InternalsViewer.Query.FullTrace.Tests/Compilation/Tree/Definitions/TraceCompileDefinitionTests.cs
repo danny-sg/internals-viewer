@@ -1,5 +1,6 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Compilation.Tree.Definitions;
@@ -346,6 +347,14 @@ public class TraceCompileDefinitionTests
         => Assert.True(TraceCompileDefinition.Default.IsCollapsed([className], "Accessor"));
 
     [Fact]
+    public void A_Lock_Owner_Starts_Collapsed_Wherever_It_Is_Reached()
+        => Assert.True(TraceCompileDefinition.Default.IsCollapsed(["LockOwner"]));
+
+    [Fact]
+    public void A_Page_Context_Leaves_Its_Lock_Owner_Off_So_The_Row_Shows_It()
+        => Assert.True(TraceCompileDefinition.Default.IsOptional(["PageContext"], "Lock Owner"));
+
+    [Fact]
     public void An_Iterator_Brings_In_Its_Compiled_Expressions()
     {
         var definition = TraceCompileDefinition.Default;
@@ -682,4 +691,23 @@ public class TraceCompileDefinitionTests
         => Assert.Contains(line,
                            Assert.Throws<InvalidDataException>(() => TraceCompileDefinition.Read(new StringReader($"Version|All\n{line}\n")))
                                  .Message);
+
+    [Fact]
+    public void A_Field_Line_From_The_User_File_Embeds_What_The_Field_Leads_To()
+    {
+        var definition = TraceCompileDefinition.Read("user.definition.psv", "Version|All\r\nField|KeyRangeObject|Start Key|Embed\r\n");
+
+        Assert.Equal((true, false),
+                     (definition.IsEmbedded(["KeyRangeObject"], "Start Key"),
+                      TraceCompileDefinition.Default.IsEmbedded(["KeyRangeObject"], "Start Key")));
+    }
+
+    [Fact]
+    public void A_User_Line_It_Cannot_Read_Is_Refused_With_Its_File_And_Line()
+    {
+        var exception = Assert.Throws<DefinitionFileException>(
+            () => TraceCompileDefinition.Read("user.definition.psv", "Version|All\r\nField|KeyRangeObject|Start Key|Owned\r\n"));
+
+        Assert.Equal(("user.definition.psv", (int?)2), (exception.Path, exception.LineNumber));
+    }
 }

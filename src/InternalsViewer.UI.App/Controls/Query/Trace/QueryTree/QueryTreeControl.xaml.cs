@@ -46,6 +46,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const string ClearStartText = "Clear Start";
 
+    private const string EmbedText = "Embed";
+
+    private const string ClearEmbedText = "Clear Embed";
+
     private const string DefaultFieldsText = "Default";
 
     private const string ResetAllFieldsText = "Reset All";
@@ -194,6 +198,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private Point? HoverPoint { get; set; }
 
+    private QueryTreePinnedBand? PinnedBand { get; set; }
+
     private int FocusNode { get; set; } = -1;
 
     private InputSystemCursorShape CursorShape { get; set; } = InputSystemCursorShape.Arrow;
@@ -271,6 +277,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         Paints.Progress = GetColour(ProgressProbe, Paints.Progress);
         Paints.Active = GetColour(ActiveProbe, Paints.Active);
         Paints.OutputBand = GetColour(OutputBandProbe, Paints.OutputBand);
+        Paints.OutputBandText = GetColour(OutputBandTextProbe, Paints.OutputBandText);
 
         IndicatorOverlay.Paints.Apply(ActualTheme == ElementTheme.Dark, Paints.Accent);
     }
@@ -638,17 +645,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeNode? HitTest(Point position)
     {
-        if (Scene is not { } scene)
+        if (GetHitScene(position) is not ({ } scene, var point))
         {
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
-
-        return scene.Nodes.FirstOrDefault(n => point.X >= n.X
-                                               && point.X < n.X + n.Width
-                                               && point.Y >= n.Y
-                                               && point.Y < n.Y + n.Height);
+        return scene.Nodes.FirstOrDefault(n => Contains(point, n.X, n.Y, n.Width, n.Height));
     }
 
     private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
@@ -668,7 +670,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
         else if (HitTest(position) is { } node
                  && IsResizable(node)
-                 && Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.RowsTop
+                 && ToContent(position, node).Y >= node.Y + node.RowsTop
                  && !IsOnChevron(node, position))
         {
             var width = Math.Min(GetFitWidth(node, HitRow(node, position)), GetFitLimit());
@@ -695,12 +697,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeNode? HitResizeEdge(Point position)
     {
-        if (Scene is not { } scene)
+        if (GetHitScene(position) is not ({ } scene, var point))
         {
             return null;
         }
-
-        var point = Viewport.ToContent(position.X, position.Y);
 
         return scene.Nodes.FirstOrDefault(n => IsResizable(n)
                                                && point.X >= n.X + n.Width - ResizeInside / Viewport.Zoom
@@ -711,19 +711,58 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeContainer? HitContainer(Point position)
     {
+        if (GetHitScene(position) is not ({ } scene, var point))
+        {
+            return null;
+        }
+
+        var index = scene.Containers.FindLastIndex(c => Contains(point, c.X, c.Y, c.Width, c.Height));
+
+        return index >= 0 ? scene.Containers[index] : null;
+    }
+
+    private static bool Contains(SKPoint point, double x, double y, double width, double height)
+        => point.X >= x && point.X < x + width && point.Y >= y && point.Y < y + height;
+
+    private QueryTreePinnedBand? GetPinnedBand()
+    {
+        if (Scene is not { OutputBandHeight: > 0 } scene)
+        {
+            return null;
+        }
+
+        var (x, y) = ((double)Viewport.OffsetX / Viewport.Zoom, (double)Viewport.OffsetY / Viewport.Zoom);
+
+        if (PinnedBand is not { } band || !ReferenceEquals(band.Scene, scene) || band.ShiftX != x || band.ShiftY != y)
+        {
+            PinnedBand = new QueryTreePinnedBand(scene, x, y);
+        }
+
+        return PinnedBand;
+    }
+
+    private bool IsPinned(QueryTreeNode node) => Scene?.IsInOutputBand(node.Y) == true;
+
+    private SKPoint ToPinnedContent(Point position) => new((float)(position.X / Viewport.Zoom), (float)(position.Y / Viewport.Zoom));
+
+    private SKPoint ToContent(Point position, QueryTreeNode node)
+        => IsPinned(node) ? ToPinnedContent(position) : Viewport.ToContent(position.X, position.Y);
+
+    private (QueryTreeScene Scene, SKPoint Point)? GetHitScene(Point position)
+    {
         if (Scene is not { } scene)
         {
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
+        if (GetPinnedBand() is not { } band)
+        {
+            return (scene, Viewport.ToContent(position.X, position.Y));
+        }
 
-        var index = scene.Containers.FindLastIndex(c => point.X >= c.X
-                                                        && point.X < c.X + c.Width
-                                                        && point.Y >= c.Y
-                                                        && point.Y < c.Y + c.Height);
+        var pinned = ToPinnedContent(position);
 
-        return index >= 0 ? scene.Containers[index] : null;
+        return scene.IsInOutputBand(pinned.Y) ? (band.Band, pinned) : (band.Tree, Viewport.ToContent(position.X, position.Y));
     }
 
     private static QueryTreeConnection? FindConnection(QueryTreeScene? scene, QueryTreeConnection? connection)
@@ -748,12 +787,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeConnection? HitConnection(Point position)
     {
-        if (Scene is not { } scene)
+        if (GetHitScene(position) is not ({ } scene, var point))
         {
             return null;
         }
-
-        var point = Viewport.ToContent(position.X, position.Y);
 
         var nearest = LineHitDistance / Viewport.Zoom;
 
@@ -791,17 +828,15 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private Action? HitContainerToggle(Point position)
     {
-        if (Scene is not { } scene)
+        if (GetHitScene(position) is not ({ } scene, var point))
         {
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
-
         return scene.Containers.FindLast(c => c.Toggle is not null
                                               && point.Y >= c.Y
                                               && point.Y < c.Y + QueryTreeNode.OperatorHeight
-                                              && point.X >= c.X + c.Width - QueryTreeNode.ChevronSpace - ChevronMargin
+                                              && IsOnChevron(point.X, c.X + c.Width)
                                               && point.X < c.X + c.Width).Toggle;
     }
 
@@ -918,7 +953,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
+        var point = ToContent(position, node);
 
         var top = node.Y + node.TitleTop;
 
@@ -938,7 +973,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private bool IsOnValue(QueryTreeNode node, Point position)
         => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }
-           && Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.ActivitySpace + HeaderHeight;
+           && ToContent(position, node).Y >= node.Y + node.ActivitySpace + HeaderHeight;
 
     private QueryTreeRow? HitLabel(QueryTreeNode? node, QueryTreeRow? row, Point position)
     {
@@ -947,7 +982,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        var view = GetView();
+        var view = GetView(node);
 
         var rect = GetNodeRect(node, view);
 
@@ -967,7 +1002,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        var view = GetView();
+        var view = GetView(node);
 
         var columns = GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
 
@@ -1005,8 +1040,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             : null;
     }
 
-    private bool IsOnChevron(QueryTreeNode node, Point position)
-        => Viewport.ToContent(position.X, position.Y).X >= node.X + node.Width - QueryTreeNode.ChevronSpace - ChevronMargin;
+    private bool IsOnChevron(QueryTreeNode node, Point position) => IsOnChevron(ToContent(position, node).X, node.X + node.Width);
+
+    private static bool IsOnChevron(double x, double right) => x >= right - QueryTreeNode.ChevronSpace - ChevronMargin;
 
     private QueryTreeRow? HitRow(QueryTreeNode? node, Point position)
     {
@@ -1015,7 +1051,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
+        var point = ToContent(position, node);
 
         var offset = point.Y - node.Y - node.RowsTop;
 
@@ -1117,6 +1153,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             {
                 AddCollapseItems(menu, list.IsListCollapsed, toggleList, null, null);
             }
+
+            AddEmbedItems(menu, row);
         }
         else if (node is not null)
         {
@@ -1244,11 +1282,11 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     }
 
     private bool IsBelowTitle(QueryTreeNode node, Point position)
-        => Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.ActivitySpace + HeaderHeight;
+        => ToContent(position, node).Y >= node.Y + node.ActivitySpace + HeaderHeight;
 
     private (int First, int Count)? HitBlock(QueryTreeNode node, int index, Point position)
     {
-        var view = GetView();
+        var view = GetView(node);
 
         var rect = GetNodeRect(node, view);
 
@@ -1288,7 +1326,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return row.IsValue;
         }
 
-        var view = GetView();
+        var view = GetView(node);
 
         var columns = GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
 
@@ -1328,6 +1366,24 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         if (node.ClearStart is { } clearStart)
         {
             menu.Items.Add(MenuItems.Create(ClearStartText, clearStart));
+        }
+
+        if (menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
+    }
+
+    private static void AddEmbedItems(MenuFlyout menu, QueryTreeRow row)
+    {
+        if (row.Embed is { } embed)
+        {
+            menu.Items.Add(MenuItems.Create(EmbedText, embed));
+        }
+
+        if (row.ClearEmbed is { } clearEmbed)
+        {
+            menu.Items.Add(MenuItems.Create(ClearEmbedText, clearEmbed));
         }
 
         if (menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)

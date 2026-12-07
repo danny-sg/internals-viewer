@@ -131,8 +131,8 @@ internal static class TraceCallFillReader
         {
             if (callers.TryGetValue(thread, out var spans)
                 && FindCaller(spans, span) is { } found
-                && GetCall(store, span) is { } call
-                && GetCall(store, found) is { } callerCall)
+                && store.GetCall(span) is { } call
+                && store.GetCall(found) is { } callerCall)
             {
                 yield return new CallInside(span, call, callerCall, found, thread);
             }
@@ -159,9 +159,6 @@ internal static class TraceCallFillReader
 
         return low > 0 && span.To.Position <= callers[low - 1].To.Position ? callers[low - 1] : null;
     }
-
-    private static TraceArgumentCall? GetCall(TraceStore store, TraceSpan span)
-        => store.Timeline.GetNode(span.ReplayNodeIndex) is { } node ? store.GetCall(node, span.CallIndex) : null;
 
     private readonly record struct CallInside(TraceSpan Span,
                                               TraceArgumentCall Call,

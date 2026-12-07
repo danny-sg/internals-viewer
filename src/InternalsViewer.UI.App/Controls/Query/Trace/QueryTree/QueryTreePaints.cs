@@ -58,6 +58,8 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor OutputBand { get; set; } = new(0x4A, 0x4A, 0x4A);
 
+    public SKColor OutputBandText { get; set; } = SKColors.White;
+
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
 
     public SKPaint Stroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };

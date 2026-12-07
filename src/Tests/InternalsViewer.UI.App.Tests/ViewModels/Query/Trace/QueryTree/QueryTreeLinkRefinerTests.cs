@@ -19,7 +19,7 @@ public class QueryTreeLinkRefinerTests
                                                     Node(8, null, false, "f"));
 
         List<QueryTreeLayoutItem> items =
-            [.. new[] { source, side, target, wall, floor }.Select(n => new QueryTreeLayoutItem(n, -1, false))];
+            [.. new[] { source, side, target, wall, floor }.Select(n => new QueryTreeLayoutItem(n, -1))];
 
         QueryTreeNodeSizer.Size(items);
 
@@ -29,7 +29,7 @@ public class QueryTreeLinkRefinerTests
 
         (floor.X, floor.Y, floor.Width, floor.Height) = (0, 832, 700, 100);
 
-        var tree = new QueryTreeLayoutTree(items, true, [], false);
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
 
         var scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]);
 
@@ -60,7 +60,7 @@ public class QueryTreeLinkRefinerTests
             Node(3, TargetContainerId, true, "r0", "r1", "r2", "r3")
         ];
 
-        List<QueryTreeLayoutItem> items = [.. nodes.Select(n => new QueryTreeLayoutItem(n, -1, false))];
+        List<QueryTreeLayoutItem> items = [.. nodes.Select(n => new QueryTreeLayoutItem(n, -1))];
 
         QueryTreeNodeSizer.Size(items);
 
@@ -71,7 +71,7 @@ public class QueryTreeLinkRefinerTests
             (nodes[index].X, nodes[index].Y) = positions[index];
         }
 
-        var tree = new QueryTreeLayoutTree(items, true, [], false);
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
 
         var scene = new QueryTreeSceneBuilder(nodes);
 
@@ -93,13 +93,13 @@ public class QueryTreeLinkRefinerTests
     {
         var (source, target) = (Node(2, null, false, "a", "b"), Node(3, null, false, "r0", "r1", "r2", "r3"));
 
-        List<QueryTreeLayoutItem> items = [.. new[] { source, target }.Select(n => new QueryTreeLayoutItem(n, -1, false))];
+        List<QueryTreeLayoutItem> items = [.. new[] { source, target }.Select(n => new QueryTreeLayoutItem(n, -1))];
 
         QueryTreeNodeSizer.Size(items);
 
         (source.X, source.Y, target.X, target.Y) = (0, 0, 400, 200);
 
-        var tree = new QueryTreeLayoutTree(items, true, [], false);
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
 
         var scene = new QueryTreeSceneBuilder([source, target]);
 
@@ -128,13 +128,13 @@ public class QueryTreeLinkRefinerTests
     {
         List<QueryTreeNode> nodes = [Node(2, null, false, "a", "b"), Node(3, null, false, "r0", "r1"), Node(4, null, false, "r0", "r1")];
 
-        List<QueryTreeLayoutItem> items = [.. nodes.Select(n => new QueryTreeLayoutItem(n, -1, false))];
+        List<QueryTreeLayoutItem> items = [.. nodes.Select(n => new QueryTreeLayoutItem(n, -1))];
 
         QueryTreeNodeSizer.Size(items);
 
         (nodes[0].X, nodes[0].Y, nodes[1].X, nodes[1].Y, nodes[2].X, nodes[2].Y) = (0, 0, 400, 200, 400, 340);
 
-        var tree = new QueryTreeLayoutTree(items, true, [], false);
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
 
         var scene = new QueryTreeSceneBuilder(nodes);
 

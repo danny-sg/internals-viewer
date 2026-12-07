@@ -9,8 +9,6 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal sealed class QueryTreeLinkLayout
 {
-    private const double PortGap = 5;
-
     private const int MaximumRouteTries = 24;
 
     private const double LabelCharacterWidth = 5.6;
@@ -37,7 +35,7 @@ internal sealed class QueryTreeLinkLayout
 
         Scene = scene;
 
-        Router = new QueryTreeRouter(scene.Nodes, LinkGap, scene.GetContainerAreas(), flow, isSpacingEnforced);
+        Router = new QueryTreeRouter(scene.Nodes, scene.Containers, flow, isSpacingEnforced);
 
         foreach (var connection in scene.Connections)
         {
@@ -209,8 +207,6 @@ internal sealed class QueryTreeLinkLayout
         }
     }
 
-    private static double GetPort(int index) => index == 0 ? 0 : (index % 2 == 1 ? -1 : 1) * ((index + 1) / 2) * PortGap;
-
     private static bool IsRightRow(QueryTreeNode node, int row) => node.Rows.ElementAtOrDefault(row)?.IsRight == true;
 
     private static bool IsCollinear(QueryTreeLine first, QueryTreeLine second)
@@ -360,9 +356,9 @@ internal sealed class QueryTreeLinkLayout
 
         for (var attempt = 0; attempt < MaximumRouteTries; attempt++)
         {
-            var fromY = middle + GetPort(attempt / 6);
+            var fromY = middle + QueryTreeRouter.GetPort(attempt / 6);
 
-            var toY = targetMiddle + GetPort(attempt % 3 + 1);
+            var toY = targetMiddle + QueryTreeRouter.GetPort(attempt % 3 + 1);
 
             var lane = baseLane + step * (attempt % 6);
 

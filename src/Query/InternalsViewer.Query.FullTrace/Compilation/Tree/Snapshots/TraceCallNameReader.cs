@@ -17,7 +17,7 @@ internal static class TraceCallNameReader
         {
             foreach (var (_, span) in store.Timeline.GetSpans(n => rule.Function.Matches(n.Symbol)).Select(s => (s.ThreadId, s.Span)))
             {
-                if (store.Timeline.GetNode(span.ReplayNodeIndex) is not { } node || store.GetCall(node, span.CallIndex) is not { } call)
+                if (store.GetCall(span) is not { } call)
                 {
                     continue;
                 }

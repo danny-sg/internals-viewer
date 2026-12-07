@@ -13,26 +13,11 @@ internal sealed class QueryTreeRowPlan
 {
     private const int HeaderRow = -1;
 
-    private QueryTreeRowPlan(IReadOnlyList<TraceCompileSnapshotNode> snapshots,
-                             Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> createRow,
-                             Func<TraceCompileSnapshotNode, string?>? getOperatorName,
-                             IReadOnlySet<(long Owner, string Field)>? toggledLists,
-                             Action<long, string>? toggleList,
-                             Func<ulong, Action?>? getOpen,
-                             bool isOffsetVisible,
-                             Func<PageAddress, Action?>? getOpenPage)
+    private QueryTreeRowPlan(IReadOnlyList<TraceCompileSnapshotNode> snapshots, RowContext context)
     {
-        IsOffsetVisible = isOffsetVisible;
+        Context = context;
 
         Snapshots = snapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
-
-        ToggledLists = toggledLists ?? new HashSet<(long Owner, string Field)>();
-
-        GetOpen = getOpen ?? (_ => null);
-
-        GetOpenPage = getOpenPage ?? (_ => null);
-
-        ToggleList = toggleList;
 
         Children = snapshots.Where(n => n.Parent != n.Key).ToLookup(n => n.Parent);
 
@@ -40,35 +25,19 @@ internal sealed class QueryTreeRowPlan
 
         Expressions = [.. snapshots.Where(n => n.Type == TraceCompileNodeType.CompiledExpression)
                                    .SelectMany(n => n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
-
-        CreateRow = createRow;
-
-        GetOperatorName = getOperatorName ?? (_ => null);
     }
 
     private QueryTreeRowPlan(QueryTreeRowPlan owner)
     {
-        IsOffsetVisible = owner.IsOffsetVisible;
+        Context = owner.Context;
 
         Snapshots = owner.Snapshots;
-
-        ToggledLists = owner.ToggledLists;
-
-        GetOpen = owner.GetOpen;
-
-        GetOpenPage = owner.GetOpenPage;
-
-        ToggleList = owner.ToggleList;
 
         Children = owner.Children;
 
         Titles = owner.Titles;
 
         Expressions = owner.Expressions;
-
-        CreateRow = owner.CreateRow;
-
-        GetOperatorName = owner.GetOperatorName;
     }
 
     public Dictionary<long, List<QueryTreeRow>> Rows { get; } = [];
@@ -79,7 +48,7 @@ internal sealed class QueryTreeRowPlan
 
     public Dictionary<long, int> EmbeddedRows { get; } = [];
 
-    private bool IsOffsetVisible { get; }
+    private RowContext Context { get; }
 
     private Dictionary<long, TraceCompileSnapshotNode> Snapshots { get; }
 
@@ -89,18 +58,6 @@ internal sealed class QueryTreeRowPlan
 
     private HashSet<long> Expressions { get; }
 
-    private Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> CreateRow { get; }
-
-    private Func<TraceCompileSnapshotNode, string?> GetOperatorName { get; }
-
-    private IReadOnlySet<(long Owner, string Field)> ToggledLists { get; }
-
-    private Action<long, string>? ToggleList { get; }
-
-    private Func<ulong, Action?> GetOpen { get; }
-
-    private Func<PageAddress, Action?> GetOpenPage { get; }
-
     public static QueryTreeRowPlan Build(IReadOnlyList<TraceCompileSnapshotNode> snapshots,
                                          Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> createRow,
                                          Func<TraceCompileSnapshotNode, string?>? getOperatorName = null,
@@ -108,18 +65,23 @@ internal sealed class QueryTreeRowPlan
                                          Action<long, string>? toggleList = null,
                                          Func<ulong, Action?>? getOpen = null,
                                          bool isOffsetVisible = false,
-                                         Func<PageAddress, Action?>? getOpenPage = null)
+                                         Func<PageAddress, Action?>? getOpenPage = null,
+                                         Func<string, string, Action?>? getEmbed = null,
+                                         Func<string, string, Action?>? getClearEmbed = null)
     {
-        var plan = new QueryTreeRowPlan(snapshots,
-                                        createRow,
-                                        getOperatorName,
-                                        toggledLists,
-                                        toggleList,
-                                        getOpen,
-                                        isOffsetVisible,
-                                        getOpenPage);
+        var context = new RowContext(createRow,
+                                     getOperatorName ?? (_ => null),
+                                     toggledLists ?? new HashSet<(long Owner, string Field)>(),
+                                     toggleList,
+                                     getOpen ?? (_ => null),
+                                     isOffsetVisible,
+                                     getOpenPage ?? (_ => null),
+                                     getEmbed ?? ((_, _) => null),
+                                     getClearEmbed ?? ((_, _) => null));
 
-        foreach (var snapshot in snapshots.Where(n => !IsEmbedded(n)))
+        var plan = new QueryTreeRowPlan(snapshots, context);
+
+        foreach (var snapshot in snapshots.Where(n => !n.IsEmbedded))
         {
             var rows = new List<QueryTreeRow>();
 
@@ -151,10 +113,8 @@ internal sealed class QueryTreeRowPlan
         return $"{count.ToString(CultureInfo.InvariantCulture)} {noun}";
     }
 
-    private static bool IsEmbedded(TraceCompileSnapshotNode snapshot) => snapshot.Type == TraceCompileNodeType.EmbeddedObject;
-
     private int? GetFieldOffset(TraceCompileSnapshotNode owner, string? field)
-        => IsOffsetVisible && field is not null && owner.FieldOffsets.TryGetValue(field, out var offset) ? offset : null;
+        => Context.IsOffsetVisible && field is not null && owner.FieldOffsets.TryGetValue(field, out var offset) ? offset : null;
 
     private int? GetMemberFieldOffset(TraceCompileSnapshotNode member, string? field)
         => Snapshots.TryGetValue(member.Parent, out var owner) ? GetFieldOffset(owner, field) : null;
@@ -172,6 +132,18 @@ internal sealed class QueryTreeRowPlan
         => snapshot.Index >= 0 ? snapshot.Index.ToString(CultureInfo.InvariantCulture) : null;
 
     private static string GetListDetail(TraceCompileSnapshotNode item) => item.Detail == item.Field ? string.Empty : item.Detail;
+
+    private QueryTreeRow CreateObjectRow(TraceCompileSnapshotNode snapshot, int depth, string? index, string? name)
+    {
+        var row = Context.CreateRow(snapshot, depth, index, name);
+
+        if (snapshot.IsEmpty)
+        {
+            row.Detail = string.Empty;
+        }
+
+        return row;
+    }
 
     private static List<string> GetHeadings(List<TraceCompileSnapshotNode> items)
     {
@@ -201,6 +173,8 @@ internal sealed class QueryTreeRowPlan
             if (rows[index].Depth == rows[first].Depth && rows[index].Detail == field)
             {
                 rows[index].Detail = string.Empty;
+
+                rows[index].MaximumDetailLength = 0;
             }
         }
     }
@@ -251,14 +225,15 @@ internal sealed class QueryTreeRowPlan
                 Label = isFirst ? property.Name : string.Empty,
                 Name = property.IsValue || isElement ? string.Empty : property.Name,
                 Detail = property.Value,
+                MaximumDetailLength = property.MaximumLength,
                 Depth = isElement ? depth + 1 : depth,
                 IsData = property.IsData,
                 IsHeld = property.IsHeld,
                 IsValue = property.IsValue,
                 IsAddress = property.Address is not null,
                 IsId = property.IsId || property.Page is not null,
-                Open = property.Address is > 0 and var address ? GetOpen(address)
-                    : property.Page is { } page ? GetOpenPage(page)
+                Open = property.Address is > 0 and var address ? Context.GetOpen(address)
+                    : property.Page is { } page ? Context.GetOpenPage(page)
                     : null,
                 Node = snapshot.Key,
                 Offset = isElement && !isFirst ? null : GetFieldOffset(snapshot, property.Name)
@@ -299,7 +274,7 @@ internal sealed class QueryTreeRowPlan
             }
             else if (owner.IsList && members.Count > 0 && members.TrueForAll(m => m.Index >= 0))
             {
-                if (members.TrueForAll(IsEmbedded) && GetHeadings(members) is { Count: > 0 } headings)
+                if (members.TrueForAll(m => m.IsEmbedded) && GetHeadings(members) is { Count: > 0 } headings)
                 {
                     AddTable(string.Empty, members, headings, depth, rows);
                 }
@@ -316,7 +291,7 @@ internal sealed class QueryTreeRowPlan
             }
             else
             {
-                var embedded = members.Where(IsEmbedded).ToList();
+                var embedded = members.Where(m => m.IsEmbedded).ToList();
 
                 if (embedded is [{ Index: < 0 } single])
                 {
@@ -328,14 +303,14 @@ internal sealed class QueryTreeRowPlan
 
                     AddTable(field, embedded, headings, depth, rows);
 
-                    rows[first].ToggleList = ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
+                    rows[first].ToggleList = Context.ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
                 }
                 else if (embedded.Count > 0)
                 {
                     AddLabelledItems(owner, field, embedded, depth, rows);
                 }
 
-                AddTargets(owner, field, [.. members.Where(m => !IsEmbedded(m))], targets, rows, depth);
+                AddTargets(owner, field, [.. members.Where(m => !m.IsEmbedded)], targets, rows, depth);
             }
         }
     }
@@ -359,7 +334,7 @@ internal sealed class QueryTreeRowPlan
     {
         foreach (var member in members)
         {
-            if (IsEmbedded(member))
+            if (member.IsEmbedded)
             {
                 AddEmbedded(member, depth, GetIndex(member), null, rows);
             }
@@ -379,7 +354,7 @@ internal sealed class QueryTreeRowPlan
     {
         foreach (var item in items)
         {
-            if (IsEmbedded(item))
+            if (item.IsEmbedded)
             {
                 AddEmbedded(item, depth, GetIndex(item), null, rows);
             }
@@ -392,6 +367,8 @@ internal sealed class QueryTreeRowPlan
                     Index = GetIndex(item) ?? string.Empty,
                     Name = item.Title,
                     Detail = item.Detail,
+                    MaximumNameLength = item.MaximumTitleLength,
+                    MaximumDetailLength = item.MaximumDetailLength,
                     Depth = depth,
                     IsData = IsData(item),
                     IsHeld = IsHeld(item),
@@ -404,7 +381,7 @@ internal sealed class QueryTreeRowPlan
     }
 
     private bool IsListCollapsed(TraceCompileSnapshotNode owner, string field, List<TraceCompileSnapshotNode> items)
-        => items[0].IsCollapsed != ToggledLists.Contains((owner.Key, field));
+        => items[0].IsCollapsed != Context.ToggledLists.Contains((owner.Key, field));
 
     private void AddTable(string name, List<TraceCompileSnapshotNode> items, List<string> headings, int depth, List<QueryTreeRow> rows)
     {
@@ -413,7 +390,8 @@ internal sealed class QueryTreeRowPlan
             Name = name,
             Depth = depth,
             Headings = headings,
-            FieldMenu = CreateRow(items[0], depth + 1, null, null).FieldMenu,
+            FieldMenu = Context.CreateRow(items[0], depth + 1, null, null).FieldMenu,
+            ClearEmbed = GetClearEmbedAction(items[0]),
             Offset = name.Length > 0 ? GetMemberFieldOffset(items[0], name) : null
         });
 
@@ -458,7 +436,7 @@ internal sealed class QueryTreeRowPlan
 
         rows[first].IsListCollapsed = isCollapsed;
 
-        rows[first].ToggleList = ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
+        rows[first].ToggleList = Context.ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
     }
 
     private void AddTargets(TraceCompileSnapshotNode owner,
@@ -493,18 +471,22 @@ internal sealed class QueryTreeRowPlan
 
         var linkValue = members.Count == 0 ? owner.LinkValues.GetValueOrDefault(field) : null;
 
-        var detail = members.FirstOrDefault()?.Title ?? linkValue ?? Titles.GetValueOrDefault(targets[0], string.Empty);
+        var detail = members.FirstOrDefault() is { } first
+            ? first.IsEmpty ? string.Empty : first.Title
+            : linkValue ?? Titles.GetValueOrDefault(targets[0], string.Empty);
 
         rows.Add(new QueryTreeRow
         {
             Name = field,
             Detail = detail,
+            MaximumDetailLength = members.FirstOrDefault()?.MaximumTitleLength ?? 0,
             Depth = depth,
             IsExpression = members.Exists(m => Expressions.Contains(m.Key)) || targets.Exists(Expressions.Contains),
             IsData = linkValue is not null && detail == linkValue,
             IsRight = members.Exists(m => m.IsRight),
             Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null),
-            Offset = GetFieldOffset(owner, field)
+            Offset = GetFieldOffset(owner, field),
+            Embed = Context.GetEmbed(owner.LayoutClass, field)
         });
 
         foreach (var member in members)
@@ -540,7 +522,7 @@ internal sealed class QueryTreeRowPlan
 
             var node = Snapshots.GetValueOrDefault(entry.Key);
 
-            if (!entry.IsLink && node is not null && IsEmbedded(node))
+            if (!entry.IsLink && node is not null && node.IsEmbedded)
             {
                 var row = rows.Count;
 
@@ -565,12 +547,16 @@ internal sealed class QueryTreeRowPlan
                 Anchors[entry.Key] = rows.Count;
             }
 
+            var detail = node is null ? string.Empty : Context.GetOperatorName(node) ?? GetListDetail(node);
+
             rows.Add(new QueryTreeRow
             {
                 Index = index.ToString(CultureInfo.InvariantCulture),
                 Label = position == 0 ? field : string.Empty,
                 Name = node?.Title ?? string.Empty,
-                Detail = node is null ? string.Empty : GetOperatorName(node) ?? GetListDetail(node),
+                Detail = detail,
+                MaximumNameLength = node?.MaximumTitleLength ?? 0,
+                MaximumDetailLength = node is not null && detail == node.Detail ? node.MaximumDetailLength : 0,
                 Depth = depth + 1,
                 IsExpression = Expressions.Contains(entry.Key),
                 IsData = node is not null && IsData(node),
@@ -578,15 +564,21 @@ internal sealed class QueryTreeRowPlan
                 IsRight = isRight,
                 IsCurrent = entry.IsLink ? IsCurrentIndex(owner, field, index) : node is not null && IsCurrent(node),
                 Node = entry.IsLink ? null : entry.Key,
-                Offset = position == 0 ? GetFieldOffset(owner, field) : null
+                Offset = position == 0 ? GetFieldOffset(owner, field) : null,
+                Embed = Context.GetEmbed(owner.LayoutClass, field)
             });
         }
     }
 
+    private Action? GetClearEmbedAction(TraceCompileSnapshotNode item)
+        => item.Field is { } field && Snapshots.TryGetValue(item.Parent, out var owner)
+            ? Context.GetClearEmbed(owner.LayoutClass, field)
+            : null;
+
     private static bool IsMixedList(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> members, List<long> targets)
-        => members.Exists(IsEmbedded)
+        => members.Exists(m => m.IsEmbedded)
            && members.TrueForAll(m => m.Index >= 0)
-           && (members.Exists(m => !IsEmbedded(m)) || targets.Exists(owner.LinkIndexes.ContainsKey));
+           && (members.Exists(m => !m.IsEmbedded) || targets.Exists(owner.LinkIndexes.ContainsKey));
 
     private static List<int> GetLinkIndexes(TraceCompileSnapshotNode owner, long target)
         => owner.LinkIndexes.TryGetValue(target, out var indexes) && indexes.Count > 0 ? indexes : [-1];
@@ -610,17 +602,19 @@ internal sealed class QueryTreeRowPlan
 
         EmbeddedRows[snapshot.Key] = row;
 
-        var created = CreateRow(snapshot, depth, index, name);
+        var created = CreateObjectRow(snapshot, depth, index, name);
 
         created.Offset = snapshot.Index < 0 ? GetMemberFieldOffset(snapshot, snapshot.Field) : null;
 
         created.IsCurrent = IsCurrent(snapshot);
 
+        created.ClearEmbed = GetClearEmbedAction(snapshot);
+
         rows.Add(created);
 
         foreach (var child in Children[snapshot.Key])
         {
-            if (IsEmbedded(child))
+            if (child.IsEmbedded)
             {
                 AddEmbedded(child, depth + 1, null, null, rows);
             }
@@ -638,13 +632,15 @@ internal sealed class QueryTreeRowPlan
 
     private void AddNested(TraceCompileSnapshotNode snapshot, int depth, string? index, string? name, List<QueryTreeRow> rows)
     {
-        var title = CreateRow(snapshot, depth, index, snapshot.Title);
+        var title = CreateObjectRow(snapshot, depth, index, snapshot.Title);
 
         title.Label = name ?? snapshot.Field ?? string.Empty;
 
         title.Offset = snapshot.Index < 0 ? GetMemberFieldOffset(snapshot, snapshot.Field) : null;
 
         title.IsCurrent = IsCurrent(snapshot);
+
+        title.ClearEmbed = GetClearEmbedAction(snapshot);
 
         var nested = new QueryTreeRowPlan(this);
 
@@ -670,6 +666,8 @@ internal sealed class QueryTreeRowPlan
             first.Offset ??= title.Offset;
 
             first.IsCurrent |= title.IsCurrent;
+
+            first.ClearEmbed ??= title.ClearEmbed;
 
             nestedRows.RemoveAt(0);
 
@@ -703,4 +701,14 @@ internal sealed class QueryTreeRowPlan
     }
 
     private readonly record struct ListEntry(int Index, long Key, bool IsLink);
+
+    private sealed record RowContext(Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> CreateRow,
+                                     Func<TraceCompileSnapshotNode, string?> GetOperatorName,
+                                     IReadOnlySet<(long Owner, string Field)> ToggledLists,
+                                     Action<long, string>? ToggleList,
+                                     Func<ulong, Action?> GetOpen,
+                                     bool IsOffsetVisible,
+                                     Func<PageAddress, Action?> GetOpenPage,
+                                     Func<string, string, Action?> GetEmbed,
+                                     Func<string, string, Action?> GetClearEmbed);
 }

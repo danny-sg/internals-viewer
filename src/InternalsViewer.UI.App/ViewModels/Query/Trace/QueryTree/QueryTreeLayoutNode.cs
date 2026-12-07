@@ -6,7 +6,7 @@ using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLa
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
-internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLayoutItem item, bool isOutput)
+internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLayoutItem item, bool isOutput, bool isCorner)
 {
     private const double LevelGap = 40;
 
@@ -26,11 +26,11 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public bool IsOnRight => IsRight || IsRightRow || (IsShared && Row >= 0);
 
-    public bool IsNew { get; } = item.IsNewLink || item.Node.IsNew;
+    public bool IsNew { get; } = item.Node.IsNew;
 
     public bool IsOutput { get; } = isOutput;
 
-    public bool IsCorner { get; } = item.IsCorner;
+    public bool IsCorner { get; } = isCorner;
 
     public bool IsRightPlaced { get; set; }
 

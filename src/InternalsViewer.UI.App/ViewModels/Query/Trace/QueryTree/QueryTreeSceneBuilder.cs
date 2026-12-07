@@ -56,9 +56,6 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         return (xs.Min() - PanelPadding, ys.Min() - PanelPadding, xs.Max() + PanelPadding, ys.Max() + PanelPadding);
     }
 
-    public Dictionary<long, QueryTreePanel> GetContainerAreas()
-        => Containers.ToDictionary(c => c.Key, c => new QueryTreePanel(c.Value.X, c.Value.Y, c.Value.Width, c.Value.Height));
-
     public QueryTreeScene Build(double width,
                                 double height,
                                 int focus,

@@ -6,8 +6,6 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal static class QueryTreeStart
 {
-    private const long NoParent = -1;
-
     public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, long start)
     {
         if (snapshots.TrueForAll(n => n.Key != start))
@@ -55,7 +53,7 @@ internal static class QueryTreeStart
 
         return trimmed with
         {
-            Parent = NoParent,
+            Parent = TraceCompileSnapshotNode.NoParent,
             Field = null,
             Index = -1,
             Offset = -1,

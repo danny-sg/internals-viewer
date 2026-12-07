@@ -18,7 +18,7 @@ internal static class TraceValueBindingReader
 
         var invokes = store.Timeline
                            .GetSpans(n => binding.Function.Matches(n.Symbol))
-                           .Select(s => (s.ThreadId, s.Span, This: GetThis(store, s.Span, binding.ThisSlot)))
+                           .Select(s => (s.ThreadId, s.Span, This: store.GetCall(s.Span)?.GetSlot(binding.ThisSlot) ?? 0))
                            .Where(i => i.This > interfaceOffset)
                            .ToList();
 
@@ -69,7 +69,4 @@ internal static class TraceValueBindingReader
 
         return (ulong)layout.GetFields(binding.ThisClass).Find(f => f.Name == binding.ThisField)!.Offset;
     }
-
-    private static ulong GetThis(TraceStore store, TraceSpan span, int slot)
-        => store.Timeline.GetNode(span.ReplayNodeIndex) is { } node ? store.GetCall(node, span.CallIndex)?.GetSlot(slot) ?? 0 : 0;
 }

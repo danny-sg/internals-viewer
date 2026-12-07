@@ -204,8 +204,8 @@ public class QueryTreeTextBuilderTests
     {
         List<QueryTreeLayoutItem> items =
         [
-            new(Node(1, "A", Row("m_pChild", "x")), -1, false),
-            new(Node(2, "B", Row("m_pBack", "y")), 1, false, 0)
+            new(Node(1, "A", Row("m_pChild", "x")), -1),
+            new(Node(2, "B", Row("m_pBack", "y")), 1, 0)
         ];
 
         var scene = QueryTreeLayout.Build(items, -1, [new QueryTreeLink(2, 0, 1)]);

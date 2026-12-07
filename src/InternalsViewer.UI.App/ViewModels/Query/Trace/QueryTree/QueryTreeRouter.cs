@@ -8,14 +8,15 @@ using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGe
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
-                                      double laneGap,
-                                      IReadOnlyDictionary<long, QueryTreePanel> containers,
+                                      IReadOnlyDictionary<long, QueryTreeContainer> containers,
                                       QueryTreeFlow? flow = null,
                                       bool isSpacingEnforced = true)
 {
     public const double Clearance = 6;
 
     private const int LaneCount = 6;
+
+    private const double LaneGap = QueryTreeLayout.LinkGap;
 
     private const double RegionMargin = 120;
 
@@ -29,7 +30,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private const double CrossingCost = 16;
 
-    private const double PortGap = 5;
+    public const double PortGap = 5;
 
     private const double KeepOut = 2 * Clearance;
 
@@ -94,8 +95,6 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
     private IReadOnlyList<QueryTreeNode> Nodes { get; } = nodes;
 
     private Dictionary<long, QueryTreeNode> NodesById { get; } = nodes.ToDictionary(n => n.Id);
-
-    private double LaneGap { get; } = laneGap;
 
     private QueryTreeFlow Flow { get; } = flow ?? QueryTreeFlow.Empty;
 
@@ -426,7 +425,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
     }
 
     private static Dictionary<long, long> GetEnclosingContainers(IReadOnlyList<QueryTreeNode> nodes,
-                                                                 IReadOnlyDictionary<long, QueryTreePanel> containers)
+                                                                 IReadOnlyDictionary<long, QueryTreeContainer> containers)
     {
         var enclosing = new Dictionary<long, long>();
 
@@ -577,7 +576,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private static double GetRowMiddle(QueryTreeNode node, int row) => node.Y + QueryTreeGeometry.GetRowMiddle(node, row);
 
-    private static double GetPort(int index) => index == 0 ? 0 : (index % 2 == 1 ? -1 : 1) * ((index + 1) / 2) * PortGap;
+    public static double GetPort(int index) => index == 0 ? 0 : (index % 2 == 1 ? -1 : 1) * ((index + 1) / 2) * PortGap;
 
     private static Side? GetSide(QueryTreeNode node, double x, double y)
     {
@@ -1305,7 +1304,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             {
                 for (var lane = 0; lane < LaneCount; lane++)
                 {
-                    var offset = lane * router.LaneGap;
+                    var offset = lane * LaneGap;
 
                     xs.Add(obstacle.Left - offset);
 

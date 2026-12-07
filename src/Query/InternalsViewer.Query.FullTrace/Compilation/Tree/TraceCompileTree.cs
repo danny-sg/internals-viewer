@@ -13,7 +13,7 @@ using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
-public sealed class TraceCompileTree : IMemoryNameLookup
+public sealed partial class TraceCompileTree : IMemoryNameLookup
 {
     public const int AllStages = -1;
 
@@ -122,7 +122,7 @@ public sealed class TraceCompileTree : IMemoryNameLookup
 
     private IReadOnlyDictionary<ulong, string> Names { get; }
 
-    internal TraceCompileDefinition Definition { get; } = TraceCompileDefinition.Default;
+    internal TraceCompileDefinition Definition => TraceCompileDefinition.Default;
 
     private IReadOnlyDictionary<ulong, ulong> References { get; }
 
@@ -138,6 +138,8 @@ public sealed class TraceCompileTree : IMemoryNameLookup
     private ConcurrentDictionary<(ulong Target, string WriterClass), bool> WrittenTargets { get; } = new();
 
     private ConcurrentDictionary<string, IReadOnlyList<string>> RuleClasses { get; } = new();
+
+    private TraceCompileDefinition CacheDefinition { get; set; } = TraceCompileDefinition.Default;
 
     public static TraceCompileTree Build(MemoryHistoryStore store,
                                          TraceStage compile,
@@ -394,12 +396,7 @@ public sealed class TraceCompileTree : IMemoryNameLookup
                                             TraceCompileFields? fields = null,
                                             MemoryHistoryLabelResolver? labels = null,
                                             TracePosition? flowsAfter = null)
-        => new TraceCompileSnapshotBuilder(this,
-                                           Clamp(position, root),
-                                           root,
-                                           fields ?? TraceCompileFields.Default,
-                                           labels ?? Labels,
-                                           flowsAfter).Build();
+        => CreateBuilder(Clamp(position, root), root, fields ?? TraceCompileFields.Default, labels ?? Labels, flowsAfter).Build();
 
     public IReadOnlyList<TraceCompileFieldChoice> GetFieldChoices(string className, int root = AllStages)
     {
@@ -475,6 +472,29 @@ public sealed class TraceCompileTree : IMemoryNameLookup
                                                          && k.WriterClass.Split(',').Any(c => Store.Layout.IsClass(className, c))));
 
     internal static TraceCompileNodeType? GetNodeType(string className) => TraceCompileDefinition.Default.GetNodeType(className);
+
+    private void ClearStaleCaches()
+    {
+        if (ReferenceEquals(CacheDefinition, Definition))
+        {
+            return;
+        }
+
+        CacheDefinition = Definition;
+
+        Starts.Clear();
+
+        RunMaps.Clear();
+    }
+
+    private TraceCompileSnapshotBuilder CreateBuilder(TracePosition position,
+                                                      int root,
+                                                      TraceCompileFields fields,
+                                                      MemoryHistoryLabelResolver labels,
+                                                      TracePosition? flowsAfter)
+        => root != AllStages && Definition.GetStart(Stages[root].Name) is not null
+            ? new TraceCompileSnapshotBuilder.ExecutionBuilder(this, position, root, fields, labels, flowsAfter)
+            : new TraceCompileSnapshotBuilder.CompilationBuilder(this, position, root, fields, labels, flowsAfter);
 
     private static TraceStage? GetExecution(TraceStage compile, IReadOnlyList<TraceStage> stages)
     {

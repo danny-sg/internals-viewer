@@ -23,6 +23,10 @@ public sealed class QueryTreeNode
 
     public const double DataValueWidth = 220;
 
+    public const double RowNameCharacterWidth = 6.7;
+
+    public const double RowValueCharacterWidth = 7.3;
+
     public const double ExpressionIconSize = 12;
 
     public const double VerticalNameWidth = 14;
@@ -40,6 +44,8 @@ public sealed class QueryTreeNode
     public required string Name { get; init; }
 
     public required string Detail { get; init; }
+
+    public int MaximumNameLength { get; init; }
 
     public string ToolTip { get; init; } = string.Empty;
 
@@ -60,6 +66,8 @@ public sealed class QueryTreeNode
     public double Width { get; set; }
 
     public double? DraggedWidth { get; set; }
+
+    public double? FixedWidth { get; set; }
 
     public long? Panel { get; init; }
 
@@ -84,6 +92,8 @@ public sealed class QueryTreeNode
     public bool IsInOutputBand { get; init; }
 
     public bool IsIdle { get; init; }
+
+    public bool IsEmpty { get; init; }
 
     public bool IsObjectLink { get; init; }
 

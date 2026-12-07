@@ -650,17 +650,17 @@ HashItem|Head|0x10|8|Pointer||
 HashItem|Next|0x18|8|Pointer||
 HashItem|Key|0x20|8|Number|6|
 HashItem|Row|0x50|8|Pointer|6|
-BUF|Frame (bpage)|0x00|8|Pointer||
-BUF|Database Id (bdbid)|0x2C|2|Number||
-BUF|State History (blog)|0x30|4|Number||
-BUF|Read µs (bReadMicroSec)|0x40|8|Number||
+BUF|Frame|0x00|8|Pointer||
+BUF|Database Id|0x2C|2|Number||
+BUF|State History|0x30|4|Number||
+BUF|Read µs|0x40|8|Number||
 BUF|Error Code (berrcode)|0x5C|4|Number||
 BUF|Last Used (bUse1)|0x60|2|Number||
-BUF|Status (bstat)|0x64|4|Number||
-BUF|Page ID (bpageno)|0x70|4|Number||
-BUF|File ID (bpageno)|0x74|2|Number||
-BUF|Partition (bpart)|0x76|2|Number||
-BUF|Recovery Unit (bpru)|0x90|8|Pointer||
+BUF|Status|0x64|4|Number||
+BUF|Page Id|0x70|4|Number||
+BUF|File Id|0x74|2|Number||
+BUF|Partition|0x76|2|Number||
+BUF|Recovery Unit|0x90|8|Pointer||
 BUF|Latch Waiters|0x98|8|Pointer||
 BUF|Latch Owner|0xA0|8|Pointer||
 BUF|Latch State|0xA8|8|{0:ulong:latch}||

@@ -14,6 +14,10 @@ public sealed class QueryTreeRow
 
     public string Detail { get; set; } = string.Empty;
 
+    public int MaximumNameLength { get; init; }
+
+    public int MaximumDetailLength { get; set; }
+
     public string? ValueName { get; init; }
 
     public List<QueryTreeCell> Cells { get; set; } = [];
@@ -71,6 +75,10 @@ public sealed class QueryTreeRow
     public Action? LabelOpen { get; set; }
 
     public QueryTreeFieldMenu? FieldMenu { get; set; }
+
+    public Action? Embed { get; set; }
+
+    public Action? ClearEmbed { get; set; }
 
     public Action<bool>? Hover { get; init; }
 

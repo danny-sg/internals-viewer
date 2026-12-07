@@ -10,6 +10,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
                                               ulong Address,
                                               TracePosition FromPosition)
 {
+    public const long NoParent = -1;
+
     public int Stage { get; init; } = -1;
 
     public int Index { get; init; } = -1;
@@ -55,6 +57,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsList { get; init; }
 
     public bool IsNested { get; init; }
+
+    public bool IsEmpty { get; init; }
 
     public IReadOnlyList<string> Headings { get; init; } = [];
 
@@ -132,9 +136,17 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public string LayoutClass { get; init; } = string.Empty;
 
+    public string ObjectPath { get; init; } = string.Empty;
+
     public string Title { get; init; } = string.Empty;
 
     public string Detail { get; init; } = string.Empty;
 
+    public int MaximumTitleLength { get; init; }
+
+    public int MaximumDetailLength { get; init; }
+
     public bool IsStage => Type == TraceCompileNodeType.Stage;
+
+    public bool IsEmbedded => Type == TraceCompileNodeType.EmbeddedObject;
 }

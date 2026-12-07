@@ -6,8 +6,6 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal static class QueryTreeOutput
 {
-    private const long NoParent = -1;
-
     public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, bool isVisible)
     {
         var detached = snapshots.Where(n => n.IsDetached).Select(n => n.Key).ToHashSet();
@@ -48,7 +46,8 @@ internal static class QueryTreeOutput
                                                         HashSet<long> detached,
                                                         HashSet<long> subtree)
     {
-        var senders = snapshots.Where(n => detached.Contains(n.Key) && n.Parent != NoParent).ToLookup(n => n.Parent, n => n.Key);
+        var senders = snapshots.Where(n => detached.Contains(n.Key) && n.Parent != TraceCompileSnapshotNode.NoParent)
+                               .ToLookup(n => n.Parent, n => n.Key);
 
         return [.. snapshots.Select(n => detached.Contains(n.Key) ? ToBand(n, subtree)
                                          : subtree.Contains(n.Key) ? ToInside(n, subtree)
@@ -59,7 +58,7 @@ internal static class QueryTreeOutput
     private static TraceCompileSnapshotNode ToBand(TraceCompileSnapshotNode snapshot, HashSet<long> subtree)
         => ToInside(snapshot, subtree) with
         {
-            Parent = NoParent,
+            Parent = TraceCompileSnapshotNode.NoParent,
             Field = null,
             Index = -1,
             Offset = -1,

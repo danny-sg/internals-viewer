@@ -241,7 +241,7 @@ public class QueryTreeLayoutSceneTests
 
         var recorded = JsonSerializer.Deserialize<RecordedScene>(File.ReadAllText(path)) ?? throw new InvalidDataException(path);
 
-        var items = recorded.Items.Select(i => new QueryTreeLayoutItem(GetNode(i), i.Parent, false, i.Row)).ToList();
+        var items = recorded.Items.Select(i => new QueryTreeLayoutItem(GetNode(i), i.Parent, i.Row)).ToList();
 
         var links = recorded.Links.Select(l => new QueryTreeLink(l.Source, l.Row, l.Target)).ToList();
 

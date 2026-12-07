@@ -83,11 +83,11 @@ public partial class QueryViewModel : IQueryTreeCommands
 
         return new McpQueryTree
         {
-            Mode = tree.IsExecution ? McpQueryTreeMode.Execution : McpQueryTreeMode.Compilation,
+            Mode = tree.Mode == QueryTreeMode.Execution ? McpQueryTreeMode.Execution : McpQueryTreeMode.Compilation,
             Title = tree.Title,
             Status = tree.Status,
-            PathName = tree.IsExecution ? tree.PathName : string.Empty,
-            Root = tree.IsCompilation ? tree.SelectedRoot?.Name : null,
+            PathName = tree is QueryTreeExecutionViewModel execution ? execution.PathName : string.Empty,
+            Root = tree is QueryTreeCompilationViewModel compilation ? compilation.SelectedRoot?.Name : null,
             EmptyText = tree.EmptyText,
             IsVisible = isVisible,
             IsLoading = tree.IsLoading,

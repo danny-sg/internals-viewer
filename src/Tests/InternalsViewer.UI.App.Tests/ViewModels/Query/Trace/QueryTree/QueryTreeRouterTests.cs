@@ -16,9 +16,9 @@ public class QueryTreeRouterTests
 
         var target = Node(3, 400, 0);
 
-        var containers = new Dictionary<long, QueryTreePanel> { [PanelId] = new(-6, -6, 512, 72) };
+        var containers = new Dictionary<long, QueryTreeContainer> { [PanelId] = Panel(-6, -6, 512, 72) };
 
-        var route = new QueryTreeRouter([source, below, target], 12, containers).Route(source, -1, target);
+        var route = new QueryTreeRouter([source, below, target], containers).Route(source, -1, target);
 
         Assert.Equal([(100d, 11d, 400d, 11d)], route?.Lines.Select(l => (l.X1, l.Y1, l.X2, l.Y2)) ?? []);
     }
@@ -32,9 +32,9 @@ public class QueryTreeRouterTests
 
         var target = Node(3, 400, 200);
 
-        var containers = new Dictionary<long, QueryTreePanel> { [PanelId] = new(94, 188, 412, 400) };
+        var containers = new Dictionary<long, QueryTreeContainer> { [PanelId] = Panel(94, 188, 412, 400) };
 
-        var route = new QueryTreeRouter([source, wall, target], 12, containers).Route(source, -1, target);
+        var route = new QueryTreeRouter([source, wall, target], containers).Route(source, -1, target);
 
         Assert.DoesNotContain(route?.Lines ?? [], l => Math.Min(l.Y1, l.Y2) < 188 || Math.Min(l.X1, l.X2) < 94);
     }
@@ -46,9 +46,9 @@ public class QueryTreeRouterTests
 
         var inside = new QueryTreeNode { Id = 2, Name = "Node 2", Detail = string.Empty, X = 150, Y = 150, Width = 100, Height = 40 };
 
-        var containers = new Dictionary<long, QueryTreePanel> { [PanelId] = new(-6, -6, 262, 202) };
+        var containers = new Dictionary<long, QueryTreeContainer> { [PanelId] = Panel(-6, -6, 262, 202) };
 
-        var route = new QueryTreeRouter([member, inside], 12, containers).Route(member, -1, inside);
+        var route = new QueryTreeRouter([member, inside], containers).Route(member, -1, inside);
 
         Assert.NotNull(route);
 
@@ -62,9 +62,9 @@ public class QueryTreeRouterTests
 
         (source.Width, wall.Width, target.Width) = (260, 422, 200);
 
-        var containers = new Dictionary<long, QueryTreePanel> { [PanelId] = new(0, 0, 460, 500) };
+        var containers = new Dictionary<long, QueryTreeContainer> { [PanelId] = Panel(0, 0, 460, 500) };
 
-        var route = new QueryTreeRouter([source, wall, target], 12, containers).Route(source, 0, target, isRightExitOnly: true);
+        var route = new QueryTreeRouter([source, wall, target], containers).Route(source, 0, target, isRightExitOnly: true);
 
         Assert.NotNull(route);
 
@@ -78,9 +78,9 @@ public class QueryTreeRouterTests
 
         (source.Width, wall.Width, target.Width) = (260, 422, 200);
 
-        var containers = new Dictionary<long, QueryTreePanel> { [PanelId] = new(0, 0, 460, 500) };
+        var containers = new Dictionary<long, QueryTreeContainer> { [PanelId] = Panel(0, 0, 460, 500) };
 
-        var route = new QueryTreeRouter([source, wall, target], 12, containers).Route(source, 0, target, isRightExitOnly: true);
+        var route = new QueryTreeRouter([source, wall, target], containers).Route(source, 0, target, isRightExitOnly: true);
 
         Assert.NotNull(route);
 
@@ -96,7 +96,7 @@ public class QueryTreeRouterTests
 
         List<QueryTreeNode> nodes = [dataSource, source, dataTarget, target];
 
-        var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>(), Flow(nodes, 1, 3));
+        var router = new QueryTreeRouter(nodes, new Dictionary<long, QueryTreeContainer>(), Flow(nodes, 1, 3));
 
         var dataRoute = router.Route(dataSource, -1, dataTarget)!;
 
@@ -114,7 +114,7 @@ public class QueryTreeRouterTests
     {
         var (source, target, other, end) = (Node(1, 0, 0), Node(2, 0, 120), Node(3, 300, -300), Node(4, 300, 300));
 
-        var router = new QueryTreeRouter([source, target, other, end], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, target, other, end], new Dictionary<long, QueryTreeContainer>());
 
         router.Add(new QueryTreeConnection(3, -1, 4, [new QueryTreeLine(111, -100, 111, 25, false)]), true);
 
@@ -128,7 +128,7 @@ public class QueryTreeRouterTests
     {
         var (source, target, other, end) = (Node(1, 0, 0), Node(2, 0, 120), Node(3, 300, -300), Node(4, 300, 300));
 
-        var router = new QueryTreeRouter([source, target, other, end], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, target, other, end], new Dictionary<long, QueryTreeContainer>());
 
         router.Add(new QueryTreeConnection(3,
                                            -1,
@@ -152,7 +152,7 @@ public class QueryTreeRouterTests
 
         var target = Node(2, 400, 0, 100);
 
-        var route = new QueryTreeRouter([source, target], 12, new Dictionary<long, QueryTreePanel>())
+        var route = new QueryTreeRouter([source, target], new Dictionary<long, QueryTreeContainer>())
             .Route(source, -1, target, targetRow: 2);
 
         var end = route!.Lines[^1];
@@ -167,7 +167,7 @@ public class QueryTreeRouterTests
 
         var target = Node(2, 400, 0, 100);
 
-        var route = new QueryTreeRouter([source, target], 12, new Dictionary<long, QueryTreePanel>())
+        var route = new QueryTreeRouter([source, target], new Dictionary<long, QueryTreeContainer>())
             .Route(source, -1, target, targetRow: 2, isRightEntryOnly: true);
 
         var end = route!.Lines[^1];
@@ -184,7 +184,7 @@ public class QueryTreeRouterTests
 
         var target = Node(3, 400, 300);
 
-        var router = new QueryTreeRouter([source, other, target], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, other, target], new Dictionary<long, QueryTreeContainer>());
 
         foreach (var y in new[] { 27d, 32d, 37d })
         {
@@ -201,7 +201,7 @@ public class QueryTreeRouterTests
     {
         var (source, other, target, end) = (Node(1, 0, 400), Node(2, 0, 600), Node(3, 600, 400), Node(4, 600, 600));
 
-        var router = new QueryTreeRouter([source, other, target, end], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, other, target, end], new Dictionary<long, QueryTreeContainer>());
 
         router.Add(new QueryTreeConnection(2, -1, 4, [new QueryTreeLine(200, 100, 300, 100, false)]), true);
 
@@ -217,7 +217,7 @@ public class QueryTreeRouterTests
     {
         var (source, other, target, end) = (Node(1, 0, 400), Node(2, 0, 600), Node(3, 600, 400), Node(4, 600, 600));
 
-        var router = new QueryTreeRouter([source, other, target, end], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, other, target, end], new Dictionary<long, QueryTreeContainer>());
 
         router.Add(new QueryTreeConnection(2, -1, 4, [new QueryTreeLine(200, 100, 300, 100, false)]), true);
 
@@ -233,7 +233,7 @@ public class QueryTreeRouterTests
     {
         var (source, other, target, end) = (Node(1, 0, 400), Node(2, 0, 600), Node(3, 600, 400), Node(4, 600, 600));
 
-        var router = new QueryTreeRouter([source, other, target, end], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, other, target, end], new Dictionary<long, QueryTreeContainer>());
 
         router.Add(new QueryTreeConnection(2, -1, 4, [new QueryTreeLine(200, 100, 300, 100, false)]), true);
 
@@ -247,7 +247,7 @@ public class QueryTreeRouterTests
     {
         List<QueryTreeNode> nodes = [Node(1, 0, 0), Node(2, 600, 0), Node(3, 0, 400), Node(4, 600, 400)];
 
-        var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter(nodes, new Dictionary<long, QueryTreeContainer>());
 
         router.Add(new QueryTreeConnection(1, -1, 2, [new QueryTreeLine(200, 100, 300, 100, false)]), true);
 
@@ -264,7 +264,7 @@ public class QueryTreeRouterTests
     {
         List<QueryTreeNode> nodes = [Node(1, 0, 0), Node(2, 600, 0), Node(3, 0, 400), Node(4, 600, 400), Node(5, 0, 800), Node(6, 600, 800)];
 
-        var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>(), Flow(nodes, 1, 2));
+        var router = new QueryTreeRouter(nodes, new Dictionary<long, QueryTreeContainer>(), Flow(nodes, 1, 2));
 
         router.Add(new QueryTreeConnection(1, -1, 2, [new QueryTreeLine(200, 100, 400, 100, false)]), true);
 
@@ -285,7 +285,7 @@ public class QueryTreeRouterTests
     {
         var (source, other, target) = (Node(1, 0, 0, 100), Node(2, 0, 300, 100), Node(3, 400, 150, 100));
 
-        var router = new QueryTreeRouter([source, other, target], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, other, target], new Dictionary<long, QueryTreeContainer>());
 
         router.Add(new QueryTreeConnection(2, 0, 3, [new QueryTreeLine(250, 300, 250, 180, false)], TargetRow: 1), true);
 
@@ -300,7 +300,7 @@ public class QueryTreeRouterTests
     {
         var (source, target) = (Node(1, 0, 0, 100), Node(2, 400, 120, 100));
 
-        var router = new QueryTreeRouter([source, target], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, target], new Dictionary<long, QueryTreeContainer>());
 
         var first = router.Route(source, 0, target, targetRow: 0)!;
 
@@ -316,7 +316,7 @@ public class QueryTreeRouterTests
     {
         var (target, source) = (Node(1, 0, 0, 160), Node(2, 500, 150, 100));
 
-        var router = new QueryTreeRouter([target, source], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([target, source], new Dictionary<long, QueryTreeContainer>());
 
         var first = router.Route(source, 0, target, targetRow: 4, isRightEntryOnly: true)!;
 
@@ -332,7 +332,7 @@ public class QueryTreeRouterTests
     {
         var (source, target) = (Node(1, 0, 0, 60), Node(2, 400, 200, 120));
 
-        var router = new QueryTreeRouter([source, target], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, target], new Dictionary<long, QueryTreeContainer>());
 
         var first = router.Route(source, 0, target, targetRow: 0)!;
 
@@ -350,7 +350,7 @@ public class QueryTreeRouterTests
     {
         var (source, first, second) = (Node(1, 0, 0, 60), Node(2, 400, 200), Node(3, 400, 320));
 
-        var router = new QueryTreeRouter([source, first, second], 12, new Dictionary<long, QueryTreePanel>());
+        var router = new QueryTreeRouter([source, first, second], new Dictionary<long, QueryTreeContainer>());
 
         var trunk = router.Route(source, 0, first)!;
 
@@ -374,7 +374,7 @@ public class QueryTreeRouterTests
 
         var flow = isIntoSource ? Flow(nodes, 2, 1) : Flow(nodes, 1, 2);
 
-        var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>(), flow);
+        var router = new QueryTreeRouter(nodes, new Dictionary<long, QueryTreeContainer>(), flow);
 
         var route = router.Route(source, -1, target)!;
 
@@ -392,7 +392,7 @@ public class QueryTreeRouterTests
 
         List<QueryTreeNode> nodes = [source, target, other, end];
 
-        var router = new QueryTreeRouter(nodes, 12, new Dictionary<long, QueryTreePanel>(), Flow(nodes, 1, 2));
+        var router = new QueryTreeRouter(nodes, new Dictionary<long, QueryTreeContainer>(), Flow(nodes, 1, 2));
 
         router.Add(new QueryTreeConnection(1, -1, 2, [new QueryTreeLine(100, 11, 400, 11, false)]), true);
 
@@ -424,6 +424,9 @@ public class QueryTreeRouterTests
 
         return Math.Abs(at - other) <= 1 && Math.Min(high, end) - Math.Max(low, start) > 0;
     }
+
+    private static QueryTreeContainer Panel(double x, double y, double width, double height)
+        => new(PanelId, x, y, width, height, null, null, null, null);
 
     private static QueryTreeNode Node(long node, double x, double y, double height = 40)
         => new() { Id = node, Name = $"Node {node}", Detail = string.Empty, Panel = PanelId, X = x, Y = y, Width = 100, Height = height };

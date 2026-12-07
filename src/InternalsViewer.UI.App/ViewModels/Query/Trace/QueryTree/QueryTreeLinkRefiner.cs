@@ -381,7 +381,9 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
         return [.. Routes.Select((r, i) => (Route: r, Group: Find(i))).GroupBy(p => p.Group).Select(g => g.Select(p => p.Route).ToList())];
     }
 
-    private void Reroute(List<QueryTreeLinkRoute> targetRoutes)
+    private void Reroute(List<QueryTreeLinkRoute> targetRoutes) => TryReplace(targetRoutes, (r, _) => Links.RouteLink(r.Link, true));
+
+    private void TryReplace(List<QueryTreeLinkRoute> targetRoutes, Func<QueryTreeLinkRoute, int, QueryTreeLinkRoute?> getNext)
     {
         var before = GetCost(targetRoutes);
 
@@ -390,30 +392,27 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
             Links.RemoveRoute(route);
         }
 
-        var rerouted = new List<QueryTreeLinkRoute>();
+        var added = new List<QueryTreeLinkRoute>();
 
-        foreach (var route in targetRoutes)
+        for (var index = 0; index < targetRoutes.Count; index++)
         {
-            if (Links.RouteLink(route.Link, true) is not { } next)
+            if (getNext(targetRoutes[index], index) is not { } next)
             {
                 break;
             }
 
             Links.AddRoute(next);
 
-            rerouted.Add(next);
+            added.Add(next);
         }
 
-        var after = GetCost(rerouted);
+        var after = GetCost(added);
 
-        var isBetter = after.Crossings < before.Crossings
-                       || (after.Crossings == before.Crossings && after.Total < before.Total - Tolerance);
-
-        var isClear = rerouted.TrueForAll(r => !Router.IsNearJunction(r.Connection, r.Lines));
-
-        if (rerouted.Count == targetRoutes.Count && isBetter && isClear)
+        if (added.Count == targetRoutes.Count
+            && IsBetter(after.Crossings, after.Total, before.Crossings, before.Total)
+            && added.TrueForAll(r => !Router.IsNearJunction(r.Connection, r.Lines)))
         {
-            foreach (var (route, next) in targetRoutes.Zip(rerouted))
+            foreach (var (route, next) in targetRoutes.Zip(added))
             {
                 Routes[Routes.IndexOf(route)] = next;
             }
@@ -421,7 +420,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
             return;
         }
 
-        foreach (var next in rerouted)
+        foreach (var next in added)
         {
             Links.RemoveRoute(next);
         }
@@ -431,6 +430,9 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
             Links.AddRoute(route);
         }
     }
+
+    private static bool IsBetter(int crossings, double cost, int bestCrossings, double bestCost)
+        => crossings < bestCrossings || (crossings == bestCrossings && cost < bestCost - Tolerance);
 
     private void Order()
     {
@@ -466,53 +468,8 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
         => [.. Routes.Where(r => IsBundled(r) && GetBundleKey(r) == key)];
 
     private void Replace(List<(QueryTreeLinkRoute Route, QueryTreeLinkRoute Placed)> ordered)
-    {
-        var before = GetCost(ordered.Select(o => o.Route));
-
-        foreach (var (route, _) in ordered)
-        {
-            Links.RemoveRoute(route);
-        }
-
-        var added = new List<QueryTreeLinkRoute>();
-
-        foreach (var (route, placed) in ordered)
-        {
-            if (!placed.Lines.SequenceEqual(route.Lines) && !IsClear(route, placed))
-            {
-                break;
-            }
-
-            Links.AddRoute(placed);
-
-            added.Add(placed);
-        }
-
-        var after = GetCost(added);
-
-        var isBetter = after.Crossings < before.Crossings
-                       || (after.Crossings == before.Crossings && after.Total < before.Total - Tolerance);
-
-        if (added.Count == ordered.Count && isBetter && added.TrueForAll(r => !Router.IsNearJunction(r.Connection, r.Lines)))
-        {
-            foreach (var (route, placed) in ordered)
-            {
-                Routes[Routes.IndexOf(route)] = placed;
-            }
-
-            return;
-        }
-
-        foreach (var placed in added)
-        {
-            Links.RemoveRoute(placed);
-        }
-
-        foreach (var (route, _) in ordered)
-        {
-            Links.AddRoute(route);
-        }
-    }
+        => TryReplace([.. ordered.Select(o => o.Route)],
+                      (r, i) => ordered[i].Placed.Lines.SequenceEqual(r.Lines) || IsClear(r, ordered[i].Placed) ? ordered[i].Placed : null);
 
     private bool IsClear(QueryTreeLinkRoute route, QueryTreeLinkRoute placed)
         => Router.IsClear(placed.Connection, GetPlacedParts(route.Lines, placed.Lines))
@@ -672,7 +629,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
             var cost = Router.GetCost(route.Connection, moved.Lines);
 
-            var isBetter = cost.Crossings < best.Crossings || (cost.Crossings == best.Crossings && cost.Cost < best.Cost - Tolerance);
+            var isBetter = IsBetter(cost.Crossings, cost.Cost, best.Crossings, best.Cost);
 
             if (isBetter && !IsNearJunction(route, moved, segment))
             {
@@ -877,7 +834,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
             var isBetter = straight is null
                 ? cost.Crossings <= best.Crossings
-                : cost.Crossings < best.Crossings || (cost.Crossings == best.Crossings && cost.Cost < best.Cost - Tolerance);
+                : IsBetter(cost.Crossings, cost.Cost, best.Crossings, best.Cost);
 
             if (!isBetter)
             {

@@ -32,6 +32,7 @@ Base|AllocationOrderPageScanner|PageScanner
 Base|CacheOnlyPageScanner|PageScanner
 Base|PageIdOrderPageScanner|PageScanner
 Base|UnOrderPageScanner|PageScanner
+Base|CConstraintItvl|CRefCount
 CPhysOpJoin|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;3=Right Semi;4=Left Anti Semi;5=Right Anti Semi;6=Right Outer;7=Left Outer;8=Full Outer]}||
 CPhyOp_Apply|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
 CLogOp_Apply|Join Type|0x6C|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
@@ -103,5 +104,41 @@ SearchInfo|Key Bindings|0x00|8|*SEBindings||SearchInfo::InitSlow
 SearchInfo|HoBt Access|0x08|8|*HoBtAccess||SearchInfo::InitSlow
 SearchInfo|Key|0x38|8|Hex||SearchInfo::InitSlow
 PageRef|Buffer|0x00|8|*BUF||BTreeMgr::Seek,PageContext::SetUp
+CRangeInterval|Is Equality|0x18|1|{0:byte:names[0=No;1=Yes]}||CRangeInterval::InitializeCompInfo
+CRangeInterval|Has Start Key|0x1C|1|{0:byte:names[0=No;1=Yes]}||CRangeInterval::InitializeCompInfo
+CRangeInterval|Has End Key|0x20|1|{0:byte:names[0=No;1=Yes]}||CRangeInterval::InitializeCompInfo
+CRangeInterval|Bound Mask|0x24|1|{0:byte:names[0=None;1=Start Exclusive;2=End Exclusive;3=Start And End Exclusive;4=Open Ended;5=Start Exclusive And Open Ended;6=End Exclusive And Open Ended]}||CRangeInterval::CollectCompInfo
+CValSetRange|Is Equality|0x30|4|{0:int:names[0=No;1=Yes]}||CValSetRange::CValSetRange
+KeyRangeObject|Is Equality|0x18|1|{0:byte:names[0=No;1=Yes]}||KeyRangeObject::CreateKeyRangeObject,IndexDataSetSession::SetRangeInternal
+CRangeEnumeratorSingle|Range Count|0x08|4|Number||StartupRanges,CRangeInterval::CreateRangeEnumerator
+CRangeEnumeratorMult|Element Count|0x18|4|Number||CRangeEnumeratorMult::CRangeEnumeratorMult
+CRangeEnumeratorMult|Ranges|0x10|8|*CRangeEnumeratorMult::CRangeElem[Element Count]||CRangeEnumeratorMult::CRangeEnumeratorMult
+CRangeEnumeratorMult|Range Count|0x08|4|{0:int:names[-2=Not Prepared]}||CRangeEnumeratorMult::*
+CQScanRangeNew|Is Singleton|0x226|1|{0:byte:names[0=No;1=Yes]}||CQScanRangeNew::CQScanRangeNew
+CQScanRangeNew|Is Singleton Returned|0x227|1|{0:byte:names[0=No;1=Yes]}||CQScanNew::GetRowOrReQualifyHelper
+CQScanRangeNew|Is End Of Ranges|0x228|1|{0:byte:names[0=No;1=Yes]}||CQScanNew::GetRowOrReQualifyHelper,CQScanRangeNew::GotoLastRange
+CQScanRangeNew|Set Range Count|0x248|1|Number||CQScanRangeNew::SetRange
+CConstraintItvl|First Interval|0x10|0xA0|CConstraintItvlLnk||CConstraintItvlLnk::CConstraintItvlLnk
+CConstraintItvlLnk|Lower|0x08|0x48|CItvlVal||CConstraintItvlLnk::InitLower,CConstraintItvlLnk::InitConst,CItvlVal::Copy
+CConstraintItvlLnk|Upper|0x50|0x48|CItvlVal||CConstraintItvlLnk::InitUpper,CConstraintItvlLnk::InitConst,CItvlVal::Copy
+CConstraintItvlLnk|Next|0x98|8|*CConstraintItvlLnk||CConstraintItvlLnk::CConstraintItvlLnk,CConstraintItvl::FInitEqualities
+CItvlVal|Type|0x00|8|{0:ulong:typeinfo}||CItvlVal::Init,CItvlVal::Copy
+CItvlVal|Type Details|0x10|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||CItvlVal::Init,CItvlVal::Copy
+CItvlVal|Value|0x20|0x20|CXVariant||CXVariant::CopyDeep
+CItvlVal|Infinity|0x40|4|{0:int:names[-1=Minus Infinity;0=None;1=Plus Infinity]}||CItvlVal::Init,CItvlVal::Copy
+CItvlVal|Exclusive|0x44|4|{0:int:names[-1=Just Below;0=No;1=Just Above]}||CItvlVal::Init,CItvlVal::Copy
+SEBindings|Column Bindings|0x00|8|*SEBindings::Column[Column Count]||KeyRangeObject::CreateKeyRangeObject,IndexDataSetSession::FetchRowByKeyValueInternal,SEBindings::CreateSEBindings
+SEBindings|Column Count|0x08|4|Number||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
+SEBindings|Key Column Count|0x0C|4|Number||KeyRangeObject::CreateKeyRangeObject,IndexDataSetSession::FetchRowByKeyValueInternal
+SEBindings|Infinity|0x10|4|{0:int:names[0=None;1=Minus Infinity;2=Plus Infinity]}||IndexDataSetSession::SetRangeInternal
+SEBindings|Key Length|0x14|4|Number||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
+SEBindings::Column|Value|0x00|8|Pointer||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
+SEBindings::Column|Length|0x0C|2|Number||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
+SEBindings::Column|Comparison|0x0E|1|{0:byte:names[129=Equal;130=Less Than;131=Less Than Or Equal;132=Greater Than;133=Greater Than Or Equal]}||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
+AllocationOrderPageScanner|IAM Page|0xE0|8|*BUF||AllocScan::MoveToStartOfScan,IAMPageRef::Fix,AllocScan::InternalReset
+AllocationOrderPageScanner|IAM Bitmap|0x108|8|Pointer||IAM_BmapScan::Init
+AllocationOrderPageScanner|PFS Page|0x150|8|*BUF||AllocScan::ProcessExtent,PFSPageRef::Fix,AllocScan::InternalReset
 Size|LockOwner|0x40
 Size|Lock|0x80
+Size|CItvlVal|0x48
+Size|SEBindings::Column|0x10

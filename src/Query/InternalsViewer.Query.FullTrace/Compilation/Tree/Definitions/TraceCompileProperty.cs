@@ -10,4 +10,7 @@ public sealed record TraceCompileProperty(string Name,
                                           ulong? Address = null,
                                           bool IsId = false,
                                           int Index = -1,
-                                          PageAddress? Page = null);
+                                          PageAddress? Page = null)
+{
+    public int MaximumLength { get; init; }
+}

@@ -35,7 +35,8 @@ internal sealed class QueryTreeLayout
                             IReadOnlyList<QueryTreeLink> links,
                             TraceCompileDirection direction,
                             QueryTreeLineage lineage,
-                            HashSet<long> outputs)
+                            HashSet<long> outputs,
+                            HashSet<long> corners)
     {
         Links = links;
 
@@ -43,7 +44,7 @@ internal sealed class QueryTreeLayout
 
         Flow = new QueryTreeFlow([.. items.Select(i => i.Node)], lineage);
 
-        Tree = new QueryTreeLayoutTree(items, direction == TraceCompileDirection.LeftRight, outputs, Flow.HasData);
+        Tree = new QueryTreeLayoutTree(items, direction == TraceCompileDirection.LeftRight, outputs, corners, Flow.HasData);
 
         Scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]);
 
@@ -91,34 +92,20 @@ internal sealed class QueryTreeLayout
 
         var nodeLinks = links.Select(l => new QueryTreeEdge(l.Source, l.Row, l.Target, l.Label)).ToList();
 
-        var outputs =direction == TraceCompileDirection.LeftRight ? FindOutputs(items, links) : new Dictionary<long, long>();
+        var outputs = direction == TraceCompileDirection.LeftRight ? FindOutputs(items, links) : [];
 
-        if (outputs.Count > 0)
+        foreach (var item in items.Where(i => outputs.ContainsKey(i.Node.Id)))
         {
-            links = [.. items.Where(i => outputs.ContainsKey(i.Node.Id)).Select(i => new QueryTreeLink(i.Parent, i.Row, i.Node.Id)),
-                     .. links];
-
-            items = [.. items.Select(i => outputs.TryGetValue(i.Node.Id, out var root) ? i with { Parent = root } : i)];
-
-            foreach (var item in items.Where(i => outputs.ContainsKey(i.Node.Id)))
-            {
-                item.Node.Container = outputs[item.Node.Id];
-            }
+            item.Node.Container = outputs[item.Node.Id];
         }
 
-        var corners = direction == TraceCompileDirection.LeftRight ? FindCorners(items) : new Dictionary<long, long>();
+        (items, links) = MoveUnder(items, links, outputs, true);
 
-        if (corners.Count > 0)
-        {
-            links = [.. items.Where(i => corners.ContainsKey(i.Node.Id)).Select(i => new QueryTreeLink(i.Parent, i.Row, i.Node.Id)),
-                     .. links];
+        var corners = direction == TraceCompileDirection.LeftRight ? FindCorners(items) : [];
 
-            items = [.. items.Select(i => corners.TryGetValue(i.Node.Id, out var root)
-                                              ? i with { Parent = root, Row = -1, IsCorner = true }
-                                              : i)];
-        }
+        (items, links) = MoveUnder(items, links, corners, false);
 
-        var layout = new QueryTreeLayout(items, links, direction, lineage ?? QueryTreeLineage.Empty, [.. outputs.Keys]);
+        var layout = new QueryTreeLayout(items, links, direction, lineage ?? QueryTreeLineage.Empty, [.. outputs.Keys], [.. corners.Keys]);
 
         return layout.BuildScene(focus, branches, nodeLinks);
     }
@@ -170,6 +157,13 @@ internal sealed class QueryTreeLayout
 
         return node;
     }
+
+    private static (List<QueryTreeLayoutItem> Items, List<QueryTreeLink> Links) MoveUnder(List<QueryTreeLayoutItem> items,
+                                                                                         List<QueryTreeLink> links,
+                                                                                         Dictionary<long, long> moved,
+                                                                                         bool isRowKept)
+        => ([.. items.Select(i => moved.TryGetValue(i.Node.Id, out var root) ? i with { Parent = root, Row = isRowKept ? i.Row : -1 } : i)],
+            [.. items.Where(i => moved.ContainsKey(i.Node.Id)).Select(i => new QueryTreeLink(i.Parent, i.Row, i.Node.Id)), .. links]);
 
     private static List<QueryTreeEdge> GetBranches(IReadOnlyList<QueryTreeLayoutItem> items)
     {

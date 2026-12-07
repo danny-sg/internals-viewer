@@ -3,7 +3,125 @@
     x:Class="InternalsViewer.UI.App.Views.Query.Trace.QueryTree.QueryTreeView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:queryTree="using:InternalsViewer.UI.App.Controls.Query.Trace.QueryTree">
+    xmlns:queryTree="using:InternalsViewer.UI.App.Controls.Query.Trace.QueryTree"
+    xmlns:viewModels="using:InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree">
+
+    <UserControl.Resources>
+        <Style x:Key="TreeCommandBarStyle" TargetType="CommandBar">
+            <Setter Property="IsOpen" Value="False"/>
+            <Setter Property="Padding" Value="8,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="DefaultLabelPosition" Value="Right"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="OverflowButtonVisibility" Value="Collapsed"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <DataTemplate x:Key="CompilationCommandBar" x:DataType="viewModels:QueryTreeCompilationViewModel">
+            <CommandBar Style="{StaticResource TreeCommandBarStyle}">
+                <!--<AppBarElementContainer VerticalContentAlignment="Center" Height="40">
+                    <TextBlock Text="{x:Bind ViewModel.Heading, Mode=OneWay}"
+                               FontWeight="SemiBold"
+                               FontSize="12"/>
+                </AppBarElementContainer>-->
+
+                <AppBarElementContainer VerticalContentAlignment="Center" Height="40">
+                    <ComboBox MinWidth="170"
+                              VerticalAlignment="Center"
+                              ToolTipService.ToolTip="Stage to Show"
+                              Loaded="OnRootBoxLoaded"
+                              SelectionChanged="OnRootSelectionChanged"/>
+                </AppBarElementContainer>
+            </CommandBar>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ExecutionCommandBar" x:DataType="viewModels:QueryTreeExecutionViewModel">
+            <CommandBar Style="{StaticResource TreeCommandBarStyle}">
+                <AppBarElementContainer VerticalContentAlignment="Center">
+                    <SplitButton Command="{x:Bind PreviousRowCommand, Mode=OneWay}"
+                                 Margin="4,0,0,0"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ToolTipService.ToolTip="Previous Row">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE892;" FontSize="14"/>
+                            <TextBlock Text="Previous Row"/>
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="Previous Row"
+                                                Command="{x:Bind PreviousRowCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE892;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Previous Instruction"
+                                                Command="{x:Bind PreviousInstructionCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE76B;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                </AppBarElementContainer>
+
+                <AppBarElementContainer VerticalContentAlignment="Center">
+                    <SplitButton Command="{x:Bind NextRowCommand, Mode=OneWay}"
+                                 Margin="4,0,0,0"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ToolTipService.ToolTip="Next Row">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE893;" FontSize="13"/>
+                            <TextBlock Text="Next Row"/>
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="Next Row"
+                                                Command="{x:Bind NextRowCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE893;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Next Instruction"
+                                                Command="{x:Bind NextInstructionCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE76C;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                </AppBarElementContainer>
+
+                <AppBarSeparator/>
+
+                <AppBarElementContainer VerticalContentAlignment="Center"  Height="40" Margin="0,0,0,0">
+                    <ToggleButton Margin="4,0,4,0"
+                                  ToolTipService.ToolTip="Show Only the Selected Data Path"
+                                  IsChecked="{x:Bind IsFocused, Mode=TwoWay}"
+                                  IsEnabled="{x:Bind HasPath, Mode=OneWay}"
+                                  BorderThickness="0">
+                        <TextBlock Text="Focus" VerticalAlignment="Center" />
+                    </ToggleButton>
+                </AppBarElementContainer>
+
+                <AppBarElementContainer VerticalContentAlignment="Center"  Height="40" Margin="0,0,0,0">
+                    <ToggleButton Margin="4,0,3,0"
+                                  ToolTipService.ToolTip="Show the TDS Buffer Sent to the Client"
+                                  IsChecked="{x:Bind IsOutputVisible, Mode=TwoWay}"
+                                  BorderThickness="0">
+                        <TextBlock Text="Output" VerticalAlignment="Center" />
+                    </ToggleButton>
+                </AppBarElementContainer>
+            </CommandBar>
+        </DataTemplate>
+    </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -22,118 +140,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <CommandBar IsOpen="False"
-                        Padding="8,0,0,0"            
-                        VerticalAlignment="Center"
-                        DefaultLabelPosition="Right"
-                        Grid.Column="0"
-                        HorizontalAlignment="Left"
-                        VerticalContentAlignment="Top"
-                        MinHeight="0"
-
-                        OverflowButtonVisibility="Collapsed"
-                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
-                        BorderThickness="0,0,0,1"
-                        Background="Transparent">
-                <!--<AppBarElementContainer VerticalContentAlignment="Center" Height="40">
-                    <TextBlock Text="{x:Bind ViewModel.Heading, Mode=OneWay}"
-                               FontWeight="SemiBold"
-                               FontSize="12"/>
-                </AppBarElementContainer>-->
-
-                <AppBarElementContainer VerticalContentAlignment="Center"
-                                        Height="40"
-                                        Visibility="{x:Bind ViewModel.IsCompilation, Mode=OneWay}">
-                    <ComboBox x:Name="RootBox"
-                              MinWidth="170"
-                              VerticalAlignment="Center"
-                              ToolTipService.ToolTip="Stage to Show"
-                              SelectionChanged="OnRootSelectionChanged"/>
-                </AppBarElementContainer>
-
-                <AppBarElementContainer VerticalContentAlignment="Center"
-                                        Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
-                    <SplitButton Command="{x:Bind ViewModel.PreviousRowCommand, Mode=OneWay}"
-                                 Margin="4,0,0,0"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 ToolTipService.ToolTip="Previous Row">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE892;" FontSize="14"/>
-                            <TextBlock Text="Previous Row"/>
-                        </StackPanel>
-                        <SplitButton.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                <MenuFlyoutItem Text="Previous Row"
-                                                Command="{x:Bind ViewModel.PreviousRowCommand, Mode=OneWay}">
-                                    <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE892;"/>
-                                    </MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem Text="Previous Instruction"
-                                                Command="{x:Bind ViewModel.PreviousInstructionCommand, Mode=OneWay}">
-                                    <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE76B;"/>
-                                    </MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                            </MenuFlyout>
-                        </SplitButton.Flyout>
-                    </SplitButton>
-                </AppBarElementContainer>
-
-                <AppBarElementContainer VerticalContentAlignment="Center"
-                                        Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}">
-                    <SplitButton Command="{x:Bind ViewModel.NextRowCommand, Mode=OneWay}"
-                                 Margin="4,0,0,0"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 ToolTipService.ToolTip="Next Row">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE893;" FontSize="13"/>
-                            <TextBlock Text="Next Row"/>
-                        </StackPanel>
-                        <SplitButton.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                <MenuFlyoutItem Text="Next Row"
-                                                Command="{x:Bind ViewModel.NextRowCommand, Mode=OneWay}">
-                                    <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE893;"/>
-                                    </MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem Text="Next Instruction"
-                                                Command="{x:Bind ViewModel.NextInstructionCommand, Mode=OneWay}">
-                                    <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE76C;"/>
-                                    </MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                            </MenuFlyout>
-                        </SplitButton.Flyout>
-                    </SplitButton>
-                </AppBarElementContainer>
-
-                <AppBarSeparator Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}"/>
-
-                <AppBarElementContainer VerticalContentAlignment="Center"  Height="40" Margin="0,0,0,0">
-                    <ToggleButton Margin="4,0,4,0"
-                                  ToolTipService.ToolTip="Show Only the Selected Data Path"
-                                  IsChecked="{x:Bind ViewModel.IsFocused, Mode=TwoWay}"
-                                  IsEnabled="{x:Bind ViewModel.HasPath, Mode=OneWay}"
-                                  Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}"
-                                  BorderThickness="0">
-                        <TextBlock Text="Focus" VerticalAlignment="Center" />
-                    </ToggleButton>
-                </AppBarElementContainer>
-
-                <AppBarElementContainer VerticalContentAlignment="Center"  Height="40" Margin="0,0,0,0">
-                    <ToggleButton Margin="4,0,3,0"
-                                  ToolTipService.ToolTip="Show the TDS Buffer Sent to the Client"
-                                  IsChecked="{x:Bind ViewModel.IsOutputVisible, Mode=TwoWay}"
-                                  Visibility="{x:Bind ViewModel.IsExecution, Mode=OneWay}"
-                                  BorderThickness="0">
-                        <TextBlock Text="Output" VerticalAlignment="Center" />
-                    </ToggleButton>
-                </AppBarElementContainer>
-            </CommandBar>
+            <ContentPresenter x:Name="CommandBarHost" Grid.Column="0"/>
 
             <ProgressRing Grid.Column="1"
                           Width="16"

@@ -9,13 +9,17 @@ internal sealed class QueryTreeLayoutTree
 {
     private const double ArrowLeadIn = 5;
 
-    public QueryTreeLayoutTree(IReadOnlyList<QueryTreeLayoutItem> items, bool isLeftRight, HashSet<long> outputs, bool hasData)
+    public QueryTreeLayoutTree(IReadOnlyList<QueryTreeLayoutItem> items,
+                               bool isLeftRight,
+                               HashSet<long> outputs,
+                               HashSet<long> corners,
+                               bool hasData)
     {
         IsLeftRight = isLeftRight;
 
         EndLead = hasData ? QueryTreeConnection.ArrowLength + ArrowLeadIn : RowGap / 2;
 
-        Nodes = [.. items.Select(i => new QueryTreeLayoutNode(this, i, outputs.Contains(i.Node.Id)))];
+        Nodes = [.. items.Select(i => new QueryTreeLayoutNode(this, i, outputs.Contains(i.Node.Id), corners.Contains(i.Node.Id)))];
 
         foreach (var node in Nodes)
         {

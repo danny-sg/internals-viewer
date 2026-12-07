@@ -47,6 +47,8 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public HashSet<QueryTreeLine> IdleLines => field ??= GetIdleLines();
 
+    public bool IsInOutputBand(double y) => y < OutputBandHeight;
+
     public ReadOnlySpan<QueryTreeHop> GetHops(QueryTreeLine line)
     {
         if (Math.Abs(line.Y1 - line.Y2) >= Tolerance || Hops.Length == 0)

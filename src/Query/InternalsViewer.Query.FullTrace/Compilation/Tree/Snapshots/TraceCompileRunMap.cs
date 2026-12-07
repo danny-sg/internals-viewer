@@ -1,0 +1,124 @@
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
+
+namespace InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+
+internal sealed class TraceCompileRunMap
+{
+    public static TraceCompileRunMap Empty { get; } = new();
+
+    public Dictionary<(long Parent, string Field, int Index), bool> CopySlots { get; } = [];
+
+    public HashSet<long> LinkedKeys { get; } = [];
+
+    public Dictionary<long, string> Classes { get; } = [];
+
+    private Dictionary<long, List<TraceCompileProperty>> Properties { get; } = [];
+
+    private Dictionary<long, List<TraceCompileProperty>> Cells { get; } = [];
+
+    private Dictionary<(long Key, string Name, int Index), int> PropertyLengths { get; } = [];
+
+    private Dictionary<(long Key, string Name, int Index), int> CellLengths { get; } = [];
+
+    private Dictionary<long, (int Title, int Detail)> TextLengths { get; } = [];
+
+    public void AddCopy(long parent, string field, int index, bool isUnused)
+        => CopySlots[(parent, field, index)] = isUnused || CopySlots.GetValueOrDefault((parent, field, index));
+
+    public void Add(List<TraceCompileSnapshotNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            AddTemplates(Properties, PropertyLengths, node.Key, node.Properties);
+
+            AddTemplates(Cells, CellLengths, node.Key, [.. node.Cells]);
+
+            var (title, detail) = TextLengths.GetValueOrDefault(node.Key);
+
+            TextLengths[node.Key] = (Math.Max(title, node.Title.Length), Math.Max(detail, node.Detail.Length));
+        }
+    }
+
+    public List<TraceCompileProperty> GetProperties(long key, List<TraceCompileProperty> properties)
+        => Pad(Properties, PropertyLengths, key, properties);
+
+    public List<TraceCompileProperty> GetCells(long key, List<TraceCompileProperty> cells) => Pad(Cells, CellLengths, key, cells);
+
+    public int GetTitleLength(long key, string title)
+        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(title.Length, lengths.Title) : 0;
+
+    public int GetDetailLength(long key, string detail)
+        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(detail.Length, lengths.Detail) : 0;
+
+    private static List<TraceCompileProperty> Pad(Dictionary<long, List<TraceCompileProperty>> templateMap,
+                                                  Dictionary<(long Key, string Name, int Index), int> lengths,
+                                                  long key,
+                                                  List<TraceCompileProperty> properties)
+    {
+        if (!templateMap.TryGetValue(key, out var templates))
+        {
+            return [.. properties.Select(p => WithLength(lengths, key, p))];
+        }
+
+        var remaining = new List<TraceCompileProperty>(properties);
+
+        var padded = new List<TraceCompileProperty>();
+
+        foreach (var template in templates)
+        {
+            var found = remaining.FindIndex(p => p.Name == template.Name && p.Index == template.Index);
+
+            padded.Add(found < 0 ? template : remaining[found]);
+
+            if (found >= 0)
+            {
+                remaining.RemoveAt(found);
+            }
+        }
+
+        padded.AddRange(remaining);
+
+        return [.. padded.Select(p => WithLength(lengths, key, p))];
+    }
+
+    private static void AddTemplates(Dictionary<long, List<TraceCompileProperty>> templateMap,
+                                     Dictionary<(long Key, string Name, int Index), int> lengths,
+                                     long key,
+                                     List<TraceCompileProperty> properties)
+    {
+        if (!templateMap.TryGetValue(key, out var templates))
+        {
+            templates = [];
+
+            templateMap[key] = templates;
+        }
+
+        for (var index = 0; index < properties.Count; index++)
+        {
+            var property = properties[index];
+
+            var length = (key, property.Name, property.Index);
+
+            if (!lengths.ContainsKey(length))
+            {
+                var previous = index == 0
+                    ? -1
+                    : templates.FindIndex(t => t.Name == properties[index - 1].Name && t.Index == properties[index - 1].Index);
+
+                templates.Insert(previous + 1, property with { Value = string.Empty, Address = null, Page = null });
+            }
+
+            lengths[length] = Math.Max(lengths.GetValueOrDefault(length), property.Value.Length);
+        }
+    }
+
+    private static TraceCompileProperty WithLength(Dictionary<(long Key, string Name, int Index), int> lengths,
+                                                   long key,
+                                                   TraceCompileProperty property)
+        => property with
+        {
+            MaximumLength = lengths.TryGetValue((key, property.Name, property.Index), out var length)
+                ? Math.Max(property.Value.Length, length)
+                : 0
+        };
+}

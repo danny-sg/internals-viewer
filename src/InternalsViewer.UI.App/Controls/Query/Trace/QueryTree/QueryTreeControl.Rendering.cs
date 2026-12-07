@@ -114,8 +114,45 @@ public sealed partial class QueryTreeControl
 
         var view = GetView();
 
-        DrawOutputBand(canvas, scene, view);
+        if (GetPinnedBand() is { } band)
+        {
+            var bottom = MathF.Round(view.Pinned.ToY(scene.OutputBandHeight));
 
+            var (width, height) = (view.Width * view.Scale, view.Height * view.Scale);
+
+            canvas.Save();
+
+            canvas.ClipRect(new SKRect(0, bottom, width, height));
+
+            DrawScene(canvas, band.Tree, view);
+
+            canvas.Restore();
+
+            canvas.Save();
+
+            canvas.ClipRect(new SKRect(0, 0, width, bottom));
+
+            DrawOutputBand(canvas, band.Band, view.Pinned);
+
+            DrawScene(canvas, band.Band, view.Pinned);
+
+            canvas.Restore();
+        }
+        else
+        {
+            DrawScene(canvas, scene, view);
+        }
+
+        if (ResizeNode is { } resized)
+        {
+            DrawResize(canvas, resized, GetView(resized));
+        }
+
+        DrawIndicator(canvas, scene);
+    }
+
+    private void DrawScene(SKCanvas canvas, QueryTreeScene scene, SceneView view)
+    {
         DrawContainers(canvas, scene, view);
 
         DrawLines(canvas, scene, view);
@@ -135,7 +172,10 @@ public sealed partial class QueryTreeControl
 
         foreach (var connection in GetMarkedConnections())
         {
-            DrawConnection(canvas, scene, connection, view);
+            if (FindConnection(scene, connection) is { } shown)
+            {
+                DrawConnection(canvas, scene, shown, view);
+            }
         }
 
         DrawContainerHeaders(canvas, scene, view);
@@ -149,13 +189,6 @@ public sealed partial class QueryTreeControl
                 DrawNode(canvas, node, scene, view);
             }
         }
-
-        if (ResizeNode is { } resized)
-        {
-            DrawResize(canvas, resized, view);
-        }
-
-        DrawIndicator(canvas, scene);
     }
 
     private double GetFitWidth(QueryTreeNode node, QueryTreeRow? row)
@@ -321,7 +354,9 @@ public sealed partial class QueryTreeControl
 
             if (container.Toggle is not null)
             {
-                DrawCollapseChevron(canvas, rect.Right, rect.MidY, container.IsCollapsed, unit);
+                var space = QueryTreeNode.ChevronSpace + ChevronMargin;
+
+                DrawChevron(canvas, rect.Right, rect.MidY, space, 0, container.IsCollapsed ? -1 : 1, unit);
             }
         }
     }
@@ -330,13 +365,12 @@ public sealed partial class QueryTreeControl
     {
         var unit = view.Zoom * view.Scale;
 
-        Paints.Fill.Color = Paints.Value;
+        if (LabelSize * unit < MinimumTextSize * view.Scale)
+        {
+            return;
+        }
 
         Paints.DetailFont.Size = LabelSize * unit;
-
-        Paints.TextPaint.Color = Paints.Text;
-
-        var isReadable = LabelSize * unit >= MinimumTextSize * view.Scale;
 
         foreach (var label in scene.Labels)
         {
@@ -345,12 +379,7 @@ public sealed partial class QueryTreeControl
                                   MathF.Round(view.ToX(label.X + label.Width)),
                                   MathF.Round(view.ToY(label.Y + label.Height)));
 
-            canvas.DrawRect(rect, Paints.Fill);
-
-            if (!isReadable)
-            {
-                continue;
-            }
+            Paints.TextPaint.Color = scene.IsInOutputBand(label.Y + label.Height / 2) ? Paints.OutputBandText : Paints.Text;
 
             var (x, align) = label.Align switch
             {
@@ -454,25 +483,15 @@ public sealed partial class QueryTreeControl
 
         Paints.DottedStroke.Color = Dim(Paints.Line, true);
 
-        foreach (var line in scene.IdleLines)
-        {
-            if (view.IsVisible(line))
-            {
-                DrawLine(canvas, scene, line, view, thickness, line.IsDotted ? Paints.DottedStroke : Paints.Stroke);
-            }
-        }
+        DrawVisibleLines(canvas, scene, scene.IdleLines, view, thickness, Paints.Stroke, Paints.DottedStroke);
 
         Paints.Stroke.Color = Dim(Paints.Line);
 
         Paints.DottedStroke.Color = Dim(Paints.Line);
 
-        foreach (var line in scene.Lines)
-        {
-            if (view.IsVisible(line) && !scene.IdleLines.Contains(line))
-            {
-                DrawLine(canvas, scene, line, view, thickness, line.IsDotted ? Paints.DottedStroke : Paints.Stroke);
-            }
-        }
+        var lines = scene.Lines.Where(l => !scene.IdleLines.Contains(l));
+
+        DrawVisibleLines(canvas, scene, lines, view, thickness, Paints.Stroke, Paints.DottedStroke);
 
         foreach (var connection in scene.Connections)
         {
@@ -483,15 +502,28 @@ public sealed partial class QueryTreeControl
 
             Paints.Stroke.Color = Dim(Paints.Output, scene.Lineage.IsIdle(connection));
 
-            foreach (var line in connection.Lines)
+            DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.Stroke);
+        }
+    }
+
+    private void DrawVisibleLines(SKCanvas canvas,
+                                  QueryTreeScene scene,
+                                  IEnumerable<QueryTreeLine> lines,
+                                  SceneView view,
+                                  float thickness,
+                                  SKPaint paint,
+                                  SKPaint? dottedPaint = null)
+    {
+        foreach (var line in lines)
+        {
+            if (view.IsVisible(line))
             {
-                if (view.IsVisible(line))
-                {
-                    DrawLine(canvas, scene, line, view, thickness, Paints.Stroke);
-                }
+                DrawLine(canvas, scene, line, view, thickness, line.IsDotted && dottedPaint is not null ? dottedPaint : paint);
             }
         }
     }
+
+    private static float GetHighlightThickness(SceneView view) => Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
 
     private void DrawLine(SKCanvas canvas,
                           QueryTreeScene scene,
@@ -541,12 +573,6 @@ public sealed partial class QueryTreeControl
 
     private void DrawConnections(SKCanvas canvas, QueryTreeScene scene, QueryTreeNode hovered, SceneView view)
     {
-        var thickness = Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
-
-        Paints.HighlightStroke.Color = Paints.Accent;
-
-        Paints.HighlightStroke.StrokeWidth = thickness;
-
         var row = HoveredRow is { } found ? GetRowIndex(hovered, found) : -1;
 
         foreach (var connection in scene.Connections)
@@ -555,20 +581,10 @@ public sealed partial class QueryTreeControl
                 ? connection.Source == hovered.Id && connection.Row == row
                 : connection.Source == hovered.Id || connection.Target == hovered.Id;
 
-            if (!isHovered)
+            if (isHovered)
             {
-                continue;
+                DrawConnection(canvas, scene, connection, view);
             }
-
-            foreach (var line in connection.Lines)
-            {
-                if (view.IsVisible(line))
-                {
-                    DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
-                }
-            }
-
-            DrawArrows(canvas, connection, view, thickness, Paints.Accent);
         }
     }
 
@@ -593,13 +609,7 @@ public sealed partial class QueryTreeControl
 
             Paints.DottedStroke.Color = colour;
 
-            foreach (var line in connection.Lines)
-            {
-                if (view.IsVisible(line))
-                {
-                    DrawLine(canvas, scene, line, view, thickness, line.IsDotted ? Paints.DottedStroke : Paints.Stroke);
-                }
-            }
+            DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.Stroke, Paints.DottedStroke);
 
             DrawArrows(canvas, connection, view, thickness, colour);
         }
@@ -612,7 +622,7 @@ public sealed partial class QueryTreeControl
             return;
         }
 
-        var thickness = Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
+        var thickness = GetHighlightThickness(view);
 
         Paints.HighlightStroke.StrokeWidth = thickness;
 
@@ -636,15 +646,7 @@ public sealed partial class QueryTreeControl
     {
         foreach (var connection in connections)
         {
-            foreach (var line in connection.Lines)
-            {
-                if (view.IsVisible(line))
-                {
-                    DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
-                }
-            }
-
-            DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color, true);
+            DrawHighlight(canvas, scene, connection, view, thickness, true);
         }
     }
 
@@ -657,7 +659,7 @@ public sealed partial class QueryTreeControl
 
         var now = Environment.TickCount64;
 
-        var thickness = Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
+        var thickness = GetHighlightThickness(view);
 
         Paints.HighlightStroke.StrokeWidth = thickness;
 
@@ -691,15 +693,7 @@ public sealed partial class QueryTreeControl
                 canvas.SaveLayer(GetFlowBounds(connection, view, thickness), Paints.Layer);
             }
 
-            foreach (var line in connection.Lines)
-            {
-                if (view.IsVisible(line))
-                {
-                    DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
-                }
-            }
-
-            DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color, true);
+            DrawHighlight(canvas, scene, connection, view, thickness, true);
 
             if (isFading)
             {
@@ -741,21 +735,25 @@ public sealed partial class QueryTreeControl
 
     private void DrawConnection(SKCanvas canvas, QueryTreeScene scene, QueryTreeConnection connection, SceneView view)
     {
-        var thickness = Math.Max(view.Thickness, MathF.Round(HighlightWidth * view.Scale));
+        var thickness = GetHighlightThickness(view);
 
         Paints.HighlightStroke.Color = Paints.Accent;
 
         Paints.HighlightStroke.StrokeWidth = thickness;
 
-        foreach (var line in connection.Lines)
-        {
-            if (view.IsVisible(line))
-            {
-                DrawLine(canvas, scene, line, view, thickness, Paints.HighlightStroke);
-            }
-        }
+        DrawHighlight(canvas, scene, connection, view, thickness);
+    }
 
-        DrawArrows(canvas, connection, view, thickness, Paints.Accent);
+    private void DrawHighlight(SKCanvas canvas,
+                               QueryTreeScene scene,
+                               QueryTreeConnection connection,
+                               SceneView view,
+                               float thickness,
+                               bool isRoute = false)
+    {
+        DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.HighlightStroke);
+
+        DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color, isRoute);
     }
 
     private static int GetRowIndex(QueryTreeNode node, QueryTreeRow row)
@@ -778,6 +776,8 @@ public sealed partial class QueryTreeControl
                Viewport.OffsetY,
                (float)TreeCanvas.ActualWidth,
                (float)TreeCanvas.ActualHeight);
+
+    private SceneView GetView(QueryTreeNode node) => IsPinned(node) ? GetView().Pinned : GetView();
 
     private static SKRect GetNodeRect(QueryTreeNode node, SceneView view)
         => new(MathF.Round(view.ToX(node.X)),
@@ -836,7 +836,7 @@ public sealed partial class QueryTreeControl
 
         var borderWidth = isHovered ? thickness * 2 : thickness;
 
-        var border = (node.IsOutside || node.IsIdle || !hasValues) && !isHovered ? Paints.DottedStroke : Paints.Stroke;
+        var border = (node.IsOutside || node.IsIdle || node.IsEmpty || !hasValues) && !isHovered ? Paints.DottedStroke : Paints.Stroke;
 
         border.Color = borderColour;
 
@@ -1153,7 +1153,10 @@ public sealed partial class QueryTreeControl
 
                 if (row.Depth == depth && !row.IsNameOnly)
                 {
-                    var width = row.IsVertical ? (float)QueryTreeNode.VerticalNameWidth * unit : Paints.NameFont.MeasureText(row.Name);
+                    var width = row.IsVertical
+                        ? (float)QueryTreeNode.VerticalNameWidth * unit
+                        : Paints.NameFont.MeasureText(row.Name)
+                          + GetGrowth(row.Name.Length, row.MaximumNameLength, QueryTreeNode.RowNameCharacterWidth, unit);
 
                     widest = Math.Max(widest, width);
                 }
@@ -1201,11 +1204,13 @@ public sealed partial class QueryTreeControl
 
         foreach (var row in node.Rows)
         {
-            if (row.Depth == depth && !row.IsNameOnly && row.Detail.Length > 0)
+            if (row.Depth == depth && !row.IsNameOnly && (row.Detail.Length > 0 || row.MaximumDetailLength > 0))
             {
                 var chevron = row.IsLinked ? (float)QueryTreeNode.ChevronSpace * unit : 0;
 
-                var text = MeasureValue(row.Detail, row.IsAddress, row.IsId) + chevron;
+                var text = MeasureValue(row.Detail, row.IsAddress, row.IsId)
+                           + GetGrowth(row.Detail.Length, row.MaximumDetailLength, QueryTreeNode.RowValueCharacterWidth, unit)
+                           + chevron;
 
                 widest = Math.Max(widest,
                                   GetValueNameSpace(row, unit)
@@ -1248,7 +1253,11 @@ public sealed partial class QueryTreeControl
         {
             if (row.Depth == depth && cell < row.Cells.Count)
             {
-                widest = Math.Max(widest, MeasureValue(row.Cells[cell].Text, row.Cells[cell].IsAddress, row.Cells[cell].IsId));
+                var item = row.Cells[cell];
+
+                widest = Math.Max(widest,
+                                  MeasureValue(item.Text, item.IsAddress, item.IsId)
+                                  + GetGrowth(item.Text.Length, item.MaximumLength, QueryTreeNode.RowValueCharacterWidth, unit));
             }
             else if (row.Depth == depth - 1 && cell < row.TableCellCount)
             {
@@ -1258,6 +1267,9 @@ public sealed partial class QueryTreeControl
 
         return Math.Max((float)QueryTreeNode.CellWidth * unit, widest + RowColumnGap * unit);
     }
+
+    private static float GetGrowth(int length, int maximum, double characterWidth, float unit)
+        => Math.Max(0, maximum - length) * (float)characterWidth * unit;
 
     private float GetValueNameSpace(QueryTreeRow row, float unit)
         => row.ValueName is { } name ? Paints.NameFont.MeasureText(name) + RowColumnGap * unit : 0;
@@ -1520,7 +1532,11 @@ public sealed partial class QueryTreeControl
 
                 if (row.ToggleList is not null)
                 {
-                    DrawChevron(canvas, labelRight, GetRowTop(node, rect, index, unit) + RowHeight * unit / 2, row.IsListCollapsed, unit);
+                    DrawRowChevron(canvas,
+                                   labelRight,
+                                   GetRowTop(node, rect, index, unit) + RowHeight * unit / 2,
+                                   row.IsListCollapsed,
+                                   unit);
 
                     labelRight -= (float)QueryTreeNode.ChevronSpace * unit;
                 }
@@ -1571,7 +1587,7 @@ public sealed partial class QueryTreeControl
 
             if (row.IsLinked)
             {
-                DrawChevron(canvas, valueRight, GetRowTop(node, rect, index, unit) + RowHeight * unit / 2, row.IsCollapsed, unit);
+                DrawRowChevron(canvas, valueRight, GetRowTop(node, rect, index, unit) + RowHeight * unit / 2, row.IsCollapsed, unit);
             }
 
             if (row.ValueName is { } valueName && !row.IsNameOnly && valueLeft < textRight)
@@ -1681,13 +1697,15 @@ public sealed partial class QueryTreeControl
                                   QueryTreeRowLabel.GetSpan(node.Rows, index),
                                   l => Paints.NameFont.MeasureText(l));
 
-    private void DrawCollapseChevron(SKCanvas canvas, float right, float middle, bool isCollapsed, float unit)
+    private void DrawChevron(SKCanvas canvas, float right, float middle, double space, int dx, int dy, float unit)
     {
-        var centre = right - (float)(QueryTreeNode.ChevronSpace + ChevronMargin) * unit / 2;
+        var centre = right - (float)space * unit / 2;
 
         var half = 2 * unit;
 
-        var direction = isCollapsed ? -1 : 1;
+        var (x, y) = (centre - dx * half, middle - dy * half);
+
+        var (spreadX, spreadY) = (Math.Abs(dy) * 2 * half, Math.Abs(dx) * 2 * half);
 
         Paints.ChevronStroke.Color = Paints.Heading;
 
@@ -1695,41 +1713,19 @@ public sealed partial class QueryTreeControl
 
         var builder = Paints.PathBuilder;
 
-        builder.MoveTo(centre - 2 * half, middle - direction * half);
+        builder.MoveTo(x - spreadX, y - spreadY);
 
-        builder.LineTo(centre, middle + direction * half);
+        builder.LineTo(centre + dx * half, middle + dy * half);
 
-        builder.LineTo(centre + 2 * half, middle - direction * half);
-
-        using var path = builder.Detach();
-
-        canvas.DrawPath(path, Paints.ChevronStroke);
-    }
-
-    private void DrawChevron(SKCanvas canvas, float right, float middle, bool isCollapsed, float unit)
-    {
-        var centre = right - (float)QueryTreeNode.ChevronSpace * unit / 2;
-
-        var half = 2 * unit;
-
-        var direction = isCollapsed ? 1 : -1;
-
-        Paints.ChevronStroke.Color = Paints.Heading;
-
-        Paints.ChevronStroke.StrokeWidth = Math.Max(1, 1.2f * unit);
-
-        var builder = Paints.PathBuilder;
-
-        builder.MoveTo(centre - direction * half, middle - 2 * half);
-
-        builder.LineTo(centre + direction * half, middle);
-
-        builder.LineTo(centre - direction * half, middle + 2 * half);
+        builder.LineTo(x + spreadX, y + spreadY);
 
         using var path = builder.Detach();
 
         canvas.DrawPath(path, Paints.ChevronStroke);
     }
+
+    private void DrawRowChevron(SKCanvas canvas, float right, float middle, bool isCollapsed, float unit)
+        => DrawChevron(canvas, right, middle, QueryTreeNode.ChevronSpace, isCollapsed ? 1 : -1, 0, unit);
 
     private void DrawHeadings(SKCanvas canvas, QueryTreeRow row, RowColumns columns, float baseline, float right)
     {
@@ -1911,6 +1907,8 @@ public sealed partial class QueryTreeControl
     private readonly record struct SceneView(float Scale, float Zoom, float OffsetX, float OffsetY, float Width, float Height)
     {
         public float Thickness => Math.Max(1, MathF.Round(Scale));
+
+        public SceneView Pinned => this with { OffsetX = 0, OffsetY = 0 };
 
         private SKRect Visible => new(OffsetX / Zoom, OffsetY / Zoom, (OffsetX + Width) / Zoom, (OffsetY + Height) / Zoom);
 

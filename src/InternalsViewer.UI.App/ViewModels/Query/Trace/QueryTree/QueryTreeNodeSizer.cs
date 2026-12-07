@@ -26,9 +26,9 @@ internal static class QueryTreeNodeSizer
 
     private const double BadgeSpace = 14;
 
-    private const double RowNameCharacterWidth = 6.7;
+    private const double RowNameCharacterWidth = QueryTreeNode.RowNameCharacterWidth;
 
-    private const double RowValueCharacterWidth = 7.3;
+    private const double RowValueCharacterWidth = QueryTreeNode.RowValueCharacterWidth;
 
     public static void Size(IReadOnlyList<QueryTreeLayoutItem> items)
     {
@@ -36,7 +36,9 @@ internal static class QueryTreeNodeSizer
         {
             SetVertical(item.Node);
 
-            item.Node.Width = item.Node.DraggedWidth is { } dragged ? Math.Max(NodeWidth, dragged) : GetWidth(item.Node);
+            item.Node.Width = item.Node.DraggedWidth is { } dragged
+                ? Math.Max(NodeWidth, dragged)
+                : item.Node.FixedWidth ?? GetWidth(item.Node);
 
             item.Node.Height = GetHeight(item.Node);
         }
@@ -75,7 +77,7 @@ internal static class QueryTreeNodeSizer
 
     private static double GetWidth(QueryTreeNode node)
     {
-        var title = node.Name.Length * NameCharacterWidth
+        var title = Math.Max(node.Name.Length, node.MaximumNameLength) * NameCharacterWidth
                     + node.Badges.Sum(b => b.Name.Length * BadgeCharacterWidth + BadgeSpace)
                     + (node.IsSteppable ? QueryTreeNode.StepButtonsWidth : 0)
                     + TextPadding * 2;
@@ -115,7 +117,7 @@ internal static class QueryTreeNodeSizer
                 names[row.Depth] = Math.Max(names[row.Depth],
                                             row.IsVertical
                                                 ? QueryTreeNode.VerticalNameWidth
-                                                : row.Name.Length * RowNameCharacterWidth);
+                                                : Math.Max(row.Name.Length, row.MaximumNameLength) * RowNameCharacterWidth);
             }
 
             if (row.Index.Length > 0)
@@ -153,7 +155,9 @@ internal static class QueryTreeNodeSizer
                 ? GetStart(row.Depth) - names[row.Depth] - RowColumnGap + row.Name.Length * RowNameCharacterWidth
                 : GetStart(row.Depth)
                   + GetValueNameWidth(row)
-                  + (row.IsData ? QueryTreeNode.DataValueWidth : hasDetail[row.Depth] ? RowValueWidth : 0);
+                  + (row.IsData ? Math.Max(QueryTreeNode.DataValueWidth, GetDetailWidth(row))
+                      : hasDetail[row.Depth] ? Math.Max(RowValueWidth, GetDetailWidth(row))
+                      : 0);
 
         double GetHeadingEnd(QueryTreeRow row)
             => row.Headings.Count > 1 && row.Depth + 1 < depths
@@ -173,13 +177,17 @@ internal static class QueryTreeNodeSizer
         return Math.Clamp(Math.Max(widest + TextPadding, title), NodeWidth, maximum);
     }
 
+    private static double GetDetailWidth(QueryTreeRow row) => row.MaximumDetailLength * RowValueCharacterWidth;
+
     private static double GetValueNameWidth(QueryTreeRow row)
         => row.ValueName is { } name ? name.Length * RowNameCharacterWidth + RowColumnGap : 0;
 
     private static IEnumerable<double> GetCellWidths(QueryTreeNode node)
         => Enumerable.Range(0, node.Rows.Max(r => r.TableCellCount))
                      .Select(c => Math.Max(QueryTreeNode.CellWidth,
-                                           node.Rows.Max(r => Math.Max(c < r.Cells.Count ? r.Cells[c].Text.Length : 0,
+                                           node.Rows.Max(r => Math.Max(c < r.Cells.Count
+                                                                           ? Math.Max(r.Cells[c].Text.Length, r.Cells[c].MaximumLength)
+                                                                           : 0,
                                                                        c < r.TableCellCount
                                                                           ? r.Headings[QueryTreeRow.FirstCellHeading + c].Length
                                                                           : 0))

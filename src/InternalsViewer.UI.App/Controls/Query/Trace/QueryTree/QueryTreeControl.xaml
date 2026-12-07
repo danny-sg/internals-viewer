@@ -30,6 +30,7 @@
                     <SolidColorBrush x:Key="CompilationProgressBrush" Color="#59808080"/>
                     <SolidColorBrush x:Key="CompilationActiveBrush" Color="#606060"/>
                     <SolidColorBrush x:Key="CompilationOutputBandBrush" Color="#4A4A4A"/>
+                    <SolidColorBrush x:Key="CompilationOutputBandTextBrush" Color="#FFFFFF"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -72,6 +73,7 @@
             <Border x:Name="ProgressProbe" Width="0" Height="0" Background="{ThemeResource CompilationProgressBrush}"/>
             <Border x:Name="ActiveProbe" Width="0" Height="0" Background="{ThemeResource CompilationActiveBrush}"/>
             <Border x:Name="OutputBandProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputBandBrush}"/>
+            <Border x:Name="OutputBandTextProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputBandTextBrush}"/>
         </StackPanel>
 
         <skiaSharp:SKXamlCanvas Grid.Row="0" 

@@ -25,6 +25,9 @@ Version|All
 #     name and value, rather than as a box of its own. Embedded objects can hold embedded objects. Use it for objects that
 #     read as properties of their owner, such as names and table metadata. An object reached from more than one place is
 #     shown once as a box of its own, and the other elements of its array become boxes too, so an array reads one way.
+# Collapse|<Class>
+#     a row that leads to an object of Class, or of a class derived from it, starts collapsed wherever it is, such as the
+#     lock owner of a row or a page.
 # Named Value|<Class>
 #     an embedded object of Class that gives the row it hangs from its value is shown in that row's value column as its
 #     name beside its value, rather than as the value alone, such as the constant an instruction loads.
@@ -447,6 +450,7 @@ Embed|CRangeEnumeratorMult::CRangeElem
 Embed|CValEsConstXVar
 Named Value|CVal
 Own|CValOdsRow
+Collapse|LockOwner
 Execution|Iterator
 Execution|Bound Value
 Section|Tokenization|Parse
@@ -651,7 +655,7 @@ Field|Lock|Granted Mode|Property
 Field|LockOwner|Lock|Nest:Lock
 Field|LockOwner|Mode|Property
 Field|PageContext|Buffer|Own,Right,Container
-Field|PageContext|Lock Owner|Own,Container
+Field|PageContext|Lock Owner|Own,Container,Optional
 Field|PageHandle|Buffer|Own,Right,Container,Origin
 Field|PageHandle|IAM Page|Property
 Field|PageHandle|Page|Property

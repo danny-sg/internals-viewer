@@ -12,6 +12,10 @@ namespace InternalsViewer.UI.App.Views.Query.Trace.QueryTree;
 
 public sealed partial class QueryTreeView : UserControl, IDisposable
 {
+    private const string CompilationCommandBarKey = "CompilationCommandBar";
+
+    private const string ExecutionCommandBarKey = "ExecutionCommandBar";
+
     public QueryTreeView()
     {
         InitializeComponent();
@@ -32,6 +36,8 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
     public QueryTreeViewModel? ViewModel => DataContext as QueryTreeViewModel;
 
     private QueryTreeViewModel? Subscribed { get; set; }
+
+    private ComboBox? RootBox { get; set; }
 
     private bool IsShowingRoots { get; set; }
 
@@ -60,6 +66,8 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
 
         TreeControl.SetIndicator(ViewModel?.Indicator);
 
+        ShowCommandBar();
+
         Bindings.Update();
 
         ShowChange();
@@ -84,21 +92,37 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(QueryTreeViewModel.ChangeText) or nameof(QueryTreeViewModel.ChangeColour))
+        if (e.PropertyName is nameof(QueryTreeCompilationViewModel.ChangeText) or nameof(QueryTreeCompilationViewModel.ChangeColour))
         {
             ShowChange();
         }
-        else if (e.PropertyName is nameof(QueryTreeViewModel.Roots) or nameof(QueryTreeViewModel.SelectedRoot))
+        else if (e.PropertyName is nameof(QueryTreeCompilationViewModel.Roots) or nameof(QueryTreeCompilationViewModel.SelectedRoot))
         {
             ShowRoots();
         }
     }
 
+    private void ShowCommandBar()
+    {
+        CommandBarHost.ContentTemplate = ViewModel is null
+            ? null
+            : (DataTemplate)Resources[ViewModel is QueryTreeExecutionViewModel ? ExecutionCommandBarKey : CompilationCommandBarKey];
+
+        CommandBarHost.Content = ViewModel;
+    }
+
     private void ShowRoots()
     {
+        if (RootBox is null)
+        {
+            return;
+        }
+
         IsShowingRoots = true;
 
-        var roots = ViewModel?.Roots ?? [];
+        var compilation = ViewModel as QueryTreeCompilationViewModel;
+
+        var roots = compilation?.Roots ?? [];
 
         if (!ReferenceEquals(RootBox.Tag, roots))
         {
@@ -107,14 +131,25 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
             RootBox.ItemsSource = roots.Select(r => r.Name).ToList();
         }
 
-        RootBox.SelectedIndex = ViewModel?.SelectedRoot is { } selected ? roots.ToList().IndexOf(selected) : -1;
+        RootBox.SelectedIndex = compilation?.SelectedRoot is { } selected ? roots.IndexOf(selected) : -1;
 
         IsShowingRoots = false;
     }
 
+    private void OnRootBoxLoaded(object sender, RoutedEventArgs e)
+    {
+        RootBox = (ComboBox)sender;
+
+        ShowRoots();
+    }
+
     private void OnRootSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (IsShowingRoots || ViewModel is not { } viewModel || RootBox.SelectedIndex < 0 || RootBox.SelectedIndex >= viewModel.Roots.Count)
+        if (IsShowingRoots
+            || ViewModel is not QueryTreeCompilationViewModel viewModel
+            || RootBox is null
+            || RootBox.SelectedIndex < 0
+            || RootBox.SelectedIndex >= viewModel.Roots.Count)
         {
             return;
         }
@@ -122,7 +157,7 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
         viewModel.SelectRoot(viewModel.Roots[RootBox.SelectedIndex]);
     }
 
-    private void OnRouteChanged(object? sender, long? node) => ViewModel?.SelectPath(node);
+    private void OnRouteChanged(object? sender, long? node) => (ViewModel as QueryTreeExecutionViewModel)?.SelectPath(node);
 
     private void OnNodeWidthsChanged(object? sender, IReadOnlyDictionary<long, double?> widths) => ViewModel?.SetNodeWidths(widths);
 
@@ -134,7 +169,7 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
 
     private void ShowChange()
     {
-        if (ViewModel is not { ChangeText.Length: > 0 } viewModel)
+        if (ViewModel is not QueryTreeCompilationViewModel { ChangeText.Length: > 0 } viewModel)
         {
             ChangeBadge.Visibility = Visibility.Collapsed;
 
