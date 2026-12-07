@@ -420,7 +420,7 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
         {
             foreach (var field in structure.Fields.Where(f => !f.IsText && names.Add(f.Name)))
             {
-                var isFollowed = field.Target is not null
+                var isFollowed = Definition.GetLinkField(classes, field).Target is not null
                                  || Definition.IsLinkOnly(classes, field.Name)
                                  || (Store.Layout.IsClass(className, Store.Layout.RowsetIterator.ClassName)
                                      && field.Name == Store.Layout.RowsetIterator.RowBufferField.Name);
@@ -494,7 +494,7 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
                                                       TracePosition? flowsAfter)
         => root != AllStages && Definition.GetStart(Stages[root].Name) is not null
             ? new TraceCompileSnapshotBuilder.ExecutionBuilder(this, position, root, fields, labels, flowsAfter)
-            : new TraceCompileSnapshotBuilder.CompilationBuilder(this, position, root, fields, labels, flowsAfter);
+            : new TraceCompileSnapshotBuilder.CompilationBuilder(this, position, root, fields, labels);
 
     private static TraceStage? GetExecution(TraceStage compile, IReadOnlyList<TraceStage> stages)
     {

@@ -1,10 +1,10 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
-namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.ExecutionTrace;
 
-public class QueryTreeOutputTests
+public class ExecutionTraceOutputTests
 {
     private const TraceCompileNodeType Linked = TraceCompileNodeType.LinkedObject;
 
@@ -26,27 +26,27 @@ public class QueryTreeOutputTests
     [Fact]
     public void A_Shown_Output_Box_Hangs_From_Nothing_Off_The_Panel()
     {
-        var output = QueryTreeOutput.Apply(Nodes, true).Single(n => n.Key == 4);
+        var output = ExecutionTraceOutput.Apply(Nodes, true).Single(n => n.Key == 4);
 
         Assert.Equal((-1L, false, (long?)null, (string?)null), (output.Parent, output.IsOwned, output.PanelRoot, output.Panel));
     }
 
     [Fact]
     public void The_Object_A_Shown_Output_Box_Hung_From_Links_To_It()
-        => Assert.Equal([4], QueryTreeOutput.Apply(Nodes, true).Single(n => n.Key == 3).Links);
+        => Assert.Equal([4], ExecutionTraceOutput.Apply(Nodes, true).Single(n => n.Key == 3).Links);
 
     [Fact]
     public void A_Shown_Output_Box_Keeps_What_Hangs_Under_It()
-        => Assert.Equal(4L, QueryTreeOutput.Apply(Nodes, true).Single(n => n.Key == 5).Parent);
+        => Assert.Equal(4L, ExecutionTraceOutput.Apply(Nodes, true).Single(n => n.Key == 5).Parent);
 
     [Fact]
     public void Hiding_The_Output_Leaves_Out_The_Box_And_Everything_Under_It()
-        => Assert.Equal([1, 2, 3, 6, 7], QueryTreeOutput.Apply(Nodes, false).Select(n => n.Key).Order());
+        => Assert.Equal([1, 2, 3, 6, 7], ExecutionTraceOutput.Apply(Nodes, false).Select(n => n.Key).Order());
 
     [Fact]
     public void Hiding_The_Output_Leaves_Out_The_Lines_Into_It()
     {
-        var hidden = QueryTreeOutput.Apply(Nodes, false).ToDictionary(n => n.Key);
+        var hidden = ExecutionTraceOutput.Apply(Nodes, false).ToDictionary(n => n.Key);
 
         Assert.Equal((0, 0, 0), (hidden[6].Links.Count, hidden[7].Fills.Count, hidden[7].IdleFills.Count));
     }
@@ -56,7 +56,7 @@ public class QueryTreeOutputTests
     {
         var nodes = Nodes.Where(n => n.Key is not (4 or 5)).ToList();
 
-        Assert.Same(nodes, QueryTreeOutput.Apply(nodes, false));
+        Assert.Same(nodes, ExecutionTraceOutput.Apply(nodes, false));
     }
 
     private static TraceCompileSnapshotNode Node(long key,

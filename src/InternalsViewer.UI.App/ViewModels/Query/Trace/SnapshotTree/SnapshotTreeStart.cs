@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 
-namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
-internal static class QueryTreeStart
+internal static class SnapshotTreeStart
 {
     public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, long start)
     {

@@ -276,8 +276,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         Paints.Step = GetColour(StepProbe, Paints.Step);
         Paints.Progress = GetColour(ProgressProbe, Paints.Progress);
         Paints.Active = GetColour(ActiveProbe, Paints.Active);
-        Paints.OutputBand = GetColour(OutputBandProbe, Paints.OutputBand);
-        Paints.OutputBandText = GetColour(OutputBandTextProbe, Paints.OutputBandText);
+        Paints.PinnedBand = GetColour(PinnedBandProbe, Paints.PinnedBand);
+        Paints.PinnedBandText = GetColour(PinnedBandTextProbe, Paints.PinnedBandText);
 
         IndicatorOverlay.Paints.Apply(ActualTheme == ElementTheme.Dark, Paints.Accent);
     }
@@ -726,7 +726,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreePinnedBand? GetPinnedBand()
     {
-        if (Scene is not { OutputBandHeight: > 0 } scene)
+        if (Scene is not { PinnedBandHeight: > 0 } scene)
         {
             return null;
         }
@@ -741,7 +741,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return PinnedBand;
     }
 
-    private bool IsPinned(QueryTreeNode node) => Scene?.IsInOutputBand(node.Y) == true;
+    private bool IsPinned(QueryTreeNode node) => Scene?.IsInPinnedBand(node.Y) == true;
 
     private SKPoint ToPinnedContent(Point position) => new((float)(position.X / Viewport.Zoom), (float)(position.Y / Viewport.Zoom));
 
@@ -762,7 +762,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var pinned = ToPinnedContent(position);
 
-        return scene.IsInOutputBand(pinned.Y) ? (band.Band, pinned) : (band.Tree, Viewport.ToContent(position.X, position.Y));
+        return scene.IsInPinnedBand(pinned.Y) ? (band.Band, pinned) : (band.Tree, Viewport.ToContent(position.X, position.Y));
     }
 
     private static QueryTreeConnection? FindConnection(QueryTreeScene? scene, QueryTreeConnection? connection)

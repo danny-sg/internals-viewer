@@ -3,11 +3,11 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
-namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 
-public class QueryTreeRowPlanTests
+public class SnapshotTreeRowPlanTests
 {
     private const TraceCompileNodeType Linked = TraceCompileNodeType.LinkedObject;
 
@@ -215,23 +215,23 @@ public class QueryTreeRowPlanTests
     {
         var lockMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
 
-        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
-                                           {
-                                               Properties = [new TraceCompileProperty("Owner Id", "7")]
-                                           },
-                                           Node(2, 1, Embedded, "Lock", "Lock") with
-                                           {
-                                               IsNested = true,
-                                               Properties = [new TraceCompileProperty("Resource Type", "RID"),
-                                                             new TraceCompileProperty("Mode", "X")]
-                                           }],
-                                          (n, depth, index, name) => new QueryTreeRow
-                                          {
-                                              Index = index ?? string.Empty,
-                                              Name = name ?? n.Title,
-                                              Depth = depth,
-                                              FieldMenu = n.Key == 2 ? lockMenu : null
-                                          });
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
+                                              {
+                                                  Properties = [new TraceCompileProperty("Owner Id", "7")]
+                                              },
+                                              Node(2, 1, Embedded, "Lock", "Lock") with
+                                              {
+                                                  IsNested = true,
+                                                  Properties = [new TraceCompileProperty("Resource Type", "RID"),
+                                                                new TraceCompileProperty("Mode", "X")]
+                                              }],
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Depth = depth,
+                                                 FieldMenu = n.Key == 2 ? lockMenu : null
+                                             });
 
         Assert.Equal("False,True,True", string.Join(",", plan.Rows[1].Select(r => ReferenceEquals(r.FieldMenu, lockMenu))));
     }
@@ -241,22 +241,22 @@ public class QueryTreeRowPlanTests
     {
         Action openLock = () => { };
 
-        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
-                                           {
-                                               Properties = [new TraceCompileProperty("Owner Id", "7")]
-                                           },
-                                           Node(2, 1, Embedded, "Lock", "Lock") with
-                                           {
-                                               IsNested = true,
-                                               Properties = [new TraceCompileProperty("Resource Type", "RID")]
-                                           }],
-                                          (n, depth, index, name) => new QueryTreeRow
-                                          {
-                                              Index = index ?? string.Empty,
-                                              Name = name ?? n.Title,
-                                              Depth = depth,
-                                              Open = n.Key == 2 ? openLock : null
-                                          });
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
+                                              {
+                                                  Properties = [new TraceCompileProperty("Owner Id", "7")]
+                                              },
+                                              Node(2, 1, Embedded, "Lock", "Lock") with
+                                              {
+                                                  IsNested = true,
+                                                  Properties = [new TraceCompileProperty("Resource Type", "RID")]
+                                              }],
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Depth = depth,
+                                                 Open = n.Key == 2 ? openLock : null
+                                             });
 
         Assert.Equal("False|False,True|False",
                      string.Join(",", plan.Rows[1].Select(r => $"{ReferenceEquals(r.LabelOpen, openLock)}|{r.Open is not null}")));
@@ -317,9 +317,9 @@ public class QueryTreeRowPlanTests
             Node(5, 1, Linked, "CValSSTable", "Build Input Values", 1) with { Detail = "Operand 1" }
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
-                                          n => n.Key == 2 ? "Clustered Index Seek" : n.Key == 3 ? "Index Seek" : null);
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                             n => n.Key == 2 ? "Clustered Index Seek" : n.Key == 3 ? "Index Seek" : null);
 
         Assert.Equal("Inputs|0|Clustered Index Seek|False; |1|Index Seek|False; Build Input Values|0|18|True; |1|Operand 1|False",
                      string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Index}|{r.Detail}|{r.IsData}")));
@@ -335,9 +335,9 @@ public class QueryTreeRowPlanTests
             Node(3, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 1) with { Detail = "Inputs" }
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
-                                          n => n.Key == 2 ? "Clustered Index Scan (Node 2)" : n.Key == 3 ? "Index Seek (Node 3)" : null);
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                             n => n.Key == 2 ? "Clustered Index Scan (Node 2)" : n.Key == 3 ? "Index Seek (Node 3)" : null);
 
         Assert.Equal("0|Clustered Index Scan (Node 2); 1|Index Seek (Node 3)",
                      string.Join("; ", plan.Rows[1].Select(r => $"{r.Index}|{r.Detail}")));
@@ -402,8 +402,8 @@ public class QueryTreeRowPlanTests
             }
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
 
         Assert.Equal(("18|True|True; 20|True|False", "40|True|True; 40|True|False"),
                      (string.Join("; ", plan.Rows[1].Select(r => $"{r.Detail}|{r.IsData}|{r.IsHeld}")),
@@ -447,9 +447,9 @@ public class QueryTreeRowPlanTests
             Node(3, 1, Embedded, "0x1400", "Bitmap Pages", 1) with { IsCollapsed = true }
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
-                                          toggleList: (owner, field) => toggled = (owner, field));
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                             toggleList: (owner, field) => toggled = (owner, field));
 
         plan.Rows[1][0].ToggleList?.Invoke();
 
@@ -468,7 +468,7 @@ public class QueryTreeRowPlanTests
     [InlineData("Entries", 1, "1 Entry")]
     [InlineData("Instructions", 0, "0 Instructions")]
     public void A_Collapsed_List_Counts_Its_Items_In_The_Last_Word_Of_Its_Field(string field, int count, string expected)
-        => Assert.Equal(expected, QueryTreeRowPlan.GetCountText(field, count));
+        => Assert.Equal(expected, SnapshotTreeRowPlan.GetCountText(field, count));
 
     [Fact]
     public void A_Toggled_List_Opens_Against_Its_Default()
@@ -480,9 +480,9 @@ public class QueryTreeRowPlanTests
             Node(3, 1, Embedded, "0x1400", "Bitmap Pages", 1) with { IsCollapsed = true }
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
-                                          toggledLists: new HashSet<(long Owner, string Field)> { (1, "Bitmap Pages") });
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                             toggledLists: new HashSet<(long Owner, string Field)> { (1, "Bitmap Pages") });
 
         Assert.Equal((2, false), (plan.Rows[1].Count, plan.Rows[1][0].IsListCollapsed));
     }
@@ -500,9 +500,9 @@ public class QueryTreeRowPlanTests
             }
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
-                                          getOpen: a => () => opened = a);
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                             getOpen: a => () => opened = a);
 
         var row = plan.Rows[1].Single();
 
@@ -522,9 +522,9 @@ public class QueryTreeRowPlanTests
             }
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
-                                          getOpen: _ => () => { });
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                             getOpen: _ => () => { });
 
         var row = plan.Rows[1].Single();
 
@@ -544,9 +544,9 @@ public class QueryTreeRowPlanTests
             }
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
-                                          getOpenPage: p => () => opened = p);
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, index, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth },
+                                             getOpenPage: p => () => opened = p);
 
         var row = plan.Rows[1].Single();
 
@@ -661,13 +661,13 @@ public class QueryTreeRowPlanTests
             Listed(3, "CValRefSS", "Rowset Columns", 1, "TextField", ("Producer", "CXteRange"))
         ];
 
-        var open = QueryTreeRowPlan.Build(nodes, CreateTableRow, toggleList: (owner, field) => toggled = (owner, field));
+        var open = SnapshotTreeRowPlan.Build(nodes, CreateTableRow, toggleList: (owner, field) => toggled = (owner, field));
 
         open.Rows[1][1].ToggleList?.Invoke();
 
-        var closed = QueryTreeRowPlan.Build(nodes,
-                                            CreateTableRow,
-                                            toggledLists: new HashSet<(long Owner, string Field)> { (1, "Rowset Columns") });
+        var closed = SnapshotTreeRowPlan.Build(nodes,
+                                               CreateTableRow,
+                                               toggledLists: new HashSet<(long Owner, string Field)> { (1, "Rowset Columns") });
 
         Assert.Equal(((1L, "Rowset Columns"), "Rowset Columns|2 Columns|True"),
                      (toggled, string.Join("; ", closed.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.IsListCollapsed}"))));
@@ -686,9 +686,9 @@ public class QueryTreeRowPlanTests
             Node(2, 1, Linked, "CBndOutputs", "Output Columns")
         ];
 
-        var shown = QueryTreeRowPlan.Build(nodes, CreateTableRow, isOffsetVisible: true);
+        var shown = SnapshotTreeRowPlan.Build(nodes, CreateTableRow, isOffsetVisible: true);
 
-        var hidden = QueryTreeRowPlan.Build(nodes, CreateTableRow);
+        var hidden = SnapshotTreeRowPlan.Build(nodes, CreateTableRow);
 
         Assert.Equal(("+0xC||+0x20", "||"), (DescribeOffsets(shown, 1), DescribeOffsets(hidden, 1)));
     }
@@ -696,14 +696,14 @@ public class QueryTreeRowPlanTests
     [Fact]
     public void A_List_Shows_The_Offset_Of_Its_Field_On_Its_First_Row()
     {
-        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "CXteTop") with
-                                           {
-                                               FieldOffsets = new Dictionary<string, int> { ["Inputs"] = 0x18 }
-                                           },
-                                           Node(3, 1, Linked, "CXteRange", "Inputs", 1),
-                                           Node(2, 1, Linked, "CXteTableScan", "Inputs", 0)],
-                                          CreateTableRow,
-                                          isOffsetVisible: true);
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "CXteTop") with
+                                              {
+                                                  FieldOffsets = new Dictionary<string, int> { ["Inputs"] = 0x18 }
+                                              },
+                                              Node(3, 1, Linked, "CXteRange", "Inputs", 1),
+                                              Node(2, 1, Linked, "CXteTableScan", "Inputs", 0)],
+                                             CreateTableRow,
+                                             isOffsetVisible: true);
 
         Assert.Equal("+0x18|", DescribeOffsets(plan, 1));
     }
@@ -711,19 +711,23 @@ public class QueryTreeRowPlanTests
     [Fact]
     public void A_Nested_Object_Shows_Its_Own_Fields_From_Its_Start_And_The_Offset_Of_Its_Field_Only_On_A_Title_Row()
     {
-        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "CQScanRangeNew") with
-                                           {
-                                               FieldOffsets = new Dictionary<string, int> { ["Range Interval"] = 0x40, ["Seek Key"] = 0x48 }
-                                           },
-                                           Node(2, 1, Embedded, "CRangeInterval", "Range Interval") with
-                                           {
-                                               IsNested = true,
-                                               Properties = [new TraceCompileProperty("Low", "1")],
-                                               FieldOffsets = new Dictionary<string, int> { ["Low"] = 0x08 }
-                                           },
-                                           Node(3, 1, Embedded, "CSeekKey", "Seek Key") with { IsNested = true }],
-                                          CreateTableRow,
-                                          isOffsetVisible: true);
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "CQScanRangeNew") with
+                                              {
+                                                  FieldOffsets = new Dictionary<string, int>
+                                                  {
+                                                      ["Range Interval"] = 0x40,
+                                                      ["Seek Key"] = 0x48
+                                                  }
+                                              },
+                                              Node(2, 1, Embedded, "CRangeInterval", "Range Interval") with
+                                              {
+                                                  IsNested = true,
+                                                  Properties = [new TraceCompileProperty("Low", "1")],
+                                                  FieldOffsets = new Dictionary<string, int> { ["Low"] = 0x08 }
+                                              },
+                                              Node(3, 1, Embedded, "CSeekKey", "Seek Key") with { IsNested = true }],
+                                             CreateTableRow,
+                                             isOffsetVisible: true);
 
         Assert.Equal("+0x8|+0x48", DescribeOffsets(plan, 1));
     }
@@ -733,12 +737,12 @@ public class QueryTreeRowPlanTests
     {
         var requested = new List<string>();
 
-        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "KeyRangeObject") with { LayoutClass = "KeyRangeObject" },
-                                           Node(2, 1, Linked, "SEBindings", "Start Key"),
-                                           Node(3, 1, Embedded, "SEBindings", "End Key")],
-                                          CreateTableRow,
-                                          getEmbed: (c, f) => () => requested.Add($"Embed {c} {f}"),
-                                          getClearEmbed: (c, f) => () => requested.Add($"Clear Embed {c} {f}"));
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "KeyRangeObject") with { LayoutClass = "KeyRangeObject" },
+                                              Node(2, 1, Linked, "SEBindings", "Start Key"),
+                                              Node(3, 1, Embedded, "SEBindings", "End Key")],
+                                             CreateTableRow,
+                                             getEmbed: (c, f) => () => requested.Add($"Embed {c} {f}"),
+                                             getClearEmbed: (c, f) => () => requested.Add($"Clear Embed {c} {f}"));
 
         foreach (var row in plan.Rows[1])
         {
@@ -755,14 +759,14 @@ public class QueryTreeRowPlanTests
     {
         var requested = new List<string>();
 
-        var plan = QueryTreeRowPlan.Build([Node(1, -1, Linked, "KeyRangeObject") with { LayoutClass = "KeyRangeObject" },
-                                           Node(2, 1, Embedded, "SEBindings", "Start Key") with
-                                           {
-                                               IsNested = true,
-                                               Properties = [new TraceCompileProperty("Column Count", "2")]
-                                           }],
-                                          CreateTableRow,
-                                          getClearEmbed: (c, f) => () => requested.Add($"Clear Embed {c} {f}"));
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "KeyRangeObject") with { LayoutClass = "KeyRangeObject" },
+                                              Node(2, 1, Embedded, "SEBindings", "Start Key") with
+                                              {
+                                                  IsNested = true,
+                                                  Properties = [new TraceCompileProperty("Column Count", "2")]
+                                              }],
+                                             CreateTableRow,
+                                             getClearEmbed: (c, f) => () => requested.Add($"Clear Embed {c} {f}"));
 
         var row = plan.Rows[1].Single(r => r.ClearEmbed is not null);
 
@@ -780,15 +784,15 @@ public class QueryTreeRowPlanTests
                                                  int index = -1)
         => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
 
-    private static QueryTreeRowPlan Build(params TraceCompileSnapshotNode[] nodes)
-        => QueryTreeRowPlan.Build(nodes,
-                                  (n, depth, index, name) => new QueryTreeRow
-                                  {
-                                            Index = index ?? string.Empty,
-                                            Name = name ?? n.Title,
-                                            Detail = name is null ? n.Detail : n.Value ?? n.Title,
-                                            Depth = depth
-                                        });
+    private static SnapshotTreeRowPlan Build(params TraceCompileSnapshotNode[] nodes)
+        => SnapshotTreeRowPlan.Build(nodes,
+                                     (n, depth, index, name) => new QueryTreeRow
+                                     {
+                                               Index = index ?? string.Empty,
+                                               Name = name ?? n.Title,
+                                               Detail = name is null ? n.Detail : n.Value ?? n.Title,
+                                               Depth = depth
+                                           });
 
     private static TraceCompileSnapshotNode Listed(long key,
                                                    string title,
@@ -803,7 +807,8 @@ public class QueryTreeRowPlanTests
             Cells = [.. cells.Select(c => new TraceCompileProperty(c.Name, c.Value))]
         };
 
-    private static QueryTreeRowPlan BuildTable(params TraceCompileSnapshotNode[] nodes) => QueryTreeRowPlan.Build(nodes, CreateTableRow);
+    private static SnapshotTreeRowPlan BuildTable(params TraceCompileSnapshotNode[] nodes)
+        => SnapshotTreeRowPlan.Build(nodes, CreateTableRow);
 
     private static QueryTreeRow CreateTableRow(TraceCompileSnapshotNode node, int depth, string? index, string? name)
         => new()
@@ -816,13 +821,14 @@ public class QueryTreeRowPlanTests
             Node = node.Key
         };
 
-    private static string DescribeTable(QueryTreeRowPlan plan, long node)
+    private static string DescribeTable(SnapshotTreeRowPlan plan, long node)
         => string.Join("; ",
                        plan.Rows[node].Select(r => $"{r.Label}|{r.Index}|{r.Name}|{r.Detail}|{string.Join("/", r.Cells.Select(c => c.Text))}"
                                                    + $"|{r.Depth}|{string.Join(",", r.Headings)}"));
 
-    private static string DescribeOffsets(QueryTreeRowPlan plan, long node) => string.Join("|", plan.Rows[node].Select(r => r.OffsetText));
+    private static string DescribeOffsets(SnapshotTreeRowPlan plan, long node)
+        => string.Join("|", plan.Rows[node].Select(r => r.OffsetText));
 
-    private static string Describe(QueryTreeRowPlan plan, long node)
+    private static string Describe(SnapshotTreeRowPlan plan, long node)
         => string.Join("; ", plan.Rows[node].Select(r => $"{r.Index}|{r.Name}|{r.Detail}|{r.Depth}"));
 }

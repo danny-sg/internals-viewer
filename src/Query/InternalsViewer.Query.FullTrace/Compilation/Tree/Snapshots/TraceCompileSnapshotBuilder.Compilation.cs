@@ -12,9 +12,8 @@ internal abstract partial class TraceCompileSnapshotBuilder
                                              TracePosition at,
                                              int root,
                                              TraceCompileFields fields,
-                                             MemoryHistoryLabelResolver labels,
-                                             TracePosition? flowsAfter = null)
-        : TraceCompileSnapshotBuilder(tree, at, root, fields, labels, flowsAfter)
+                                             MemoryHistoryLabelResolver labels)
+        : TraceCompileSnapshotBuilder(tree, at, root, fields, labels)
     {
         private const int GroupIdSize = sizeof(int);
 
@@ -26,7 +25,58 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
         private HashSet<ulong> LeftOut { get; } = [];
 
-        private protected override List<(Item Value, ulong Reference)> AddRoots()
+        private protected override void BuildTree()
+        {
+            var values = AddRoots();
+
+            AddPending();
+
+            Link();
+
+            AttachValues(values);
+
+            AddPending();
+
+            Link();
+
+            AttachBoundValues();
+
+            AddPending();
+
+            Link();
+
+            BindRunValues();
+
+            LinkReferences();
+
+            AddTokens();
+
+            MarkOutputs();
+
+            ValueFromReferences();
+
+            ResolveValues();
+
+            FoldValueSources();
+
+            ArrangeRoots();
+
+            LinkPointers();
+
+            ShareDuplicates();
+
+            LinkCopies();
+
+            MapStack();
+
+            NameColumns();
+
+            LinkSameColumns();
+
+            HideFields();
+        }
+
+        private List<(Item Value, ulong Reference)> AddRoots()
         {
             var live = Tree.Objects.Where(o => o.IsLive(At) && Definition.IsShown(RootStage, o.Type)).ToList();
 
@@ -47,7 +97,7 @@ internal abstract partial class TraceCompileSnapshotBuilder
             return AddValues(live.Where(o => o.Type == TraceCompileNodeType.BoundValue));
         }
 
-        private protected override void AddTokens()
+        private void AddTokens()
         {
             if (Definition.GetTokensTitle(RootStage) is not { } title || Tree.Compilation.Tokens.Count == 0)
             {
@@ -122,14 +172,14 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
             foreach (var field in GetLinkFields(className).Where(f => f.Target is not null && Definition.IsOwned(classes, f.Name)))
             {
-                if (ReadPointer(address + (ulong)field.Offset) is > 0 and var owned)
+                if (ReadLink(address, field) is > 0 and var owned)
                 {
                     LeftOut.Add(owned);
                 }
             }
         }
 
-        private protected override void ArrangeRoots()
+        private void ArrangeRoots()
         {
             var children = GetChildren();
 
@@ -266,7 +316,7 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
             if (field is { Target: not null, IsArray: false, IsObjectArray: false })
             {
-                Replace(ReadPointer(address + (ulong)field.Offset), field.Target, 0);
+                Replace(ReadLink(address, field), field.Target, 0);
             }
 
             return true;
@@ -387,7 +437,7 @@ internal abstract partial class TraceCompileSnapshotBuilder
                     continue;
                 }
 
-                Replace(ReadPointer(address + (ulong)field.Offset), field.Target!, depth + 1);
+                Replace(ReadLink(address, field), field.Target!, depth + 1);
             }
         }
 
@@ -409,5 +459,39 @@ internal abstract partial class TraceCompileSnapshotBuilder
         }
 
         private int ReadInt(ulong address) => Memory.TryRead(address, out int value) ? value : -1;
+
+        private void AttachValues(List<(Item Value, ulong Reference)> values)
+        {
+            var binding = Definition.Binding;
+
+            foreach (var (value, reference) in values)
+            {
+                var owner = Items.Values.Where(i => IsLinked(i) && i.Address == reference).MaxBy(GetDepth);
+
+                if (owner is null)
+                {
+                    var key = GetLinkKey(NoParent, 0, reference);
+
+                    var className = GetClassName(reference, binding.ReferenceClass);
+
+                    var layoutClass = GetLayoutClass(className, binding.ReferenceClass);
+
+                    owner = new Item(key, TraceCompileNodeType.LinkedObject, className, className, reference, GetAllocated(reference), null)
+                    {
+                        LayoutClass = layoutClass
+                    };
+
+                    Items[key] = owner;
+
+                    Describe(owner, reference, layoutClass);
+
+                    AddLinks(owner, reference, layoutClass, 1, 0);
+                }
+
+                value.Parent = owner.Key;
+
+                value.Edge = new Edge(owner.Key, value.Key, 0) { Field = binding.Field };
+            }
+        }
     }
 }

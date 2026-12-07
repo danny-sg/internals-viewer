@@ -2,6 +2,7 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Compilation.Tree.Definitions;
 
@@ -108,11 +109,12 @@ public class TraceCompileDefinitionTests
     [InlineData("Query Run", "CXCodeInst", "Parameter 1", false)]
     [InlineData("Query Run", "CValHash", "Partition", false)]
     [InlineData("Query Run", "CRangeEnumeratorMult", "Ranges", false)]
-    [InlineData("Query Run", "HeapRowObject", "Row Lock Owner", false)]
+    [InlineData("Query Run", "HeapFragment", "Row Lock Owner", false)]
     [InlineData("Query Run", "PageContext", "Lock Owner", false)]
     [InlineData("Query Run", "LockOwner", "Lock", false)]
     [InlineData("Query Run", "LockOwner", "Transaction", true)]
-    [InlineData("Query Run", "HeapRowObject", "Page Handle", false)]
+    [InlineData("Query Run", "HeapRowObject", "Fragment 0", false)]
+    [InlineData("Query Run", "HeapFragment", "Page Handle", false)]
     [InlineData("Query Run", "PageHandle", "Buffer", false)]
     [InlineData("Query Run", "BUF", "Latch State", false)]
     [InlineData("Execution Setup", "BTreeRow", "Page Context", false)]
@@ -130,8 +132,25 @@ public class TraceCompileDefinitionTests
         => Assert.Equal("Lock", TraceCompileDefinition.Default.GetNest(["LockOwner"], "Lock"));
 
     [Fact]
-    public void A_Page_Handle_Is_Drawn_Inside_Its_Heap_Row()
-        => Assert.Equal("Page Handle", TraceCompileDefinition.Default.GetNest(["HeapRowObject"], "Page Handle"));
+    public void A_Page_Handle_Is_Drawn_Inside_Its_Heap_Fragment_And_The_Fragment_Inside_Its_Heap_Row()
+        => Assert.Equal(("Page Handle", "Fragment"),
+                        (TraceCompileDefinition.Default.GetNest(["HeapFragment"], "Page Handle"),
+                         TraceCompileDefinition.Default.GetNest(["HeapRowObject"], "Fragment 0")));
+
+    [Fact]
+    public void An_Embedded_Field_Is_Followed_Only_When_A_Line_Names_What_It_Leads_To()
+    {
+        var first = new MemoryField("Fragment 0", 0x30, 0x290) { Structure = "HeapFragment" };
+
+        var second = first with { Name = "Fragment 1", Offset = 0x2C0 };
+
+        var variant = new MemoryField("Value", 0x10, 0x20) { Structure = "CXVariant" };
+
+        Assert.Equal(("HeapFragment", (string?)null, (string?)null),
+                     (TraceCompileDefinition.Default.GetLinkField(["HeapRowObject"], first).Target,
+                      TraceCompileDefinition.Default.GetLinkField(["HeapRowObject"], second).Target,
+                      TraceCompileDefinition.Default.GetLinkField(["CValEsConstXVar"], variant).Target));
+    }
 
     [Fact]
     public void A_Buffer_Lists_Its_Latch_State()
@@ -444,7 +463,7 @@ public class TraceCompileDefinitionTests
         => Assert.Equal((true, "Record", ("Buffer", "Slot")),
                         (TraceCompileDefinition.Default.IsHashTable(["CHashWorkfilePartitionGroup"]),
                          TraceCompileDefinition.Default.GetRecord(["BTreeRow"])?.Field,
-                         TraceCompileDefinition.Default.GetRecord(["HeapRowObject"]) is { } heap ? (heap.Field, heap.SlotField) : default));
+                         TraceCompileDefinition.Default.GetRecord(["HeapFragment"]) is { } heap ? (heap.Field, heap.SlotField) : default));
 
     [Fact]
     public void A_Sort_Descriptor_Lists_Its_Pages_And_A_Sort_Reaches_It_Through_Either_Rowset()

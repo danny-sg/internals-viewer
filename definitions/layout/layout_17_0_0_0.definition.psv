@@ -511,16 +511,17 @@ BTreeRow|Lock Class|0x120|8|*LockClass||BTreeRow::AcquireLock
 BTreeRow|Lock Owner|0x130|8|Pointer||BTreeRow::AcquireLock,BTreeRow::ReleaseLock,BTreeRow::BTreeRow
 BTreeRow|Transaction|0x138|8|Pointer||BTreeRow::AcquireLock
 BTreeRow|Row Factory|0x160|8|*BTreeRowFactory||BTreeRowFactory::AllocateNewBTreeRow,IndexRowScanner::Initialize
-HeapRowObject|Page Handle|0x40|8|Pointer||
-HeapRowObject|Slot|0x50|4|Number||HeapDataSetSession::GetNextRowValuesInternal,HeapDataSetSession::GetRowByRID
-HeapRowObject|HoBt Id|0x70|8|{0:ulong:hobt}||HeapPageManager::GetPageRef
-HeapRowObject|Buffer|0x58|8|Pointer||HeapPageManager::GetPageRef
 HeapRowObject|Heap Parameters|0x20|8|Pointer||HeapRowObject::Init,HeapRowObject::Destroy
 HeapRowObject|Execution Context|0x28|8|*DatasetExecContext||HeapDataSetSession::WakeUpInternal
-HeapRowObject|Lock Owner|0xD8|8|Pointer||HeapFragment::LockResource,LockReference::Release
-HeapRowObject|Usage Descriptor|0x100|8|Pointer||HeapDataSetSession::WakeUpInternal
-HeapRowObject|Record|0x110|8|Pointer||HeapFragment::SetupCachedRowInfo
-HeapRowObject|Page|0x288|8|Pointer||HeapDataSetSession::GetNextRowValuesInternal,HeapFragment::ReleasePageAccess
+HeapRowObject|Fragment|0x30|0x290|HeapFragment|2|HeapFragment::HeapFragment
+HeapFragment|Page Handle|0x10|8|Pointer||
+HeapFragment|Slot|0x20|4|Number||HeapDataSetSession::GetNextRowValuesInternal,HeapDataSetSession::GetRowByRID
+HeapFragment|HoBt Id|0x40|8|{0:ulong:hobt}||HeapPageManager::GetPageRef
+HeapFragment|Buffer|0x28|8|Pointer||HeapPageManager::GetPageRef
+HeapFragment|Lock Owner|0xA8|8|Pointer||HeapFragment::LockResource,LockReference::Release
+HeapFragment|Usage Descriptor|0xD0|8|Pointer||HeapDataSetSession::WakeUpInternal
+HeapFragment|Record|0xE0|8|Pointer||HeapFragment::SetupCachedRowInfo
+HeapFragment|Page|0x258|8|Pointer||HeapDataSetSession::GetNextRowValuesInternal,HeapFragment::ReleasePageAccess
 DatasetSession|HoBt Id|0x1B8|8|{0:ulong:hobt}||DatasetSession::Create,HeapDataSetSession::Init
 DatasetSession|Lock Resource HoBt Id|0x1D8|8|Number||HoBtFactory::GetCacheLockResourceId,IndexDataSetSession::WakeUpInternal
 DatasetSession|Execution Context|0x10|0x80|DatasetExecContext||DatasetExecContext::DatasetExecContext

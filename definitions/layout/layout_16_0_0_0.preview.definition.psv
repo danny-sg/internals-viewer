@@ -86,9 +86,9 @@ BTreeRow|Lock Owner|0x130|8|*LockOwner||BTreeRow::AcquireLock,BTreeRow::ReleaseL
 BTreeRow|Transaction|0x138|8|*XactLockInfo||BTreeRow::AcquireLock
 PageContext|Lock Owner|0x90|8|*LockOwner||PageContext::AcquireLock,PageContext::ReleaseLock
 PageContext|Transaction|0x98|8|*XactLockInfo||PageContext::AcquireLock
-HeapRowObject|Page Lock Owner|0xD8|8|*LockOwner||HeapFragment::LockResource,LockReference::Release
-HeapRowObject|Row Lock Owner|0xA8|8|*LockOwner||HeapFragment::HeapFragment,HeapFragment::LockResource
-HeapRowObject|Page Handle|0x40|8|*PageHandle||HeapDataSetSession::GetNextRowValuesInternal
+HeapFragment|Page Lock Owner|0xA8|8|*LockOwner||HeapFragment::LockResource,LockReference::Release
+HeapFragment|Row Lock Owner|0x78|8|*LockOwner||HeapFragment::HeapFragment,HeapFragment::LockResource
+HeapFragment|Page Handle|0x10|8|*PageHandle||HeapDataSetSession::GetNextRowValuesInternal
 PageHandle|Buffer|0x18|8|*BUF||FixPageNotThruLinkage
 HeapRowScanner|Page Scanner|0x28|8|*PageScanner||HeapPageManager::CreateScanner,HeapRowScanner::EndScan
 IndexPageManager|Execution Context|0x08|8|*DatasetExecContext||IndexPageManager::WakeUp

@@ -9,16 +9,16 @@ using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using Windows.UI;
 
-namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
-internal sealed class QueryTreeActivityBuilder(MemoryHistoryStore store,
-                                               TraceBufferPool pool,
-                                               TraceScale scale,
-                                               TracePosition from,
-                                               TracePosition to,
-                                               TracePosition shutdown,
-                                               Func<int, Color?> getAllocationColour,
-                                               Func<int, Color> getCategoryColour)
+internal sealed class SnapshotTreeActivityBuilder(MemoryHistoryStore store,
+                                                  TraceBufferPool pool,
+                                                  TraceScale scale,
+                                                  TracePosition from,
+                                                  TracePosition to,
+                                                  TracePosition shutdown,
+                                                  Func<int, Color?> getAllocationColour,
+                                                  Func<int, Color> getCategoryColour)
 {
     private MemoryHistoryStore Store { get; } = store;
 

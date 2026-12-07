@@ -43,7 +43,7 @@ internal sealed class QueryTreeLayoutTree
             }
             else
             {
-                (node.Node.IsInOutputBand ? BandRoots : Roots).Add(node);
+                (node.Node.IsPinned ? BandRoots : Roots).Add(node);
             }
         }
     }
@@ -65,7 +65,7 @@ internal sealed class QueryTreeLayoutTree
     public bool IsLaneLink(QueryTreeLink link)
         => link.Label is null
            && ById.TryGetValue(link.Target, out var target)
-           && target.Node.IsInOutputBand
+           && target.Node.IsPinned
            && ById.TryGetValue(link.Source, out var source)
-           && !source.Node.IsInOutputBand;
+           && !source.Node.IsPinned;
 }

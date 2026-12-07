@@ -3,26 +3,20 @@ using System.ComponentModel;
 using System.Linq;
 using InternalsViewer.UI.App.Controls.Query.Timeline;
 using InternalsViewer.UI.App.Helpers;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.CompilationTree;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
-namespace InternalsViewer.UI.App.Views.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.Views.Query.Trace.CompilationTree;
 
-public sealed partial class QueryTreeView : UserControl, IDisposable
+public sealed partial class CompilationTreeView : UserControl, IDisposable
 {
-    private const string CompilationCommandBarKey = "CompilationCommandBar";
-
-    private const string ExecutionCommandBarKey = "ExecutionCommandBar";
-
-    public QueryTreeView()
+    public CompilationTreeView()
     {
         InitializeComponent();
 
         DataContextChanged += OnDataContextChanged;
-
-        TreeControl.RouteChanged += OnRouteChanged;
 
         TreeControl.FieldsReset += OnFieldsReset;
 
@@ -33,19 +27,15 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
         TreeControl.OffsetVisibleChanged += OnOffsetVisibleChanged;
     }
 
-    public QueryTreeViewModel? ViewModel => DataContext as QueryTreeViewModel;
+    public CompilationTreeViewModel? ViewModel => DataContext as CompilationTreeViewModel;
 
-    private QueryTreeViewModel? Subscribed { get; set; }
-
-    private ComboBox? RootBox { get; set; }
+    private CompilationTreeViewModel? Subscribed { get; set; }
 
     private bool IsShowingRoots { get; set; }
 
     public void Dispose()
     {
         DataContextChanged -= OnDataContextChanged;
-
-        TreeControl.RouteChanged -= OnRouteChanged;
 
         TreeControl.FieldsReset -= OnFieldsReset;
 
@@ -66,8 +56,6 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
 
         TreeControl.SetIndicator(ViewModel?.Indicator);
 
-        ShowCommandBar();
-
         Bindings.Update();
 
         ShowChange();
@@ -75,7 +63,7 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
         ShowRoots();
     }
 
-    private void Subscribe(QueryTreeViewModel? viewModel)
+    private void Subscribe(CompilationTreeViewModel? viewModel)
     {
         if (Subscribed is not null)
         {
@@ -92,37 +80,21 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(QueryTreeCompilationViewModel.ChangeText) or nameof(QueryTreeCompilationViewModel.ChangeColour))
+        if (e.PropertyName is nameof(CompilationTreeViewModel.ChangeText) or nameof(CompilationTreeViewModel.ChangeColour))
         {
             ShowChange();
         }
-        else if (e.PropertyName is nameof(QueryTreeCompilationViewModel.Roots) or nameof(QueryTreeCompilationViewModel.SelectedRoot))
+        else if (e.PropertyName is nameof(CompilationTreeViewModel.Roots) or nameof(CompilationTreeViewModel.SelectedRoot))
         {
             ShowRoots();
         }
     }
 
-    private void ShowCommandBar()
-    {
-        CommandBarHost.ContentTemplate = ViewModel is null
-            ? null
-            : (DataTemplate)Resources[ViewModel is QueryTreeExecutionViewModel ? ExecutionCommandBarKey : CompilationCommandBarKey];
-
-        CommandBarHost.Content = ViewModel;
-    }
-
     private void ShowRoots()
     {
-        if (RootBox is null)
-        {
-            return;
-        }
-
         IsShowingRoots = true;
 
-        var compilation = ViewModel as QueryTreeCompilationViewModel;
-
-        var roots = compilation?.Roots ?? [];
+        var roots = ViewModel?.Roots ?? [];
 
         if (!ReferenceEquals(RootBox.Tag, roots))
         {
@@ -131,33 +103,20 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
             RootBox.ItemsSource = roots.Select(r => r.Name).ToList();
         }
 
-        RootBox.SelectedIndex = compilation?.SelectedRoot is { } selected ? roots.IndexOf(selected) : -1;
+        RootBox.SelectedIndex = ViewModel?.SelectedRoot is { } selected ? roots.IndexOf(selected) : -1;
 
         IsShowingRoots = false;
     }
 
-    private void OnRootBoxLoaded(object sender, RoutedEventArgs e)
-    {
-        RootBox = (ComboBox)sender;
-
-        ShowRoots();
-    }
-
     private void OnRootSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (IsShowingRoots
-            || ViewModel is not QueryTreeCompilationViewModel viewModel
-            || RootBox is null
-            || RootBox.SelectedIndex < 0
-            || RootBox.SelectedIndex >= viewModel.Roots.Count)
+        if (IsShowingRoots || ViewModel is not { } viewModel || RootBox.SelectedIndex < 0 || RootBox.SelectedIndex >= viewModel.Roots.Count)
         {
             return;
         }
 
         viewModel.SelectRoot(viewModel.Roots[RootBox.SelectedIndex]);
     }
-
-    private void OnRouteChanged(object? sender, long? node) => (ViewModel as QueryTreeExecutionViewModel)?.SelectPath(node);
 
     private void OnNodeWidthsChanged(object? sender, IReadOnlyDictionary<long, double?> widths) => ViewModel?.SetNodeWidths(widths);
 
@@ -169,7 +128,7 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
 
     private void ShowChange()
     {
-        if (ViewModel is not QueryTreeCompilationViewModel { ChangeText.Length: > 0 } viewModel)
+        if (ViewModel is not { ChangeText.Length: > 0 } viewModel)
         {
             ChangeBadge.Visibility = Visibility.Collapsed;
 
@@ -188,5 +147,4 @@ public sealed partial class QueryTreeView : UserControl, IDisposable
 
         ChangeBadge.Visibility = Visibility.Visible;
     }
-
 }

@@ -3,9 +3,9 @@ using System.Linq;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
-namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
-internal static class QueryTreeFocus
+internal static class ExecutionTraceFocus
 {
     public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, long start)
     {

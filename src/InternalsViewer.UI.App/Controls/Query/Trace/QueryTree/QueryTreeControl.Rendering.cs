@@ -116,7 +116,7 @@ public sealed partial class QueryTreeControl
 
         if (GetPinnedBand() is { } band)
         {
-            var bottom = MathF.Round(view.Pinned.ToY(scene.OutputBandHeight));
+            var bottom = MathF.Round(view.Pinned.ToY(scene.PinnedBandHeight));
 
             var (width, height) = (view.Width * view.Scale, view.Height * view.Scale);
 
@@ -132,7 +132,7 @@ public sealed partial class QueryTreeControl
 
             canvas.ClipRect(new SKRect(0, 0, width, bottom));
 
-            DrawOutputBand(canvas, band.Band, view.Pinned);
+            DrawPinnedBand(canvas, band.Band, view.Pinned);
 
             DrawScene(canvas, band.Band, view.Pinned);
 
@@ -290,19 +290,19 @@ public sealed partial class QueryTreeControl
         canvas.DrawRect(rect, Paints.DottedStroke);
     }
 
-    private void DrawOutputBand(SKCanvas canvas, QueryTreeScene scene, SceneView view)
+    private void DrawPinnedBand(SKCanvas canvas, QueryTreeScene scene, SceneView view)
     {
-        if (scene.OutputBandHeight <= 0)
+        if (scene.PinnedBandHeight <= 0)
         {
             return;
         }
 
-        Paints.Fill.Color = Paints.OutputBand;
+        Paints.Fill.Color = Paints.PinnedBand;
 
         canvas.DrawRect(new SKRect(0,
                                    MathF.Round(view.ToY(0)),
                                    MathF.Ceiling(view.Width * view.Scale),
-                                   MathF.Round(view.ToY(scene.OutputBandHeight))),
+                                   MathF.Round(view.ToY(scene.PinnedBandHeight))),
                         Paints.Fill);
     }
 
@@ -379,7 +379,7 @@ public sealed partial class QueryTreeControl
                                   MathF.Round(view.ToX(label.X + label.Width)),
                                   MathF.Round(view.ToY(label.Y + label.Height)));
 
-            Paints.TextPaint.Color = scene.IsInOutputBand(label.Y + label.Height / 2) ? Paints.OutputBandText : Paints.Text;
+            Paints.TextPaint.Color = scene.IsInPinnedBand(label.Y + label.Height / 2) ? Paints.PinnedBandText : Paints.Text;
 
             var (x, align) = label.Align switch
             {

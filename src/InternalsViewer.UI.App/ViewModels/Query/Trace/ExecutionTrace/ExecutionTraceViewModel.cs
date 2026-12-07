@@ -7,16 +7,19 @@ using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 
-namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
-public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
+public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 {
+    private const string TraceTitle = "Execution Trace";
+
     private const string NoExecution = "No Query Run in This Trace";
 
     private const string QueryPathName = "Query";
@@ -40,17 +43,17 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
     [ObservableProperty]
     private bool _isOutputVisible = true;
 
-    public QueryTreeExecutionViewModel(MemoryHistoryViewModel history,
-                                       ITraceNavigator navigator,
-                                       Action<int, ulong, TracePosition> showMemory,
-                                       SettingsService? settings = null,
-                                       UserLayoutStore? userLayouts = null)
+    public ExecutionTraceViewModel(MemoryHistoryViewModel history,
+                                   ITraceNavigator navigator,
+                                   Action<int, ulong, TracePosition> showMemory,
+                                   SettingsService? settings = null,
+                                   UserLayoutStore? userLayouts = null)
         : base(history, navigator, showMemory, settings, userLayouts)
     {
         _ = LoadOutputSettingAsync();
     }
 
-    public override QueryTreeMode Mode => QueryTreeMode.Execution;
+    public override string Title => TraceTitle;
 
     public bool HasPath => PathStart is not null;
 
@@ -66,9 +69,9 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
 
     private IReadOnlyDictionary<long, string> PathFields { get; set; } = new Dictionary<long, string>();
 
-    private List<QueryTreeFixedLayout> FixedLayouts { get; } = [];
+    private List<ExecutionTraceFixedLayout> FixedLayouts { get; } = [];
 
-    private QueryTreeFixedWidths? FixedWidths { get; set; }
+    private ExecutionTraceFixedWidths? FixedWidths { get; set; }
 
     public void SetPlaying(bool isPlaying)
     {
@@ -141,8 +144,8 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
     internal static TracePosition? GetFlowsAfter(bool isPlaying, TracePosition? shown, TracePosition at, TracePosition? shownFlowsAfter)
         => !isPlaying || shown is not { } previous || previous > at ? null : previous == at ? shownFlowsAfter : previous;
 
-    private protected override QueryTreeRequest CreateRequest()
-        => base.CreateRequest() with
+    private protected override SnapshotTreeRequest CreateRequest()
+        => new ExecutionTraceRequest(base.CreateRequest())
         {
             Focus = IsFocused ? PathStart : null,
             IsOutputVisible = IsOutputVisible,
@@ -160,17 +163,33 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
             ? tree.RunPoint?.Position ?? tree.Stages[run].Span.From.Position
             : position;
 
-    private protected override TracePosition? GetFlowsAfter(QueryTreeRequest request,
+    private protected override TracePosition? GetFlowsAfter(SnapshotTreeRequest request,
                                                             TraceCompileTree tree,
                                                             int root,
                                                             TracePosition position,
                                                             TracePosition? previous)
-        => GetFlowsAfter(request.IsPlaying, previous, tree.Clamp(position, root), request.FlowsAfter);
+        => GetFlowsAfter(((ExecutionTraceRequest)request).IsPlaying, previous, tree.Clamp(position, root), request.FlowsAfter);
 
-    private protected override List<TraceCompileSnapshotNode> Filter(List<TraceCompileSnapshotNode> snapshots, QueryTreeRequest request)
-        => QueryTreeOutput.Apply(request.Focus is { } path ? QueryTreeFocus.Apply(snapshots, path) : snapshots, request.IsOutputVisible);
+    private protected override List<TraceCompileSnapshotNode> Filter(List<TraceCompileSnapshotNode> snapshots, SnapshotTreeRequest request)
+    {
+        var execution = (ExecutionTraceRequest)request;
 
-    private protected override (bool IsInOutputBand, bool IsSteppable, Action? StepBack, Action? Step) GetNodeRun(
+        var focused = execution.Focus is { } path ? ExecutionTraceFocus.Apply(snapshots, path) : snapshots;
+
+        return ExecutionTraceOutput.Apply(focused, execution.IsOutputVisible);
+    }
+
+    private protected override QueryTreeLineage GetLineage(List<TraceCompileSnapshotNode> snapshots)
+        => new(snapshots.Where(n => n.Sources.Count > 0).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Sources),
+               snapshots.Where(n => n.Via.Count > 0).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Via))
+        {
+            Updated = [.. snapshots.Where(n => n.IsUpdated).Select(n => n.Key).Distinct()],
+            Fed = [.. snapshots.Where(n => n.IsFed).Select(n => n.Key)],
+            IdleLinks = [.. snapshots.SelectMany(n => n.IdleFills.Select(t => (n.Key, t)))],
+            IdleNodes = [.. snapshots.Where(n => n.IdleRoot is not null).Select(n => n.Key)]
+        };
+
+    private protected override (bool IsPinned, bool IsSteppable, Action? StepBack, Action? Step) GetNodeRun(
         TraceCompileTree tree,
         TraceCompileSnapshotNode snapshot,
         QueryTreeFieldMenu? fieldMenu)
@@ -179,17 +198,19 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
             GetStep(tree, snapshot, snapshot.PreviousStep, fieldMenu),
             GetStep(tree, snapshot, snapshot.NextStep, fieldMenu));
 
-    private protected override QueryTreeLoad CreateLoad(QueryTreeRequest request,
-                                                        TraceCompileTree tree,
-                                                        int root,
-                                                        QueryTreeViewState state,
-                                                        QueryTreeParts parts)
+    private protected override SnapshotTreeLoad CreateLoad(SnapshotTreeRequest request,
+                                                           TraceCompileTree tree,
+                                                           int root,
+                                                           SnapshotTreeViewState state,
+                                                           SnapshotTreeParts parts)
     {
+        var execution = (ExecutionTraceRequest)request;
+
         var (previousInstruction, nextInstruction) = GetInstructionSteps(tree, root, parts.NodeSnapshots);
 
-        var load = request.Focus is null
-            ? CreateFixedLoad(request, tree, root, state, parts)
-            : base.CreateLoad(request, tree, root, state, parts);
+        var load = execution.Focus is null
+            ? CreateFixedLoad(execution, tree, root, state, parts)
+            : new ExecutionTraceLoad(base.CreateLoad(request, tree, root, state, parts));
 
         return load with
         {
@@ -199,20 +220,22 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
         };
     }
 
-    private protected override void OnLoading(QueryTreeLoad load, bool isNewTree)
+    private protected override void OnLoading(SnapshotTreeLoad load, bool isNewTree)
     {
-        KeepFixedLayout(load.FixedLayout, isNewTree);
+        var execution = load as ExecutionTraceLoad ?? new ExecutionTraceLoad(load);
 
-        FixedWidths = load.FixedWidths ?? (isNewTree ? null : FixedWidths);
+        KeepFixedLayout(execution.FixedLayout, isNewTree);
 
-        PathFields = load.Fields;
+        FixedWidths = execution.FixedWidths ?? (isNewTree ? null : FixedWidths);
 
-        PreviousInstructionStep = load.PreviousInstruction;
+        PathFields = execution.Fields;
 
-        NextInstructionStep = load.NextInstruction;
+        PreviousInstructionStep = execution.PreviousInstruction;
+
+        NextInstructionStep = execution.NextInstruction;
     }
 
-    private protected override void OnLoaded(QueryTreeLoad load, bool isNewTree)
+    private protected override void OnLoaded(SnapshotTreeLoad load, bool isNewTree)
     {
         if (!IsOpening || load.Tree is null)
         {
@@ -286,17 +309,17 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
               ?? string.Empty;
     }
 
-    private QueryTreeLoad CreateFixedLoad(QueryTreeRequest request,
-                                          TraceCompileTree tree,
-                                          int root,
-                                          QueryTreeViewState state,
-                                          QueryTreeParts parts)
+    private ExecutionTraceLoad CreateFixedLoad(ExecutionTraceRequest request,
+                                               TraceCompileTree tree,
+                                               int root,
+                                               SnapshotTreeViewState state,
+                                               SnapshotTreeParts parts)
     {
         var shape = new QueryTreeShape(parts.Items, parts.Links);
 
-        var key = new QueryTreeLayoutKey(tree, root, request.FieldsVersion, request.Activity is not null, request.IsOffsetVisible);
+        var key = new ExecutionTraceLayoutKey(tree, root, request.FieldsVersion, request.Activity is not null, request.IsOffsetVisible);
 
-        var widths = new QueryTreeFixedWidths(key, state.ToggledLists, QueryTreeWidthMap.Empty);
+        var widths = new ExecutionTraceFixedWidths(key, state.ToggledLists, QueryTreeWidthMap.Empty);
 
         var fixedWidths = request.FixedWidths is { } kept && kept.IsFor(widths) ? kept : widths;
 
@@ -310,14 +333,14 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
             ? BuildScene(tree, root, parts)
             : QueryTreeLayout.Place(fixedLayout.Scene, parts.Items.Select(i => i.Node), parts.Lineage);
 
-        return CreateLoad(request, tree, parts, scene) with
+        return new ExecutionTraceLoad(CreateLoad(request, tree, parts, scene))
         {
-            FixedLayout = fixedLayout ?? new QueryTreeFixedLayout(key, state.DraggedWidths, shape, scene),
+            FixedLayout = fixedLayout ?? new ExecutionTraceFixedLayout(key, state.DraggedWidths, shape, scene),
             FixedWidths = fixedWidths with { Map = fixedWidths.Map.With(parts.Items) }
         };
     }
 
-    private void KeepFixedLayout(QueryTreeFixedLayout? layout, bool isNewTree)
+    private void KeepFixedLayout(ExecutionTraceFixedLayout? layout, bool isNewTree)
     {
         if (isNewTree)
         {
@@ -376,4 +399,58 @@ public sealed partial class QueryTreeExecutionViewModel : QueryTreeViewModel
 
     private static bool IsInRun(TraceCompileTree tree, TracePosition position)
         => GetRunStage(tree) is >= 0 and var run && position >= tree.Stages[run].Span.From.Position;
+
+    private sealed record ExecutionTraceRequest : SnapshotTreeRequest
+    {
+        public ExecutionTraceRequest(SnapshotTreeRequest request)
+            : base(request)
+        {
+        }
+
+        public long? Focus { get; init; }
+
+        public bool IsOutputVisible { get; init; }
+
+        public bool IsPlaying { get; init; }
+
+        public List<ExecutionTraceFixedLayout> FixedLayouts { get; init; } = [];
+
+        public ExecutionTraceFixedWidths? FixedWidths { get; init; }
+    }
+
+    private sealed record ExecutionTraceLoad : SnapshotTreeLoad
+    {
+        public ExecutionTraceLoad(SnapshotTreeLoad load)
+            : base(load)
+        {
+        }
+
+        public IReadOnlyDictionary<long, string> Fields { get; init; } = new Dictionary<long, string>();
+
+        public ExecutionTraceFixedLayout? FixedLayout { get; init; }
+
+        public ExecutionTraceFixedWidths? FixedWidths { get; init; }
+
+        public Action? PreviousInstruction { get; init; }
+
+        public Action? NextInstruction { get; init; }
+    }
+
+    private readonly record struct ExecutionTraceLayoutKey(TraceCompileTree Tree,
+                                                           int Root,
+                                                           int FieldsVersion,
+                                                           bool IsActivityVisible,
+                                                           bool IsOffsetVisible);
+
+    private sealed record ExecutionTraceFixedLayout(ExecutionTraceLayoutKey Key,
+                                                    IReadOnlyDictionary<long, double> DraggedWidths,
+                                                    QueryTreeShape Shape,
+                                                    QueryTreeScene Scene);
+
+    private sealed record ExecutionTraceFixedWidths(ExecutionTraceLayoutKey Key,
+                                                    HashSet<(long Owner, string Field)> ToggledLists,
+                                                    QueryTreeWidthMap Map)
+    {
+        public bool IsFor(ExecutionTraceFixedWidths other) => Key == other.Key && ToggledLists.SetEquals(other.ToggledLists);
+    }
 }

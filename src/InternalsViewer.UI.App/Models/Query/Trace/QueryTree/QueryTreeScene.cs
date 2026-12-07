@@ -41,13 +41,13 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public List<QueryTreeEdge> Links { get; init; } = [];
 
-    public double OutputBandHeight { get; init; }
+    public double PinnedBandHeight { get; init; }
 
     public Dictionary<long, QueryTreeNode> NodesById => field ??= Nodes.DistinctBy(n => n.Id).ToDictionary(n => n.Id);
 
     public HashSet<QueryTreeLine> IdleLines => field ??= GetIdleLines();
 
-    public bool IsInOutputBand(double y) => y < OutputBandHeight;
+    public bool IsInPinnedBand(double y) => y < PinnedBandHeight;
 
     public ReadOnlySpan<QueryTreeHop> GetHops(QueryTreeLine line)
     {

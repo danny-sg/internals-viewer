@@ -1,6 +1,6 @@
 using System.Text.Json;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
@@ -11,17 +11,17 @@ public class QueryTreeLayoutSceneTests
 
     private const double Tolerance = 0.5;
 
-    public static TheoryData<string, TraceCompileDirection> Scenes
+    public static TheoryData<string, QueryTreeDirection> Scenes
     {
         get
         {
-            var scenes = new TheoryData<string, TraceCompileDirection>();
+            var scenes = new TheoryData<string, QueryTreeDirection>();
 
             foreach (var name in GetNames())
             {
-                scenes.Add(name, TraceCompileDirection.TopDown);
+                scenes.Add(name, QueryTreeDirection.TopDown);
 
-                scenes.Add(name, TraceCompileDirection.LeftRight);
+                scenes.Add(name, QueryTreeDirection.LeftRight);
             }
 
             return scenes;
@@ -30,7 +30,7 @@ public class QueryTreeLayoutSceneTests
 
     [Theory]
     [MemberData(nameof(Scenes))]
-    public void Lines_Never_Pass_Through_A_Node_They_Do_Not_Connect(string name, TraceCompileDirection direction)
+    public void Lines_Never_Pass_Through_A_Node_They_Do_Not_Connect(string name, QueryTreeDirection direction)
     {
         var scene = Build(name, direction);
 
@@ -45,7 +45,7 @@ public class QueryTreeLayoutSceneTests
 
     [Theory]
     [MemberData(nameof(Scenes))]
-    public void Hops_Mark_Crossings_But_Never_A_Junction(string name, TraceCompileDirection direction)
+    public void Hops_Mark_Crossings_But_Never_A_Junction(string name, QueryTreeDirection direction)
     {
         var scene = Build(name, direction);
 
@@ -57,31 +57,31 @@ public class QueryTreeLayoutSceneTests
 
     [Theory]
     [MemberData(nameof(Scenes))]
-    public void Each_Crossing_Has_A_Hop_Of_Its_Own(string name, TraceCompileDirection direction)
+    public void Each_Crossing_Has_A_Hop_Of_Its_Own(string name, QueryTreeDirection direction)
         => Assert.All(Build(name, direction).Hops, h => Assert.Equal(2 * QueryTreeHop.Radius, h.Right - h.Left, Tolerance));
 
     [Theory]
-    [InlineData(TraceCompileDirection.TopDown, 2)]
-    [InlineData(TraceCompileDirection.LeftRight, 3)]
-    public void Hops_On_One_Line_Rarely_Come_Closer_Than_A_Radius(TraceCompileDirection direction, int budget)
+    [InlineData(QueryTreeDirection.TopDown, 2)]
+    [InlineData(QueryTreeDirection.LeftRight, 3)]
+    public void Hops_On_One_Line_Rarely_Come_Closer_Than_A_Radius(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => CountTight(Build(n, direction).Hops)), 0, budget);
 
     [Theory]
-    [InlineData(TraceCompileDirection.TopDown, 385)]
-    [InlineData(TraceCompileDirection.LeftRight, 445)]
-    public void Crossings_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(TraceCompileDirection direction, int budget)
+    [InlineData(QueryTreeDirection.TopDown, 385)]
+    [InlineData(QueryTreeDirection.LeftRight, 445)]
+    public void Crossings_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => Build(n, direction).Hops.Length), 0, budget);
 
     [Theory]
-    [InlineData(TraceCompileDirection.TopDown, 373)]
-    [InlineData(TraceCompileDirection.LeftRight, 410)]
-    public void Steps_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(TraceCompileDirection direction, int budget)
+    [InlineData(QueryTreeDirection.TopDown, 373)]
+    [InlineData(QueryTreeDirection.LeftRight, 410)]
+    public void Steps_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => CountSteps(Build(n, direction), ReadLinks(n))), 0, budget);
 
     [Theory]
-    [InlineData(TraceCompileDirection.TopDown, 1)]
-    [InlineData(TraceCompileDirection.LeftRight, 0)]
-    public void Different_Routes_Rarely_Run_Closer_Together_Than_A_Lane(TraceCompileDirection direction, int budget)
+    [InlineData(QueryTreeDirection.TopDown, 1)]
+    [InlineData(QueryTreeDirection.LeftRight, 0)]
+    public void Different_Routes_Rarely_Run_Closer_Together_Than_A_Lane(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => CountClose(Build(n, direction), ReadLinks(n))), 0, budget);
 
     private static int CountTight(QueryTreeHop[] hops)
@@ -90,7 +90,7 @@ public class QueryTreeLayoutSceneTests
 
     [Theory]
     [MemberData(nameof(Scenes))]
-    public void A_Link_Never_Stops_Short_Of_Another_Link_Closer_Than_A_Lane(string name, TraceCompileDirection direction)
+    public void A_Link_Never_Stops_Short_Of_Another_Link_Closer_Than_A_Lane(string name, QueryTreeDirection direction)
     {
         var links = ReadLinks(name);
 
@@ -235,7 +235,7 @@ public class QueryTreeLayoutSceneTests
                     .OfType<string>()
                     .Order();
 
-    private static QueryTreeScene Build(string name, TraceCompileDirection direction)
+    private static QueryTreeScene Build(string name, QueryTreeDirection direction)
     {
         var path = Path.Combine(AppContext.BaseDirectory, Folder, name + ".json");
 

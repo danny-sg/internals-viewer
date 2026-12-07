@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 
-namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 
-public sealed class QueryTreeFieldSetting
+public sealed class SnapshotTreeFieldSetting
 {
     public List<string> Shown { get; set; } = [];
 

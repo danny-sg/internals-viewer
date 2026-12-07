@@ -89,7 +89,7 @@ public class QueryTreePinnedBandTests
     {
         var scene = new QueryTreeScene([], [], [], [], 400, 400, -1)
         {
-            OutputBandHeight = BandHeight,
+            PinnedBandHeight = BandHeight,
             Labels = [new QueryTreeLabel(30, 60, 40, 16, "Band"), new QueryTreeLabel(30, 120, 40, 16, "Tree")]
         };
 
@@ -108,6 +108,6 @@ public class QueryTreePinnedBandTests
                400,
                -1)
         {
-            OutputBandHeight = BandHeight
+            PinnedBandHeight = BandHeight
         };
 }

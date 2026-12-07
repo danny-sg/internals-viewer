@@ -7,9 +7,10 @@ using InternalsViewer.Mcp.Models.Context.Queries.Enums;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.Services.Mcp;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.CompilationTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
 namespace InternalsViewer.UI.App.ViewModels.Query;
 
@@ -60,34 +61,37 @@ public partial class QueryViewModel : IQueryTreeCommands
     private List<McpQueryTree> GetTrees()
         => TraceTimeline is null ? [] : [.. TraceTimelineTab.GetTrees().Select(t => GetTree(t.Tree, t.IsVisible))];
 
-    private QueryTreeViewModel ShowTree(McpQueryTreeMode mode, bool isActivating)
+    private SnapshotTreeViewModel ShowTree(McpQueryTreeMode mode, bool isActivating)
     {
         if (TraceTimeline is null)
         {
             throw new InvalidOperationException("The Execution Trace and the Compilation Tree need a Full Trace run.");
         }
 
-        var treeMode = mode == McpQueryTreeMode.Execution ? QueryTreeMode.Execution : QueryTreeMode.Compilation;
-
-        if (TraceTimelineTab.GetTrees().TrueForAll(t => t.Tree.Mode != treeMode))
+        if (TraceTimelineTab.GetTrees().TrueForAll(t => GetTreeMode(t.Tree) != mode))
         {
             Layout.ShowTraceTimeline();
         }
 
-        return TraceTimelineTab.ShowTree(treeMode, isActivating);
+        return mode == McpQueryTreeMode.Execution
+            ? TraceTimelineTab.ShowExecutionTrace(isActivating)
+            : TraceTimelineTab.ShowCompilationTree(isActivating);
     }
 
-    private static McpQueryTree GetTree(QueryTreeViewModel tree, bool isVisible)
+    private static McpQueryTreeMode GetTreeMode(SnapshotTreeViewModel tree)
+        => tree is ExecutionTraceViewModel ? McpQueryTreeMode.Execution : McpQueryTreeMode.Compilation;
+
+    private static McpQueryTree GetTree(SnapshotTreeViewModel tree, bool isVisible)
     {
         var scene = tree.Scene;
 
         return new McpQueryTree
         {
-            Mode = tree.Mode == QueryTreeMode.Execution ? McpQueryTreeMode.Execution : McpQueryTreeMode.Compilation,
+            Mode = GetTreeMode(tree),
             Title = tree.Title,
             Status = tree.Status,
-            PathName = tree is QueryTreeExecutionViewModel execution ? execution.PathName : string.Empty,
-            Root = tree is QueryTreeCompilationViewModel compilation ? compilation.SelectedRoot?.Name : null,
+            PathName = tree is ExecutionTraceViewModel execution ? execution.PathName : string.Empty,
+            Root = tree is CompilationTreeViewModel compilation ? compilation.SelectedRoot?.Name : null,
             EmptyText = tree.EmptyText,
             IsVisible = isVisible,
             IsLoading = tree.IsLoading,

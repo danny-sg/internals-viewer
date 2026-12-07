@@ -1,5 +1,5 @@
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeNodeSizer;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
@@ -290,7 +290,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "0", Detail = "GetData" }, new QueryTreeRow { Name = "1", Detail = "End" }]
         };
 
-        var scene = Build([new(parent, -1), Item(1, 0), new(Node(2), 0, 1)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([new(parent, -1), Item(1, 0), new(Node(2), 0, 1)], direction: QueryTreeDirection.LeftRight);
 
         var (first, second) = (scene.Nodes[1], scene.Nodes[2]);
 
@@ -303,7 +303,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void Separate_Roots_Are_Stacked_In_Left_Right()
     {
-        var scene = Build([Item(0, -1), Item(1, -1)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([Item(0, -1), Item(1, -1)], direction: QueryTreeDirection.LeftRight);
 
         Assert.Equal((Margin, true), (scene.Nodes[1].X, scene.Nodes[1].Y > scene.Nodes[0].Y + scene.Nodes[0].Height));
     }
@@ -311,24 +311,24 @@ public class QueryTreeLayoutTests
     [Fact]
     public void An_Output_Box_Sits_At_The_Top_Left_On_A_Band_Above_The_Tree()
     {
-        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], direction: QueryTreeDirection.LeftRight);
 
-        var output = scene.Nodes.Single(n => n.IsInOutputBand);
+        var output = scene.Nodes.Single(n => n.IsPinned);
 
-        var tree = scene.Nodes.Where(n => !n.IsInOutputBand).ToList();
+        var tree = scene.Nodes.Where(n => !n.IsPinned).ToList();
 
         Assert.Equal((Margin, Margin, output.Y + output.Height + Margin, true),
-                     (output.X, output.Y, scene.OutputBandHeight, tree.TrueForAll(n => n.Y >= scene.OutputBandHeight + Margin)));
+                     (output.X, output.Y, scene.PinnedBandHeight, tree.TrueForAll(n => n.Y >= scene.PinnedBandHeight + Margin)));
     }
 
     [Theory]
-    [InlineData(TraceCompileDirection.LeftRight)]
-    [InlineData(TraceCompileDirection.TopDown)]
-    public void A_Line_Into_The_Output_Band_Runs_To_The_Left_Edge_And_Then_Up(TraceCompileDirection direction)
+    [InlineData(QueryTreeDirection.LeftRight)]
+    [InlineData(QueryTreeDirection.TopDown)]
+    public void A_Line_Into_The_Output_Band_Runs_To_The_Left_Edge_And_Then_Up(QueryTreeDirection direction)
     {
         var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], links: [new(1, -1, 2)], direction: direction);
 
-        var output = scene.Nodes.Single(n => n.IsInOutputBand);
+        var output = scene.Nodes.Single(n => n.IsPinned);
 
         var lines = scene.Connections.Single(c => c.Target == 2).Lines;
 
@@ -341,9 +341,9 @@ public class QueryTreeLayoutTests
     [Fact]
     public void The_Tree_Moves_Right_To_Leave_The_Left_Edge_To_Lines_Into_The_Output_Band()
     {
-        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], links: [new(1, -1, 2)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], links: [new(1, -1, 2)], direction: QueryTreeDirection.LeftRight);
 
-        Assert.Equal((Margin + OutputGutter, Margin), (scene.Nodes[0].X, scene.Nodes.Single(n => n.IsInOutputBand).X));
+        Assert.Equal((Margin + OutputGutter, Margin), (scene.Nodes[0].X, scene.Nodes.Single(n => n.IsPinned).X));
     }
 
     [Fact]
@@ -351,9 +351,9 @@ public class QueryTreeLayoutTests
     {
         var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)],
                           links: [new(1, -1, 2, true, "Direct Select")],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
-        var output = scene.Nodes.Single(n => n.IsInOutputBand);
+        var output = scene.Nodes.Single(n => n.IsPinned);
 
         var last = scene.Connections.Single(c => c.Target == 2).Lines[^1];
 
@@ -363,17 +363,17 @@ public class QueryTreeLayoutTests
     [Fact]
     public void Placing_New_Values_Keeps_The_Output_Band()
     {
-        var laidOut = Build([Item(0, -1), OutputItem(1)], direction: TraceCompileDirection.LeftRight);
+        var laidOut = Build([Item(0, -1), OutputItem(1)], direction: QueryTreeDirection.LeftRight);
 
         var placed = Place(laidOut, [Node(0), OutputItem(1).Node]);
 
-        Assert.Equal((true, laidOut.OutputBandHeight), (laidOut.OutputBandHeight > 0, placed.OutputBandHeight));
+        Assert.Equal((true, laidOut.PinnedBandHeight), (laidOut.PinnedBandHeight > 0, placed.PinnedBandHeight));
     }
 
     [Fact]
     public void A_Link_To_The_Node_Below_Leaves_From_The_Bottom_And_Enters_At_The_Top()
     {
-        var scene = Build([Item(0, -1), Item(1, 0), Item(2, 0)], links: [new(1, -1, 2)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([Item(0, -1), Item(1, 0), Item(2, 0)], links: [new(1, -1, 2)], direction: QueryTreeDirection.LeftRight);
 
         var (upper, lower) = (scene.Nodes[1], scene.Nodes[2]);
 
@@ -437,9 +437,9 @@ public class QueryTreeLayoutTests
     }
 
     [Theory]
-    [InlineData(TraceCompileDirection.TopDown)]
-    [InlineData(TraceCompileDirection.LeftRight)]
-    public void A_Link_Into_A_Child_From_Another_Row_Of_Its_Parent_Joins_The_Line_To_The_Child(TraceCompileDirection direction)
+    [InlineData(QueryTreeDirection.TopDown)]
+    [InlineData(QueryTreeDirection.LeftRight)]
+    public void A_Link_Into_A_Child_From_Another_Row_Of_Its_Parent_Joins_The_Line_To_The_Child(QueryTreeDirection direction)
     {
         var parent = new QueryTreeNode
         {
@@ -650,7 +650,7 @@ public class QueryTreeLayoutTests
         var owner = Node(0);
 
         var scene = Build([new(owner, -1), new(Node(1), 0, IsOwned: true), Item(2, 0)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var (parent, owned, reference) = (scene.Nodes[0], scene.Nodes[1], scene.Nodes[2]);
 
@@ -687,7 +687,7 @@ public class QueryTreeLayoutTests
                            new(far, 1, 2),
                            new(Node(4), 3),
                            new(Node(2), 0, 0)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var (plan, farthest) = (scene.Nodes.Single(n => n.Id == 2), scene.Nodes.Single(n => n.Id == 4));
 
@@ -735,7 +735,7 @@ public class QueryTreeLayoutTests
                            new(Iterator(5, 4, "Current Range", "Rowset"), 4, IsOwned: true),
                            new(Profile(6), 2, 3),
                            new(Iterator(7, 6, "Current Range", "Rowset"), 6, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single(c => Overlaps(plan.X, plan.Y, plan.Width, plan.Height, c));
 
@@ -770,7 +770,7 @@ public class QueryTreeLayoutTests
                            new(Member(7, 6, "CQScanTableScanNew", "Rowset", "Client Row", "Prefetch Buffer", "Current Row"),
                                6,
                                IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var raised = scene.Containers.Single(c => c.Node == 6);
 
@@ -818,7 +818,7 @@ public class QueryTreeLayoutTests
                            new(seek, 2, 2),
                            new(range, 4, IsOwned: true),
                            new(plan, 2, 3)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single(c => Overlaps(plan.X, plan.Y, plan.Width, plan.Height, c));
 
@@ -837,7 +837,7 @@ public class QueryTreeLayoutTests
                            new(scan, 1, 0),
                            new(buffer, 2, 1, IsOwned: true),
                            new(enumerator, 2, 2, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         QueryTreeNode[] others = [profile, scan, enumerator];
 
@@ -861,7 +861,7 @@ public class QueryTreeLayoutTests
                            new(buffer, 2, 1, IsOwned: true),
                            new(enumerator, 2, 2, IsOwned: true),
                            new(rowset, 2, 0)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -891,7 +891,7 @@ public class QueryTreeLayoutTests
                            new(buffer, 2, 1, IsOwned: true),
                            new(rowset, 2, 0),
                            new(row, 5, 0, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var right = buffer.X + buffer.Width;
 
@@ -938,7 +938,7 @@ public class QueryTreeLayoutTests
                            new(scan, 1, IsOwned: true),
                            new(plan, 1, 0),
                            new(rowset, 2, 0)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -958,7 +958,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "Rowset" }, new QueryTreeRow { Name = "Prefetch Buffer" }]
         };
 
-        var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
 
         var (path, owned) = (scene.Connections.Single().Lines, scene.Nodes[1]);
 
@@ -978,7 +978,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true, IsRight: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var (path, owned) = (scene.Connections.Single().Lines, scene.Nodes[1]);
 
@@ -997,7 +997,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "Build Key" }, new QueryTreeRow { Name = "Probe Worktable Group", IsRight = true }]
         };
 
-        var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
 
         var (path, owned) = (scene.Connections.Single().Lines, scene.Nodes[1]);
 
@@ -1026,7 +1026,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(parent, -1), new(target, 0, 0)],
                           links: [new(0, -1, 1, TargetRow: 1)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var end = scene.Connections.Single(c => c.TargetRow == 1).Lines[^1];
 
@@ -1052,7 +1052,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 0), new(wide, 0, 1, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var (child, owned) = (scene.Nodes[1], scene.Nodes[2]);
 
@@ -1068,7 +1068,7 @@ public class QueryTreeLayoutTests
         var operand = new QueryTreeNode { Id = 2, Name = "CValHashSwitch", Detail = string.Empty, Panel = 1 };
 
         var scene = Build([Item(0, -1), new(program, 0), new(operand, 1), Item(3, 2)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1120,7 +1120,7 @@ public class QueryTreeLayoutTests
         var session = new QueryTreeNode { Id = 2, Name = "IndexDataSetSession", Detail = string.Empty, Container = 1 };
 
         var scene = Build([new(rowset, -1), new(session, 1, 0, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -1132,7 +1132,7 @@ public class QueryTreeLayoutTests
     {
         var output = new QueryTreeNode { Id = 6, Name = "Output Executor", Detail = string.Empty, Operator = "Query Output", Panel = 6 };
 
-        var scene = Build([Item(0, -1), new(output, 0, IsOwned: true)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([Item(0, -1), new(output, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
 
         var last = scene.Connections.Single(c => c.Target == 6).Lines[^1];
 
@@ -1163,7 +1163,7 @@ public class QueryTreeLayoutTests
                            new(Member(5), 1, IsOwned: true),
                            new(output, 0, IsOwned: true)],
                           links: [new(6, 0, 2), new(6, 1, 3), new(6, 2, 4), new(6, 3, 5), new(6, 4, 1)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var (panel, container) = (scene.Containers.Single(c => c.IsPanel), scene.Containers.Single(c => !c.IsPanel));
 
@@ -1187,7 +1187,7 @@ public class QueryTreeLayoutTests
                            new(Node(4), 1, IsOwned: true),
                            new(Node(5), 1, IsOwned: true),
                            new(output, 0, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1219,7 +1219,7 @@ public class QueryTreeLayoutTests
                            new(Node(4), 2, IsOwned: true),
                            new(Node(5), 2, IsOwned: true),
                            new(output, 0, 1, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1242,7 +1242,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([Item(0, -1), new(program, 0), new(operand, 1), Item(3, 2), Item(4, 0)],
                           links: [new(3, -1, 4)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1264,7 +1264,7 @@ public class QueryTreeLayoutTests
         var deep = new QueryTreeNode { Id = 4, Name = "RowsetNewSS", Detail = string.Empty, Align = "Storage Engine" };
 
         var scene = Build([Item(0, -1), Item(1, 0), Item(2, 1), new(shallow, 0), new(deep, 2)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         static bool IsOverlapping(QueryTreeNode b, QueryTreeNode o)
             => b.X < o.X + o.Width && o.X < b.X + b.Width && b.Y < o.Y + o.Height && o.Y < b.Y + b.Height;
@@ -1280,7 +1280,7 @@ public class QueryTreeLayoutTests
         var rowset = new QueryTreeNode { Id = 4, Name = "RowsetNewSS", Detail = string.Empty, Align = "Storage Engine" };
 
         var scene = Build([Item(0, -1), Item(1, 0), Item(2, 1), Item(3, 2), new(rowset, 1)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var others = scene.Nodes.Where(n => n != rowset).ToList();
 
@@ -1297,7 +1297,7 @@ public class QueryTreeLayoutTests
         var program = new QueryTreeNode { Id = 2, Name = "CEsComp", Detail = string.Empty, Panel = PanelId };
 
         var scene = Build([Item(0, -1), new(executor, 0), new(program, 1, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1316,7 +1316,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 0, IsOwned: true), new(Node(2), 0, 0, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var lanes = scene.Connections.Select(c => c.Lines[1].X1).Distinct().ToList();
 
@@ -1396,7 +1396,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(root, -1), new(Node(1), 0, 1), Item(2, -1)],
                           links: [new(0, 1, 2)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var header = root.Y + QueryTreeNode.OperatorHeight / 2;
 
@@ -1814,7 +1814,7 @@ public class QueryTreeLayoutTests
         var iterator = new QueryTreeNode { Id = 2, Name = "CQScanRangeNew", Detail = string.Empty, Container = 1 };
 
         var scene = Build([Item(0, -1), new(profile, 0), new(iterator, 1, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -1851,7 +1851,7 @@ public class QueryTreeLayoutTests
                            new(Member(4, 3, 0), 3, IsOwned: true),
                            new(second, 2, 6),
                            new(Member(6, 5, 0), 5, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var containers = scene.Containers.ToDictionary(c => c.Node);
 
@@ -1886,7 +1886,7 @@ public class QueryTreeLayoutTests
         var range = new QueryTreeNode { Id = 2, Name = "CQScanRangeNew", Detail = string.Empty, Container = 1 };
 
         var scene = Build([new(scan, -1), new(profile, 0, 1), new(range, 1, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var title = profile.Y + QueryTreeNode.OperatorHeight + HeaderHeight / 2;
 
@@ -1922,7 +1922,7 @@ public class QueryTreeLayoutTests
         var plan = new QueryTreeNode { Id = 3, Name = "CXteRange", Detail = string.Empty, Container = 1 };
 
         var scene = Build([new(scan, -1), new(profile, 0, 1), new(range, 1, IsOwned: true), new(plan, 1, 0)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Target == 2).Lines;
 
@@ -1967,7 +1967,7 @@ public class QueryTreeLayoutTests
                            new(buffer, 2, 2, IsOwned: true),
                            new(Node(5), 2, 1, IsOwned: true),
                            new(Node(6), 2, 0)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -2002,7 +2002,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([Item(0, -1), new(profile, 0), new(iterator, 1, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -2027,7 +2027,7 @@ public class QueryTreeLayoutTests
                            new(iterator, 0),
                            new(buffer, 1, 1, IsOwned: true),
                            new(Node(3), 1, 0, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -2061,7 +2061,7 @@ public class QueryTreeLayoutTests
                            new(executor, 0),
                            new(program, 1, 1, IsOwned: true),
                            new(Node(3), 1, 0, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -2095,7 +2095,7 @@ public class QueryTreeLayoutTests
                            new(Node(2), 1),
                            new(input, 0, 1, IsOwned: true, IsRight: true)],
                           links: [new(3, -1, 2)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         Assert.Equal((true, owner.Y + HeaderHeight + 1.5 * QueryTreeNode.RowHeight),
                      (input.X > owner.X + owner.Width, input.Y + HeaderHeight / 2));
@@ -2123,7 +2123,7 @@ public class QueryTreeLayoutTests
                            new(buffer, 1),
                            new(input, 0, 1, IsOwned: true, IsRight: true)],
                           links: [new(3, -1, 2)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -2148,7 +2148,7 @@ public class QueryTreeLayoutTests
 
         var profile = new QueryTreeNode { Id = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
 
-        var scene = Build([new(owner, -1), new(profile, 0, 0)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(profile, 0, 0)], direction: QueryTreeDirection.LeftRight);
 
         Assert.True(scene.Containers.Single().X - (owner.X + owner.Width) >= 48);
     }
@@ -2179,7 +2179,7 @@ public class QueryTreeLayoutTests
                            new(statement, 0),
                            new(executor, 1, 0, IsOwned: true),
                            new(program, 2, 0, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -2240,7 +2240,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([Item(0, -1), new(profile, 0), new(iterator, 1, IsOwned: true), Item(3, 0)],
                           links: [new(2, 0, 3)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -2277,7 +2277,7 @@ public class QueryTreeLayoutTests
                Item(4, 3),
                Item(5, 3),
                Item(6, 3)],
-              direction: TraceCompileDirection.LeftRight);
+              direction: QueryTreeDirection.LeftRight);
 
         Assert.Equal(iterator.Y + iterator.Height + RowGap, buffer.Y);
     }
@@ -2302,7 +2302,7 @@ public class QueryTreeLayoutTests
                            new(iterator, 0),
                            new(buffer, 1, 1, IsOwned: true),
                            new(enumerator, 1, 0, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -2325,7 +2325,7 @@ public class QueryTreeLayoutTests
         var iterator = new QueryTreeNode { Id = 2, Name = "CQScanTopNew", Detail = string.Empty, Container = 1 };
 
         var scene = Build([new(owner, -1), new(profile, 0, 0), new(iterator, 1, IsOwned: true)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Target == 1).Lines;
 
@@ -2343,7 +2343,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([Item(0, -1), new(profile, 0), new(iterator, 1), Item(3, 2), Item(4, 0)],
                           links: [new(3, -1, 4)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -2380,7 +2380,7 @@ public class QueryTreeLayoutTests
                            new(build, 0, 1, IsOwned: true),
                            new(probe, 0, 2, IsOwned: true)],
                           links: [new(3, -1, 1), new(4, -1, 2)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         Assert.Equal((true, true), (scene.Nodes[1].Y < scene.Nodes[2].Y, build.Y < probe.Y));
     }
@@ -2400,7 +2400,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([Item(0, -1), new(parent, 0), new(owned, 1, 0, IsOwned: true)],
                           links: [new(2, -1, 0)],
-                          direction: TraceCompileDirection.LeftRight);
+                          direction: QueryTreeDirection.LeftRight);
 
         var path = scene.Connections.Single(c => c.Source == 2 && c.Target == 0).Lines;
 
@@ -2472,7 +2472,7 @@ public class QueryTreeLayoutTests
 
         var outside = new QueryTreeNode { Id = 1, Name = "TDS", Detail = string.Empty, IsOutside = true };
 
-        var scene = Build([new(sender, -1), new(outside, 0, 1)], direction: TraceCompileDirection.LeftRight);
+        var scene = Build([new(sender, -1), new(outside, 0, 1)], direction: QueryTreeDirection.LeftRight);
 
         var line = scene.Connections.Single(c => c.Target == 1).Lines.Single();
 
@@ -2511,7 +2511,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true), new(Node(2), 0, 0)],
-                          direction: TraceCompileDirection.LeftRight,
+                          direction: QueryTreeDirection.LeftRight,
                           lineage: Flowing(2, 1));
 
         var drop = scene.Connections.Single(c => c.Target == 1).Lines[^1];
@@ -2531,7 +2531,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 1), new(Node(2), 0, 1)],
-                          direction: TraceCompileDirection.LeftRight,
+                          direction: QueryTreeDirection.LeftRight,
                           lineage: Flowing(1, 2));
 
         Assert.All(scene.Connections, c => Assert.True(c.Lines[^1].X2 - c.Lines[^1].X1 >= 12));
@@ -2545,7 +2545,7 @@ public class QueryTreeLayoutTests
     private static QueryTreeNode Node(int node) => new() { Id = node, Name = $"Node {node}", Detail = string.Empty };
 
     private static QueryTreeLayoutItem OutputItem(int node)
-        => new(new QueryTreeNode { Id = node, Name = "TDS Buffer", Detail = string.Empty, IsInOutputBand = true }, -1);
+        => new(new QueryTreeNode { Id = node, Name = "TDS Buffer", Detail = string.Empty, IsPinned = true }, -1);
 
     private static QueryTreeLayoutItem StageItem(int node, int parent)
         => new(new QueryTreeNode { Id = node, Name = $"Stage {node}", Detail = string.Empty, IsStage = true }, parent);

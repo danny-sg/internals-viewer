@@ -10,27 +10,27 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="CompilationLineBrush" Color="#A6A6A6"/>
-                    <SolidColorBrush x:Key="CompilationNodeBrush" Color="#F3F3F3"/>
-                    <SolidColorBrush x:Key="CompilationValueBrush" Color="#FFFFFF"/>
-                    <SolidColorBrush x:Key="CompilationStageBrush" Color="#EBEBEB"/>
-                    <SolidColorBrush x:Key="CompilationBorderBrush" Color="#BDBDBD"/>
-                    <SolidColorBrush x:Key="CompilationCurrentBrush" Color="#FFF2E3"/>
-                    <SolidColorBrush x:Key="CompilationOutputBrush" Color="#1E6B2E"/>
-                    <SolidColorBrush x:Key="CompilationOutputRowBrush" Color="#EAF6EA"/>
-                    <SolidColorBrush x:Key="CompilationPanelBrush" Color="#F3FAF3"/>
-                    <SolidColorBrush x:Key="CompilationContainerBrush" Color="#EFF5FC"/>
-                    <SolidColorBrush x:Key="CompilationOutsideBrush" Color="#FFF8D6"/>
-                    <SolidColorBrush x:Key="CompilationReferenceBrush" Color="#FFFCEB"/>
-                    <SolidColorBrush x:Key="CompilationRouteBrush" Color="#FFE4E4"/>
-                    <SolidColorBrush x:Key="CompilationRouteLineBrush" Color="#D32F2F"/>
-                    <SolidColorBrush x:Key="CompilationRouteSourceBrush" Color="#FDE4D0"/>
-                    <SolidColorBrush x:Key="CompilationRouteSourceLineBrush" Color="#F09B59"/>
-                    <SolidColorBrush x:Key="CompilationDataLineBrush" Color="#B8AA6A"/>
-                    <SolidColorBrush x:Key="CompilationProgressBrush" Color="#59808080"/>
-                    <SolidColorBrush x:Key="CompilationActiveBrush" Color="#606060"/>
-                    <SolidColorBrush x:Key="CompilationOutputBandBrush" Color="#4A4A4A"/>
-                    <SolidColorBrush x:Key="CompilationOutputBandTextBrush" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="QueryTreeLineBrush" Color="#A6A6A6"/>
+                    <SolidColorBrush x:Key="QueryTreeNodeBrush" Color="#F3F3F3"/>
+                    <SolidColorBrush x:Key="QueryTreeValueBrush" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="QueryTreeStageBrush" Color="#EBEBEB"/>
+                    <SolidColorBrush x:Key="QueryTreeBorderBrush" Color="#BDBDBD"/>
+                    <SolidColorBrush x:Key="QueryTreeCurrentBrush" Color="#FFF2E3"/>
+                    <SolidColorBrush x:Key="QueryTreeOutputBrush" Color="#1E6B2E"/>
+                    <SolidColorBrush x:Key="QueryTreeOutputRowBrush" Color="#EAF6EA"/>
+                    <SolidColorBrush x:Key="QueryTreePanelBrush" Color="#F3FAF3"/>
+                    <SolidColorBrush x:Key="QueryTreeContainerBrush" Color="#EFF5FC"/>
+                    <SolidColorBrush x:Key="QueryTreeOutsideBrush" Color="#FFF8D6"/>
+                    <SolidColorBrush x:Key="QueryTreeReferenceBrush" Color="#FFFCEB"/>
+                    <SolidColorBrush x:Key="QueryTreeRouteBrush" Color="#FFE4E4"/>
+                    <SolidColorBrush x:Key="QueryTreeRouteLineBrush" Color="#D32F2F"/>
+                    <SolidColorBrush x:Key="QueryTreeRouteSourceBrush" Color="#FDE4D0"/>
+                    <SolidColorBrush x:Key="QueryTreeRouteSourceLineBrush" Color="#F09B59"/>
+                    <SolidColorBrush x:Key="QueryTreeDataLineBrush" Color="#B8AA6A"/>
+                    <SolidColorBrush x:Key="QueryTreeProgressBrush" Color="#59808080"/>
+                    <SolidColorBrush x:Key="QueryTreeActiveBrush" Color="#606060"/>
+                    <SolidColorBrush x:Key="QueryTreePinnedBandBrush" Color="#4A4A4A"/>
+                    <SolidColorBrush x:Key="QueryTreePinnedBandTextBrush" Color="#FFFFFF"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -47,33 +47,33 @@
         </Grid.RowDefinitions>
 
         <StackPanel IsHitTestVisible="False">
-            <Border x:Name="LineProbe" Width="0" Height="0" Background="{ThemeResource CompilationLineBrush}"/>
-            <Border x:Name="NodeProbe" Width="0" Height="0" Background="{ThemeResource CompilationNodeBrush}"/>
-            <Border x:Name="ValueProbe" Width="0" Height="0" Background="{ThemeResource CompilationValueBrush}"/>
-            <Border x:Name="StageProbe" Width="0" Height="0" Background="{ThemeResource CompilationStageBrush}"/>
-            <Border x:Name="BorderProbe" Width="0" Height="0" Background="{ThemeResource CompilationBorderBrush}"/>
+            <Border x:Name="LineProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeLineBrush}"/>
+            <Border x:Name="NodeProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeNodeBrush}"/>
+            <Border x:Name="ValueProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeValueBrush}"/>
+            <Border x:Name="StageProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeStageBrush}"/>
+            <Border x:Name="BorderProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeBorderBrush}"/>
             <Border x:Name="AccentProbe" Width="0" Height="0" Background="{ThemeResource AccentFillColorDefaultBrush}"/>
             <Border x:Name="LinkProbe" Width="0" Height="0" Background="{ThemeResource AccentTextFillColorSecondaryBrush}"/>
             <Border x:Name="TextProbe" Width="0" Height="0" Background="{ThemeResource TextFillColorPrimaryBrush}"/>
             <Border x:Name="HeadingProbe" Width="0" Height="0" Background="{ThemeResource TextFillColorTertiaryBrush}"/>
-            <Border x:Name="CurrentProbe" Width="0" Height="0" Background="{ThemeResource CompilationCurrentBrush}"/>
-            <Border x:Name="OutputProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputBrush}"/>
-            <Border x:Name="OutputRowProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputRowBrush}"/>
-            <Border x:Name="PanelProbe" Width="0" Height="0" Background="{ThemeResource CompilationPanelBrush}"/>
-            <Border x:Name="ContainerProbe" Width="0" Height="0" Background="{ThemeResource CompilationContainerBrush}"/>
-            <Border x:Name="OutsideProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutsideBrush}"/>
-            <Border x:Name="ReferenceProbe" Width="0" Height="0" Background="{ThemeResource CompilationReferenceBrush}"/>
-            <Border x:Name="RouteProbe" Width="0" Height="0" Background="{ThemeResource CompilationRouteBrush}"/>
-            <Border x:Name="RouteLineProbe" Width="0" Height="0" Background="{ThemeResource CompilationRouteLineBrush}"/>
-            <Border x:Name="RouteSourceProbe" Width="0" Height="0" Background="{ThemeResource CompilationRouteSourceBrush}"/>
-            <Border x:Name="RouteSourceLineProbe" Width="0" Height="0" Background="{ThemeResource CompilationRouteSourceLineBrush}"/>
-            <Border x:Name="DataLineProbe" Width="0" Height="0" Background="{ThemeResource CompilationDataLineBrush}"/>
+            <Border x:Name="CurrentProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeCurrentBrush}"/>
+            <Border x:Name="OutputProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeOutputBrush}"/>
+            <Border x:Name="OutputRowProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeOutputRowBrush}"/>
+            <Border x:Name="PanelProbe" Width="0" Height="0" Background="{ThemeResource QueryTreePanelBrush}"/>
+            <Border x:Name="ContainerProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeContainerBrush}"/>
+            <Border x:Name="OutsideProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeOutsideBrush}"/>
+            <Border x:Name="ReferenceProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeReferenceBrush}"/>
+            <Border x:Name="RouteProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeRouteBrush}"/>
+            <Border x:Name="RouteLineProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeRouteLineBrush}"/>
+            <Border x:Name="RouteSourceProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeRouteSourceBrush}"/>
+            <Border x:Name="RouteSourceLineProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeRouteSourceLineBrush}"/>
+            <Border x:Name="DataLineProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeDataLineBrush}"/>
             <Border x:Name="HoverProbe" Width="0" Height="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
             <Border x:Name="StepProbe" Width="0" Height="0" Background="{ThemeResource SystemFillColorSuccessBrush}"/>
-            <Border x:Name="ProgressProbe" Width="0" Height="0" Background="{ThemeResource CompilationProgressBrush}"/>
-            <Border x:Name="ActiveProbe" Width="0" Height="0" Background="{ThemeResource CompilationActiveBrush}"/>
-            <Border x:Name="OutputBandProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputBandBrush}"/>
-            <Border x:Name="OutputBandTextProbe" Width="0" Height="0" Background="{ThemeResource CompilationOutputBandTextBrush}"/>
+            <Border x:Name="ProgressProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeProgressBrush}"/>
+            <Border x:Name="ActiveProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeActiveBrush}"/>
+            <Border x:Name="PinnedBandProbe" Width="0" Height="0" Background="{ThemeResource QueryTreePinnedBandBrush}"/>
+            <Border x:Name="PinnedBandTextProbe" Width="0" Height="0" Background="{ThemeResource QueryTreePinnedBandTextBrush}"/>
         </StackPanel>
 
         <skiaSharp:SKXamlCanvas Grid.Row="0" 

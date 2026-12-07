@@ -1,10 +1,10 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
-namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.ExecutionTrace;
 
-public class QueryTreeFocusTests
+public class ExecutionTraceFocusTests
 {
     private const TraceCompileNodeType Linked = TraceCompileNodeType.LinkedObject;
 
@@ -26,19 +26,19 @@ public class QueryTreeFocusTests
 
     [Fact]
     public void Focus_Keeps_The_Path_And_The_Nodes_That_Lead_To_It()
-        => Assert.Equal([2, 3, 4, 6, 7, 9], QueryTreeFocus.Apply(Nodes, 4).Select(n => n.Key).Order());
+        => Assert.Equal([2, 3, 4, 6, 7, 9], ExecutionTraceFocus.Apply(Nodes, 4).Select(n => n.Key).Order());
 
     [Fact]
     public void A_Node_Whose_Parent_Is_Left_Out_Hangs_From_Nothing()
     {
-        var focused = QueryTreeFocus.Apply(Nodes, 4).ToDictionary(n => n.Key);
+        var focused = ExecutionTraceFocus.Apply(Nodes, 4).ToDictionary(n => n.Key);
 
         Assert.Equal((-1L, (string?)null, 2L), (focused[2].Parent, focused[2].Field, focused[3].Parent));
     }
 
     [Fact]
     public void Focus_On_A_Node_Not_In_The_Tree_Changes_Nothing()
-        => Assert.Equal(Nodes.Count, QueryTreeFocus.Apply(Nodes, 99).Count);
+        => Assert.Equal(Nodes.Count, ExecutionTraceFocus.Apply(Nodes, 99).Count);
 
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,

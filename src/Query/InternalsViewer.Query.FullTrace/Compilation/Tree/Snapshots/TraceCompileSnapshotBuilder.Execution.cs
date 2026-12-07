@@ -1,7 +1,18 @@
+using System.Globalization;
+using InternalsViewer.Internals.Extensions;
+using InternalsViewer.Internals.Helpers;
+using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
+using InternalsViewer.Query.FullTrace.Locators.Enums;
+using InternalsViewer.Query.FullTrace.Locators.Values;
+using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 
@@ -14,12 +25,28 @@ internal abstract partial class TraceCompileSnapshotBuilder
                                            MemoryHistoryLabelResolver labels,
                                            TracePosition? flowsAfter = null,
                                            TraceCompileRunMap? survey = null)
-        : TraceCompileSnapshotBuilder(tree, at, root, fields, labels, flowsAfter, survey)
+        : TraceCompileSnapshotBuilder(tree, at, root, fields, labels)
     {
+        private const long OutsideKey = long.MinValue + 1;
+
+        private const string StackSlotName = "Evaluation Stack Slot";
+
+        private const string RecordName = "Record";
+
         private protected override bool IsWalk => true;
 
         private protected override TraceCompileRunMap RunMap
             => field ??= SurveyMap is null ? Tree.GetRunMap(Root, Fields) : TraceCompileRunMap.Empty;
+
+        private protected override TraceCompileRunMap? SurveyMap => survey;
+
+        private HashSet<long> TimedNodes { get; } = [];
+
+        private HashSet<long> RunNodes { get; } = [];
+
+        private Dictionary<long, List<long>> InsertedColumns { get; } = [];
+
+        private HashSet<ulong> StageTargets => field ??= [.. StageWrites.Select(w => w.Target)];
 
         public void Survey()
         {
@@ -33,35 +60,87 @@ internal abstract partial class TraceCompileSnapshotBuilder
             SurveyMap!.Add(snapshot.Nodes);
         }
 
-        private protected override List<(Item Value, ulong Reference)> AddRoots()
+        private protected override void BuildTree()
         {
-            foreach (var start in Tree.GetStarts(Root))
-            {
-                Pending.Enqueue((start.Address, start.Type, start.ClassName));
-            }
+            AddRoots();
 
-            return [];
-        }
+            AddPending();
 
-        private protected override void ArrangeRoots()
-        {
-            var starts = Tree.GetStarts(Root).Select(s => (long)s.Address).ToHashSet();
+            Link();
 
-            var statement = Tree.GetStarts(Root).Find(s => s.Type == Definition.GetStart(RootStage)) is { } found
-                ? (long)found.Address
-                : NoParent;
+            AttachBoundValues();
 
-            foreach (var item in Items.Values.Where(i => i.Parent == NoParent && !Detached.Contains(i.Key)).ToList())
-            {
-                if (!starts.Contains(item.Key))
-                {
-                    RemoveTree(item);
-                }
-                else if (statement != NoParent && item.Key != statement)
-                {
-                    item.Parent = statement;
-                }
-            }
+            AddPending();
+
+            Link();
+
+            BindRunValues();
+
+            LinkReferences();
+
+            ReadSlotValues();
+
+            ReadCachedValues();
+
+            ReadRowRecords();
+
+            MarkOutputs();
+
+            NameFromOwners();
+
+            ValueFromReferences();
+
+            ReadCurrentIndexes();
+
+            ResolveValues();
+
+            FoldValueSources();
+
+            DetachBoxes();
+
+            ArrangeRoots();
+
+            LinkPointers();
+
+            ShareDuplicates();
+
+            LinkCopies();
+
+            NestWrapped();
+
+            LinkFills();
+
+            LinkWriters();
+
+            MarkCurrent();
+
+            MapStack();
+
+            LinkWrittenSources();
+
+            ReadRecords();
+
+            AddEvaluationStacks();
+
+            ReadHashRows();
+
+            NameColumns();
+
+            LinkSameColumns();
+
+            LinkSortInserts();
+
+            ValueFromPaths();
+
+            MarkHolders();
+
+            HideFields();
+
+            AddOutside();
+
+            MarkIdle();
+
+            MarkFlows();
         }
 
         private protected override string? GetEmptyPointerClass(Item item, MemoryField field, ulong address)
@@ -144,6 +223,66 @@ internal abstract partial class TraceCompileSnapshotBuilder
             AddEmptyLinks(Items[key], className, depth + 1);
         }
 
+        private protected override void AddTaken(Item instruction, Item?[] instructions, ExpressionStackDepth[] depths, int index)
+        {
+            if (GetStackCounts(instruction, GetRuleClasses(instruction.LayoutClass)) is not (> 0 and var taken, _))
+            {
+                return;
+            }
+
+            for (var slot = depths[index].Before - taken; slot < depths[index].Before; slot++)
+            {
+                if (slot >= 0 && GetProducer(depths, index, slot) is { } producer && instructions[producer] is { } item)
+                {
+                    instruction.Taken.Add(item);
+
+                    instruction.Sources.Add(item.Key);
+                }
+            }
+        }
+
+        private protected override void LinkWrittenColumns(List<(Item Item, Item Owner, ulong HoBt, ulong Ordinal)> columns)
+        {
+            var operands = Items.Values.Where(i => i.Taken.Count > 0)
+                                       .SelectMany(i => Items.Values.Where(o => o.Parent == i.Key)
+                                                                    .Select(o => (Operand: o.Key, Instruction: i)))
+                                       .ToLookup(o => o.Operand, o => o.Instruction);
+
+            foreach (var column in columns)
+            {
+                LinkWrittenColumn(column.Item, operands);
+            }
+        }
+
+        private void AddRoots()
+        {
+            foreach (var start in Tree.GetStarts(Root))
+            {
+                Pending.Enqueue((start.Address, start.Type, start.ClassName));
+            }
+        }
+
+        private void ArrangeRoots()
+        {
+            var starts = Tree.GetStarts(Root).Select(s => (long)s.Address).ToHashSet();
+
+            var statement = Tree.GetStarts(Root).Find(s => s.Type == Definition.GetStart(RootStage)) is { } found
+                ? (long)found.Address
+                : NoParent;
+
+            foreach (var item in Items.Values.Where(i => i.Parent == NoParent && !Detached.Contains(i.Key)).ToList())
+            {
+                if (!starts.Contains(item.Key))
+                {
+                    RemoveTree(item);
+                }
+                else if (statement != NoParent && item.Key != statement)
+                {
+                    item.Parent = statement;
+                }
+            }
+        }
+
         private List<(TracePosition Position, ulong Address)> GetRunAddresses(Item owner, MemoryField field, ulong ownerAddress)
             => [.. (ownerAddress != 0
                         ? Tree.GetRunAddresses(Root, ownerAddress + (ulong)field.Offset, At)
@@ -182,6 +321,1080 @@ internal abstract partial class TraceCompileSnapshotBuilder
                 else
                 {
                     item.EmptyFields.Add(field.Name);
+                }
+            }
+        }
+
+        private void ReadSlotValues()
+        {
+            foreach (var (item, field, pointer) in PointerLinks)
+            {
+                if (Slots.TryGetValue(pointer, out var slot) && slot.Value is { } value)
+                {
+                    if (item.Value is null)
+                    {
+                        item.Value = value;
+
+                        item.IsData = true;
+                    }
+
+                    item.LinkValues.TryAdd(field, value);
+
+                    item.Sources.Add(slot.Key);
+                }
+            }
+        }
+
+        private void LinkFills()
+        {
+            var latest = new Dictionary<long, (ulong Source, TracePosition Position, Item? Box, string? Label)>();
+
+            var found = new Dictionary<(ulong Pointer, long Except), Item?>();
+
+            var end = Tree.Stages[Root].Span.To.Position;
+
+            var done = new HashSet<(long Box, long Filled)>();
+
+            foreach (var (source, target, position, label) in Tree.Fills.Where(f => f.Position <= end))
+            {
+                var box = Find(source, null);
+
+                if (Find(target, box) is not { } filled)
+                {
+                    continue;
+                }
+
+                var isLineShown = !IsFillLineHidden(filled);
+
+                if (box is not null && isLineShown && !box.Fills.Contains(filled.Key))
+                {
+                    box.Fills.Add(filled.Key);
+                }
+
+                if (box is not null && isLineShown && label is not null)
+                {
+                    box.FillLabels[filled.Key] = label;
+                }
+
+                if (position > At)
+                {
+                    box?.PendingFills.Add(filled.Key);
+
+                    continue;
+                }
+
+                AddFlow(filled, position);
+
+                if (box is not null)
+                {
+                    done.Add((box.Key, filled.Key));
+                }
+
+                latest[filled.Key] = (source, position, box, label);
+            }
+
+            foreach (var (box, filled) in done)
+            {
+                Items[box].PendingFills.Remove(filled);
+            }
+
+            foreach (var (key, (source, position, box, label)) in latest)
+            {
+                if (!ReadFillValues(Items[key], source, position) && box is not null)
+                {
+                    CopyElementValues(box, Items[key]);
+                }
+
+                if (box is not null && !IsPathNotTaken(label))
+                {
+                    Items[key].Sources.Add(box.Key);
+
+                    foreach (var element in GetElements(Items[key]).Where(e => e.Sources.Count == 0))
+                    {
+                        element.Sources.Add(box.Key);
+                    }
+                }
+            }
+
+            bool IsFillLineHidden(Item filled)
+                => filled.Edge?.Field is { } field
+                   && Items.TryGetValue(filled.Parent, out var parent)
+                   && Definition.IsFillLineHidden(GetRuleClasses(parent.LayoutClass), field);
+
+            Item? Find(ulong pointer, Item? except)
+            {
+                var key = (pointer, except?.Key ?? long.MinValue);
+
+                if (!found.TryGetValue(key, out var box))
+                {
+                    box = FindBox(pointer, except);
+
+                    found[key] = box;
+                }
+
+                return box;
+            }
+        }
+
+        private void AddOutside()
+        {
+            var groups = Items.Values.Where(i => i.Type != TraceCompileNodeType.EmbeddedObject && i.Address != 0)
+                                     .Select(i => (Item: i, Name: Definition.GetSendsTo(GetRuleClasses(i.LayoutClass))))
+                                     .Where(s => s.Name is not null)
+                                     .GroupBy(s => s.Name!, s => s.Item)
+                                     .ToList();
+
+            for (var index = 0; index < groups.Count; index++)
+            {
+                var senders = groups[index].OrderBy(i => GetSentRow(i) is null).ThenBy(i => i.Written is null).ThenBy(i => i.Key).ToList();
+
+                var key = OutsideKey + index;
+
+                var name = groups[index].Key;
+
+                var parent = GetSentRow(senders[0]) ?? senders[0];
+
+                Items[key] = new Item(key, TraceCompileNodeType.LinkedObject, name, name, 0, TracePosition.Unknown, null)
+                {
+                    Parent = parent.Key,
+                    Edge = new Edge(parent.Key, key, 0),
+                    IsOutside = true
+                };
+
+                foreach (var sender in senders.Skip(1))
+                {
+                    AddLink(sender, key, null);
+                }
+            }
+        }
+
+        private void LinkWriters()
+        {
+            var children = GetChildren();
+
+            var writes = Tree.Writers.Where(w => w.Position <= At).Concat(StageWrites).ToList();
+
+            var lastWrites = GetLastWrites(writes);
+
+            var sent = new List<(Item Sender, Item Written)>();
+
+            foreach (var (writer, target, _) in writes.DistinctBy(w => (w.Writer, w.Target)))
+            {
+                if (FindBox(writer, null) is { } box && FindBox(target, box) is { } written)
+                {
+                    box.Written = written.Key;
+
+                    AddFlow(written, lastWrites[(writer, target)]);
+
+                    sent.Add((GetSender(box, children), written));
+                }
+            }
+
+            var latest = sent.GroupBy(s => s.Written.Key).ToDictionary(g => g.Key, g => g.Last().Sender);
+
+            foreach (var (sender, written) in sent)
+            {
+                if (Detached.Contains(written.Key) && ReferenceEquals(latest[written.Key], sender) && !IsAncestor(written.Key, sender.Key))
+                {
+                    written.Parent = sender.Key;
+
+                    written.Edge = new Edge(sender.Key, written.Key, int.MaxValue);
+                }
+                else if (!sender.Fills.Contains(written.Key))
+                {
+                    sender.Fills.Add(written.Key);
+                }
+            }
+        }
+
+        private Item? GetSentRow(Item sender) => Items.Values.FirstOrDefault(i => i.Parent == sender.Key && Detached.Contains(i.Key));
+
+        private Item GetSender(Item writer, ILookup<long, Item> children)
+        {
+            var pending = new Queue<Item>([writer]);
+
+            while (pending.TryDequeue(out var item))
+            {
+                if (Definition.IsSender(GetRuleClasses(item.LayoutClass)))
+                {
+                    return item;
+                }
+
+                foreach (var child in children[item.Key])
+                {
+                    pending.Enqueue(child);
+                }
+            }
+
+            return writer;
+        }
+
+        private void AddFlow(Item item, TracePosition position)
+        {
+            TimedNodes.Add(item.Key);
+
+            if (IsFlow(position))
+            {
+                UpdatedNodes.Add(item.Key);
+            }
+        }
+
+        private bool IsFlow(TracePosition position) => flowsAfter is { } after && after < position && position <= At;
+
+        private void MarkIdle()
+        {
+            var children = GetChildren();
+
+            foreach (var item in Items.Values.Where(i => i.Edge?.Field is not null))
+            {
+                if (Items.TryGetValue(item.Parent, out var owner)
+                    && Definition.GetIdlePath(GetRuleClasses(owner.LayoutClass), item.Edge!.Field!) is { } name
+                    && Definition.Paths.Find(p => p.Name == name) is { } rule
+                    && IsPathTaken(owner, rule) == true)
+                {
+                    AddIdle(item, item.Key, children);
+                }
+            }
+
+            foreach (var item in IdleNodes.Keys.Select(k => Items[k]))
+            {
+                item.Value = null;
+
+                item.ValueName = null;
+
+                item.IsData = false;
+
+                item.IsHeld = false;
+
+                item.IsCurrent = false;
+
+                item.ValueSources = [];
+
+                item.Sources.Clear();
+
+                item.Via.Clear();
+
+                item.CurrentProperty = item.CurrentProperty is { } current ? current with { Value = string.Empty } : null;
+
+                item.ValueProperty = item.ValueProperty is { } value ? value with { Value = string.Empty } : null;
+
+                item.ReadProperty = item.ReadProperty is { } read ? read with { Value = string.Empty } : null;
+            }
+        }
+
+        private void AddIdle(Item item, long root, ILookup<long, Item> children)
+        {
+            if (Detached.Contains(item.Key) || !IdleNodes.TryAdd(item.Key, root))
+            {
+                return;
+            }
+
+            foreach (var child in children[item.Key])
+            {
+                AddIdle(child, root, children);
+            }
+        }
+
+        private void MarkFlows()
+        {
+            var children = GetEdgeChildren();
+
+            foreach (var key in TimedNodes.ToList())
+            {
+                var isUpdated = UpdatedNodes.Contains(key);
+
+                foreach (var element in children[key].Where(c => GetElementIndex(c) >= 0))
+                {
+                    TimedNodes.Add(element.Key);
+
+                    if (isUpdated)
+                    {
+                        UpdatedNodes.Add(element.Key);
+                    }
+                }
+            }
+
+            MarkRuns(children);
+
+            if (UpdatedNodes.Count == 0)
+            {
+                return;
+            }
+
+            var produced = Items.Values.Where(i => !TimedNodes.Contains(i.Key)
+                                                   && GetSources(i).Any(s => RunNodes.Contains(s) && UpdatedNodes.Contains(s)))
+                                       .Select(i => i.Key)
+                                       .ToList();
+
+            UpdatedNodes.UnionWith(produced);
+        }
+
+        private void MarkRuns(ILookup<long, Item> children)
+        {
+            foreach (var executor in Items.Values.Where(i => i.Address != 0).ToList())
+            {
+                var classes = GetRuleClasses(executor.LayoutClass);
+
+                if (Definition.GetCurrentField(classes) is not { } name
+                    || FindField(executor.LayoutClass, name) is not { } field
+                    || Definition.GetRunValues(classes) is not { } rule
+                    || children[executor.Key].FirstOrDefault(c => c.Edge!.Field == rule.ProgramField) is not { } program
+                    || GetBlock(executor.Address) is not (>= 0 and var block))
+                {
+                    continue;
+                }
+
+                var address = executor.Address + (ulong)field.Offset;
+
+                var offset = (int)(address - Tree.Store.Blocks[block].Address);
+
+                if (!Tree.Store.IsChanged(block, offset, field.Length))
+                {
+                    continue;
+                }
+
+                var instructions = GetInstructions(children[program.Key]).OfType<Item>().Select(i => i.Key).ToHashSet();
+
+                TimedNodes.UnionWith(instructions);
+
+                RunNodes.UnionWith(instructions);
+
+                MarkRun(address, block, offset, field.Length, instructions);
+            }
+        }
+
+        private void MarkRun(ulong address, int block, int offset, int length, HashSet<long> instructions)
+        {
+            if (flowsAfter is not { } after || after >= At)
+            {
+                return;
+            }
+
+            var current = ReadPointer(address, after);
+
+            var remaining = instructions.Count;
+
+            foreach (var write in Tree.Store.GetChanges(block, offset, length, after, true))
+            {
+                if (write.Position > At)
+                {
+                    break;
+                }
+
+                var previous = current;
+
+                current = ReadPointer(address, write.Position);
+
+                if (IsJump(previous, write)
+                    || !Elements.TryGetValue(current, out var run)
+                    || !instructions.Contains(run.Key)
+                    || !UpdatedNodes.Add(run.Key))
+                {
+                    continue;
+                }
+
+                remaining--;
+
+                if (remaining == 0)
+                {
+                    break;
+                }
+            }
+        }
+
+        private SqlTypeInfo GetTypeDetails(Item element, string? detailsField)
+            => detailsField is not null
+               && FindField(element.LayoutClass, detailsField) is { } field
+               && TryReadNumber(element.Address + (ulong)field.Offset, field.Length, out var details)
+                ? SqlTypeInfo.Create(0, details)
+                : default;
+
+        private bool ReadFillValues(Item target, ulong source, TracePosition position)
+        {
+            var elements = GetElements(target);
+
+            if (elements.Count == 0
+                || Definition.GetFillValues(GetRuleClasses(elements[0].LayoutClass)) is not { } rule
+                || FindField(elements[0].LayoutClass, rule.TypeField) is not { } typeField)
+            {
+                return false;
+            }
+
+            var memory = new MemoryHistoryReader(Tree.Store, position);
+
+            for (var index = 0; index < elements.Count; index++)
+            {
+                var slot = source + (ulong)(index * rule.Stride);
+
+                var details = GetTypeDetails(elements[index], rule.DetailsField);
+
+                if (Slots.TryGetValue(slot, out var buffered))
+                {
+                    elements[index].Sources.Add(buffered.Key);
+                }
+
+                if (TryReadNumber(elements[index].Address + (ulong)typeField.Offset, typeField.Length, out var type)
+                    && ReadVariant(memory, slot, (byte)type, details.Precision, details.Scale) is { } value)
+                {
+                    elements[index].Value = value;
+
+                    elements[index].IsData = true;
+
+                    elements[index].IsHeld = true;
+                }
+            }
+
+            return true;
+        }
+
+        private void CopyElementValues(Item source, Item target)
+        {
+            var sources = GetElements(source);
+
+            var elements = GetElements(target);
+
+            for (var index = 0; index < Math.Min(sources.Count, elements.Count); index++)
+            {
+                if (sources[index].Value is { } value)
+                {
+                    elements[index].Value = value;
+
+                    elements[index].IsData = sources[index].IsData;
+
+                    elements[index].IsHeld = sources[index].IsHeld;
+
+                    elements[index].Sources.Add(sources[index].Key);
+                }
+            }
+        }
+
+        private List<Item> GetElements(Item list)
+            => [.. Items.Values.Where(i => i.Parent == list.Key && GetElementIndex(i) >= 0).OrderBy(GetElementIndex)];
+
+        private void NameFromOwners()
+        {
+            foreach (var item in Items.Values.Where(i => i.Value is null))
+            {
+                if (Definition.GetOwnerName(GetRuleClasses(item.LayoutClass)) is { } path
+                    && Items.TryGetValue(item.Parent, out var owner)
+                    && FollowPath(owner.Address, owner.LayoutClass, path) is (> 0 and var address, var className))
+                {
+                    item.Value = GetTargetText(address, className);
+                }
+            }
+        }
+
+        private void ValueFromPaths()
+        {
+            var children = Items.Values.Where(i => i.Parent != NoParent && i.Edge?.Field is not null)
+                                       .ToLookup(i => (i.Parent, i.Edge!.Field));
+
+            foreach (var item in Items.Values.Where(i => i.Value is null))
+            {
+                var classes = GetRuleClasses(item.LayoutClass).Union(GetRuleClasses(item.Name));
+
+                if (Definition.GetValuePath(classes) is { } path && FindSource(item, path, 0, children) is { } source)
+                {
+                    item.Value = source.Value;
+
+                    item.IsData = source.IsData;
+
+                    item.Sources.Add(source.Key);
+                }
+            }
+        }
+
+        private static Item? FindSource(Item item,
+                                        IReadOnlyList<string> path,
+                                        int step,
+                                        ILookup<(long Parent, string? Field), Item> children)
+            => step == path.Count
+                ? item.Value is null ? null : item
+                : children[(item.Key, path[step])].OrderBy(c => c.Edge!.Index)
+                                                  .Select(c => FindSource(c, path, step + 1, children))
+                                                  .FirstOrDefault(v => v is not null);
+
+        private void LinkWrittenSources()
+        {
+            var children = GetChildren();
+
+            foreach (var writer in Items.Values.Where(i => i.Written is not null).ToList())
+            {
+                if (!Items.TryGetValue(writer.Written!.Value, out var written))
+                {
+                    continue;
+                }
+
+                written.Sources.Add(writer.Key);
+
+                var output = children[writer.Key].SelectMany(p => children[p.Key]).FirstOrDefault(i => i.IsOutput && i.Taken.Count > 0);
+
+                var elements = GetElements(written);
+
+                long[] path = [writer.Key, GetSender(writer, children).Key, .. output is not null ? new[] { output.Key } : []];
+
+                for (var index = 0; index < elements.Count; index++)
+                {
+                    var taken = output is not null && index < output.Taken.Count ? output.Taken[index] : null;
+
+                    elements[index].Sources.Add(taken?.Key ?? writer.Key);
+
+                    elements[index].Via.AddRange(path.Distinct());
+
+                    if (taken?.Value is { } value)
+                    {
+                        elements[index].Value = value;
+
+                        elements[index].IsData = taken.IsData;
+
+                        elements[index].IsHeld = taken.IsData;
+                    }
+                }
+            }
+        }
+
+        private void ReadRecords()
+        {
+            var code = Layout.CodeInstruction;
+
+            var children = GetEdgeChildren();
+
+            foreach (var executor in Items.Values.Where(i => i.Address != 0).ToList())
+            {
+                if (Definition.GetRunValues(GetRuleClasses(executor.LayoutClass)) is not { } rule
+                    || children[executor.Key].FirstOrDefault(c => c.Edge!.Field == rule.ProgramField) is not { } program)
+                {
+                    continue;
+                }
+
+                foreach (var instruction in children[program.Key].Where(c => c.Depth is { } depth && depth.After > depth.Before))
+                {
+                    var next = instruction.Address + (ulong)code.Size;
+
+                    if (GetOperand(children, instruction, rule.OperandsField) is not { } value)
+                    {
+                        continue;
+                    }
+
+                    instruction.Sources.Add(value.Key);
+
+                    var classes = GetRuleClasses(value.LayoutClass);
+
+                    var label = Definition.GetRead(classes);
+
+                    var isLoaded = value.Value is null && Definition.IsLoadedValue(classes);
+
+                    if ((label is null && !isLoaded)
+                        || FindPushed(executor.Address, next, instruction.Depth!.Value.Before) is not { } pushed)
+                    {
+                        continue;
+                    }
+
+                    if (label is not null && ReadRecord(pushed.Memory, pushed.Variant, pushed.Position) is { } record)
+                    {
+                        value.ReadProperty = new TraceCompileProperty(label, record);
+                    }
+
+                    if (isLoaded
+                        && ReadLoadedValue(pushed.Memory, pushed.Variant, GetOperandType(program.Address, instruction)) is { } loaded)
+                    {
+                        SetLoadedValue(value, loaded, false);
+
+                        foreach (var reader in value.Links.Select(l => Items.GetValueOrDefault(l)).OfType<Item>())
+                        {
+                            if (Definition.GetHashRowField(GetRuleClasses(reader.LayoutClass)) is not null)
+                            {
+                                reader.ReadAt = pushed.Position;
+                            }
+                        }
+
+                        if (instruction.Value is null)
+                        {
+                            instruction.Value = loaded;
+
+                            instruction.IsData = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        private void AddEvaluationStacks()
+        {
+            var children = GetEdgeChildren();
+
+            foreach (var executor in Items.Values.Where(i => i.Address != 0).ToList())
+            {
+                if (Definition.GetEvaluationStack(GetRuleClasses(executor.LayoutClass)) is not { } rule
+                    || !Fields.IsShown(executor.ObjectPath, executor.LayoutClass, rule.StackField)
+                    || FindField(executor.LayoutClass, rule.StackField) is not { } field
+                    || children[executor.Key].FirstOrDefault(c => c.Edge!.Field == rule.ProgramField) is not { } program)
+                {
+                    continue;
+                }
+
+                var instructions = GetInstructions(children[program.Key]);
+
+                if (instructions.Length == 0 || GetSlotCount(program, rule.DepthField, instructions) is not (> 0 and var slotCount))
+                {
+                    continue;
+                }
+
+                var depths = instructions.Select(i => i?.Depth ?? ExpressionStackDepth.Unknown).ToArray();
+
+                var current = Array.FindIndex(instructions, i => i is { IsCurrent: true });
+
+                var stack = ReadPointer(executor.Address + (ulong)field.Offset);
+
+                var live = stack == 0 ? 0 : current >= 0 && depths[current].IsKnown ? depths[current].Before : slotCount;
+
+                for (var slot = 0; slot < slotCount; slot++)
+                {
+                    var variant = slot < live ? stack + (ulong)(slot * Layout.RowBuffer.EntryField.Length) : 0;
+
+                    var producer = variant != 0 && current >= 0 && GetProducer(depths, current, slot) is { } index
+                        ? instructions[index]
+                        : null;
+
+                    AddStackSlot(executor, field, slot, variant, program, producer);
+                }
+            }
+        }
+
+        private Item?[] GetInstructions(IEnumerable<Item> children)
+        {
+            var found = children.Where(c => c is { Address: not 0, Edge.Index: >= 0 }
+                                            && Layout.IsClass(c.LayoutClass, Layout.CodeInstruction.Name))
+                                .ToList();
+
+            var instructions = new Item?[found.Count == 0 ? 0 : found.Max(i => i.Edge!.Index) + 1];
+
+            foreach (var instruction in found)
+            {
+                instructions[instruction.Edge!.Index] = instruction;
+            }
+
+            return instructions;
+        }
+
+        private int GetSlotCount(Item program, string depthField, Item?[] instructions)
+        {
+            if (FindField(program.LayoutClass, depthField) is { } field
+                && TryReadNumber(program.Address + (ulong)field.Offset, field.Length, out var depth)
+                && depth is > 0 and <= MaximumElements)
+            {
+                return (int)depth;
+            }
+
+            return instructions.Select(i => i?.Depth is { IsKnown: true } known ? known.SlotCount : 0).DefaultIfEmpty().Max();
+        }
+
+        private void AddStackSlot(Item executor, MemoryField field, int slot, ulong variant, Item program, Item? producer)
+        {
+            var key = GetLinkKey(executor.Key, field.Offset * MaximumElements + slot, 0);
+
+            var locator = variant != 0 && VariantLocator.Read(Memory, -1, variant) is { } found
+                ? new VariantLocator(found)
+                : (VariantLocator?)null;
+
+            var type = locator is null ? null : GetSlotType(variant, program, producer);
+
+            var value = locator is { } read ? ReadStackValue(read, type) : null;
+
+            var edge = new Edge(executor.Key, key, field.Offset * MaximumElements + slot)
+            {
+                Index = slot,
+                Field = field.Name,
+                Offset = field.Offset
+            };
+
+            var item = new Item(key,
+                                TraceCompileNodeType.EmbeddedObject,
+                                GetStatusText(locator),
+                                StackSlotName,
+                                0,
+                                TracePosition.Unknown,
+                                null)
+            {
+                Level = executor.Level,
+                Owner = executor,
+                Parent = executor.Key,
+                Edge = edge,
+                Value = value,
+                ValueType = type?.ToString(),
+                IsData = value is not null,
+                IsHeld = locator is { Length: 0 }
+            };
+
+            Items[key] = item;
+
+            if (producer is not null)
+            {
+                item.Sources.Add(producer.Key);
+            }
+
+            if (locator is { Status: VariantStatus.Value, Length: > 0, Value: var pointer } && FindHolder(pointer) is { } holder)
+            {
+                item.Sources.Add(holder.Key);
+            }
+        }
+
+        private SqlTypeInfo? GetSlotType(ulong variant, Item program, Item? producer)
+        {
+            var own = Memory.TryRead(variant + (ulong)Layout.RowBuffer.TypeField.Offset, out byte found) ? found : (byte)0;
+
+            var operand = producer is { ReferenceIndex: >= 0 }
+                ? GetReferenceType(ReadElement(ReadPointer(program.Address + (ulong)Layout.Expression.OperandsField.Offset),
+                                               producer.ReferenceIndex))
+                : null;
+
+            return own == 0 || operand?.TypeId == own ? operand : new SqlTypeInfo(own, 0, 0, 0, 0, 0);
+        }
+
+        private string ReadStackValue(VariantLocator variant, SqlTypeInfo? type)
+            => type is { } found && SqlTypeHelpers.TryGetSqlType(found.TypeId, out var sqlType)
+                ? PlanOutputValueReader.ReadVariant(Memory, variant, sqlType, found.Precision, found.Scale) ?? variant.ToString()
+                : variant.ToString();
+
+        private static string GetStatusText(VariantLocator? variant)
+            => variant?.Status is not { } status
+                ? string.Empty
+                : Enum.IsDefined(status) ? status.GetDescription() : $"0x{(byte)status:X2}";
+
+        private Item? FindHolder(ulong pointer)
+        {
+            if (GetBlock(pointer) is >= 0 and var block)
+            {
+                var page = Tree.Store.Blocks[block].Address;
+
+                foreach (var ((_, workfilePage), key) in WorkfilePages)
+                {
+                    if (workfilePage == page && Items.TryGetValue(key, out var found))
+                    {
+                        return found;
+                    }
+                }
+            }
+
+            return FindBox(pointer, null);
+        }
+
+        private Item? GetOperand(ILookup<long, Item> children, Item instruction, string field)
+            => children[instruction.Key].FirstOrDefault(c => c.Edge!.Field == field)
+               ?? instruction.Links.Where(t => instruction.LinkFields.GetValueOrDefault(t) == field)
+                                   .Select(t => Items.GetValueOrDefault(t))
+                                   .FirstOrDefault(i => i is not null);
+
+        private string? ReadRecord(MemoryHistoryReader memory, ulong variant, TracePosition position)
+            => VariantLocator.Read(memory, -1, variant) is { } locator
+               && new VariantLocator(locator) is { Status: VariantStatus.Value, Value: > 0 } pushed
+                ? Tree.GetRecord(pushed.Value, position)
+                : null;
+
+        private SqlTypeInfo? GetOperandType(ulong program, Item instruction)
+            => Memory.TryRead(instruction.Address + (ulong)Layout.CodeInstruction.FirstParameterField.Offset, out int index)
+               && ReadElement(ReadPointer(program + (ulong)Layout.Expression.OperandsField.Offset), index) is > 0 and var operand
+                ? GetReferenceType(operand)
+                : null;
+
+        private void ReadCachedValues()
+        {
+            foreach (var item in Items.Values.Where(i => i.Address != 0).ToList())
+            {
+                if (Definition.GetCachedValue(GetRuleClasses(item.LayoutClass)) is not { } rule
+                    || ReadCachedValue(item.Address, item.LayoutClass, rule) is not { } value)
+                {
+                    continue;
+                }
+
+                SetLoadedValue(item, value, true);
+
+                if (FindField(item.LayoutClass, rule.ValueField) is { } valueField
+                    && ReadPointer(item.Address + (ulong)valueField.Offset) is > 0 and var target)
+                {
+                    foreach (var read in Items.Values.Where(i => i.Address == target))
+                    {
+                        if (read.Value is null)
+                        {
+                            SetLoadedValue(read, value, false);
+                        }
+
+                        item.Sources.Add(read.Key);
+                    }
+                }
+            }
+        }
+
+        private void MarkCurrent()
+        {
+            foreach (var item in Items.Values.Where(i => i.Address != 0).ToList())
+            {
+                var classes = GetRuleClasses(item.LayoutClass);
+
+                if (Definition.GetCurrentField(classes) is not { } name
+                    || FindField(item.LayoutClass, name) is not { } field)
+                {
+                    continue;
+                }
+
+                if (Definition.GetCurrentList(classes) is not null)
+                {
+                    continue;
+                }
+
+                var pointer = ReadPointer(item.Address + (ulong)field.Offset);
+
+                var current = pointer == 0
+                    ? null
+                    : Items.Values.FirstOrDefault(i => i.Address == pointer && i.Type == TraceCompileNodeType.EmbeddedObject);
+
+                if (current is null)
+                {
+                    item.CurrentProperty = new TraceCompileProperty(name, string.Empty);
+
+                    continue;
+                }
+
+                current.IsCurrent = true;
+
+                item.CurrentProperty = new TraceCompileProperty(name, (current.Edge?.Index ?? -1).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        private void ReadCurrentIndexes()
+        {
+            foreach (var item in Items.Values.Where(i => i.Address != 0))
+            {
+                var classes = GetRuleClasses(item.LayoutClass);
+
+                if (Definition.GetCurrentList(classes) is not { } list
+                    || Definition.GetCurrentField(classes) is not { } name
+                    || FindField(item.LayoutClass, name) is not { } field)
+                {
+                    continue;
+                }
+
+                item.CurrentList = list;
+
+                var pointer = ReadPointer(item.Address + (ulong)field.Offset);
+
+                if (pointer == 0 || !Memory.TryRead(pointer, out int index))
+                {
+                    item.CurrentProperty = new TraceCompileProperty(name, string.Empty);
+
+                    continue;
+                }
+
+                item.CurrentIndex = index;
+
+                item.CurrentProperty = new TraceCompileProperty(name, index.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        private void NestWrapped()
+        {
+            foreach (var item in Items.Values.Where(i => i.Edge?.Field is not null && Items.ContainsKey(i.Parent)).ToList())
+            {
+                var parent = Items[item.Parent];
+
+                if (Definition.GetNest(GetRuleClasses(parent.LayoutClass), item.Edge!.Field!) is { } label)
+                {
+                    item.Type = TraceCompileNodeType.EmbeddedObject;
+
+                    item.IsNested = true;
+
+                    item.Edge = item.Edge with { Index = -1, Field = label };
+                }
+            }
+        }
+
+        private void DetachBoxes()
+        {
+            var detached = Items.Values.Where(i => i.Parent != NoParent && Definition.IsDetached(GetRuleClasses(i.LayoutClass))).ToList();
+
+            foreach (var item in detached)
+            {
+                if (Items.TryGetValue(item.Parent, out var parent) && !StageTargets.Contains(item.Address))
+                {
+                    AddLink(parent, item.Key, item.Edge?.Field);
+                }
+
+                item.Parent = NoParent;
+
+                item.Edge = null;
+
+                Detached.Add(item.Key);
+            }
+        }
+
+        private void ReadHashRows()
+        {
+            var rows = new Dictionary<(ulong Partition, TracePosition At), ulong>();
+
+            foreach (var item in Items.Values.Where(i => i.Address != 0).ToList())
+            {
+                if (Definition.GetHashRowField(GetRuleClasses(item.LayoutClass)) is not { } name
+                    || FindField(item.LayoutClass, name) is not { } field
+                    || ReadPointer(item.Address + (ulong)field.Offset) is not (> 0 and var partitionField)
+                    || ReadPointer(partitionField) is not (> 0 and var partition))
+                {
+                    continue;
+                }
+
+                var readAt = item.ReadAt ?? At;
+
+                if (!rows.TryGetValue((partition, readAt), out var row))
+                {
+                    row = TraceHashTableReader.GetCurrentRow(Tree.Store, partition, readAt);
+
+                    rows[(partition, readAt)] = row;
+                }
+
+                if (row == 0
+                    || GetBlock(row) is not (>= 0 and var block)
+                    || !WorkfilePages.TryGetValue((partition, Tree.Store.Blocks[block].Address), out var key)
+                    || !Items.TryGetValue(key, out var page))
+                {
+                    continue;
+                }
+
+                item.Sources.Add(key);
+
+                AddLink(item, page.Parent, name);
+
+                page.IsCurrent = true;
+
+                page.IsHeld = true;
+            }
+        }
+
+        private void MarkHolders()
+        {
+            foreach (var item in Items.Values.Where(i => i.IsData && Definition.IsHolder(GetRuleClasses(i.LayoutClass))))
+            {
+                item.IsHeld = true;
+            }
+        }
+
+        private void ReadRowRecords()
+        {
+            foreach (var item in Items.Values.Where(i => i.Address != 0 && i.Value is null))
+            {
+                if (Definition.GetRecord(GetRuleClasses(item.LayoutClass)) is not { } rule
+                    || FindField(item.LayoutClass, rule.Field) is not { } field)
+                {
+                    continue;
+                }
+
+                var readAt = GetLastFill(item.Address) ?? GetLastFill(item) ?? At;
+
+                var memory = readAt == At ? Memory : new MemoryHistoryReader(Tree.Store, readAt);
+
+                if (!memory.TryRead(item.Address + (ulong)field.Offset, out ulong pointer)
+                    || pointer is < MinimumAddress or > MaximumAddress
+                    || ReadRecord(item, rule, pointer, memory, readAt) is not { } record)
+                {
+                    continue;
+                }
+
+                item.Value = record;
+
+                item.IsData = true;
+
+                item.ValueProperty = new TraceCompileProperty(RecordName, record, true);
+
+                if (Items.TryGetValue(item.Parent, out var owner))
+                {
+                    owner.Sources.Add(item.Key);
+                }
+
+                if (GetBlock(pointer) is >= 0 and var block
+                    && RecordPages.TryGetValue(Tree.Store.Blocks[block].Address, out var pageKey)
+                    && Items.TryGetValue(pageKey, out var page))
+                {
+                    item.Sources.Add(pageKey);
+
+                    page.IsCurrent = true;
+
+                    page.IsHeld = true;
+                }
+            }
+        }
+
+        private string? ReadRecord(Item item,
+                                   TraceCompileDefinition.RecordRule rule,
+                                   ulong pointer,
+                                   MemoryHistoryReader memory,
+                                   TracePosition readAt)
+        {
+            if (rule.SlotField is null)
+            {
+                return Tree.GetRecord(pointer, readAt);
+            }
+
+            return FindField(item.LayoutClass, rule.SlotField) is { } slotField
+                   && memory.TryRead(item.Address + (ulong)slotField.Offset, out int slot)
+                ? Tree.GetBufferRecord(pointer, slot, readAt)
+                : null;
+        }
+
+        private void LinkWrittenColumn(Item column, ILookup<long, Item> operands)
+        {
+            if (FindOwner(column, ValueClass) is not { } target
+                || operands[target.Key].FirstOrDefault() is not { } instruction
+                || GetElementIndex(column) is not (>= 0 and var index)
+                || index >= instruction.Taken.Count)
+            {
+                return;
+            }
+
+            column.Sources.Add(instruction.Taken[index].Key);
+
+            column.Via.Add(instruction.Key);
+
+            for (var owner = Items.GetValueOrDefault(column.Parent); owner is not null; owner = Items.GetValueOrDefault(owner.Parent))
+            {
+                column.Via.Add(owner.Key);
+
+                if (owner == target)
+                {
+                    break;
+                }
+            }
+
+            if (!InsertedColumns.TryGetValue(target.Key, out var inserted))
+            {
+                inserted = [];
+
+                InsertedColumns[target.Key] = inserted;
+            }
+
+            inserted.Add(column.Key);
+        }
+
+        private void LinkSortInserts()
+        {
+            foreach (var item in Items.Values.Where(i => i.Address != 0 && Definition.IsSortInsert(GetRuleClasses(i.LayoutClass))).ToList())
+            {
+                if (GetBlock(item.Address) is not (>= 0 and var block)
+                    || !SortRecordPages.TryGetValue(Tree.Store.Blocks[block].Iterator, out var sort)
+                    || !Items.TryGetValue(sort.Descriptor, out var descriptor))
+                {
+                    continue;
+                }
+
+                List<long> columns = InsertedColumns.TryGetValue(item.Key, out var inserted) ? inserted : [item.Key];
+
+                foreach (var page in sort.Pages.Select(p => Items.GetValueOrDefault(p)).OfType<Item>())
+                {
+                    page.Sources.AddRange(columns);
+
+                    page.IsFed = true;
+                }
+
+                if (Items.GetValueOrDefault(columns[0]) is { } column && GetOwnerBox(column) is { } box && box != descriptor)
+                {
+                    AddLink(box, descriptor.Key, null);
                 }
             }
         }

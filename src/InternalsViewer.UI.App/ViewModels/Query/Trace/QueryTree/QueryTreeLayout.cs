@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
@@ -33,7 +33,7 @@ internal sealed class QueryTreeLayout
 
     private QueryTreeLayout(IReadOnlyList<QueryTreeLayoutItem> items,
                             IReadOnlyList<QueryTreeLink> links,
-                            TraceCompileDirection direction,
+                            QueryTreeDirection direction,
                             QueryTreeLineage lineage,
                             HashSet<long> outputs,
                             HashSet<long> corners)
@@ -44,7 +44,7 @@ internal sealed class QueryTreeLayout
 
         Flow = new QueryTreeFlow([.. items.Select(i => i.Node)], lineage);
 
-        Tree = new QueryTreeLayoutTree(items, direction == TraceCompileDirection.LeftRight, outputs, corners, Flow.HasData);
+        Tree = new QueryTreeLayoutTree(items, direction == QueryTreeDirection.LeftRight, outputs, corners, Flow.HasData);
 
         Scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]);
 
@@ -76,7 +76,7 @@ internal sealed class QueryTreeLayout
     public static QueryTreeScene Build(List<QueryTreeLayoutItem> items,
                                        int focus = -1,
                                        List<QueryTreeLink>? links = null,
-                                       TraceCompileDirection direction = TraceCompileDirection.TopDown,
+                                       QueryTreeDirection direction = QueryTreeDirection.TopDown,
                                        QueryTreeLineage? lineage = null)
     {
         if (items.Count == 0)
@@ -92,7 +92,7 @@ internal sealed class QueryTreeLayout
 
         var nodeLinks = links.Select(l => new QueryTreeEdge(l.Source, l.Row, l.Target, l.Label)).ToList();
 
-        var outputs = direction == TraceCompileDirection.LeftRight ? FindOutputs(items, links) : [];
+        var outputs = direction == QueryTreeDirection.LeftRight ? FindOutputs(items, links) : [];
 
         foreach (var item in items.Where(i => outputs.ContainsKey(i.Node.Id)))
         {
@@ -101,7 +101,7 @@ internal sealed class QueryTreeLayout
 
         (items, links) = MoveUnder(items, links, outputs, true);
 
-        var corners = direction == TraceCompileDirection.LeftRight ? FindCorners(items) : [];
+        var corners = direction == QueryTreeDirection.LeftRight ? FindCorners(items) : [];
 
         (items, links) = MoveUnder(items, links, corners, false);
 
@@ -136,7 +136,7 @@ internal sealed class QueryTreeLayout
             Lineage = lineage ?? laidOut.Lineage,
             Branches = laidOut.Branches,
             Links = laidOut.Links,
-            OutputBandHeight = laidOut.OutputBandHeight
+            PinnedBandHeight = laidOut.PinnedBandHeight
         };
     }
 

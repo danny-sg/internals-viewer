@@ -459,6 +459,9 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsLinkOnly(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceCompileFieldFlags.Link);
 
+    public MemoryField GetLinkField(IEnumerable<string> classNames, MemoryField field)
+        => field is { Structure: { } structure } && IsObjectField(classNames, field.Name) ? field with { Target = structure } : field;
+
     public string? GetCurrentField(IEnumerable<string> classNames) => Find(Currents, classNames)?.Field;
 
     public string? GetCurrentList(IEnumerable<string> classNames) => Find(Currents, classNames)?.List;
@@ -1082,6 +1085,9 @@ internal sealed partial class TraceCompileDefinition
 
     private bool Has(IEnumerable<string> classNames, string field, TraceCompileFieldFlags flag)
         => classNames.Any(c => FieldFlags.GetValueOrDefault((c, field)).HasFlag(flag));
+
+    private bool IsObjectField(IEnumerable<string> classNames, string field)
+        => classNames.Any(c => Nests.ContainsKey((c, field)) || Panels.ContainsKey((c, field)) || FieldFlags.ContainsKey((c, field)));
 
     private static T? Find<T>(Dictionary<string, T> rules, IEnumerable<string> classNames) where T : class
         => classNames.Select(c => rules.GetValueOrDefault(c)).FirstOrDefault(r => r is not null);

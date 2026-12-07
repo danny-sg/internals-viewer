@@ -19,9 +19,9 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
 
     private static double GetJog(QueryTreeScene scene)
     {
-        var bottom = scene.Nodes.Where(n => scene.IsInOutputBand(n.Y)).Select(n => n.Y + n.Height).DefaultIfEmpty(0).Max();
+        var bottom = scene.Nodes.Where(n => scene.IsInPinnedBand(n.Y)).Select(n => n.Y + n.Height).DefaultIfEmpty(0).Max();
 
-        return (bottom + scene.OutputBandHeight) / 2;
+        return (bottom + scene.PinnedBandHeight) / 2;
     }
 
     private static bool IsEmpty(QueryTreeLine line) => line.X1 == line.X2 && line.Y1 == line.Y2;
@@ -36,7 +36,7 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
                                            .Where(c => c.Lines.Count > 0)
                                            .ToList();
 
-        return new QueryTreeScene([.. Scene.Nodes.Where(n => Scene.IsInOutputBand(n.Y) == isBand)],
+        return new QueryTreeScene([.. Scene.Nodes.Where(n => Scene.IsInPinnedBand(n.Y) == isBand)],
                                   lines,
                                   connections,
                                   Scene.Hops,
@@ -44,19 +44,19 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
                                   Scene.Height,
                                   Scene.Focus)
         {
-            Containers = [.. Scene.Containers.Where(c => Scene.IsInOutputBand(c.Y) == isBand)],
-            Labels = [.. Scene.Labels.Where(l => Scene.IsInOutputBand(l.Y + l.Height / 2) == isBand)],
+            Containers = [.. Scene.Containers.Where(c => Scene.IsInPinnedBand(c.Y) == isBand)],
+            Labels = [.. Scene.Labels.Where(l => Scene.IsInPinnedBand(l.Y + l.Height / 2) == isBand)],
             ValuesHidden = Scene.ValuesHidden,
             Lineage = Scene.Lineage,
             Branches = Scene.Branches,
             Links = Scene.Links,
-            OutputBandHeight = Scene.OutputBandHeight
+            PinnedBandHeight = Scene.PinnedBandHeight
         };
     }
 
     private List<QueryTreeLine> GetLines(QueryTreeLine line, bool isBand)
     {
-        var (isFirstInBand, isSecondInBand) = (Scene.IsInOutputBand(line.Y1), Scene.IsInOutputBand(line.Y2));
+        var (isFirstInBand, isSecondInBand) = (Scene.IsInPinnedBand(line.Y1), Scene.IsInPinnedBand(line.Y2));
 
         if (isFirstInBand == isSecondInBand)
         {
@@ -70,7 +70,7 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
         var left = treeX - ShiftX;
 
         List<QueryTreeLine> pieces = isBand
-            ? [line with { X1 = left, Y1 = Math.Max(treeY - ShiftY, Scene.OutputBandHeight), X2 = left, Y2 = jog },
+            ? [line with { X1 = left, Y1 = Math.Max(treeY - ShiftY, Scene.PinnedBandHeight), X2 = left, Y2 = jog },
                line with { X1 = left, Y1 = jog, X2 = bandX, Y2 = jog },
                line with { X1 = bandX, Y1 = jog, X2 = bandX, Y2 = bandY }]
             : [line with { X1 = treeX, Y1 = treeY, X2 = treeX, Y2 = jog + ShiftY }];

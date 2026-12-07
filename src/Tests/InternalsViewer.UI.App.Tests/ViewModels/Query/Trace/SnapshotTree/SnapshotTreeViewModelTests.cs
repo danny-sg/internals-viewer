@@ -2,10 +2,11 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
-namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 
-public class QueryTreeViewModelTests
+public class SnapshotTreeViewModelTests
 {
     [Fact]
     public void A_Link_Ends_On_The_Row_Of_The_Field_It_Reads()
@@ -19,12 +20,12 @@ public class QueryTreeViewModelTests
             Node(3, 1, TraceCompileNodeType.EmbeddedObject, "Column 2", "Slots", 1)
         ];
 
-        var plan = QueryTreeRowPlan.Build(nodes,
-                                          (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
 
         Dictionary<long, (long Box, int Depth)> owners = new() { [2] = (1, 0), [3] = (1, 0) };
 
-        Assert.Equal((plan.EmbeddedRows[3], 3L), QueryTreeViewModel.GetTargetRow(instruction, 1, owners, plan));
+        Assert.Equal((plan.EmbeddedRows[3], 3L), SnapshotTreeViewModel.GetTargetRow(instruction, 1, owners, plan));
     }
 
     [Fact]
@@ -33,12 +34,12 @@ public class QueryTreeViewModelTests
         static (long Box, int Row) GetShown(long node, int row) => node == 5 ? (1, 3) : (node, row);
 
         Assert.Equal(new QueryTreeLink(2, 0, 1, TargetRow: 3),
-                     QueryTreeViewModel.GetShownLink(new QueryTreeLink(2, 0, 5, TargetRow: 0), GetShown));
+                     SnapshotTreeViewModel.GetShownLink(new QueryTreeLink(2, 0, 5, TargetRow: 0), GetShown));
     }
 
     [Fact]
     public void A_Link_Collapsed_Into_One_Node_Is_Not_Drawn()
-        => Assert.Null(QueryTreeViewModel.GetShownLink(new QueryTreeLink(5, 0, 6), (_, _) => (1, 3)));
+        => Assert.Null(SnapshotTreeViewModel.GetShownLink(new QueryTreeLink(5, 0, 6), (_, _) => (1, 3)));
 
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,

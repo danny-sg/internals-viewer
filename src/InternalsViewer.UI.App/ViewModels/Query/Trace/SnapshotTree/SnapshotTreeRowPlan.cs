@@ -7,13 +7,13 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
-namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
-internal sealed class QueryTreeRowPlan
+internal sealed class SnapshotTreeRowPlan
 {
     private const int HeaderRow = -1;
 
-    private QueryTreeRowPlan(IReadOnlyList<TraceCompileSnapshotNode> snapshots, RowContext context)
+    private SnapshotTreeRowPlan(IReadOnlyList<TraceCompileSnapshotNode> snapshots, RowContext context)
     {
         Context = context;
 
@@ -27,7 +27,7 @@ internal sealed class QueryTreeRowPlan
                                    .SelectMany(n => n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
     }
 
-    private QueryTreeRowPlan(QueryTreeRowPlan owner)
+    private SnapshotTreeRowPlan(SnapshotTreeRowPlan owner)
     {
         Context = owner.Context;
 
@@ -58,16 +58,16 @@ internal sealed class QueryTreeRowPlan
 
     private HashSet<long> Expressions { get; }
 
-    public static QueryTreeRowPlan Build(IReadOnlyList<TraceCompileSnapshotNode> snapshots,
-                                         Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> createRow,
-                                         Func<TraceCompileSnapshotNode, string?>? getOperatorName = null,
-                                         IReadOnlySet<(long Owner, string Field)>? toggledLists = null,
-                                         Action<long, string>? toggleList = null,
-                                         Func<ulong, Action?>? getOpen = null,
-                                         bool isOffsetVisible = false,
-                                         Func<PageAddress, Action?>? getOpenPage = null,
-                                         Func<string, string, Action?>? getEmbed = null,
-                                         Func<string, string, Action?>? getClearEmbed = null)
+    public static SnapshotTreeRowPlan Build(IReadOnlyList<TraceCompileSnapshotNode> snapshots,
+                                            Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> createRow,
+                                            Func<TraceCompileSnapshotNode, string?>? getOperatorName = null,
+                                            IReadOnlySet<(long Owner, string Field)>? toggledLists = null,
+                                            Action<long, string>? toggleList = null,
+                                            Func<ulong, Action?>? getOpen = null,
+                                            bool isOffsetVisible = false,
+                                            Func<PageAddress, Action?>? getOpenPage = null,
+                                            Func<string, string, Action?>? getEmbed = null,
+                                            Func<string, string, Action?>? getClearEmbed = null)
     {
         var context = new RowContext(createRow,
                                      getOperatorName ?? (_ => null),
@@ -79,7 +79,7 @@ internal sealed class QueryTreeRowPlan
                                      getEmbed ?? ((_, _) => null),
                                      getClearEmbed ?? ((_, _) => null));
 
-        var plan = new QueryTreeRowPlan(snapshots, context);
+        var plan = new SnapshotTreeRowPlan(snapshots, context);
 
         foreach (var snapshot in snapshots.Where(n => !n.IsEmbedded))
         {
@@ -642,7 +642,7 @@ internal sealed class QueryTreeRowPlan
 
         title.ClearEmbed = GetClearEmbedAction(snapshot);
 
-        var nested = new QueryTreeRowPlan(this);
+        var nested = new SnapshotTreeRowPlan(this);
 
         var nestedRows = new List<QueryTreeRow> { title };
 

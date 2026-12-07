@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -17,16 +16,6 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
     public HashSet<(long From, long To)> IdleLinks { get; init; } = [];
 
     public HashSet<long> IdleNodes { get; init; } = [];
-
-    public static QueryTreeLineage Create(IReadOnlyList<TraceCompileSnapshotNode> snapshots)
-        => new(snapshots.Where(n => n.Sources.Count > 0).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Sources),
-               snapshots.Where(n => n.Via.Count > 0).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Via))
-        {
-            Updated = [.. snapshots.Where(n => n.IsUpdated).Select(n => n.Key).Distinct()],
-            Fed = [.. snapshots.Where(n => n.IsFed).Select(n => n.Key)],
-            IdleLinks = [.. snapshots.SelectMany(n => n.IdleFills.Select(t => (n.Key, t)))],
-            IdleNodes = [.. snapshots.Where(n => n.IdleRoot is not null).Select(n => n.Key)]
-        };
 
     public bool IsIdle(QueryTreeConnection connection)
         => IdleNodes.Contains(connection.Source)

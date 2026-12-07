@@ -63,7 +63,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                 HashSet<QueryTreeConnection> links,
                                 List<QueryTreeEdge> branches,
                                 List<QueryTreeEdge> nodeLinks,
-                                double outputBandHeight = 0)
+                                double pinnedBandHeight = 0)
     {
         var right = Lines.Select(l => Math.Max(l.X1, l.X2))
                          .Concat(Nodes.Select(n => n.X + n.Width))
@@ -85,7 +85,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
             Lineage = lineage,
             Branches = branches,
             Links = nodeLinks,
-            OutputBandHeight = outputBandHeight
+            PinnedBandHeight = pinnedBandHeight
         };
     }
 

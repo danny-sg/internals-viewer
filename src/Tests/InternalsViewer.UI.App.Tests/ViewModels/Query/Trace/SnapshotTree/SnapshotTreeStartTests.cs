@@ -1,10 +1,10 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
-namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 
-public class QueryTreeStartTests
+public class SnapshotTreeStartTests
 {
     private const TraceCompileNodeType Linked = TraceCompileNodeType.LinkedObject;
 
@@ -25,12 +25,12 @@ public class QueryTreeStartTests
 
     [Fact]
     public void Start_Keeps_The_Node_And_Everything_Under_It()
-        => Assert.Equal([6, 7, 8, 9, 10], QueryTreeStart.Apply(Nodes, 6).Select(n => n.Key).Order());
+        => Assert.Equal([6, 7, 8, 9, 10], SnapshotTreeStart.Apply(Nodes, 6).Select(n => n.Key).Order());
 
     [Fact]
     public void The_Start_Node_Hangs_From_Nothing()
     {
-        var start = QueryTreeStart.Apply(Nodes, 6).Single(n => n.Key == 6);
+        var start = SnapshotTreeStart.Apply(Nodes, 6).Single(n => n.Key == 6);
 
         Assert.Equal((-1L, (string?)null, false), (start.Parent, start.Field, start.IsOwned));
     }
@@ -38,7 +38,7 @@ public class QueryTreeStartTests
     [Fact]
     public void Lines_And_Containers_Outside_The_Start_Are_Left_Out()
     {
-        var started = QueryTreeStart.Apply(Nodes, 6).ToDictionary(n => n.Key);
+        var started = SnapshotTreeStart.Apply(Nodes, 6).ToDictionary(n => n.Key);
 
         Assert.Equal(("9", "10", (long?)null, (long?)6),
                      (string.Join(",", started[7].Links), string.Join(",", started[7].Fills), started[7].Container, started[8].Container));
@@ -46,7 +46,7 @@ public class QueryTreeStartTests
 
     [Fact]
     public void Start_On_A_Node_Not_In_The_Tree_Changes_Nothing()
-        => Assert.Equal(Nodes.Count, QueryTreeStart.Apply(Nodes, 99).Count);
+        => Assert.Equal(Nodes.Count, SnapshotTreeStart.Apply(Nodes, 99).Count);
 
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,

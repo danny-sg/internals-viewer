@@ -22,6 +22,10 @@ public class LayoutObjectReaderTests
 
     private static readonly MemoryField HeapRowField = Layout.GetStructure("HeapDataSetSession").Get("Heap Row");
 
+    private static readonly MemoryField FragmentField = Layout.GetStructure("HeapRowObject").Get("Fragment");
+
+    private static readonly MemoryStructure Fragment = Layout.GetStructure("HeapFragment");
+
     [Fact]
     public void An_Object_Reads_Its_Embedded_Objects_With_Their_Own_Fields()
     {
@@ -31,9 +35,12 @@ public class LayoutObjectReaderTests
 
         var row = session.Children.Single(c => c.Name == "Heap Row");
 
-        Assert.Equal(("HeapRowObject", Session + (ulong)HeapRowField.Offset), (row.Type, row.Address));
+        var fragment = row.Children.Single(c => c.Name == "Fragment 0");
 
-        Assert.Equal(7UL, row.Rows[0][row.Fields.IndexOf(Layout.HeapRow.SlotField)]);
+        Assert.Equal(("HeapRowObject", Session + (ulong)HeapRowField.Offset, "HeapFragment", row.Address + (ulong)FragmentField.Offset),
+                     (row.Type, row.Address, fragment.Type, fragment.Address));
+
+        Assert.Equal(7UL, fragment.Rows[0][fragment.Fields.IndexOf(Fragment.Get("Slot"))]);
     }
 
     [Fact]
@@ -53,7 +60,7 @@ public class LayoutObjectReaderTests
 
         Assert.NotNull(found);
 
-        Assert.Equal(("Heap Row", found.Value.Object.Fields.IndexOf(Layout.HeapRow.SlotField)), (found.Value.Object.Name, found.Value.Row));
+        Assert.Equal(("Fragment 0", found.Value.Object.Fields.IndexOf(Fragment.Get("Slot"))), (found.Value.Object.Name, found.Value.Row));
     }
 
     [Fact]
@@ -114,11 +121,13 @@ public class LayoutObjectReaderTests
     [Fact]
     public void A_Pointer_Inside_A_Known_Field_Adds_No_Field()
     {
-        var offset = Layout.HeapRow.PageHandleField.Offset;
+        var offset = Fragment.Get("Page Handle").Offset;
 
-        var session = ReadSession(new FakeTraceReplay(), [Session + (ulong)(HeapRowField.Offset + offset)]);
+        var session = ReadSession(new FakeTraceReplay(), [Session + (ulong)(HeapRowField.Offset + FragmentField.Offset + offset)]);
 
-        Assert.DoesNotContain(session.Children[0].Fields, f => f.Name == $"Pointer+0x{offset:X}");
+        var fragment = session.Children.Single(c => c.Name == "Heap Row").Children.Single(c => c.Name == "Fragment 0");
+
+        Assert.DoesNotContain(fragment.Fields, f => f.Name == $"Pointer+0x{offset:X}");
     }
 
     [Fact]
@@ -255,7 +264,7 @@ public class LayoutObjectReaderTests
 
         Assert.Equal(("HeapRowObject", Session + 0x40, size), (row.Type, row.Address, row.Size));
 
-        Assert.Contains(Layout.HeapRow.SlotField, row.Fields);
+        Assert.Contains(row.Fields, f => f is { Name: "Fragment 0", Structure: "HeapFragment" });
     }
 
     [Fact]

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 
-namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
-internal sealed class QueryTreeViewState
+internal sealed class SnapshotTreeViewState
 {
     public HashSet<long> CollapsedNodes { get; private init; } = [];
 
@@ -16,7 +16,7 @@ internal sealed class QueryTreeViewState
 
     public long? Start { get; set; }
 
-    public QueryTreeViewState Copy()
+    public SnapshotTreeViewState Copy()
         => new()
         {
             CollapsedNodes = [.. CollapsedNodes],
