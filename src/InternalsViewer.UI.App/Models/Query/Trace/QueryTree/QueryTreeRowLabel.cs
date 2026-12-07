@@ -6,14 +6,13 @@ public static class QueryTreeRowLabel
 {
     private const char WordSeparator = ' ';
 
-    public static int GetSpan(IReadOnlyList<QueryTreeRow> rows, int index)
-    {
-        var depth = rows[index].Depth;
+    public static int GetSpan(IReadOnlyList<QueryTreeRow> rows, int index) => GetSpan(rows, index, rows[index].Depth - 1);
 
+    public static int GetSpan(IReadOnlyList<QueryTreeRow> rows, int index, int column)
+    {
         var span = 1;
 
-        while (index + span < rows.Count
-               && (rows[index + span].Depth > depth || rows[index + span].Depth == depth && rows[index + span].Label.Length == 0))
+        while (index + span < rows.Count && rows[index + span].Depth > column && GetFirstColumn(rows[index + span]) > column)
         {
             span++;
         }
@@ -25,7 +24,7 @@ public static class QueryTreeRowLabel
     {
         for (var label = index; label >= 0 && rows[label].Depth > column; label--)
         {
-            if (rows[label].Depth == column + 1 && rows[label].Label.Length > 0)
+            if (HasLabel(rows[label], column))
             {
                 return label;
             }
@@ -34,7 +33,16 @@ public static class QueryTreeRowLabel
         return -1;
     }
 
-    public static int GetLineDepth(QueryTreeRow row) => row.Label.Length > 0 ? Math.Max(row.Depth - 1, 0) : row.Depth;
+    public static int GetFirstColumn(QueryTreeRow row) => row.Label.Length > 0 ? row.Depth - 1 - row.OuterLabels.Length : row.Depth;
+
+    public static bool HasLabel(QueryTreeRow row, int column) => column >= 0 && column >= GetFirstColumn(row) && column < row.Depth;
+
+    public static string GetText(QueryTreeRow row, int column)
+        => column == row.Depth - 1 ? row.Label : GetOuterLabel(row, column).Text;
+
+    public static QueryTreeOuterLabel GetOuterLabel(QueryTreeRow row, int column) => row.OuterLabels[row.Depth - 2 - column];
+
+    public static int GetLineDepth(QueryTreeRow row) => row.Label.Length > 0 ? Math.Max(GetFirstColumn(row), 0) : row.Depth;
 
     public static IReadOnlyList<string> Wrap(string label, int lineCount, Func<string, double> measure)
     {

@@ -123,6 +123,7 @@ public partial class QueryViewModel : IQueryTreeCommands
         {
             Index = row.Index,
             Label = row.Label,
+            OuterLabels = [.. row.OuterLabels.Select(l => l.Text)],
             Depth = row.Depth,
             Cells = [.. row.Cells.Select(c => c.Text)],
             Headings = [.. row.Headings],

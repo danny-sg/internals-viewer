@@ -140,6 +140,22 @@ public class SnapshotTreeViewModelTests
         Assert.Equal((2L, true), (objectTabs.Keys.Single(), ReferenceEquals(objectTabs[2], tabs[0])));
     }
 
+    [Fact]
+    public void A_Panel_The_Run_Does_Not_Use_Starts_Collapsed_Until_It_Is_Toggled()
+    {
+        List<TraceCompileSnapshotNode> nodes =
+        [
+            Node(1, -1, TraceCompileNodeType.Statement, "CXStmtSelect"),
+            Node(2, 1, TraceCompileNodeType.LinkedObject, "CEsExec", "Output Executor") with { PanelRoot = 2, IsContainerCollapsed = true },
+            Node(3, 1, TraceCompileNodeType.LinkedObject, "CQueryScan", "Query Scan") with { Container = 3 }
+        ];
+
+        string GetCollapsed(HashSet<long> toggled)
+            => string.Join(",", SnapshotTreeViewModel.GetCollapsedContainers(nodes, toggled, []).Order());
+
+        Assert.Equal(("2", "", "2,3"), (GetCollapsed([]), GetCollapsed([2]), GetCollapsed([3])));
+    }
+
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,
                                                  TraceCompileNodeType type,

@@ -60,6 +60,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsNested { get; init; }
 
+    public bool IsDeclaredClass { get; init; }
+
     public bool IsEmpty { get; init; }
 
     public IReadOnlyList<string> Headings { get; init; } = [];
@@ -85,6 +87,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsRight { get; init; }
 
     public bool IsCollapsed { get; init; }
+
+    public bool IsContainerCollapsed { get; init; }
 
     public bool IsFromHeader { get; init; }
 

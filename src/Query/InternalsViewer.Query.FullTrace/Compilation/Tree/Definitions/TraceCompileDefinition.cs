@@ -31,6 +31,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string UsedKey = "Used";
 
+    private const string CollapseUnusedKey = "Collapse Unused";
+
     private const string InterfaceKey = "Interface";
 
     private const string RunValuesKey = "Run Values";
@@ -171,6 +173,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const string ColumnNameKey = "Column Name";
 
+    private const string KeyValueKey = "Key Value";
+
     private const string SameColumnKey = "Same Column";
 
     private const string PathKey = "Path";
@@ -216,6 +220,8 @@ internal sealed partial class TraceCompileDefinition
     private const int CachedValueColumnCount = 5;
 
     private const int ColumnNameColumnCount = 5;
+
+    private const int KeyValueColumnCount = 7;
 
     private const int SlotRecordColumnCount = 4;
 
@@ -373,6 +379,8 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, ColumnNameRule> SameColumns { get; } = [];
 
+    private Dictionary<string, KeyValueRule> KeyValues { get; } = [];
+
     private Dictionary<string, RecordRule> Records { get; } = [];
 
     private Dictionary<string, string> HashRows { get; } = [];
@@ -386,6 +394,8 @@ internal sealed partial class TraceCompileDefinition
     private List<NoFillRule> NoFills { get; } = [];
 
     private HashSet<(string Class, string Field, string? Stage)> UsedFields { get; } = [];
+
+    private HashSet<(string Class, string Field, string? Stage)> CollapseUnusedFields { get; } = [];
 
     private Dictionary<string, string?> SendsTo { get; } = [];
 
@@ -515,6 +525,8 @@ internal sealed partial class TraceCompileDefinition
 
     public ColumnNameRule? GetSameColumn(IEnumerable<string> classNames) => Find(SameColumns, classNames);
 
+    public KeyValueRule? GetKeyValue(IEnumerable<string> classNames) => Find(KeyValues, classNames);
+
     public bool IsHashTable(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.HashTable);
 
     public bool IsSortTable(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.SortTable);
@@ -572,6 +584,10 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsUsedField(string? stage, IEnumerable<string> classNames, string field)
         => classNames.Any(c => UsedFields.Contains((c, field, null)) || stage is not null && UsedFields.Contains((c, field, stage)));
+
+    public bool IsCollapseUnusedField(string? stage, IEnumerable<string> classNames, string field)
+        => classNames.Any(c => CollapseUnusedFields.Contains((c, field, null))
+                               || stage is not null && CollapseUnusedFields.Contains((c, field, stage)));
 
     public string? GetReplaced(IEnumerable<string> classNames, string field)
         => classNames.Select(c => Replacements.GetValueOrDefault((c, field))).FirstOrDefault(r => r is not null);
@@ -640,6 +656,8 @@ internal sealed partial class TraceCompileDefinition
 
     internal static string GetEmbedLine(string className, string field)
         => string.Join(DefinitionFile.Separator, FieldKey, className, field, EmbedKey);
+
+    internal static bool IsEmbedLine(string line) => line.Split(DefinitionFile.Separator) is [FieldKey, _, _, EmbedKey];
 
     internal static TraceCompileDefinition Read(TextReader reader)
     {
@@ -922,6 +940,10 @@ internal sealed partial class TraceCompileDefinition
                 SameColumns[columns[1]] = new ColumnNameRule(columns[2], columns[3], columns[4]);
                 break;
 
+            case KeyValueKey when columns.Length == KeyValueColumnCount:
+                KeyValues[columns[1]] = new KeyValueRule(columns[2], columns[3], columns[4], columns[5], columns[6]);
+                break;
+
             case PathKey when columns.Length == PathColumnCount:
                 Paths.Add(new PathRule(columns[1], columns[2], columns[3].Split(PathSeparator), columns[4]));
                 break;
@@ -994,6 +1016,14 @@ internal sealed partial class TraceCompileDefinition
 
             case [UsedKey, var stage]:
                 UsedFields.Add((className, field, stage));
+                break;
+
+            case [CollapseUnusedKey]:
+                CollapseUnusedFields.Add((className, field, null));
+                break;
+
+            case [CollapseUnusedKey, var stage]:
+                CollapseUnusedFields.Add((className, field, stage));
                 break;
 
             case [IdleKey, var path]:
@@ -1221,6 +1251,8 @@ internal sealed partial class TraceCompileDefinition
     internal sealed record MatchRule(string Field, string ConditionField, GlobPattern Condition, MemoryFieldFormat Format);
 
     internal sealed record ColumnNameRule(string OrdinalField, string OwnerClass, string HoBtField);
+
+    internal sealed record KeyValueRule(string ValueField, string LengthField, string CountField, string OwnerClass, string HoBtField);
 
     internal sealed record RecordRule(string Field, string? SlotField);
 

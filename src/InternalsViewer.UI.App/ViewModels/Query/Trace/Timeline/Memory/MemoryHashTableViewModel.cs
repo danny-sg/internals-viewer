@@ -218,9 +218,7 @@ public sealed class MemoryHashTableViewModel : MemoryStructureViewModel
         else if (node.Type is MemoryStructureNodeType.BucketPage or MemoryStructureNodeType.OverflowPage
                  && GetPartition(loaded, node) is not null)
         {
-            var size = (ulong)Layout.HashItem.Size;
-
-            var item = HexAddress + (ulong)(offset - loaded.Image.Offset) / size * size;
+            var item = TraceHashTableLayout.GetItemAddress(Layout, HexAddress, offset - loaded.Image.Offset);
 
             if (EntryTable?.Rows.FirstOrDefault(r => r.Id == (long)item) is { } row)
             {
@@ -428,7 +426,7 @@ public sealed class MemoryHashTableViewModel : MemoryStructureViewModel
 
     private string GetBucketRange(TraceHashPartition partition, TraceHashPage page)
     {
-        var last = Math.Min(page.FirstBucket + Layout.HashItem.BucketsPerPage, partition.BucketCount) - 1;
+        var last = TraceHashTableLayout.GetEndBucket(Layout, partition, page.FirstBucket) - 1;
 
         return $"Buckets {page.FirstBucket}-{last}";
     }
@@ -483,8 +481,6 @@ public sealed class MemoryHashTableViewModel : MemoryStructureViewModel
         => node.Partition >= 0 && GetLoadedGroup(loaded, node)?.Table is { } table && node.Partition < table.Partitions.Count
             ? table.Partitions[node.Partition]
             : null;
-
-    private bool IsInRange(int bucket, int first) => bucket >= first && bucket < first + Layout.HashItem.BucketsPerPage;
 
     private Marker CreateMarker(string name, int offset, int length, int colour)
         => MemoryFieldTableBuilder.CreateMarker(name, offset, length, FieldColours[colour]);
@@ -627,12 +623,12 @@ public sealed class MemoryHashTableViewModel : MemoryStructureViewModel
 
             if (node.Type == MemoryStructureNodeType.Group)
             {
-                nodes.TryAdd(node.Address + (ulong)Layout.HashGroup.LastPartitionField.Offset, node);
+                nodes.TryAdd(TraceHashTableLayout.GetListHead(Layout, node.Address), node);
             }
 
             if (node.Type == MemoryStructureNodeType.Partition)
             {
-                nodes.TryAdd(node.Address + (ulong)Layout.HashPartition.PreviousPartitionField.Offset, node);
+                nodes.TryAdd(TraceHashTableLayout.GetPartitionLink(Layout, node.Address), node);
             }
         }
 
@@ -796,7 +792,8 @@ public sealed class MemoryHashTableViewModel : MemoryStructureViewModel
 
         var nodes = Roots.SelectMany(Flatten).Where(n => n.Group == group && n.Partition == partition).ToList();
 
-        var node = nodes.FirstOrDefault(n => n.Type == MemoryStructureNodeType.BucketPage && IsInRange(bucket, n.FirstBucket))
+        var node = nodes.FirstOrDefault(n => n.Type == MemoryStructureNodeType.BucketPage
+                                             && TraceHashTableLayout.IsOnPage(Layout, bucket, n.FirstBucket))
                    ?? nodes.FirstOrDefault(n => n.Type == MemoryStructureNodeType.Partition);
 
         if (node is null)
@@ -813,7 +810,7 @@ public sealed class MemoryHashTableViewModel : MemoryStructureViewModel
             return;
         }
 
-        Select(node, node.Address + (ulong)((bucket - node.FirstBucket) * Layout.HashItem.Size));
+        Select(node, TraceHashTableLayout.GetBucketAddress(Layout, node.Address, node.FirstBucket, bucket));
     }
 
     protected override void ShowDetail(MemoryStructureNode node)
@@ -1090,13 +1087,13 @@ public sealed class MemoryHashTableViewModel : MemoryStructureViewModel
 
         var heads = partition.Buckets.ToDictionary(b => b.Address);
 
-        var last = Math.Min(node.FirstBucket + Layout.HashItem.BucketsPerPage, partition.BucketCount);
+        var last = TraceHashTableLayout.GetEndBucket(Layout, partition, node.FirstBucket);
 
         var rows = new List<ResultRow<long>>();
 
         for (var bucket = node.FirstBucket; bucket < last; bucket++)
         {
-            var slot = node.Address + (ulong)((bucket - node.FirstBucket) * Layout.HashItem.Size);
+            var slot = TraceHashTableLayout.GetBucketAddress(Layout, node.Address, node.FirstBucket, bucket);
 
             var hasHead = heads.TryGetValue(slot, out var head);
 

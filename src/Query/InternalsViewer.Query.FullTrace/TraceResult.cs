@@ -359,7 +359,9 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              o => StorageIds.GetObjectName(o),
                                                              (h, c) => StorageIds.GetColumnName(h, c),
                                                              i => TraceSortTableReader.GetPages(MemoryHistory, AddressMap, i),
-                                                             GetStaticClass))];
+                                                             GetStaticClass,
+                                                             (h, o) => StorageIds.GetKeyType(h, o),
+                                                             h => StorageIds.IsCompressed(h)))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()

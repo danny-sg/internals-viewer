@@ -21,7 +21,7 @@ public sealed partial class QueryTreeControl
     private Dictionary<(long Node, int Row, int Cell), HighlightFade> ChangeFades { get; } = [];
 
     private static QueryTreeWatch? GetValueWatch(QueryTreeRow row)
-        => row is { Cells.Count: 0, Headings.Count: 0, IsHeader: false } ? row.Watch : null;
+        => row is { Headings.Count: 0, IsHeader: false } && (row.Cells.Count == 0 || row.IsData) ? row.Watch : null;
 
     private static float GetValueWatchSpace(QueryTreeRow row) => GetValueWatch(row) is null ? 0 : BreakpointSpace;
 
@@ -76,9 +76,9 @@ public sealed partial class QueryTreeControl
 
         var x = (float)(position.X * view.Scale);
 
-        if (GetValueWatch(row) is { } watch)
+        if (GetValueWatch(row) is { } watch && IsOnBreakpoint(x, GetBreakpointRight(row, rect, unit), unit))
         {
-            return IsOnBreakpoint(x, GetBreakpointRight(row, rect, unit), unit) ? watch : null;
+            return watch;
         }
 
         if (!row.Cells.Exists(c => c.Watch is not null))

@@ -126,11 +126,16 @@ internal static class QueryTreeNodeSizer
 
             if (row.Label.Length > 0 && row.Depth > 0)
             {
-                var lines = QueryTreeRowLabel.Wrap(row.Label, QueryTreeRowLabel.GetSpan(node.Rows, index), l => l.Length);
+                for (var column = Math.Max(QueryTreeRowLabel.GetFirstColumn(row), 0); column < row.Depth; column++)
+                {
+                    var lines = QueryTreeRowLabel.Wrap(QueryTreeRowLabel.GetText(row, column),
+                                                       QueryTreeRowLabel.GetSpan(node.Rows, index, column),
+                                                       l => l.Length);
 
-                names[row.Depth - 1] = Math.Max(names[row.Depth - 1],
-                                                lines.Max(l => l.Length) * RowNameCharacterWidth
-                                                + (row.ToggleList is null ? 0 : QueryTreeNode.ChevronSpace));
+                    names[column] = Math.Max(names[column],
+                                             lines.Max(l => l.Length) * RowNameCharacterWidth
+                                             + (row.ToggleList is null || column != row.Depth - 1 ? 0 : QueryTreeNode.ChevronSpace));
+                }
             }
 
             if (row.Headings.Count > 0 && row.Depth + 1 < depths)
@@ -154,8 +159,8 @@ internal static class QueryTreeNodeSizer
                 ? GetStart(row.Depth) - names[row.Depth] - RowColumnGap + row.Name.Length * RowNameCharacterWidth
                 : GetStart(row.Depth)
                   + GetValueNameWidth(row)
-                  + (row.IsData ? Math.Max(QueryTreeNode.DataValueWidth, GetDetailWidth(row))
-                      : hasDetail[row.Depth] ? Math.Max(RowValueWidth, GetDetailWidth(row))
+                  + (row.IsData ? GetValueWidth(row, QueryTreeNode.DataValueWidth)
+                      : hasDetail[row.Depth] ? GetValueWidth(row, RowValueWidth)
                       : 0);
 
         double GetHeadingEnd(QueryTreeRow row)
@@ -180,6 +185,9 @@ internal static class QueryTreeNodeSizer
         => QueryTreeNode.IconSize + QueryTreeNode.IconGap + name.Length * NameCharacterWidth + TextPadding * 2;
 
     private static double GetDetailWidth(QueryTreeRow row) => row.MaximumDetailLength * RowValueCharacterWidth;
+
+    private static double GetValueWidth(QueryTreeRow row, double reserve)
+        => Math.Max(QueryTreeNode.GetMinimumValueWidth(row, reserve), GetDetailWidth(row));
 
     private static double GetValueNameWidth(QueryTreeRow row)
         => row.ValueName is { } name ? name.Length * RowNameCharacterWidth + RowColumnGap : 0;

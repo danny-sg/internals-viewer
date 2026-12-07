@@ -325,7 +325,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
             NextInstruction = nextInstruction,
             BreakpointHits = Scope is not null || execution.BreakpointVersion == execution.HitsVersion
                 ? null
-                : [.. tree.GetHits(execution.BreakpointPaths, tree.Stages[root].Span.From.Position, tree.Stages[root].Span.To.Position)],
+                : [.. tree.GetHits(execution.BreakpointPaths, tree.Stages[root].Span.From.Position, tree.GetEnd(root))],
             BreakpointVersion = execution.BreakpointVersion
         };
     }

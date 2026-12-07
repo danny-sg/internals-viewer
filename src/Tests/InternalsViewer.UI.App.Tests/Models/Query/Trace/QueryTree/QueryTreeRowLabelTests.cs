@@ -63,6 +63,28 @@ public class QueryTreeRowLabelTests
     }
 
     [Fact]
+    public void A_Row_Carries_The_Labels_Of_The_Objects_That_Start_On_It_Each_In_Its_Own_Column()
+    {
+        QueryTreeRow[] rows =
+        [
+        new() { Name = "AllocationOrderPageScanner", Label = "Page Scanner", Depth = 2, OuterLabels = [new("Row Scanner")] },
+        new() { Name = "Page", Label = "Buffer", Depth = 4, OuterLabels = [new("Page Handle")] },
+        new() { Name = "Latch State", Depth = 4 },
+        new() { Name = "Page", Label = "Buffer", Depth = 4, OuterLabels = [new("Next Page Handle")] },
+        new() { Name = "Count", Depth = 0 }
+        ];
+
+        Assert.Equal((4, 4, 2, 2, "1,0", "Next Page Handle", "0,2,4"),
+                     (QueryTreeRowLabel.GetSpan(rows, 0, 0),
+                      QueryTreeRowLabel.GetSpan(rows, 0),
+                      QueryTreeRowLabel.GetSpan(rows, 1, 2),
+                      QueryTreeRowLabel.GetSpan(rows, 1),
+                      $"{QueryTreeRowLabel.GetLabelIndex(rows, 2, 2)},{QueryTreeRowLabel.GetLabelIndex(rows, 2, 0)}",
+                      QueryTreeRowLabel.GetText(rows[3], 2),
+                      string.Join(",", rows.Take(3).Select(QueryTreeRowLabel.GetLineDepth))));
+    }
+
+    [Fact]
     public void A_Label_Does_Not_Reach_Past_A_Row_Outside_It()
     {
         QueryTreeRow[] rows =

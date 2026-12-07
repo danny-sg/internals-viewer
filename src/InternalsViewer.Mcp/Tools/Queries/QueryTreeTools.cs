@@ -468,7 +468,7 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
     }
 
     private static string GetRowName(McpQueryTreeRow row)
-        => string.Join(' ', new[] { row.Label, row.Index, row.Name }.Where(p => p.Length > 0));
+        => string.Join(' ', row.OuterLabels.AsEnumerable().Reverse().Concat([row.Label, row.Index, row.Name]).Where(p => p.Length > 0));
 
     private static TracePoint? GetPlayhead(TraceResult trace, McpQueryTree tree, string playhead)
     {

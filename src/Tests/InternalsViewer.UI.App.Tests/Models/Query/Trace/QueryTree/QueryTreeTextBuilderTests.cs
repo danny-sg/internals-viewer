@@ -200,6 +200,28 @@ public class QueryTreeTextBuilderTests
     }
 
     [Fact]
+    public void The_Label_Of_An_Object_With_No_Title_Row_Takes_Its_Own_Line_Above_The_Label_Of_Its_First_Row()
+    {
+        var node = Node(1,
+                        "A",
+                        new QueryTreeRow
+                        {
+                            Label = "Buffer",
+                            Name = "Page",
+                            Detail = "1:18976",
+                            Depth = 2,
+                            OuterLabels = [new QueryTreeOuterLabel("Page Handle")]
+                        },
+                        new QueryTreeRow { Name = "Latch State", Detail = "Shared", Depth = 2 });
+
+        Assert.Equal(Text("Page Handle",
+                          "|- Buffer",
+                          "   |- Page        | 1:18976",
+                          "   |- Latch State | Shared"),
+                     new QueryTreeTextBuilder(Scene([node], [])).GetRowsText(node, 0, 2));
+    }
+
+    [Fact]
     public void A_Laid_Out_Scene_Keeps_The_Tree_And_Links_For_The_Copy()
     {
         List<QueryTreeLayoutItem> items =

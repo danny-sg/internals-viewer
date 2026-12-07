@@ -12,6 +12,15 @@ public sealed partial class TraceCompileTree
 
     public bool IsChanged(TraceCompileWatch watch, TracePosition after, TracePosition to) => GetChanges(watch, after, to).Any();
 
+    public TraceCompileWatchPath? GetWatchPath(TraceCompileWatchChain chain, TracePosition at)
+    {
+        var path = GetWatchPath(chain.Watches, at);
+
+        return path is not null && chain.Offsets.Length > 0
+            ? path with { Offsets = [.. path.Offsets, .. chain.Offsets], Length = chain.Length }
+            : path;
+    }
+
     public TraceCompileWatchPath? GetWatchPath(List<TraceCompileWatch> watches, TracePosition at)
     {
         if (watches.Count == 0)

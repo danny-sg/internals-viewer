@@ -354,7 +354,8 @@ internal abstract partial class TraceCompileSnapshotBuilder
         {
             var memory = new MemoryHistoryReader(Tree.Store, position);
 
-            string? ReadVtableClass(ulong slot) => memory.TryRead(slot, out ulong vtable) && vtable != 0 ? Tree.GetVtableClass(vtable) : null;
+            string? ReadVtableClass(ulong slot)
+                => memory.TryRead(slot, out ulong vtable) && vtable != 0 ? Tree.GetVtableClass(vtable) : null;
 
             if (ReadVtableClass(address) is { } vtableClass && ReadVtableClass(address - PointerSize) == vtableClass)
             {
@@ -423,19 +424,40 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
         private void MarkUnusedProperties()
         {
-            foreach (var item in Items.Values.Where(i => i.Address != 0))
+            foreach (var item in Items.Values)
             {
                 foreach (var name in Definition.GetProperties(GetRuleClasses(item.LayoutClass)))
                 {
-                    if (!Fields.IsShown(item.ObjectPath, item.LayoutClass, name)
-                        && FindField(item.LayoutClass, name) is
-                            { Structure: null, IsArray: false, IsObjectArray: false, IsPointerArray: false } field
-                        && !Tree.HasRunValue(Root, item.Address + (ulong)field.Offset, field, At))
+                    if (!Fields.IsShown(item.ObjectPath, item.LayoutClass, name) && IsUnusedProperty(item, name))
                     {
                         item.UnusedFields.Add(name);
                     }
                 }
             }
+        }
+
+        private bool IsUnusedProperty(Item item, string name)
+        {
+            if (FindField(item.LayoutClass, name) is not { IsArray: false, IsObjectArray: false, IsPointerArray: false } field)
+            {
+                return false;
+            }
+
+            return item.Address != 0
+                ? !HasRunValue(item.Address + (ulong)field.Offset, field, At)
+                : item.RunAddresses.Count > 0
+                  && !item.RunAddresses.Exists(a => HasRunValue(a.Address + (ulong)field.Offset, field, a.Position));
+        }
+
+        private bool HasRunValue(ulong slot, MemoryField field, TracePosition at)
+        {
+            if (field.Structure is not { } structure)
+            {
+                return Tree.HasRunValue(Root, slot, field, at);
+            }
+
+            return Definition.GetCachedValue(GetRuleClasses(structure)) is not { } rule
+                   || Tree.HasRunValue(Root, slot, field.Length, at, m => ReadCachedValue(m, slot, structure, rule) is { Length: > 0 });
         }
 
         private void AddEmptyLinks(Item item, string className, int depth)
@@ -1101,13 +1123,15 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
                 for (var slot = 0; slot < slotCount; slot++)
                 {
-                    var variant = slot < live ? stack + (ulong)(slot * Layout.RowBuffer.EntryField.Length) : 0;
+                    var address = stack == 0 ? 0 : stack + (ulong)(slot * Layout.RowBuffer.EntryField.Length);
+
+                    var variant = slot < live ? address : 0;
 
                     var producer = variant != 0 && current >= 0 && GetProducer(depths, current, slot) is { } index
                         ? instructions[index]
                         : null;
 
-                    AddStackSlot(executor, field, slot, variant, program, producer);
+                    AddStackSlot(executor, field, slot, address, variant, program, producer);
                 }
             }
         }
@@ -1140,7 +1164,13 @@ internal abstract partial class TraceCompileSnapshotBuilder
             return instructions.Select(i => i?.Depth is { IsKnown: true } known ? known.SlotCount : 0).DefaultIfEmpty().Max();
         }
 
-        private void AddStackSlot(Item executor, MemoryField field, int slot, ulong variant, Item program, Item? producer)
+        private void AddStackSlot(Item executor,
+                                  MemoryField field,
+                                  int slot,
+                                  ulong address,
+                                  ulong variant,
+                                  Item program,
+                                  Item? producer)
         {
             var key = GetLinkKey(executor.Key, field.Offset * MaximumElements + slot, 0);
 
@@ -1174,7 +1204,8 @@ internal abstract partial class TraceCompileSnapshotBuilder
                 Value = value,
                 ValueType = type?.ToString(),
                 IsData = value is not null,
-                IsHeld = locator is { Length: 0 }
+                IsHeld = locator is { Length: 0 },
+                Watch = GetWatch(address, Layout.RowBuffer.EntryField.Length)
             };
 
             Items[key] = item;

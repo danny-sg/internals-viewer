@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using InternalsViewer.Internals.Metadata.Internals;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
@@ -113,6 +114,10 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
 
     internal Func<ulong, int, string?> GetColumnName { get; private init; } = (_, _) => null;
 
+    internal Func<ulong, int, TypeInfo?> GetKeyType { get; private init; } = (_, _) => null;
+
+    internal Func<ulong, bool> IsCompressed { get; private init; } = _ => false;
+
     internal Func<ulong, string?> GetStaticClass { get; private init; } = _ => null;
 
     internal IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)> Writers { get; private init; } = [];
@@ -162,7 +167,9 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
                                          Func<int, string?>? getObjectName = null,
                                          Func<ulong, int, string?>? getColumnName = null,
                                          Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null,
-                                         Func<ulong, string?>? getStaticClass = null)
+                                         Func<ulong, string?>? getStaticClass = null,
+                                         Func<ulong, int, TypeInfo?>? getKeyType = null,
+                                         Func<ulong, bool>? isCompressed = null)
     {
         var thread = compile.ThreadId;
 
@@ -185,7 +192,7 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
 
         if (shutdown is not null && windowStages.FindIndex(s => s.Role == TraceStageRole.Run) is >= 0 and var run)
         {
-            windowStages[run] = windowStages[run] with { Span = windowStages[run].Span with { To = shutdown.Span.To } };
+            windowStages[run] = windowStages[run] with { Span = windowStages[run].Span with { To = shutdown.Span.From } };
         }
 
         var rowPoints = windowStages.Find(s => s.Role == TraceStageRole.Run) is { } runStage
@@ -243,7 +250,9 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
             GetObjectName = getObjectName ?? (_ => null),
             GetColumnName = getColumnName ?? ((_, _) => null),
             GetSortPages = getSortPages ?? (_ => []),
-            GetStaticClass = getStaticClass ?? (_ => null)
+            GetStaticClass = getStaticClass ?? (_ => null),
+            GetKeyType = getKeyType ?? ((_, _) => null),
+            IsCompressed = isCompressed ?? (_ => false)
         };
     }
 
@@ -388,10 +397,14 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
             return Clamp(position);
         }
 
-        var span = Stages[root].Span;
+        var from = Stages[root].Span.From.Position;
 
-        return position < span.From.Position ? span.From.Position : position > span.To.Position ? span.To.Position : position;
+        var to = GetEnd(root);
+
+        return position < from ? from : position > to ? to : position;
     }
+
+    public TracePosition GetEnd(int root) => Stages[root].Role == TraceStageRole.Run ? ToPosition : Stages[root].Span.To.Position;
 
     public TraceCompileSnapshot GetSnapshot(TracePosition position,
                                             int root = AllStages,
@@ -489,6 +502,8 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
         RunMaps.Clear();
 
         RunObjects.Clear();
+
+        RunLoadedValues.Clear();
     }
 
     private TraceCompileSnapshotBuilder CreateBuilder(TracePosition position,

@@ -188,6 +188,17 @@ public class EngineLayoutTests
                      (reference.StorageTypeField.Offset, reference.StorageTypeDetailsField.Offset, reference.StorageColumnIdField.Offset));
     }
 
+    [Theory]
+    [InlineData("layout_16_0_0_0", 0xFFFFFFFFUL, "None")]
+    [InlineData("layout_17_0_0_0", 0xFFFFFFFFUL, "None")]
+    [InlineData("layout_17_0_0_0", 111UL, "111")]
+    public void A_B_Tree_Manager_Slot_Reads_As_None_When_It_Holds_No_Entry(string name, ulong value, string expected)
+    {
+        var layout = EngineLayout.All.Single(l => l.Name == name);
+
+        Assert.Equal(expected, layout.GetStructure("BTreeMgr").Get("Slot").Format?.GetText(layout, value));
+    }
+
     [Fact]
     public void A_Field_Whose_Type_Is_Not_A_Structure_Is_Refused()
     {

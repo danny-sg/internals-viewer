@@ -166,8 +166,8 @@ public class TraceCompileDefinitionTests
     }
 
     [Fact]
-    public void A_Buffer_Lists_Only_Its_Latch_State()
-        => Assert.Equal(["Latch State"], TraceCompileDefinition.Default.GetProperties(["BUF"]));
+    public void A_Buffer_Lists_Its_Page_Then_Its_Latch_State()
+        => Assert.Equal(["Page", "Latch State"], TraceCompileDefinition.Default.GetProperties(["BUF"]));
 
     [Fact]
     public void A_Hash_Partition_Lists_Only_Its_Row_Count()
@@ -309,6 +309,24 @@ public class TraceCompileDefinitionTests
     [InlineData("Query Run", true)]
     public void The_Statement_Leads_To_Its_Output_Program_Until_The_Output_Executor_Does(string stage, bool expected)
         => Assert.Equal(expected, TraceCompileDefinition.Default.IsSkipped(stage, ["CStmtSelect"], "Output Program"));
+
+    [Theory]
+    [InlineData("CRangeEnumeratorSingle", "Range Interval", "Iterator Build", false)]
+    [InlineData("CRangeEnumeratorSingle", "Range Interval", "Execution Setup", true)]
+    [InlineData("CRangeEnumeratorSingle", "Range Interval", "Query Run", true)]
+    [InlineData("CValSetRange", "Range Interval", "Execution Setup", true)]
+    [InlineData("CValSetRange", "Range Interval", "Query Run", true)]
+    [InlineData("CValSetRange", "Rowset", "Execution Setup", false)]
+    [InlineData("CValSetRange", "Rowset", "Query Run", false)]
+    public void A_Range_Leaves_Out_Its_Interval_Once_It_Executes_But_Keeps_The_Rowset_It_Sets(string className,
+                                                                                            string field,
+                                                                                            string stage,
+                                                                                            bool expected)
+        => Assert.Equal(expected, TraceCompileDefinition.Default.IsSkipped(stage, [className], field));
+
+    [Fact]
+    public void A_Range_Interval_Program_Starts_Off_In_The_Query_Run()
+        => Assert.True(TraceCompileDefinition.Default.IsStartedOff("Query Run", ["CRangeInterval"], "Program"));
 
     [Fact]
     public void A_Seek_Owns_The_Executor_That_Works_Out_Its_Range()
@@ -628,8 +646,10 @@ public class TraceCompileDefinitionTests
     [Theory]
     [InlineData("Query Run", true)]
     [InlineData("Execution Setup", false)]
-    public void A_Run_Keeps_The_Statement_Output_Executor_Only_When_It_Reads_It(string stage, bool expected)
-        => Assert.Equal(expected, TraceCompileDefinition.Default.IsUsedField(stage, ["CXStmtQuery"], "Output Executor"));
+    public void A_Run_Collapses_The_Statement_Output_Executor_When_It_Does_Not_Read_It(string stage, bool expected)
+        => Assert.Equal((expected, false),
+                        (TraceCompileDefinition.Default.IsCollapseUnusedField(stage, ["CXStmtQuery"], "Output Executor"),
+                         TraceCompileDefinition.Default.IsUsedField(stage, ["CXStmtQuery"], "Output Executor")));
 
     [Fact]
     public void A_Client_Row_Sends_Without_A_Box_For_Where_It_Sends()
@@ -727,11 +747,11 @@ public class TraceCompileDefinitionTests
     [Fact]
     public void A_Field_Line_From_The_User_File_Embeds_What_The_Field_Leads_To()
     {
-        var definition = TraceCompileDefinition.Read("user.definition.psv", "Version|All\r\nField|KeyRangeObject|Start Key|Embed\r\n");
+        var definition = TraceCompileDefinition.Read("user.definition.psv", "Version|All\r\nField|SearchInfo|Key Bindings|Embed\r\n");
 
         Assert.Equal((true, false),
-                     (definition.IsEmbedded(["KeyRangeObject"], "Start Key"),
-                      TraceCompileDefinition.Default.IsEmbedded(["KeyRangeObject"], "Start Key")));
+                     (definition.IsEmbedded(["SearchInfo"], "Key Bindings"),
+                      TraceCompileDefinition.Default.IsEmbedded(["SearchInfo"], "Key Bindings")));
     }
 
     [Fact]

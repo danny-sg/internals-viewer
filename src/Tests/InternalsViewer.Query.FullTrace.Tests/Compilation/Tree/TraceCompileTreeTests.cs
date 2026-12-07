@@ -1,4 +1,6 @@
+using System.Data;
 using InternalsViewer.Internals.Engine.Address;
+using InternalsViewer.Internals.Metadata.Internals;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
@@ -1414,9 +1416,10 @@ public class TraceCompileTreeTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_Run_Shows_The_Statement_Output_Executor_Only_When_It_Reads_It(bool isRead)
+    [InlineData(170UL, false)]
+    [InlineData(260UL, true)]
+    [InlineData(null, true)]
+    public void A_Run_Collapses_The_Statement_Output_Executor_Unless_The_Run_Reads_It(ulong? readAt, bool isCollapsed)
     {
         const ulong Statement = Top;
 
@@ -1427,7 +1430,7 @@ public class TraceCompileTreeTests
                                     (130, Executor + 0x10, BitConverter.GetBytes(Compiled)),
                                     (130, Statement + 0xD0, BitConverter.GetBytes(Executor)),
                                     (160, Statement + 0x0C, [1])],
-                                   isRead ? [(170, Executor + 0x10, 8)] : [],
+                                   readAt is { } at ? [(at, Executor + 0x10, 8)] : [],
                                    Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)));
 
         Dictionary<ulong, string> classes = new() { [Statement] = "CXStmtSelect", [Executor] = "CEsExec" };
@@ -1448,7 +1451,10 @@ public class TraceCompileTreeTests
 
         var snapshot = tree.GetSnapshot(At(160), 2);
 
-        Assert.Equal((true, isRead), (Contains(snapshot, Statement), snapshot.Nodes.Any(n => n.Address == Executor)));
+        var executor = snapshot.Nodes.Single(n => n.Address == Executor);
+
+        Assert.Equal((true, isCollapsed, (long?)executor.Key),
+                     (Contains(snapshot, Statement), executor.IsContainerCollapsed, executor.PanelRoot));
     }
 
     [Fact]
@@ -1685,8 +1691,8 @@ public class TraceCompileTreeTests
 
         var manager = nodes.Single(n => n.Address == Value);
 
-        Assert.Equal((session.Key, "B-Tree Manager", "BTreeMgr", false),
-                     (manager.Parent, manager.Field, manager.LayoutClass, session.Properties.Exists(p => p.Name == "B-Tree Manager")));
+        Assert.Equal((session.Key, "User Information", "BTreeMgr", false),
+                     (manager.Parent, manager.Field, manager.LayoutClass, session.Properties.Exists(p => p.Name == "User Information")));
     }
 
     [Fact]
@@ -1696,28 +1702,28 @@ public class TraceCompileTreeTests
 
         var session = nodes.Single(n => n.Address == Child);
 
-        var manager = nodes.Single(n => n.Field == "B-Tree Manager");
+        var manager = nodes.Single(n => n.Field == "User Information");
 
         Assert.Equal((session.Key, 0UL, "BTreeMgr", false),
-                     (manager.Parent, manager.Address, manager.LayoutClass, session.Properties.Exists(p => p.Name == "B-Tree Manager")));
+                     (manager.Parent, manager.Address, manager.LayoutClass, session.Properties.Exists(p => p.Name == "User Information")));
     }
 
     [Fact]
     public void A_Run_Shows_An_Untyped_Pointer_That_Is_Never_Set_During_The_Run_Blank()
     {
-        var nodes = GetManagerSnapshot(320, Memory.History.MemoryHistoryStoreHelper.Calls((1, 400)));
+        var nodes = GetManagerSnapshot(270, Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)));
 
         var session = nodes.Single(n => n.Address == Child);
 
         Assert.Equal(("", false),
-                     (session.Properties.SingleOrDefault(p => p.Name == "B-Tree Manager")?.Value,
-                      nodes.Exists(n => n.Field == "B-Tree Manager")));
+                     (session.Properties.SingleOrDefault(p => p.Name == "User Information")?.Value,
+                      nodes.Exists(n => n.Field == "User Information")));
     }
 
     [Fact]
     public void A_Run_Turns_Off_A_Pointer_That_Is_Never_Set_During_The_Run()
     {
-        var nodes = GetManagerSnapshot(150, Memory.History.MemoryHistoryStoreHelper.Calls((1, 400)), sessionSetAt: 320);
+        var nodes = GetManagerSnapshot(150, Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)), sessionSetAt: 270);
 
         var rowset = nodes.Single(n => n.Address == Rowset);
 
@@ -1731,8 +1737,8 @@ public class TraceCompileTreeTests
     public void A_Pointer_Never_Set_During_The_Run_Shows_An_Empty_Row_Without_A_Node_When_Turned_On()
     {
         var nodes = GetManagerSnapshot(150,
-                                       Memory.History.MemoryHistoryStoreHelper.Calls((1, 400)),
-                                       sessionSetAt: 320,
+                                       Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)),
+                                       sessionSetAt: 270,
                                        isSessionShown: true);
 
         var rowset = nodes.Single(n => n.Address == Rowset);
@@ -1767,7 +1773,7 @@ public class TraceCompileTreeTests
 
         var session = nodes.Single(n => n.Field == "Data Set Session");
 
-        var manager = nodes.SingleOrDefault(n => n.Field == "B-Tree Manager");
+        var manager = nodes.SingleOrDefault(n => n.Field == "User Information");
 
         Assert.Equal((session.Key, 0UL, "BTreeMgr", true), (manager?.Parent, manager?.Address, manager?.LayoutClass, manager?.IsEmpty));
     }
@@ -1869,7 +1875,7 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Run_Shows_An_Unused_Output_Executor_Once_Its_Field_Is_Turned_On()
+    public void A_Run_Keeps_An_Unused_Output_Executor_Whether_Or_Not_Its_Field_Is_Turned_On()
     {
         const ulong Statement = Top;
 
@@ -1912,7 +1918,7 @@ public class TraceCompileTreeTests
 
         var shown = tree.GetSnapshot(At(160), 2, fields).Nodes;
 
-        Assert.Equal((false, "Statement,Output Executor,Query Scan", true, "Statement,Query Scan"),
+        Assert.Equal((true, "Statement,Query Scan", true, "Statement,Query Scan"),
                      (unused.Any(n => n.Address == Executor),
                       string.Join(",", unused.Single(n => n.Address == Statement).UnusedFields),
                       shown.Any(n => n.Address == Executor),
@@ -2069,12 +2075,12 @@ public class TraceCompileTreeTests
                                               return [new TracePoint(At(175), 0), new TracePoint(At(185), 0)];
                                           });
 
-        Assert.Equal((At(175), At(160), At(300), 2),
+        Assert.Equal((At(175), At(160), At(250), 2),
                      (tree.GetResultPoint(2).Position, asked.From, asked.To, tree.RowPoints.Count));
     }
 
     [Fact]
-    public void The_Query_Run_Lasts_Until_Shutdown_Ends()
+    public void The_Query_Run_Lasts_Until_Shutdown_Starts_And_Its_Trace_Until_Shutdown_Ends()
     {
         TraceStage[] stages =
         [
@@ -2086,7 +2092,8 @@ public class TraceCompileTreeTests
 
         var tree = BuildTree(Build([], []), [], stages);
 
-        Assert.Equal((At(300), At(300), 3), (tree.ToPosition, tree.Stages[2].Span.To.Position, tree.Stages.Count));
+        Assert.Equal((At(300), At(250), At(300), 3),
+                     (tree.ToPosition, tree.Stages[2].Span.To.Position, tree.GetEnd(2), tree.Stages.Count));
     }
 
     [Fact]
@@ -2366,6 +2373,20 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Stack_Slot_Watches_Its_Own_Bytes()
+    {
+        var tree = BuildInRowExecution(isRun: true);
+
+        var snapshot = tree.GetSnapshot(At(155), 2, fields: ShowEvaluationStack);
+
+        var executor = snapshot.Nodes.Single(n => n.Name == "CEsExec");
+
+        var watches = new TraceCompileWatchMap(snapshot.Nodes).GetWatches(executor, "Evaluation Stack", 0);
+
+        Assert.Equal(new[] { (Stack, 0x20) }, watches.Select(w => GetWatchAddress(tree, w)));
+    }
+
+    [Fact]
     public void A_Range_Key_Shows_The_Value_It_Points_At_Until_The_Stack_Is_Gone()
     {
         var store = Build([Block(Value, 0x90, 150), Block(Range, 0x28, 150), Block(Stack, 0x20, 160, 170)],
@@ -2427,6 +2448,38 @@ public class TraceCompileTreeTests
         => field ??= EngineLayoutReader.Read("Test",
                                              new StringReader(DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"))
                                                               + "\nCQScanMergeJoinNew|Test Parameter|0x1E0|8|*CValParamNth||\n"));
+
+    [Fact]
+    public void An_Embedded_Variant_Shown_As_A_Property_Shows_Its_Value_In_Its_Own_Type()
+    {
+        var store = Build([Block(Iterator, 0x200, 140)],
+                          [(150, Iterator + 0x1E0, [0x00, 0x68]),
+                           (150, Iterator + 0x1E8, BitConverter.GetBytes(1L)),
+                           (170, Iterator + 0x1E0, [0x03])])
+            .WithLayout(VariantPropertyLayout);
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          GetRunStages(),
+                                          [Construct(Iterator, "CQScanMergeJoinNew", 140)],
+                                          (_, _) => null);
+
+        string? GetResult(ulong position)
+            => tree.GetSnapshot(At(position), 2, ShowTestResult)
+                   .Nodes.Single(n => n.Address == Iterator)
+                   .Properties.SingleOrDefault(p => p.Name == "Test Result")?.Value;
+
+        Assert.Equal(("True", "NULL"), (GetResult(160), GetResult(180)));
+    }
+
+    private static TraceCompileFields ShowTestResult { get; } =
+        new(new Dictionary<string, IReadOnlySet<string>> { ["CQScanMergeJoinNew"] = new HashSet<string> { "Test Result" } },
+            new Dictionary<string, IReadOnlySet<string>>());
+
+    private static EngineLayout VariantPropertyLayout
+        => field ??= EngineLayoutReader.Read("Test",
+                                             new StringReader(DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"))
+                                                              + "\nCQScanMergeJoinNew|Test Result|0x1E0|0x20|CXVariant||\n"));
 
     [Fact]
     public void A_Parameter_Type_Is_Listed_Although_Only_Its_First_Four_Bytes_Are_Written()
@@ -2562,6 +2615,23 @@ public class TraceCompileTreeTests
                       value.Detail,
                       value.LinkValues.GetValueOrDefault("Value")));
     }
+
+    [Fact]
+    public void A_Row_Buffer_Slot_Watches_Its_Bytes_Through_The_Pointer_To_The_Buffer()
+    {
+        var tree = BuildExecution(isRun: true);
+
+        var snapshot = tree.GetSnapshot(At(160), 2);
+
+        var buffer = snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer");
+
+        var watches = new TraceCompileWatchMap(snapshot.Nodes).GetWatches(buffer, "Slots", 0);
+
+        Assert.Equal(new[] { (RowBuffer, 0x20), (Iterator + 0x80, 8) }, watches.Take(2).Select(w => GetWatchAddress(tree, w)));
+    }
+
+    private static (ulong Address, int Length) GetWatchAddress(TraceCompileTree tree, TraceCompileWatch watch)
+        => (tree.Store.Blocks[watch.Block].Address + (ulong)watch.Offset, watch.Length);
 
     [Fact]
     public void A_Row_Buffer_Stays_A_Row_Buffer_When_An_Object_Starts_At_Its_Address()
@@ -3113,7 +3183,7 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
-    public void A_Range_Element_Names_The_Range_It_Leads_To_And_Lists_Its_First_Range_Index()
+    public void A_Range_Element_Names_The_Range_It_Leads_To_And_Lists_Its_Range_Index()
     {
         var snapshot = BuildMultiRange();
 
@@ -3127,7 +3197,7 @@ public class TraceCompileTreeTests
         var isAddress = elements.Any(e => e.Cells.Single(c => c.Name == "Range").Address is not null);
 
         Assert.Equal(("CRangeEnumeratorSingle,CRangeEnumeratorSingle,CRangeEnumeratorSingle", "0,1,2", false),
-                     (GetCells("Range"), GetCells("First Range Index"), isAddress));
+                     (GetCells("Range"), GetCells("Range Index"), isAddress));
     }
 
     [Fact]
@@ -3628,6 +3698,48 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void An_Object_Is_Its_Declared_Class_Only_When_Its_Class_Is_The_One_Its_Field_Declares()
+    {
+        const ulong HeapRow = 0x1F4_0003_8000;
+
+        const ulong Handle = 0x1F4_0003_A000;
+
+        const ulong Buffer = 0x1F4_0003_C000;
+
+        var store = Build([Block(Iterator, 0xE8, 140),
+                           Block(Rowset, 0x110, 140),
+                           Block(HeapRow, 0x658, 140),
+                           Block(Handle, 0xC0, 140),
+                           Block(Buffer, 0xC0, 140)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
+                           (150, Rowset + 0xB8, BitConverter.GetBytes(HeapRow)),
+                           (150, HeapRow + 0x40, BitConverter.GetBytes(Handle)),
+                           (150, Handle + 0x18, BitConverter.GetBytes(Buffer)),
+                           (150, Buffer + 0xA8, BitConverter.GetBytes(0x10UL))]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "RowsetNewSS",
+            [HeapRow] = "HeapRowObject",
+            [Handle] = "PageHandle",
+            [Buffer] = "BUF"
+        };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          GetRunStages(),
+                                          [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var nodes = tree.GetSnapshot(At(160), 2).Nodes;
+
+        Assert.Equal((false, true, true),
+                     (nodes.Single(n => n.Name == "HeapRowObject").IsDeclaredClass,
+                      nodes.Single(n => n.Name == "PageHandle").IsDeclaredClass,
+                      nodes.Single(n => n.Name == "BUF").IsDeclaredClass));
+    }
+
+    [Fact]
     public void A_Page_Handle_Shows_Its_Pages_With_Their_Page_Addresses()
     {
         const ulong HeapRow = 0x1F4_0003_8000;
@@ -3657,7 +3769,10 @@ public class TraceCompileTreeTests
                                           [Construct(Iterator, "CQScanTableScanNew", 140)],
                                           (a, _) => classes.GetValueOrDefault(a));
 
-        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>> { ["PageHandle"] = new HashSet<string> { "Page" } },
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["PageHandle"] = new HashSet<string> { "IAM Page", "Page" }
+                                            },
                                             new Dictionary<string, IReadOnlySet<string>>());
 
         var handle = tree.GetSnapshot(At(160), 1, fields).Nodes.Single(n => n.Name == "PageHandle");
@@ -3689,9 +3804,9 @@ public class TraceCompileTreeTests
                            (150, HeapRow + 0x40, BitConverter.GetBytes(Handle)),
                            (150, Handle + 0x18, BitConverter.GetBytes(Buffer)),
                            (150, Buffer + 0xA8, BitConverter.GetBytes(0x10UL)),
-                           (150, Handle + 0x88, new byte[6]),
+                           (150, Buffer + 0x70, new byte[6]),
                            .. setAt is { } position
-                               ? [(position, Handle + 0x88, new byte[] { 0x22, 0x0B, 0, 0, 1, 0 })]
+                               ? [(position, Buffer + 0x70, new byte[] { 0x24, 0x4A, 0, 0, 1, 0 })]
                                : Array.Empty<(ulong, ulong, byte[])>()]);
 
         Dictionary<ulong, string> classes = new()
@@ -3708,9 +3823,9 @@ public class TraceCompileTreeTests
                                           [Construct(Iterator, "CQScanTableScanNew", 140)],
                                           (a, _) => classes.GetValueOrDefault(a));
 
-        var handle = tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Name == "PageHandle");
+        var buffer = tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Name == "BUF");
 
-        Assert.Equal((isOff, !isOff), (handle.UnusedFields.Contains("IAM Page"), handle.Properties.Exists(p => p.Name == "IAM Page")));
+        Assert.Equal((isOff, !isOff), (buffer.UnusedFields.Contains("Page"), buffer.Properties.Exists(p => p.Name == "Page")));
     }
 
     [Fact]
@@ -3980,11 +4095,43 @@ public class TraceCompileTreeTests
         Assert.Equal((false, false, true), (rowset.IsHoldingOnly, row.IsHoldingOnly, session.IsHoldingOnly));
     }
 
-    private static TraceCompileTree BuildHeapRowCopies(bool isCurrentRowSet, ulong? heapRowBlock = null, bool isRun = false)
+    [Theory]
+    [InlineData(false, 150, true)]
+    [InlineData(true, 150, false)]
+    [InlineData(false, 162, true)]
+    [InlineData(true, 162, false)]
+    public void A_Predicate_Result_Is_Off_Unless_An_Evaluation_Sets_It_During_The_Run(bool isEvaluated,
+                                                                                       ulong sessionLinkedAt,
+                                                                                       bool isUnused)
+    {
+        var tree = BuildHeapRowCopies(isCurrentRowSet: true,
+                                      isRun: true,
+                                      isPredicateEvaluated: isEvaluated,
+                                      sessionLinkedAt: sessionLinkedAt);
+
+        var sessions = new[] { At(160), At(170) }.Select(a => tree.GetSnapshot(a, 2).Nodes.Single(n => n.Name == "HeapDataSetSession"))
+                                                 .ToList();
+
+        Assert.All(sessions,
+                   s => Assert.Equal((isUnused, !isUnused),
+                                     (s.UnusedFields.Contains("Predicate Result"), s.Properties.Any(p => p.Name == "Predicate Result"))));
+    }
+
+    private static TraceCompileTree BuildHeapRowCopies(bool isCurrentRowSet,
+                                                       ulong? heapRowBlock = null,
+                                                       bool isRun = false,
+                                                       bool isPredicateEvaluated = false,
+                                                       ulong sessionLinkedAt = 150)
     {
         const ulong Session = 0x1F4_0003_8000;
 
         const ulong PageBuffer = 0x1F4_0003_C000;
+
+        const byte NullStatus = 3;
+
+        const byte BitType = 0x68;
+
+        var predicateResult = Session + (ulong)EngineLayout.Latest.GetStructure("HeapDataSetSession").Get("Predicate Result").Offset;
 
         var heapRow = heapRowBlock ?? Session + 0x368;
 
@@ -4002,14 +4149,18 @@ public class TraceCompileTreeTests
 
         var store = Build([.. blocks],
                           [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
-                           (150, Rowset + 0xB0, BitConverter.GetBytes(Session)),
+                           (sessionLinkedAt, Rowset + 0xB0, BitConverter.GetBytes(Session)),
                            (150, Session + 0xA88, BitConverter.GetBytes(isCurrentRowSet ? heapRow : 0UL)),
                            (150, Rowset + 0xB8, BitConverter.GetBytes(heapRow)),
                            (150, heapRow + 0x70, BitConverter.GetBytes(5UL)),
                            .. isRun
                                ? [.. GetFetchWrites(),
                                   (150UL, heapRow + 0x50, BitConverter.GetBytes(3)),
-                                  (150UL, heapRow + 0x58, BitConverter.GetBytes(PageBuffer))]
+                                  (150UL, heapRow + 0x58, BitConverter.GetBytes(PageBuffer)),
+                                  (150UL, predicateResult, [NullStatus])]
+                               : Array.Empty<(ulong, ulong, byte[])>(),
+                           .. isPredicateEvaluated
+                               ? [(165UL, predicateResult, [0, BitType]), (165UL, predicateResult + 8, BitConverter.GetBytes(1UL))]
                                : Array.Empty<(ulong, ulong, byte[])>()]);
 
         Dictionary<ulong, string> classes = new()
@@ -4839,6 +4990,77 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Key_Range_Hangs_From_The_Session_That_Set_It_With_Only_The_Value_Of_Each_Key_Inside()
+    {
+        var nodes = BuildKeyRange().GetSnapshot(At(160), 1).Nodes;
+
+        var keyRange = nodes.Single(n => n.Address == KeyRange);
+
+        var start = nodes.Single(n => n.Address == Bindings);
+
+        Assert.Equal((nodes.Single(n => n.Address == DataSetSession).Key,
+                      "Key Range",
+                      true,
+                      "Yes"),
+                     (keyRange.Parent,
+                      keyRange.Field,
+                      nodes.Single(n => n.Address == RowScanner).UnusedFields.Contains("Key Range"),
+                      keyRange.Properties.Single(p => p.Name == "Is Equality").Value));
+
+        Assert.Equal((TraceCompileNodeType.EmbeddedObject, keyRange.Key, "Start Key", "Key Value", RuntimeValue, false),
+                     (start.Type,
+                      start.Parent,
+                      start.Field,
+                      string.Join(",", start.Properties.Select(p => p.Name)),
+                      start.Properties.Single().Address,
+                      nodes.Exists(n => n.Parent == start.Key)));
+    }
+
+    [Fact]
+    public void A_Key_Range_Stays_With_The_Session_That_Set_It_While_The_Query_Runs()
+    {
+        var nodes = BuildKeyRange(isRun: true).GetSnapshot(At(170), 2).Nodes;
+
+        var keyRange = nodes.Single(n => n.Address == KeyRange);
+
+        var scanner = nodes.Single(n => n.Address == RowScanner);
+
+        Assert.Equal((nodes.Single(n => n.Address == DataSetSession).Key, true),
+                     (keyRange.Parent, scanner.UnusedFields.Contains("Key Range")));
+    }
+
+    [Fact]
+    public void A_Key_Value_Reads_As_The_First_Key_Column_Of_The_Session_HoBt_And_Is_Empty_While_No_Column_Is_Bound()
+    {
+        var keyType = new TypeInfo { DataType = SqlDbType.Int, MaxLength = sizeof(int) };
+
+        var nodes = BuildKeyRange((h, o) => h == BindingsHoBtId && o == 1 ? keyType : null).GetSnapshot(At(160), 1).Nodes;
+
+        string GetKeyValue(ulong address) => nodes.Single(n => n.Address == address).Properties.Single(p => p.Name == "Key Value").Value;
+
+        Assert.Equal(("1000", string.Empty), (GetKeyValue(Bindings), GetKeyValue(Bindings + 0x100)));
+    }
+
+    [Theory]
+    [InlineData(SqlDbType.Int, sizeof(int), new byte[] { 0x83, 0xE8 }, "1000")]
+    [InlineData(SqlDbType.BigInt, sizeof(long), new byte[] { 0x81, 0x86, 0xA0 }, "100000")]
+    public void A_Key_Value_Of_A_Compressed_HoBt_Reads_In_The_Compressed_Format(SqlDbType dataType,
+                                                                                 short maxLength,
+                                                                                 byte[] key,
+                                                                                 string expected)
+    {
+        var keyType = new TypeInfo { DataType = dataType, MaxLength = maxLength };
+
+        var nodes = BuildKeyRange((h, o) => h == BindingsHoBtId && o == 1 ? keyType : null,
+                                  key: key,
+                                  isCompressed: h => h == BindingsHoBtId)
+                    .GetSnapshot(At(160), 1)
+                    .Nodes;
+
+        Assert.Equal(expected, nodes.Single(n => n.Address == Bindings).Properties.Single(p => p.Name == "Key Value").Value);
+    }
+
+    [Fact]
     public void A_B_Tree_Row_Holds_Its_Page_Context_And_The_Context_Holds_Its_Buffer_On_The_Right()
     {
         var nodes = BuildPageContext().GetSnapshot(At(170), 2).Nodes;
@@ -4951,6 +5173,130 @@ public class TraceCompileTreeTests
                                       [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                       [Construct(Iterator, "CQScanRangeNew", 140)],
                                       (a, _) => classes.GetValueOrDefault(a));
+    }
+
+    [Theory]
+    [InlineData(170, "(1:400:111)")]
+    [InlineData(180, null)]
+    public void A_B_Tree_Manager_Hangs_From_Its_Session_With_The_Entry_Its_Seek_Followed_To_The_Leaf_Until_It_Lets_Go(ulong position,
+                                                                                                                     string? record)
+    {
+        var nodes = BuildBTreeManager().GetSnapshot(At(position), 2).Nodes;
+
+
+        var session = nodes.Single(n => n.Name == "IndexDataSetSession");
+
+        var manager = nodes.Single(n => n.Name == "BTreeMgr");
+
+        Assert.Equal((session.Key, "B-Tree Manager", record), (manager.Parent, manager.Field, manager.Value));
+    }
+
+    private static TraceCompileTree BuildBTreeManager()
+    {
+        const ulong Manager = 0x1F4_0003_E000;
+
+        const int Slot = 111;
+
+        var layout = EngineLayout.Latest;
+
+        ulong GetOffset(string className, string field) => (ulong)layout.GetStructure(className).Get(field).Offset;
+
+        var store = Build([Block(Iterator, 0xE8, 140),
+                           Block(Rowset, 0x110, 140),
+                           Block(DataSetSession, 0x4C8, 140),
+                           Block(Manager, 0x178, 140),
+                           Block(PageBuffer, 0x80, 140)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
+                           (150, Rowset + 0xB0, BitConverter.GetBytes(DataSetSession)),
+                           (150, DataSetSession + GetOffset("IndexDataSetSession", "B-Tree Manager"), BitConverter.GetBytes(Manager)),
+                           (150, Manager + GetOffset("BTreeMgr", "Slot"), BitConverter.GetBytes(-1)),
+                           (150,
+                            PageBuffer + GetOffset("BUF", "Page"),
+                            [.. BitConverter.GetBytes(400), .. BitConverter.GetBytes((ushort)1)]),
+                           (165, Manager + GetOffset("BTreeMgr", "Buffer"), BitConverter.GetBytes(PageBuffer)),
+                           (165, Manager + GetOffset("BTreeMgr", "Slot"), BitConverter.GetBytes(Slot)),
+                           (175, Manager + GetOffset("BTreeMgr", "Buffer"), BitConverter.GetBytes(0UL)),
+                           (175, Manager + GetOffset("BTreeMgr", "Slot"), BitConverter.GetBytes(-1))]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "RowsetNewSS",
+            [DataSetSession] = "IndexDataSetSession",
+            [Manager] = "BTreeMgr"
+        };
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      GetRunStages(),
+                                      [Construct(Iterator, "CQScanRangeNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      getBufferRecord: (a, slot, _) => a == PageBuffer && slot == Slot ? "(1:400:111)" : null);
+    }
+
+    private static TraceCompileTree BuildKeyRange(Func<ulong, int, TypeInfo?>? getKeyType = null,
+                                                  bool isRun = false,
+                                                  byte[]? key = null,
+                                                  Func<ulong, bool>? isCompressed = null)
+    {
+        const ulong EndKey = Bindings + 0x100;
+
+        var value = key ?? BitConverter.GetBytes(1000);
+
+        const ulong Key = RuntimeValue;
+
+        var layout = EngineLayout.Latest;
+
+        ulong GetOffset(string className, string field) => (ulong)layout.GetStructure(className).Get(field).Offset;
+
+        var store = Build([Block(Iterator, 0xE8, 140),
+                           Block(Rowset, 0x110, 140),
+                           Block(DataSetSession, 0x4C8, 140),
+                           Block(RowScanner, 0xD78, 140),
+                           Block(KeyRange, 0x20, 140),
+                           Block(Bindings, 0x28, 140),
+                           Block(EndKey, 0x28, 140),
+                           Block(Key, 4, 140)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
+                           (150, Rowset + 0xB0, BitConverter.GetBytes(DataSetSession)),
+                           (150, DataSetSession + GetOffset("IndexDataSetSession", "Key Range"), BitConverter.GetBytes(KeyRange)),
+                           (150, DataSetSession + GetOffset("IndexDataSetSession", "Row Scanner"), BitConverter.GetBytes(RowScanner)),
+                           (150, DataSetSession + GetOffset("DatasetSession", "HoBt Id"), BitConverter.GetBytes(BindingsHoBtId)),
+                           (155, RowScanner + GetOffset("IndexRowScanner", "Key Range"), BitConverter.GetBytes(KeyRange)),
+                           (150,
+                            RowScanner + GetOffset("IndexRowScanner", "Root Page"),
+                            [.. BitConverter.GetBytes(312), .. BitConverter.GetBytes((ushort)1)]),
+                           (150, KeyRange + GetOffset("KeyRangeObject", "Start Key"), BitConverter.GetBytes(Bindings)),
+                           (150, KeyRange + GetOffset("KeyRangeObject", "End Key"), BitConverter.GetBytes(EndKey)),
+                           (150, KeyRange + GetOffset("KeyRangeObject", "Is Equality"), [1]),
+                           (150,
+                            Bindings + GetOffset("SEBindings", "Column Bindings"),
+                            BitConverter.GetBytes(Bindings + GetOffset("SEBindings", "Key Value"))),
+                           (150, Bindings + GetOffset("SEBindings", "Column Count"), BitConverter.GetBytes(1)),
+                           (150, Bindings + GetOffset("SEBindings", "Key Length"), BitConverter.GetBytes(4)),
+                           (150, Bindings + GetOffset("SEBindings", "Key Value"), BitConverter.GetBytes(Key)),
+                           (150, Bindings + GetOffset("SEBindings", "Key Value Length"), BitConverter.GetBytes((ushort)value.Length)),
+                           (150, EndKey + GetOffset("SEBindings", "Column Count"), BitConverter.GetBytes(0)),
+                           (150, EndKey + GetOffset("SEBindings", "Key Value"), BitConverter.GetBytes(Key)),
+                           (150, EndKey + GetOffset("SEBindings", "Key Value Length"), BitConverter.GetBytes((ushort)4)),
+                           (150, Key, value)]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "RowsetNewSS",
+            [DataSetSession] = "IndexDataSetSession",
+            [RowScanner] = "IndexRowScanner",
+            [KeyRange] = "KeyRangeObject",
+            [Bindings] = "SEBindings",
+            [EndKey] = "SEBindings"
+        };
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      [Construct(Iterator, "CQScanRangeNew", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      getKeyType: getKeyType,
+                                      isCompressed: isCompressed);
     }
 
     [Fact]
@@ -5743,9 +6089,9 @@ public class TraceCompileTreeTests
                                     (150, Iterator + GetOffset("CQScanRowsetNew", "Rowset"), BitConverter.GetBytes(Rowset)),
                                     (150, Rowset + GetOffset("RowsetNewSS", "HoBt Id"), BitConverter.GetBytes(RowsetHoBtId)),
                                     (sessionSetAt, Rowset + GetOffset("RowsetNewSS", "Data Set Session"), BitConverter.GetBytes(Session)),
-                                    (140, Session + GetOffset("IndexDataSetSession", "B-Tree Manager"), new byte[sizeof(ulong)]),
+                                    (140, Session + GetOffset("IndexDataSetSession", "User Information"), new byte[sizeof(ulong)]),
                                     (managerSetAt,
-                                     Session + GetOffset("IndexDataSetSession", "B-Tree Manager"),
+                                     Session + GetOffset("IndexDataSetSession", "User Information"),
                                      BitConverter.GetBytes(Manager)),
                                     (managerSetAt, Iterator + GetOffset("CQScanRangeNew", "Current Range"), BitConverter.GetBytes(1)),
                                     (160, Statement + 0x0C, [1])],
@@ -5782,7 +6128,7 @@ public class TraceCompileTreeTests
 
         var shown = new Dictionary<string, IReadOnlySet<string>>
         {
-            ["IndexDataSetSession"] = new HashSet<string> { "B-Tree Manager" }
+            ["IndexDataSetSession"] = new HashSet<string> { "User Information" }
         };
 
         if (isSessionShown)

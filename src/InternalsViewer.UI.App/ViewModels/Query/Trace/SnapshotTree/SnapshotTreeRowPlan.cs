@@ -25,6 +25,8 @@ internal sealed class SnapshotTreeRowPlan
 
         Expressions = [.. snapshots.Where(n => n.Type == TraceCompileNodeType.CompiledExpression)
                                    .SelectMany(n => n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
+
+        OuterLabels = [];
     }
 
     private SnapshotTreeRowPlan(SnapshotTreeRowPlan owner)
@@ -38,6 +40,8 @@ internal sealed class SnapshotTreeRowPlan
         Titles = owner.Titles;
 
         Expressions = owner.Expressions;
+
+        OuterLabels = owner.OuterLabels;
     }
 
     public Dictionary<long, List<QueryTreeRow>> Rows { get; } = [];
@@ -47,6 +51,8 @@ internal sealed class SnapshotTreeRowPlan
     public Dictionary<(long Source, long Target), int> LinkAnchors { get; } = [];
 
     public Dictionary<long, int> EmbeddedRows { get; } = [];
+
+    public Dictionary<long, QueryTreeOuterLabel> OuterLabels { get; }
 
     private RowContext Context { get; }
 
@@ -688,6 +694,28 @@ internal sealed class SnapshotTreeRowPlan
 
             shift = -1;
         }
+        else if (index is null
+                 && title.ToggleList is null
+                 && IsDeclaredClassTitle(snapshot)
+                 && nestedRows is [_, { Label.Length: > 0 } labelled, ..]
+                 && QueryTreeRowLabel.GetFirstColumn(labelled) == depth)
+        {
+            var outer = new QueryTreeOuterLabel(title.Label) { Open = title.Open, FieldMenu = title.FieldMenu };
+
+            labelled.OuterLabels = [.. labelled.OuterLabels, outer];
+
+            labelled.Offset ??= title.Offset;
+
+            labelled.IsCurrent |= title.IsCurrent;
+
+            labelled.ClearEmbed ??= title.ClearEmbed;
+
+            OuterLabels[snapshot.Key] = outer;
+
+            nestedRows.RemoveAt(0);
+
+            shift = -1;
+        }
         else
         {
             title.IsHeader = true;
@@ -705,6 +733,9 @@ internal sealed class SnapshotTreeRowPlan
 
         AddAnchors(EmbeddedRows, nested.EmbeddedRows, start, shift);
     }
+
+    private static bool IsDeclaredClassTitle(TraceCompileSnapshotNode snapshot)
+        => snapshot is { IsDeclaredClass: true, Value: null, Cells.Count: 0 } && snapshot.Title == snapshot.ObjectClass;
 
     private static void AddAnchors<TKey>(Dictionary<TKey, int> anchors, Dictionary<TKey, int> nested, int start, int shift)
         where TKey : notnull

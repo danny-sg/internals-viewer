@@ -16,6 +16,10 @@ public class IteratorLayoutTests
 
     private const ulong Parent = 0x1F4_0000_3000;
 
+    private const ulong Context = 0x1F4_0000_4000;
+
+    private const ulong PlanObject = 0x1F4_0000_5000;
+
 
     [Theory]
     [InlineData("CQScanHash", IteratorTargetType.Iterator, "CQScanHash")]
@@ -49,6 +53,18 @@ public class IteratorLayoutTests
         var memory = new FakeTraceReplay().Write(Parent + 0x08, Inputs).Write(Inputs, Top).Write(Inputs + 0x08, 0x1234UL);
 
         Assert.Equal([Top], IteratorLayout.GetInputs(memory, Parent, Targets()));
+    }
+
+    [Fact]
+    public void An_Iterator_Points_To_Its_Execution_Context_And_Its_Plan_Object()
+    {
+        var layout = EngineLayout.Latest.Iterator;
+
+        var memory = new FakeTraceReplay().Write(Parent + (ulong)layout.ExecutionContextField.Offset, Context)
+                                          .Write(Parent + (ulong)layout.PlanObjectField.Offset, PlanObject);
+
+        Assert.Equal((Context, PlanObject),
+                     (IteratorLayout.GetExecutionContext(memory, Parent), IteratorLayout.GetPlanObject(memory, Parent)));
     }
 
     private static Dictionary<ulong, IteratorTarget> Targets()

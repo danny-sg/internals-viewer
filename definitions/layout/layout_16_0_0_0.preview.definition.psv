@@ -91,6 +91,9 @@ HeapFragment|Row Lock Owner|0x78|8|*LockOwner||HeapFragment::HeapFragment,HeapFr
 HeapFragment|Page Handle|0x10|8|*PageHandle||HeapDataSetSession::GetNextRowValuesInternal
 PageHandle|Buffer|0x18|8|*BUF||FixPageNotThruLinkage
 HeapRowScanner|Page Scanner|0x28|8|*PageScanner||HeapPageManager::CreateScanner,HeapRowScanner::EndScan
+HeapDataSetSession|Predicate Result|0xAC8|0x20|CXVariant||CEsExec::GeneralEval4,HeapDataSetSession::Init
+IndexDataSetSession|Predicate Result|0x3F8|0x20|CXVariant||CEsExec::GeneralEval4,IndexDataSetSession::InitializeCommon
+IndexDataSetSession|B-Tree Manager|0x2F8|8|*BTreeMgr||IndexDataSetSession::InitializeCommon,DatasetSession::Create
 IndexPageManager|Execution Context|0x08|8|*DatasetExecContext||IndexPageManager::WakeUp
 IndexPageManager|B-Tree Manager|0x10|8|*BTreeMgr||IndexDataSetSession::Initialize
 IndexPageManager|Handle Version|0x40|4|Number||IndexPageManager::GetPageWithKey,IndexPageManager::GetNextPage
@@ -98,6 +101,7 @@ IndexPageManager|Read Ahead B-Tree Manager|0x68|8|*BTreeMgr||IndexRowScanner::St
 BTreeMgr|Execution Context|0x08|8|*DatasetExecContext||BTreeMgr::Init
 BTreeMgr|Statistics|0x10|8|Pointer||BTreeMgr::Init
 BTreeMgr|Buffer|0x18|8|*BUF||BTreeMgr::Seek,IndexPageManager::GetPageWithKey
+BTreeMgr|Slot|0x30|4|{0:int:names[-1=None]}||BTreeMgr::Seek,IndexPageManager::GetPageWithKey
 BTreeMgr|Root Latch|0x38|8|Pointer||HoBtAccess::GetVirtualRootWithLatch
 BTreeMgr|User Information|0x58|8|Pointer||BTreeMgr::Init
 BTreeMgr|Memory Object|0x60|8|Pointer||BTreeMgr::Init
@@ -115,10 +119,11 @@ CRangeEnumeratorSingle|Range Count|0x08|4|Number||StartupRanges,CRangeInterval::
 CRangeEnumeratorMult|Element Count|0x18|4|Number||CRangeEnumeratorMult::CRangeEnumeratorMult
 CRangeEnumeratorMult|Ranges|0x10|8|*CRangeEnumeratorMult::CRangeElem[Element Count]||CRangeEnumeratorMult::CRangeEnumeratorMult
 CRangeEnumeratorMult|Range Count|0x08|4|{0:int:names[-2=Not Prepared]}||CRangeEnumeratorMult::*
+CRangeEnumeratorMult::CRangeElem|Range Index|0x08|4|{0:int:names[-1=None]}||CRangeEnumeratorMult::PrepareForExec
 CQScanRangeNew|Is Singleton|0x26E|1|{0:byte:names[0=No;1=Yes]}||CQScanRangeNew::CQScanRangeNew
 CQScanRangeNew|Is Singleton Returned|0x26F|1|{0:byte:names[0=No;1=Yes]}||CQScanNew::GetRowOrReQualifyHelper
 CQScanRangeNew|Is End Of Ranges|0x270|1|{0:byte:names[0=No;1=Yes]}||CQScanNew::GetRowOrReQualifyHelper,CQScanRangeNew::GotoLastRange
-CQScanRangeNew|Set Range Count|0x290|1|Number||CQScanRangeNew::SetRange
+CQScanRangeNew|Range Count|0x290|1|Number||CQScanRangeNew::SetRange
 CConstraintItvl|First Interval|0x10|0xB0|CConstraintItvlLnk||CConstraintItvlLnk::CConstraintItvlLnk
 CConstraintItvlLnk|Lower|0x10|0x50|CItvlVal||CConstraintItvlLnk::InitLower,CConstraintItvlLnk::InitConst,CItvlVal::Copy
 CConstraintItvlLnk|Upper|0x60|0x50|CItvlVal||CConstraintItvlLnk::InitUpper,CConstraintItvlLnk::InitConst,CItvlVal::Copy
@@ -133,6 +138,8 @@ SEBindings|Column Count|0x08|4|Number||IndexDataSetSession::SetRangeInternal,Ind
 SEBindings|Key Column Count|0x0C|4|Number||KeyRangeObject::CreateKeyRangeObject,IndexDataSetSession::FetchRowByKeyValueInternal
 SEBindings|Infinity|0x10|4|{0:int:names[0=None;1=Minus Infinity;2=Plus Infinity]}||IndexDataSetSession::SetRangeInternal
 SEBindings|Key Length|0x14|4|Number||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
+SEBindings|Key Value|0x18|8|Pointer||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
+SEBindings|Key Value Length|0x24|2|Number||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
 SEBindings::Column|Value|0x00|8|Pointer||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
 SEBindings::Column|Length|0x0C|2|Number||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal
 SEBindings::Column|Comparison|0x0E|1|{0:byte:names[129=Equal;130=Less Than;131=Less Than Or Equal;132=Greater Than;133=Greater Than Or Equal]}||IndexDataSetSession::SetRangeInternal,IndexDataSetSession::FetchRowByKeyValueInternal

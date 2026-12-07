@@ -60,5 +60,23 @@ public sealed class UserTreeFileTests : IDisposable
         Assert.Equal("Version|All; # Mine; Collapse|UserTreeFileTestObject; Field|UserTreeFileTestObject|Test Key|Embed", ReadFile());
     }
 
+    [Fact]
+    public void Clearing_Every_Embedded_Field_Keeps_The_Other_Lines()
+    {
+        Directory.CreateDirectory(Folder);
+
+        string[] kept = ["Version|All", "# Mine", "Collapse|UserTreeFileTestObject", "Field|UserTreeFileTestObject|Other Key|Own,Right"];
+
+        File.WriteAllLines(UserTreeFile.GetPath(Folder), kept);
+
+        UserTreeFile.Add(Folder, UserTreeFile.GetEmbedLine(ClassName, FieldName));
+
+        var hasEmbeds = UserTreeFile.HasEmbeds;
+
+        var errors = UserTreeFile.RemoveEmbeds(Folder);
+
+        Assert.Equal((true, false, 0, string.Join("; ", kept)), (hasEmbeds, UserTreeFile.HasEmbeds, errors.Count, ReadFile()));
+    }
+
     private string ReadFile() => string.Join("; ", File.ReadAllLines(UserTreeFile.GetPath(Folder)));
 }

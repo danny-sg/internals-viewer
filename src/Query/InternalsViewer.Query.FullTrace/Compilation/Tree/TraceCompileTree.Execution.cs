@@ -3,6 +3,7 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
@@ -20,6 +21,8 @@ public sealed partial class TraceCompileTree
     private ConcurrentDictionary<(int Root, string Fields), TraceCompileRunMap> RunMaps { get; } = new();
 
     private ConcurrentDictionary<(int Root, int Block, int Offset, int Length, bool IsZeroUnset), bool> RunValues { get; } = new();
+
+    private ConcurrentDictionary<(int Root, int Block, int Offset, int Length), bool> RunLoadedValues { get; } = new();
 
     private ConcurrentDictionary<(int Root, string Fields, string Path, string ClassName, ulong Address), bool> RunObjects { get; } = new();
 
@@ -60,6 +63,20 @@ public sealed partial class TraceCompileTree
 
         return RunValues.GetOrAdd((root, block, offset, field.Length, IsZeroUnset(field)),
                                   k => FindRunValue(k.Root, slot, k.Block, k.Offset, k.Length, k.IsZeroUnset));
+    }
+
+    internal bool HasRunValue(int root, ulong slot, int length, TracePosition at, Func<MemoryHistoryReader, bool> isSet)
+    {
+        if (Store.GetBlock(slot, at) is not (>= 0 and var block))
+        {
+            return false;
+        }
+
+        var offset = (int)(slot - Store.Blocks[block].Address);
+
+        return RunLoadedValues.GetOrAdd((root, block, offset, length),
+                                        k => GetRunPositions(k.Root, k.Block, k.Offset, k.Length)
+                                            .Any(p => isSet(new MemoryHistoryReader(Store, p))));
     }
 
     internal bool IsUsedInRun(int root, TraceCompileFields fields, string path, string className, ulong address, Func<bool> findUse)
@@ -147,17 +164,20 @@ public sealed partial class TraceCompileTree
         return addresses;
     }
 
-    private bool FindRunValue(int root, ulong slot, int block, int offset, int length, bool isZeroUnset)
+    private IEnumerable<TracePosition> GetRunPositions(int root, int block, int offset, int length)
     {
         var span = Stages[root].Span;
 
-        var positions = Store.GetWrites(block, offset, length, span.From.Position, span.To.Position)
-                             .Select(w => w.Position)
-                             .Prepend(span.From.Position);
+        return Store.GetWrites(block, offset, length, span.From.Position, span.To.Position)
+                    .Select(w => w.Position)
+                    .Prepend(span.From.Position);
+    }
 
+    private bool FindRunValue(int root, ulong slot, int block, int offset, int length, bool isZeroUnset)
+    {
         var value = new byte[length];
 
-        foreach (var position in positions)
+        foreach (var position in GetRunPositions(root, block, offset, length))
         {
             if (new MemoryHistoryReader(Store, position).Read(slot, value) == length
                 && (!isZeroUnset || value.AsSpan().ContainsAnyExcept((byte)0)))

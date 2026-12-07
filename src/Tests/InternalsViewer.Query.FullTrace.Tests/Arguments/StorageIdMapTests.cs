@@ -1,5 +1,7 @@
+using System.Data;
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Engine.Database.Enums;
+using InternalsViewer.Internals.Metadata.Internals.Tables;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Arguments.Enums;
 
@@ -15,6 +17,10 @@ public class StorageIdMapTests
     private const long LargeObject = 72057594053918720;
 
     private const long SystemPartition = 196608;
+
+    private const int IntTypeId = 56;
+
+    private const int BigIntTypeId = 127;
 
     [Fact]
     public void A_HoBt_Id_Is_Named_After_Its_Index()
@@ -93,6 +99,17 @@ public class StorageIdMapTests
         Assert.Equal(("dbo.Orders.PK_Orders", "dbo.Orders"), (map.GetHoBt(Partition)?.Name, map.GetObjectName(581577110)));
     }
 
+    [Fact]
+    public void A_HoBt_Gives_The_Type_Of_The_Column_At_A_Key_Ordinal()
+    {
+        var layouts = new[] { Layout(1, 0, BigIntTypeId), Layout(2, 1, IntTypeId) }.ToLookup(c => c.PartitionId);
+
+        var map = StorageIdMap.Build([Unit(Partition, InRow, AllocationUnitType.InRowData, "Orders", "PK_Orders")], columnLayouts: layouts);
+
+        Assert.Equal((SqlDbType.Int, (SqlDbType?)null, (SqlDbType?)null),
+                     (map.GetKeyType(Partition, 1)?.DataType, map.GetKeyType(Partition, 2)?.DataType, map.GetKeyType(InRow, 1)?.DataType));
+    }
+
     private static StorageIdMap Build()
         => StorageIdMap.Build([Unit(Partition, InRow, AllocationUnitType.InRowData, "Orders", "PK_Orders"),
                                Unit(Partition, LargeObject, AllocationUnitType.LargeObjectData, "Orders", "PK_Orders")]);
@@ -105,5 +122,14 @@ public class StorageIdMapTests
             AllocationUnitType = type,
             TableName = table,
             IndexName = index
+        };
+
+    private static InternalColumnLayout Layout(int columnId, short keyOrdinal, int typeId)
+        => new()
+        {
+            PartitionId = Partition,
+            ColumnId = columnId,
+            KeyOrdinal = keyOrdinal,
+            TypeInfo = typeId
         };
 }

@@ -75,7 +75,7 @@ public static class TraceHashTableReader
 
         var partitions = new List<TraceHashPartition>();
 
-        var head = group + (ulong)memory.Layout.HashGroup.LastPartitionField.Offset;
+        var head = TraceHashTableLayout.GetListHead(memory.Layout, group);
 
         var isLinked = memory.TryRead(group + (ulong)memory.Layout.HashGroup.FirstPartitionField.Offset, out ulong link);
 

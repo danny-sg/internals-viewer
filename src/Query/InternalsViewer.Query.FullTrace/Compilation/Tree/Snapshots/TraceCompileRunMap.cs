@@ -41,10 +41,11 @@ internal sealed class TraceCompileRunMap
         }
     }
 
-    public List<TraceCompileProperty> GetProperties(long key, List<TraceCompileProperty> properties)
-        => Pad(Properties, PropertyLengths, key, properties);
+    public List<TraceCompileProperty> GetProperties(long key, List<TraceCompileProperty> properties, List<string> unusedFields)
+        => Pad(Properties, PropertyLengths, key, properties, t => !unusedFields.Contains(t.Name));
 
-    public List<TraceCompileProperty> GetCells(long key, List<TraceCompileProperty> cells) => Pad(Cells, CellLengths, key, cells);
+    public List<TraceCompileProperty> GetCells(long key, List<TraceCompileProperty> cells)
+        => Pad(Cells, CellLengths, key, cells, _ => true);
 
     public int GetTitleLength(long key, string title)
         => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(GetLength(title), lengths.Title) : 0;
@@ -55,7 +56,8 @@ internal sealed class TraceCompileRunMap
     private static List<TraceCompileProperty> Pad(Dictionary<long, List<TraceCompileProperty>> templateMap,
                                                   Dictionary<(long Key, string Name, int Index), int> lengths,
                                                   long key,
-                                                  List<TraceCompileProperty> properties)
+                                                  List<TraceCompileProperty> properties,
+                                                  Func<TraceCompileProperty, bool> isKept)
     {
         if (!templateMap.TryGetValue(key, out var templates))
         {
@@ -69,6 +71,11 @@ internal sealed class TraceCompileRunMap
         foreach (var template in templates)
         {
             var found = remaining.FindIndex(p => p.Name == template.Name && p.Index == template.Index);
+
+            if (found < 0 && !isKept(template))
+            {
+                continue;
+            }
 
             padded.Add(found < 0 ? template : remaining[found]);
 

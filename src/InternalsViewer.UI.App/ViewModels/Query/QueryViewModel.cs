@@ -2630,7 +2630,7 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
         var iterators = IteratorTarget.Build(result.CallTree, Events, result.PlanLink, result.OperatorFrames);
 
-        result.StorageIds = StorageIdMap.Build(Database.AllocationUnits.Values, GetColumnName);
+        result.StorageIds = StorageIdMap.Build(Database.AllocationUnits.Values, GetColumnName, Database.Metadata.ColumnLayouts);
 
         Arguments.SetSource(result.Store.Calls,
                             result.CallTree,

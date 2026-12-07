@@ -414,6 +414,13 @@ public sealed class QueryTreeTextBuilder
 
             if (isLabelled)
             {
+                for (var outer = row.OuterLabels.Length - 1; outer >= 0; outer--)
+                {
+                    Add(new RowEntry(-1, level - 2 - outer, string.Empty, string.Empty, row.OuterLabels[outer].Text, null, [], []),
+                        roots,
+                        stack);
+                }
+
                 Add(new RowEntry(-1, level - 1, row.OffsetText, string.Empty, row.Label, null, [], []), roots, stack);
             }
 

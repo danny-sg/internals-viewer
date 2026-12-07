@@ -101,6 +101,15 @@ public class TraceSortTableReaderTests
     public void A_Sort_Table_Opens_For_A_Sort_Or_A_Top_N_Sort_Iterator(string? className, bool expected)
         => Assert.Equal(expected, TraceSortTableReader.IsIterator(EngineLayout.Latest, className));
 
+    [Fact]
+    public void An_Offset_On_A_Compare_Page_Is_In_The_Entry_That_Holds_It()
+    {
+        int[] offsets = [0, (int)EntrySize - 1, (int)EntrySize, 2 * (int)EntrySize + 1];
+
+        Assert.Equal([First, First, Second, Third],
+                     offsets.Select(o => TraceSortTableReader.GetEntryAddress(EngineLayout.Latest, ComparePage, o)));
+    }
+
     private static TraceSortTable Read(ulong currentList = Second, ulong cursor = 0, bool isTopN = false)
     {
         var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(Iterator, 0x238),

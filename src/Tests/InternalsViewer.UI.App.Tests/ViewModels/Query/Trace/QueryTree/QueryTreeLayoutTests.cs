@@ -1568,6 +1568,26 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Short_Value_Takes_Only_The_Room_Its_Longest_Value_Needs()
+    {
+        QueryTreeNode Counter(int length) => new()
+        {
+            Id = 0,
+            Name = "CQScanTopNew",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Rows Remaining", Detail = "9", MaximumDetailLength = length }]
+        };
+
+        var (current, longest) = (Counter(1), Counter("9223372036854775807".Length));
+
+        Build([new(current, -1)]);
+
+        Build([new(longest, -1)]);
+
+        Assert.True(longest.Width > current.Width);
+    }
+
+    [Fact]
     public void A_Column_Is_Wide_Enough_For_The_Longest_Value_Its_Cells_Take()
     {
         QueryTreeNode Program(int length) => new()
@@ -1661,6 +1681,37 @@ public class QueryTreeLayoutTests
         Build([new(named, -1)]);
 
         Assert.True(named.Width - plain.Width >= "CValEsConstXVar".Length * 6);
+    }
+
+    [Fact]
+    public void A_Data_Value_Takes_The_Room_Of_The_Longest_Value_It_Takes_In_The_Run()
+    {
+        QueryTreeNode Program(int length) => new()
+        {
+            Id = 0,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Instructions", Headings = ["Handler", "Operand", "Stack"] },
+                    new QueryTreeRow
+                    {
+                        Index = "0",
+                        Name = "CValEsConstXVar::EsGetData8",
+                        Detail = "1000",
+                        MaximumDetailLength = length,
+                        ValueName = "CValEsConstXVar",
+                        Depth = 1,
+                        IsData = true,
+                        Cells = [new("Push 1")]
+                    }]
+        };
+
+        var (current, longest) = (Program("1000".Length), Program("2026-12-07 17:05:59".Length));
+
+        Build([new(current, -1)]);
+
+        Build([new(longest, -1)]);
+
+        Assert.True(longest.Width > current.Width);
     }
 
     [Fact]

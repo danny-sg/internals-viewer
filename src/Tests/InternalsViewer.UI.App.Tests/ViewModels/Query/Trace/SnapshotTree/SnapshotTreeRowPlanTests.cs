@@ -211,6 +211,26 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Nested_Object_Of_Its_Declared_Class_Has_No_Title_Row_And_Its_Field_Labels_Its_First_Row_Beside_The_Row_Label()
+    {
+        var plan = Build(Node(1, -1, Linked, "HeapDataSetSession"),
+                         Declared(2, 1, "HeapRowScanner", "Row Scanner"),
+                         Node(3, 2, Embedded, "AllocationOrderPageScanner", "Page Scanner") with { IsNested = true },
+                         Declared(4, 3, "PageHandle", "Page Handle"),
+                         Declared(5, 4, "BUF", "Buffer") with
+                         {
+                             Properties = [new TraceCompileProperty("Page", "1:18976"), new TraceCompileProperty("Latch State", "Shared")]
+                         },
+                         Declared(6, 1, "HeapRowObject", "Heap Row") with { Value = "Row 3" },
+                         Declared(7, 6, "HeapFragment", "Primary") with { Properties = [new TraceCompileProperty("Slot", "3")] });
+
+        Assert.Equal(("Row Scanner/Page Scanner|AllocationOrderPageScanner|2|True; Page Handle/Buffer|Page|4|False; "
+                      + "|Latch State|4|False; Heap Row|HeapRowObject|1|True; Primary|Slot|2|False",
+                      "2,4"),
+                     (DescribeLabels(plan, 1), string.Join(",", plan.OuterLabels.Keys.Order())));
+    }
+
+    [Fact]
     public void The_Rows_Of_A_Nested_Object_Open_Its_Own_Field_Menu()
     {
         var lockMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
@@ -234,6 +254,35 @@ public class SnapshotTreeRowPlanTests
                                              });
 
         Assert.Equal("False,True,True", string.Join(",", plan.Rows[1].Select(r => ReferenceEquals(r.FieldMenu, lockMenu))));
+    }
+
+    [Fact]
+    public void The_Outer_Label_Of_A_Nested_Object_Of_Its_Declared_Class_Opens_Its_Own_Field_Menu()
+    {
+        var managerMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
+
+        var bufferMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
+
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "IndexDataSetSession"),
+                                              Declared(2, 1, "BTreeMgr", "B-Tree Manager"),
+                                              Declared(3, 2, "BUF", "Buffer") with
+                                              {
+                                                  Properties = [new TraceCompileProperty("Page", "1:400")]
+                                              }],
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Depth = depth,
+                                                 FieldMenu = n.Key switch { 2 => managerMenu, 3 => bufferMenu, _ => null }
+                                             });
+
+        var row = plan.Rows[1].Single(r => r.Label == "Buffer");
+
+        Assert.Equal(("B-Tree Manager", true, true),
+                     (row.OuterLabels.Single().Text,
+                      ReferenceEquals(new QueryTreeLabelCell(row, row.Depth - 2).FieldMenu, managerMenu),
+                      ReferenceEquals(new QueryTreeLabelCell(row, row.Depth - 1).FieldMenu, bufferMenu)));
     }
 
     [Fact]
@@ -847,6 +896,9 @@ public class SnapshotTreeRowPlanTests
                                                  int index = -1)
         => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
 
+    private static TraceCompileSnapshotNode Declared(long key, long parent, string title, string field)
+        => Node(key, parent, Embedded, title, field) with { IsNested = true, IsDeclaredClass = true, ObjectClass = title };
+
     private static SnapshotTreeRowPlan Build(params TraceCompileSnapshotNode[] nodes)
         => SnapshotTreeRowPlan.Build(nodes,
                                      (n, depth, index, name) => new QueryTreeRow
@@ -899,4 +951,10 @@ public class SnapshotTreeRowPlanTests
 
     private static string Describe(SnapshotTreeRowPlan plan, long node)
         => string.Join("; ", plan.Rows[node].Select(r => $"{r.Index}|{r.Name}|{r.Detail}|{r.Depth}"));
+
+    private static string DescribeLabels(SnapshotTreeRowPlan plan, long node)
+        => string.Join("; ", plan.Rows[node].Select(r => $"{GetLabels(r)}|{r.Name}|{r.Depth}|{r.IsHeader}"));
+
+    private static string GetLabels(QueryTreeRow row)
+        => string.Join("/", [.. row.OuterLabels.AsEnumerable().Reverse().Select(l => l.Text), row.Label]);
 }

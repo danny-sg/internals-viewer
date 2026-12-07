@@ -138,4 +138,6 @@ public sealed class QueryTreeNode
     public Action? Step { get; init; }
 
     public Action<bool>? Hover { get; init; }
+
+    public static double GetMinimumValueWidth(QueryTreeRow row, double reserve) => row.MaximumDetailLength > 0 ? CellWidth : reserve;
 }

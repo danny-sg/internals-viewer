@@ -6,6 +6,8 @@ public static class UserTreeFile
 {
     private const string LineBreak = "\r\n";
 
+    public static bool HasEmbeds => Lines.Any(TraceCompileDefinition.IsEmbedLine);
+
     private static HashSet<string> Lines { get; set; } = [];
 
     public static string GetPath(string folder) => Path.Combine(folder, TraceCompileDefinition.FileName);
@@ -58,6 +60,15 @@ public static class UserTreeFile
         var lines = ReadLines(folder);
 
         lines.RemoveAll(l => l.Trim() == line);
+
+        return Save(folder, lines);
+    }
+
+    public static List<string> RemoveEmbeds(string folder)
+    {
+        var lines = ReadLines(folder);
+
+        lines.RemoveAll(l => TraceCompileDefinition.IsEmbedLine(l.Trim()));
 
         return Save(folder, lines);
     }

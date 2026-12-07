@@ -175,6 +175,28 @@ public class TraceCompileTreeWatchTests
     }
 
     [Fact]
+    public void A_Breakpoint_On_A_Field_Of_An_Empty_Object_Hits_When_Its_Pointer_Is_Set_And_When_The_Field_Changes()
+    {
+        var store = Build([Block(Scanner, 0x20), Block(First, 0x40)],
+                          [(2, Scanner + 0x10, BitConverter.GetBytes(0UL)),
+                           (2, First + 0x20, [1]),
+                           (30, Scanner + 0x10, BitConverter.GetBytes(First)),
+                           (40, First + 0x20, [2])]);
+
+        var tree = BuildTree(store);
+
+        var scanner = Node(1, Scanner, GetBlock(store, Scanner), "Scanner", ("Buffer", 0x10, 8));
+
+        var buffer = Node(2, 0, 0, "Scanner > Buffer", ("Page", 0x20, 1)) with { Parent = 1, Field = "Buffer", Watch = null };
+
+        var chains = new TraceCompileWatchMap([scanner, buffer]).GetWatchChains(TraceCompileBreakpoint.Create(buffer, "Page", -1));
+
+        List<TraceCompileWatchPath> paths = [.. chains.Select(c => tree.GetWatchPath(c, At(10))).OfType<TraceCompileWatchPath>()];
+
+        Assert.Equal([At(30), At(40)], GetHits(tree, paths, At(10), At(100)));
+    }
+
+    [Fact]
     public void A_Path_Starts_Below_A_Pointer_That_Does_Not_Lead_To_The_Next_Watch()
     {
         var store = Build([Block(Scanner, 0x20), Block(First, 0x40), Block(Second, 0x40)],

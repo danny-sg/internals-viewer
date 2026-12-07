@@ -10,7 +10,7 @@ internal sealed class SnapshotTreeViewState
 
     public HashSet<(long Owner, string Field)> ToggledLists { get; private init; } = [];
 
-    public HashSet<long> CollapsedContainers { get; private init; } = [];
+    public HashSet<long> ToggledContainers { get; private init; } = [];
 
     public Dictionary<long, double> DraggedWidths { get; private init; } = [];
 
@@ -22,7 +22,7 @@ internal sealed class SnapshotTreeViewState
             CollapsedNodes = [.. CollapsedNodes],
             ToggledRows = [.. ToggledRows],
             ToggledLists = [.. ToggledLists],
-            CollapsedContainers = [.. CollapsedContainers],
+            ToggledContainers = [.. ToggledContainers],
             DraggedWidths = new Dictionary<long, double>(DraggedWidths),
             Start = Start
         };
@@ -35,7 +35,7 @@ internal sealed class SnapshotTreeViewState
 
         ToggledLists.Clear();
 
-        CollapsedContainers.Clear();
+        ToggledContainers.Clear();
 
         DraggedWidths.Clear();
 

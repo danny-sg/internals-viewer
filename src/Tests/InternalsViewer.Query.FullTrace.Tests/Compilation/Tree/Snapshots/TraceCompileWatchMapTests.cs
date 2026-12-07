@@ -18,8 +18,8 @@ public class TraceCompileWatchMapTests
 
         Assert.Equal((breakpoint, true, true),
                      (TraceCompileBreakpoint.Create(second, "Page", -1),
-                      chains.Exists(c => c.Contains(new TraceCompileWatch(0, 0x20, 4))),
-                      chains.Exists(c => c.Contains(new TraceCompileWatch(1, 0x20, 4)))));
+                      chains.Exists(c => c.Watches.Contains(new TraceCompileWatch(0, 0x20, 4))),
+                      chains.Exists(c => c.Watches.Contains(new TraceCompileWatch(1, 0x20, 4)))));
     }
 
     [Fact]
@@ -83,6 +83,34 @@ public class TraceCompileWatchMapTests
     }
 
     [Fact]
+    public void A_Slot_With_No_Address_Watches_Through_The_Buffer_That_Holds_It_Before_A_Pointer_Into_It()
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner", ("Prefetch Buffer", 0x10, 8));
+
+        var buffer = Node(2, 0x5000, 1, "Scanner > Prefetch Buffer") with { Parent = 1, Field = "Prefetch Buffer" };
+
+        var slot = Node(3, 0, 1, "Prefetch Buffer Slot") with
+        {
+            Parent = 2,
+            Field = "Slots",
+            Index = 2,
+            Watch = new TraceCompileWatch(1, 0x40, 0x20)
+        };
+
+        var program = Node(4, 0x8000, 3, "Program", ("Reference", 0x10, 8));
+
+        var reference = Node(5, 0x7000, 2, "Program > Reference", ("Value", 0x08, 8)) with
+        {
+            Parent = 4,
+            Field = "Reference",
+            LinkFields = new Dictionary<long, string> { [3] = "Value" }
+        };
+
+        Assert.Equal([new TraceCompileWatch(1, 0x40, 0x20), new TraceCompileWatch(0, 0x10, 8)],
+                     new TraceCompileWatchMap([scanner, buffer, slot, program, reference]).GetWatches(buffer, "Slots", 2));
+    }
+
+    [Fact]
     public void A_Value_With_No_Bytes_Watches_The_Pointer_To_It()
     {
         var column = Node(1, 0x1000, 0, "Column", ("Data", 0x10, 8)) with
@@ -93,6 +121,19 @@ public class TraceCompileWatchMapTests
         var value = Node(2, 0x5000, 1, "Column > Value") with { Parent = 1, Field = "Value", Watch = new TraceCompileWatch(1, 0, 0) };
 
         Assert.Equal([new TraceCompileWatch(0, 0x10, 8)], new TraceCompileWatchMap([column, value]).GetWatches(column, "Value", -1));
+    }
+
+    [Fact]
+    public void A_Field_Of_An_Empty_Object_Is_Watched_Through_The_Pointer_That_Would_Lead_To_It()
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner", ("Buffer", 0x10, 8));
+
+        var buffer = Node(2, 0, 0, "Scanner > Buffer", ("Page", 0x20, 6)) with { Parent = 1, Field = "Buffer", Watch = null };
+
+        var chain = new TraceCompileWatchMap([scanner, buffer]).GetWatchChains(TraceCompileBreakpoint.Create(buffer, "Page", -1))
+                                                              .Single();
+
+        Assert.Equal((new TraceCompileWatch(0, 0x10, 8), 0x20L, 6), (chain.Watches.Single(), chain.Offsets.Single(), chain.Length));
     }
 
     [Fact]

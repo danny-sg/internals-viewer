@@ -21,6 +21,8 @@ public sealed class UserLayoutStore(ILogger<UserLayoutStore> logger, IOptions<Se
 
     public string TreePath => UserTreeFile.GetPath(Folder);
 
+    public bool HasEmbeds => UserTreeFile.HasEmbeds;
+
     private ILogger<UserLayoutStore> Logger { get; } = logger;
 
     private bool IsLoaded { get; set; }
@@ -62,6 +64,24 @@ public sealed class UserLayoutStore(ILogger<UserLayoutStore> logger, IOptions<Se
 
     public bool ClearEmbed(string className, string field)
         => ChangeTree(UserTreeFile.GetEmbedLine(className, field), UserTreeFile.Remove);
+
+    public bool ClearEmbeds()
+    {
+        try
+        {
+            var errors = UserTreeFile.RemoveEmbeds(Folder);
+
+            LogTreeErrors(errors);
+
+            return errors.Count == 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logger.LogError(exception, "Could not clear the embedded fields in the user tree file {Path}", TreePath);
+
+            return false;
+        }
+    }
 
     public bool SaveAllocationType(string function, string type)
     {

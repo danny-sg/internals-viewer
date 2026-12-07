@@ -184,7 +184,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeRow? HoveredRow { get; set; }
 
-    private QueryTreeRow? HoveredLabel { get; set; }
+    private QueryTreeLabelCell? HoveredLabel { get; set; }
 
     private QueryTreeConnection? HoveredConnection { get; set; }
 
@@ -484,17 +484,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         {
             if (PressRow is { } row && ReferenceEquals(HitRow(node, position), row))
             {
-                var label = HitLabel(node, row, position);
+                var labelOpen = HitLabel(node, row, position);
 
                 if (HitBreakpoint(node, row, position) is { } breakpoint)
                 {
                     breakpoint.ToggleBreakpoint();
                 }
-                else if (label is { ToggleList: { } toggleList })
-                {
-                    toggleList();
-                }
-                else if (label is { LabelOpen: { } labelOpen })
+                else if (labelOpen is not null)
                 {
                     labelOpen();
                 }
@@ -679,9 +675,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         TreeCanvas.Invalidate();
     }
 
-    private void SetHoveredLabel(QueryTreeRow? label)
+    private void SetHoveredLabel(QueryTreeLabelCell? label)
     {
-        if (ReferenceEquals(label, HoveredLabel))
+        if (label == HoveredLabel)
         {
             return;
         }
@@ -1024,27 +1020,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }
            && ToContent(position, node).Y >= node.Y + node.ActivitySpace + HeaderHeight;
 
-    private QueryTreeRow? HitLabel(QueryTreeNode? node, QueryTreeRow? row, Point position)
-    {
-        if (node is null || row is null || GetLabelRow(node, row) is not { } labelled)
-        {
-            return null;
-        }
+    private Action? HitLabel(QueryTreeNode? node, QueryTreeRow? row, Point position) => HitLabelCell(node, row, position)?.Open;
 
-        var view = GetView(node);
-
-        var rect = GetNodeRect(node, view);
-
-        var columns = GetRowColumns(node, rect, view.Zoom * view.Scale);
-
-        var x = (float)(position.X * view.Scale);
-
-        var left = labelled.Depth > 1 ? columns.GetLine(labelled.Depth - 2) : rect.Left;
-
-        return x >= left && x < columns.GetLine(labelled.Depth - 1) ? labelled : null;
-    }
-
-    private QueryTreeRow? HitLabelCell(QueryTreeNode? node, QueryTreeRow? row, Point position)
+    private QueryTreeLabelCell? HitLabelCell(QueryTreeNode? node, QueryTreeRow? row, Point position)
     {
         if (node is null || row is null || GetRowIndex(node, row) is not (>= 0 and var index))
         {
@@ -1063,7 +1041,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         {
             if (x >= GetCellLeft(rect, columns, column) && x < columns.GetLine(column))
             {
-                return QueryTreeRowLabel.GetLabelIndex(node.Rows, index, column) is >= 0 and var label ? node.Rows[label] : null;
+                return QueryTreeRowLabel.GetLabelIndex(node.Rows, index, column) is >= 0 and var label
+                    ? new QueryTreeLabelCell(node.Rows[label], column)
+                    : null;
             }
         }
 
@@ -1218,6 +1198,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var container = node is null ? HitContainer(point) : null;
 
+        var label = HitLabelCell(node, row, point);
+
         if (node is not null && row is not null)
         {
             if (row is { IsInTab: false, Toggle: { } toggle })
@@ -1229,7 +1211,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 AddCollapseItems(menu, list.IsListCollapsed, toggleList, null, null);
             }
 
-            AddTabItem(menu, HitLabelCell(node, row, point) is { } label ? label.OpenLabelTab : row.OpenTab ?? row.OpenObjectTab);
+            AddTabItem(menu, label is { } cell ? cell.OpenTab : row.OpenTab ?? row.OpenObjectTab);
 
             AddEmbedItems(menu, row);
         }
@@ -1259,7 +1241,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             AddStartItems(menu, node);
         }
 
-        if ((row?.FieldMenu ?? node?.FieldMenu) is { } fields)
+        if ((label is { IsInner: false } outer ? outer.FieldMenu : row?.FieldMenu ?? node?.FieldMenu) is { } fields)
         {
             AddFieldItems(menu, fields);
         }
@@ -1380,21 +1362,32 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         {
             var row = node.Rows[start];
 
-            var (depth, span) = row.Headings.Count > 0
-                ? (row.Depth, GetTableSpan(node, start))
-                : row is { Label.Length: > 0, Depth: > 0 }
-                    ? (row.Depth - 1, QueryTreeRowLabel.GetSpan(node.Rows, start))
-                    : (-1, 0);
+            if (row.Headings.Count > 0)
+            {
+                var span = GetTableSpan(node, start);
 
-            if (depth < 0 || index >= start + span)
+                if (index < start + span
+                    && (start == index || (x >= GetCellLeft(rect, columns, row.Depth) && x < columns.GetLine(row.Depth))))
+                {
+                    return (start, span);
+                }
+
+                continue;
+            }
+
+            if (row is not { Label.Length: > 0, Depth: > 0 })
             {
                 continue;
             }
 
-            if ((start == index && row.Headings.Count > 0)
-                || (x >= GetCellLeft(rect, columns, depth) && x < columns.GetLine(depth)))
+            for (var column = Math.Max(QueryTreeRowLabel.GetFirstColumn(row), 0); column < row.Depth; column++)
             {
-                return (start, span);
+                var span = QueryTreeRowLabel.GetSpan(node.Rows, start, column);
+
+                if (index < start + span && x >= GetCellLeft(rect, columns, column) && x < columns.GetLine(column))
+                {
+                    return (start, span);
+                }
             }
         }
 

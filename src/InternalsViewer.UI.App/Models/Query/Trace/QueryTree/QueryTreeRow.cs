@@ -10,6 +10,8 @@ public sealed class QueryTreeRow
 
     public string Label { get; set; } = string.Empty;
 
+    public QueryTreeOuterLabel[] OuterLabels { get; set; } = [];
+
     public required string Name { get; init; }
 
     public string Detail { get; set; } = string.Empty;

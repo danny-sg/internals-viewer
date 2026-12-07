@@ -183,6 +183,12 @@ Version|All
 #     rule other than Skip and Optional, or a Reference, Hash Row, Record or Run Values line. Every field is still in the
 #     field menu, so a field added to the Layout files is shown only once it is turned on there or named here. A field
 #     that starts off is still followed, so what it leads to can still give values, names and lines.
+#     A field that starts on is also turned off when the stage never uses it. A Property is unused when it holds no
+#     value at any point of the stage. A field that leads to objects is unused when none of the fields that start on
+#     in those objects holds a value at any point of the stage, counting the objects they lead to in turn, such as a
+#     lock owner that never holds a lock. A null pointer, a page of 0:0 and an id of 0 hold no value, but a number
+#     of 0 does, such as a lock mode named NL. A field turned on from the field menu is always shown, and so is the
+#     object that holds it.
 # List|<Class>
 #     a box for an object of Class holds a list: each element is a row with its index, and an element shown as a box of
 #     its own is connected from its row. Without it a field that leads to several boxes is one row connected to them all.
@@ -343,6 +349,10 @@ Version|All
 # Column Name|<Class>|<Ordinal Field>|<Owner Class>|<HoBt Id Field>
 #     a Class object inside an Owner Class object is named after the column whose id Ordinal Field holds, in the object
 #     of the HoBt the owner's HoBt Id Field holds, when the database's metadata knows it.
+# Key Value|<Class>|<Value Field>|<Length Field>|<Count Field>|<Owner Class>|<HoBt Id Field>
+#     a Class object inside an Owner Class object lists the value its Value Field points to, Length Field bytes long,
+#     as the type of the first key column of the HoBt the owner's HoBt Id Field holds, when the database's metadata knows
+#     it. The field lists no value while Count Field is zero.
 # Object Name|<Class>|<Field>
 #     a Class object is named schema.table after the object whose id Field holds, when the database's metadata knows it
 #     and no HoBt Name line names it. The name replaces any other value.
@@ -523,6 +533,7 @@ Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
+Field|BUF|Page|Property
 Field|BUF|Latch State|Property
 Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
@@ -598,10 +609,9 @@ Field|CRangeArgs|Start Key|Link,Property
 Field|CRangeArgs|End Key|Link,Property
 Field|CRangeEnumeratorMult|Ranges|Own,Container
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
-Field|CRangeEnumeratorMult::CRangeElem|First Range Index|Property
+Field|CRangeEnumeratorMult::CRangeElem|Range Index|Property
 Field|CRangeEnumeratorSingle|Executor|Own,Container
-Field|CRangeEnumeratorSingle|Range Interval|Container
-Field|CRangeInterval|Program|On
+Field|CRangeEnumeratorSingle|Range Interval|Container,Skip:Execution Setup,Skip:Query Run
 Field|CScaOp_Const|Value|Variant
 Field|CStmtSelect|Output Format|Optional
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Query Output:Operands
@@ -619,7 +629,7 @@ Field|CValRefPrefetch|Producer|Skip
 Field|CValRefPrefetch|Storage Reference|Name From
 Field|CValRow|Bindings|Own,Container
 Field|CValRowHash|Bindings|Own,Container
-Field|CValSetRange|Range Interval|Container
+Field|CValSetRange|Range Interval|Container,Skip:Execution Setup,Skip:Query Run
 Field|CValSetRange|Rowset|Link
 Field|CValSSInRow|Rowset|Link
 Field|CValSSInRow|Accessor|Own,Collapse
@@ -629,7 +639,7 @@ Field|CValSwitch|Selector|Current:Values
 Field|CXCodeInst|Stack Change|Stack
 Field|CXCodeInst|Operands|Container
 Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
-Field|CXStmtQuery|Output Executor|Own,Used:Query Run
+Field|CXStmtQuery|Output Executor|Own,Collapse Unused:Query Run
 Field|CXStmtQuery|Query Scan|On,Own
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
@@ -639,6 +649,7 @@ Field|DatasetSession|HoBt Access|Embed,Optional
 Field|HeapDataSetSession|Row Scanner|Embed
 Field|HeapDataSetSession|Heap Row|Embed,Container
 Field|HeapDataSetSession|Current Row|Origin,Optional
+Field|HeapDataSetSession|Predicate Result|Property
 Field|HeapRowObject|Execution Context|Optional
 Field|HeapRowObject|Primary|Embed
 Field|HeapRowObject|Secondary|Embed
@@ -648,11 +659,17 @@ Field|HeapFragment|Page Handle|Nest:Page Handle
 Field|HeapRowScanner|Page Scanner|Own,Container
 Field|IndexDataSetSession|Row Scanner|Own,Right,Container
 Field|IndexDataSetSession|Current Row|Origin,Optional
+Field|IndexDataSetSession|Predicate Result|Property
 Field|IndexDataSetSession|Row Factory|Embed,Optional
 Field|IndexDataSetSession|Lookup Row|Own,Right,Container,Origin
+Field|IndexDataSetSession|Key Range|Own,Right,Container,Origin
+Field|IndexDataSetSession|B-Tree Manager|Own,Right,Container
 Field|IndexRowScanner|Row|Embed,Container
 Field|IndexRowScanner|Key Range|Own,Right,Container
 Field|IndexRowScanner|Root Page|Property
+Field|KeyRangeObject|Is Equality|Property
+Field|KeyRangeObject|Start Key|Embed
+Field|KeyRangeObject|End Key|Embed
 Field|Lock|Resource Type|Property
 Field|Lock|Database Id|Property
 Field|Lock|Resource 0|Property
@@ -664,7 +681,6 @@ Field|LockOwner|Mode|Property
 Field|PageContext|Buffer|Own,Right,Container
 Field|PageContext|Lock Owner|Own,Container,Optional
 Field|PageHandle|Buffer|Own,Right,Container,Origin
-Field|PageHandle|IAM Page|Property
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container
@@ -673,6 +689,8 @@ Field|RowsetNewSS|First Accessor|Optional
 Field|RowsetNewSS|Last Accessor|Optional
 Field|RowsetSorted|Sort Descriptor|Own
 Field|RowsetTopN|Top N Descriptor|Own
+Field|SEBindings|Column Bindings|Skip
+Field|SEBindings|Key Value|Property
 Field|SingleColAccessor|Bindings|Own
 Field|TOPNDES|Sort Descriptor|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
@@ -782,11 +800,13 @@ Read|CValSSInRow|Record
 Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
 Record|HeapFragment|Buffer|Slot
+Record|BTreeMgr|Buffer|Slot
 Record|RowsetSorted|Row
 Record|RowsetTopN|Row
 Hash Row|CValHash|Partition
 HoBt Name|CTableAlias|HoBt Id
 Column Name|ColumnBinding|Ordinal|AccBindings|HoBt Id
+Key Value|SEBindings|Key Value|Key Value Length|Column Count|IndexDataSetSession|HoBt Id
 Same Column|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Hash Table|CHashWorkfilePartitionGroup
 Sort Table|SORTDES

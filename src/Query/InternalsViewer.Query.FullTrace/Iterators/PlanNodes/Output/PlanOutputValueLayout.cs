@@ -1,3 +1,6 @@
+using InternalsViewer.Query.Extensions;
+using InternalsViewer.Query.FullTrace.Memory;
+
 namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 
 public static class PlanOutputValueLayout
@@ -15,4 +18,7 @@ public static class PlanOutputValueLayout
     public const string ExecValueClass = "CValExec";
 
     public const string HeapSessionClass = "HeapDataSetSession";
+
+    public static ulong GetCachedSwitchValue(ITraceMemoryReader memory, ulong value)
+        => memory.TryRead(value + (ulong)memory.Layout.CachedSwitch.ValueField.Offset, out ulong inner) ? inner : 0;
 }

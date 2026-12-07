@@ -298,12 +298,12 @@ public sealed class MemoryFieldFormat
         var mode = BufferDescriptor.IsExclusive(layout, state)
             ? "Exclusive"
             : shared > 0
-                ? GetHolderText("Shared", shared)
+                ? GetCountText("Shared", shared)
                 : null;
 
         if (keep > 0)
         {
-            mode = mode is null ? GetHolderText("Keep", keep) : $"{mode}, {GetHolderText("Keep", keep)}";
+            mode = mode is null ? GetCountText("Keep", keep) : $"{mode}, {GetCountText("Keep", keep)}";
         }
 
         mode ??= "Released";
@@ -311,7 +311,7 @@ public sealed class MemoryFieldFormat
         return BufferDescriptor.HasWaiters(layout, state) ? $"{mode}, Waiters" : mode;
     }
 
-    private static string GetHolderText(string mode, int count) => $"{mode}, {count} {(count == 1 ? "Holder" : "Holders")}";
+    private static string GetCountText(string mode, int count) => $"{mode} Count {count}";
 
     private static InvalidDataException Refuse(string text) => new($"The field format is not valid: {text}");
 

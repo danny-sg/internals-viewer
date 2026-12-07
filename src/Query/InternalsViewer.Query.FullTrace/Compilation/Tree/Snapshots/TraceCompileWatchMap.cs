@@ -16,12 +16,58 @@ public sealed class TraceCompileWatchMap(List<TraceCompileSnapshotNode> nodes)
 
     private Dictionary<long, List<TraceCompileWatch>> References { get; } = [];
 
-    public List<List<TraceCompileWatch>> GetWatchChains(TraceCompileBreakpoint breakpoint)
+    public List<TraceCompileWatchChain> GetWatchChains(TraceCompileBreakpoint breakpoint)
         => [.. Paths[(breakpoint.ObjectPath, breakpoint.ObjectIndex)].DistinctBy(n => n.Key)
-                                                                     .Select(n => GetWatches(n, breakpoint.Field, breakpoint.Index))
-                                                                     .Where(w => w.Count > 0)];
+                                                                     .Select(n => GetWatchChain(n, breakpoint.Field, breakpoint.Index))
+                                                                     .OfType<TraceCompileWatchChain>()];
 
     public List<TraceCompileWatch> GetWatches(TraceCompileSnapshotNode owner, string field, int index)
+        => GetWatchChain(owner, field, index)?.Watches ?? [];
+
+    private TraceCompileWatchChain? GetWatchChain(TraceCompileSnapshotNode owner, string field, int index)
+    {
+        if (GetValueWatches(owner, field, index) is { Count: > 0 } watches)
+        {
+            return new TraceCompileWatchChain(watches, [], watches[0].Length);
+        }
+
+        return owner.Address == 0 && index < 0 ? GetEmptyChain(owner, field) : null;
+    }
+
+    private TraceCompileWatchChain? GetEmptyChain(TraceCompileSnapshotNode owner, string field)
+    {
+        if (!owner.FieldOffsets.TryGetValue(field, out var offset) || !owner.FieldLengths.TryGetValue(field, out var length))
+        {
+            return null;
+        }
+
+        var offsets = new List<long> { offset };
+
+        var node = owner;
+
+        while (node.Field is { } pointerField && Nodes.TryGetValue(node.Parent, out var parent))
+        {
+            if (parent.Address != 0)
+            {
+                return parent.GetFieldWatch(pointerField) is { Length: PointerSize } pointer
+                    ? new TraceCompileWatchChain([pointer, .. GetReferenceWatches(parent, [])], [.. offsets], length)
+                    : null;
+            }
+
+            if (!parent.FieldOffsets.TryGetValue(pointerField, out var parentOffset))
+            {
+                return null;
+            }
+
+            offsets.Insert(0, parentOffset);
+
+            node = parent;
+        }
+
+        return null;
+    }
+
+    private List<TraceCompileWatch> GetValueWatches(TraceCompileSnapshotNode owner, string field, int index)
     {
         if ((GetPropertyWatch(owner, field, index) ?? (index < 0 ? owner.GetFieldWatch(field) : null)) is { Length: > 0 } value)
         {
@@ -64,7 +110,14 @@ public sealed class TraceCompileWatchMap(List<TraceCompileSnapshotNode> nodes)
 
             var above = GetReferenceWatches(owner, visiting);
 
-            List<TraceCompileWatch> chain = pointer is { } reference ? [reference, .. above] : above;
+            if (pointer is not { } reference)
+            {
+                longest = above;
+
+                break;
+            }
+
+            List<TraceCompileWatch> chain = [reference, .. above];
 
             if (longest is null || chain.Count > longest.Count)
             {
@@ -114,11 +167,17 @@ public sealed class TraceCompileWatchMap(List<TraceCompileSnapshotNode> nodes)
     }
 
     private static bool IsInside(TraceCompileSnapshotNode node, TraceCompileSnapshotNode owner, string field)
-        => node.Address != 0
-           && ((owner.FieldOffsets.TryGetValue(field, out var offset) && node.Address == owner.Address + (ulong)offset)
+    {
+        if (node.Address == 0)
+        {
+            return node.Watch is { } watch && owner.Watch is { } ownerWatch && watch.Block == ownerWatch.Block;
+        }
+
+        return (owner.FieldOffsets.TryGetValue(field, out var offset) && node.Address == owner.Address + (ulong)offset)
                || (owner is { Address: > 0, ObjectSize: > 0 }
                    && node.Address >= owner.Address
-                   && node.Address - owner.Address < (ulong)owner.ObjectSize));
+                   && node.Address - owner.Address < (ulong)owner.ObjectSize);
+    }
 
     private ILookup<long, (TraceCompileSnapshotNode Owner, string Field, bool IsElement)> GetLinkers()
         => Nodes.Values.SelectMany(n => n.LinkFields.Select(l => (Target: l.Key,
