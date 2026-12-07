@@ -157,6 +157,12 @@ public class TraceCompileDefinitionTests
     public void A_Buffer_Is_Drawn_Inside_The_Object_That_Holds_It(string className)
         => Assert.True(TraceCompileDefinition.Default.IsEmbedded([className], "Buffer"));
 
+    [Theory]
+    [InlineData("IAM Page")]
+    [InlineData("PFS Page")]
+    public void A_Page_Scanner_Draws_The_Buffer_Of_Each_Allocation_Page_Inside_Itself(string field)
+        => Assert.True(TraceCompileDefinition.Default.IsEmbedded(["AllocationOrderPageScanner"], field));
+
     [Fact]
     public void An_Index_Session_Embeds_Its_Lookup_Row_And_A_Fetch_By_Key_Embeds_Its_Range_Arguments()
         => Assert.Equal((true, true),
@@ -366,8 +372,8 @@ public class TraceCompileDefinitionTests
     }
 
     [Fact]
-    public void A_Program_Shows_Its_Collations_Only_When_A_Stage_Reads_Them()
-        => Assert.True(TraceCompileDefinition.Default.IsUsedField("Query Run", ["CEsCompFull"], "Collations"));
+    public void A_Program_Leaves_Its_Collations_Off_Until_They_Are_Turned_On()
+        => Assert.True(TraceCompileDefinition.Default.IsOptional(["CEsCompFull"], "Collations"));
 
     [Theory]
     [InlineData("CTEsCompare<Int,Int>::BlCompareXcArgArg", 4, "Greater Than")]
@@ -628,6 +634,11 @@ public class TraceCompileDefinitionTests
     public void A_Hash_Join_Connects_Its_Hash_Tables_On_The_Right_Without_Making_Them_Inputs(string field)
         => Assert.Equal((true, false), (TraceCompileDefinition.Default.IsRight(["CQScanHash"], field),
                                         TraceCompileDefinition.Default.IsInput(["CQScanHash"], field)));
+
+    [Fact]
+    public void A_Statement_Connects_Its_Query_Scan_On_The_Right()
+        => Assert.Equal((true, true), (TraceCompileDefinition.Default.IsOwned(["CXStmtSelect", "CXStmtQuery"], "Query Scan"),
+                                       TraceCompileDefinition.Default.IsRight(["CXStmtSelect", "CXStmtQuery"], "Query Scan")));
 
     [Theory]
     [InlineData("Build Input Values")]

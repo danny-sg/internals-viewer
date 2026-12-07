@@ -246,6 +246,93 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void Links_Through_The_Gap_Beside_A_Raised_Panel_Get_A_Lane_Each()
+    {
+        static QueryTreeRow Row(string name, int depth = 0) => new() { Name = name, Depth = depth };
+
+        var statement = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CXStmtSelect",
+            Detail = string.Empty,
+            Rows = [Row("Statement"), Row("Query Scan"), Row("Output Executor")]
+        };
+
+        var scan = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQueryScan",
+            Detail = string.Empty,
+            Rows = [Row("Context"), Row("Query"), Row("Execution"), Row("Root Iterator")]
+        };
+
+        var profile = new QueryTreeNode { Id = 2, Name = "CQScanProfileNew", Detail = string.Empty, Container = 2, Rows = [Row("Inputs")] };
+
+        var top = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "CQScanTopSortNew",
+            Detail = string.Empty,
+            Container = 2,
+            Rows = [Row("Top Count"), Row("Inputs"), Row("Rowset"), Row("Prefetch Buffer")]
+        };
+
+        var buffer = new QueryTreeNode
+        {
+            Id = 4,
+            Name = "Prefetch Buffer",
+            Detail = string.Empty,
+            Container = 2,
+            Rows = [Row("Column 1"), Row("Column 2"), Row("Column 3"), Row("Column 4")]
+        };
+
+        var output = new QueryTreeNode
+        {
+            Id = 5,
+            Name = "Output Executor",
+            Detail = string.Empty,
+            Panel = 5,
+            Rows = [Row("Evaluator"), Row("Current Instruction")]
+        };
+
+        var program = new QueryTreeNode
+        {
+            Id = 6,
+            Name = "CEsComp",
+            Detail = string.Empty,
+            Panel = 5,
+            Rows =
+            [
+                Row("Instructions"),
+                Row("GetDataFromXvar8 With A Long Name", 1),
+                Row("GetDataFromXvar", 1),
+                Row("GetDataFromXvar", 1),
+                Row("SetMultData", 1),
+                Row("End", 1)
+            ]
+        };
+
+        var scene = Build([new(statement, -1),
+                           new(scan, 0, 1, IsOwned: true),
+                           new(profile, 1, 3),
+                           new(top, 2, 0, IsOwned: true, IsRight: true),
+                           new(buffer, 3, 3, IsOwned: true),
+                           new(output, 0, 2, IsOwned: true),
+                           new(program, 5, -1, IsOwned: true)],
+                          links: [new(6, 1, 4, TargetRow: 1), new(6, 2, 4, TargetRow: 2), new(6, 3, 4, TargetRow: 3)],
+                          direction: QueryTreeDirection.LeftRight,
+                          lineage: Flowing(4, 6));
+
+        var routes = scene.Connections.Where(c => c.Source == 6 && c.Target == 4).ToList();
+
+        var lanes = routes.Select(c => c.Lines[1].X1).Order().ToList();
+
+        Assert.Equal(("3 3 3", true),
+                     (string.Join(" ", routes.Select(c => c.Lines.Count)),
+                      lanes.Zip(lanes.Skip(1)).All(p => p.Second - p.First >= LinkGap - 0.5)));
+    }
+
+    [Fact]
     public void A_Link_Goes_Round_A_Branch_Rather_Than_Cross_Its_Line()
     {
         List<QueryTreeLayoutItem> items = [Item(0, -1), Item(1, 0), Item(2, 0), Item(3, 0), Item(4, 1), Item(5, 2), Item(6, 5)];

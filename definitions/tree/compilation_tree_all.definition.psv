@@ -531,6 +531,8 @@ Listed Fields|Query Run
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
 Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
+Field|AllocationOrderPageScanner|IAM Page|Embed
+Field|AllocationOrderPageScanner|PFS Page|Embed
 Field|BTreeMgr|Buffer|Embed
 Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
@@ -542,7 +544,7 @@ Field|CEsExec|Program|Own,No Row,Container
 Field|CEsExec|Operand Values|Container,Collapse
 Field|CEsComp|Instructions|Container
 Field|CEsExec|Current Instruction|Current,Step:Evaluation Stack
-Field|CEsCompFull|Collations|Used
+Field|CEsCompFull|Collations|Optional
 Field|CEsCompFull|Fast Functions|On
 Field|CExecContext|Query Execution Context|On
 Field|CExecParamTbl|Parameters|Own
@@ -641,7 +643,7 @@ Field|CXCodeInst|Stack Change|Stack
 Field|CXCodeInst|Operands|Container
 Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
 Field|CXStmtQuery|Output Executor|Own,Collapse Unused:Query Run
-Field|CXStmtQuery|Query Scan|On,Own
+Field|CXStmtQuery|Query Scan|On,Own,Right
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
@@ -657,7 +659,7 @@ Field|HeapRowObject|Secondary|Embed
 Field|HeapFragment|Row Lock Owner|Own,Container
 Field|HeapFragment|Page Lock Owner|Own,Container
 Field|HeapFragment|Page Handle|Nest:Page Handle
-Field|HeapRowScanner|Page Scanner|Own,Container
+Field|HeapRowScanner|Page Scanner|Own,Container,Embed
 Field|IndexDataSetSession|Row Scanner|Own,Right,Container
 Field|IndexDataSetSession|Current Row|Origin,Optional
 Field|IndexDataSetSession|Predicate Result|Property

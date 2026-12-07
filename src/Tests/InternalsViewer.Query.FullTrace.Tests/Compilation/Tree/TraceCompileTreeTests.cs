@@ -3941,22 +3941,28 @@ public class TraceCompileTreeTests
 
         const ulong RowScanner = Session + 0x330;
 
+        const ulong IamBuffer = 0x1F4_0003_C000;
+
         var store = Build([Block(Iterator, 0xE8, 140),
                            Block(Rowset, 0x110, 140),
                            Block(Session, 0xB90, 140),
-                           Block(Scanner, 0x2A0, 140)],
+                           Block(Scanner, 0x2A0, 140),
+                           Block(IamBuffer, 0xC0, 140)],
                           [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
                            (150, Rowset + 0xB0, BitConverter.GetBytes(Session)),
                            (150, Session + 0xA78, BitConverter.GetBytes(RowScanner)),
                            (150, RowScanner + 0x28, BitConverter.GetBytes(Scanner)),
-                           (150, Scanner, BitConverter.GetBytes(0x10UL))]);
+                           (150, Scanner, BitConverter.GetBytes(0x10UL)),
+                           (150, Scanner + 0xE0, BitConverter.GetBytes(IamBuffer)),
+                           (150, IamBuffer + 0xA8, BitConverter.GetBytes(0x10UL))]);
 
         Dictionary<ulong, string> classes = new()
         {
             [Rowset] = "RowsetNewSS",
             [Session] = "HeapDataSetSession",
             [RowScanner] = "HeapRowScanner",
-            [Scanner] = "AllocationOrderPageScanner"
+            [Scanner] = "AllocationOrderPageScanner",
+            [IamBuffer] = "BUF"
         };
 
         var tree = TraceCompileTree.Build(store,
@@ -3987,6 +3993,65 @@ public class TraceCompileTreeTests
                       session.LinkFields.GetValueOrDefault(rowScanner.Key),
                       scanner.Parent,
                       scanner.Field));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_Page_Scanner_Is_Drawn_Inside_Its_Row_Scanner_With_Its_IAM_Page_Buffer_Inside_It(int root)
+    {
+        const ulong Session = 0x1F4_0003_8000;
+
+        const ulong Scanner = 0x1F4_0003_A000;
+
+        const ulong RowScanner = Session + 0x330;
+
+        const ulong IamBuffer = 0x1F4_0003_C000;
+
+        var store = Build([Block(Iterator, 0xE8, 140),
+                           Block(Rowset, 0x110, 140),
+                           Block(Session, 0xB90, 140),
+                           Block(Scanner, 0x2A0, 140),
+                           Block(IamBuffer, 0xC0, 140)],
+                          [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
+                           (150, Rowset + 0xB0, BitConverter.GetBytes(Session)),
+                           (150, Session + 0xA78, BitConverter.GetBytes(RowScanner)),
+                           (150, RowScanner + 0x28, BitConverter.GetBytes(Scanner)),
+                           (150, Scanner, BitConverter.GetBytes(0x10UL)),
+                           (150, Scanner + 0xE0, BitConverter.GetBytes(IamBuffer)),
+                           (150, IamBuffer + 0xA8, BitConverter.GetBytes(0x10UL))]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "RowsetNewSS",
+            [Session] = "HeapDataSetSession",
+            [RowScanner] = "HeapRowScanner",
+            [Scanner] = "AllocationOrderPageScanner",
+            [IamBuffer] = "BUF"
+        };
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          GetRunStages(),
+                                          [Construct(Iterator, "CQScanTableScanNew", 140)],
+                                          (a, _) => classes.GetValueOrDefault(a));
+
+        var snapshot = tree.GetSnapshot(At(160), root);
+
+        var rowScanner = snapshot.Nodes.Single(n => n.Name == "HeapRowScanner");
+
+        var scanner = snapshot.Nodes.Single(n => n.Name == "AllocationOrderPageScanner");
+
+        var buffer = snapshot.Nodes.Single(n => n.Address == IamBuffer);
+
+        Assert.Equal((TraceCompileNodeType.EmbeddedObject,
+                      true,
+                      rowScanner.Key,
+                      TraceCompileNodeType.EmbeddedObject,
+                      true,
+                      scanner.Key,
+                      "IAM Page"),
+                     (scanner.Type, scanner.IsNested, scanner.Parent, buffer.Type, buffer.IsNested, buffer.Parent, buffer.Field));
     }
 
     [Fact]
@@ -4590,6 +4655,17 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Page_Scanner_Starts_With_Its_IAM_And_PFS_Pages_On_In_The_Run()
+    {
+        var tree = TraceCompileTree.Build(Build([], []), Compile, GetRunStages(), [], (_, _) => null);
+
+        bool? IsDefault(string field)
+            => tree.GetFieldChoices("AllocationOrderPageScanner", 2).SingleOrDefault(c => c.Name == field)?.IsDefault;
+
+        Assert.Equal((true, true), (IsDefault("IAM Page"), IsDefault("PFS Page")));
+    }
+
+    [Fact]
     public void A_Run_Turns_Off_The_Inputs_Of_An_Iterator_That_Never_Sets_Them()
     {
         var store = Build([Block(Iterator, 0xE8, 140), Block(Children, 0x10, 140), Block(Child, 0xE8, 140)],
@@ -4607,7 +4683,8 @@ public class TraceCompileTreeTests
         var snapshot = tree.GetSnapshot(At(170), 2);
 
         Assert.Equal((false, true),
-                     (GetNode(snapshot, Iterator).UnusedFields.Contains("Inputs"), GetNode(snapshot, Child).UnusedFields.Contains("Inputs")));
+                     (GetNode(snapshot, Iterator).UnusedFields.Contains("Inputs"),
+                      GetNode(snapshot, Child).UnusedFields.Contains("Inputs")));
     }
 
     private const ulong BindingsHoBtId = 72057594047234048;

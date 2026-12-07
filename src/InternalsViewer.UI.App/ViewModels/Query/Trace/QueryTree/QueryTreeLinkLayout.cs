@@ -319,8 +319,11 @@ internal sealed class QueryTreeLinkLayout
     {
         var (source, target) = (Tree.ById[link.Source], Tree.ById[link.Target]);
 
-        return (Tree.IsLeftRight && (source.IsOwned || IsRightRow(source.Node, link.Row)),
-                Tree.IsLeftRight && IsRightRow(target.Node, link.TargetRow));
+        var isRightExitOnly = Tree.IsLeftRight && (source.IsOwned || IsRightRow(source.Node, link.Row));
+
+        var isSameContainer = source.Container is { } container && target.Container == container;
+
+        return (isRightExitOnly, Tree.IsLeftRight && (IsRightRow(target.Node, link.TargetRow) || (isRightExitOnly && isSameContainer)));
     }
 
     private double GetSpan(QueryTreeLink link)

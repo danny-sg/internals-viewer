@@ -138,7 +138,30 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             ? Tree.Nodes.FirstOrDefault(n => n.GetSide() is { Count: > 0 } side
                                              && QueryTreeLayoutNode.GetSubtree(side).Contains(right)
                                              && QueryTreeLayoutNode.GetSubtree(n.GetOutside(n.GetOwnedSets())).Contains(left))
+              ?? GetRaisedBeside(left, right)
             : null;
+
+    private QueryTreeLayoutNode? GetRaisedBeside(QueryTreeLayoutNode left, QueryTreeLayoutNode right)
+    {
+        foreach (var owner in Tree.Nodes)
+        {
+            var outside = owner.GetOutside(owner.GetOwnedSets());
+
+            for (var index = 1; index < outside.Count; index++)
+            {
+                var (above, panel) = (outside[index - 1], outside[index]);
+
+                if (panel.Rise > 0
+                    && QueryTreeLayoutNode.GetSubtree([panel]).Contains(left)
+                    && QueryTreeLayoutNode.GetSubtree(above.GetSide()).Contains(right))
+                {
+                    return above;
+                }
+            }
+        }
+
+        return null;
+    }
 
     private IEnumerable<(QueryTreeLayoutNode Owner, double X, double Y, double Width, double Height)> GetWalls()
         => Tree.Nodes

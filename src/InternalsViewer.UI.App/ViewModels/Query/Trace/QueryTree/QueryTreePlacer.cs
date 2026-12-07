@@ -186,6 +186,18 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                     continue;
                 }
 
+                if (!isBottom
+                    && child == members[^1]
+                    && lane > target.X + OwnedIndent
+                    && lane < target.X + target.Width - OwnedIndent)
+                {
+                    AddConnection(owner, row, target, stub, new QueryTreeLine(lane, fromY, lane, target.Y, child.IsNew));
+
+                    bottom = target.Y;
+
+                    continue;
+                }
+
                 var aboveY = target.Y - (child.IsEntering(isInside) ? PanelPadding + ContainerMargin : Tree.EndLead);
 
                 var centre = target.X + target.Width / 2;
