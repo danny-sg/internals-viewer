@@ -15,6 +15,9 @@ public class MemoryFieldFormatTests
     [InlineData(0x0UL, "Released")]
     [InlineData(0x1000UL, "Shared, 1 Holder")]
     [InlineData(0x3000UL, "Shared, 3 Holders")]
+    [InlineData(0x10_0000_0000UL, "Keep, 1 Holder")]
+    [InlineData(0x10_0000_1000UL, "Shared, 1 Holder, Keep, 1 Holder")]
+    [InlineData(0x10_0000_0002UL, "Exclusive, Keep, 1 Holder")]
     [InlineData(0x2UL, "Exclusive")]
     [InlineData(0xAUL, "Exclusive, Waiters")]
     public void A_Latch_State_Is_Read_As_Its_Mode(ulong state, string expected)

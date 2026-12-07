@@ -252,7 +252,8 @@ public sealed partial class QueryTreeControl
             var valueLeft = row.IsValue ? nameLeft : columns.Values[row.Depth];
 
             var marks = (row.IsLinked ? (float)QueryTreeNode.ChevronSpace : 0)
-                        + (row.IsExpression && row.IsLinked ? (float)QueryTreeNode.ExpressionIconSize + 2 : 0);
+                        + (row.IsExpression && row.IsLinked ? (float)QueryTreeNode.ExpressionIconSize + 2 : 0)
+                        + GetValueWatchSpace(row);
 
             var end = row.IsNameOnly
                 ? nameLeft + Paints.NameFont.MeasureText(row.Name)
@@ -1214,7 +1215,8 @@ public sealed partial class QueryTreeControl
 
                 var text = MeasureValue(row.Detail, row.IsAddress, row.IsId)
                            + GetGrowth(row.Detail.Length, row.MaximumDetailLength, QueryTreeNode.RowValueCharacterWidth, unit)
-                           + chevron;
+                           + chevron
+                           + GetValueWatchSpace(row) * unit;
 
                 widest = Math.Max(widest,
                                   GetValueNameSpace(row, unit)
@@ -1261,7 +1263,8 @@ public sealed partial class QueryTreeControl
 
                 widest = Math.Max(widest,
                                   MeasureValue(item.Text, item.IsAddress, item.IsId)
-                                  + GetGrowth(item.Text.Length, item.MaximumLength, QueryTreeNode.RowValueCharacterWidth, unit));
+                                  + GetGrowth(item.Text.Length, item.MaximumLength, QueryTreeNode.RowValueCharacterWidth, unit)
+                                  + (item.Watch is null ? 0 : BreakpointSpace * unit));
             }
             else if (row.Depth == depth - 1 && cell < row.TableCellCount)
             {
@@ -1372,6 +1375,11 @@ public sealed partial class QueryTreeControl
 
                 canvas.DrawRect(new SKRect(row.Depth == 0 ? rect.Left : columns.GetLine(row.Depth - 1), top, rect.Right, bottom),
                                 Paints.Fill);
+            }
+
+            if (!isHeading && !row.IsData)
+            {
+                DrawChanges(canvas, node, row, index, rect, columns, top, bottom, unit);
             }
 
             if (row.IsData && hasValues && !row.IsNameOnly && !isHeading)
@@ -1573,6 +1581,13 @@ public sealed partial class QueryTreeControl
 
             var rowTop = GetRowTop(node, rect, index, unit);
 
+            if (GetValueWatch(row) is { } watch && (hasValues || !row.IsData))
+            {
+                DrawBreakpoint(canvas, watch, ReferenceEquals(row, HoveredRow), textRight, rowTop + RowHeight * unit / 2, unit);
+
+                textRight -= BreakpointSpace * unit;
+            }
+
             if (row.IsVertical)
             {
                 var rowBottom = rowTop + GetTableSpan(node, index) * RowHeight * unit;
@@ -1615,13 +1630,22 @@ public sealed partial class QueryTreeControl
             {
                 var found = row.Cells[cell];
 
+                var cellRight = columns.GetCellRight(row.Depth, cell);
+
+                if (found.Watch is { } cellWatch)
+                {
+                    DrawBreakpoint(canvas, cellWatch, ReferenceEquals(found, HoveredCell), cellRight, rowTop + RowHeight * unit / 2, unit);
+
+                    cellRight -= BreakpointSpace * unit;
+                }
+
                 DrawValue(canvas,
                           found.Text,
                           found.IsAddress,
                           found.IsId,
                           found.Open,
                           columns.Cells[row.Depth][cell],
-                          columns.GetCellRight(row.Depth, cell),
+                          cellRight,
                           baseline);
             }
 

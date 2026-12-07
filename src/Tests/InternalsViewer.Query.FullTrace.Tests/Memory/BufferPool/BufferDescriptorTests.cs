@@ -16,6 +16,8 @@ public class BufferDescriptorTests
     [Theory]
     [InlineData(0x0000ul, BufferLatchState.Released)]
     [InlineData(0x1000ul, BufferLatchState.Shared)]
+    [InlineData(0x10_0000_0000ul, BufferLatchState.Keep)]
+    [InlineData(0x10_0000_1000ul, BufferLatchState.Shared)]
     [InlineData(0x0002ul, BufferLatchState.Exclusive)]
     [InlineData(0x000Aul, BufferLatchState.Waiting)]
     [InlineData(0x1018ul, BufferLatchState.Waiting)]
@@ -25,6 +27,11 @@ public class BufferDescriptorTests
     [Fact]
     public void Shared_Holders_Are_Counted_Above_The_Flags()
         => Assert.Equal(2, BufferDescriptor.GetSharedCount(Layout, 0x2010));
+
+    [Fact]
+    public void Keep_Holders_Are_Counted_Apart_From_Shared_Holders()
+        => Assert.Equal((1, 2), (BufferDescriptor.GetSharedCount(Layout, 0x20_0000_1000),
+                                 BufferDescriptor.GetKeepCount(Layout, 0x20_0000_1000)));
 
     [Fact]
     public void The_Latch_States_Follow_Every_Write_To_The_State_Word()

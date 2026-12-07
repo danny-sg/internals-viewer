@@ -98,6 +98,13 @@ public class TimelineRulerLayoutTests
                                      TimelineRulerLayout.IsOverMark(marks, 103, 103, 2)));
     }
 
+    [Fact]
+    public void Marks_Snap_To_Whole_Pixels_So_Marks_In_The_Same_Pixel_Stack()
+        => Assert.Equal(((10f, 11f), (10f, 11f), (10f, 50f)),
+                        (TimelineRulerLayout.GetMarkPixels(10.2f, 11.2f),
+                         TimelineRulerLayout.GetMarkPixels(10.7f, 10.9f),
+                         TimelineRulerLayout.GetMarkPixels(10.3f, 50.6f)));
+
     private static TimelineRulerMarks Marks(double[] starts, double[] ends)
         => new(TimelineRulerMarkType.SearchResult, "Search Results", starts, ends, SKColors.Red, 1);
 

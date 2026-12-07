@@ -62,6 +62,12 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor PinnedBandText { get; set; } = SKColors.White;
 
+    public SKColor Change { get; set; } = new(0xC6, 0xEF, 0xCE);
+
+    public SKColor Breakpoint { get; set; } = new(0xE5, 0x14, 0x00);
+
+    public SKColor BreakpointGhost { get; set; } = new(0xC8, 0xC8, 0xC8);
+
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
 
     public SKPaint Stroke { get; } = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };

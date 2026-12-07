@@ -74,6 +74,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     public event EventHandler<TracePoint>? PlayheadRequested;
 
+    public event EventHandler<bool>? PlayRequested;
+
     public event EventHandler<int?>? MemoryHighlightRequested;
 
     public PlayheadCallStackViewModel PlayheadStack { get; }
@@ -137,6 +139,24 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         Query.Layout.Dock.Activate(CallStackDocument);
     }
 
+    public void ShowCallStackBelow(SnapshotTreeViewModel tree)
+    {
+        var dock = Query.Layout.Dock;
+
+        if (!dock.Contains(CallStackDocument)
+            && TreeDocuments.Values.FirstOrDefault(d => ReferenceEquals(d.Content, tree)) is { } document
+            && dock.Contains(document))
+        {
+            Query.Layout.RegisterDocument(CallStackDocument.Key, CallStackDocument);
+
+            BottomDocuments.Remove(CallStackDocument);
+
+            dock.DockBelow(CallStackDocument, document);
+        }
+
+        ShowCallStack();
+    }
+
     public void CloseCallStack()
     {
         PlayheadStack.Clear();
@@ -155,6 +175,16 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     }
 
     public void MovePlayhead(TracePoint point) => RequestPlayhead(point);
+
+    public void SetPlaying(bool isPlaying)
+    {
+        if (!isPlaying && Query.IsGuidePlaying)
+        {
+            Query.GuidePlayback.Stop();
+        }
+
+        PlayRequested?.Invoke(this, isPlaying);
+    }
 
     public void ZoomToCall(CallTreeNode node, int callIndex)
     {
@@ -302,7 +332,11 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         => ShowTree(CompilationTreeKey, isActivating, CreateCompilationTree, static () => new CompilationTreeView());
 
     public ExecutionTraceViewModel ShowExecutionTrace(bool isActivating)
-        => ShowTree(ExecutionTreeKey, isActivating, CreateExecutionTrace, static () => new ExecutionTraceView());
+        => ShowTree(ExecutionTreeKey,
+                    isActivating,
+                    CreateExecutionTrace,
+                    static () => new ExecutionTraceView(),
+                    static () => new ExecutionTraceTabCommands());
 
     public List<(SnapshotTreeViewModel Tree, bool IsVisible)> GetTrees()
         => [.. TreeDocuments.Values.Select(d => ((SnapshotTreeViewModel)d.Content, IsSelected(d)))];
@@ -891,7 +925,11 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private void OnCompilationChangesChanged(object? sender, EventArgs e) => ShowCompilationChanges();
 
-    private T ShowTree<T>(string key, bool isActivating, Func<T> create, Func<FrameworkElement> createView)
+    private T ShowTree<T>(string key,
+                          bool isActivating,
+                          Func<T> create,
+                          Func<FrameworkElement> createView,
+                          Func<FrameworkElement>? createCommands = null)
         where T : SnapshotTreeViewModel
     {
         if (TreeDocuments.TryGetValue(key, out var existing))
@@ -915,7 +953,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
                                              createView,
                                              keepAlive: true,
                                              key: key,
-                                             persist: false);
+                                             persist: false,
+                                             commandsFactory: createCommands);
 
         Query.Layout.RegisterDocument(key, document);
 
@@ -951,11 +990,17 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         tree.SetPlaying(IsPlaying);
 
+        tree.BreakpointsChanged += OnCompilationChangesChanged;
+
         return tree;
     }
 
     private void ShowCompilationChanges()
     {
+        var execution = GetShownTree(ExecutionTreeKey) as ExecutionTraceViewModel;
+
+        Chart?.ShowBreakpoints(execution is { HasBreakpoints: true } ? execution.BreakpointHits : null);
+
         if (GetShownTree(CompilationTreeKey) is CompilationTreeViewModel { Changes.Count: > 0 } compilation)
         {
             var changes = compilation.Changes;
@@ -971,7 +1016,14 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         Chart?.SetCompilationSteps(null);
 
-        if (GetShownTree(ExecutionTreeKey) is { } execution && GetRowReturnMarks() is { } returns)
+        if (execution is { HasBreakpoints: true })
+        {
+            Chart?.ShowMemoryUpdates(null, null);
+
+            return;
+        }
+
+        if (execution is not null && GetRowReturnMarks() is { } returns)
         {
             Chart?.ShowMemoryUpdates(returns, execution.Title);
 
@@ -1018,6 +1070,11 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         if (tree is CompilationTreeViewModel compilation)
         {
             compilation.ChangesChanged -= OnCompilationChangesChanged;
+        }
+
+        if (tree is ExecutionTraceViewModel execution)
+        {
+            execution.BreakpointsChanged -= OnCompilationChangesChanged;
         }
 
         ShowCompilationChanges();

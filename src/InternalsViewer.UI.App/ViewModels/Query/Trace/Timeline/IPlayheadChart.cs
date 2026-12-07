@@ -19,6 +19,8 @@ public interface IPlayheadChart
 
     void ShowMemoryUpdates(TraceMemoryWrites? writes, string? name);
 
+    void ShowBreakpoints(TracePoint[]? points);
+
     void SetCompilationSteps(TracePoint[]? points);
 
     TraceViewRange? GetViewRange();

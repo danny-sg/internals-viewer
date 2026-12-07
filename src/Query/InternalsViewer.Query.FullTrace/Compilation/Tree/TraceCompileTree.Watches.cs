@@ -1,0 +1,158 @@
+using InternalsViewer.Query.Extensions;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Memory.History.Enums;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
+
+namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
+
+public sealed partial class TraceCompileTree
+{
+    private const int PointerSize = sizeof(ulong);
+
+    public bool IsChanged(TraceCompileWatch watch, TracePosition after, TracePosition to) => GetChanges(watch, after, to).Any();
+
+    public TraceCompileWatchPath? GetWatchPath(List<TraceCompileWatch> watches, TracePosition at)
+    {
+        if (watches.Count == 0)
+        {
+            return null;
+        }
+
+        var reader = new MemoryHistoryReader(Store, at);
+
+        var offsets = new List<long>();
+
+        var root = watches[0];
+
+        var address = GetAddress(root);
+
+        for (var index = 1; index < watches.Count; index++)
+        {
+            var pointer = GetAddress(watches[index]);
+
+            if (watches[index].Length != PointerSize
+                || !reader.TryRead(pointer, out ulong target)
+                || reader.GetBlock(target) != root.Block)
+            {
+                break;
+            }
+
+            offsets.Add((long)(address - target));
+
+            root = watches[index];
+
+            address = pointer;
+        }
+
+        offsets.Reverse();
+
+        return new TraceCompileWatchPath(root, [.. offsets], watches[0].Length);
+    }
+
+    public List<TracePoint> GetHits(List<TraceCompileWatchPath> paths, TracePosition after, TracePosition to)
+    {
+        var hits = new List<TracePoint>();
+
+        foreach (var path in paths)
+        {
+            AddHits(path, after, to, hits);
+        }
+
+        return [.. hits.Distinct().OrderBy(h => h.Position)];
+    }
+
+    private void AddHits(TraceCompileWatchPath path, TracePosition after, TracePosition to, List<TracePoint> hits)
+    {
+        var root = Store.Blocks[path.Root.Block];
+
+        var position = after < root.FromPosition ? root.FromPosition : after;
+
+        var end = to < root.ToPosition ? to : root.ToPosition;
+
+        while (position < end)
+        {
+            var (watches, until) = GetWatches(path, position);
+
+            var next = until > position && until < end ? until : end;
+
+            if (GetFirstWrite(watches, Math.Min(watches.Count, path.Offsets.Length), position, next) is { } moved)
+            {
+                next = moved;
+            }
+
+            foreach (var watch in watches)
+            {
+                hits.AddRange(GetChanges(watch, position, next).Select(c => Store.GetPoint(c.Index)));
+            }
+
+            position = next;
+        }
+    }
+
+    private (List<TraceCompileWatch> Watches, TracePosition Until) GetWatches(TraceCompileWatchPath path, TracePosition position)
+    {
+        var reader = new MemoryHistoryReader(Store, position);
+
+        var watches = new List<TraceCompileWatch> { path.Root };
+
+        var until = Store.Blocks[path.Root.Block].ToPosition;
+
+        var address = GetAddress(path.Root);
+
+        foreach (var offset in path.Offsets)
+        {
+            if (!reader.TryRead(address, out ulong target) || target == 0)
+            {
+                break;
+            }
+
+            address = target + (ulong)offset;
+
+            var block = reader.GetBlock(address);
+
+            if (block < 0)
+            {
+                break;
+            }
+
+            var length = watches.Count == path.Offsets.Length ? path.Length : PointerSize;
+
+            watches.Add(new TraceCompileWatch(block, (int)(address - Store.Blocks[block].Address), length));
+
+            if (Store.Blocks[block].ToPosition < until)
+            {
+                until = Store.Blocks[block].ToPosition;
+            }
+        }
+
+        return (watches, until);
+    }
+
+    private TracePosition? GetFirstWrite(List<TraceCompileWatch> watches, int count, TracePosition after, TracePosition to)
+    {
+        TracePosition? first = null;
+
+        for (var index = 0; index < count; index++)
+        {
+            var watch = watches[index];
+
+            foreach (var write in Store.GetWrites(watch.Block, watch.Offset, watch.Length, after, to))
+            {
+                if (first is not { } current || write.Position < current)
+                {
+                    first = write.Position;
+                }
+
+                break;
+            }
+        }
+
+        return first;
+    }
+
+    private ulong GetAddress(TraceCompileWatch watch) => Store.Blocks[watch.Block].Address + (ulong)watch.Offset;
+
+    private IEnumerable<MemoryHistoryWrite> GetChanges(TraceCompileWatch watch, TracePosition after, TracePosition to)
+        => Store.GetWrites(watch.Block, watch.Offset, watch.Length, after, to).Where(w => w.Type == MemoryHistoryAccessType.Changed);
+}

@@ -106,6 +106,44 @@ public class QueryTreeValueRouteTests
         Assert.Equal((true, false, true), (route.Route.Contains(20), route.IsOnRoute(idle), route.IsOnRoute(taken)));
     }
 
+    [Fact]
+    public void Lines_Into_A_Box_That_Only_Holds_The_Row_Are_Sourced_And_The_Line_On_From_The_Rowset_Is_Actual()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [2] = [1], [3] = [1, 4], [4] = [1], [5] = [2] },
+                                           new Dictionary<long, IReadOnlyList<long>>())
+        {
+            HoldingOnlyNodes = [3, 4]
+        };
+
+        List<QueryTreeNode> nodes =
+        [
+        Node(2, new QueryTreeRow { Name = "Data Set Session", Node = 3 }),
+        Node(3, new QueryTreeRow { Name = "Row Scanner", Node = 4 }, new QueryTreeRow { Name = "Current Row" }),
+        Node(4, new QueryTreeRow { Name = "Row", Node = 1 }),
+        Node(5)
+        ];
+
+        var session = new QueryTreeConnection(2, 0, 3, [new QueryTreeLine(0, 0, 1, 0, false)]);
+
+        var scanner = new QueryTreeConnection(3, 0, 4, [new QueryTreeLine(0, 0, 1, 0, false)]);
+
+        var current = new QueryTreeConnection(3, 1, 4, [new QueryTreeLine(0, 0, 1, 0, false)], TargetRow: 0, From: 3, To: 1);
+
+        var fill = new QueryTreeConnection(2, -1, 5, [new QueryTreeLine(0, 0, 1, 0, false)], From: 2, To: 5);
+
+        var scene = new QueryTreeScene(nodes, [], [session, scanner, current, fill], [], 0, 0, -1) { Lineage = lineage };
+
+        var route = QueryTreeValueRoute.Create([1], scene);
+
+        Assert.Equal((true, false, false, false, true, true),
+                     (route.IsOnRoute(current),
+                      route.IsActual(current),
+                      route.IsActual(scanner),
+                      route.IsActual(session),
+                      route.IsActual(fill),
+                      QueryTreeValueRoute.Create([3], scene).IsActualNode(3)));
+    }
+
     private static QueryTreeNode Node(long node, params QueryTreeRow[] rows)
         => new() { Id = node, Name = $"Node {node}", Detail = string.Empty, Rows = rows };
 }

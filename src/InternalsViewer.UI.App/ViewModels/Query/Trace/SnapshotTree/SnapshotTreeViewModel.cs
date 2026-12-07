@@ -137,12 +137,16 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     public void SetPlayhead(TracePosition? position)
     {
-        if (position is null || position == Playhead)
+        if (position is not { } moved || moved == Playhead)
         {
             return;
         }
 
-        Playhead = position;
+        var previous = Playhead;
+
+        Playhead = moved;
+
+        OnPlayheadMoved(previous, moved);
 
         Refresh();
     }
@@ -329,6 +333,17 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                           SnapshotTreeViewState state,
                                                           SnapshotTreeParts parts)
         => CreateLoad(request, tree, parts, BuildScene(tree, root, parts));
+
+    private protected virtual Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?>? GetWatchFactory(SnapshotTreeRequest request,
+                                                                                                        TraceCompileTree tree,
+                                                                                                        TraceCompileWatchMap watches,
+                                                                                                        TracePosition at,
+                                                                                                        TracePosition? flowsAfter)
+        => null;
+
+    private protected virtual void OnPlayheadMoved(TracePosition? previous, TracePosition position)
+    {
+    }
 
     private protected virtual void OnLoading(SnapshotTreeLoad load, bool isNewTree)
     {
@@ -682,6 +697,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var at = treeSnapshot.Position;
 
+        var watches = new TraceCompileWatchMap(treeSnapshot.Nodes);
+
+        var getWatch = GetWatchFactory(request, tree, watches, at, flowsAfter) ?? ((_, _, _) => null);
+
         var started = state.Start is { } startNode ? SnapshotTreeStart.Apply(treeSnapshot.Nodes, startNode) : treeSnapshot.Nodes;
 
         var snapshots = Filter(started, request);
@@ -697,7 +716,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                                                   name,
                                                                                   at,
                                                                                   previous,
-                                                                                  GetFieldMenu(tree, root, n)),
+                                                                                  GetFieldMenu(tree, root, n),
+                                                                                  getWatch),
                                              GetOperatorName,
                                              state.ToggledLists,
                                              (owner, field) => Toggle(State.ToggledLists, (owner, field)),
@@ -705,7 +725,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                              request.IsOffsetVisible,
                                              p => () => Navigator.OpenPage(p),
                                              GetEmbed,
-                                             GetClearEmbed);
+                                             GetClearEmbed,
+                                             getWatch);
 
         var anchored = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
                                     .ToLookup(n => (Node: owners[n.Key].Node, Row: plan.Anchors[n.Key]), n => n.Key);
@@ -802,7 +823,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                      at,
                                      GetLineage(snapshots),
                                      snapshots,
-                                     nodeSnapshots);
+                                     nodeSnapshots,
+                                     watches);
     }
 
     private static bool IsContainerRoot(TraceCompileSnapshotNode snapshot)
@@ -896,7 +918,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                    string? name,
                                    TracePosition at,
                                    TracePosition? previous,
-                                   QueryTreeFieldMenu? fieldMenu)
+                                   QueryTreeFieldMenu? fieldMenu,
+                                   Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?> getWatch)
     {
         var block = History.Store.GetBlock(snapshot.Address, at);
 
@@ -917,7 +940,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                                      c.Address is > 0 and var address ? GetOpen(address, at) : null,
                                                                      c.IsId)
                                                    {
-                                                       MaximumLength = c.MaximumLength
+                                                       MaximumLength = c.MaximumLength,
+                                                       Watch = getWatch(snapshot, c.Name, c.Index)
                                                    })],
             Depth = depth,
             IsData = snapshot.IsData && detail == snapshot.Value,
@@ -1117,5 +1141,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                       TracePosition At,
                                                       QueryTreeLineage Lineage,
                                                       List<TraceCompileSnapshotNode> Snapshots,
-                                                      List<TraceCompileSnapshotNode> NodeSnapshots);
+                                                      List<TraceCompileSnapshotNode> NodeSnapshots,
+                                                      TraceCompileWatchMap Watches);
 }

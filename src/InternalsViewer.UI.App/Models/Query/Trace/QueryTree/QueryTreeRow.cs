@@ -82,6 +82,8 @@ public sealed class QueryTreeRow
 
     public Action<bool>? Hover { get; init; }
 
+    public QueryTreeWatch? Watch { get; set; }
+
     public string OffsetText => Offset is { } offset ? $"+0x{offset:X}" : string.Empty;
 
     public bool IsNameOnly => Headings.Count == 0 && Cells.Count == 0 && Detail == Name;

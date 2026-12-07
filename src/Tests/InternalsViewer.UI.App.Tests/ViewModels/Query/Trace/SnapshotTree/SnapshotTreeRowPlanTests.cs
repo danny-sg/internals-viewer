@@ -798,6 +798,47 @@ public class SnapshotTreeRowPlanTests
                      (string.Join("; ", requested), row.Label, row.Name, row.Detail));
     }
 
+    [Fact]
+    public void A_Property_Breakpoint_Is_Set_On_Its_Object_And_Field()
+    {
+        var toggled = new List<string>();
+
+        var plan = BuildWatched(toggled,
+                                Node(1, -1, Linked, "CXteTop") with
+                                {
+                                    Properties =
+                                    [
+                                        new TraceCompileProperty("Node Id", "0"),
+                                        new TraceCompileProperty("Values", "3", Index: 2)
+                                    ]
+                                });
+
+        foreach (var row in plan.Rows[1])
+        {
+            row.Watch?.ToggleBreakpoint();
+        }
+
+        Assert.Equal(["1.Node Id[-1]", "1.Values[2]"], toggled);
+    }
+
+    [Fact]
+    public void An_Embedded_Object_Breakpoint_Is_Set_On_The_Field_That_Holds_It()
+    {
+        var toggled = new List<string>();
+
+        var plan = BuildWatched(toggled,
+                                Node(1, -1, Linked, "LockOwner"),
+                                Node(2, 1, Embedded, "Lock", "Lock"),
+                                Node(3, 1, Embedded, "PageContext", "Page Context") with { IsNested = true });
+
+        foreach (var row in plan.Rows[1])
+        {
+            row.Watch?.ToggleBreakpoint();
+        }
+
+        Assert.Equal(["1.Lock[-1]", "1.Page Context[-1]"], toggled);
+    }
+
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,
                                                  TraceCompileNodeType type,
@@ -815,6 +856,11 @@ public class SnapshotTreeRowPlanTests
                                                Detail = name is null ? n.Detail : n.Value ?? n.Title,
                                                Depth = depth
                                            });
+
+    private static SnapshotTreeRowPlan BuildWatched(List<string> toggled, params TraceCompileSnapshotNode[] nodes)
+        => SnapshotTreeRowPlan.Build(nodes,
+                                     CreateTableRow,
+                                     getWatch: (o, f, i) => new QueryTreeWatch(false, false, () => toggled.Add($"{o.Key}.{f}[{i}]")));
 
     private static TraceCompileSnapshotNode Listed(long key,
                                                    string title,

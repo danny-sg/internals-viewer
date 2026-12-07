@@ -26,6 +26,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public ulong FieldAddress { get; init; }
 
+    public TraceCompileWatch? Watch { get; init; }
+
     public int GroupId { get; init; } = -1;
 
     public IReadOnlyList<int> ChildGroups { get; init; } = [];
@@ -122,6 +124,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsFed { get; init; }
 
+    public bool IsHoldingOnly { get; init; }
+
     public bool IsUpdated { get; init; }
 
     public long? IdleRoot { get; init; }
@@ -149,4 +153,11 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsStage => Type == TraceCompileNodeType.Stage;
 
     public bool IsEmbedded => Type == TraceCompileNodeType.EmbeddedObject;
+
+    internal IReadOnlyDictionary<string, int> FieldLengths { get; init; } = new Dictionary<string, int>();
+
+    public TraceCompileWatch? GetFieldWatch(string field)
+        => Watch is { } watch && FieldOffsets.TryGetValue(field, out var offset) && FieldLengths.TryGetValue(field, out var length)
+            ? new TraceCompileWatch(watch.Block, watch.Offset + offset, length)
+            : null;
 }

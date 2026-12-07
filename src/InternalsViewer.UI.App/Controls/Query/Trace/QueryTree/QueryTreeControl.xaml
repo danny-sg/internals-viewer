@@ -4,7 +4,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:skiaSharp="using:SkiaSharp.Views.Windows"
-    RequestedTheme="Light">
+    RequestedTheme="Light"
+    IsTabStop="True">
 
     <UserControl.Resources>
         <ResourceDictionary>
@@ -32,6 +33,9 @@
                     <SolidColorBrush x:Key="QueryTreeActiveBrush" Color="#606060"/>
                     <SolidColorBrush x:Key="QueryTreePinnedBandBrush" Color="#4A4A4A"/>
                     <SolidColorBrush x:Key="QueryTreePinnedBandTextBrush" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="QueryTreeChangeBrush" Color="#C6EFCE"/>
+                    <SolidColorBrush x:Key="QueryTreeBreakpointBrush" Color="#E51400"/>
+                    <SolidColorBrush x:Key="QueryTreeBreakpointGhostBrush" Color="#C8C8C8"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -76,6 +80,9 @@
             <Border x:Name="ActiveProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeActiveBrush}"/>
             <Border x:Name="PinnedBandProbe" Width="0" Height="0" Background="{ThemeResource QueryTreePinnedBandBrush}"/>
             <Border x:Name="PinnedBandTextProbe" Width="0" Height="0" Background="{ThemeResource QueryTreePinnedBandTextBrush}"/>
+            <Border x:Name="ChangeProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeChangeBrush}"/>
+            <Border x:Name="BreakpointProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeBreakpointBrush}"/>
+            <Border x:Name="BreakpointGhostProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeBreakpointGhostBrush}"/>
         </StackPanel>
 
         <skiaSharp:SKXamlCanvas Grid.Row="0" 

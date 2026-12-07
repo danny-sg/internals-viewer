@@ -1,0 +1,23 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InternalsViewer.UI.App.Views.Query.Trace.ExecutionTrace.ExecutionTraceTabCommands"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Margin="0,0,8,0"
+                Spacing="4">
+        <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
+                      ToolTipService.ToolTip="Show Only the Selected Data Path"
+                      IsChecked="{x:Bind ViewModel.IsFocused, Mode=TwoWay}"
+                      IsEnabled="{x:Bind ViewModel.HasPath, Mode=OneWay}">
+            <TextBlock Text="Focus" VerticalAlignment="Center" />
+        </ToggleButton>
+        <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
+                      ToolTipService.ToolTip="Show the TDS Buffer Sent to the Client"
+                      IsChecked="{x:Bind ViewModel.IsOutputVisible, Mode=TwoWay}">
+            <TextBlock Text="Output" VerticalAlignment="Center" />
+        </ToggleButton>
+    </StackPanel>
+</UserControl>

@@ -146,6 +146,10 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
     private List<(Item Item, string Field, int Index, ulong Pointer, int Order)> CopyLinks { get; } = [];
 
+    private List<(Item Item, ulong Pointer)> CopyPointers { get; } = [];
+
+    private HashSet<long> RowHolders { get; } = [];
+
     private Dictionary<ulong, TraceCompileTreeObject> Known { get; } = [];
 
     private Dictionary<long, Item> Items { get; } = [];
@@ -193,6 +197,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
     private Dictionary<string, HashSet<string>> DefaultFields { get; } = [];
 
     private Dictionary<string, Dictionary<string, int>> FieldOffsetsByClass { get; } = [];
+
+    private Dictionary<string, Dictionary<string, int>> FieldLengthsByClass { get; } = [];
 
     private Dictionary<string, int> SizesByClass { get; } = [];
 
@@ -855,6 +861,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
         if (RunMap.CopySlots.TryGetValue((owner.Key, field.Name, index), out var isUnused))
         {
+            CopyPointers.Add((owner, address));
+
             if (isUnused)
             {
                 owner.UnusedFields.Add(field.Name);
@@ -1989,6 +1997,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
     {
         var children = GetChildren();
 
+        var holdingOnly = GetHoldingOnly();
+
         var nodes = new List<TraceCompileSnapshotNode>();
 
         void Visit(Item item, (TraceCompileDefinition.PanelRule Rule, long Root)? panel, bool isPanelEnd, long? container)
@@ -2038,6 +2048,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 FieldOffsets = GetFieldOffsets(item.LayoutClass),
                 ObjectSize = GetKnownSize(item.LayoutClass),
                 FieldAddress = GetFieldAddress(item, parent),
+                FieldLengths = GetFieldLengths(item.LayoutClass),
+                Watch = GetWatch(item.Address, GetKnownSize(item.LayoutClass)),
                 GroupId = item.GroupId,
                 ChildGroups = item.ChildGroups,
                 ValueType = item.ValueType,
@@ -2046,6 +2058,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 IsData = item.IsData,
                 IsHeld = item.IsHeld,
                 IsFed = item.IsFed,
+                IsHoldingOnly = holdingOnly.Contains(item.Key),
                 IsUpdated = UpdatedNodes.Contains(item.Key) && !IdleNodes.ContainsKey(item.Key),
                 IdleRoot = IdleNodes.TryGetValue(item.Key, out var idleRoot) ? idleRoot : null,
                 ObjectClass = item.ObjectClass,
@@ -2256,7 +2269,10 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         return [.. elements.Select(e => new TraceCompileProperty(field,
                                                                   GetPointerText(e.Value),
                                                                   Address: e.Value,
-                                                                  Index: e.Offset / PointerSize))];
+                                                                  Index: e.Offset / PointerSize)
+                                        {
+                                            Watch = GetWatch(pointer + (ulong)e.Offset, PointerSize)
+                                        })];
     }
 
     private string? GetPropertyText(Item item, string field)
@@ -2427,6 +2443,29 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         }
 
         return [.. sources.Where(s => s != item.Key && Items.ContainsKey(s) && !IdleNodes.ContainsKey(s)).Distinct()];
+    }
+
+    private HashSet<long> GetHoldingOnly()
+    {
+        var holders = RowHolders.Where(k => Items.TryGetValue(k, out var item) && item is { IsData: false, IsHeld: false }).ToHashSet();
+
+        if (holders.Count == 0)
+        {
+            return holders;
+        }
+
+        var users = Items.Values.SelectMany(i => GetSources(i).Concat(i.Via).Select(s => (Source: s, User: i.Key)))
+                                .ToLookup(p => p.Source, p => p.User);
+
+        int removed;
+
+        do
+        {
+            removed = holders.RemoveWhere(h => users[h].Any(u => u != h && !holders.Contains(u)));
+        }
+        while (removed > 0);
+
+        return holders;
     }
 
     private IEnumerable<TraceCompileProperty> GetAddressFields(Item item, IReadOnlyList<string> classes, ILookup<long, Item> children)
@@ -2715,6 +2754,16 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         => FieldOffsetsByClass.TryGetValue(className, out var offsets)
             ? offsets
             : FieldOffsetsByClass[className] = GetFields(className).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => f.Offset);
+
+    private Dictionary<string, int> GetFieldLengths(string className)
+        => FieldLengthsByClass.TryGetValue(className, out var lengths)
+            ? lengths
+            : FieldLengthsByClass[className] = GetFields(className).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => f.Length);
+
+    private TraceCompileWatch? GetWatch(ulong address, int length)
+        => address != 0 && GetBlock(address) is >= 0 and var block
+            ? new TraceCompileWatch(block, (int)(address - tree.Store.Blocks[block].Address), length)
+            : null;
 
     private ulong GetFieldAddress(Item item, Item? parent)
         => item.Edge is { Index: < 0, Offset: >= 0, Field: { } field } edge

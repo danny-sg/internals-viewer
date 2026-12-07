@@ -405,6 +405,8 @@ public sealed partial class QueryTraceTimelineTabView : UserControl, IDocumentCo
 
             previous.PlayheadRequested -= OnPlayheadRequested;
 
+            previous.PlayRequested -= OnPlayRequested;
+
             previous.MemoryHighlightRequested -= OnMemoryHighlightRequested;
 
             if (ReferenceEquals(previous.Chart, TraceTimeline))
@@ -428,6 +430,8 @@ public sealed partial class QueryTraceTimelineTabView : UserControl, IDocumentCo
         tab.PropertyChanged += OnTabPropertyChanged;
 
         tab.PlayheadRequested += OnPlayheadRequested;
+
+        tab.PlayRequested += OnPlayRequested;
 
         tab.MemoryHighlightRequested += OnMemoryHighlightRequested;
 
@@ -648,6 +652,14 @@ public sealed partial class QueryTraceTimelineTabView : UserControl, IDocumentCo
     }
 
     private void OnPlayheadRequested(object? sender, TracePoint point) => TraceTimeline.MovePlayheadTo(point);
+
+    private void OnPlayRequested(object? sender, bool isPlaying)
+    {
+        if (TraceTimeline.IsPlaying != isPlaying)
+        {
+            TraceTimeline.TogglePlay();
+        }
+    }
 
     private void OnMemoryHighlightRequested(object? sender, int? block) => TraceTimeline.HighlightMemoryBlock(block);
 

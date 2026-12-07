@@ -1,0 +1,118 @@
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
+
+namespace InternalsViewer.Query.FullTrace.Tests.Compilation.Tree.Snapshots;
+
+[Trait("Category", "Unit")]
+public class TraceCompileWatchMapTests
+{
+    [Fact]
+    public void The_Same_Field_Of_Objects_On_The_Same_Path_Is_One_Breakpoint()
+    {
+        var (first, second) = (Node(1, 0x1000, 0, "Scanner", ("Page", 0x20, 4)), Node(2, 0x2000, 1, "Scanner", ("Page", 0x20, 4)));
+
+        var breakpoint = TraceCompileBreakpoint.Create(first, "Page", -1);
+
+        var chains = new TraceCompileWatchMap([first, second]).GetWatchChains(breakpoint);
+
+        Assert.Equal((breakpoint, true, true),
+                     (TraceCompileBreakpoint.Create(second, "Page", -1),
+                      chains.Exists(c => c.Contains(new TraceCompileWatch(0, 0x20, 4))),
+                      chains.Exists(c => c.Contains(new TraceCompileWatch(1, 0x20, 4)))));
+    }
+
+    [Fact]
+    public void A_Value_Reached_Through_A_Pointer_Also_Watches_The_Pointer()
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner", ("Buffer", 0x10, 8));
+
+        var buffer = Node(2, 0x5000, 1, "Scanner > Buffer", ("Page", 0x20, 6)) with { Parent = 1, Field = "Buffer" };
+
+        Assert.Equal([new TraceCompileWatch(1, 0x20, 6), new TraceCompileWatch(0, 0x10, 8)],
+                     new TraceCompileWatchMap([scanner, buffer]).GetWatches(buffer, "Page", -1));
+    }
+
+    [Fact]
+    public void A_Value_In_An_Embedded_Object_Does_Not_Watch_The_Whole_Object()
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner", ("Row", 0x40, 0x30));
+
+        var row = Node(2, 0x1040, 0, "Scanner > Row", ("Record", 0x08, 8)) with
+        {
+            Parent = 1,
+            Field = "Row",
+            Watch = new TraceCompileWatch(0, 0x40, 0x30)
+        };
+
+        Assert.Equal([new TraceCompileWatch(0, 0x48, 8)], new TraceCompileWatchMap([scanner, row]).GetWatches(row, "Record", -1));
+    }
+
+    [Fact]
+    public void A_Linked_Object_Watches_The_Field_That_Links_To_It()
+    {
+        var session = Node(1, 0x1000, 0, "Session", ("Row Scanner", 0x18, 8)) with
+        {
+            LinkFields = new Dictionary<long, string> { [2] = "Row Scanner" }
+        };
+
+        var scanner = Node(2, 0x3000, 1, "Session > Row Scanner", ("Root Page", 0x30, 6));
+
+        Assert.Equal([new TraceCompileWatch(1, 0x30, 6), new TraceCompileWatch(0, 0x18, 8)],
+                     new TraceCompileWatchMap([session, scanner]).GetWatches(scanner, "Root Page", -1));
+    }
+
+    [Fact]
+    public void An_Owner_With_No_Pointer_To_The_Object_Is_Passed_Over_For_One_That_Has()
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner", ("Page Context", 0x18, 8));
+
+        var context = Node(2, 0x2000, 1, "Scanner > Page Context", ("Buffer", 0x30, 8)) with
+        {
+            Parent = 1,
+            Field = "Page Context",
+            LinkFields = new Dictionary<long, string> { [4] = "Buffer" }
+        };
+
+        var handle = Node(3, 0x3000, 2, "Handle") with { Watch = null };
+
+        var buffer = Node(4, 0x5000, 3, "Handle > Buffer", ("Page", 0x70, 6)) with { Parent = 3, Field = "Buffer" };
+
+        Assert.Equal([new TraceCompileWatch(3, 0x70, 6), new TraceCompileWatch(1, 0x30, 8), new TraceCompileWatch(0, 0x18, 8)],
+                     new TraceCompileWatchMap([scanner, context, handle, buffer]).GetWatches(buffer, "Page", -1));
+    }
+
+    [Fact]
+    public void A_Value_With_No_Bytes_Watches_The_Pointer_To_It()
+    {
+        var column = Node(1, 0x1000, 0, "Column", ("Data", 0x10, 8)) with
+        {
+            LinkFields = new Dictionary<long, string> { [2] = "Data" }
+        };
+
+        var value = Node(2, 0x5000, 1, "Column > Value") with { Parent = 1, Field = "Value", Watch = new TraceCompileWatch(1, 0, 0) };
+
+        Assert.Equal([new TraceCompileWatch(0, 0x10, 8)], new TraceCompileWatchMap([column, value]).GetWatches(column, "Value", -1));
+    }
+
+    [Fact]
+    public void A_Field_With_No_Memory_Has_No_Watches()
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner", ("Page", 0x20, 4));
+
+        Assert.Empty(new TraceCompileWatchMap([scanner]).GetWatches(scanner, "Missing", -1));
+    }
+
+    private static TraceCompileSnapshotNode Node(long key,
+                                                 ulong address,
+                                                 int block,
+                                                 string objectPath,
+                                                 params (string Field, int Offset, int Length)[] fields)
+        => new(key, TraceCompileSnapshotNode.NoParent, TraceCompileNodeType.LinkedObject, objectPath, address, At(1))
+        {
+            ObjectPath = objectPath,
+            Watch = new TraceCompileWatch(block, 0, 0x100),
+            FieldOffsets = fields.ToDictionary(f => f.Field, f => f.Offset),
+            FieldLengths = fields.ToDictionary(f => f.Field, f => f.Length)
+        };
+}

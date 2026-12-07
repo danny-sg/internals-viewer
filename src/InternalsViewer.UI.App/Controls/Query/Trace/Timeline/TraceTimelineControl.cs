@@ -720,6 +720,8 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
         _memoryScopeTimeline = null;
         _memoryScopeNode = null;
         _memoryUpdates = null;
+        Breakpoints = null;
+        BreakpointMarks = null;
         _bufferLatchIndex = null;
         _searchLocator = null;
         _highlightedNode = null;

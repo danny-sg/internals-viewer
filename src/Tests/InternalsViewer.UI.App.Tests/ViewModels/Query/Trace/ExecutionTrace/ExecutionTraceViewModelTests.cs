@@ -20,6 +20,30 @@ public class ExecutionTraceViewModelTests
     }
 
     [Fact]
+    public void Next_And_Previous_Breakpoint_Go_To_The_Nearest_Hit()
+    {
+        TracePoint[] hits = [Row(10), Row(20), Row(30)];
+
+        Assert.Equal((Row(30), Row(10), Row(20), Row(10), (TracePoint?)null),
+                     (ExecutionTraceViewModel.GetAdjacentHit(hits, At(20), true),
+                      ExecutionTraceViewModel.GetAdjacentHit(hits, At(20), false),
+                      ExecutionTraceViewModel.GetAdjacentHit(hits, At(15), true),
+                      ExecutionTraceViewModel.GetAdjacentHit(hits, At(15), false),
+                      ExecutionTraceViewModel.GetAdjacentHit(hits, At(30), true)));
+    }
+
+    [Fact]
+    public void Play_Stops_At_The_First_Hit_After_The_Previous_Playhead()
+    {
+        TracePoint[] hits = [Row(10), Row(20), Row(30)];
+
+        Assert.Equal((Row(20), Row(20), (TracePoint?)null),
+                     (ExecutionTraceViewModel.GetFirstHit(hits, At(10), At(25)),
+                      ExecutionTraceViewModel.GetFirstHit(hits, At(15), At(20)),
+                      ExecutionTraceViewModel.GetFirstHit(hits, At(20), At(29))));
+    }
+
+    [Fact]
     public void An_Instruction_Step_Goes_To_The_Nearest_Step_Of_Any_Executor()
     {
         TraceCompileSnapshotNode Executor(long key, ulong previous, ulong next)

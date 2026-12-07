@@ -877,6 +877,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public ulong LatchWaitersFlag { get; } = (ulong)structure.GetValue("Latch Waiters Flag");
 
         public int LatchSharedShift { get; } = structure.GetValue("Latch Shared Shift");
+
+        public int LatchKeepShift { get; } = structure.GetValue("Latch Keep Shift");
     }
 
     public sealed class BatchLayout(MemoryStructure structure, MemoryStructure vector)

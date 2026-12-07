@@ -46,7 +46,7 @@ public sealed partial class TraceTimelineControl
             return cached.Marks;
         }
 
-        var alpha = _paints.SearchMatch.Color.Alpha;
+        var alpha = _paints.MarkAlpha;
 
         var values = new double[writes.Count];
 

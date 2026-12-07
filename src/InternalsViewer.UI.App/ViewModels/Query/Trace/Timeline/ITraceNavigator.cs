@@ -4,6 +4,7 @@ using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 
@@ -11,7 +12,11 @@ public interface ITraceNavigator
 {
     void MovePlayhead(TracePoint point);
 
+    void SetPlaying(bool isPlaying);
+
     void ZoomToCall(CallTreeNode node, int callIndex);
+
+    void ShowCallStackBelow(SnapshotTreeViewModel tree);
 
     void ShowCallStack(TracePoint point);
 

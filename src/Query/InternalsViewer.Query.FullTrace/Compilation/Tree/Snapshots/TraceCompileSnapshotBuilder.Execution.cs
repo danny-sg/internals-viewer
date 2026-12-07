@@ -1305,8 +1305,20 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
                 if (Items.TryGetValue(item.Parent, out var owner))
                 {
-                    owner.Sources.Add(item.Key);
+                    AddRowSource(owner, item);
+
+                    if (IsEmbeddedMember(item))
+                    {
+                        if (!IsEmbeddedMember(owner) && Items.TryGetValue(owner.Parent, out var holder))
+                        {
+                            AddRowSource(holder, owner);
+                        }
+
+                        AddCopySources(owner);
+                    }
                 }
+
+                AddCopySources(item);
 
                 if (GetBlock(pointer) is >= 0 and var block
                     && RecordPages.TryGetValue(Tree.Store.Blocks[block].Address, out var pageKey)
@@ -1319,6 +1331,21 @@ internal abstract partial class TraceCompileSnapshotBuilder
                     page.IsHeld = true;
                 }
             }
+        }
+
+        private void AddCopySources(Item row)
+        {
+            foreach (var (holder, _) in CopyPointers.Where(c => c.Pointer == row.Address))
+            {
+                AddRowSource(holder, row);
+            }
+        }
+
+        private void AddRowSource(Item holder, Item row)
+        {
+            holder.Sources.Add(row.Key);
+
+            RowHolders.Add(holder.Key);
         }
 
         private string? ReadRecord(Item item,

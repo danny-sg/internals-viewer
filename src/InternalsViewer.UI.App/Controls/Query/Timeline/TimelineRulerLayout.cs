@@ -100,5 +100,12 @@ internal static class TimelineRulerLayout
         return false;
     }
 
+    public static (float Left, float Right) GetMarkPixels(float start, float end)
+    {
+        var left = MathF.Floor(start);
+
+        return (left, left + MathF.Max(MathF.Round(end - start), 1));
+    }
+
     private static double GetViewLength(TimelineRulerState state) => Math.Max(state.ViewEnd - state.ViewStart, double.Epsilon);
 }

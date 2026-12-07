@@ -222,6 +222,7 @@ Value|CQScanNew|Fake Row Status|0x4FFFF
 Value|BUF|Latch Exclusive Flag|0x02
 Value|BUF|Latch Waiters Flag|0x08
 Value|BUF|Latch Shared Shift|12
+Value|BUF|Latch Keep Shift|36
 Type|Name|Offset|Length|Field Type|Count|Writers
 CQScanNew|Inputs|0x08|8|**CQScanNew[]||CQScan*
 CQScanNew|Plan Object|0x10|8|*CXte||

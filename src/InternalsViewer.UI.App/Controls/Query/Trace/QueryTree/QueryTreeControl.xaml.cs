@@ -279,6 +279,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         Paints.Active = GetColour(ActiveProbe, Paints.Active);
         Paints.PinnedBand = GetColour(PinnedBandProbe, Paints.PinnedBand);
         Paints.PinnedBandText = GetColour(PinnedBandTextProbe, Paints.PinnedBandText);
+        Paints.Change = GetColour(ChangeProbe, Paints.Change);
+        Paints.Breakpoint = GetColour(BreakpointProbe, Paints.Breakpoint);
+        Paints.BreakpointGhost = GetColour(BreakpointGhostProbe, Paints.BreakpointGhost);
 
         IndicatorOverlay.Paints.Apply(ActualTheme == ElementTheme.Dark, Paints.Accent);
     }
@@ -305,6 +308,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             HoveredRow = null;
         }
 
+        HoveredCell = null;
+
         KeepPress(scene);
 
         HoveredConnection = FindConnection(scene, HoveredConnection);
@@ -312,6 +317,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         SelectedConnection = FindConnection(scene, SelectedConnection);
 
         Flow = scene is null ? QueryTreeFlow.Empty : new QueryTreeFlow(scene.Nodes, scene.Lineage);
+
+        UpdateChanges(scene);
 
         UpdateFlows(scene);
 
@@ -361,6 +368,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
 
         IsRevealPending = false;
+
+        Focus(FocusState.Pointer);
 
         if (Indicator is { } indicator && IndicatorOverlay.Press(ToSkPoint(point.Position), indicator))
         {
@@ -471,7 +480,11 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             {
                 var label = HitLabel(node, row, position);
 
-                if (label is { ToggleList: { } toggleList })
+                if (HitBreakpoint(node, row, position) is { } breakpoint)
+                {
+                    breakpoint.ToggleBreakpoint();
+                }
+                else if (label is { ToggleList: { } toggleList })
                 {
                     toggleList();
                 }
@@ -566,6 +579,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetHover(null, null);
 
+        SetHoveredCell(null);
+
         SetHoveredConnection(null);
 
         HideToolTip();
@@ -580,6 +595,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         if (IndicatorOverlay.GetHit(ToSkPoint(position)) is { } indicatorHit)
         {
             SetHover(null, null);
+
+            SetHoveredCell(null);
 
             SetHoveredConnection(null);
 
@@ -596,7 +613,11 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetHover(node, row);
 
+        SetHoveredCell(node is not null && row is not null ? HitCell(node, row, position) : null);
+
         SetHoveredConnection(node is null ? HitConnection(position) : null);
+
+        var breakpoint = node is not null ? HitBreakpoint(node, row, position) : null;
 
         var step = node is not null && row is null ? HitStep(node, position) : null;
 
@@ -610,11 +631,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetCursor(HitResizeEdge(position) is not null
                       ? InputSystemCursorShape.SizeWestEast
-                      : open is not null || isValue || HoveredConnection is not null
+                      : open is not null || isValue || breakpoint is not null || HoveredConnection is not null
                           ? InputSystemCursorShape.Hand
                           : InputSystemCursorShape.Arrow);
 
-        var toolTip = step?.ToolTip ?? row?.ToolTip ?? node?.ToolTip;
+        var toolTip = breakpoint is { } hitBreakpoint
+            ? hitBreakpoint.IsBreakpoint ? ClearBreakpointText : SetBreakpointText
+            : step?.ToolTip ?? row?.ToolTip ?? node?.ToolTip;
 
         if (toolTip is { Length: > 0 })
         {
@@ -672,7 +695,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         else if (HitTest(position) is { } node
                  && IsResizable(node)
                  && ToContent(position, node).Y >= node.Y + node.RowsTop
-                 && !IsOnChevron(node, position))
+                 && !IsOnChevron(node, position)
+                 && HitBreakpoint(node, HitRow(node, position), position) is null)
         {
             var width = Math.Min(GetFitWidth(node, HitRow(node, position)), GetFitLimit());
 
@@ -910,7 +934,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             FlowFades.Remove(key);
         }
 
-        SetFlowFrameAttached(FlowFades.Values.Any(f => f.Fade.IsFading(now)));
+        SetFlowFrameAttached(IsFading(now));
     }
 
     private static (long Source, int Row, long Target, int TargetRow) GetFlowKey(QueryTreeConnection connection)
@@ -941,7 +965,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var now = Environment.TickCount64;
 
-        if (!FlowFades.Values.Any(f => f.Fade.IsFading(now)))
+        if (!IsFading(now))
         {
             SetFlowFrameAttached(false);
         }

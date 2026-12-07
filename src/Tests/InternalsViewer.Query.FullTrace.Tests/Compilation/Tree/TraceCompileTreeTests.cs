@@ -2957,6 +2957,14 @@ public class TraceCompileTreeTests
                                       getSortPages: i => i == Iterator ? pages : []);
     }
 
+    private static (ulong, ulong, byte[])[] GetFetchWrites()
+        => [(150, Iterator + 0x80, BitConverter.GetBytes(RowBuffer)),
+            (150, Iterator + 0x88, BitConverter.GetBytes(Bindings)),
+            (150, Bindings + 0x60, BitConverter.GetBytes((ushort)1)),
+            (150, Bindings + 0x70, BitConverter.GetBytes(Columns)),
+            (150, Columns, GetFetchColumn()),
+            (155, RowBuffer + 0x08, BitConverter.GetBytes(42L))];
+
     private static byte[] GetFetchColumn()
     {
         var column = new byte[0x50];
@@ -3775,9 +3783,50 @@ public class TraceCompileTreeTests
         Assert.Equal((rowset.Key, "Row", false), (row.Parent, row.Field, rowset.UnusedFields.Contains("Row")));
     }
 
-    private static TraceCompileTree BuildHeapRowCopies(bool isCurrentRowSet, ulong? heapRowBlock = null)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_Rowset_Takes_Its_Values_From_The_Heap_Row_Its_Row_Field_Points_At(bool isInSession)
+    {
+        var tree = isInSession
+            ? BuildHeapRowCopies(isCurrentRowSet: true, isRun: true)
+            : BuildHeapRowCopies(isCurrentRowSet: false, 0x1F4_0003_A000, isRun: true);
+
+        var snapshot = tree.GetSnapshot(At(160), 2);
+
+        var rowset = snapshot.Nodes.Single(n => n.Name == "RowsetNewSS");
+
+        var fragment = snapshot.Nodes.Single(n => n.Name == "HeapFragment" && n.Value == "(1:100:3)");
+
+        var row = snapshot.Nodes.Single(n => n.Key == fragment.Parent);
+
+        Assert.Equal(("HeapRowObject", "Primary", true, isInSession, true),
+                     (row.Name,
+                      fragment.Field,
+                      row.Sources.Contains(fragment.Key),
+                      rowset.UnusedFields.Contains("Row"),
+                      rowset.Sources.Contains(row.Key)));
+    }
+
+    [Fact]
+    public void A_Heap_Session_Only_Holds_The_Heap_Row_The_Rowset_Fills_From()
+    {
+        var snapshot = BuildHeapRowCopies(isCurrentRowSet: true, isRun: true).GetSnapshot(At(160), 2);
+
+        var rowset = snapshot.Nodes.Single(n => n.Name == "RowsetNewSS");
+
+        var session = snapshot.Nodes.Single(n => n.Name == "HeapDataSetSession");
+
+        var row = snapshot.Nodes.Single(n => n.Name == "HeapRowObject");
+
+        Assert.Equal((false, false, true), (rowset.IsHoldingOnly, row.IsHoldingOnly, session.IsHoldingOnly));
+    }
+
+    private static TraceCompileTree BuildHeapRowCopies(bool isCurrentRowSet, ulong? heapRowBlock = null, bool isRun = false)
     {
         const ulong Session = 0x1F4_0003_8000;
+
+        const ulong PageBuffer = 0x1F4_0003_C000;
 
         var heapRow = heapRowBlock ?? Session + 0x368;
 
@@ -3788,12 +3837,22 @@ public class TraceCompileTreeTests
             blocks.Add(Block(block, 0x658, 140));
         }
 
+        if (isRun)
+        {
+            blocks.AddRange([Block(RowBuffer, 0x40, 140), Block(Bindings, 0x110, 140), Block(Columns, 0x50, 140)]);
+        }
+
         var store = Build([.. blocks],
                           [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
                            (150, Rowset + 0xB0, BitConverter.GetBytes(Session)),
                            (150, Session + 0xA88, BitConverter.GetBytes(isCurrentRowSet ? heapRow : 0UL)),
                            (150, Rowset + 0xB8, BitConverter.GetBytes(heapRow)),
-                           (150, heapRow + 0x70, BitConverter.GetBytes(5UL))]);
+                           (150, heapRow + 0x70, BitConverter.GetBytes(5UL)),
+                           .. isRun
+                               ? [.. GetFetchWrites(),
+                                  (150UL, heapRow + 0x50, BitConverter.GetBytes(3)),
+                                  (150UL, heapRow + 0x58, BitConverter.GetBytes(PageBuffer))]
+                               : Array.Empty<(ulong, ulong, byte[])>()]);
 
         Dictionary<ulong, string> classes = new()
         {
@@ -3804,9 +3863,11 @@ public class TraceCompileTreeTests
 
         return TraceCompileTree.Build(store,
                                       Compile,
-                                      [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                      isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                       [Construct(Iterator, "CQScanTableScanNew", 140)],
-                                      (a, _) => classes.GetValueOrDefault(a));
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      fills: isRun ? [(Rowset + 0xB8, RowBuffer + 0x20, At(155), null)] : [],
+                                      getBufferRecord: (a, slot, _) => a == PageBuffer && slot == 3 ? "(1:100:3)" : null);
     }
 
     [Theory]
@@ -3853,7 +3914,33 @@ public class TraceCompileTreeTests
                      (row.Parent, row.Field, rowset.LinkFields.ContainsKey(row.Key), rowset.UnusedFields.Contains("Row")));
     }
 
-    private static TraceCompileTree BuildIndexSession()
+    [Fact]
+    public void A_Rowset_Takes_Its_Values_From_The_Row_Inside_Its_Row_Scanner_With_Its_Row_Field_Off()
+    {
+        var snapshot = BuildIndexSession(isScannerRowFetched: true).GetSnapshot(At(160), 2);
+
+        var rowset = snapshot.Nodes.Single(n => n.Name == "RowsetNewSS");
+
+        var row = snapshot.Nodes.Single(n => n.Name == "BTreeRow" && n.Address == RowScanner + 0xB0);
+
+        Assert.Equal(("(1:100:3)", true, true), (row.Value, rowset.UnusedFields.Contains("Row"), rowset.Sources.Contains(row.Key)));
+    }
+
+    [Fact]
+    public void An_Index_Session_And_Row_Scanner_Only_Hold_The_Row_The_Rowset_Fills_From()
+    {
+        var snapshot = BuildIndexSession(isScannerRowFetched: true).GetSnapshot(At(160), 2);
+
+        var rowset = snapshot.Nodes.Single(n => n.Name == "RowsetNewSS");
+
+        var session = snapshot.Nodes.Single(n => n.Name == "IndexDataSetSession");
+
+        var scanner = snapshot.Nodes.Single(n => n.Name == "IndexRowScanner");
+
+        Assert.Equal((false, true, true), (rowset.IsHoldingOnly, session.IsHoldingOnly, scanner.IsHoldingOnly));
+    }
+
+    private static TraceCompileTree BuildIndexSession(bool isScannerRowFetched = false)
     {
         const ulong LookupRow = Table;
 
@@ -3863,16 +3950,22 @@ public class TraceCompileTreeTests
                            Block(Rowset, 0x110, 140),
                            Block(DataSetSession, 0x4C8, 140),
                            Block(RowScanner, 0xD78, 140),
-                           Block(LookupRow, 0xBD0, 140)],
+                           Block(LookupRow, 0xBD0, 140),
+                           Block(RowBuffer, 0x40, 140),
+                           Block(Bindings, 0x110, 140),
+                           Block(Columns, 0x50, 140)],
                           [(150, Iterator + 0x48, BitConverter.GetBytes(Rowset + 0x70)),
                            (150, Rowset + 0xB0, BitConverter.GetBytes(DataSetSession)),
-                           (150, Rowset + 0xB8, BitConverter.GetBytes(LookupRow)),
+                           (150, Rowset + 0xB8, BitConverter.GetBytes(isScannerRowFetched ? row : LookupRow)),
                            (150, DataSetSession + 0x340, BitConverter.GetBytes(RowScanner)),
                            (150, DataSetSession + 0x350, BitConverter.GetBytes(RowScanner)),
                            (150, DataSetSession + 0x360, BitConverter.GetBytes(row)),
                            (150, DataSetSession + 0x3B8, BitConverter.GetBytes(LookupRow)),
                            (150, row + 0x70, BitConverter.GetBytes(5UL)),
-                           (150, LookupRow + 0x70, BitConverter.GetBytes(5UL))]);
+                           (150, LookupRow + 0x70, BitConverter.GetBytes(5UL)),
+                           .. isScannerRowFetched
+                               ? [.. GetFetchWrites(), (150UL, row + 0x50, BitConverter.GetBytes(RecordAddress))]
+                               : Array.Empty<(ulong, ulong, byte[])>()]);
 
         Dictionary<ulong, string> classes = new()
         {
@@ -3887,7 +3980,9 @@ public class TraceCompileTreeTests
                                       Compile,
                                       GetRunStages(),
                                       [Construct(Iterator, "CQScanRangeNew", 140)],
-                                      (a, _) => classes.GetValueOrDefault(a));
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      fills: isScannerRowFetched ? [(Rowset + 0xB8, RowBuffer + 0x20, At(155), null)] : [],
+                                      getRecord: (a, _) => a == RecordAddress ? "(1:100:3)" : null);
     }
 
     [Theory]

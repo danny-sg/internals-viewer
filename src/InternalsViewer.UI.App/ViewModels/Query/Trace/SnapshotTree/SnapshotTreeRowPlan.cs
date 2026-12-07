@@ -67,7 +67,8 @@ internal sealed class SnapshotTreeRowPlan
                                             bool isOffsetVisible = false,
                                             Func<PageAddress, Action?>? getOpenPage = null,
                                             Func<string, string, Action?>? getEmbed = null,
-                                            Func<string, string, Action?>? getClearEmbed = null)
+                                            Func<string, string, Action?>? getClearEmbed = null,
+                                            Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?>? getWatch = null)
     {
         var context = new RowContext(createRow,
                                      getOperatorName ?? (_ => null),
@@ -77,7 +78,8 @@ internal sealed class SnapshotTreeRowPlan
                                      isOffsetVisible,
                                      getOpenPage ?? (_ => null),
                                      getEmbed ?? ((_, _) => null),
-                                     getClearEmbed ?? ((_, _) => null));
+                                     getClearEmbed ?? ((_, _) => null),
+                                     getWatch ?? ((_, _, _) => null));
 
         var plan = new SnapshotTreeRowPlan(snapshots, context);
 
@@ -237,7 +239,8 @@ internal sealed class SnapshotTreeRowPlan
                     : null,
                 Node = snapshot.Key,
                 Offset = isElement && !isFirst ? null : GetFieldOffset(snapshot, property.Name),
-                Embed = property.IsMember ? Context.GetEmbed(snapshot.LayoutClass, property.Name) : null
+                Embed = property.IsMember ? Context.GetEmbed(snapshot.LayoutClass, property.Name) : null,
+                Watch = Context.GetWatch(snapshot, property.Name, property.Index)
             });
         }
     }
@@ -323,7 +326,8 @@ internal sealed class SnapshotTreeRowPlan
             Detail = string.Empty,
             Depth = depth,
             Node = owner.Key,
-            Offset = GetFieldOffset(owner, field)
+            Offset = GetFieldOffset(owner, field),
+            Watch = Context.GetWatch(owner, field, -1)
         });
 
     private void AddUnnamed(TraceCompileSnapshotNode owner,
@@ -487,7 +491,8 @@ internal sealed class SnapshotTreeRowPlan
             IsRight = members.Exists(m => m.IsRight),
             Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null),
             Offset = GetFieldOffset(owner, field),
-            Embed = Context.GetEmbed(owner.LayoutClass, field)
+            Embed = Context.GetEmbed(owner.LayoutClass, field),
+            Watch = Context.GetWatch(owner, field, -1)
         });
 
         foreach (var member in members)
@@ -576,6 +581,11 @@ internal sealed class SnapshotTreeRowPlan
             ? Context.GetClearEmbed(owner.LayoutClass, field)
             : null;
 
+    private QueryTreeWatch? GetMemberWatch(TraceCompileSnapshotNode member)
+        => member.Field is { } field && Snapshots.TryGetValue(member.Parent, out var owner)
+            ? Context.GetWatch(owner, field, member.Index)
+            : null;
+
     private static bool IsMixedList(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> members, List<long> targets)
         => members.Exists(m => m.IsEmbedded)
            && members.TrueForAll(m => m.Index >= 0)
@@ -611,6 +621,8 @@ internal sealed class SnapshotTreeRowPlan
 
         created.ClearEmbed = GetClearEmbedAction(snapshot);
 
+        created.Watch = GetMemberWatch(snapshot);
+
         rows.Add(created);
 
         foreach (var child in Children[snapshot.Key])
@@ -642,6 +654,8 @@ internal sealed class SnapshotTreeRowPlan
         title.IsCurrent = IsCurrent(snapshot);
 
         title.ClearEmbed = GetClearEmbedAction(snapshot);
+
+        title.Watch = GetMemberWatch(snapshot);
 
         var nested = new SnapshotTreeRowPlan(this);
 
@@ -711,5 +725,6 @@ internal sealed class SnapshotTreeRowPlan
                                      bool IsOffsetVisible,
                                      Func<PageAddress, Action?> GetOpenPage,
                                      Func<string, string, Action?> GetEmbed,
-                                     Func<string, string, Action?> GetClearEmbed);
+                                     Func<string, string, Action?> GetClearEmbed,
+                                     Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?> GetWatch);
 }
