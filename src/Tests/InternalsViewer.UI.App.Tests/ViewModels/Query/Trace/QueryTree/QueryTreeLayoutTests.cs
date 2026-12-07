@@ -1363,7 +1363,7 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void A_Collapsed_Container_Root_Is_Only_Its_Operator_Header()
+    public void A_Collapsed_Container_Is_Only_Its_Operator_Header()
     {
         var root = new QueryTreeNode
         {
@@ -1375,9 +1375,9 @@ public class QueryTreeLayoutTests
             IsContainerCollapsed = true
         };
 
-        Build([new(root, -1)]);
+        var scene = Build([new(root, -1)]);
 
-        Assert.Equal(QueryTreeNode.OperatorHeight, root.Height);
+        Assert.Equal(QueryTreeNode.OperatorHeight, scene.Containers.Single().Height);
     }
 
     [Fact]
@@ -1398,7 +1398,7 @@ public class QueryTreeLayoutTests
                           links: [new(0, 1, 2)],
                           direction: QueryTreeDirection.LeftRight);
 
-        var header = root.Y + QueryTreeNode.OperatorHeight / 2;
+        var header = scene.Containers.Single().Y + QueryTreeNode.OperatorHeight / 2;
 
         var (tree, link) = (scene.Connections.Single(c => c.Target == 1), scene.Connections.Single(c => c.Target == 2));
 

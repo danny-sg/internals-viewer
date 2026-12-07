@@ -13,4 +13,6 @@ public sealed record TraceCompileProperty(string Name,
                                           PageAddress? Page = null)
 {
     public int MaximumLength { get; init; }
+
+    public bool IsMember { get; init; }
 }

@@ -186,7 +186,7 @@ internal sealed class QueryTreeLayout
 
         foreach (var item in items.Where(i => i is { IsOwned: true, IsRight: true, Row: >= 0 } && !parentNodes.Contains(i.Node.Id)))
         {
-            var containers = links.Where(l => l.Source == item.Node.Id && nodes.ContainsKey(l.Target))
+            var containers = links.Where(l => l.Source == item.Node.Id && l.Target != item.Node.Id && nodes.ContainsKey(l.Target))
                                   .Select(l => nodes[l.Target].Container)
                                   .Distinct()
                                   .ToList();

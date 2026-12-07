@@ -57,6 +57,17 @@ internal sealed class QueryTreeLinkLayout
                 continue;
             }
 
+            if (link.Source == link.Target)
+            {
+                var loop = RouteLoop(link);
+
+                AddRoute(loop);
+
+                Loops.Add(loop);
+
+                continue;
+            }
+
             if (tree.IsLaneLink(link))
             {
                 LaneLinks.Add(link);
@@ -84,7 +95,9 @@ internal sealed class QueryTreeLinkLayout
 
     private List<QueryTreeLink> LaneLinks { get; } = [];
 
-    public HashSet<QueryTreeConnection> GetConnections() => [.. Routes.Select(r => r.Connection)];
+    private List<QueryTreeLinkRoute> Loops { get; } = [];
+
+    public HashSet<QueryTreeConnection> GetConnections() => [.. Routes.Concat(Loops).Select(r => r.Connection)];
 
     public void RouteLaneLinks()
     {
@@ -269,6 +282,37 @@ internal sealed class QueryTreeLinkLayout
                                                  link.To);
 
         return new QueryTreeLinkRoute(link, lines, connection, null);
+    }
+
+    private QueryTreeLinkRoute RouteLoop(QueryTreeLink link)
+    {
+        var node = Tree.ById[link.Source].Node;
+
+        var right = node.X + node.Width;
+
+        var (fromY, toY) = (node.Y + GetRowMiddle(node, link.Row), node.Y + GetRowMiddle(node, link.TargetRow));
+
+        var lines = GetRoute(right, fromY, right + LinkGap, right, toY);
+
+        for (var attempt = 1; attempt < MaximumRouteTries && lines.Exists(r => Scene.Lines.Any(l => IsCollinear(l, r))); attempt++)
+        {
+            lines = GetRoute(right, fromY, right + LinkGap + attempt * LaneGap, right, toY);
+        }
+
+        var styled = GetStyled(lines, link.IsDotted);
+
+        var connection = new QueryTreeConnection(link.Source,
+                                                 link.Row,
+                                                 link.Target,
+                                                 styled,
+                                                 node.Rows.ElementAtOrDefault(link.Row)?.IsOutput == true,
+                                                 link.IsDotted,
+                                                 node.IsOutside,
+                                                 link.TargetRow,
+                                                 link.From,
+                                                 link.To);
+
+        return new QueryTreeLinkRoute(link, styled, connection, null);
     }
 
     private (bool IsRightExitOnly, bool IsRightEntryOnly) GetSides(QueryTreeLink link)

@@ -723,9 +723,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public sealed class HeapRowLayout(MemoryStructure structure, MemoryStructure fragment)
     {
-        public MemoryField PageHandleField { get; } = GetEmbedded(structure.Get("Fragment"), fragment.Get("Page Handle"));
+        public MemoryField PageHandleField { get; } = GetEmbedded(structure.Get("Primary"), fragment.Get("Page Handle"));
 
-        public MemoryField SlotField { get; } = GetEmbedded(structure.Get("Fragment"), fragment.Get("Slot"));
+        public MemoryField SlotField { get; } = GetEmbedded(structure.Get("Primary"), fragment.Get("Slot"));
     }
 
     public sealed class RowBufferLayout(MemoryStructure structure)
@@ -866,9 +866,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField DatabaseIdField { get; } = structure.Get("Database Id");
 
-        public MemoryField PageIdField { get; } = structure.Get("Page Id");
-
-        public MemoryField FileIdField { get; } = structure.Get("File Id");
+        public MemoryField PageField { get; } = structure.Get("Page");
 
         public MemoryField LatchWaitersField { get; } = structure.Get("Latch Waiters");
 

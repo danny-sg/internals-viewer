@@ -66,7 +66,7 @@ internal static class QueryTreeNodeSizer
 
     private static double GetHeight(QueryTreeNode node)
         => node is { IsContainerCollapsed: true, Operator: not null }
-            ? QueryTreeNode.OperatorHeight
+            ? QueryTreeGeometry.FoldedHeight
             : node.Rows.Count > 0
             ? node.RowsTop + node.Rows.Count * QueryTreeNode.RowHeight
             : node.Operator is not null

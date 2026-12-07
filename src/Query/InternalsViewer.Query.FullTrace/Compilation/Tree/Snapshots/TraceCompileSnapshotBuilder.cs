@@ -778,7 +778,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
     private Item? FindBoundBox(ulong reference, Item item)
         => tree.GetBoundValue(reference, at) is > 0 and var value ? FindBox(value, item) : null;
 
-    private Item? FindCopy(ulong pointer) => Items.Values.FirstOrDefault(i => i.Address == pointer && RunMap.LinkedKeys.Contains(i.Key));
+    private Item? FindCopy(ulong pointer) => Items.Values.FirstOrDefault(i => i.Address == pointer && RunMap.SharedKeys.Contains(i.Key));
 
     private Item? FindBox(ulong pointer, Item? except)
     {
@@ -1781,7 +1781,16 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                            .OrderBy(g => g.Min(GetDepth))
                            .FirstOrDefault() is { } group)
         {
-            var kept = group.OrderBy(IsUnderHiddenField).ThenBy(i => !IsOrigin(i)).ThenBy(i => !IsInContainer(i)).ThenBy(GetDepth).First();
+            var kept = group.OrderBy(IsUnderHiddenField)
+                            .ThenBy(i => !IsEmbeddedMember(i))
+                            .ThenBy(i => !IsOrigin(i))
+                            .ThenBy(i => !IsInContainer(i))
+                            .ThenBy(GetDepth)
+                            .First();
+
+            var isEmbeddedMember = IsEmbeddedMember(kept);
+
+            SurveyMap?.SharedKeys.Add(kept.Key);
 
             if (kept.Type == TraceCompileNodeType.EmbeddedObject
                 && kept.Edge is { Index: >= 0, Field: var field }
@@ -1798,11 +1807,14 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 }
             }
 
-            kept.Type = TraceCompileNodeType.LinkedObject;
+            if (!isEmbeddedMember)
+            {
+                kept.Type = TraceCompileNodeType.LinkedObject;
 
-            SurveyMap?.LinkedKeys.Add(kept.Key);
+                SurveyMap?.LinkedKeys.Add(kept.Key);
+            }
 
-            var isOrigin = IsOrigin(kept);
+            var isOrigin = IsOrigin(kept) || (isEmbeddedMember && group.Any(i => i != kept && IsOrigin(i)));
 
             foreach (var duplicate in group.Where(i => i != kept))
             {
@@ -2203,6 +2215,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
             ? []
             : [.. Definition.GetProperties(classes).Concat(fields.GetShown(item.ObjectPath, item.LayoutClass)
                                                                  .Where(f => FindField(item.LayoutClass, f) is { Target: null }
+                                                                             && !IsFollowedMember(item, f)
                                                                              && !item.ObjectFields.Contains(f)
                                                                              && !Definition.IsLinkOnly(classes, f)))
                                                    .Distinct()
@@ -2222,7 +2235,13 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                                         value ?? string.Empty,
                                         Address: GetPointerAddress(item, field),
                                         IsId: GetIdField(item, field) is not null,
-                                        Page: GetPage(item, field))];
+                                        Page: GetPage(item, field))
+               {
+                   IsMember = FindField(item.LayoutClass, field) is { Structure: not null }
+               }];
+
+    private bool IsFollowedMember(Item item, string field)
+        => GetLinkFields(item.LayoutClass).Exists(f => f.Name == field && f is { Structure: not null, Target: not null });
 
     private List<TraceCompileProperty>? GetPointerArrayProperties(Item item, string field)
     {
@@ -2482,6 +2501,11 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
         return false;
     }
+
+    private bool IsEmbeddedMember(Item item)
+        => item is { Type: TraceCompileNodeType.EmbeddedObject, Edge: { Index: < 0, Field: { } field } }
+           && Items.TryGetValue(item.Parent, out var owner)
+           && Definition.IsEmbedded(GetRuleClasses(owner.LayoutClass), field);
 
     private bool IsOrigin(Item item)
         => item.Edge?.Field is { } field

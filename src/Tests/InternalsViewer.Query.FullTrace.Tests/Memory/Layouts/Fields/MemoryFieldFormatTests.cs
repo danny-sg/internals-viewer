@@ -142,6 +142,10 @@ public class MemoryFieldFormatTests
                                        EngineLayout.Latest.GetStructure("PageHandle").Get("IAM Page").Format?.IsPage));
 
     [Fact]
+    public void A_Buffer_Page_Is_Read_As_A_Page()
+        => Assert.Equal(new PageAddress(1, 100), EngineLayout.Latest.Buffer.PageField.Format?.GetPage(0x0001_0000_0064));
+
+    [Fact]
     public void HoBt_And_Object_Ids_Are_Read_As_Names()
         => Assert.Equal(("{0:ulong:hobt}", "{0:int:object}"),
                         (EngineLayout.Latest.GetStructure("RowsetNewSS").Get("HoBt Id").Format?.Text,

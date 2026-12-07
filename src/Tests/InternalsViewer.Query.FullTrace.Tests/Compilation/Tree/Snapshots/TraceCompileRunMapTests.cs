@@ -29,6 +29,19 @@ public class TraceCompileRunMapTests
         Assert.Equal(0, cells.Single().MaximumLength);
     }
 
+    [Fact]
+    public void Trailing_Spaces_Do_Not_Count_Towards_The_Longest_Value()
+    {
+        var map = new TraceCompileRunMap();
+
+        var cell = new TraceCompileProperty("Type", "int   ");
+
+        map.Add([Node(1) with { Title = "Scan  ", Detail = "Table   ", Cells = [cell] }]);
+
+        Assert.Equal((4, 5, 3),
+                     (map.GetTitleLength(1, "Scan  "), map.GetDetailLength(1, "Table   "), map.GetCells(1, [cell]).Single().MaximumLength));
+    }
+
     private static TraceCompileSnapshotNode Node(long key)
         => new(key, -1, TraceCompileNodeType.EmbeddedObject, $"Node {key}", 0, default);
 }

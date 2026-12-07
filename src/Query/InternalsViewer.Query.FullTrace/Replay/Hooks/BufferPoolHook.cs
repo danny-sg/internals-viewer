@@ -1,6 +1,7 @@
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Internals.Engine.Pages;
 using InternalsViewer.Internals.Engine.Pages.Enums;
+using InternalsViewer.Internals.Engine.Parsers;
 using InternalsViewer.Internals.Services.Pages.Parsers;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Helpers;
@@ -174,18 +175,19 @@ internal sealed class BufferPoolHook(AddressTable<BufferPoolFunctionType> functi
 
         var layout = replay.Layout.Buffer;
 
+        Span<byte> pageBytes = stackalloc byte[PageAddress.Size];
+
         if (buffer == 0
             || !replay.TryRead(buffer + (ulong)layout.FrameField.Offset, out ulong frame)
             || frame == 0
             || frame % PageData.Size != 0
-            || !replay.TryRead(buffer + (ulong)layout.PageIdField.Offset, out int pageId)
-            || !replay.TryRead(buffer + (ulong)layout.FileIdField.Offset, out short fileId)
+            || replay.Read(buffer + (ulong)layout.PageField.Offset, pageBytes) != PageAddress.Size
             || !replay.TryRead(buffer + (ulong)layout.DatabaseIdField.Offset, out ushort databaseId))
         {
             return;
         }
 
-        var page = new PageAddress(fileId, pageId);
+        var page = PageAddressParser.Parse(pageBytes);
 
         if (LatestReads.TryGetValue(frame, out var read) && read.Page == page)
         {

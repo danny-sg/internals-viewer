@@ -513,7 +513,8 @@ BTreeRow|Transaction|0x138|8|Pointer||BTreeRow::AcquireLock
 BTreeRow|Row Factory|0x160|8|*BTreeRowFactory||BTreeRowFactory::AllocateNewBTreeRow,IndexRowScanner::Initialize
 HeapRowObject|Heap Parameters|0x20|8|Pointer||HeapRowObject::Init,HeapRowObject::Destroy
 HeapRowObject|Execution Context|0x28|8|*DatasetExecContext||HeapDataSetSession::WakeUpInternal
-HeapRowObject|Fragment|0x30|0x290|HeapFragment|2|HeapFragment::HeapFragment
+HeapRowObject|Primary|0x30|0x290|HeapFragment||HeapFragment::HeapFragment
+HeapRowObject|Secondary|0x2C0|0x290|HeapFragment||HeapFragment::HeapFragment,HeapRowObject::RefreshSecondaryFragment
 HeapFragment|Page Handle|0x10|8|Pointer||
 HeapFragment|Slot|0x20|4|Number||HeapDataSetSession::GetNextRowValuesInternal,HeapDataSetSession::GetRowByRID
 HeapFragment|HoBt Id|0x40|8|{0:ulong:hobt}||HeapPageManager::GetPageRef
@@ -658,8 +659,7 @@ BUF|Read µs|0x40|8|Number||
 BUF|Error Code (berrcode)|0x5C|4|Number||
 BUF|Last Used (bUse1)|0x60|2|Number||
 BUF|Status|0x64|4|Number||
-BUF|Page Id|0x70|4|Number||
-BUF|File Id|0x74|2|Number||
+BUF|Page|0x70|6|{0:ulong:page}||
 BUF|Partition|0x76|2|Number||
 BUF|Recovery Unit|0x90|8|Pointer||
 BUF|Latch Waiters|0x98|8|Pointer||

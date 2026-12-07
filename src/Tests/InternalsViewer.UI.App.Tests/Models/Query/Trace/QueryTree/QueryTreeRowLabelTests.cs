@@ -28,4 +28,19 @@ public class QueryTreeRowLabelTests
 
         Assert.Equal((3, 1), (QueryTreeRowLabel.GetSpan(rows, 0), QueryTreeRowLabel.GetSpan(rows, 3)));
     }
+
+    [Fact]
+    public void A_Row_Line_Starts_At_Its_Own_Label_And_Leaves_The_Labels_Around_It_As_One_Cell()
+    {
+        QueryTreeRow[] rows =
+        [
+        new() { Name = "HeapDataSetSession", Depth = 0 },
+        new() { Name = "HeapRowScanner", Label = "Row Scanner", Depth = 1 },
+        new() { Name = "AllocationOrderPageScanner", Label = "Page Scanner", Depth = 2 },
+        new() { Name = "BUF", Label = "IAM Page", Depth = 3 },
+        new() { Name = "Latch State", Depth = 3 }
+        ];
+
+        Assert.Equal([0, 0, 1, 2, 3], rows.Select(QueryTreeRowLabel.GetLineDepth));
+    }
 }

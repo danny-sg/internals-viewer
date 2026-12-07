@@ -150,7 +150,7 @@ public class EngineLayoutTests
 
         var slot = heapRow + layout.HeapRow.SlotField.Offset;
 
-        Assert.Equal(("Heap Row", "Heap Row.Fragment 0.Slot", null),
+        Assert.Equal(("Heap Row", "Heap Row.Primary.Slot", null),
                      (layout.GetFieldPath("HeapDataSetSession", heapRow),
                       layout.GetFieldPath("HeapDataSetSession", slot),
                       layout.GetFieldPath("HeapDataSetSession", heapRow + 1)));
@@ -167,7 +167,7 @@ public class EngineLayoutTests
 
         var found = layout.FindField("HeapDataSetSession", slot + 2);
 
-        Assert.Equal(("Heap Row.Fragment 0.Slot", slot, 4), (found?.Path, found?.Offset, found?.Field.Length));
+        Assert.Equal(("Heap Row.Primary.Slot", slot, 4), (found?.Path, found?.Offset, found?.Field.Length));
     }
 
     [Fact]

@@ -6,6 +6,8 @@ internal static class QueryTreeGeometry
 {
     public const double Tolerance = 0.5;
 
+    public const double FoldedHeight = QueryTreeNode.OperatorHeight - 2 * QueryTreeLayout.PanelPadding;
+
     public static bool IsHorizontal(QueryTreeLine line) 
         => Math.Abs(line.Y1 - line.Y2) < Tolerance;
 
@@ -17,7 +19,7 @@ internal static class QueryTreeGeometry
 
     public static double GetTitleMiddle(QueryTreeNode node)
         => IsFolded(node)
-            ? QueryTreeNode.OperatorHeight / 2
+            ? FoldedHeight / 2
             : node.TitleTop + QueryTreeNode.HeaderHeight / 2;
 
     private static bool IsFolded(QueryTreeNode node) 

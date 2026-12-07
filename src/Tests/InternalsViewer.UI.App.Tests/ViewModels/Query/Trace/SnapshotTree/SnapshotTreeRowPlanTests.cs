@@ -755,6 +755,28 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Row_For_An_Object_Inside_Its_Owner_Offers_Embed()
+    {
+        var requested = new List<string>();
+
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "HeapDataSetSession") with
+                                              {
+                                                  LayoutClass = "HeapDataSetSession",
+                                                  Properties = [new TraceCompileProperty("Row Scanner", string.Empty) { IsMember = true },
+                                                                new TraceCompileProperty("Scan Flags", "0x0")]
+                                              }],
+                                             CreateTableRow,
+                                             getEmbed: (c, f) => () => requested.Add($"Embed {c} {f}"));
+
+        foreach (var row in plan.Rows[1])
+        {
+            row.Embed?.Invoke();
+        }
+
+        Assert.Equal(["Embed HeapDataSetSession Row Scanner"], requested);
+    }
+
+    [Fact]
     public void An_Embedded_Object_Drawn_As_Rows_Offers_Clear_Embed_On_The_Row_Labelled_With_Its_Field()
     {
         var requested = new List<string>();

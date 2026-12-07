@@ -58,7 +58,7 @@ public class TraceCompileDefinitionTests
     [InlineData("RowsetNewSS", "Data Set Session", true)]
     [InlineData("RowsetNewSS", "Row", true)]
     [InlineData("RowsetNewSS", "Predicate", true)]
-    [InlineData("IndexDataSetSession", "Active Row Scanner", true)]
+    [InlineData("IndexDataSetSession", "Row Scanner", true)]
     [InlineData("IndexRowScanner", "Key Range", true)]
     [InlineData("RowsetNewSS", "First Accessor", false)]
     public void A_Rowset_Container_Holds_Its_Session_Row_Scanner_Key_Range_And_Row(string className, string field, bool expected)
@@ -113,7 +113,7 @@ public class TraceCompileDefinitionTests
     [InlineData("Query Run", "PageContext", "Lock Owner", false)]
     [InlineData("Query Run", "LockOwner", "Lock", false)]
     [InlineData("Query Run", "LockOwner", "Transaction", true)]
-    [InlineData("Query Run", "HeapRowObject", "Fragment 0", false)]
+    [InlineData("Query Run", "HeapRowObject", "Primary", false)]
     [InlineData("Query Run", "HeapFragment", "Page Handle", false)]
     [InlineData("Query Run", "PageHandle", "Buffer", false)]
     [InlineData("Query Run", "BUF", "Latch State", false)]
@@ -132,29 +132,42 @@ public class TraceCompileDefinitionTests
         => Assert.Equal("Lock", TraceCompileDefinition.Default.GetNest(["LockOwner"], "Lock"));
 
     [Fact]
-    public void A_Page_Handle_Is_Drawn_Inside_Its_Heap_Fragment_And_The_Fragment_Inside_Its_Heap_Row()
-        => Assert.Equal(("Page Handle", "Fragment"),
+    public void A_Page_Handle_Is_Drawn_Inside_Its_Heap_Fragment_And_Both_Fragments_Inside_Their_Heap_Row()
+        => Assert.Equal(("Page Handle", true, true),
                         (TraceCompileDefinition.Default.GetNest(["HeapFragment"], "Page Handle"),
-                         TraceCompileDefinition.Default.GetNest(["HeapRowObject"], "Fragment 0")));
+                         TraceCompileDefinition.Default.IsEmbedded(["HeapRowObject"], "Primary"),
+                         TraceCompileDefinition.Default.IsEmbedded(["HeapRowObject"], "Secondary")));
+
+    [Fact]
+    public void A_Heap_Session_Embeds_Its_Row_Scanner_Heap_Row_Execution_Context_And_HoBt_Access()
+        => Assert.Equal([true, true, true, true],
+                        new[] { "Row Scanner", "Heap Row", "Execution Context", "HoBt Access" }
+                            .Select(f => TraceCompileDefinition.Default.IsEmbedded(["HeapDataSetSession", "DatasetSession"], f)));
+
+    [Fact]
+    public void An_Index_Session_Embeds_Its_Row_Factory_And_Its_Row_Scanner_Embeds_Its_Row()
+        => Assert.Equal((true, true),
+                        (TraceCompileDefinition.Default.IsEmbedded(["IndexDataSetSession", "DatasetSession"], "Row Factory"),
+                         TraceCompileDefinition.Default.IsEmbedded(["IndexRowScanner"], "Row")));
 
     [Fact]
     public void An_Embedded_Field_Is_Followed_Only_When_A_Line_Names_What_It_Leads_To()
     {
-        var first = new MemoryField("Fragment 0", 0x30, 0x290) { Structure = "HeapFragment" };
+        var first = new MemoryField("Primary", 0x30, 0x290) { Structure = "HeapFragment" };
 
-        var second = first with { Name = "Fragment 1", Offset = 0x2C0 };
+        var second = first with { Name = "Secondary", Offset = 0x2C0 };
 
         var variant = new MemoryField("Value", 0x10, 0x20) { Structure = "CXVariant" };
 
-        Assert.Equal(("HeapFragment", (string?)null, (string?)null),
+        Assert.Equal(("HeapFragment", "HeapFragment", (string?)null),
                      (TraceCompileDefinition.Default.GetLinkField(["HeapRowObject"], first).Target,
                       TraceCompileDefinition.Default.GetLinkField(["HeapRowObject"], second).Target,
                       TraceCompileDefinition.Default.GetLinkField(["CValEsConstXVar"], variant).Target));
     }
 
     [Fact]
-    public void A_Buffer_Lists_Its_Latch_State()
-        => Assert.Equal(["Latch State"], TraceCompileDefinition.Default.GetProperties(["BUF"]));
+    public void A_Buffer_Lists_Its_Page_And_Latch_State()
+        => Assert.Equal(["Page", "Latch State"], TraceCompileDefinition.Default.GetProperties(["BUF"]));
 
     [Fact]
     public void A_Hash_Partition_Lists_Only_Its_Row_Count()

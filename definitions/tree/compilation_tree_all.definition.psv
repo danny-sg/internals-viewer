@@ -524,6 +524,7 @@ Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
+Field|BUF|Page|Property
 Field|BUF|Latch State|Property
 Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
@@ -635,16 +636,26 @@ Field|CXStmtQuery|Query Scan|On,Own
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
-Field|HeapDataSetSession|Active Row Scanner|Nest:Active Row Scanner
-Field|HeapDataSetSession|Current Row|Own,Container,Origin
+Field|DatasetSession|Execution Context|Embed
+Field|DatasetSession|HoBt Access|Embed
+Field|HeapDataSetSession|Row Scanner|Embed
+Field|HeapDataSetSession|Active Row Scanner|On
+Field|HeapDataSetSession|Heap Row|Embed,Container
+Field|HeapDataSetSession|Current Row|Origin
 Field|HeapRowObject|Execution Context|Optional
-Field|HeapRowObject|Fragment 0|Nest:Fragment
+Field|HeapRowObject|Primary|Embed
+Field|HeapRowObject|Secondary|Embed
 Field|HeapFragment|HoBt Id|Property
 Field|HeapFragment|Row Lock Owner|Own,Container
 Field|HeapFragment|Page Lock Owner|Own,Container
 Field|HeapFragment|Page Handle|Nest:Page Handle
 Field|HeapRowScanner|Page Scanner|Own,Container
-Field|IndexDataSetSession|Active Row Scanner|Own,Right,Container
+Field|IndexDataSetSession|Row Scanner|Own,Right,Container
+Field|IndexDataSetSession|Active Row Scanner|On
+Field|IndexDataSetSession|Current Row|Origin
+Field|IndexDataSetSession|Row Factory|Embed
+Field|IndexDataSetSession|Lookup Row|Own,Right,Container,Origin
+Field|IndexRowScanner|Row|Embed,Container
 Field|IndexRowScanner|Key Range|Own,Right,Container
 Field|IndexRowScanner|Root Page|Property
 Field|Lock|Resource Type|Property

@@ -10,6 +10,8 @@ internal sealed class TraceCompileRunMap
 
     public HashSet<long> LinkedKeys { get; } = [];
 
+    public HashSet<long> SharedKeys { get; } = [];
+
     public Dictionary<long, string> Classes { get; } = [];
 
     private Dictionary<long, List<TraceCompileProperty>> Properties { get; } = [];
@@ -35,7 +37,7 @@ internal sealed class TraceCompileRunMap
 
             var (title, detail) = TextLengths.GetValueOrDefault(node.Key);
 
-            TextLengths[node.Key] = (Math.Max(title, node.Title.Length), Math.Max(detail, node.Detail.Length));
+            TextLengths[node.Key] = (Math.Max(title, GetLength(node.Title)), Math.Max(detail, GetLength(node.Detail)));
         }
     }
 
@@ -45,10 +47,10 @@ internal sealed class TraceCompileRunMap
     public List<TraceCompileProperty> GetCells(long key, List<TraceCompileProperty> cells) => Pad(Cells, CellLengths, key, cells);
 
     public int GetTitleLength(long key, string title)
-        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(title.Length, lengths.Title) : 0;
+        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(GetLength(title), lengths.Title) : 0;
 
     public int GetDetailLength(long key, string detail)
-        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(detail.Length, lengths.Detail) : 0;
+        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(GetLength(detail), lengths.Detail) : 0;
 
     private static List<TraceCompileProperty> Pad(Dictionary<long, List<TraceCompileProperty>> templateMap,
                                                   Dictionary<(long Key, string Name, int Index), int> lengths,
@@ -108,7 +110,7 @@ internal sealed class TraceCompileRunMap
                 templates.Insert(previous + 1, property with { Value = string.Empty, Address = null, Page = null });
             }
 
-            lengths[length] = Math.Max(lengths.GetValueOrDefault(length), property.Value.Length);
+            lengths[length] = Math.Max(lengths.GetValueOrDefault(length), GetLength(property.Value));
         }
     }
 
@@ -118,7 +120,9 @@ internal sealed class TraceCompileRunMap
         => property with
         {
             MaximumLength = lengths.TryGetValue((key, property.Name, property.Index), out var length)
-                ? Math.Max(property.Value.Length, length)
+                ? Math.Max(GetLength(property.Value), length)
                 : 0
         };
+
+    private static int GetLength(string text) => text.AsSpan().TrimEnd().Length;
 }

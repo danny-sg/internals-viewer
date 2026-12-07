@@ -236,7 +236,8 @@ internal sealed class SnapshotTreeRowPlan
                     : property.Page is { } page ? Context.GetOpenPage(page)
                     : null,
                 Node = snapshot.Key,
-                Offset = isElement && !isFirst ? null : GetFieldOffset(snapshot, property.Name)
+                Offset = isElement && !isFirst ? null : GetFieldOffset(snapshot, property.Name),
+                Embed = property.IsMember ? Context.GetEmbed(snapshot.LayoutClass, property.Name) : null
             });
         }
     }

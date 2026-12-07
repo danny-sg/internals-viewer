@@ -34,6 +34,8 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor Container { get; set; } = new(0xEF, 0xF5, 0xFC);
 
+    public SKColor ContainerHeader { get; set; } = new(0x00, 0x00, 0x00, 0x0F);
+
     public SKColor Outside { get; set; } = new(0xFF, 0xF8, 0xD6);
 
     public SKColor Reference { get; set; } = new(0xFF, 0xFC, 0xEB);

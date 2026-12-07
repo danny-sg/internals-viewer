@@ -41,6 +41,32 @@ public class SnapshotTreeViewModelTests
     public void A_Link_Collapsed_Into_One_Node_Is_Not_Drawn()
         => Assert.Null(SnapshotTreeViewModel.GetShownLink(new QueryTreeLink(5, 0, 6), (_, _) => (1, 3)));
 
+    [Fact]
+    public void A_Link_Between_Two_Rows_Of_One_Node_Is_Drawn()
+        => Assert.Equal(new QueryTreeLink(1, 2, 1, TargetRow: 5),
+                        SnapshotTreeViewModel.GetShownLink(new QueryTreeLink(1, 2, 1, TargetRow: 5), (n, r) => (n, r)));
+
+    [Fact]
+    public void A_Link_To_An_Embedded_Object_Ends_On_Its_Row_In_The_Node_That_Holds_It()
+    {
+        var session = Node(1, 0, TraceCompileNodeType.LinkedObject, "HeapDataSetSession") with
+        {
+            Links = [2],
+            LinkFields = new Dictionary<long, string> { [2] = "Active Row Scanner" }
+        };
+
+        TraceCompileSnapshotNode[] nodes = [session, Node(2, 1, TraceCompileNodeType.EmbeddedObject, "HeapRowScanner", "Row Scanner")];
+
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
+
+        Dictionary<long, (long Box, int Depth)> owners = new() { [1] = (0, 0), [2] = (1, 0) };
+
+        var link = SnapshotTreeViewModel.GetLink(session, 2, owners, plan);
+
+        Assert.Equal((1L, 1L, plan.EmbeddedRows[2], 2L), (link.Source, link.Target, link.TargetRow, link.To));
+    }
+
     private static TraceCompileSnapshotNode Node(long key,
                                                  long parent,
                                                  TraceCompileNodeType type,

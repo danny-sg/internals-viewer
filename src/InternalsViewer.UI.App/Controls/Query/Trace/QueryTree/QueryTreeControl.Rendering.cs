@@ -347,6 +347,10 @@ public sealed partial class QueryTreeControl
 
             canvas.DrawRect(rect, Paints.Fill);
 
+            Paints.Fill.Color = Paints.ContainerHeader;
+
+            canvas.DrawRect(rect, Paints.Fill);
+
             if (NameSize * unit >= MinimumTextSize * view.Scale)
             {
                 DrawOperator(canvas, container.OperatorIcon, name, rect, unit);
@@ -1410,7 +1414,7 @@ public sealed partial class QueryTreeControl
 
             Paints.Fill.Color = Paints.Border;
 
-            var lineLeft = row.Depth == 0 || row.Label.Length > 0 ? rect.Left : columns.GetLine(row.Depth - 1);
+            var lineLeft = GetCellLeft(rect, columns, QueryTreeRowLabel.GetLineDepth(row));
 
             canvas.DrawRect(new SKRect(lineLeft, top, rect.Right, top + thickness), Paints.Fill);
 

@@ -21,6 +21,8 @@ public static class QueryTreeRowLabel
         return span;
     }
 
+    public static int GetLineDepth(QueryTreeRow row) => row.Label.Length > 0 ? Math.Max(row.Depth - 1, 0) : row.Depth;
+
     public static IReadOnlyList<string> Wrap(string label, int lineCount, Func<string, double> measure)
     {
         var words = label.Split(WordSeparator, StringSplitOptions.RemoveEmptyEntries);

@@ -265,6 +265,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         Paints.Panel = GetColour(PanelProbe, Paints.Panel);
 
         Paints.Container = GetColour(ContainerProbe, Paints.Container);
+        Paints.ContainerHeader = GetColour(ContainerHeaderProbe, Paints.ContainerHeader);
         Paints.Outside = GetColour(OutsideProbe, Paints.Outside);
         Paints.Reference = GetColour(ReferenceProbe, Paints.Reference);
         Paints.Route = GetColour(RouteProbe, Paints.Route);

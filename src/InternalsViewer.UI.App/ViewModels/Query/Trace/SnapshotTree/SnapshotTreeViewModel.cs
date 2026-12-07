@@ -259,7 +259,32 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var (target, targetRow) = getShown(link.Target, link.TargetRow);
 
-        return source == target ? null : link with { Source = source, Row = row, Target = target, TargetRow = targetRow };
+        var isSameRow = row < 0 || targetRow < 0 || row == targetRow;
+
+        return source == target && isSameRow ? null : link with { Source = source, Row = row, Target = target, TargetRow = targetRow };
+    }
+
+    internal static QueryTreeLink GetLink(TraceCompileSnapshotNode snapshot,
+                                          long target,
+                                          Dictionary<long, (long Node, int Depth)> owners,
+                                          SnapshotTreeRowPlan plan)
+    {
+        var node = snapshot.IsEmbedded ? owners[snapshot.Key].Node : snapshot.Key;
+
+        var row = plan.LinkAnchors.TryGetValue((snapshot.Key, target), out var anchor)
+            ? anchor
+            : plan.EmbeddedRows.GetValueOrDefault(snapshot.Key, -1);
+
+        var from = GetRowNode(plan, node, row) ?? snapshot.Key;
+
+        if (plan.EmbeddedRows.TryGetValue(target, out var embeddedRow) && owners.TryGetValue(target, out var owner))
+        {
+            return new(node, row, owner.Node, TargetRow: embeddedRow, From: from, To: target);
+        }
+
+        var (targetRow, targetNode) = GetTargetRow(snapshot, target, owners, plan);
+
+        return new(node, row, target, TargetRow: targetRow, From: from, To: targetNode);
     }
 
     private protected virtual SnapshotTreeRequest CreateRequest()
@@ -845,22 +870,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         }
 
         return owners;
-    }
-
-    private static QueryTreeLink GetLink(TraceCompileSnapshotNode snapshot,
-                                         long target,
-                                         Dictionary<long, (long Node, int Depth)> owners,
-                                         SnapshotTreeRowPlan plan)
-    {
-        var node = snapshot.IsEmbedded ? owners[snapshot.Key].Node : snapshot.Key;
-
-        var row = plan.LinkAnchors.TryGetValue((snapshot.Key, target), out var anchor)
-            ? anchor
-            : plan.EmbeddedRows.GetValueOrDefault(snapshot.Key, -1);
-
-        var (targetRow, targetNode) = GetTargetRow(snapshot, target, owners, plan);
-
-        return new(node, row, target, TargetRow: targetRow, From: GetRowNode(plan, node, row) ?? snapshot.Key, To: targetNode);
     }
 
     private static long? GetRowNode(SnapshotTreeRowPlan plan, long node, int row)

@@ -31,7 +31,7 @@ public class BufferDescriptorTests
     {
         var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(Buffer, (ulong)Layout.Size)],
                                               [(2, Buffer + (ulong)Layout.LatchStateField.Offset, [0x02, 0, 0, 0, 0, 0, 0, 0]),
-                                               (3, Buffer + (ulong)Layout.PageIdField.Offset, [0x2B, 0, 0, 0]),
+                                               (3, Buffer + (ulong)Layout.PageField.Offset, [0x2B, 0, 0, 0]),
                                                (4, Buffer + (ulong)Layout.LatchStateField.Offset, [0x00]),
                                                (5, Buffer + (ulong)Layout.LatchStateField.Offset + 1, [0x10])]);
 

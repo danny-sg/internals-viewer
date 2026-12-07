@@ -22,7 +22,7 @@ public class LayoutObjectReaderTests
 
     private static readonly MemoryField HeapRowField = Layout.GetStructure("HeapDataSetSession").Get("Heap Row");
 
-    private static readonly MemoryField FragmentField = Layout.GetStructure("HeapRowObject").Get("Fragment");
+    private static readonly MemoryField FragmentField = Layout.GetStructure("HeapRowObject").Get("Primary");
 
     private static readonly MemoryStructure Fragment = Layout.GetStructure("HeapFragment");
 
@@ -35,7 +35,7 @@ public class LayoutObjectReaderTests
 
         var row = session.Children.Single(c => c.Name == "Heap Row");
 
-        var fragment = row.Children.Single(c => c.Name == "Fragment 0");
+        var fragment = row.Children.Single(c => c.Name == "Primary");
 
         Assert.Equal(("HeapRowObject", Session + (ulong)HeapRowField.Offset, "HeapFragment", row.Address + (ulong)FragmentField.Offset),
                      (row.Type, row.Address, fragment.Type, fragment.Address));
@@ -60,7 +60,7 @@ public class LayoutObjectReaderTests
 
         Assert.NotNull(found);
 
-        Assert.Equal(("Fragment 0", found.Value.Object.Fields.IndexOf(Fragment.Get("Slot"))), (found.Value.Object.Name, found.Value.Row));
+        Assert.Equal(("Primary", found.Value.Object.Fields.IndexOf(Fragment.Get("Slot"))), (found.Value.Object.Name, found.Value.Row));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class LayoutObjectReaderTests
 
         var session = ReadSession(new FakeTraceReplay(), [Session + (ulong)(HeapRowField.Offset + FragmentField.Offset + offset)]);
 
-        var fragment = session.Children.Single(c => c.Name == "Heap Row").Children.Single(c => c.Name == "Fragment 0");
+        var fragment = session.Children.Single(c => c.Name == "Heap Row").Children.Single(c => c.Name == "Primary");
 
         Assert.DoesNotContain(fragment.Fields, f => f.Name == $"Pointer+0x{offset:X}");
     }
@@ -264,7 +264,7 @@ public class LayoutObjectReaderTests
 
         Assert.Equal(("HeapRowObject", Session + 0x40, size), (row.Type, row.Address, row.Size));
 
-        Assert.Contains(row.Fields, f => f is { Name: "Fragment 0", Structure: "HeapFragment" });
+        Assert.Contains(row.Fields, f => f is { Name: "Primary", Structure: "HeapFragment" });
     }
 
     [Fact]

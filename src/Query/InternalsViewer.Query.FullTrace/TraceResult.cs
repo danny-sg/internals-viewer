@@ -283,6 +283,12 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     internal void BuildOutputPaths() => OutputLinks.ReadAll();
 
+    internal string? GetObjectClass(ulong address, TracePosition position)
+        => (AddressMap.GetEntry(address, position) is { } entry && !IsFromEarlierBlock(entry, position)
+               ? entry.VtableClassName ?? entry.ClassName
+               : null)
+           ?? GetVtableClass(address, position);
+
     private List<TraceExecutor> ReadExecutors()
     {
         var paths = new MemoryHistoryCallPathResolver(MemoryHistory, Store.Timeline, Store.Calls);
@@ -456,9 +462,11 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         return points;
     }
 
-    private string? GetObjectClass(ulong address, TracePosition position)
-        => (AddressMap.GetEntry(address, position) is { } entry ? entry.VtableClassName ?? entry.ClassName : null)
-           ?? GetVtableClass(address, position);
+    private bool IsFromEarlierBlock(AddressMapEntry entry, TracePosition position)
+        => MemoryHistory.GetBlock(entry.Address, position) is >= 0 and var block
+           && MemoryHistory.Blocks[block] is var item
+           && entry.Address != item.Address
+           && entry.FromPosition < item.FromPosition;
 
     private string? GetVtableClass(ulong address, TracePosition position)
         => new MemoryHistoryReader(MemoryHistory, position).TryRead(address, out ulong vtable) && vtable != 0

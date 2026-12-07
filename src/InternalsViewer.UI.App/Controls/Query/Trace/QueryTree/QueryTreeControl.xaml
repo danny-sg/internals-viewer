@@ -20,6 +20,7 @@
                     <SolidColorBrush x:Key="QueryTreeOutputRowBrush" Color="#EAF6EA"/>
                     <SolidColorBrush x:Key="QueryTreePanelBrush" Color="#F3FAF3"/>
                     <SolidColorBrush x:Key="QueryTreeContainerBrush" Color="#EFF5FC"/>
+                    <SolidColorBrush x:Key="QueryTreeContainerHeaderBrush" Color="#0F000000"/>
                     <SolidColorBrush x:Key="QueryTreeOutsideBrush" Color="#FFF8D6"/>
                     <SolidColorBrush x:Key="QueryTreeReferenceBrush" Color="#FFFCEB"/>
                     <SolidColorBrush x:Key="QueryTreeRouteBrush" Color="#FFE4E4"/>
@@ -61,6 +62,7 @@
             <Border x:Name="OutputRowProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeOutputRowBrush}"/>
             <Border x:Name="PanelProbe" Width="0" Height="0" Background="{ThemeResource QueryTreePanelBrush}"/>
             <Border x:Name="ContainerProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeContainerBrush}"/>
+            <Border x:Name="ContainerHeaderProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeContainerHeaderBrush}"/>
             <Border x:Name="OutsideProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeOutsideBrush}"/>
             <Border x:Name="ReferenceProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeReferenceBrush}"/>
             <Border x:Name="RouteProbe" Width="0" Height="0" Background="{ThemeResource QueryTreeRouteBrush}"/>
