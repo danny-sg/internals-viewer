@@ -151,13 +151,16 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
         private protected override bool IsUnusedInRun(Item owner, MemoryField field, ulong ownerAddress)
         {
-            if (field.IsArray
-                || field.IsObjectArray
-                || field.IsText
+            if (field.IsText
                 || Fields.IsShown(owner.ObjectPath, owner.LayoutClass, field.Name)
                 || Definition.GetProperties(GetRuleClasses(owner.LayoutClass)).Contains(field.Name))
             {
                 return false;
+            }
+
+            if (field.IsArray || field.IsObjectArray)
+            {
+                return !Tree.IteratorWrappers.ContainsKey(ownerAddress) && GetRunAddresses(owner, field, ownerAddress).Count == 0;
             }
 
             var path = GetObjectPath(owner, field.Name);

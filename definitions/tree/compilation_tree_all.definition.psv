@@ -531,6 +531,7 @@ Listed Fields|Query Run
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
 Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
+Field|BTreeMgr|Buffer|Embed
 Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
 Field|BUF|Page|Property
@@ -596,7 +597,7 @@ Field|CQScanSortNew|Push Row Executor|Own,Right,Collapse,Container
 Field|CQScanSortNew|First Row Executor|Own,Right,Collapse,Container
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
-Field|CQScanTopNew|Top Count Expression|Own,Collapse
+Field|CQScanTopNew|Top Count Expression|Own,Collapse,Skip:Query Run
 Field|CQScanTopSortNew|Top Count|Property
 Field|CQueryExecContext|Query Scan|On,Right
 Field|CQueryScan|Query Scan Context|Skip
@@ -618,7 +619,7 @@ Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Query
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
 Field|CValFetchByKey|Fetch Rowset|Link
-Field|CValFetchByKey|Range Arguments|Own
+Field|CValFetchByKey|Range Arguments|Own,Embed
 Field|CValHash|Accessor|Own,Collapse,Container
 Field|CValHashCachedSwitch|Reference|Skip:Query Run
 Field|CValHashCachedSwitch|Value|Container
@@ -661,7 +662,7 @@ Field|IndexDataSetSession|Row Scanner|Own,Right,Container
 Field|IndexDataSetSession|Current Row|Origin,Optional
 Field|IndexDataSetSession|Predicate Result|Property
 Field|IndexDataSetSession|Row Factory|Embed,Optional
-Field|IndexDataSetSession|Lookup Row|Own,Right,Container,Origin
+Field|IndexDataSetSession|Lookup Row|Own,Right,Container,Origin,Embed
 Field|IndexDataSetSession|Key Range|Own,Right,Container,Origin
 Field|IndexDataSetSession|B-Tree Manager|Own,Right,Container
 Field|IndexRowScanner|Row|Embed,Container
@@ -678,9 +679,9 @@ Field|Lock|Resource 2|Property
 Field|Lock|Granted Mode|Property
 Field|LockOwner|Lock|Nest:Lock
 Field|LockOwner|Mode|Property
-Field|PageContext|Buffer|Own,Right,Container
+Field|PageContext|Buffer|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
-Field|PageHandle|Buffer|Own,Right,Container,Origin
+Field|PageHandle|Buffer|Own,Right,Container,Origin,Embed
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container

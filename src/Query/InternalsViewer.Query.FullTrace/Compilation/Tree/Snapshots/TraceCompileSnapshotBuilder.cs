@@ -2109,7 +2109,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                                     .Where(p => !item.ObjectFields.Contains(p.Name))
                                     .ToList(),
                 UnusedFields = [.. item.UnusedFields.Distinct()],
-                EmptyFields = [.. GetEmptyFields(item, children)],
+                EmptyFields = [.. GetEmptyFields(item, classes, children)],
                 IsList =item.Type != TraceCompileNodeType.EmbeddedObject && Definition.IsList(classes),
                 IsNested = item.IsNested,
                 IsDeclaredClass = IsDeclaredClass(item, parent),
@@ -2563,9 +2563,11 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                                          && !item.LinkFields.ContainsValue(p.Name)
                                          && !children[item.Key].Any(c => c.Edge?.Field == p.Name));
 
-    private static IEnumerable<string> GetEmptyFields(Item item, ILookup<long, Item> children)
+    private IEnumerable<string> GetEmptyFields(Item item, IReadOnlyList<string> classes, ILookup<long, Item> children)
         => item.EmptyFields.Distinct()
-                           .Where(f => !item.LinkFields.ContainsValue(f) && !children[item.Key].Any(c => c.Edge?.Field == f));
+                           .Where(f => !Definition.GetProperties(classes).Contains(f)
+                                       && !item.LinkFields.ContainsValue(f)
+                                       && !children[item.Key].Any(c => c.Edge?.Field == f));
 
     private void HideFields()
     {

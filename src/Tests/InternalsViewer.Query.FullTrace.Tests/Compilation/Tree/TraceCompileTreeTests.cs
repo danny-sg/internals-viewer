@@ -2414,6 +2414,26 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Range_Key_That_Points_At_Nothing_Is_Listed_Once()
+    {
+        var store = Build([Block(Value, 0x90, 150), Block(Range, 0x28, 150)],
+                          [(150, Value + 0x78, BitConverter.GetBytes(Range)), (161, Range, new byte[16])]);
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                          [Construct(Value, "CValFetchByKey", 150)],
+                                          (a, _) => a == Range ? "CRangeArgs" : null);
+
+        var range = tree.GetSnapshot(At(165)).Nodes.Single(n => n.Address == Range);
+
+        Assert.Equal(new[] { "Start Key", "End Key" },
+                     range.Properties.Select(p => p.Name)
+                                     .Concat(range.EmptyFields)
+                                     .Where(n => n.EndsWith(" Key", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void A_Parameter_Shows_Its_Value_In_Its_Own_Type()
     {
         var store = Build([Block(Iterator, 0x200, 140),
@@ -4556,6 +4576,38 @@ public class TraceCompileTreeTests
         var choices = BuildBindings().GetFieldChoices("CQScanTableScanNew", 1).ToDictionary(c => c.Name, c => c.IsDefault);
 
         Assert.Equal((false, true, true), (choices["Row Bindings"], choices["Rowset"], choices["Prefetch Buffer"]));
+    }
+
+    [Fact]
+    public void A_Top_Count_Expression_Starts_On_In_Execution_Setup_And_Off_In_The_Run()
+    {
+        var tree = TraceCompileTree.Build(Build([], []), Compile, GetRunStages(), [], (_, _) => null);
+
+        bool? IsDefault(int root)
+            => tree.GetFieldChoices("CQScanTopNew", root).SingleOrDefault(c => c.Name == "Top Count Expression")?.IsDefault;
+
+        Assert.Equal((true, false), (IsDefault(1), IsDefault(2)));
+    }
+
+    [Fact]
+    public void A_Run_Turns_Off_The_Inputs_Of_An_Iterator_That_Never_Sets_Them()
+    {
+        var store = Build([Block(Iterator, 0xE8, 140), Block(Children, 0x10, 140), Block(Child, 0xE8, 140)],
+                          [(150, Iterator + 0x08, BitConverter.GetBytes(Children)),
+                           (150, Iterator + 0x20, [1]),
+                           (150, Children, BitConverter.GetBytes(Child)),
+                           (150, Child + 0x20, [1])]);
+
+        var tree = TraceCompileTree.Build(store,
+                                          Compile,
+                                          GetRunStages(),
+                                          [Construct(Iterator, "CQScanTopNew", 140), Construct(Child, "CQScanTableScanNew", 140)],
+                                          (_, _) => null);
+
+        var snapshot = tree.GetSnapshot(At(170), 2);
+
+        Assert.Equal((false, true),
+                     (GetNode(snapshot, Iterator).UnusedFields.Contains("Inputs"), GetNode(snapshot, Child).UnusedFields.Contains("Inputs")));
     }
 
     private const ulong BindingsHoBtId = 72057594047234048;

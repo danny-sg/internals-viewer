@@ -136,6 +136,12 @@ internal sealed class SnapshotTreeRowPlan
     private static bool IsContainerField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
         => owner.Container is { } container && children.Exists(c => c.Field == field && c.Container == container);
 
+    private bool IsBottomRightField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
+        => children.Exists(c => c.Field == field && c.IsBottomRight)
+           || owner.Links.Exists(t => owner.LinkFields.GetValueOrDefault(t) == field
+                                      && Snapshots.TryGetValue(t, out var target)
+                                      && target.IsBottomRight);
+
     private static string? GetIndex(TraceCompileSnapshotNode snapshot)
         => snapshot.Index >= 0 ? snapshot.Index.ToString(CultureInfo.InvariantCulture) : null;
 
@@ -258,12 +264,14 @@ internal sealed class SnapshotTreeRowPlan
         var fields = children.Select(c => c.Field)
                              .Concat(owner.Links.Select(t => owner.LinkFields.GetValueOrDefault(t)))
                              .Distinct()
-                             .OrderBy(f => IsContainerField(owner, children, f) ? 1 : 0)
+                             .OrderBy(f => IsBottomRightField(owner, children, f) ? 2 : IsContainerField(owner, children, f) ? 1 : 0)
                              .ToList();
 
         foreach (var empty in owner.EmptyFields.Where(f => !fields.Contains(f)))
         {
-            var after = fields.FindIndex(f => IsContainerField(owner, children, f) || IsAfter(owner, f, empty));
+            var after = fields.FindIndex(f => IsContainerField(owner, children, f)
+                                              || IsBottomRightField(owner, children, f)
+                                              || IsAfter(owner, f, empty));
 
             fields.Insert(after < 0 ? fields.Count : after, empty);
         }

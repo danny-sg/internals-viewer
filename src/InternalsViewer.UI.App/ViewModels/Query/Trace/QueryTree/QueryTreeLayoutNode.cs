@@ -138,8 +138,28 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
         => IsInside(members) ? 0 : members[0].Node.Panel is not null ? 2 : 1;
 
     public double GetOwnedLaneOffset(List<List<QueryTreeLayoutNode>> sets, int index)
-        => sets.Take(index + 1).Count(s => !IsFromBottom(s) && s[0].IsOnRight == sets[index][0].IsOnRight) * OwnedLaneGap
-           + (Container is not null && !IsInside(sets[index]) ? PanelPadding : 0);
+    {
+        var isRight = sets[index][0].IsOnRight;
+
+        var offset = 0d;
+
+        for (var i = 0; i <= index; i++)
+        {
+            if (IsFromBottom(sets[i]) || sets[i][0].IsOnRight != isRight)
+            {
+                continue;
+            }
+
+            offset += OwnedLaneGap;
+
+            if (isRight)
+            {
+                offset = Math.Max(offset, GetPassedRight(sets, i) - Node.Width + OwnedLaneGap);
+            }
+        }
+
+        return offset + (Container is not null && !IsInside(sets[index]) ? PanelPadding : 0);
+    }
 
     public double GetLaneSpace(List<List<QueryTreeLayoutNode>> sets, bool isRight)
         => sets.FindLastIndex(s => !IsFromBottom(s) && s[0].IsOnRight == isRight) is >= 0 and var last
@@ -156,7 +176,7 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
         => Math.Max(LinkGap, Tree.EndLead);
 
     public double GetInsideLeft(QueryTreeLayoutNode child)
-        => NodeOffset + (child.IsOnRight ? Math.Max(OwnedIndent, Node.Width - OwnedIndent - child.Width) : OwnedIndent) + child.Before;
+        => NodeOffset + GetOwnedLeft(child);
 
     public List<double> GetSideTops(List<QueryTreeLayoutNode> side)
     {
@@ -210,6 +230,17 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     private static double GetStackGap(long? upper, long? lower)
         => GetEdges(upper, lower) is > 0 and var edges ? Math.Max(0, edges * PanelPadding + ContainerMargin - RowGap) : 0;
+
+    private double GetOwnedLeft(QueryTreeLayoutNode child)
+        => (child.IsOnRight ? Math.Max(OwnedIndent, Node.Width - OwnedIndent - child.Width) : OwnedIndent) + child.Before;
+
+    private double GetPassedRight(List<List<QueryTreeLayoutNode>> sets, int index)
+        => sets.Take(index + 1)
+               .SelectMany(s => s)
+               .Where(c => c != sets[index][^1] || c.Node.Operator is not null)
+               .Select(c => GetOwnedLeft(c) + c.Width)
+               .DefaultIfEmpty(0)
+               .Max();
 
     private bool IsBelow(QueryTreeLayoutNode child)
         => child.IsOwned || child.IsShared || child.Node.IsOutside || (!Tree.IsLeftRight && child.Row < 0);

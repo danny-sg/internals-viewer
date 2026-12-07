@@ -355,6 +355,17 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Field_Whose_Object_Sits_In_The_Bottom_Right_Comes_After_Every_Other_Field()
+    {
+        var plan = Build(Node(1, -1, Linked, "CQScanRangeNew") with { Container = 1, EmptyFields = ["Client Row"] },
+                         Node(2, 1, Linked, "Prefetch Buffer", "Prefetch Buffer") with { Container = 1, IsBottomRight = true },
+                         Node(3, 1, Linked, "CRangeEnumeratorSingle", "Range Enumerator") with { Container = 1 },
+                         Node(4, 1, Linked, "AccBindings", "Row Bindings"));
+
+        Assert.Equal("Row Bindings,Client Row,Range Enumerator,Prefetch Buffer", string.Join(",", plan.Rows[1].Select(r => r.Name)));
+    }
+
+    [Fact]
     public void A_List_Of_Iterators_Names_Each_Operator_And_Marks_Data_Values()
     {
         TraceCompileSnapshotNode[] nodes =

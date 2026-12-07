@@ -1006,6 +1006,44 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Lane_To_A_Lower_Owned_Object_Passes_Outside_A_Wider_One_Above_It()
+    {
+        var owner = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Container = 0,
+            Rows =
+            [
+                new QueryTreeRow { Name = "Key Range" },
+                new QueryTreeRow { Name = "B-Tree Manager" },
+                new QueryTreeRow { Name = "Row Scanner" }
+            ]
+        };
+
+        var scanner = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "IndexRowScanner With A Long Name To Be Wider Than Its Owner",
+            Detail = string.Empty,
+            Container = 0
+        };
+
+        var manager = new QueryTreeNode { Id = 2, Name = "BTreeMgr", Detail = string.Empty, Container = 0 };
+
+        var scene = Build([new(owner, -1),
+                           new(scanner, 0, 2, IsOwned: true, IsRight: true),
+                           new(manager, 0, 1, IsOwned: true, IsRight: true)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var through = scene.Connections.SelectMany(c => c.Lines).Count(l => scene.Nodes.Any(n => IsThrough(l, n)));
+
+        Assert.Equal((true, true, 0),
+                     (scanner.X + scanner.Width > owner.X + owner.Width, manager.Y > scanner.Y + scanner.Height, through));
+    }
+
+    [Fact]
     public void A_Link_Into_A_Right_Row_Enters_The_Right_End_Of_That_Row()
     {
         var parent = new QueryTreeNode

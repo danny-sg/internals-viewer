@@ -150,6 +150,19 @@ public class TraceCompileDefinitionTests
                         (TraceCompileDefinition.Default.IsEmbedded(["IndexDataSetSession", "DatasetSession"], "Row Factory"),
                          TraceCompileDefinition.Default.IsEmbedded(["IndexRowScanner"], "Row")));
 
+    [Theory]
+    [InlineData("BTreeMgr")]
+    [InlineData("PageContext")]
+    [InlineData("PageHandle")]
+    public void A_Buffer_Is_Drawn_Inside_The_Object_That_Holds_It(string className)
+        => Assert.True(TraceCompileDefinition.Default.IsEmbedded([className], "Buffer"));
+
+    [Fact]
+    public void An_Index_Session_Embeds_Its_Lookup_Row_And_A_Fetch_By_Key_Embeds_Its_Range_Arguments()
+        => Assert.Equal((true, true),
+                        (TraceCompileDefinition.Default.IsEmbedded(["IndexDataSetSession", "DatasetSession"], "Lookup Row"),
+                         TraceCompileDefinition.Default.IsEmbedded(["CValFetchByKey"], "Range Arguments")));
+
     [Fact]
     public void An_Embedded_Field_Is_Followed_Only_When_A_Line_Names_What_It_Leads_To()
     {
