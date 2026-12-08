@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.Query.FullTrace.Symbols;
@@ -77,6 +78,16 @@ internal static class VtableResolver
 
     internal static Dictionary<ulong, string> GetUniqueClasses(IReadOnlyDictionary<ulong, string[]> vtables)
         => vtables.Where(v => v.Value.Length == 1).ToDictionary(v => v.Key, v => v.Value[0]);
+
+    internal static Dictionary<ulong, string[]> GetSharedClasses(IReadOnlyDictionary<ulong, string[]> vtables)
+        => vtables.Where(v => v.Value.Length > 1).ToDictionary(v => v.Key, v => v.Value);
+
+    internal static string? GetSharedClass(string[] classes, EngineLayout layout)
+    {
+        var known = classes.Where(c => layout.GetClassNames(c).Count > 0).ToList();
+
+        return known.FindAll(c => known.TrueForAll(k => layout.IsClass(k, layout.GetClassNames(c)[0]))) is [var shared] ? shared : null;
+    }
 
     internal static AddressTable<T> GetFirstMatches<T>(IReadOnlyDictionary<ulong, string[]> vtables, Func<string, T?> match)
         where T : struct

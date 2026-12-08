@@ -117,7 +117,7 @@ public class QueryTreeLineageTests
             IdleLinks = [(5, 4)]
         };
 
-        var connection = new QueryTreeConnection(source, row, target, [new QueryTreeLine(0, 0, 1, 0, false)], From: from, To: to);
+        var connection = new QueryTreeConnection(source, row, target, [new QueryTreeLine(0, 0, 1, 0)], From: from, To: to);
 
         Assert.Equal(expected, lineage.IsIdle(connection));
     }

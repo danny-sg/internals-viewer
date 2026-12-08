@@ -19,10 +19,18 @@ public static class BufferDescriptor
             return BufferLatchState.Exclusive;
         }
 
-        return GetSharedCount(layout, state) > 0 ? BufferLatchState.Shared : BufferLatchState.Released;
+        if (GetSharedCount(layout, state) > 0)
+        {
+            return BufferLatchState.Shared;
+        }
+
+        return GetKeepCount(layout, state) > 0 ? BufferLatchState.Keep : BufferLatchState.Released;
     }
 
-    public static int GetSharedCount(EngineLayout.BufferLayout layout, ulong state) => (int)(state >> layout.LatchSharedShift);
+    public static int GetSharedCount(EngineLayout.BufferLayout layout, ulong state)
+        => (int)((state & ((1UL << layout.LatchKeepShift) - 1)) >> layout.LatchSharedShift);
+
+    public static int GetKeepCount(EngineLayout.BufferLayout layout, ulong state) => (int)(state >> layout.LatchKeepShift);
 
     public static bool IsExclusive(EngineLayout.BufferLayout layout, ulong state) => (state & layout.LatchExclusiveFlag) != 0;
 

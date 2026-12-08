@@ -191,7 +191,7 @@ internal sealed class LocatorHook : ITraceHook
     private static ulong GetOffset(EngineLayout layout, LocatorPageSource source) => source switch
     {
         LocatorPageSource.AllocationPageId => (ulong)layout.PageLocation.AllocationPageIdField.Offset,
-        LocatorPageSource.PageHandle or LocatorPageSource.PageReference => (ulong)layout.Buffer.PageIdField.Offset,
+        LocatorPageSource.PageHandle or LocatorPageSource.PageReference => (ulong)layout.Buffer.PageField.Offset,
         _ => 0
     };
 

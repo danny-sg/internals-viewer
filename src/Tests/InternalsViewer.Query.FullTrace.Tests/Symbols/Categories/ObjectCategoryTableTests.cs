@@ -32,6 +32,22 @@ public class ObjectCategoryTableTests
         Assert.Equal(ObjectStage.ValueReferences, table.GetBadges("CValRefBatchRedirect").Single().Stage);
     }
 
+    [Fact]
+    public void A_Badge_Found_By_Name_And_Stage_Is_The_One_Its_Rules_Give()
+    {
+        var table = Load("CBpBatch*|Batch|Execution", "CValRefBatch*|Batch|ValueReferences", "CQScan*|Iterator|Execution");
+
+        Assert.Same(table.GetBadges("CValRefBatchRedirect").Single(), table.GetBadge("Batch", ObjectStage.ValueReferences));
+    }
+
+    [Fact]
+    public void A_Badge_No_Rule_Names_Has_Its_Stage_To_Itself()
+    {
+        var badge = Load("CQScan*|Iterator|Execution").GetBadge("Operator", ObjectStage.Execution);
+
+        Assert.Equal(("Operator", ObjectStage.Execution, 0, 1), (badge.Name, badge.Stage, badge.Index, badge.Count));
+    }
+
     [Theory]
     [InlineData("StdAlloc<CRawMemObjAlloc<0> >")]
     [InlineData("CMemoryGrantEstimate")]

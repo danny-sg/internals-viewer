@@ -71,7 +71,8 @@ public sealed class MemoryFieldFormat
         ["int"] = 4,
         ["uint"] = 4,
         ["long"] = 8,
-        ["ulong"] = 8
+        ["ulong"] = 8,
+        ["double"] = 8
     };
 
     private MemoryFieldFormat(string text, List<Segment> segments)
@@ -293,14 +294,25 @@ public sealed class MemoryFieldFormat
     {
         var shared = BufferDescriptor.GetSharedCount(layout, state);
 
+        var keep = BufferDescriptor.GetKeepCount(layout, state);
+
         var mode = BufferDescriptor.IsExclusive(layout, state)
             ? "Exclusive"
             : shared > 0
-                ? $"Shared, {shared} {(shared == 1 ? "Holder" : "Holders")}"
-                : "Released";
+                ? GetCountText("Shared", shared)
+                : null;
+
+        if (keep > 0)
+        {
+            mode = mode is null ? GetCountText("Keep", keep) : $"{mode}, {GetCountText("Keep", keep)}";
+        }
+
+        mode ??= "Released";
 
         return BufferDescriptor.HasWaiters(layout, state) ? $"{mode}, Waiters" : mode;
     }
+
+    private static string GetCountText(string mode, int count) => $"{mode} Count {count}";
 
     private static InvalidDataException Refuse(string text) => new($"The field format is not valid: {text}");
 
@@ -311,6 +323,8 @@ public sealed class MemoryFieldFormat
         public IReadOnlyDictionary<long, string>? Names { get; init; }
 
         private bool IsSigned => Reader is "sbyte" or "short" or "int" or "long";
+
+        private bool IsDouble => Reader is "double";
 
         public long Read(ulong value)
         {
@@ -352,7 +366,9 @@ public sealed class MemoryFieldFormat
                 NamesConverter => Names!.TryGetValue(number, out var found) ? found : $"{number}",
                 HoBtConverter or ObjectConverter => GetName(value, names) is { } name ? $"{GetId(value)} ({name})" : GetId(value),
                 PageConverter => ToPage(unsigned) is var page ? $"{page.FileId}:{page.PageId}" : string.Empty,
-                _ => IsSigned ? $"{number}" : $"{unsigned}"
+                _ => IsDouble
+                    ? BitConverter.Int64BitsToDouble(number).ToString(CultureInfo.InvariantCulture)
+                    : IsSigned ? $"{number}" : $"{unsigned}"
             };
         }
 

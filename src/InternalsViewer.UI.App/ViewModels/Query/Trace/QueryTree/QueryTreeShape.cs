@@ -8,10 +8,8 @@ internal sealed class QueryTreeShape(List<QueryTreeLayoutItem> items, List<Query
     private HashSet<Box> Boxes { get; } = [.. items.Select(i => new Box(i.Node.Id,
                                                                         i.Parent,
                                                                         i.Row,
-                                                                        i.IsNewLink,
                                                                         i.IsOwned,
                                                                         i.IsRight,
-                                                                        i.IsCorner,
                                                                         i.Node.Rows.Count,
                                                                         i.Node.IsCollapsed,
                                                                         i.Node.IsStage))];
@@ -23,10 +21,8 @@ internal sealed class QueryTreeShape(List<QueryTreeLayoutItem> items, List<Query
     private readonly record struct Box(long Id,
                                        long Parent,
                                        int Row,
-                                       bool IsNewLink,
                                        bool IsOwned,
                                        bool IsRight,
-                                       bool IsCorner,
                                        int RowCount,
                                        bool IsCollapsed,
                                        bool IsStage);

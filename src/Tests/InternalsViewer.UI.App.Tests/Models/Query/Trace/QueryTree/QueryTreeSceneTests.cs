@@ -10,20 +10,20 @@ public class QueryTreeSceneTests
     [Fact]
     public void A_Horizontal_Line_Has_The_Hops_Along_It()
         => Assert.Equal([new QueryTreeHop(1, 9, 10), new QueryTreeHop(16, 24, 10)],
-                        Scene.GetHops(new QueryTreeLine(40, 10, 0, 10, false)).ToArray());
+                        Scene.GetHops(new QueryTreeLine(40, 10, 0, 10)).ToArray());
 
     [Fact]
     public void A_Vertical_Line_Has_No_Hops()
-        => Assert.Equal(0, Scene.GetHops(new QueryTreeLine(20, 0, 20, 40, false)).Length);
+        => Assert.Equal(0, Scene.GetHops(new QueryTreeLine(20, 0, 20, 40)).Length);
 
     [Fact]
     public void A_Line_Is_Idle_Only_When_No_Line_Still_In_Use_Shares_It()
     {
-        var shared = new QueryTreeLine(0, 0, 10, 0, false);
+        var shared = new QueryTreeLine(0, 0, 10, 0);
 
-        var own = new QueryTreeLine(10, 0, 10, 20, false);
+        var own = new QueryTreeLine(10, 0, 10, 20);
 
-        var other = new QueryTreeLine(10, 0, 30, 0, false);
+        var other = new QueryTreeLine(10, 0, 30, 0);
 
         var scene = new QueryTreeScene([],
                                        [shared, own, other],

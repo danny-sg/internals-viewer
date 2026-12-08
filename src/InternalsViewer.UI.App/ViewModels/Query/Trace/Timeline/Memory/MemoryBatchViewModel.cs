@@ -4,7 +4,6 @@ using System.Data;
 using System.Linq;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Batches;
@@ -392,7 +391,7 @@ public sealed partial class MemoryBatchViewModel : ObservableObject
 
         var reader = batch.Reader;
 
-        List<ulong?> fields = type == BatchPartType.Header ? [.. reader.Layout.Batch.Fields.Select(f => ReadField(batch, f))] : [];
+        List<ulong?> fields = type == BatchPartType.Header ? BatchReader.ReadFields(reader, batch.State.Address) : [];
 
         var bitmap = type is BatchPartType.AllocationBitmap or BatchPartType.PureBitmap ? new byte[size] : [];
 
@@ -573,18 +572,6 @@ public sealed partial class MemoryBatchViewModel : ObservableObject
         }
 
         return Owner?.GetPointerCell(found) ?? $"0x{found:X16}";
-    }
-
-    private static ulong? ReadField(MemoryHistoryBatch batch, MemoryField field)
-    {
-        var address = batch.State.Address + (ulong)field.Offset;
-
-        if (field.IsPointer)
-        {
-            return batch.Reader.TryRead(address, out ulong pointer) ? pointer : null;
-        }
-
-        return batch.Reader.TryRead(address, out uint number) ? number : null;
     }
 
     private void ShowVectors(BatchState state, int vectorId)

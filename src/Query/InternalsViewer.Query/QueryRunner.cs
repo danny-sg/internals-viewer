@@ -25,6 +25,7 @@ using Microsoft.Extensions.Logging;
 using InternalsViewer.Query.Parsing.Statements;
 using InternalsViewer.Query.Memory;
 using InternalsViewer.Query.Recording;
+using InternalsViewer.Query.Server;
 
 namespace InternalsViewer.Query;
 
@@ -37,7 +38,7 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 {
     private const string PreparingRecordingStep = "Preparing Full Trace recording";
 
-    private const string WarmingUpStep = "Warming up";
+    private const string RestartingDatabaseStep = "Taking the database offline and online";
 
     private const string StartingTraceStep = "Starting trace";
 
@@ -255,10 +256,14 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
         var recordable = eventOptions.RecordTimeTravel && TimeTravelRecorder is not null;
 
+        if (recordable)
+        {
+            queryOptions = queryOptions with { ClearBufferPool = true };
+        }
+
         var messages = new StepLoggerProgress(progress, Logger);
 
-        var steps = new StepProgress(messages,
-                                     TraceSteps(recordable, recordable && !queryOptions.ClearBufferPool));
+        var steps = new StepProgress(messages, TraceSteps(recordable));
 
         try
         {
@@ -269,9 +274,9 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
                 recording = await PrepareTimeTravelRecording(connectionString, sessionId, progress, steps, cancellationToken);
             }
 
-            if (recording is not null && !queryOptions.ClearBufferPool)
+            if (recording is not null)
             {
-                await WarmUp(connectionString, preCommands, commands, steps, cancellationToken);
+                await RestartDatabase(connectionString, progress, steps, cancellationToken);
             }
 
             var clerksBefore = recording is null
@@ -836,47 +841,16 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         return rowCount;
     }
 
-    private async Task WarmUp(string connectionString,
-                              string[] preCommandSql,
-                              IReadOnlyList<string> commands,
-                              StepProgress steps,
-                              CancellationToken cancellationToken)
+    private async Task RestartDatabase(string connectionString,
+                                       IProgress<ProgressDetail>? progress,
+                                       StepProgress steps,
+                                       CancellationToken cancellationToken)
     {
-        steps.Begin(WarmingUpStep);
+        steps.Begin(RestartingDatabaseStep);
 
-        await using var connection = new SqlConnection(connectionString);
-
-        await connection.OpenAsync(cancellationToken);
-
-        foreach (var preCommand in preCommandSql)
+        if (!await DatabaseRestart.RestartAsync(connectionString, Logger, cancellationToken))
         {
-            await connection.ExecuteSql(preCommand, cancellationToken, Logger);
-        }
-
-        await connection.ExecuteSql("BEGIN TRANSACTION;", cancellationToken, Logger);
-
-        try
-        {
-            foreach (var commandSql in commands)
-            {
-                await using var command = new SqlCommand(commandSql, connection);
-
-                command.CommandTimeout = 0;
-
-                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-
-                do
-                {
-                    while (await reader.ReadAsync(cancellationToken))
-                    {
-                    }
-                }
-                while (await reader.NextResultAsync(cancellationToken));
-            }
-        }
-        finally
-        {
-            await connection.ExecuteSql("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;", CancellationToken.None, Logger);
+            progress?.Report("A system database cannot be taken offline. Objects SQL Server already holds for it are not recorded");
         }
 
         steps.Complete();
@@ -932,18 +906,14 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
         }
     }
 
-    private static List<ProgressStep> TraceSteps(bool recording, bool warmUp)
+    private static List<ProgressStep> TraceSteps(bool recording)
     {
         var steps = new List<ProgressStep>();
 
         if (recording)
         {
             steps.Add(new ProgressStep(PreparingRecordingStep, 15));
-        }
-
-        if (warmUp)
-        {
-            steps.Add(new ProgressStep(WarmingUpStep, 10));
+            steps.Add(new ProgressStep(RestartingDatabaseStep, 10));
         }
 
         steps.Add(new ProgressStep(StartingTraceStep, 10));

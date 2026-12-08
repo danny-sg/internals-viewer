@@ -75,6 +75,9 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
                                       .Select(g => g.MaxBy(b => b.InstanceCount)!)
                                       .OrderBy(b => b.ClassName, StringComparer.Ordinal)];
 
+    public string? GetDeclaringClass(ClassEvidence item, int offset)
+        => item.Slots.TryGetValue(offset / PointerSize * PointerSize, out var slot) ? GetDeclaringClass(slot, GetChain(item)) : null;
+
     public List<string> GetChain(ClassEvidence item)
     {
         if (!Chains.TryGetValue(item.ClassName, out var chain))
@@ -210,8 +213,12 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
         return $"Holds {values} From {sources}{later}{upper}{supporting}{ambiguous}";
     }
 
-    private static string GetValueText(KnownValueType valueType, ulong value)
-        => valueType == KnownValueType.Page ? KnownValue.GetPageText(value) : value.ToString(CultureInfo.InvariantCulture);
+    private static string GetValueText(KnownValueType valueType, ulong value) => valueType switch
+    {
+        KnownValueType.Page => KnownValue.GetPageText(value),
+        KnownValueType.Double => BitConverter.UInt64BitsToDouble(value).ToString(CultureInfo.InvariantCulture),
+        _ => value.ToString(CultureInfo.InvariantCulture)
+    };
 
     private static InferredField WithOrdinal(InferredField field, int ordinal)
         => field with

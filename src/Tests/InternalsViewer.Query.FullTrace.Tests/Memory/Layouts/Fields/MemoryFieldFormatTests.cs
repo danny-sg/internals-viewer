@@ -13,8 +13,11 @@ public class MemoryFieldFormatTests
 
     [Theory]
     [InlineData(0x0UL, "Released")]
-    [InlineData(0x1000UL, "Shared, 1 Holder")]
-    [InlineData(0x3000UL, "Shared, 3 Holders")]
+    [InlineData(0x1000UL, "Shared Count 1")]
+    [InlineData(0x3000UL, "Shared Count 3")]
+    [InlineData(0x10_0000_0000UL, "Keep Count 1")]
+    [InlineData(0x10_0000_1000UL, "Shared Count 1, Keep Count 1")]
+    [InlineData(0x10_0000_0002UL, "Exclusive, Keep Count 1")]
     [InlineData(0x2UL, "Exclusive")]
     [InlineData(0xAUL, "Exclusive, Waiters")]
     public void A_Latch_State_Is_Read_As_Its_Mode(ulong state, string expected)
@@ -25,6 +28,13 @@ public class MemoryFieldFormatTests
     [InlineData(3UL, "3")]
     public void A_Signed_Reader_Shows_Negative_Numbers(ulong value, string expected)
         => Assert.Equal(expected, GetText("{0:int}", value));
+
+    [Theory]
+    [InlineData(0x3FF0000000000000UL, "1")]
+    [InlineData(0xBFF0000000000000UL, "-1")]
+    [InlineData(0x40BA0AAAAAAAAAABUL, "6666.666666666667")]
+    public void A_Double_Is_Read_As_A_Plain_Number(ulong value, string expected)
+        => Assert.Equal(expected, GetText("{0:double}", value));
 
     [Theory]
     [InlineData(2UL, "Eq")]
@@ -140,6 +150,10 @@ public class MemoryFieldFormatTests
     public void Page_Handle_Pages_Are_Read_As_Pages()
         => Assert.Equal((true, true), (EngineLayout.Latest.GetStructure("PageHandle").Get("Page").Format?.IsPage,
                                        EngineLayout.Latest.GetStructure("PageHandle").Get("IAM Page").Format?.IsPage));
+
+    [Fact]
+    public void A_Buffer_Page_Is_Read_As_A_Page()
+        => Assert.Equal(new PageAddress(1, 100), EngineLayout.Latest.Buffer.PageField.Format?.GetPage(0x0001_0000_0064));
 
     [Fact]
     public void HoBt_And_Object_Ids_Are_Read_As_Names()

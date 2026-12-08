@@ -85,6 +85,9 @@ public static class BatchReader
         return parts;
     }
 
+    public static List<ulong?> ReadFields(ITraceMemoryReader memory, ulong address)
+        => [.. memory.Layout.Batch.Fields.Select(f => ReadField(memory, address, f))];
+
     private static Header? ReadHeader(ITraceMemoryReader memory, ulong address)
     {
         var layout = memory.Layout.Batch;
@@ -110,6 +113,18 @@ public static class BatchReader
                           allocationBitmap,
                           pureBitmap,
                           selection);
+    }
+
+    private static ulong? ReadField(ITraceMemoryReader memory, ulong batch, MemoryField field)
+    {
+        var address = batch + (ulong)field.Offset;
+
+        if (field.IsPointer)
+        {
+            return memory.TryRead(address, out ulong pointer) ? pointer : null;
+        }
+
+        return memory.TryRead(address, out uint number) ? number : null;
     }
 
     private static ulong GetBuffer(ITraceMemoryReader memory, Header header, int index)

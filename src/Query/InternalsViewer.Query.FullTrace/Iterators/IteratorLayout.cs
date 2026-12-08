@@ -60,4 +60,10 @@ public static class IteratorLayout
 
         return found;
     }
+
+    public static ulong GetExecutionContext(ITraceMemoryReader memory, ulong iterator)
+        => memory.TryRead(iterator + (ulong)memory.Layout.Iterator.ExecutionContextField.Offset, out ulong context) ? context : 0;
+
+    public static ulong GetPlanObject(ITraceMemoryReader memory, ulong iterator)
+        => memory.TryRead(iterator + (ulong)memory.Layout.Iterator.PlanObjectField.Offset, out ulong planObject) ? planObject : 0;
 }

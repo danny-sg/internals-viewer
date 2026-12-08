@@ -88,7 +88,10 @@ public sealed partial class QueryTreeControl
             return;
         }
 
-        var targets = step.Targets.Select(t => GetTargetRect(scene, t)).OfType<SKRect>().ToList();
+        var targets = step.Targets.Select(t => GetTargetRect(scene, t))
+                                  .OfType<SKRect>()
+                                  .Where(r => !scene.IsInPinnedBand(r.Top))
+                                  .ToList();
 
         if (targets.Count == 0)
         {
@@ -141,10 +144,12 @@ public sealed partial class QueryTreeControl
         {
             if (GetTargetRect(scene, target) is { } rect)
             {
-                var shown = new SKRect(rect.Left * zoom - Viewport.OffsetX,
-                                       rect.Top * zoom - Viewport.OffsetY,
-                                       rect.Right * zoom - Viewport.OffsetX,
-                                       rect.Bottom * zoom - Viewport.OffsetY);
+                var (offsetX, offsetY) = scene.IsInPinnedBand(rect.Top) ? (0f, 0f) : (Viewport.OffsetX, Viewport.OffsetY);
+
+                var shown = new SKRect(rect.Left * zoom - offsetX,
+                                       rect.Top * zoom - offsetY,
+                                       rect.Right * zoom - offsetX,
+                                       rect.Bottom * zoom - offsetY);
 
                 anchors.Add(new TraceIndicatorAnchor(shown, target.Label));
             }

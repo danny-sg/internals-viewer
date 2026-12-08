@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InternalsViewer.UI.App.Views.Query.Trace.ExecutionTrace.ExecutionTraceView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:queryTree="using:InternalsViewer.UI.App.Controls.Query.Trace.QueryTree"
+    xmlns:local="using:InternalsViewer.UI.App.Views.Query.Trace.ExecutionTrace"
+    KeyboardAcceleratorPlacementMode="Hidden">
+
+    <UserControl.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F5" Invoked="OnRunInvoked"/>
+        <KeyboardAccelerator Key="Pause" Modifiers="Control,Menu" Invoked="OnPauseInvoked"/>
+        <KeyboardAccelerator Key="Cancel" Modifiers="Control,Menu" Invoked="OnPauseInvoked"/>
+        <KeyboardAccelerator Key="F8" Invoked="OnNextBreakpointInvoked"/>
+        <KeyboardAccelerator Key="F8" Modifiers="Shift" Invoked="OnPreviousBreakpointInvoked"/>
+        <KeyboardAccelerator Key="F9" Modifiers="Control,Shift" Invoked="OnClearBreakpointsInvoked"/>
+    </UserControl.KeyboardAccelerators>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0"
+              Height="40"
+              Visibility="{x:Bind ViewModel.IsCommandBarVisible, Mode=OneWay}"
+              ColumnSpacing="12"
+              BorderThickness="0,0,0,1"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <CommandBar IsOpen="False"
+                        Padding="8,0,0,0"            
+                        VerticalAlignment="Center"
+                        DefaultLabelPosition="Right"
+                        Grid.Column="0"
+                        HorizontalAlignment="Left"
+                        VerticalContentAlignment="Top"
+                        MinHeight="0"
+                        OverflowButtonVisibility="Collapsed"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="0,0,0,1"
+                        Background="Transparent">
+                <AppBarButton Label="{x:Bind local:ExecutionTraceView.GetPlayLabel(ViewModel.IsPlaying), Mode=OneWay}"
+                              ToolTipService.ToolTip="{x:Bind local:ExecutionTraceView.GetPlayToolTip(ViewModel.IsPlaying), Mode=OneWay}"
+                              Command="{x:Bind ViewModel.TogglePlayCommand, Mode=OneWay}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="{x:Bind local:ExecutionTraceView.GetPlayGlyph(ViewModel.IsPlaying), Mode=OneWay}"/>
+                    </AppBarButton.Icon>
+                </AppBarButton>
+
+                <AppBarElementContainer VerticalContentAlignment="Center">
+                    <DropDownButton Content="Debug"
+                                    Margin="4,0,0,0"
+                                    FontSize="12"
+                                    Background="Transparent"
+                                    BorderThickness="0">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="{x:Bind local:ExecutionTraceView.GetPlayLabel(ViewModel.IsPlaying), Mode=OneWay}"
+                                                KeyboardAcceleratorTextOverride="{x:Bind local:ExecutionTraceView.GetPlayShortcut(ViewModel.IsPlaying), Mode=OneWay}"
+                                                Command="{x:Bind ViewModel.TogglePlayCommand, Mode=OneWay}" />
+                                <MenuFlyoutSeparator/>
+                                <MenuFlyoutItem Text="Next Breakpoint"
+                                                KeyboardAcceleratorTextOverride="F8"
+                                                Command="{x:Bind ViewModel.NextBreakpointCommand, Mode=OneWay}"/>
+                                <MenuFlyoutItem Text="Previous Breakpoint"
+                                                KeyboardAcceleratorTextOverride="Shift+F8"
+                                                Command="{x:Bind ViewModel.PreviousBreakpointCommand, Mode=OneWay}" />
+                                <MenuFlyoutItem Text="Clear All Breakpoints"
+                                                KeyboardAcceleratorTextOverride="Ctrl+Shift+F9"
+                                                Command="{x:Bind ViewModel.ClearBreakpointsCommand, Mode=OneWay}" />
+                                <MenuFlyoutSeparator/>
+                                <ToggleMenuFlyoutItem Text="Show Changes"
+                                                      IsChecked="{x:Bind ViewModel.IsChangeVisible, Mode=TwoWay}" />
+                                <MenuFlyoutSeparator/>
+                                <MenuFlyoutItem Text="Call Stack"
+                                                Command="{x:Bind ViewModel.ShowCallStackCommand, Mode=OneWay}" />
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </AppBarElementContainer>
+
+                <AppBarSeparator/>
+
+                <AppBarElementContainer VerticalContentAlignment="Center">
+                    <SplitButton Command="{x:Bind ViewModel.PreviousCommand, Mode=OneWay}"
+                                 Margin="4,0,0,0"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ToolTipService.ToolTip="{x:Bind local:ExecutionTraceView.GetPreviousLabel(ViewModel.HasBreakpoints), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE892;" FontSize="14"/>
+                            <TextBlock Text="{x:Bind local:ExecutionTraceView.GetPreviousLabel(ViewModel.HasBreakpoints), Mode=OneWay}"/>
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="Previous Breakpoint"
+                                                Command="{x:Bind ViewModel.PreviousBreakpointCommand, Mode=OneWay}"
+                                                Visibility="{x:Bind ViewModel.HasBreakpoints, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE7C8;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Previous Row"
+                                                Command="{x:Bind ViewModel.PreviousRowCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE892;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Previous Instruction"
+                                                Command="{x:Bind ViewModel.PreviousInstructionCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE76B;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                </AppBarElementContainer>
+
+                <AppBarElementContainer VerticalContentAlignment="Center">
+                    <SplitButton Command="{x:Bind ViewModel.NextCommand, Mode=OneWay}"
+                                 Margin="4,0,0,0"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ToolTipService.ToolTip="{x:Bind local:ExecutionTraceView.GetNextLabel(ViewModel.HasBreakpoints), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE893;" FontSize="13"/>
+                            <TextBlock Text="{x:Bind local:ExecutionTraceView.GetNextLabel(ViewModel.HasBreakpoints), Mode=OneWay}"/>
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="Next Breakpoint"
+                                                Command="{x:Bind ViewModel.NextBreakpointCommand, Mode=OneWay}"
+                                                Visibility="{x:Bind ViewModel.HasBreakpoints, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE7C8;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Next Row"
+                                                Command="{x:Bind ViewModel.NextRowCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE893;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Next Instruction"
+                                                Command="{x:Bind ViewModel.NextInstructionCommand, Mode=OneWay}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE76C;"/>
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                </AppBarElementContainer>
+            </CommandBar>
+
+            <ProgressRing Grid.Column="1"
+                          Width="16"
+                          Height="16"
+                          HorizontalAlignment="Left"
+                          VerticalAlignment="Center"
+                          IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"/>
+        </Grid>
+
+        <queryTree:QueryTreeControl x:Name="TreeControl"
+                                            Grid.Row="1"
+                                            Scene="{x:Bind ViewModel.Scene, Mode=OneWay}"
+                                            Progress="{x:Bind ViewModel.ActivityProgress, Mode=OneWay}"
+                                            IsActivityVisible="{x:Bind ViewModel.IsActivityVisible, Mode=OneWay}"
+                                            IsOffsetVisible="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"/>
+
+        <TextBlock Grid.Row="1"
+                   Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                   IsHitTestVisible="False"/>
+    </Grid>
+</UserControl>

@@ -8,9 +8,10 @@ using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Evidence;
 
 internal sealed class EvidenceCollector(TraceResult result,
-                                        InferenceDefinition definition,
                                         LayoutEvidence evidence,
-                                        IReadOnlyList<KnownValue> knownValues)
+                                        IReadOnlyList<KnownValue> knownValues,
+                                        ValueClassifier classifier,
+                                        FunctionLookup functions)
 {
     public const string ChainSeparator = " > ";
 
@@ -32,13 +33,11 @@ internal sealed class EvidenceCollector(TraceResult result,
 
     private MemoryHistoryStore Store => result.MemoryHistory;
 
-    private ValueClassifier Classifier { get; } = new(result);
+    private ValueClassifier Classifier => classifier;
 
     private KnownValueMatcher Matcher => field ??= new KnownValueMatcher(knownValues, Classifier.IsHeapAddress);
 
     private List<(int Size, KnownValue Value)> Found { get; } = [];
-
-    private Dictionary<int, string?> Functions { get; } = [];
 
     private Dictionary<(string Structure, int Offset), string> FollowedNames { get; } = [];
 
@@ -124,7 +123,7 @@ internal sealed class EvidenceCollector(TraceResult result,
                 continue;
             }
 
-            var writer = GetFunction(write.ReplayNodeIndex);
+            var writer = functions.Get(write.ReplayNodeIndex);
 
             if (!Matcher.IsEmpty)
             {
@@ -205,7 +204,7 @@ internal sealed class EvidenceCollector(TraceResult result,
                 continue;
             }
 
-            var reader = GetFunction(read.ReplayNodeIndex);
+            var reader = functions.Get(read.ReplayNodeIndex);
 
             var first = read.Offset / PointerSize * PointerSize;
 
@@ -280,7 +279,9 @@ internal sealed class EvidenceCollector(TraceResult result,
                 continue;
             }
 
-            if (size == KnownValueMatcher.WideSize && (uint)value == (uint)match.Value)
+            if (size == KnownValueMatcher.WideSize
+                && match.Evidence.ValueType != KnownValueType.Double
+                && (uint)value == (uint)match.Value)
             {
                 match.Evidence.AddUpperValue(value >> UpperShift);
 
@@ -408,27 +409,6 @@ internal sealed class EvidenceCollector(TraceResult result,
         }
 
         return name;
-    }
-
-    private string? GetFunction(int replayNodeIndex)
-    {
-        if (Functions.TryGetValue(replayNodeIndex, out var cached))
-        {
-            return cached;
-        }
-
-        var node = result.Store.Timeline.GetNode(replayNodeIndex);
-
-        while (node is not null && definition.IsSkippedWriter(node.Symbol))
-        {
-            node = node.Parent;
-        }
-
-        var function = node?.Symbol is { Length: > 0 } symbol ? symbol : null;
-
-        Functions[replayNodeIndex] = function;
-
-        return function;
     }
 
     private sealed class TrackedMatch(MatchEvidence evidence, ulong value)

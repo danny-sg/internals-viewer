@@ -217,6 +217,7 @@ public sealed partial class TraceTimelineControl
 
     private SKColor GetBufferLatchColour(BufferLatchState state) => state switch
     {
+        BufferLatchState.Keep => _paints.LatchKeep,
         BufferLatchState.Shared => _paints.LatchShared,
         BufferLatchState.Exclusive => _paints.LatchExclusive,
         BufferLatchState.Waiting => _paints.LatchWaiting,
@@ -227,6 +228,7 @@ public sealed partial class TraceTimelineControl
     {
         var state = latch.State switch
         {
+            BufferLatchState.Keep => "Keep Latch",
             BufferLatchState.Shared => "Shared Latch",
             BufferLatchState.Exclusive => "Exclusive Latch",
             BufferLatchState.Waiting => "Latch Waiters",

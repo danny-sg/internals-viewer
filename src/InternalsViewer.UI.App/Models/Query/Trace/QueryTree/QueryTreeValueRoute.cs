@@ -21,6 +21,7 @@ public sealed class QueryTreeValueRoute
 
         Sourced = scene.Lineage.GetSourced(route.Except(feeding).ToHashSet(), scene.Nodes)
                                .Union(feeding.Where(route.Contains))
+                               .Union(route.Where(n => scene.Lineage.HoldingOnlyNodes.Contains(n) && !starts.Contains(n)))
                                .ToHashSet();
 
         ActualBoxes = scene.Nodes.Where(n => IsActualNode(n.Id) || n.Rows.Any(r => r.Node is { } node && IsActualNode(node)))

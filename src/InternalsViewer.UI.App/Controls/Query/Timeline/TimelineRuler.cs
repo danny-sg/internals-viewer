@@ -58,6 +58,8 @@ public sealed class TimelineRuler : UserControl, IDisposable
 
     private const double MarkHalfPixel = 0.5;
 
+    private const int MaximumStackedMarks = 6;
+
     private static readonly SKColor HandleColour = new(128, 128, 128);
 
     public static readonly DependencyProperty SourceProperty =
@@ -676,6 +678,8 @@ public sealed class TimelineRuler : UserControl, IDisposable
 
         var colour = SKColors.Transparent;
 
+        var stacked = (Left: 0f, Right: 0f, Colour: SKColors.Transparent, Count: 0);
+
         for (var index = SortedSearch.FirstAtOrAfter(marks.Ends, state.ViewStart);
              index < marks.Starts.Length && marks.Starts[index] <= state.ViewEnd;
              index++)
@@ -685,6 +689,29 @@ public sealed class TimelineRuler : UserControl, IDisposable
             var end = Math.Max((float)TimelineRulerLayout.GetX(state, area, marks.Ends[index]), start + marks.MinimumWidth);
 
             var markColour = marks.GetColour(index);
+
+            if (markColour.Alpha < byte.MaxValue)
+            {
+                var (pixelLeft, pixelRight) = TimelineRulerLayout.GetMarkPixels(start, end);
+
+                if (stacked.Count > 0 && stacked.Left == pixelLeft && stacked.Right == pixelRight && stacked.Colour == markColour)
+                {
+                    if (stacked.Count == MaximumStackedMarks)
+                    {
+                        continue;
+                    }
+
+                    stacked.Count++;
+                }
+                else
+                {
+                    stacked = (pixelLeft, pixelRight, markColour, 1);
+                }
+
+                DrawMark(canvas, pixelLeft, pixelRight, top, height, markColour);
+
+                continue;
+            }
 
             if (left is not null && start <= right && markColour == colour)
             {

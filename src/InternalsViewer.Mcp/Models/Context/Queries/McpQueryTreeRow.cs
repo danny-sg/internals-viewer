@@ -6,6 +6,8 @@ public sealed record McpQueryTreeRow(string Name, string Detail)
 
     public string Label { get; init; } = string.Empty;
 
+    public List<string> OuterLabels { get; init; } = [];
+
     public int Depth { get; init; }
 
     public List<string> Cells { get; init; } = [];

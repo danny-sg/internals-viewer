@@ -29,6 +29,9 @@ public static class TraceSortTableReader
 
     public static bool IsIterator(EngineLayout layout, string? className) => layout.IsClass(className, IteratorClass);
 
+    public static ulong GetEntryAddress(EngineLayout layout, ulong page, int offset)
+        => page + (ulong)(offset / layout.SortEntry.Size * layout.SortEntry.Size);
+
     public static ulong? GetIterator(MemoryHistoryStore store, AddressMap addressMap, IEnumerable<TraceOperatorLifetime> lifetimes)
     {
         foreach (var lifetime in lifetimes)
@@ -243,7 +246,7 @@ public static class TraceSortTableReader
             {
                 entries[current] = entries[current] with { Run = run, SortedIndex = order };
 
-                current = byAddress.TryGetValue(entries[current].Next, out var next) ? next : -1;
+                current = byAddress.GetValueOrDefault(entries[current].Next, -1);
             }
         }
 

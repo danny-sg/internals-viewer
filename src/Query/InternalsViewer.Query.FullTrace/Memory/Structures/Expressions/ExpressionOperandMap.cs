@@ -56,22 +56,27 @@ internal static class ExpressionOperandMap
             return null;
         }
 
-        var operands = new List<int>();
+        return ReadSetBits(memory, bitmap, operandCount) is { } operands && operands.Count == count ? operands : null;
+    }
 
-        for (var operand = 0; operand < operandCount; operand++)
+    public static List<int>? ReadSetBits(IMemoryReader memory, ulong bitmap, int bitCount)
+    {
+        var bitIndexes = new List<int>();
+
+        for (var index = 0; index < bitCount; index++)
         {
-            if (!memory.TryRead(bitmap + (ulong)(operand / BitsPerByte), out byte bits))
+            if (!memory.TryRead(bitmap + (ulong)(index / BitsPerByte), out byte bits))
             {
                 return null;
             }
 
-            if ((bits & (1 << (operand % BitsPerByte))) != 0)
+            if ((bits & (1 << (index % BitsPerByte))) != 0)
             {
-                operands.Add(operand);
+                bitIndexes.Add(index);
             }
         }
 
-        return operands.Count == count ? operands : null;
+        return bitIndexes;
     }
 
     private static int GetOperandCount(int operandCount) => operandCount is < 0 or > MaximumOperandCount ? 0 : operandCount;

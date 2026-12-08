@@ -276,6 +276,28 @@ public sealed partial class MemoryHistoryStore
         }
     }
 
+    public IEnumerable<MemoryHistoryWrite> GetWrites(int block, int offset, int length, TracePosition from, TracePosition to)
+    {
+        if (block < 0 || block >= BlockArray.Length)
+        {
+            yield break;
+        }
+
+        using var writes = GetBlockWrites(block);
+
+        var end = writes.GetFirstAfter(to);
+
+        for (var index = writes.GetFirstAfter(from); index < end; index++)
+        {
+            var write = writes[index];
+
+            if (write.Offset < offset + length && offset < write.Offset + write.Length)
+            {
+                yield return GetWrite(BlockArray[block].FirstWrite + index, write);
+            }
+        }
+    }
+
     public string? GetWriterSymbol(MemoryHistoryWrite write) => Timeline?.GetNode(write.ReplayNodeIndex)?.Symbol;
 
     public (int First, int Count) GetChangedWriteRange(int block, TracePosition from, TracePosition to)

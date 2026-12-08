@@ -14,6 +14,7 @@ The [Query](/docs/user-guide/query) view does more, since it traces the query it
 
 - **Extended Events** - a session is created, started, stopped and dropped around each run, writing to the **Trace path** in [Settings](/docs/user-guide/settings#trace-path)
 - **`CHECKPOINT` and `DBCC DROPCLEANBUFFERS`** - when **Clear Buffer Pool** is on, which empties the buffer pool for the whole server
+- **`ALTER DATABASE` with `SET OFFLINE` and `SET ONLINE`** - before each [Full Trace](/docs/user-guide/query/FullTrace) recording, which ends every other connection to the query's database
 - **`DBCC TRACEON(652)`** - when **Disable Read-Ahead** is on, for the query's session only
 - **`fn_dblog`** - to read the log records of a traced data modification, which runs in a transaction that is rolled back
 

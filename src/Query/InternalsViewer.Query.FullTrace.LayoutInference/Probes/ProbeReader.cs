@@ -11,6 +11,7 @@ internal static partial class ProbeReader
 
     private const string FindKey = "Find";
 
+
     private const string ClassMarker = "in ";
 
     private const string ScriptPattern = "*.sql";
@@ -83,7 +84,7 @@ internal static partial class ProbeReader
 
                 var separator = directive.IndexOf(KeySeparator);
 
-                var key = separator > 0 ? directive[..separator].Trim() : string.Empty;
+                var key = (separator > 0 ? directive[..separator] : directive).Trim();
 
                 var value = separator > 0 ? directive[(separator + 1)..].Trim() : string.Empty;
 

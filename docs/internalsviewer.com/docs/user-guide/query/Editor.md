@@ -9,8 +9,9 @@ Its command bar has:
 <!-- Screenshot (update): the SQL Editor command bar - the Trace button is now Simulate -->
 
 - **Execute** - runs the query. While it runs it reads **Executing** and the square **Stop** button beside it turns red - click Stop to cancel the query
-- **Clear Buffer Pool** - empties the buffer pool first (`CHECKPOINT`, then `DBCC DROPCLEANBUFFERS`) so every page the query touches is physically read. Don't use this on a server anyone else is using - it empties the buffer pool for the whole server
+- **Clear Buffer Pool** - empties the buffer pool first (`CHECKPOINT`, then `DBCC DROPCLEANBUFFERS`) so every page the query touches is physically read. Don't use this on a server anyone else is using - it empties the buffer pool for the whole server. A [Full Trace](/docs/user-guide/query/FullTrace) run always clears it, so the toggle is on and cannot be changed while Full Trace is on
 - **Disable Read-Ahead** - on by default. Makes the engine read pages individually instead of [pre-fetching large blocks](https://learn.microsoft.com/en-us/sql/relational-databases/reading-pages), using trace flag 652 for the query's session, giving a much clearer picture of the access pattern
+- **Full Trace** - turns [Record Full Trace](/docs/user-guide/query/FullTrace) on and off, the same as the Trace menu item, and is red while it is on. It is only there when WinDbg with Time Travel Debugging is installed
 
 **Clear Buffer Pool** and **Disable Read-Ahead** are remembered, and only apply while **Track query** is on - see [Track query](#track-query) below.
 

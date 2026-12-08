@@ -1,3 +1,5 @@
+using InternalsViewer.Query.FullTrace.Definitions;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Symbols;
@@ -5,6 +7,13 @@ namespace InternalsViewer.Query.FullTrace.Tests.Symbols;
 [Trait("Category", "Unit")]
 public class VtableResolverTests
 {
+    private static EngineLayout Layout { get; }
+        = EngineLayoutReader.Read("Test",
+                                  new StringReader(DefinitionFile.ReadText(DefinitionFile.GetFileName("Layout", "17_0_0_0"))
+                                                   + "\nBase|TestWorkTableRowset|TestRowset"
+                                                   + "\nTestRowset|Row Count|0x08|4|Number||"
+                                                   + "\nTestOtherRowset|Row Count|0x08|4|Number||\n"));
+
     [Fact]
     public void A_Vtable_Names_Its_Class()
     {
@@ -86,4 +95,14 @@ public class VtableResolverTests
 
         Assert.Equal([(0x100ul, "CQScanTableScanNew")], VtableResolver.GetUniqueClasses(vtables).Select(c => (c.Key, c.Value)));
     }
+
+    [Fact]
+    public void A_Shared_Vtable_Names_The_Known_Class_The_Other_Known_Classes_Derive_From()
+        => Assert.Equal("TestRowset", VtableResolver.GetSharedClass(["TestRemappedRowset", "TestWorkTableRowset", "TestRowset"], Layout));
+
+    [Theory]
+    [InlineData("TestRowset", "TestOtherRowset")]
+    [InlineData("TestRemappedRowset", "TestVersionedRowset")]
+    public void A_Shared_Vtable_Without_One_Known_Base_Class_Names_No_Class(string first, string second)
+        => Assert.Null(VtableResolver.GetSharedClass([first, second], Layout));
 }

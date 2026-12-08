@@ -13,6 +13,8 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
 
     public HashSet<long> Fed { get; init; } = [];
 
+    public HashSet<long> HoldingOnlyNodes { get; init; } = [];
+
     public HashSet<(long From, long To)> IdleLinks { get; init; } = [];
 
     public HashSet<long> IdleNodes { get; init; } = [];

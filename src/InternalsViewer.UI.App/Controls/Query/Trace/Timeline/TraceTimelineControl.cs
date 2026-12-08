@@ -720,6 +720,8 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
         _memoryScopeTimeline = null;
         _memoryScopeNode = null;
         _memoryUpdates = null;
+        Breakpoints = null;
+        BreakpointMarks = null;
         _bufferLatchIndex = null;
         _searchLocator = null;
         _highlightedNode = null;
@@ -1391,12 +1393,14 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
 
     private void ReportPlayhead()
     {
-        if (_playhead == _reportedPlayhead)
+        if (_playhead == _reportedPlayhead && RequestedPoint == ReportedPoint)
         {
             return;
         }
 
         _reportedPlayhead = _playhead;
+
+        ReportedPoint = RequestedPoint;
 
         DispatcherQueue.TryEnqueue(() => PlayheadChanged?.Invoke());
     }

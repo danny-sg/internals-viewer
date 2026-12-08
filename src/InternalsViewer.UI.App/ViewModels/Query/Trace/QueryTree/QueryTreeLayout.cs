@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
@@ -33,9 +33,11 @@ internal sealed class QueryTreeLayout
 
     private QueryTreeLayout(IReadOnlyList<QueryTreeLayoutItem> items,
                             IReadOnlyList<QueryTreeLink> links,
-                            TraceCompileDirection direction,
+                            QueryTreeDirection direction,
                             QueryTreeLineage lineage,
-                            HashSet<long> outputs)
+                            HashSet<long> outputs,
+                            HashSet<long> corners,
+                            HashSet<long> lowered)
     {
         Links = links;
 
@@ -43,7 +45,7 @@ internal sealed class QueryTreeLayout
 
         Flow = new QueryTreeFlow([.. items.Select(i => i.Node)], lineage);
 
-        Tree = new QueryTreeLayoutTree(items, direction == TraceCompileDirection.LeftRight, outputs, Flow.HasData);
+        Tree = new QueryTreeLayoutTree(items, direction == QueryTreeDirection.LeftRight, outputs, corners, lowered, Flow.HasData);
 
         Scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]);
 
@@ -75,7 +77,7 @@ internal sealed class QueryTreeLayout
     public static QueryTreeScene Build(List<QueryTreeLayoutItem> items,
                                        int focus = -1,
                                        List<QueryTreeLink>? links = null,
-                                       TraceCompileDirection direction = TraceCompileDirection.TopDown,
+                                       QueryTreeDirection direction = QueryTreeDirection.TopDown,
                                        QueryTreeLineage? lineage = null)
     {
         if (items.Count == 0)
@@ -91,34 +93,32 @@ internal sealed class QueryTreeLayout
 
         var nodeLinks = links.Select(l => new QueryTreeEdge(l.Source, l.Row, l.Target, l.Label)).ToList();
 
-        var outputs =direction == TraceCompileDirection.LeftRight ? FindOutputs(items, links) : new Dictionary<long, long>();
+        var outputs = direction == QueryTreeDirection.LeftRight ? FindOutputs(items, links) : [];
 
-        if (outputs.Count > 0)
+        foreach (var item in items.Where(i => outputs.ContainsKey(i.Node.Id)))
         {
-            links = [.. items.Where(i => outputs.ContainsKey(i.Node.Id)).Select(i => new QueryTreeLink(i.Parent, i.Row, i.Node.Id)),
-                     .. links];
-
-            items = [.. items.Select(i => outputs.TryGetValue(i.Node.Id, out var root) ? i with { Parent = root } : i)];
-
-            foreach (var item in items.Where(i => outputs.ContainsKey(i.Node.Id)))
-            {
-                item.Node.Container = outputs[item.Node.Id];
-            }
+            item.Node.Container = outputs[item.Node.Id];
         }
 
-        var corners = direction == TraceCompileDirection.LeftRight ? FindCorners(items) : new Dictionary<long, long>();
+        (items, links) = MoveUnder(items, links, outputs, true);
 
-        if (corners.Count > 0)
-        {
-            links = [.. items.Where(i => corners.ContainsKey(i.Node.Id)).Select(i => new QueryTreeLink(i.Parent, i.Row, i.Node.Id)),
-                     .. links];
+        var corners = direction == QueryTreeDirection.LeftRight ? FindCorners(items) : [];
 
-            items = [.. items.Select(i => corners.TryGetValue(i.Node.Id, out var root)
-                                              ? i with { Parent = root, Row = -1, IsCorner = true }
-                                              : i)];
-        }
+        (items, links) = MoveUnder(items, links, corners, false);
 
-        var layout = new QueryTreeLayout(items, links, direction, lineage ?? QueryTreeLineage.Empty, [.. outputs.Keys]);
+        var lowered = direction == QueryTreeDirection.LeftRight ? FindLowered(items) : [];
+
+        (items, links) = MoveUnder(items, links, lowered, false);
+
+        items = [.. items.Select(i => lowered.ContainsKey(i.Node.Id) ? i with { IsRight = false } : i)];
+
+        var layout = new QueryTreeLayout(items,
+                                         links,
+                                         direction,
+                                         lineage ?? QueryTreeLineage.Empty,
+                                         [.. outputs.Keys],
+                                         [.. corners.Keys],
+                                         [.. lowered.Keys]);
 
         return layout.BuildScene(focus, branches, nodeLinks);
     }
@@ -134,23 +134,7 @@ internal sealed class QueryTreeLayout
             current.TryAdd(node.Id, node);
         }
 
-        List<QueryTreeNode> placed = [.. laidOut.Nodes.Select(n => MoveTo(current[n.Id], n))];
-
-        return new QueryTreeScene(placed,
-                                  laidOut.Lines,
-                                  laidOut.Connections,
-                                  laidOut.Hops,
-                                  laidOut.Width,
-                                  laidOut.Height,
-                                  laidOut.Focus)
-        {
-            Containers = laidOut.Containers,
-            Labels = laidOut.Labels,
-            Lineage = lineage ?? laidOut.Lineage,
-            Branches = laidOut.Branches,
-            Links = laidOut.Links,
-            OutputBandHeight = laidOut.OutputBandHeight
-        };
+        return laidOut.With([.. laidOut.Nodes.Select(n => MoveTo(current[n.Id], n))], lineage);
     }
 
     private static QueryTreeNode MoveTo(QueryTreeNode node, QueryTreeNode laidOut)
@@ -170,6 +154,13 @@ internal sealed class QueryTreeLayout
 
         return node;
     }
+
+    private static (List<QueryTreeLayoutItem> Items, List<QueryTreeLink> Links) MoveUnder(List<QueryTreeLayoutItem> items,
+                                                                                         List<QueryTreeLink> links,
+                                                                                         Dictionary<long, long> moved,
+                                                                                         bool isRowKept)
+        => ([.. items.Select(i => moved.TryGetValue(i.Node.Id, out var root) ? i with { Parent = root, Row = isRowKept ? i.Row : -1 } : i)],
+            [.. items.Where(i => moved.ContainsKey(i.Node.Id)).Select(i => new QueryTreeLink(i.Parent, i.Row, i.Node.Id)), .. links]);
 
     private static List<QueryTreeEdge> GetBranches(IReadOnlyList<QueryTreeLayoutItem> items)
     {
@@ -192,7 +183,7 @@ internal sealed class QueryTreeLayout
 
         foreach (var item in items.Where(i => i is { IsOwned: true, IsRight: true, Row: >= 0 } && !parentNodes.Contains(i.Node.Id)))
         {
-            var containers = links.Where(l => l.Source == item.Node.Id && nodes.ContainsKey(l.Target))
+            var containers = links.Where(l => l.Source == item.Node.Id && l.Target != item.Node.Id && nodes.ContainsKey(l.Target))
                                   .Select(l => nodes[l.Target].Container)
                                   .Distinct()
                                   .ToList();
@@ -219,6 +210,19 @@ internal sealed class QueryTreeLayout
                                 && parents.ContainsKey(container)
                                 && IsUnder(parents, i.Node.Id, container))
                     .ToDictionary(i => i.Node.Id, i => i.Node.Container!.Value);
+    }
+
+    private static Dictionary<long, long> FindLowered(IReadOnlyList<QueryTreeLayoutItem> items)
+    {
+        var nodes = items.DistinctBy(i => i.Node.Id).ToDictionary(i => i.Node.Id, i => i.Node);
+
+        return items.DistinctBy(i => i.Node.Id)
+                    .Where(i => i is { IsOwned: true, BoxPosition: QueryTreeBoxPosition.Bottom, Node.IsOutsideContainer: true }
+                                && nodes.TryGetValue(i.Parent, out var parent)
+                                && parent.Container is { } container
+                                && container != parent.Id
+                                && nodes.ContainsKey(container))
+                    .ToDictionary(i => i.Node.Id, i => nodes[i.Parent].Container!.Value);
     }
 
     private static bool IsUnder(Dictionary<long, long> parents, long node, long ancestor)

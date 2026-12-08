@@ -6,15 +6,15 @@ namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 
 internal sealed class QueryTreePaints : IDisposable
 {
-    public SKColor Line { get; set; } = new(0xA6, 0xA6, 0xA6);
+    public SKColor Line { get; } = new(0xA6, 0xA6, 0xA6);
 
-    public SKColor Node { get; set; } = new(0xF3, 0xF3, 0xF3);
+    public SKColor Node { get; } = new(0xF3, 0xF3, 0xF3);
 
-    public SKColor Value { get; set; } = SKColors.White;
+    public SKColor Value { get; } = SKColors.White;
 
-    public SKColor Stage { get; set; } = new(0xEB, 0xEB, 0xEB);
+    public SKColor Stage { get; } = new(0xEB, 0xEB, 0xEB);
 
-    public SKColor Border { get; set; } = new(0xBD, 0xBD, 0xBD);
+    public SKColor Border { get; } = new(0xBD, 0xBD, 0xBD);
 
     public SKColor Accent { get; set; } = new(0x00, 0x5F, 0xB8);
 
@@ -24,39 +24,49 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor Heading { get; set; } = new(0x8A, 0x8A, 0x8A);
 
-    public SKColor Current { get; set; } = new(0xFF, 0xF2, 0xE3);
+    public SKColor Current { get; } = new(0xFF, 0xF2, 0xE3);
 
-    public SKColor Output { get; set; } = new(0x1E, 0x6B, 0x2E);
+    public SKColor Output { get; } = new(0x1E, 0x6B, 0x2E);
 
-    public SKColor OutputRow { get; set; } = new(0xEA, 0xF6, 0xEA);
+    public SKColor OutputRow { get; } = new(0xEA, 0xF6, 0xEA);
 
-    public SKColor Panel { get; set; } = new(0xF3, 0xFA, 0xF3);
+    public SKColor Panel { get; } = new(0xF3, 0xFA, 0xF3);
 
-    public SKColor Container { get; set; } = new(0xEF, 0xF5, 0xFC);
+    public SKColor Container { get; } = new(0xEF, 0xF5, 0xFC);
 
-    public SKColor Outside { get; set; } = new(0xFF, 0xF8, 0xD6);
+    public SKColor ContainerHeader { get; } = new(0x00, 0x00, 0x00, 0x0F);
 
-    public SKColor Reference { get; set; } = new(0xFF, 0xFC, 0xEB);
+    public SKColor Outside { get; } = new(0xFF, 0xF8, 0xD6);
 
-    public SKColor Route { get; set; } = new(0xFF, 0xE4, 0xE4);
+    public SKColor Reference { get; } = new(0xFF, 0xFC, 0xEB);
 
-    public SKColor RouteLine { get; set; } = new(0xD3, 0x2F, 0x2F);
+    public SKColor Route { get; } = new(0xFF, 0xE4, 0xE4);
 
-    public SKColor RouteSource { get; set; } = new(0xFD, 0xE4, 0xD0);
+    public SKColor RouteLine { get; } = new(0xD3, 0x2F, 0x2F);
 
-    public SKColor RouteSourceLine { get; set; } = new(0xF0, 0x9B, 0x59);
+    public SKColor RouteSource { get; } = new(0xFD, 0xE4, 0xD0);
 
-    public SKColor DataLine { get; set; } = new(0xB8, 0xAA, 0x6A);
+    public SKColor RouteSourceLine { get; } = new(0xF0, 0x9B, 0x59);
+
+    public SKColor DataLine { get; } = new(0xB8, 0xAA, 0x6A);
 
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
     public SKColor Step { get; set; } = new(0x0F, 0x7B, 0x0F);
 
-    public SKColor Progress { get; set; } = new(0x80, 0x80, 0x80, 0x59);
+    public SKColor Progress { get; } = new(0x80, 0x80, 0x80, 0x59);
 
-    public SKColor Active { get; set; } = new(0x60, 0x60, 0x60);
+    public SKColor Active { get; } = new(0x60, 0x60, 0x60);
 
-    public SKColor OutputBand { get; set; } = new(0x4A, 0x4A, 0x4A);
+    public SKColor PinnedBand { get; } = new(0x4A, 0x4A, 0x4A);
+
+    public SKColor PinnedBandText { get; } = SKColors.White;
+
+    public SKColor Change { get; } = new(0xC6, 0xEF, 0xCE);
+
+    public SKColor Breakpoint { get; } = new(0xE5, 0x14, 0x00);
+
+    public SKColor BreakpointGhost { get; } = new(0xC8, 0xC8, 0xC8);
 
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
 
@@ -82,31 +92,21 @@ internal sealed class QueryTreePaints : IDisposable
         StrokeJoin = SKStrokeJoin.Round
     };
 
-    public SKFont NameFont { get; } = CreateFont(TextTypeface);
+    public QueryTreeTextMeasurer Measurer { get; } = new();
 
-    public SKFont DetailFont { get; } = CreateFont(TextTypeface);
+    public SKFont NameFont => Measurer.NameFont;
 
-    public SKFont AddressFont { get; } = CreateFont(AddressTypeface);
+    public SKFont DetailFont => Measurer.DetailFont;
 
-    public SKFont BadgeFont { get; } = CreateFont(BadgeTypeface);
+    public SKFont AddressFont => Measurer.AddressFont;
 
-    public SKFont OperatorFont { get; } = CreateFont(OperatorTypeface);
+    public SKFont BadgeFont => Measurer.BadgeFont;
+
+    public SKFont OperatorFont => Measurer.OperatorFont;
 
     private Dictionary<string, SKPicture?> Icons { get; } = [];
 
     private float DottedThickness { get; set; }
-
-    private static SKTypeface TextTypeface { get; } = SKTypeface.FromFamilyName("Segoe UI Variable Text") ?? SKTypeface.Default;
-
-    private static SKTypeface AddressTypeface { get; } = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
-
-    private static SKTypeface OperatorTypeface { get; } =
-        SKTypeface.FromFamilyName("Segoe UI Variable Text", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
-        ?? SKTypeface.Default;
-
-    private static SKTypeface BadgeTypeface { get; } =
-        SKTypeface.FromFamilyName("Segoe UI Variable Text", SKFontStyleWeight.SemiBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
-        ?? SKTypeface.Default;
 
     public SKPicture? GetIcon(string name, string? part = null)
     {
@@ -144,10 +144,6 @@ internal sealed class QueryTreePaints : IDisposable
 
         DottedStroke.Dispose();
 
-        BadgeFont.Dispose();
-
-        OperatorFont.Dispose();
-
         foreach (var icon in Icons.Values)
         {
             icon?.Dispose();
@@ -155,11 +151,7 @@ internal sealed class QueryTreePaints : IDisposable
 
         Icons.Clear();
 
-        NameFont.Dispose();
-
-        DetailFont.Dispose();
-
-        AddressFont.Dispose();
+        Measurer.Dispose();
     }
 
     public void SetDotted(float thickness)
@@ -179,12 +171,4 @@ internal sealed class QueryTreePaints : IDisposable
 
         previous?.Dispose();
     }
-
-    private static SKFont CreateFont(SKTypeface typeface) => new(typeface)
-    {
-        Edging = SKFontEdging.Antialias,
-        Hinting = SKFontHinting.None,
-        Subpixel = true,
-        BaselineSnap = true
-    };
 }

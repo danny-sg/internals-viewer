@@ -47,7 +47,7 @@ public class LocatorHookTests
     [Fact]
     public void A_Page_Reference_Is_Read_Through_The_Buffer_It_Points_To()
     {
-        var pageId = (ulong)EngineLayout.Latest.Buffer.PageIdField.Offset;
+        var pageId = (ulong)EngineLayout.Latest.Buffer.PageField.Offset;
 
         var replay = new FakeTraceReplay().Write(Pointer, Inner).Write(Inner + pageId, Page336);
 
@@ -272,7 +272,7 @@ public class LocatorHookTests
         var replay = new FakeTraceReplay().Write(Pointer, Page336)
                                           .Write(Inner, handle)
                                           .Write(handle + (ulong)layout.PageLocation.PageHandleBufferField.Offset, buffer)
-                                          .Write(buffer + (ulong)layout.Buffer.PageIdField.Offset, Page336);
+                                          .Write(buffer + (ulong)layout.Buffer.PageField.Offset, Page336);
 
         var direct = new LocatorRead(Function, 0, false, LocatorValueType.Page);
 

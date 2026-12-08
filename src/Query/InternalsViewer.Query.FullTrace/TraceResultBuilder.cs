@@ -93,7 +93,7 @@ internal sealed class TraceResultBuilder(CallTree callTree,
 
         var pageAccesses = TracePageAccessList.Build(Store.Calls, store, BufferPool, pageReads, Store.Timeline);
 
-        var (symbols, vtables) = LoadSymbols(store);
+        var (symbols, vtables, sharedVtables) = LoadSymbols(store);
 
         var result = new TraceResult(CallTree, Store)
         {
@@ -105,6 +105,7 @@ internal sealed class TraceResultBuilder(CallTree callTree,
             Lifetimes = Lifetimes,
             AddressMap = vtables.Count > 0 ? ObjectClassResolver.Resolve(AddressMap, store, vtables) : AddressMap,
             VtableClasses = vtables,
+            SharedVtables = sharedVtables,
             ModuleSymbols = symbols,
             ModuleImages = ModuleImages,
             MemoryObjects = MemoryObjects,
@@ -134,11 +135,12 @@ internal sealed class TraceResultBuilder(CallTree callTree,
         return result;
     }
 
-    private (ModuleSymbolIndex Symbols, IReadOnlyDictionary<ulong, string> VtableClasses) LoadSymbols(MemoryHistoryStore store)
+    private (ModuleSymbolIndex Symbols, IReadOnlyDictionary<ulong, string> VtableClasses, Dictionary<ulong, string[]> SharedVtables)
+        LoadSymbols(MemoryHistoryStore store)
     {
         if (SymbolsPath is null || store.Blocks.Count == 0)
         {
-            return (ModuleSymbolIndex.Empty, new Dictionary<ulong, string>());
+            return (ModuleSymbolIndex.Empty, new Dictionary<ulong, string>(), []);
         }
 
         List<(AddressTable<string[]> Table, ulong Address)> vtables = [];
@@ -159,14 +161,17 @@ internal sealed class TraceResultBuilder(CallTree callTree,
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            return (ModuleSymbolIndex.Empty, new Dictionary<ulong, string>());
+            return (ModuleSymbolIndex.Empty, new Dictionary<ulong, string>(), []);
         }
 
-        var classes = vtables.Count > 0
-                      ? VtableResolver.GetUniqueClasses(AddressTable<string[]>.Merge(vtables))
-                      : new Dictionary<ulong, string>();
+        if (vtables.Count == 0)
+        {
+            return (new ModuleSymbolIndex(symbols), new Dictionary<ulong, string>(), []);
+        }
 
-        return (new ModuleSymbolIndex(symbols), classes);
+        var merged = AddressTable<string[]>.Merge(vtables);
+
+        return (new ModuleSymbolIndex(symbols), VtableResolver.GetUniqueClasses(merged), VtableResolver.GetSharedClasses(merged));
     }
 
     private Dictionary<FrameModule, ulong> GetModuleStarts()

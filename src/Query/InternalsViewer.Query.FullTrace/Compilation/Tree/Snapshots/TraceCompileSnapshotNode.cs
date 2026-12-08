@@ -1,5 +1,6 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Symbols.Categories;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 
@@ -10,6 +11,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
                                               ulong Address,
                                               TracePosition FromPosition)
 {
+    public const long NoParent = -1;
+
     public int Stage { get; init; } = -1;
 
     public int Index { get; init; } = -1;
@@ -23,6 +26,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public int ObjectSize { get; init; }
 
     public ulong FieldAddress { get; init; }
+
+    public TraceCompileWatch? Watch { get; init; }
 
     public int GroupId { get; init; } = -1;
 
@@ -44,6 +49,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyDictionary<long, List<int>> LinkIndexes { get; init; } = new Dictionary<long, List<int>>();
 
+    public IReadOnlyDictionary<long, List<long>> LinkMembers { get; init; } = new Dictionary<long, List<long>>();
+
     public IReadOnlyDictionary<string, string> LinkValues { get; init; } = new Dictionary<string, string>();
 
     public List<TraceCompileProperty> Properties { get; init; } = [];
@@ -55,6 +62,10 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsList { get; init; }
 
     public bool IsNested { get; init; }
+
+    public bool IsDeclaredClass { get; init; }
+
+    public bool IsEmpty { get; init; }
 
     public IReadOnlyList<string> Headings { get; init; } = [];
 
@@ -80,15 +91,19 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsCollapsed { get; init; }
 
+    public bool IsContainerCollapsed { get; init; }
+
     public bool IsFromHeader { get; init; }
 
     public bool IsObjectLink { get; init; }
 
     public bool IsBottomRight { get; init; }
 
-    public bool IsOutput { get; init; }
+    public bool IsOutsideContainer { get; init; }
 
-    public bool IsOutside { get; init; }
+    public TraceCompileBoxPosition BoxPosition { get; init; }
+
+    public bool IsOutput { get; init; }
 
     public bool IsDetached { get; init; }
 
@@ -110,6 +125,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public string? ContainerIcon { get; init; }
 
+    public ObjectBadge? ContainerBadge { get; init; }
+
     public string? ValueType { get; init; }
 
     public bool IsData { get; init; }
@@ -117,6 +134,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsHeld { get; init; }
 
     public bool IsFed { get; init; }
+
+    public bool IsHoldingOnly { get; init; }
 
     public bool IsUpdated { get; init; }
 
@@ -132,9 +151,24 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public string LayoutClass { get; init; } = string.Empty;
 
+    public string ObjectPath { get; init; } = string.Empty;
+
     public string Title { get; init; } = string.Empty;
 
     public string Detail { get; init; } = string.Empty;
 
+    public int MaximumTitleLength { get; init; }
+
+    public int MaximumDetailLength { get; init; }
+
     public bool IsStage => Type == TraceCompileNodeType.Stage;
+
+    public bool IsEmbedded => Type == TraceCompileNodeType.EmbeddedObject;
+
+    internal IReadOnlyDictionary<string, int> FieldLengths { get; init; } = new Dictionary<string, int>();
+
+    public TraceCompileWatch? GetFieldWatch(string field)
+        => Watch is { } watch && FieldOffsets.TryGetValue(field, out var offset) && FieldLengths.TryGetValue(field, out var length)
+            ? new TraceCompileWatch(watch.Block, watch.Offset + offset, length)
+            : null;
 }

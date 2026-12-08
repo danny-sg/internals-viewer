@@ -223,9 +223,9 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
         var memory = new MemoryHistoryReader(history.Store, setup);
 
-        var field = history.Store.Layout.Iterator.ExecutionContextField;
+        var context = IteratorLayout.GetExecutionContext(memory, iterator);
 
-        return memory.TryRead(iterator + (ulong)field.Offset, out ulong context) && context != 0
+        return context != 0
             ? CreateTarget(history, context, ExecutionContextName, setup, ExecutionContextKey, null, children)
             : null;
     }
@@ -240,9 +240,9 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
         var children = new List<TraceSummaryNode>();
 
-        var field = history.Store.Layout.Iterator.PlanObjectField;
+        var planObject = IteratorLayout.GetPlanObject(memory, profiler);
 
-        if (memory.TryRead(profiler + (ulong)field.Offset, out ulong planObject) && planObject != 0)
+        if (planObject != 0)
         {
             children.Add(CreateTarget(history, planObject, PlanObjectName, position, profilerKey, position));
         }

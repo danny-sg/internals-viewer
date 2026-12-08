@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data;
+using System.Globalization;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
@@ -66,6 +67,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     public StorageIdMap StorageIds { get; set; } = StorageIdMap.Empty;
 
     public IReadOnlyDictionary<ulong, string> VtableClasses { get; init; } = new Dictionary<ulong, string>();
+
+    internal Dictionary<ulong, string[]> SharedVtables { get; init; } = [];
 
     internal IReadOnlyList<TraceModule> ModuleImages { get; init; } = [];
 
@@ -283,6 +286,12 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     internal void BuildOutputPaths() => OutputLinks.ReadAll();
 
+    internal string? GetObjectClass(ulong address, TracePosition position)
+        => (AddressMap.GetEntry(address, position) is { } entry && !IsFromEarlierBlock(entry, position)
+               ? entry.VtableClassName ?? entry.ClassName
+               : null)
+           ?? GetVtableClass(address, position);
+
     private List<TraceExecutor> ReadExecutors()
     {
         var paths = new MemoryHistoryCallPathResolver(MemoryHistory, Store.Timeline, Store.Calls);
@@ -352,7 +361,10 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              o => StorageIds.GetObjectName(o),
                                                              (h, c) => StorageIds.GetColumnName(h, c),
                                                              i => TraceSortTableReader.GetPages(MemoryHistory, AddressMap, i),
-                                                             GetStaticClass))];
+                                                             GetStaticClass,
+                                                             (h, o) => StorageIds.GetKeyType(h, o),
+                                                             h => StorageIds.IsCompressed(h),
+                                                             getVtableClass: GetVtableClassName))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
@@ -401,13 +413,16 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     private string? GetRecordText(ulong address, TracePosition position)
         => BufferPool.GetFrameReference(address, position) is { } reference
            && BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
-            ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
+            ? GetRowText(reference.Page, slot)
             : WorkfilePageReader.GetRecordText(MemoryHistory, address, position);
 
     private string? GetBufferRecordText(ulong buffer, int slot, TracePosition position)
         => slot >= 0 && BufferPool.GetReference(buffer, position) is { IsBuffer: true } reference
-            ? new RowIdentifier(reference.Page, (ushort)slot).ToString()
+            ? GetRowText(reference.Page, slot)
             : null;
+
+    private static string GetRowText(PageAddress page, int slot)
+        => string.Create(CultureInfo.InvariantCulture, $"{page.FileId}:{page.PageId}:{slot}");
 
     private IReadOnlyList<TracePoint> GetRows(uint thread,
                                               TracePosition from,
@@ -456,15 +471,20 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         return points;
     }
 
-    private string? GetObjectClass(ulong address, TracePosition position)
-        => (AddressMap.GetEntry(address, position) is { } entry ? entry.VtableClassName ?? entry.ClassName : null)
-           ?? GetVtableClass(address, position);
+    private bool IsFromEarlierBlock(AddressMapEntry entry, TracePosition position)
+        => MemoryHistory.GetBlock(entry.Address, position) is >= 0 and var block
+           && MemoryHistory.Blocks[block] is var item
+           && entry.Address != item.Address
+           && entry.FromPosition < item.FromPosition;
 
     private string? GetVtableClass(ulong address, TracePosition position)
         => new MemoryHistoryReader(MemoryHistory, position).TryRead(address, out ulong vtable) && vtable != 0
-            ? VtableClasses.GetValueOrDefault(vtable)
-              ?? (ModuleSymbols.Find(vtable) is { Offset: 0, Symbol: { } symbol } ? VtableResolver.GetClassName(symbol) : null)
+            ? GetVtableClassName(vtable)
             : null;
+
+    private string? GetVtableClassName(ulong vtable)
+        => VtableClasses.GetValueOrDefault(vtable)
+           ?? (SharedVtables.TryGetValue(vtable, out var classes) ? VtableResolver.GetSharedClass(classes, MemoryHistory.Layout) : null);
 
     private string? GetMapClass(int block)
         => MemoryHistory.Blocks[block] is { IsStack: false } item

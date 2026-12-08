@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.Enums;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGeometry;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayoutNode;
@@ -51,20 +52,18 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
 
                 if (isRightBound)
                 {
-                    members.ForEach(c => c.IsRightPlaced = true);
+                    members.ForEach(c => c.Placement = QueryTreePlacement.Near);
                 }
             }
         }
     }
 
-    public bool Order()
+    public void Order()
     {
         if (!Tree.IsLeftRight)
         {
-            return false;
+            return;
         }
-
-        var isChanged = false;
 
         foreach (var node in Tree.Nodes)
         {
@@ -92,11 +91,7 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
             }
 
             node.OwnedOrder = [.. order.Select(i => sets[i][0].Row)];
-
-            isChanged = true;
         }
-
-        return isChanged;
     }
 
     private static List<int> GetCheapestOrder(QueryTreeLayoutNode node,
@@ -138,11 +133,11 @@ internal sealed class QueryTreeOwnedSetPlanner(QueryTreeLayoutTree tree, IReadOn
         {
             var above = sets[order[upper]];
 
-            var top = y + RowGap + above[0].GetDropLift(false) + above[0].Above;
+            var top = y + above[0].GetDrop(false);
 
             cost += tops[order[upper]] is { } target ? Math.Abs(top - target) : 0;
 
-            y += above.Sum(c => RowGap + c.GetDropLift(false) + c.Above + c.Height);
+            y += above.Sum(c => c.GetDrop(false) + c.Height);
 
             for (var lower = upper + 1; lower < order.Count; lower++)
             {

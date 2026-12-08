@@ -3,6 +3,9 @@ using InternalsViewer.Query.FullTrace.Calls;
 
 namespace InternalsViewer.Query.FullTrace.Arguments;
 
+/// <summary>
+/// Maps HoBt accessor addresses to HoBt Ids over their lifetimes
+/// </summary>
 public sealed class HoBtAccessMap
 {
     private const string ClassName = "HoBtAccess";

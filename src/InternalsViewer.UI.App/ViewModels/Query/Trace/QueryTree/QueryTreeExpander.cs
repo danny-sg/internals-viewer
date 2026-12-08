@@ -5,14 +5,11 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal sealed class QueryTreeExpander(QueryTreeCollapse collapse,
                                         ILookup<long, int> rows,
-                                        ILookup<(long Node, int Row), long> anchored,
                                         IReadOnlySet<(long Node, int Row)> collapsedByDefault)
 {
     private QueryTreeCollapse Collapse { get; } = collapse;
 
     private ILookup<long, int> Rows { get; } = rows;
-
-    private ILookup<(long Node, int Row), long> Anchored { get; } = anchored;
 
     private IReadOnlySet<(long Node, int Row)> CollapsedByDefault { get; } = collapsedByDefault;
 
@@ -23,13 +20,6 @@ internal sealed class QueryTreeExpander(QueryTreeCollapse collapse,
         var nodes = Collapse.GetSubtree(node).ToList();
 
         Set(nodes, GetRows(nodes), isExpanded, collapsedNodes, toggledRows);
-    }
-
-    public void SetRow(long node, int row, bool isExpanded, HashSet<long> collapsedNodes, HashSet<(long Node, int Row)> toggledRows)
-    {
-        var nodes = Anchored[(node, row)].SelectMany(Collapse.GetSubtree).ToList();
-
-        Set(nodes, [(node, row), .. GetRows(nodes)], isExpanded, collapsedNodes, toggledRows);
     }
 
     private List<(long Node, int Row)> GetRows(List<long> nodes) => [.. nodes.SelectMany(n => Rows[n].Select(r => (n, r)))];

@@ -65,6 +65,16 @@ public sealed partial class TraceTimelineControl : ITimelineRulerSource
             });
         }
 
+        if (GetBreakpointValues() is { } breakpoints)
+        {
+            marks.Add(new TimelineRulerMarks(TimelineRulerMarkType.Breakpoint,
+                                             BreakpointsName,
+                                             breakpoints,
+                                             breakpoints,
+                                             _paints.Breakpoint.WithAlpha(_paints.MarkAlpha),
+                                             BreakpointWidth));
+        }
+
         return marks;
     }
 

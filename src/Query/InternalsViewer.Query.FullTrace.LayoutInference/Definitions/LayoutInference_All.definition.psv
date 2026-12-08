@@ -44,6 +44,31 @@ Version|All
 # Batch|<Function>
 #     the function that runs one batch sent to the server, compilation included. Expression probes are recorded several
 #     to a trace, one batch each, and each probe's objects are the ones made while its call to Function ran.
+# Plan Double|<Attribute Pattern>
+#     every number in a trace's plans is a known value, named after its attribute, such as EstimateIO as Estimate IO.
+#     An attribute matching Attribute Pattern is one the engine keeps as a double, such as the optimizer's estimates
+#     and costs, and is looked for as a double that rounds to the plan's text, such as 1.6490509 for 1.64905. Every
+#     other attribute is looked for as a 4 or 8-byte whole number.
+# Plan Minimum Number|<Number>
+#     a whole number is looked for from Number up, so that small counts, sizes and flags are left out.
+# Plan Minimum Double|<Number>
+#     a double that is a whole number is looked for from Number up, so that 0, 1 and 2 are left out.
+# Plan Minimum Digits|<Count>
+#     a double that is a fraction needs at least Count significant digits, so that 0.5 and 1e-07 are left out.
+# Plan Node|<Class Pattern>|<Node Id Field>
+#     an object whose class matches Class Pattern is built for the plan node whose NodeId its Node Id Field holds, such
+#     as a plan object. The plan's flags and words for that node, such as ForceSeek or ScanDirection, are compared with
+#     the object's bytes and bits across every trace, and a byte or bit that agrees with one of them is named after it.
+#     Numbers are left to the known values above.
+# Plan Node Link|<Class Pattern>|<Pointer Field>
+#     an object whose class matches Class Pattern belongs to the plan node of the Plan Node object its Pointer Field
+#     points to, such as an iterator, so its fields are compared with that node's flags and words too.
+# Plan Flag|<Attribute Pattern>
+#     an attribute matching Attribute Pattern is a flag, such as ForceSeek. Plans write a flag as true or false, or as 1
+#     or 0, and both are compared as Yes or No. Without the rule a 1 or 0 is taken for a number and left out.
+# Plan Minimum Traces|<Count>
+#     a flag or word is only compared once each of its values has been seen in Count traces, so a field that only
+#     differs in one query is not taken for one that follows the flag.
 #
 Name|CEsExec|Executor
 Name|CEsComp*|Program
@@ -275,6 +300,7 @@ Abbreviation|Prev|Previous
 Abbreviation|Max|Maximum
 Abbreviation|Min|Minimum
 Abbreviation|Avg|Average
+Abbreviation|Est|Estimated
 Abbreviation|Lob|Large Object
 Abbreviation|Fmt|Format
 Abbreviation|Stmts|Statements
@@ -287,5 +313,52 @@ Operator|CPhyOp_*
 Operator|CScaOp_*
 Operator|CAncOp_*
 Operator|RowsetNewSS
+Operator|CQScanRangeNew
+Operator|CRangeEnumerator*
+Operator|CRangeInterval
+Operator|CValSetRange
+Operator|CValFetchByKey
+Operator|KeyRangeObject
+Operator|CConstraintItvl*
 
 Batch|process_request
+
+Plan Double|EstimateRows*
+Plan Double|EstimateIO
+Plan Double|EstimateCPU
+Plan Double|EstimateRebinds
+Plan Double|EstimateRewinds
+Plan Double|EstimatedRowsRead
+Plan Double|EstimatedTotalSubtreeCost
+Plan Double|TableCardinality
+Plan Double|StatementEstRows
+Plan Double|StatementSubTreeCost
+Plan Minimum Number|10000
+Plan Minimum Double|10
+Plan Minimum Digits|3
+Plan Node|CXte*|Node Id
+Plan Node Link|CQScan*|Plan Object
+Plan Flag|Parallel
+Plan Flag|Partitioned
+Plan Flag|IsAdaptive
+Plan Flag|Lookup
+Plan Flag|Ordered
+Plan Flag|ForcedIndex
+Plan Flag|ForceSeek
+Plan Flag|ForceScan
+Plan Flag|NoExpandHint
+Plan Flag|DynamicSeek
+Plan Flag|RowCount
+Plan Flag|IsPercent
+Plan Flag|WithTies
+Plan Flag|Distinct
+Plan Flag|BitmapCreator
+Plan Flag|Optimized
+Plan Flag|WithOrderedPrefetch
+Plan Flag|WithUnorderedPrefetch
+Plan Flag|ManyToMany
+Plan Flag|ComputeSequence
+Plan Flag|Stack
+Plan Flag|StartupExpression
+Plan Flag|DMLRequestSort
+Plan Minimum Traces|2

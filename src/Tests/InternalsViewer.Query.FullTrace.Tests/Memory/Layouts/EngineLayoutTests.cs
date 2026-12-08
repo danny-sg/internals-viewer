@@ -35,7 +35,7 @@ public class EngineLayoutTests
     [InlineData("CEsComp",
                 "Instruction Count,Maximum Stack Depth,Instructions,Operands,Operand Count,Direct Operand Count,Direct Operand Bitmap,"
                 + "Evaluation Type")]
-    [InlineData("CQScanTopNew", "Inputs,Plan Object,Execution Context,Rows Remaining,Top Count,Top Count Expression")]
+    [InlineData("CQScanTopNew", "Inputs,Plan Object,Execution Context,With Ties,Rows Remaining,Top Count,Top Count Expression")]
     [InlineData("CQScanUnknown", "")]
     public void A_Class_Has_Its_Own_Fields_And_Its_Base_Classes_Fields(string className, string expected)
         => Assert.Equal(expected, string.Join(",", EngineLayout.Latest.GetFields(className).Select(f => f.Name)));
@@ -150,7 +150,7 @@ public class EngineLayoutTests
 
         var slot = heapRow + layout.HeapRow.SlotField.Offset;
 
-        Assert.Equal(("Heap Row", "Heap Row.Slot", null),
+        Assert.Equal(("Heap Row", "Heap Row.Primary.Slot", null),
                      (layout.GetFieldPath("HeapDataSetSession", heapRow),
                       layout.GetFieldPath("HeapDataSetSession", slot),
                       layout.GetFieldPath("HeapDataSetSession", heapRow + 1)));
@@ -167,7 +167,7 @@ public class EngineLayoutTests
 
         var found = layout.FindField("HeapDataSetSession", slot + 2);
 
-        Assert.Equal(("Heap Row.Slot", slot, 4), (found?.Path, found?.Offset, found?.Field.Length));
+        Assert.Equal(("Heap Row.Primary.Slot", slot, 4), (found?.Path, found?.Offset, found?.Field.Length));
     }
 
     [Fact]
@@ -186,6 +186,17 @@ public class EngineLayoutTests
 
         Assert.Equal((type, details, columnId),
                      (reference.StorageTypeField.Offset, reference.StorageTypeDetailsField.Offset, reference.StorageColumnIdField.Offset));
+    }
+
+    [Theory]
+    [InlineData("layout_16_0_0_0", 0xFFFFFFFFUL, "None")]
+    [InlineData("layout_17_0_0_0", 0xFFFFFFFFUL, "None")]
+    [InlineData("layout_17_0_0_0", 111UL, "111")]
+    public void A_B_Tree_Manager_Slot_Reads_As_None_When_It_Holds_No_Entry(string name, ulong value, string expected)
+    {
+        var layout = EngineLayout.All.Single(l => l.Name == name);
+
+        Assert.Equal(expected, layout.GetStructure("BTreeMgr").Get("Slot").Format?.GetText(layout, value));
     }
 
     [Fact]

@@ -52,7 +52,7 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
     {
         var statementType = GetStatementType(probe);
 
-        var queryOptions = new QueryOptions();
+        var queryOptions = new QueryOptions { ClearBufferPool = true };
 
         var eventOptions = new EventOptions { RecordTimeTravel = true, CropToQuery = false };
 
@@ -77,7 +77,7 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
             }
         }
 
-        var queryOptions = new QueryOptions();
+        var queryOptions = new QueryOptions { ClearBufferPool = true };
 
         var eventOptions = new EventOptions { RecordTimeTravel = true, CropToQuery = false };
 

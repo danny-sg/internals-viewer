@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using InternalsViewer.Query;
 using InternalsViewer.Query.Parsing.Statements;
 using InternalsViewer.Query.Results;
+using InternalsViewer.UI.App.Controls.Query.Trace.Dialogs;
 using InternalsViewer.UI.App.Messages;
 using InternalsViewer.UI.App.Models.Query;
 using InternalsViewer.UI.App.Models.Schema;
@@ -9,6 +10,7 @@ using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.ViewModels.Query;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
@@ -130,6 +132,16 @@ public sealed partial class SqlEditorControl : UserControl, IDisposable
     {
         get => (bool)GetValue(IsFullTraceProperty);
         set => SetValue(IsFullTraceProperty, value);
+    }
+
+    public static readonly DependencyProperty IsFullTraceAvailableProperty =
+        DependencyProperty.Register(nameof(IsFullTraceAvailable), typeof(bool), typeof(SqlEditorControl),
+            new PropertyMetadata(false));
+
+    public bool IsFullTraceAvailable
+    {
+        get => (bool)GetValue(IsFullTraceAvailableProperty);
+        set => SetValue(IsFullTraceAvailableProperty, value);
     }
 
     public static readonly DependencyProperty IsErrorProperty =
@@ -390,8 +402,10 @@ public sealed partial class SqlEditorControl : UserControl, IDisposable
 
     private void Execute(string text)
     {
+        var queryOptions = QueryOptions with { ClearBufferPool = IsBufferPoolCleared(QueryOptions.ClearBufferPool, IsFullTrace) };
+
         var payload = new ExecuteSqlPayload(text,
-                                            QueryOptions,
+                                            queryOptions,
                                             StatementParser.GetStatementType(text),
                                             TrackedSelection);
 
@@ -601,6 +615,15 @@ public sealed partial class SqlEditorControl : UserControl, IDisposable
         Bindings.Update();
     }
 
+    private bool IsBufferPoolCleared(bool clearBufferPool, bool isFullTrace) => clearBufferPool || isFullTrace;
+
+    private void OnClearBufferPoolClick(object sender, RoutedEventArgs e)
+    {
+        QueryOptions.ClearBufferPool = ((ToggleButton)sender).IsChecked == true;
+
+        OnRunOptionClick(sender, e);
+    }
+
     private void OnRunOptionClick(object sender, RoutedEventArgs e)
     {
         var settings = App.GetService<SettingsService>();
@@ -609,6 +632,19 @@ public sealed partial class SqlEditorControl : UserControl, IDisposable
         _ = settings.SaveSettingAsync(DisableReadAheadSettingKey, QueryOptions.DisableReadAhead);
         _ = settings.SaveSettingAsync(MemoryHistorySettingKey, QueryOptions.RecordMemoryHistory);
     }
+
+#pragma warning disable VSTHRD100
+    private async void OnFullTraceClick(object sender, RoutedEventArgs e)
+    {
+        var toggle = (ToggleButton)sender;
+
+        var isFullTrace = toggle.IsChecked == true && await TimeTravelConsent.ConfirmAsync(XamlRoot);
+
+        IsFullTrace = isFullTrace;
+
+        toggle.IsChecked = isFullTrace;
+    }
+#pragma warning restore VSTHRD100
 
     private async Task ApplySavedHistoryVisibilityAsync()
     {

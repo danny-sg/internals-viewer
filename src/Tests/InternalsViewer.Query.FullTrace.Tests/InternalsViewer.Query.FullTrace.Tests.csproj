@@ -30,4 +30,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Compilation\Tree\Test Data\*.psv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

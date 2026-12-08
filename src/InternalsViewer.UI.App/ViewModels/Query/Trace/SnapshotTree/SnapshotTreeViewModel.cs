@@ -1,0 +1,1369 @@
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using InternalsViewer.Query.FullTrace;
+using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Iterators.Enums;
+using InternalsViewer.Query.FullTrace.Symbols.Categories;
+using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
+using InternalsViewer.Query.Plans.Model;
+using InternalsViewer.UI.App.Controls.Query.Plan;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
+using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Helpers.Trace;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
+using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
+using InternalsViewer.UI.App.Services;
+using InternalsViewer.UI.App.Services.Query.Trace;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
+
+namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
+
+public abstract partial class SnapshotTreeViewModel : ObservableObject
+{
+    private const string StageSeparator = " › ";
+
+    private const string WasPrefix = "Was ";
+
+    private const string ConstructedAtPrefix = "Constructed at ";
+
+    private const string ValuePrefix = "Value: ";
+
+    private const string TypePrefix = "Type: ";
+
+    private const int LoadInterval = 30;
+
+    private const string FieldSettingKey = "QueryTreeObjectFields";
+
+    private const string ActivitySettingKey = "QueryTreeActivityBar";
+
+    private const string OffsetSettingKey = "QueryTreeOffsets";
+
+    private const string NoScopeText = "Not Present at the Playhead";
+
+    [ObservableProperty]
+    private QueryTreeScene _scene = QueryTreeScene.Empty;
+
+    [ObservableProperty]
+    private string _status = string.Empty;
+
+    [ObservableProperty]
+    private string _emptyText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private bool _isActivityVisible;
+
+    [ObservableProperty]
+    private bool _isOffsetVisible;
+
+    [ObservableProperty]
+    private double _activityProgress;
+
+    private protected SnapshotTreeViewModel(MemoryHistoryViewModel history,
+                                            ITraceNavigator navigator,
+                                            Action<int, ulong, TracePosition> showMemory,
+                                            SettingsService? settings,
+                                            UserLayoutStore? userLayouts,
+                                            SnapshotTreeTab? scope = null)
+    {
+        History = history;
+
+        Scope = scope;
+
+        Settings = settings;
+
+        UserLayouts = userLayouts;
+
+        Navigator = navigator;
+
+        ShowMemory = showMemory;
+
+        Loader = new PlayheadLoader<SnapshotTreeLoad>(TimeSpan.FromMilliseconds(LoadInterval), Apply, b => IsLoading = b);
+
+        Indicator.StepChanged += OnIndicatorStepChanged;
+
+        _ = LoadFieldSettingsAsync();
+
+        _ = LoadViewSettingsAsync();
+    }
+
+    public event EventHandler<SnapshotTreeTab>? TabRequested;
+
+    public abstract string Title { get; }
+
+    public TraceIndicatorState<QueryTreeIndicatorTarget> Indicator { get; } = new();
+
+    public TraceCompileTree? Tree { get; private set; }
+
+    public TracePosition? Position { get; private set; }
+
+    private protected MemoryHistoryViewModel History { get; }
+
+    private protected ITraceNavigator Navigator { get; }
+
+    private protected SettingsService? Settings { get; }
+
+    private protected TracePosition? Playhead { get; private set; }
+
+    private protected abstract string NoTreeText { get; }
+
+    private protected SnapshotTreeTab? Scope { get; }
+
+    private protected virtual bool CanOpenTabs => false;
+
+    private UserLayoutStore? UserLayouts { get; }
+
+    private Dictionary<string, SnapshotTreeFieldSetting> FieldSettings { get; set; } = [];
+
+    private int FieldsVersion { get; set; }
+
+    private Action<int, ulong, TracePosition> ShowMemory { get; }
+
+    private PlayheadLoader<SnapshotTreeLoad> Loader { get; }
+
+    private TracePosition? FlowsAfter { get; set; }
+
+    private IReadOnlyDictionary<long, string> Names { get; set; } = new Dictionary<long, string>();
+
+    private SnapshotTreeViewState State { get; } = new();
+
+    private ConcurrentDictionary<string, QueryTreeBadge[]> Badges { get; } = new();
+
+    private SnapshotTreeActivityBuilder? ActivityBuilder { get; set; }
+
+    private List<TaskCompletionSource> LoadWaiters { get; } = [];
+
+    private List<SnapshotTreeTab> Tabs { get; } = [];
+
+    public void SetPlayhead(TracePosition? position)
+    {
+        if (position is not { } moved || moved == Playhead)
+        {
+            return;
+        }
+
+        var previous = Playhead;
+
+        Playhead = moved;
+
+        OnPlayheadMoved(previous, moved);
+
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        var request = CreateRequest();
+
+        Loader.Request(() => Load(request));
+    }
+
+    public void SetActivityVisible(bool isVisible)
+    {
+        if (IsActivityVisible == isVisible)
+        {
+            return;
+        }
+
+        IsActivityVisible = isVisible;
+
+        SaveViewSetting(ActivitySettingKey, isVisible);
+    }
+
+    public void SetOffsetVisible(bool isVisible)
+    {
+        if (IsOffsetVisible == isVisible)
+        {
+            return;
+        }
+
+        IsOffsetVisible = isVisible;
+
+        SaveViewSetting(OffsetSettingKey, isVisible);
+    }
+
+    public void SetNodeWidths(IReadOnlyDictionary<long, double?> widths)
+    {
+        var isChanged = false;
+
+        foreach (var (node, width) in widths)
+        {
+            if (width is { } dragged)
+            {
+                isChanged |= !State.DraggedWidths.TryGetValue(node, out var current) || current != dragged;
+
+                State.DraggedWidths[node] = dragged;
+            }
+            else
+            {
+                isChanged |= State.DraggedWidths.Remove(node);
+            }
+        }
+
+        if (isChanged)
+        {
+            Refresh();
+        }
+    }
+
+    public Task WaitForLoadAsync()
+    {
+        if (!IsLoading)
+        {
+            return Task.CompletedTask;
+        }
+
+        var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        LoadWaiters.Add(waiter);
+
+        return waiter.Task;
+    }
+
+    public void Close()
+    {
+        Indicator.Close(TraceIndicatorClose.Gone);
+
+        Navigator.HighlightMemory(null);
+
+        Loader.Cancel();
+
+        Scene = QueryTreeScene.Empty;
+
+        OnClosed();
+    }
+
+    public void ResetAllFields()
+    {
+        var isEmbedCleared = UserLayouts is { HasEmbeds: true } store && store.ClearEmbeds();
+
+        if (FieldSettings.Count == 0 && !isEmbedCleared)
+        {
+            return;
+        }
+
+        FieldSettings.Clear();
+
+        SaveFieldSettings();
+    }
+
+    public void CloseTab(SnapshotTreeTab tab)
+    {
+        if (Tabs.Remove(tab))
+        {
+            Refresh();
+        }
+    }
+
+    internal static (int Row, long Node) GetTargetRow(TraceCompileSnapshotNode snapshot,
+                                                      long target,
+                                                      Dictionary<long, long> owners,
+                                                      SnapshotTreeRowPlan plan)
+    {
+        var members = snapshot.LinkMembers.GetValueOrDefault(target) ?? snapshot.Sources;
+
+        var rows = members.Where(s => s != target && owners.TryGetValue(s, out var owner) && owner == target)
+                          .Select(s => (Row: plan.EmbeddedRows.GetValueOrDefault(s, -1), Node: s))
+                          .Where(r => r.Row >= 0)
+                          .DistinctBy(r => r.Row)
+                          .ToList();
+
+        return rows.Count == 1 ? rows[0] : (-1, target);
+    }
+
+    internal static QueryTreeLink? GetShownLink(QueryTreeLink link, Func<long, int, (long Node, int Row)> getShown)
+    {
+        var (source, row) = getShown(link.Source, link.Row);
+
+        var (target, targetRow) = getShown(link.Target, link.TargetRow);
+
+        var isSameRow = row < 0 || targetRow < 0 || row == targetRow;
+
+        return source == target && isSameRow ? null : link with { Source = source, Row = row, Target = target, TargetRow = targetRow };
+    }
+
+    internal static QueryTreeLink GetLink(TraceCompileSnapshotNode snapshot,
+                                          long target,
+                                          Dictionary<long, long> owners,
+                                          SnapshotTreeRowPlan plan)
+    {
+        var node = snapshot.IsEmbedded ? owners[snapshot.Key] : snapshot.Key;
+
+        var row = plan.LinkAnchors.TryGetValue((snapshot.Key, target), out var anchor)
+            ? anchor
+            : plan.EmbeddedRows.GetValueOrDefault(snapshot.Key, -1);
+
+        var from = GetRowNode(plan, node, row) ?? snapshot.Key;
+
+        if (plan.EmbeddedRows.TryGetValue(target, out var embeddedRow) && owners.TryGetValue(target, out var owner))
+        {
+            return new(node, row, owner, TargetRow: embeddedRow, From: from, To: target);
+        }
+
+        var (targetRow, targetNode) = GetTargetRow(snapshot, target, owners, plan);
+
+        return new(node, row, target, TargetRow: targetRow, From: from, To: targetNode);
+    }
+
+    internal static bool IsContainerRoot(TraceCompileSnapshotNode snapshot)
+        => (snapshot.Container ?? snapshot.PanelRoot) == snapshot.Key;
+
+    internal static HashSet<long> GetCollapsedContainers(List<TraceCompileSnapshotNode> snapshots,
+                                                         HashSet<long> toggled,
+                                                         IEnumerable<long> tabContainers)
+    {
+        var collapsed = snapshots.Where(n => n.IsContainerCollapsed && IsContainerRoot(n)).Select(n => n.Key).ToHashSet();
+
+        collapsed.SymmetricExceptWith(toggled);
+
+        collapsed.UnionWith(tabContainers);
+
+        return collapsed;
+    }
+
+    internal static Dictionary<(long Node, int Row), SnapshotTreeTab> GetTabRows(List<SnapshotTreeTab> tabs,
+                                                                                Dictionary<long, int> anchors,
+                                                                                Dictionary<long, long> owners)
+    {
+        var rows = new Dictionary<(long Node, int Row), SnapshotTreeTab>();
+
+        foreach (var tab in tabs.Where(t => !t.IsContainer))
+        {
+            foreach (var root in tab.Roots)
+            {
+                if (anchors.TryGetValue(root, out var row) && row >= 0 && owners.TryGetValue(root, out var owner))
+                {
+                    rows.TryAdd((owner, row), tab);
+                }
+            }
+        }
+
+        return rows;
+    }
+
+    internal static Dictionary<long, SnapshotTreeTab> GetObjectTabs(List<SnapshotTreeTab> tabs, List<TraceCompileSnapshotNode> snapshots)
+    {
+        var embedded = snapshots.Where(n => n.IsEmbedded).Select(n => n.Key).ToHashSet();
+
+        return tabs.Where(t => t is { IsContainer: false, Roots: [var root] } && embedded.Contains(root))
+                   .DistinctBy(t => t.Roots[0])
+                   .ToDictionary(t => t.Roots[0]);
+    }
+
+    internal static List<(QueryTreeRow Row, TraceCompileSnapshotNode Snapshot)> GetObjectRows(
+        SnapshotTreeRowPlan plan,
+        Dictionary<long, long> owners,
+        List<TraceCompileSnapshotNode> snapshots)
+    {
+        var objectRows = new List<(QueryTreeRow Row, TraceCompileSnapshotNode Snapshot)>();
+
+        foreach (var snapshot in snapshots.Where(n => n.IsEmbedded).DistinctBy(n => n.Key))
+        {
+            if (plan.EmbeddedRows.TryGetValue(snapshot.Key, out var row)
+                && owners.TryGetValue(snapshot.Key, out var owner)
+                && plan.Rows.TryGetValue(owner, out var rows)
+                && row >= 0
+                && row < rows.Count)
+            {
+                objectRows.Add((rows[row], snapshot));
+            }
+        }
+
+        return objectRows;
+    }
+
+    internal static bool IsObjectLabel(QueryTreeRow row, TraceCompileSnapshotNode snapshot)
+        => snapshot.Index < 0 && row.Index.Length == 0 && row.Label.Length > 0;
+
+    private protected virtual SnapshotTreeRequest CreateRequest()
+        => new(Playhead,
+               Tree,
+               Position,
+               Names,
+               State.Copy(),
+               GetFields(),
+               FieldsVersion,
+               IsActivityVisible ? GetActivityBuilder() : null,
+               IsOffsetVisible,
+               FlowsAfter)
+        {
+            Tabs = [.. Tabs]
+        };
+
+    private protected abstract (int Root, TracePosition Position)? GetRootPosition(TraceCompileTree tree,
+                                                                                   int run,
+                                                                                   int selected,
+                                                                                   TracePosition playhead);
+
+    private protected virtual TracePosition? GetFlowsAfter(SnapshotTreeRequest request,
+                                                           TraceCompileTree tree,
+                                                           int root,
+                                                           TracePosition position,
+                                                           TracePosition? previous)
+        => null;
+
+    private protected virtual List<TraceCompileSnapshotNode> Filter(List<TraceCompileSnapshotNode> snapshots, SnapshotTreeRequest request)
+        => snapshots;
+
+    private protected virtual QueryTreeLineage GetLineage(List<TraceCompileSnapshotNode> snapshots) => QueryTreeLineage.Empty;
+
+    private protected virtual (bool IsPinned, bool IsSteppable, Action? StepBack, Action? Step) GetNodeRun(
+        TraceCompileTree tree,
+        TraceCompileSnapshotNode snapshot,
+        QueryTreeFieldMenu? fieldMenu)
+        => default;
+
+    private protected virtual SnapshotTreeLoad CreateLoad(SnapshotTreeRequest request,
+                                                          TraceCompileTree tree,
+                                                          int root,
+                                                          SnapshotTreeViewState state,
+                                                          SnapshotTreeParts parts)
+        => CreateLoad(request, tree, parts, BuildScene(tree, root, parts));
+
+    private protected virtual Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?>? GetWatchFactory(SnapshotTreeRequest request,
+                                                                                                        TraceCompileTree tree,
+                                                                                                        TraceCompileWatchMap watches,
+                                                                                                        TracePosition at,
+                                                                                                        TracePosition? flowsAfter)
+        => null;
+
+    private protected virtual Func<TraceCompileSnapshotNode, TraceCompileBreakpointType, QueryTreeWatch?>? GetObjectWatchFactory(
+        SnapshotTreeRequest request,
+        TraceCompileTree tree,
+        TraceCompileWatchMap watches,
+        TracePosition at)
+        => null;
+
+    private protected virtual void OnPlayheadMoved(TracePosition? previous, TracePosition position)
+    {
+    }
+
+    private protected virtual void OnLoading(SnapshotTreeLoad load, bool isNewTree)
+    {
+    }
+
+    private protected virtual void OnLoaded(SnapshotTreeLoad load, bool isNewTree)
+    {
+    }
+
+    private protected virtual void OnClosed()
+    {
+    }
+
+    private protected static QueryTreeScene BuildScene(TraceCompileTree tree, int root, SnapshotTreeParts parts)
+        => QueryTreeLayout.Build(parts.Items, parts.Unit, parts.Links, GetDirection(tree, root), parts.Lineage);
+
+    private protected SnapshotTreeLoad CreateLoad(SnapshotTreeRequest request,
+                                                  TraceCompileTree tree,
+                                                  SnapshotTreeParts parts,
+                                                  QueryTreeScene scene)
+        => new(tree, parts.At, parts.Names, scene, GetStatus(tree, parts.At))
+        {
+            Progress = request.Activity?.GetProgress(parts.At) ?? 0
+        };
+
+    private protected void SaveViewSetting(string key, bool isVisible)
+    {
+        if (Settings is not null)
+        {
+            _ = Settings.SaveSettingAsync(key, isVisible);
+        }
+    }
+
+    private protected QueryTreeFieldMenu? GetFieldMenu(TraceCompileTree tree, int root, TraceCompileSnapshotNode snapshot)
+    {
+        if (snapshot.LayoutClass.Length == 0)
+        {
+            return null;
+        }
+
+        var hasValue = snapshot.Headings.Count == 0 && (snapshot.IsData || snapshot.Properties.Any(p => p.IsValue));
+
+        return new QueryTreeFieldMenu(() => GetFieldChoices(tree, root, snapshot, hasValue),
+                                      field => ToggleField(tree, root, snapshot, hasValue, field),
+                                      () => ResetFields(snapshot.ObjectPath));
+    }
+
+    private protected static int GetRunStage(TraceCompileTree tree)
+        => Enumerable.Range(0, tree.Stages.Count).FirstOrDefault(i => tree.Stages[i].Role == TraceStageRole.Run, -1);
+
+    partial void OnIsActivityVisibleChanged(bool value) => Refresh();
+
+    partial void OnIsOffsetVisibleChanged(bool value) => Refresh();
+
+    partial void OnIsLoadingChanged(bool value)
+    {
+        if (value)
+        {
+            return;
+        }
+
+        foreach (var waiter in LoadWaiters)
+        {
+            waiter.TrySetResult();
+        }
+
+        LoadWaiters.Clear();
+    }
+
+    private void OnIndicatorStepChanged(object? sender, TraceIndicatorStep<QueryTreeIndicatorTarget> step)
+    {
+        if (step.Playhead is { } point)
+        {
+            Navigator.MovePlayhead(point);
+        }
+    }
+
+    private async Task LoadViewSettingsAsync()
+    {
+        if (Settings is null)
+        {
+            return;
+        }
+
+        IsActivityVisible = await Settings.ReadSettingAsync<bool>(ActivitySettingKey);
+
+        IsOffsetVisible = await Settings.ReadSettingAsync<bool>(OffsetSettingKey);
+    }
+
+    private SnapshotTreeActivityBuilder GetActivityBuilder()
+    {
+        var (store, scale) = (History.Store, History.Scale);
+
+        var (from, to, shutdown) = (History.WindowStart, History.WindowEnd, History.ShutdownStart);
+
+        if (ActivityBuilder is { } builder && builder.Matches(store, scale, from, to, shutdown))
+        {
+            return builder;
+        }
+
+        ActivityBuilder = new SnapshotTreeActivityBuilder(store,
+                                                          History.BufferPool,
+                                                          scale,
+                                                          from,
+                                                          to,
+                                                          shutdown,
+                                                          History.GetAllocationColour,
+                                                          History.GetCategoryColour);
+
+        return ActivityBuilder;
+    }
+
+    private async Task LoadFieldSettingsAsync()
+    {
+        if (Settings is null
+            || await Settings.ReadSettingAsync<Dictionary<string, SnapshotTreeFieldSetting>>(FieldSettingKey) is not { Count: > 0 } saved)
+        {
+            return;
+        }
+
+        FieldSettings = saved;
+
+        FieldsVersion++;
+
+        Refresh();
+    }
+
+    private TraceCompileFields GetFields()
+        => FieldSettings.Count == 0
+            ? TraceCompileFields.Default
+            : new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>(),
+                                     new Dictionary<string, IReadOnlySet<string>>(),
+                                     FieldSettings.ToDictionary(s => s.Key, s => (IReadOnlySet<string>)s.Value.Shown.ToHashSet()),
+                                     FieldSettings.ToDictionary(s => s.Key, s => (IReadOnlySet<string>)s.Value.Hidden.ToHashSet()));
+
+    private List<QueryTreeFieldChoice> GetFieldChoices(TraceCompileTree tree,
+                                                       int root,
+                                                       TraceCompileSnapshotNode snapshot,
+                                                       bool hasValue)
+    {
+        var setting = FieldSettings.GetValueOrDefault(snapshot.ObjectPath);
+
+        var choices = tree.GetFieldChoices(snapshot.LayoutClass, root)
+                          .Select(c => snapshot.UnusedFields.Contains(c.Name) ? c with { IsDefault = false } : c)
+                          .ToList();
+
+        if ((hasValue || setting?.Hidden.Contains(TraceCompileFields.ValueField) == true)
+            && choices.TrueForAll(c => c.Name != TraceCompileFields.ValueField))
+        {
+            choices.Insert(0, new TraceCompileFieldChoice(TraceCompileFields.ValueField, true));
+        }
+
+        return [.. choices.OrderBy(c => c.Name != TraceCompileFields.ValueField)
+                          .Select(c => new QueryTreeFieldChoice(c.Name,
+                                                                c.IsDefault
+                                                                    ? setting?.Hidden.Contains(c.Name) != true
+                                                                    : setting?.Shown.Contains(c.Name) == true,
+                                                                c.IsDefault))];
+    }
+
+    private void ToggleField(TraceCompileTree tree, int root, TraceCompileSnapshotNode snapshot, bool hasValue, string field)
+    {
+        if (GetFieldChoices(tree, root, snapshot, hasValue).FirstOrDefault(c => c.Name == field) is not { } choice)
+        {
+            return;
+        }
+
+        var objectPath = snapshot.ObjectPath;
+
+        var setting = FieldSettings.GetValueOrDefault(objectPath) ?? new SnapshotTreeFieldSetting();
+
+        var changes = choice.IsDefault ? setting.Hidden : setting.Shown;
+
+        if (!changes.Remove(field))
+        {
+            changes.Add(field);
+
+            (choice.IsDefault ? setting.Shown : setting.Hidden).Remove(field);
+        }
+
+        if (setting.Shown.Count + setting.Hidden.Count == 0)
+        {
+            FieldSettings.Remove(objectPath);
+        }
+        else
+        {
+            FieldSettings[objectPath] = setting;
+        }
+
+        SaveFieldSettings();
+    }
+
+    private void ResetFields(string objectPath)
+    {
+        if (FieldSettings.Remove(objectPath))
+        {
+            SaveFieldSettings();
+        }
+    }
+
+    private void SaveFieldSettings()
+    {
+        FieldsVersion++;
+
+        if (Settings is not null)
+        {
+            _ = Settings.SaveSettingAsync(FieldSettingKey, FieldSettings);
+        }
+
+        Refresh();
+    }
+
+    private Action? GetEmbed(string className, string field)
+        => UserLayouts is { } store && className.Length > 0 && field.Length > 0 && !store.IsEmbedded(className, field)
+            ? () => ChangeEmbed(store.Embed, className, field)
+            : null;
+
+    private Action? GetClearEmbed(string className, string field)
+        => UserLayouts is { } store && store.IsEmbedded(className, field)
+            ? () => ChangeEmbed(store.ClearEmbed, className, field)
+            : null;
+
+    private void ChangeEmbed(Func<string, string, bool> change, string className, string field)
+    {
+        if (!change(className, field))
+        {
+            return;
+        }
+
+        FieldsVersion++;
+
+        Refresh();
+    }
+
+    private void Toggle<T>(HashSet<T> set, T item)
+    {
+        if (!set.Remove(item))
+        {
+            set.Add(item);
+        }
+
+        Refresh();
+    }
+
+    private void SetStart(long? node)
+    {
+        if (State.Start == node)
+        {
+            return;
+        }
+
+        State.Start = node;
+
+        Refresh();
+    }
+
+    private void SetNodeExpanded(QueryTreeExpander expander, long node, bool isExpanded)
+    {
+        expander.SetNode(node, isExpanded, State.CollapsedNodes, State.ToggledRows);
+
+        Refresh();
+    }
+
+    private void Apply(SnapshotTreeLoad load)
+    {
+        var isNewTree = !ReferenceEquals(Tree, load.Tree);
+
+        if (isNewTree && Tree is not null)
+        {
+            Indicator.Close(TraceIndicatorClose.Gone);
+
+            State.Clear();
+        }
+
+        Tree = load.Tree;
+
+        Position = load.Position;
+
+        FlowsAfter = load.FlowsAfter;
+
+        Names = load.Names;
+
+        OnLoading(load, isNewTree);
+
+        Scene = load.Scene;
+
+        Status = load.Status;
+
+        EmptyText = load.Tree is null ? NoTreeText
+            : Scope is not null && load.Scene.Nodes.Count == 0 ? NoScopeText
+            : string.Empty;
+
+        ActivityProgress = load.Progress;
+
+        OnLoaded(load, isNewTree);
+    }
+
+    private SnapshotTreeLoad Load(SnapshotTreeRequest request)
+    {
+        var trees = History.GetCompileTrees();
+
+        var tree = trees.Count == 0 ? null : GetTree(trees, request.Playhead);
+
+        var isSameTree = ReferenceEquals(tree, request.Tree);
+
+        var selected = isSameTree ? request.Root : TraceCompileTree.AllStages;
+
+        var shown = tree is null ? null : GetRootPosition(tree, GetRunStage(tree), selected, request.Playhead ?? tree.ToPosition);
+
+        if (tree is null || shown is not var (root, position))
+        {
+            return SnapshotTreeLoad.Empty;
+        }
+
+        var state = isSameTree ? request.State : new SnapshotTreeViewState();
+
+        var previous = isSameTree ? request.Position : null;
+
+        var previousNames = isSameTree ? request.Names : new Dictionary<long, string>();
+
+        var flowsAfter = GetFlowsAfter(request, tree, root, position, previous);
+
+        var parts = BuildParts(tree, root, position, previous, previousNames, state, request, flowsAfter);
+
+        SetDraggedWidths(parts.Items, state.DraggedWidths);
+
+        return CreateLoad(request, tree, root, state, parts) with { FlowsAfter = flowsAfter };
+    }
+
+    private static void SetDraggedWidths(List<QueryTreeLayoutItem> items, IReadOnlyDictionary<long, double> draggedWidths)
+    {
+        foreach (var item in items)
+        {
+            item.Node.DraggedWidth = draggedWidths.TryGetValue(item.Node.Id, out var width) ? width : null;
+        }
+    }
+
+    private SnapshotTreeParts BuildParts(TraceCompileTree tree,
+                                         int root,
+                                         TracePosition position,
+                                         TracePosition? previous,
+                                         IReadOnlyDictionary<long, string> previousNames,
+                                         SnapshotTreeViewState state,
+                                         SnapshotTreeRequest request,
+                                         TracePosition? flowsAfter)
+    {
+        var treeSnapshot = tree.GetSnapshot(position, root, request.Fields, History.Labels, flowsAfter);
+
+        var at = treeSnapshot.Position;
+
+        var watches = new TraceCompileWatchMap(treeSnapshot.Nodes);
+
+        var getWatch = GetWatchFactory(request, tree, watches, at, flowsAfter) ?? ((_, _, _) => null);
+
+        var getObjectWatch = GetObjectWatchFactory(request, tree, watches, at) ?? ((_, _) => null);
+
+        var scoped = Scope is { } scope ? SnapshotTreeStart.Apply(treeSnapshot.Nodes, scope) : treeSnapshot.Nodes;
+
+        var started = state.Start is { } startNode ? SnapshotTreeStart.Apply(scoped, startNode) : scoped;
+
+        var objectTabs = GetObjectTabs(request.Tabs, started);
+
+        var closed = objectTabs.Count > 0 ? SnapshotTreeStart.Close(started, [.. objectTabs.Keys]) : started;
+
+        var snapshots = Filter(closed, request);
+
+        var owners = GetOwners(snapshots);
+
+        var nodeSnapshots = snapshots.Where(n => !n.IsEmbedded).ToList();
+
+        var plan = SnapshotTreeRowPlan.Build(snapshots,
+                                             (n, depth, index, name) => CreateRow(n,
+                                                                                  depth,
+                                                                                  index,
+                                                                                  name,
+                                                                                  at,
+                                                                                  previous,
+                                                                                  GetFieldMenu(tree, root, n),
+                                                                                  getWatch),
+                                             GetOperatorName,
+                                             state.ToggledLists,
+                                             (owner, field) => Toggle(State.ToggledLists, (owner, field)),
+                                             a => GetOpen(a, at),
+                                             request.IsOffsetVisible,
+                                             p => () => Navigator.OpenPage(p),
+                                             GetEmbed,
+                                             GetClearEmbed,
+                                             getWatch);
+
+        var anchored = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
+                                    .ToLookup(n => (Node: owners[n.Key], Row: plan.Anchors[n.Key]), n => n.Key);
+
+        var collapsedByDefault = nodeSnapshots.Where(n => n.IsCollapsed && plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
+                                              .Select(n => (owners[n.Key], plan.Anchors[n.Key]))
+                                              .ToHashSet();
+
+        var tabRows = GetTabRows(request.Tabs, plan.Anchors, owners);
+
+        var collapsedRows = collapsedByDefault.Concat(state.ToggledRows)
+                                              .Where(r => collapsedByDefault.Contains(r) != state.ToggledRows.Contains(r))
+                                              .Concat(tabRows.Keys)
+                                              .ToHashSet();
+
+        var hidden = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row)
+                                              && collapsedRows.Contains((owners[n.Key], row)))
+                                  .Select(n => n.Key)
+                                  .ToHashSet();
+
+        var containerNodes = nodeSnapshots.Select(n => (n.Key, owners[n.Key], IsContainerRoot(n))).ToList();
+
+        var tabContainers = request.Tabs.Where(t => t.IsContainer).ToDictionary(t => t.Roots[0]);
+
+        var collapsedContainers = GetCollapsedContainers(nodeSnapshots, state.ToggledContainers, tabContainers.Keys);
+
+        var (inside, moved) = QueryTreeCollapse.GetContainerCollapse(containerNodes, collapsedContainers);
+
+        hidden.UnionWith(inside);
+
+        long GetParent(TraceCompileSnapshotNode snapshot)
+            => moved.TryGetValue(snapshot.Key, out var container) ? container : owners[snapshot.Key];
+
+        var collapse = QueryTreeCollapse.Build(nodeSnapshots.Select(n => GetCollapseItem(n, GetParent(n), at, previous)).ToList(),
+                                               state.CollapsedNodes,
+                                               hidden);
+
+        var allLinks = snapshots.Where(n => n.Links.Count > 0)
+                                .SelectMany(n => n.Links.Select(t => GetLink(n, t, owners, plan)))
+                                .ToList();
+
+        var linkedRows = GetLinkedRows(anchored, plan, allLinks);
+
+        var expander = new QueryTreeExpander(collapse, linkedRows.ToLookup(r => r.Node, r => r.Row), collapsedByDefault);
+
+        var items = new List<QueryTreeLayoutItem>();
+
+        foreach (var snapshot in nodeSnapshots.Where(n => collapse.IsVisible(n.Key)))
+        {
+            var nodeRows = plan.Rows.GetValueOrDefault(snapshot.Key) ?? new List<QueryTreeRow>();
+
+            var node = CreateNode(tree,
+                                  snapshot,
+                                  at,
+                                  previous,
+                                  previousNames,
+                                  collapse,
+                                  expander,
+                                  nodeRows,
+                                  state,
+                                  collapsedContainers,
+                                  tabContainers,
+                                  GetFieldMenu(tree, root, snapshot),
+                                  request.Activity is null ? null : GetActivity(request.Activity, snapshot, at),
+                                  getObjectWatch);
+
+            var isMoved = moved.ContainsKey(snapshot.Key);
+
+            items.Add(new QueryTreeLayoutItem(node,
+                                              GetParent(snapshot),
+                                              isMoved ? -1 : plan.Anchors.GetValueOrDefault(snapshot.Key, -1),
+                                              !isMoved && snapshot.IsOwned,
+                                              !isMoved && snapshot.IsOwned && snapshot.IsInput,
+                                              isMoved ? QueryTreeBoxPosition.Bottom : GetBoxPosition(snapshot.BoxPosition)));
+        }
+
+        var names = snapshots.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
+
+        var shownSnapshots = nodeSnapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
+
+        MarkLinkedRows(plan, linkedRows, collapsedRows, tabRows, anchored, shownSnapshots);
+
+        MarkObjectRows(GetObjectRows(plan, owners, snapshots), objectTabs, plan.OuterLabels);
+
+        (long Node, int Row) GetShown(long node, int row)
+        {
+            while (!collapse.IsVisible(node) && shownSnapshots.TryGetValue(node, out var snapshot))
+            {
+                row = moved.ContainsKey(node) ? -1 : plan.Anchors.GetValueOrDefault(node, -1);
+
+                node = GetParent(snapshot);
+            }
+
+            return (node, collapsedContainers.Contains(node) ? -1 : row);
+        }
+
+        var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
+                            .Concat(snapshots.SelectMany(n => n.Fills.Select(t => GetFillLink(n, t))))
+                            .Select(l => GetShownLink(l, GetShown))
+                            .OfType<QueryTreeLink>()
+                            .ToList();
+
+        return new SnapshotTreeParts(items,
+                                     links,
+                                     names,
+                                     treeSnapshot.Unit,
+                                     at,
+                                     GetLineage(snapshots),
+                                     snapshots,
+                                     nodeSnapshots);
+    }
+
+    private static List<(long Node, int Row)> GetLinkedRows(ILookup<(long Node, int Row), long> anchored,
+                                                            SnapshotTreeRowPlan plan,
+                                                            List<QueryTreeLink> links)
+        => anchored.Select(a => a.Key)
+                   .Concat(links.Where(l => l.Row >= 0).Select(l => (Node: l.Source, l.Row)))
+                   .Distinct()
+                   .Where(r => plan.Rows.TryGetValue(r.Node, out var rows) && r.Row < rows.Count)
+                   .ToList();
+
+    private void MarkLinkedRows(SnapshotTreeRowPlan plan,
+                                List<(long Node, int Row)> linkedRows,
+                                HashSet<(long Node, int Row)> collapsedRows,
+                                Dictionary<(long Node, int Row), SnapshotTreeTab> tabRows,
+                                ILookup<(long Node, int Row), long> anchored,
+                                Dictionary<long, TraceCompileSnapshotNode> snapshots)
+    {
+        foreach (var (node, row) in linkedRows)
+        {
+            var rows = plan.Rows[node];
+
+            rows[row].IsLinked = true;
+
+            rows[row].IsCollapsed = collapsedRows.Contains((node, row));
+
+            if (tabRows.TryGetValue((node, row), out var tab))
+            {
+                rows[row].IsInTab = true;
+
+                rows[row].Toggle = () => TabRequested?.Invoke(this, tab);
+
+                continue;
+            }
+
+            rows[row].Toggle = () => Toggle(State.ToggledRows, (node, row));
+
+            var roots = anchored[(node, row)].Distinct().ToList();
+
+            var name = roots.Count == 1 && snapshots.TryGetValue(roots[0], out var first) ? first.Title : rows[row].Name;
+
+            rows[row].OpenTab = GetOpenTab(roots, false, name);
+        }
+    }
+
+    private void MarkObjectRows(List<(QueryTreeRow Row, TraceCompileSnapshotNode Snapshot)> objectRows,
+                                Dictionary<long, SnapshotTreeTab> objectTabs,
+                                Dictionary<long, QueryTreeOuterLabel> outerLabels)
+    {
+        foreach (var (row, snapshot) in objectRows)
+        {
+            if (outerLabels.TryGetValue(snapshot.Key, out var outer))
+            {
+                outer.OpenTab ??= GetOpenTab([snapshot.Key], false, outer.Text);
+
+                continue;
+            }
+
+            var isLabel = IsObjectLabel(row, snapshot);
+
+            var open = GetOpenTab([snapshot.Key], false, isLabel ? row.Label : snapshot.Title);
+
+            if (isLabel)
+            {
+                row.OpenLabelTab ??= open;
+            }
+
+            if (!isLabel || row.IsHeader)
+            {
+                row.OpenObjectTab ??= open;
+            }
+
+            if (objectTabs.TryGetValue(snapshot.Key, out var tab))
+            {
+                row.IsLinked = true;
+
+                row.IsCollapsed = true;
+
+                row.IsInTab = true;
+
+                row.Toggle = () => TabRequested?.Invoke(this, tab);
+            }
+        }
+    }
+
+    private Action? GetOpenTab(List<long> roots, bool isContainer, string name)
+        => CanOpenTabs && roots.Count > 0 && Scope?.Roots.SequenceEqual(roots) != true
+            ? () => OpenTab(new SnapshotTreeTab(roots, isContainer, name))
+            : null;
+
+    private void OpenTab(SnapshotTreeTab tab)
+    {
+        var open = Tabs.Find(t => t.IsContainer == tab.IsContainer && t.Roots.SequenceEqual(tab.Roots));
+
+        if (open is null)
+        {
+            Tabs.Add(tab);
+
+            Refresh();
+        }
+
+        TabRequested?.Invoke(this, open ?? tab);
+    }
+
+    private Action? GetToggleContainer(TraceCompileSnapshotNode snapshot, SnapshotTreeTab? tab)
+    {
+        if (!IsContainerRoot(snapshot))
+        {
+            return null;
+        }
+
+        return tab is { } open ? () => TabRequested?.Invoke(this, open) : () => Toggle(State.ToggledContainers, snapshot.Key);
+    }
+
+    private static TraceCompileTree GetTree(IReadOnlyList<TraceCompileTree> trees, TracePosition? playhead)
+    {
+        if (playhead is not { } position)
+        {
+            return trees[0];
+        }
+
+        return trees.LastOrDefault(t => t.FromPosition <= position) ?? trees[0];
+    }
+
+    private static QueryTreeDirection GetDirection(TraceCompileTree tree, int root)
+        => tree.GetDirection(root) == TraceCompileDirection.LeftRight ? QueryTreeDirection.LeftRight : QueryTreeDirection.TopDown;
+
+    private static QueryTreeBoxPosition GetBoxPosition(TraceCompileBoxPosition position)
+        => position switch
+        {
+            TraceCompileBoxPosition.Left => QueryTreeBoxPosition.Left,
+            TraceCompileBoxPosition.Right => QueryTreeBoxPosition.Right,
+            _ => QueryTreeBoxPosition.Bottom
+        };
+
+    private static Dictionary<long, long> GetOwners(IReadOnlyList<TraceCompileSnapshotNode> snapshots)
+    {
+        var owners = new Dictionary<long, long>();
+
+        var embedded = snapshots.Where(n => n.IsEmbedded).Select(n => n.Key).ToHashSet();
+
+        foreach (var snapshot in snapshots)
+        {
+            owners[snapshot.Key] = embedded.Contains(snapshot.Parent) && owners.TryGetValue(snapshot.Parent, out var owner)
+                ? owner
+                : snapshot.Parent;
+        }
+
+        return owners;
+    }
+
+    private static long? GetRowNode(SnapshotTreeRowPlan plan, long node, int row)
+        => row >= 0 && plan.Rows.TryGetValue(node, out var rows) && row < rows.Count ? rows[row].Node : null;
+
+    private static QueryTreeLink GetFillLink(TraceCompileSnapshotNode snapshot, long target)
+        => new(snapshot.Key, -1, target, true, snapshot.FillLabels.GetValueOrDefault(target), From: snapshot.Key, To: target);
+
+    private static QueryTreeCollapseItem GetCollapseItem(TraceCompileSnapshotNode snapshot,
+                                                         long parent,
+                                                         TracePosition at,
+                                                         TracePosition? previous)
+        => new(snapshot.Key, parent, !snapshot.IsStage && IsNew(snapshot.FromPosition, at, previous));
+
+    private static bool IsLive(TraceCompileTree tree, int stage, TracePosition at)
+        => tree.Stages[stage].Span.From.Position <= at && at < tree.Stages[stage].Span.To.Position;
+
+    private Action? GetOpen(ulong address, TracePosition at)
+        => History.Store.GetBlock(address, at) is >= 0 and var block ? () => ShowMemory(block, address, at) : null;
+
+    private QueryTreeRow CreateRow(TraceCompileSnapshotNode snapshot,
+                                   int depth,
+                                   string? index,
+                                   string? name,
+                                   TracePosition at,
+                                   TracePosition? previous,
+                                   QueryTreeFieldMenu? fieldMenu,
+                                   Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?> getWatch)
+    {
+        var block = History.Store.GetBlock(snapshot.Address, at);
+
+        var detail = name is null ? snapshot.Detail : snapshot.Value ?? snapshot.Title;
+
+        return new QueryTreeRow
+        {
+            Index = index ?? string.Empty,
+            Name = name ?? snapshot.Title,
+            Detail = detail,
+            MaximumNameLength = name is null ? snapshot.MaximumTitleLength : 0,
+            MaximumDetailLength = detail == snapshot.Detail ? snapshot.MaximumDetailLength
+                : detail == snapshot.Title ? snapshot.MaximumTitleLength
+                : 0,
+            ValueName = detail == snapshot.Value ? snapshot.ValueName : null,
+            Cells = [.. snapshot.Cells.Select(c => new QueryTreeCell(c.Value,
+                                                                     c.Address is not null,
+                                                                     c.Address is > 0 and var address ? GetOpen(address, at) : null,
+                                                                     c.IsId)
+                                                   {
+                                                       MaximumLength = c.MaximumLength,
+                                                       Watch = getWatch(snapshot, c.Name, c.Index)
+                                                   })],
+            Depth = depth,
+            IsData = snapshot.IsData && detail == snapshot.Value,
+            IsHeld = snapshot.IsHeld && (!snapshot.IsData || detail == snapshot.Value),
+            Node = snapshot.Key,
+            ToolTip = string.Join(Environment.NewLine, GetToolTipLines(snapshot, null).Where(l => l.Length > 0)),
+            IsNew = IsNew(snapshot.FromPosition, at, previous),
+            IsCurrent = snapshot.IsCurrent,
+            IsOutput = snapshot.IsOutput,
+            Open = block >= 0 ? () => ShowMemory(block, snapshot.Address, at) : null,
+            Hover = block >= 0 ? h => Navigator.HighlightMemory(h ? block : null) : null,
+            FieldMenu = fieldMenu
+        };
+    }
+
+    private string? GetOperatorName(TraceCompileSnapshotNode snapshot)
+        => snapshot.Type == TraceCompileNodeType.Iterator && History.GetPlanNode(snapshot.Address) is { } plan
+            ? GetOperatorName(plan)
+            : null;
+
+    private static string GetOperatorName(PlanNode plan) => $"{plan.PhysicalOperator} (Node {plan.NodeId})";
+
+    private PlanNode? GetProfiledOperator(ulong address)
+        => History.GetIteratorBlock(address) is >= 0 and var block
+           && History.GetIteratorTarget(block) is { Type: IteratorTargetType.ProfilingIterator }
+            ? History.GetPlanNode(address)
+            : null;
+
+    private QueryTreeNode CreateNode(TraceCompileTree tree,
+                                     TraceCompileSnapshotNode snapshot,
+                                     TracePosition at,
+                                     TracePosition? previous,
+                                     IReadOnlyDictionary<long, string> previousNames,
+                                     QueryTreeCollapse collapse,
+                                     QueryTreeExpander expander,
+                                     IReadOnlyList<QueryTreeRow> rows,
+                                     SnapshotTreeViewState state,
+                                     HashSet<long> collapsedContainers,
+                                     Dictionary<long, SnapshotTreeTab> tabContainers,
+                                     QueryTreeFieldMenu? fieldMenu,
+                                     QueryTreeActivity? activity,
+                                     Func<TraceCompileSnapshotNode, TraceCompileBreakpointType, QueryTreeWatch?> getObjectWatch)
+    {
+        Action? setStart = snapshot.Key == state.Start ? null : () => SetStart(snapshot.Key);
+
+        Action? clearStart = state.Start is null ? null : () => SetStart(null);
+
+        if (snapshot.IsStage)
+        {
+            var stage = tree.Stages[snapshot.Stage];
+
+            return new QueryTreeNode
+            {
+                Id = snapshot.Key,
+                Name = snapshot.Title,
+                Detail = snapshot.Detail,
+                MaximumNameLength = snapshot.MaximumTitleLength,
+                ToolTip = string.Join(Environment.NewLine, snapshot.Title, stage.Node.Symbol),
+                IsStage = true,
+                IsActive = IsLive(tree, snapshot.Stage, at),
+                Open = () => Navigator.ZoomToCall(stage.Node, stage.Span.CallIndex),
+                SetStart = setStart,
+                ClearStart = clearStart
+            };
+        }
+
+        var block = History.Store.GetBlock(snapshot.Address, at);
+
+        var isCollapsed = collapse.IsCollapsed(snapshot.Key);
+
+        var wasName = previousNames.TryGetValue(snapshot.Key, out var name) && name != snapshot.Name ? name : null;
+
+        var isNew = IsNew(snapshot.FromPosition, at, previous)
+                    || wasName is not null
+                    || rows.Any(r => r.IsNew)
+                    || (isCollapsed && collapse.HasNewInside(snapshot.Key));
+
+        var plan = GetProfiledOperator(snapshot.Address);
+
+        var run = GetNodeRun(tree, snapshot, fieldMenu);
+
+        var operatorName = plan is not null
+            ? GetOperatorName(plan)
+            : snapshot.PanelRoot == snapshot.Key ? snapshot.Panel : snapshot.ContainerTitle;
+
+        var containerTab = tabContainers.GetValueOrDefault(snapshot.Key);
+
+        var container = snapshot.Container ?? (plan is null ? null : snapshot.Key);
+
+        return new QueryTreeNode
+        {
+            Id = snapshot.Key,
+            Name = snapshot.Title,
+            Detail = snapshot.Detail,
+            MaximumNameLength = snapshot.MaximumTitleLength,
+            Operator = operatorName,
+            OperatorIcon = plan is not null ? PlanIconResolver.GetAssetName(plan) : snapshot.ContainerIcon,
+            Rows = rows,
+            Activity = activity,
+            Panel = snapshot.PanelRoot,
+            Container = container,
+            ContainerColour = ColourHelpers.FromHex(snapshot.ContainerColour),
+            ContainerBadge = snapshot.ContainerBadge is { } containerBadge ? GetBadge(containerBadge) : null,
+            Align = snapshot.Align,
+            Badges = GetBadges(tree, snapshot.Name),
+            Watch = getObjectWatch(snapshot, TraceCompileBreakpointType.Object),
+            ContainerWatch = container == snapshot.Key ? getObjectWatch(snapshot, TraceCompileBreakpointType.Container) : null,
+            ToolTip = string.Join(Environment.NewLine, GetToolTipLines(snapshot, wasName).Where(l => l.Length > 0)),
+            IsNew = isNew,
+            IsCollapsed = isCollapsed,
+            IsPinned = run.IsPinned,
+            IsIdle = snapshot.IdleRoot == snapshot.Key,
+            IsEmpty = snapshot.IsEmpty,
+            IsObjectLink = snapshot.IsObjectLink,
+            IsBottomRight = snapshot.IsBottomRight,
+            IsOutsideContainer = snapshot.IsOutsideContainer,
+            IsData = SnapshotTreeRowPlan.IsData(snapshot),
+            IsHeld = SnapshotTreeRowPlan.IsHeld(snapshot),
+            Open = block >= 0 ? () => ShowMemory(block, snapshot.Address, at) : null,
+            Toggle = collapse.HasChildren(snapshot.Key) ? () => Toggle(State.CollapsedNodes, snapshot.Key) : null,
+            ExpandAll = expander.HasToggles(snapshot.Key) ? () => SetNodeExpanded(expander, snapshot.Key, true) : null,
+            CollapseAll = expander.HasToggles(snapshot.Key) ? () => SetNodeExpanded(expander, snapshot.Key, false) : null,
+            ToggleContainer = GetToggleContainer(snapshot, containerTab),
+            OpenContainerTab = IsContainerRoot(snapshot) && containerTab is null
+                ? GetOpenTab([snapshot.Key], true, operatorName ?? snapshot.Title)
+                : null,
+            SetStart = setStart,
+            ClearStart = clearStart,
+            IsContainerCollapsed = collapsedContainers.Contains(snapshot.Key),
+            IsContainerInTab = containerTab is not null,
+            IsSteppable = run.IsSteppable,
+            StepBack = run.StepBack,
+            Step = run.Step,
+            Hover = block >= 0 ? h => Navigator.HighlightMemory(h ? block : null) : null,
+            FieldMenu = fieldMenu
+        };
+    }
+
+    private static QueryTreeActivity? GetActivity(SnapshotTreeActivityBuilder builder, TraceCompileSnapshotNode snapshot, TracePosition at)
+        => snapshot.IsStage
+            ? null
+            : builder.GetActivity(snapshot.Address, snapshot.ObjectSize, snapshot.FieldAddress, at);
+
+    private static string[] GetToolTipLines(TraceCompileSnapshotNode snapshot, string? wasName)
+        =>
+        [
+            snapshot.Title,
+            snapshot.ObjectClass != snapshot.Name ? snapshot.ObjectClass : string.Empty,
+            snapshot.Value is { } value ? ValuePrefix + value : string.Empty,
+            snapshot.ValueType is { } valueType ? TypePrefix + valueType : string.Empty,
+            wasName is null ? string.Empty : WasPrefix + wasName,
+            snapshot.Address == 0 ? string.Empty : GetAddressText(snapshot.Address),
+            snapshot.FromPosition.IsKnown ? ConstructedAtPrefix + snapshot.FromPosition : string.Empty
+        ];
+
+    private static QueryTreeBadge GetBadge(ObjectBadge badge)
+        => new(badge.Name, ObjectBadgeBrush.GetColour(badge.Stage, badge.Index, badge.Count));
+
+    private QueryTreeBadge[] GetBadges(TraceCompileTree tree, string className)
+    {
+        var badges = Badges.GetOrAdd(className, c => [.. ObjectCategoryTable.Default.GetBadges(c).Select(GetBadge)]);
+
+        return Array.Exists(badges, b => tree.IsBadgeHidden(b.Name)) ? [.. badges.Where(b => !tree.IsBadgeHidden(b.Name))] : badges;
+    }
+
+    private static string GetStatus(TraceCompileTree tree, TracePosition at)
+    {
+        var path = new List<string>();
+
+        for (var stage = tree.GetStage(at); stage >= 0; stage = tree.GetStageParent(stage))
+        {
+            path.Insert(0, tree.Stages[stage].Name);
+        }
+
+        return string.Join(StageSeparator, path);
+    }
+
+    private static bool IsNew(TracePosition position, TracePosition at, TracePosition? previous)
+        => previous is { } from && from < at && position.IsKnown && from < position && position <= at;
+
+    private static string GetAddressText(ulong address) => $"0x{address:X16}";
+
+    private protected record SnapshotTreeRequest(TracePosition? Playhead,
+                                                 TraceCompileTree? Tree,
+                                                 TracePosition? Position,
+                                                 IReadOnlyDictionary<long, string> Names,
+                                                 SnapshotTreeViewState State,
+                                                 TraceCompileFields Fields,
+                                                 int FieldsVersion,
+                                                 SnapshotTreeActivityBuilder? Activity,
+                                                 bool IsOffsetVisible,
+                                                 TracePosition? FlowsAfter)
+    {
+        public int Root { get; init; } = TraceCompileTree.AllStages;
+
+        public List<SnapshotTreeTab> Tabs { get; init; } = [];
+    }
+
+    private protected record SnapshotTreeLoad(TraceCompileTree? Tree,
+                                              TracePosition? Position,
+                                              IReadOnlyDictionary<long, string> Names,
+                                              QueryTreeScene Scene,
+                                              string Status)
+    {
+        public static SnapshotTreeLoad Empty { get; } = new(null, null, new Dictionary<long, string>(), QueryTreeScene.Empty, string.Empty);
+
+        public double Progress { get; init; }
+
+        public TracePosition? FlowsAfter { get; init; }
+    }
+
+    private protected sealed record SnapshotTreeParts(List<QueryTreeLayoutItem> Items,
+                                                      List<QueryTreeLink> Links,
+                                                      Dictionary<long, string> Names,
+                                                      int Unit,
+                                                      TracePosition At,
+                                                      QueryTreeLineage Lineage,
+                                                      List<TraceCompileSnapshotNode> Snapshots,
+                                                      List<TraceCompileSnapshotNode> NodeSnapshots);
+}

@@ -99,7 +99,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public RowLayout Row { get; } = new(Get(structures, "BTreeRow"));
 
-    public HeapRowLayout HeapRow { get; } = new(Get(structures, "HeapRowObject"));
+    public HeapRowLayout HeapRow { get; } = new(Get(structures, "HeapRowObject"), Get(structures, "HeapFragment"));
 
     public RowBufferLayout RowBuffer { get; } = new(Get(structures, "CXVariant"));
 
@@ -306,6 +306,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         => structures.TryGetValue(type, out var structure)
             ? structure
             : throw new InvalidDataException($"The engine layout has no {type} structure");
+
+    private static MemoryField GetEmbedded(MemoryField container, MemoryField field)
+        => field with { Offset = container.Offset + field.Offset };
 
     internal void SetUserField(string type, MemoryField field, int count)
     {
@@ -543,9 +546,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField RedirectProducerField { get; } = redirect.Get("Producer");
 
         public MemoryField RedirectColumnField { get; } = redirect.Get("Column");
-
-        private static MemoryField GetEmbedded(MemoryField container, MemoryField field)
-            => field with { Offset = container.Offset + field.Offset };
     }
 
     public sealed class TypeInfoLayout(MemoryStructure structure)
@@ -721,11 +721,11 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField RecordField { get; } = structure.Get("Record");
     }
 
-    public sealed class HeapRowLayout(MemoryStructure structure)
+    public sealed class HeapRowLayout(MemoryStructure structure, MemoryStructure fragment)
     {
-        public MemoryField PageHandleField { get; } = structure.Get("Page Handle");
+        public MemoryField PageHandleField { get; } = GetEmbedded(structure.Get("Primary"), fragment.Get("Page Handle"));
 
-        public MemoryField SlotField { get; } = structure.Get("Slot");
+        public MemoryField SlotField { get; } = GetEmbedded(structure.Get("Primary"), fragment.Get("Slot"));
     }
 
     public sealed class RowBufferLayout(MemoryStructure structure)
@@ -862,13 +862,11 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         public int Size { get; } = structure.Size;
 
-        public MemoryField FrameField { get; } = structure.Get("Frame (bpage)");
+        public MemoryField FrameField { get; } = structure.Get("Frame");
 
-        public MemoryField DatabaseIdField { get; } = structure.Get("Database Id (bdbid)");
+        public MemoryField DatabaseIdField { get; } = structure.Get("Database Id");
 
-        public MemoryField PageIdField { get; } = structure.Get("Page ID (bpageno)");
-
-        public MemoryField FileIdField { get; } = structure.Get("File ID (bpageno)");
+        public MemoryField PageField { get; } = structure.Get("Page");
 
         public MemoryField LatchWaitersField { get; } = structure.Get("Latch Waiters");
 
@@ -879,6 +877,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public ulong LatchWaitersFlag { get; } = (ulong)structure.GetValue("Latch Waiters Flag");
 
         public int LatchSharedShift { get; } = structure.GetValue("Latch Shared Shift");
+
+        public int LatchKeepShift { get; } = structure.GetValue("Latch Keep Shift");
     }
 
     public sealed class BatchLayout(MemoryStructure structure, MemoryStructure vector)

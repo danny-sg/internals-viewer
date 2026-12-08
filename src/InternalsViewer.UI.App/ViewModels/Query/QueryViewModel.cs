@@ -467,7 +467,9 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
         PrepareTrace();
 
-        IsTracePromptVisible = settingsViewModel.IsTracePromptEnabled && App.GetService<ITimeTravelRecorder>().IsInstalled;
+        IsFullTraceAvailable = App.GetService<ITimeTravelRecorder>().IsInstalled;
+
+        IsTracePromptVisible = settingsViewModel.IsTracePromptEnabled && IsFullTraceAvailable;
 
         Schema = SchemaHelper.ToSqlSchema(database);
 
@@ -676,6 +678,8 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
             MemoryHistory.SetTrace(value, Events, Database, ResolvePlanNode);
 
             TraceSummary.Reset();
+
+            CreatedTraceTimelineTab?.ResetExecutionTrace();
         }
     }
 
@@ -724,6 +728,8 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
     public bool IsTraceTimelineHintVisible => TraceTimeline is null && !IsTraceLoading;
 
     public bool IsFullTrace => TraceStore is not null;
+
+    public bool IsFullTraceAvailable { get; }
 
     public PlanActivity PlanActivity { get; private set; } = PlanActivity.Empty;
 
@@ -2626,7 +2632,7 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
         var iterators = IteratorTarget.Build(result.CallTree, Events, result.PlanLink, result.OperatorFrames);
 
-        result.StorageIds = StorageIdMap.Build(Database.AllocationUnits.Values, GetColumnName);
+        result.StorageIds = StorageIdMap.Build(Database.AllocationUnits.Values, GetColumnName, Database.Metadata.ColumnLayouts);
 
         Arguments.SetSource(result.Store.Calls,
                             result.CallTree,

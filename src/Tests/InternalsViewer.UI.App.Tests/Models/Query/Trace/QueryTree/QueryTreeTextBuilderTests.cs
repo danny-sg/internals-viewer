@@ -141,12 +141,12 @@ public class QueryTreeTextBuilderTests
 
         var node = Node(1, "A", data, Row("m_count", "6"));
 
-        var scene = new QueryTreeScene([node], [], [], [], 0, 0, -1) { ValuesHidden = new HashSet<long> { 1 } };
+        var scene = new QueryTreeScene([node], [], [], [], 0, 0, -1) { IsValueVisible = false };
 
         var text = new QueryTreeTextBuilder(scene);
 
         Assert.Equal((Text("A", "|- m_value", "|- m_count | 6"), null, "m_value"),
-                     (text.GetText(), text.GetValue(node, data), text.GetRowText(node, data)));
+                     (text.GetText(), text.GetValue(data), text.GetRowText(data)));
     }
 
     [Fact]
@@ -163,10 +163,10 @@ public class QueryTreeTextBuilderTests
         var text = new QueryTreeTextBuilder(Scene([node], []));
 
         Assert.Equal(("m_pLeft | 0x10", "42", "3 Items", "0x10"),
-                     (text.GetRowText(node, field),
-                      text.GetRowText(node, value),
-                      text.GetRowText(node, named),
-                      text.GetValue(node, field)));
+                     (text.GetRowText(field),
+                      text.GetRowText(value),
+                      text.GetRowText(named),
+                      text.GetValue(field)));
     }
 
     [Fact]
@@ -200,12 +200,34 @@ public class QueryTreeTextBuilderTests
     }
 
     [Fact]
+    public void The_Label_Of_An_Object_With_No_Title_Row_Takes_Its_Own_Line_Above_The_Label_Of_Its_First_Row()
+    {
+        var node = Node(1,
+                        "A",
+                        new QueryTreeRow
+                        {
+                            Label = "Buffer",
+                            Name = "Page",
+                            Detail = "1:18976",
+                            Depth = 2,
+                            OuterLabels = [new QueryTreeOuterLabel("Page Handle")]
+                        },
+                        new QueryTreeRow { Name = "Latch State", Detail = "Shared", Depth = 2 });
+
+        Assert.Equal(Text("Page Handle",
+                          "|- Buffer",
+                          "   |- Page        | 1:18976",
+                          "   |- Latch State | Shared"),
+                     new QueryTreeTextBuilder(Scene([node], [])).GetRowsText(node, 0, 2));
+    }
+
+    [Fact]
     public void A_Laid_Out_Scene_Keeps_The_Tree_And_Links_For_The_Copy()
     {
         List<QueryTreeLayoutItem> items =
         [
-            new(Node(1, "A", Row("m_pChild", "x")), -1, false),
-            new(Node(2, "B", Row("m_pBack", "y")), 1, false, 0)
+            new(Node(1, "A", Row("m_pChild", "x")), -1),
+            new(Node(2, "B", Row("m_pBack", "y")), 1, 0)
         ];
 
         var scene = QueryTreeLayout.Build(items, -1, [new QueryTreeLink(2, 0, 1)]);

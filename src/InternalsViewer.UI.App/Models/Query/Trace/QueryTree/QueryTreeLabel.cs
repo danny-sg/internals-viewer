@@ -7,4 +7,5 @@ public readonly record struct QueryTreeLabel(double X,
                                              double Width,
                                              double Height,
                                              string Text,
-                                             QueryTreeLabelAlign Align = QueryTreeLabelAlign.Centre);
+                                             QueryTreeLabelAlign Align = QueryTreeLabelAlign.Centre,
+                                             QueryTreeLine? Line = null);

@@ -142,9 +142,7 @@ public sealed class MemorySortTableViewModel : MemoryStructureViewModel
         }
         else if (node.Type is MemoryStructureNodeType.ComparePage or MemoryStructureNodeType.Run)
         {
-            var size = Layout.SortEntry.Size;
-
-            var entry = HexAddress + (ulong)((offset - loaded.Image.Offset) / size * size);
+            var entry = TraceSortTableReader.GetEntryAddress(Layout, HexAddress, offset - loaded.Image.Offset);
 
             if (EntryTable?.Rows.FirstOrDefault(r => r.Id == (long)entry) is { } row)
             {

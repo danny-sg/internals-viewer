@@ -54,7 +54,9 @@ Capturing:
    allocation unit.
 4. Records each probe with Full Trace, loads it and writes `<output folder>\Traces\<Probe>.ivtrace`, replacing an
    earlier capture of that probe. Next to each export it writes `<Probe>.known.psv`, the values that probe should
-   find, with the catalog values added.
+   find, with the catalog values added. Every recording starts cold: Full Trace takes the database offline and online
+   and empties the buffer pool first, so objects built when a table is first used, such as its shared HoBt, are written
+   inside the recording.
 5. Drops the database, even when a probe fails or the run is cancelled. `--keep` leaves it for a look afterwards.
 
 Recording needs what Full Trace needs in the app: a SQL Server on this machine, WinDbg with TTD (`--windbg <path>` when it
@@ -90,8 +92,8 @@ FROM   dbo.ClusteredTable;
 - `-- # Probe: <Name>` names the probe and its export. Names must be unique.
 - `-- # Find: <Field Name> = <Value> [in <Class Pattern>]` names any field that holds the value. Several can follow
   one probe. Without `in`, every class is searched.
-- A value is a number (`54321` or `0xD431`), a page (`1:312`), text (`'Probe Sentinel Text'`, matched against UTF-16
-  strings a field points to) or a catalog value in braces: `{dbo.ClusteredTable HoBt Id}`,
+- A value is a number (`54321` or `0xD431`), a decimal (`54.321`), a page (`1:312`), text (`'Probe Sentinel Text'`,
+  matched against UTF-16 strings a field points to) or a catalog value in braces: `{dbo.ClusteredTable HoBt Id}`,
   `{dbo.ClusteredTable.ix_ClusteredTable_TextField Root Page}` or `{Database Id}`. The catalog values are Object Id,
   Index Id, HoBt Id, Partition Id, Allocation Unit Id, First Page, Root Page and First IAM Page. A table name alone
   means its heap or clustered index.
@@ -100,6 +102,64 @@ FROM   dbo.ClusteredTable;
 Choose values that cannot occur by chance. 54321 finds two fields. 100 finds dozens. Numbers are matched as 8 bytes at
 8-byte offsets and as 4 bytes at 4-byte offsets, and pages as 6 bytes (page, then file). The upper half of a slot that
 holds a heap address is never matched, because a heap address such as 0x228_xxxx_xxxx reads as page 552 there.
+A decimal, or a number with an exponent, is a double. It is matched as 8 bytes at 8-byte offsets to the precision it is
+written with, so `1.64905` matches 1.6490509, and its candidate line is typed `{0:double}`. The same goes for a
+`.known.psv`.
+
+## Plan values
+
+Every export's actual plan is read for known values too, with no probe. Estimates, costs, query and plan hashes and
+memory figures find the fields that hold them in the compilation and execution objects. They show as
+`From Plan Node 2 Clustered Index Seek`, or `From Plan` for an attribute outside the operators, and are named after the
+attribute (`EstimateIO` is Estimate IO).
+
+The definition file decides what is matched:
+
+- `Plan Double` lines name the attributes stored as doubles, the estimates and costs. A whole number is matched when it
+  is at least `Plan Minimum Double`, and a fraction when it has at least `Plan Minimum Digits` significant digits.
+- Every other attribute is matched as a number when it is a whole or hex value of at least `Plan Minimum Number`.
+- A value that is also a probe or catalog number is left to the probe.
+
+Reviewing plan values:
+
+- An estimate is copied through many optimizer objects at compile time (`COptCost`, `CShowPlanCost`,
+  `CCachedCostingInfo`, statistics collections etc.). Add it where it lives on into execution, such as the estimate
+  block a `CXte` points to, rather than every copy, unless the user asks for the compile objects.
+- The plan repeats values. The root's Estimate Rows is also Statement Estimated Rows, and a seek's Table Cardinality
+  is often its Estimated Rows Read, so `Also Matches` is common. Decide from the plan node and the writer.
+- Numbered names (`Estimate Rows 2`) are several fields of one class that held the same estimate. Tell them apart by
+  the writers, or by a probe that makes the two values differ.
+- When an attribute matches by chance, tune the `Plan` lines rather than rejecting the same fields in every review.
+
+## Plan flags
+
+The plan's flags and words (ForceSeek, ScanDirection, Ordered, EstimatedExecutionMode, Storage etc.) are found by
+agreement rather than by value. Objects a `Plan Node` line matches (plan objects) are tied to their plan node by Node Id,
+and objects a `Plan Node Link` line matches (iterators) through the pointer to their plan object. Across every trace, a
+byte or bit of a class agrees with an attribute when each attribute value always comes with the same byte value and the
+other way round. They show under Known Values Found:
+
+- `Agrees With Scan Direction In 9 Instances From 6 Traces: Backward = 0 (3), Forward = 1 (6)`: the attribute, how many
+  objects and traces, and the byte value for each attribute value. The candidate line carries a names format. A bit
+  shows as `Bit 3 Agrees With` and a `{0:byte:bitmap}` line for its byte.
+- `Also Agrees With <Attribute>`: another attribute moves with it in these exports, so the field could follow either. A
+  probe that changes one without the other settles it.
+- `Passed To <Class> <Offset> By <Function>`, `Passed From`: the same attribute agrees with a field of another class,
+  and the function reads one and writes the other, such as an iterator's copy of its plan object's flag. Name them alike.
+  `In A Merged Read` at the end means the function's reads there were merged, so it read a span that holds the field
+  rather than the field itself. When two fields of one class agree with the attribute, each gets the link.
+- Read By names the functions that use the field, which says what the flag changes at run time.
+
+Reviewing plan flags:
+
+- A plan can write a flag as 1 or 0, and then it is only compared when a `Plan Flag` line names it. Add a line for a
+  flag that is missing from the comparison.
+- Anything else that differs only between the queries that hold a value agrees with it too, such as a table's id or an
+  operator's size. Operator types (Logical Operator, Physical Operator) and execution mode often agree this way by
+  chance. Accept a field when a writer or reader says what it is, or when more traces agree, and reject the rest.
+- A flag needs two values, each in `Plan Minimum Traces` traces. Most flags take one value in ordinary queries, so they
+  are only found from probes that change them, such as those in `ProbeScripts/Plan Flags.sql`. Capture those before
+  concluding that a flag is not kept.
 
 ## Query the evidence
 
@@ -171,7 +231,7 @@ Other evidence terms:
 Known values are listed apart from the inferred fields, under Known Values Found in the report and `matches` in the
 evidence. Each has its size (8, 4, or 6 for a page) and its status against the layout:
 
-- `Holds 54321 From Probe Top`: the value and the probe or catalog entry it came from.
+- `Holds 54321 From Probe Top`: the value and the probe, catalog entry or plan node it came from.
 - `Constant`: the field kept the value. `Then 54320, 54319`: it moved on after holding it, so it is derived from the
   value, such as a count of rows still to return.
 - `Also Holds 65432 As Seek Value`: other probes put their own values in the same field, so it holds whatever the

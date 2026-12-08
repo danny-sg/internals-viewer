@@ -8,6 +8,7 @@ using InternalsViewer.Query.FullTrace.LayoutInference.Operators;
 using InternalsViewer.Query.FullTrace.LayoutInference.Output;
 using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.Plans;
 using Microsoft.Data.SqlClient;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference;
@@ -110,9 +111,11 @@ internal static class LayoutInferenceCommand
 
             TraceResult? result;
 
+            List<ExecutionPlan> plans;
+
             try
             {
-                result = await TraceExportLoader.LoadAsync(trace, symbols);
+                (result, plans) = await TraceExportLoader.LoadAsync(trace, symbols);
             }
             catch (Exception exception) when (exception is InvalidDataException or FormatException or OverflowException
                                                          or JsonException or IOException)
@@ -140,7 +143,23 @@ internal static class LayoutInferenceCommand
 
             var known = KnownValueFile.Read(trace);
 
-            new EvidenceCollector(result, definition, evidence, known).Collect(Path.GetFileNameWithoutExtension(trace));
+            var planValues = PlanValueReader.Read(plans, definition, known);
+
+            Console.WriteLine($"Looking for {planValues.Count} plan values");
+
+            var traceName = Path.GetFileNameWithoutExtension(trace);
+
+            var classifier = new ValueClassifier(result);
+
+            var functions = new FunctionLookup(result, definition);
+
+            new EvidenceCollector(result, evidence, [.. known, .. planValues], classifier, functions).Collect(traceName);
+
+            var nodes = PlanNodeReader.Read(plans, definition);
+
+            var (objectCount, repeatedCount) = new PlanNodeCollector(result, definition, evidence, classifier, functions, nodes).Collect(traceName);
+
+            Console.WriteLine($"Tied {objectCount} objects to {nodes.Count} plan nodes, {repeatedCount} node ids built more than once");
         }
 
         Directory.CreateDirectory(output);
@@ -155,7 +174,8 @@ internal static class LayoutInferenceCommand
 
             var bases = comparer.CompareBases(inferrer.InferBases());
 
-            var matches = comparer.CompareMatches(inferrer.InferMatches());
+            var matches = comparer.CompareMatches([.. inferrer.InferMatches(),
+                                                   .. new PlanAttributeInferrer(definition, evidence, inferrer).Infer()]);
 
             var files = ReportWriter.Write(output, evidence, comparisons, bases, matches);
 
@@ -238,7 +258,7 @@ internal static class LayoutInferenceCommand
 
         try
         {
-            if (await TraceExportLoader.LoadAsync(tracePath, symbols) is not { } result)
+            if ((await TraceExportLoader.LoadAsync(tracePath, symbols)).Trace is not { } result)
             {
                 Console.WriteLine($"No Full Trace in {tracePath}");
 

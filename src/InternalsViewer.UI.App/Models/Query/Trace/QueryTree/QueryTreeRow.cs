@@ -10,9 +10,15 @@ public sealed class QueryTreeRow
 
     public string Label { get; set; } = string.Empty;
 
+    public QueryTreeOuterLabel[] OuterLabels { get; set; } = [];
+
     public required string Name { get; init; }
 
     public string Detail { get; set; } = string.Empty;
+
+    public int MaximumNameLength { get; init; }
+
+    public int MaximumDetailLength { get; set; }
 
     public string? ValueName { get; init; }
 
@@ -58,13 +64,17 @@ public sealed class QueryTreeRow
 
     public bool IsListCollapsed { get; set; }
 
+    public bool IsInTab { get; set; }
+
     public Action? ToggleList { get; set; }
 
     public Action? Toggle { get; set; }
 
-    public Action? ExpandAll { get; set; }
+    public Action? OpenTab { get; set; }
 
-    public Action? CollapseAll { get; set; }
+    public Action? OpenObjectTab { get; set; }
+
+    public Action? OpenLabelTab { get; set; }
 
     public Action? Open { get; init; }
 
@@ -72,13 +82,17 @@ public sealed class QueryTreeRow
 
     public QueryTreeFieldMenu? FieldMenu { get; set; }
 
+    public Action? Embed { get; set; }
+
+    public Action? ClearEmbed { get; set; }
+
     public Action<bool>? Hover { get; init; }
+
+    public QueryTreeWatch? Watch { get; set; }
 
     public string OffsetText => Offset is { } offset ? $"+0x{offset:X}" : string.Empty;
 
     public bool IsNameOnly => Headings.Count == 0 && Cells.Count == 0 && Detail == Name;
 
     public int TableCellCount => Math.Max(0, Headings.Count - FirstCellHeading);
-
-    public bool HasTableDetail => Headings.Count < FirstCellHeading || Headings[FirstCellHeading - 1].Length > 0;
 }

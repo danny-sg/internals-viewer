@@ -51,7 +51,7 @@ public class LocatorHookBenchmarks
 
         var handleOffset = (ulong)layout.PageLocation.PageHandleBufferField.Offset;
 
-        var pageIdOffset = (ulong)layout.Buffer.PageIdField.Offset;
+        var pageIdOffset = (ulong)layout.Buffer.PageField.Offset;
 
         var fieldEnd = (int)Math.Max(handleOffset, pageIdOffset) + sizeof(ulong);
 

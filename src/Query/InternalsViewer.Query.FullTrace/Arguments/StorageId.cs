@@ -4,6 +4,9 @@ using InternalsViewer.Query.FullTrace.Arguments.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Arguments;
 
+/// <summary>
+/// Maps a storage identifier to a table or index name
+/// </summary>
 public sealed record StorageId(StorageIdType Type, AllocationUnit AllocationUnit)
 {
     private const string HoBtName = "HoBT";

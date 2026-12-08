@@ -8,7 +8,6 @@ public sealed record QueryTreeConnection(long Source,
                                          IReadOnlyList<QueryTreeLine> Lines,
                                          bool IsOutput = false,
                                          bool IsDotted = false,
-                                         bool HasArrow = false,
                                          int TargetRow = -1,
                                          long? From = null,
                                          long? To = null)

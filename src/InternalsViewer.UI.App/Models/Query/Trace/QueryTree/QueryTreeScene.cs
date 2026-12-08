@@ -33,7 +33,7 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public List<QueryTreeLabel> Labels { get; init; } = [];
 
-    public IReadOnlySet<long> ValuesHidden { get; init; } = new HashSet<long>();
+    public bool IsValueVisible { get; init; } = true;
 
     public QueryTreeLineage Lineage { get; init; } = QueryTreeLineage.Empty;
 
@@ -41,11 +41,25 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public List<QueryTreeEdge> Links { get; init; } = [];
 
-    public double OutputBandHeight { get; init; }
+    public double PinnedBandHeight { get; init; }
 
     public Dictionary<long, QueryTreeNode> NodesById => field ??= Nodes.DistinctBy(n => n.Id).ToDictionary(n => n.Id);
 
     public HashSet<QueryTreeLine> IdleLines => field ??= GetIdleLines();
+
+    public bool IsInPinnedBand(double y) => y < PinnedBandHeight;
+
+    public QueryTreeScene With(List<QueryTreeNode>? nodes = null, QueryTreeLineage? lineage = null, bool? isValueVisible = null)
+        => new(nodes ?? Nodes, Lines, Connections, Hops, Width, Height, Focus)
+        {
+            Containers = Containers,
+            Labels = Labels,
+            IsValueVisible = isValueVisible ?? IsValueVisible,
+            Lineage = lineage ?? Lineage,
+            Branches = Branches,
+            Links = Links,
+            PinnedBandHeight = PinnedBandHeight
+        };
 
     public ReadOnlySpan<QueryTreeHop> GetHops(QueryTreeLine line)
     {

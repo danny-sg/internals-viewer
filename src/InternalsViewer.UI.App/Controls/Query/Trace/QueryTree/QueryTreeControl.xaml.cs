@@ -13,6 +13,7 @@ using SkiaSharp;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
+using static InternalsViewer.UI.App.Controls.Query.Trace.QueryTree.QueryTreeTextMeasurer;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 
@@ -45,6 +46,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private const string SetStartText = "Set Start";
 
     private const string ClearStartText = "Clear Start";
+
+    private const string EmbedText = "Embed";
+
+    private const string ClearEmbedText = "Clear Embed";
+
+    private const string OpenInNewTabText = "Open in New Tab";
 
     private const string DefaultFieldsText = "Default";
 
@@ -178,6 +185,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeRow? HoveredRow { get; set; }
 
+    private QueryTreeLabelCell? HoveredLabel { get; set; }
+
     private QueryTreeConnection? HoveredConnection { get; set; }
 
     private QueryTreeConnection? SelectedConnection { get; set; }
@@ -193,6 +202,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private bool IsFlowFrameAttached { get; set; }
 
     private Point? HoverPoint { get; set; }
+
+    private QueryTreePinnedBand? PinnedBand { get; set; }
 
     private int FocusNode { get; set; } = -1;
 
@@ -244,33 +255,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private void ApplyTheme()
     {
-        Paints.Line = GetColour(LineProbe, Paints.Line);
-        Paints.Node = GetColour(NodeProbe, Paints.Node);
-        Paints.Value = GetColour(ValueProbe, Paints.Value);
-        Paints.Stage = GetColour(StageProbe, Paints.Stage);
-        Paints.Border = GetColour(BorderProbe, Paints.Border);
         Paints.Accent = GetColour(AccentProbe, Paints.Accent);
         Paints.Link = GetColour(LinkProbe, Paints.Link);
         Paints.Text = GetColour(TextProbe, Paints.Text);
         Paints.Heading = GetColour(HeadingProbe, Paints.Heading);
-        Paints.Current = GetColour(CurrentProbe, Paints.Current);
-        Paints.Output = GetColour(OutputProbe, Paints.Output);
-        Paints.OutputRow = GetColour(OutputRowProbe, Paints.OutputRow);
-        Paints.Panel = GetColour(PanelProbe, Paints.Panel);
-
-        Paints.Container = GetColour(ContainerProbe, Paints.Container);
-        Paints.Outside = GetColour(OutsideProbe, Paints.Outside);
-        Paints.Reference = GetColour(ReferenceProbe, Paints.Reference);
-        Paints.Route = GetColour(RouteProbe, Paints.Route);
-        Paints.RouteLine = GetColour(RouteLineProbe, Paints.RouteLine);
-        Paints.RouteSource = GetColour(RouteSourceProbe, Paints.RouteSource);
-        Paints.RouteSourceLine = GetColour(RouteSourceLineProbe, Paints.RouteSourceLine);
-        Paints.DataLine = GetColour(DataLineProbe, Paints.DataLine);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
         Paints.Step = GetColour(StepProbe, Paints.Step);
-        Paints.Progress = GetColour(ProgressProbe, Paints.Progress);
-        Paints.Active = GetColour(ActiveProbe, Paints.Active);
-        Paints.OutputBand = GetColour(OutputBandProbe, Paints.OutputBand);
 
         IndicatorOverlay.Paints.Apply(ActualTheme == ElementTheme.Dark, Paints.Accent);
     }
@@ -297,6 +287,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             HoveredRow = null;
         }
 
+        HoveredCell = null;
+
+        HoveredLabel = null;
+
         KeepPress(scene);
 
         HoveredConnection = FindConnection(scene, HoveredConnection);
@@ -304,6 +298,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         SelectedConnection = FindConnection(scene, SelectedConnection);
 
         Flow = scene is null ? QueryTreeFlow.Empty : new QueryTreeFlow(scene.Nodes, scene.Lineage);
+
+        UpdateChanges(scene);
 
         UpdateFlows(scene);
 
@@ -354,6 +350,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         IsRevealPending = false;
 
+        Focus(FocusState.Pointer);
+
         if (Indicator is { } indicator && IndicatorOverlay.Press(ToSkPoint(point.Position), indicator))
         {
             HideToolTip();
@@ -377,7 +375,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         ResizeWidth = ResizeNode?.Width ?? 0;
 
-        PressToggle = ResizeNode is null ? HitContainerToggle(point.Position) : null;
+        PressToggle = ResizeNode is null ? HitContainerAction(point.Position) : null;
 
         PressNode = PressToggle is null && ResizeNode is null ? HitTest(point.Position) : null;
 
@@ -450,6 +448,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var position = e.GetCurrentPoint(TreeCanvas).Position;
 
+        var hit = GetHit(position);
+
         if (ResizeNode is { } resized)
         {
             if (Math.Abs(ResizeWidth - resized.Width) >= 1)
@@ -457,17 +457,15 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 SetWidths(new Dictionary<long, double?> { [resized.Id] = ResizeWidth });
             }
         }
-        else if (!IsPanning && PressNode is { } node && ReferenceEquals(HitTest(position), node))
+        else if (!IsPanning && PressNode is { } node && ReferenceEquals(hit.Node, node))
         {
-            if (PressRow is { } row && ReferenceEquals(HitRow(node, position), row))
+            if (PressRow is { } row && ReferenceEquals(hit.Row, row))
             {
-                var label = HitLabel(node, row, position);
-
-                if (label is { ToggleList: { } toggleList })
+                if (HitBreakpoint(hit) is { } breakpoint)
                 {
-                    toggleList();
+                    breakpoint.ToggleBreakpoint();
                 }
-                else if (label is { LabelOpen: { } labelOpen })
+                else if (HitLabelCell(hit)?.Open is { } labelOpen)
                 {
                     labelOpen();
                 }
@@ -475,7 +473,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 {
                     toggle();
                 }
-                else if (HitCell(node, row, position) is { Open: { } openCell })
+                else if (HitCell(hit) is { Open: { } openCell })
                 {
                     openCell();
                 }
@@ -487,6 +485,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 {
                     row.Open?.Invoke();
                 }
+            }
+            else if (HitHeaderBreakpoint(node, position) is { } header)
+            {
+                header.ToggleBreakpoint();
             }
             else if (HitStep(node, position) is { } step)
             {
@@ -501,7 +503,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 node.Open?.Invoke();
             }
         }
-        else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerToggle(position), toggle))
+        else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerAction(position), toggle))
         {
             toggle();
         }
@@ -558,7 +560,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetHover(null, null);
 
+        SetHoveredCell(null);
+
+        SetHoveredLabel(null);
+
         SetHoveredConnection(null);
+
+        SetHoveredHeader(null, null);
 
         HideToolTip();
 
@@ -573,7 +581,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         {
             SetHover(null, null);
 
+            SetHoveredCell(null);
+
+            SetHoveredLabel(null);
+
             SetHoveredConnection(null);
+
+            SetHoveredHeader(null, null);
 
             HideToolTip();
 
@@ -582,31 +596,47 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return;
         }
 
-        var node = HitTest(position);
+        var hit = GetHit(position);
 
-        var row = HitRow(node, position);
+        var (node, row) = (hit.Node, hit.Row);
+
+        var cell = HitCell(hit);
+
+        var label = HitLabelCell(hit);
 
         SetHover(node, row);
 
+        SetHoveredCell(cell);
+
+        SetHoveredLabel(label);
+
         SetHoveredConnection(node is null ? HitConnection(position) : null);
+
+        UpdateHoveredHeader(node, row, position);
+
+        var breakpoint = HitContainerBreakpoint(position)
+                         ?? HitBreakpoint(hit)
+                         ?? (node is not null && row is null ? HitHeaderBreakpoint(node, position) : null);
 
         var step = node is not null && row is null ? HitStep(node, position) : null;
 
-        var open = step is { } hit
-            ? hit.Step
-            : row is null ? node?.Open : node is not null && HitCell(node, row, position) is { Open: { } cell } ? cell : row.Open;
+        var open = step is { } found
+            ? found.Step
+            : row is null ? node?.Open : cell is { Open: { } openCell } ? openCell : row.Open;
 
         var isValue = row is { IsData: true, Node: not null }
                       || node is not null && row is null && step is null && IsOnValue(node, position)
-                      || HitLabel(node, row, position) is not null;
+                      || label?.Open is not null;
 
         SetCursor(HitResizeEdge(position) is not null
                       ? InputSystemCursorShape.SizeWestEast
-                      : open is not null || isValue || HoveredConnection is not null
+                      : open is not null || isValue || breakpoint is not null || HoveredConnection is not null
                           ? InputSystemCursorShape.Hand
                           : InputSystemCursorShape.Arrow);
 
-        var toolTip = step?.ToolTip ?? row?.ToolTip ?? node?.ToolTip;
+        var toolTip = breakpoint is { } hitBreakpoint
+            ? hitBreakpoint.IsBreakpoint ? ClearBreakpointText : SetBreakpointText
+            : step?.ToolTip ?? row?.ToolTip ?? node?.ToolTip;
 
         if (toolTip is { Length: > 0 })
         {
@@ -636,19 +666,51 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         TreeCanvas.Invalidate();
     }
 
+    private void SetHoveredLabel(QueryTreeLabelCell? label)
+    {
+        if (label == HoveredLabel)
+        {
+            return;
+        }
+
+        HoveredLabel = label;
+
+        TreeCanvas.Invalidate();
+    }
+
     private QueryTreeNode? HitTest(Point position)
     {
-        if (Scene is not { } scene)
+        if (GetHitScene(position) is not ({ } scene, var point))
         {
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
+        return scene.Nodes.FirstOrDefault(n => Contains(point, n.X, n.Y, n.Width, n.Height));
+    }
 
-        return scene.Nodes.FirstOrDefault(n => point.X >= n.X
-                                               && point.X < n.X + n.Width
-                                               && point.Y >= n.Y
-                                               && point.Y < n.Y + n.Height);
+    private PointerHit GetHit(Point position)
+    {
+        var node = HitTest(position);
+
+        if (node is null || HitRow(node, position) is not { } row)
+        {
+            return new PointerHit(node, null);
+        }
+
+        var view = GetView(node);
+
+        var rect = GetNodeRect(node, view);
+
+        var unit = view.Zoom * view.Scale;
+
+        return new PointerHit(node, row)
+        {
+            Rect = rect,
+            Columns = Paints.Measurer.GetRowColumns(node, rect, unit),
+            X = (float)(position.X * view.Scale),
+            Unit = unit,
+            Zoom = view.Zoom
+        };
     }
 
     private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
@@ -664,14 +726,15 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         if (HitResizeEdge(position) is { } edge)
         {
-            SetWidths(new Dictionary<long, double?> { [edge.Id] = Math.Min(GetFitWidth(edge), GetFitLimit()) });
+            SetWidths(new Dictionary<long, double?> { [edge.Id] = Math.Min(Paints.Measurer.GetFitWidth(edge), GetFitLimit()) });
         }
-        else if (HitTest(position) is { } node
+        else if (GetHit(position) is { Node: { } node } hit
                  && IsResizable(node)
-                 && Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.RowsTop
-                 && !IsOnChevron(node, position))
+                 && ToContent(position, node).Y >= node.Y + node.RowsTop
+                 && !IsOnChevron(node, position)
+                 && HitBreakpoint(hit) is null)
         {
-            var width = Math.Min(GetFitWidth(node, HitRow(node, position)), GetFitLimit());
+            var width = Math.Min(Paints.Measurer.GetFitWidth(node, hit.Row), GetFitLimit());
 
             if (width > node.Width)
             {
@@ -695,12 +758,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeNode? HitResizeEdge(Point position)
     {
-        if (Scene is not { } scene)
+        if (GetHitScene(position) is not ({ } scene, var point))
         {
             return null;
         }
-
-        var point = Viewport.ToContent(position.X, position.Y);
 
         return scene.Nodes.FirstOrDefault(n => IsResizable(n)
                                                && point.X >= n.X + n.Width - ResizeInside / Viewport.Zoom
@@ -711,19 +772,58 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeContainer? HitContainer(Point position)
     {
+        if (GetHitScene(position) is not ({ } scene, var point))
+        {
+            return null;
+        }
+
+        var index = scene.Containers.FindLastIndex(c => Contains(point, c.X, c.Y, c.Width, c.Height));
+
+        return index >= 0 ? scene.Containers[index] : null;
+    }
+
+    private static bool Contains(SKPoint point, double x, double y, double width, double height)
+        => point.X >= x && point.X < x + width && point.Y >= y && point.Y < y + height;
+
+    private QueryTreePinnedBand? GetPinnedBand()
+    {
+        if (Scene is not { PinnedBandHeight: > 0 } scene)
+        {
+            return null;
+        }
+
+        var (x, y) = ((double)Viewport.OffsetX / Viewport.Zoom, (double)Viewport.OffsetY / Viewport.Zoom);
+
+        if (PinnedBand is not { } band || !ReferenceEquals(band.Scene, scene) || band.ShiftX != x || band.ShiftY != y)
+        {
+            PinnedBand = new QueryTreePinnedBand(scene, x, y);
+        }
+
+        return PinnedBand;
+    }
+
+    private bool IsPinned(QueryTreeNode node) => Scene?.IsInPinnedBand(node.Y) == true;
+
+    private SKPoint ToPinnedContent(Point position) => new((float)(position.X / Viewport.Zoom), (float)(position.Y / Viewport.Zoom));
+
+    private SKPoint ToContent(Point position, QueryTreeNode node)
+        => IsPinned(node) ? ToPinnedContent(position) : Viewport.ToContent(position.X, position.Y);
+
+    private (QueryTreeScene Scene, SKPoint Point)? GetHitScene(Point position)
+    {
         if (Scene is not { } scene)
         {
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
+        if (GetPinnedBand() is not { } band)
+        {
+            return (scene, Viewport.ToContent(position.X, position.Y));
+        }
 
-        var index = scene.Containers.FindLastIndex(c => point.X >= c.X
-                                                        && point.X < c.X + c.Width
-                                                        && point.Y >= c.Y
-                                                        && point.Y < c.Y + c.Height);
+        var pinned = ToPinnedContent(position);
 
-        return index >= 0 ? scene.Containers[index] : null;
+        return scene.IsInPinnedBand(pinned.Y) ? (band.Band, pinned) : (band.Tree, Viewport.ToContent(position.X, position.Y));
     }
 
     private static QueryTreeConnection? FindConnection(QueryTreeScene? scene, QueryTreeConnection? connection)
@@ -748,12 +848,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeConnection? HitConnection(Point position)
     {
-        if (Scene is not { } scene)
+        if (GetHitScene(position) is not ({ } scene, var point))
         {
             return null;
         }
-
-        var point = Viewport.ToContent(position.X, position.Y);
 
         var nearest = LineHitDistance / Viewport.Zoom;
 
@@ -791,17 +889,15 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private Action? HitContainerToggle(Point position)
     {
-        if (Scene is not { } scene)
+        if (GetHitScene(position) is not ({ } scene, var point))
         {
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
-
         return scene.Containers.FindLast(c => c.Toggle is not null
                                               && point.Y >= c.Y
                                               && point.Y < c.Y + QueryTreeNode.OperatorHeight
-                                              && point.X >= c.X + c.Width - QueryTreeNode.ChevronSpace - ChevronMargin
+                                              && IsOnChevron(point.X, c.X + c.Width)
                                               && point.X < c.X + c.Width).Toggle;
     }
 
@@ -874,7 +970,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             FlowFades.Remove(key);
         }
 
-        SetFlowFrameAttached(FlowFades.Values.Any(f => f.Fade.IsFading(now)));
+        SetFlowFrameAttached(IsFading(now));
     }
 
     private static (long Source, int Row, long Target, int TargetRow) GetFlowKey(QueryTreeConnection connection)
@@ -905,7 +1001,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var now = Environment.TickCount64;
 
-        if (!FlowFades.Values.Any(f => f.Fade.IsFading(now)))
+        if (!IsFading(now))
         {
             SetFlowFrameAttached(false);
         }
@@ -918,7 +1014,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
+        var point = ToContent(position, node);
 
         var top = node.Y + node.TitleTop;
 
@@ -931,51 +1027,46 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        return point.X < back ? (GetStep(node, node.StepBack), StepBackText) : (GetStep(node, node.Step), StepForwardText);
+        return point.X < back ? (GetStep(node.StepBack), StepBackText) : (GetStep(node.Step), StepForwardText);
     }
 
-    private Action? GetStep(QueryTreeNode node, Action? step) => Scene?.ValuesHidden.Contains(node.Id) == true ? null : step;
+    private Action? GetStep(Action? step) => Scene?.IsValueVisible == false ? null : step;
 
     private bool IsOnValue(QueryTreeNode node, Point position)
-        => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }
-           && Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.ActivitySpace + HeaderHeight;
+        => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 } && IsBelowTitle(node, position);
 
-    private QueryTreeRow? HitLabel(QueryTreeNode? node, QueryTreeRow? row, Point position)
+    private static QueryTreeLabelCell? HitLabelCell(in PointerHit hit)
     {
-        if (node is null || row is null || GetLabelRow(node, row) is not { } labelled)
+        if (hit is not { Node: { } node, Row: { } row } || GetRowIndex(node, row) is not (>= 0 and var index))
         {
             return null;
         }
 
-        var view = GetView();
+        for (var column = 0; column < row.Depth; column++)
+        {
+            if (hit.X >= GetCellLeft(hit.Rect, hit.Columns, column) && hit.X < hit.Columns.GetLine(column))
+            {
+                return QueryTreeRowLabel.GetLabelIndex(node.Rows, index, column) is >= 0 and var label
+                    ? new QueryTreeLabelCell(node.Rows[label], column)
+                    : null;
+            }
+        }
 
-        var rect = GetNodeRect(node, view);
-
-        var columns = GetRowColumns(node, rect, view.Zoom * view.Scale);
-
-        var x = (float)(position.X * view.Scale);
-
-        var left = labelled.Depth > 1 ? columns.GetLine(labelled.Depth - 2) : rect.Left;
-
-        return x >= left && x < columns.GetLine(labelled.Depth - 1) ? labelled : null;
+        return null;
     }
 
-    private QueryTreeCell? HitCell(QueryTreeNode node, QueryTreeRow row, Point position)
+    private static QueryTreeCell? HitCell(in PointerHit hit)
     {
-        if (row.Cells.Count == 0)
+        if (hit.Row is not { Cells.Count: > 0 } row)
         {
             return null;
         }
 
-        var view = GetView();
-
-        var columns = GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
-
-        var x = (float)(position.X * view.Scale);
+        var columns = hit.Columns;
 
         for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
         {
-            if (x >= columns.Cells[row.Depth][cell] && x < columns.GetCellRight(row.Depth, cell))
+            if (hit.X >= columns.Cells[row.Depth][cell] && hit.X < columns.GetCellRight(row.Depth, cell))
             {
                 return row.Cells[cell];
             }
@@ -1005,8 +1096,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             : null;
     }
 
-    private bool IsOnChevron(QueryTreeNode node, Point position)
-        => Viewport.ToContent(position.X, position.Y).X >= node.X + node.Width - QueryTreeNode.ChevronSpace - ChevronMargin;
+    private bool IsOnChevron(QueryTreeNode node, Point position) => IsOnChevron(ToContent(position, node).X, node.X + node.Width);
+
+    private static bool IsOnChevron(double x, double right) => x >= right - QueryTreeNode.ChevronSpace - ChevronMargin;
 
     private QueryTreeRow? HitRow(QueryTreeNode? node, Point position)
     {
@@ -1015,7 +1107,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        var point = Viewport.ToContent(position.X, position.Y);
+        var point = ToContent(position, node);
 
         var offset = point.Y - node.Y - node.RowsTop;
 
@@ -1101,22 +1193,28 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var menu = new MenuFlyout();
 
-        var node = HitTest(point);
+        var hit = GetHit(point);
 
-        var row = HitRow(node, point);
+        var (node, row) = (hit.Node, hit.Row);
 
         var container = node is null ? HitContainer(point) : null;
 
+        var label = HitLabelCell(hit);
+
         if (node is not null && row is not null)
         {
-            if (row.Toggle is { } toggle)
+            if (row is { IsInTab: false, Toggle: { } toggle })
             {
                 AddCollapseItems(menu, row.IsCollapsed, toggle, null, null);
             }
-            else if (GetLabelRow(node, row) is { ToggleList: { } toggleList } list)
+            else if (row.Toggle is null && GetLabelRow(node, row) is { ToggleList: { } toggleList } list)
             {
                 AddCollapseItems(menu, list.IsListCollapsed, toggleList, null, null);
             }
+
+            AddTabItem(menu, label is { } cell ? cell.OpenTab : row.OpenTab ?? row.OpenObjectTab);
+
+            AddEmbedItems(menu, row);
         }
         else if (node is not null)
         {
@@ -1131,7 +1229,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
         else if (container is { } found)
         {
-            AddCollapseItems(menu, found.IsCollapsed, found.Toggle, found.ExpandAll, found.CollapseAll);
+            if (!found.IsInTab)
+            {
+                AddCollapseItems(menu, found.IsCollapsed, found.Toggle, found.ExpandAll, found.CollapseAll);
+            }
+
+            AddTabItem(menu, found.OpenTab);
         }
 
         if (node is not null)
@@ -1139,7 +1242,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             AddStartItems(menu, node);
         }
 
-        if ((row?.FieldMenu ?? node?.FieldMenu) is { } fields)
+        if ((label is { IsInner: false } outer ? outer.FieldMenu : row?.FieldMenu ?? node?.FieldMenu) is { } fields)
         {
             AddFieldItems(menu, fields);
         }
@@ -1171,7 +1274,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             }
         }
 
-        if (GetCopy(point, node, row, container) is { } copy)
+        if (GetCopy(point, hit, container) is { } copy)
         {
             if (menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)
             {
@@ -1196,7 +1299,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         e.Handled = true;
     }
 
-    private Func<string>? GetCopy(Point position, QueryTreeNode? node, QueryTreeRow? row, QueryTreeContainer? container)
+    private Func<string>? GetCopy(Point position, in PointerHit hit, QueryTreeContainer? container)
     {
         if (Scene is not { Nodes.Count: > 0 } scene)
         {
@@ -1210,12 +1313,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return () => text.GetText(found);
         }
 
-        if (node is null)
+        if (hit.Node is not { } node)
         {
             return text.GetText;
         }
 
-        if (row is null)
+        if (hit.Row is not { } row)
         {
             if (text.GetDetail(node) is { } detail && IsBelowTitle(node, position))
             {
@@ -1225,75 +1328,69 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return () => text.GetText(node);
         }
 
-        if (HitBlock(node, GetRowIndex(node, row), position) is var (first, count))
+        if (HitBlock(hit, node, GetRowIndex(node, row)) is var (first, count))
         {
             return () => text.GetRowsText(node, first, count);
         }
 
-        if (HitCell(node, row, position) is { } cell)
+        if (HitCell(hit) is { } cell)
         {
             return () => cell.Text;
         }
 
-        if (IsOnRowValue(node, row, position) && text.GetValue(node, row) is { } value)
+        if (IsOnRowValue(hit, row) && text.GetValue(row) is { } value)
         {
             return () => value;
         }
 
-        return () => text.GetRowText(node, row);
+        return () => text.GetRowText(row);
     }
 
     private bool IsBelowTitle(QueryTreeNode node, Point position)
-        => Viewport.ToContent(position.X, position.Y).Y >= node.Y + node.ActivitySpace + HeaderHeight;
+        => ToContent(position, node).Y >= node.Y + node.ActivitySpace + HeaderHeight;
 
-    private (int First, int Count)? HitBlock(QueryTreeNode node, int index, Point position)
+    private static (int First, int Count)? HitBlock(in PointerHit hit, QueryTreeNode node, int index)
     {
-        var view = GetView();
-
-        var rect = GetNodeRect(node, view);
-
-        var columns = GetRowColumns(node, rect, view.Zoom * view.Scale);
-
-        var x = (float)(position.X * view.Scale);
+        var (rect, columns, x) = (hit.Rect, hit.Columns, hit.X);
 
         for (var start = index; start >= 0; start--)
         {
             var row = node.Rows[start];
 
-            var (depth, span) = row.Headings.Count > 0
-                ? (row.Depth, GetTableSpan(node, start))
-                : row is { Label.Length: > 0, Depth: > 0 }
-                    ? (row.Depth - 1, QueryTreeRowLabel.GetSpan(node.Rows, start))
-                    : (-1, 0);
+            if (row.Headings.Count > 0)
+            {
+                var span = GetTableSpan(node, start);
 
-            if (depth < 0 || index >= start + span)
+                if (index < start + span
+                    && (start == index || (x >= GetCellLeft(rect, columns, row.Depth) && x < columns.GetLine(row.Depth))))
+                {
+                    return (start, span);
+                }
+
+                continue;
+            }
+
+            if (row is not { Label.Length: > 0, Depth: > 0 })
             {
                 continue;
             }
 
-            if ((start == index && row.Headings.Count > 0)
-                || (x >= GetCellLeft(rect, columns, depth) && x < columns.GetLine(depth)))
+            for (var column = Math.Max(QueryTreeRowLabel.GetFirstColumn(row), 0); column < row.Depth; column++)
             {
-                return (start, span);
+                var span = QueryTreeRowLabel.GetSpan(node.Rows, start, column);
+
+                if (index < start + span && x >= GetCellLeft(rect, columns, column) && x < columns.GetLine(column))
+                {
+                    return (start, span);
+                }
             }
         }
 
         return null;
     }
 
-    private bool IsOnRowValue(QueryTreeNode node, QueryTreeRow row, Point position)
-    {
-        if (row.IsValue || row.IsNameOnly)
-        {
-            return row.IsValue;
-        }
-
-        var view = GetView();
-
-        var columns = GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
-
-        return position.X * view.Scale >= columns.GetLine(row.Depth);
-    }
+    private static bool IsOnRowValue(in PointerHit hit, QueryTreeRow row)
+        => row.IsValue || (!row.IsNameOnly && hit.X >= hit.Columns.GetLine(row.Depth));
 
     private static void AddCollapseItems(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)
     {
@@ -1318,6 +1415,18 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
     }
 
+    private static void AddTabItem(MenuFlyout menu, Action? openTab)
+    {
+        if (openTab is null)
+        {
+            return;
+        }
+
+        menu.Items.Add(MenuItems.Create(OpenInNewTabText, openTab));
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+    }
+
     private static void AddStartItems(MenuFlyout menu, QueryTreeNode node)
     {
         if (node.SetStart is { } setStart)
@@ -1328,6 +1437,24 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         if (node.ClearStart is { } clearStart)
         {
             menu.Items.Add(MenuItems.Create(ClearStartText, clearStart));
+        }
+
+        if (menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
+    }
+
+    private static void AddEmbedItems(MenuFlyout menu, QueryTreeRow row)
+    {
+        if (row.Embed is { } embed)
+        {
+            menu.Items.Add(MenuItems.Create(EmbedText, embed));
+        }
+
+        if (row.ClearEmbed is { } clearEmbed)
+        {
+            menu.Items.Add(MenuItems.Create(ClearEmbedText, clearEmbed));
         }
 
         if (menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)
@@ -1436,4 +1563,17 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private static void OnProgressChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((QueryTreeControl)d).TreeCanvas.Invalidate();
+
+    private readonly record struct PointerHit(QueryTreeNode? Node, QueryTreeRow? Row)
+    {
+        public SKRect Rect { get; init; }
+
+        public RowColumns Columns { get; init; }
+
+        public float X { get; init; }
+
+        public float Unit { get; init; }
+
+        public float Zoom { get; init; }
+    }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
@@ -32,6 +33,22 @@ internal sealed class InferenceDefinition
 
     private const string BatchKey = "Batch";
 
+    private const string PlanDoubleKey = "Plan Double";
+
+    private const string PlanMinimumNumberKey = "Plan Minimum Number";
+
+    private const string PlanMinimumDoubleKey = "Plan Minimum Double";
+
+    private const string PlanMinimumDigitsKey = "Plan Minimum Digits";
+
+    private const string PlanNodeKey = "Plan Node";
+
+    private const string PlanNodeLinkKey = "Plan Node Link";
+
+    private const string PlanFlagKey = "Plan Flag";
+
+    private const string PlanMinimumTracesKey = "Plan Minimum Traces";
+
     private const char PatternSeparator = ',';
 
     private const string ScopeSeparator = "::";
@@ -62,7 +79,15 @@ internal sealed class InferenceDefinition
                                 List<string> allowedPhrases,
                                 Dictionary<string, string> abbreviations,
                                 List<GlobPattern> operators,
-                                string batchFunction)
+                                string batchFunction,
+                                List<GlobPattern> planDoubles,
+                                ulong planMinimumNumber,
+                                double planMinimumDouble,
+                                int planMinimumDigits,
+                                List<PlanNodeRule> planNodes,
+                                List<PlanNodeRule> planNodeLinks,
+                                List<GlobPattern> planFlags,
+                                int planMinimumTraces)
     {
         Names = names;
 
@@ -89,11 +114,35 @@ internal sealed class InferenceDefinition
         Operators = operators;
 
         BatchFunction = batchFunction;
+
+        PlanDoubles = planDoubles;
+
+        PlanMinimumNumber = planMinimumNumber;
+
+        PlanMinimumDouble = planMinimumDouble;
+
+        PlanMinimumDigits = planMinimumDigits;
+
+        PlanNodes = planNodes;
+
+        PlanNodeLinks = planNodeLinks;
+
+        PlanFlags = planFlags;
+
+        PlanMinimumTraces = planMinimumTraces;
     }
 
     public string OperatorText => string.Join(PatternSeparator, Operators.Select(o => o.Text));
 
     public string BatchFunction { get; }
+
+    public ulong PlanMinimumNumber { get; }
+
+    public double PlanMinimumDouble { get; }
+
+    public int PlanMinimumDigits { get; }
+
+    public int PlanMinimumTraces { get; }
 
     private List<NameRule> Names { get; }
 
@@ -118,6 +167,14 @@ internal sealed class InferenceDefinition
     private Dictionary<string, string> Abbreviations { get; }
 
     private List<GlobPattern> Operators { get; }
+
+    private List<GlobPattern> PlanDoubles { get; }
+
+    private List<PlanNodeRule> PlanNodes { get; }
+
+    private List<PlanNodeRule> PlanNodeLinks { get; }
+
+    private List<GlobPattern> PlanFlags { get; }
 
     public static InferenceDefinition Read(string path)
     {
@@ -146,6 +203,22 @@ internal sealed class InferenceDefinition
         var operators = new List<GlobPattern>();
 
         var batchFunction = string.Empty;
+
+        var planDoubles = new List<GlobPattern>();
+
+        ulong? planMinimumNumber = null;
+
+        double? planMinimumDouble = null;
+
+        int? planMinimumDigits = null;
+
+        var planNodes = new List<PlanNodeRule>();
+
+        var planNodeLinks = new List<PlanNodeRule>();
+
+        var planFlags = new List<GlobPattern>();
+
+        int? planMinimumTraces = null;
 
         foreach (var line in File.ReadLines(path))
         {
@@ -210,6 +283,38 @@ internal sealed class InferenceDefinition
                     batchFunction = columns[1];
                     break;
 
+                case PlanDoubleKey when columns.Length == WordColumnCount:
+                    planDoubles.Add(GlobPattern.Parse(columns[1]));
+                    break;
+
+                case PlanMinimumNumberKey when columns.Length == WordColumnCount:
+                    planMinimumNumber = ulong.Parse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture);
+                    break;
+
+                case PlanMinimumDoubleKey when columns.Length == WordColumnCount:
+                    planMinimumDouble = double.Parse(columns[1], NumberStyles.Float, CultureInfo.InvariantCulture);
+                    break;
+
+                case PlanMinimumDigitsKey when columns.Length == WordColumnCount:
+                    planMinimumDigits = int.Parse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture);
+                    break;
+
+                case PlanNodeKey when columns.Length == NameColumnCount:
+                    planNodes.Add(new PlanNodeRule(GlobPattern.Parse(columns[1]), columns[2]));
+                    break;
+
+                case PlanNodeLinkKey when columns.Length == NameColumnCount:
+                    planNodeLinks.Add(new PlanNodeRule(GlobPattern.Parse(columns[1]), columns[2]));
+                    break;
+
+                case PlanFlagKey when columns.Length == WordColumnCount:
+                    planFlags.Add(GlobPattern.Parse(columns[1]));
+                    break;
+
+                case PlanMinimumTracesKey when columns.Length == WordColumnCount:
+                    planMinimumTraces = int.Parse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture);
+                    break;
+
                 default:
                     throw new InvalidDataException($"Unknown inference rule: {line}");
             }
@@ -227,7 +332,15 @@ internal sealed class InferenceDefinition
                                        allowedPhrases,
                                        abbreviations,
                                        operators,
-                                       batchFunction);
+                                       batchFunction,
+                                       planDoubles,
+                                       planMinimumNumber ?? throw GetMissingRule(path, PlanMinimumNumberKey),
+                                       planMinimumDouble ?? throw GetMissingRule(path, PlanMinimumDoubleKey),
+                                       planMinimumDigits ?? throw GetMissingRule(path, PlanMinimumDigitsKey),
+                                       planNodes,
+                                       planNodeLinks,
+                                       planFlags,
+                                       planMinimumTraces ?? throw GetMissingRule(path, PlanMinimumTracesKey));
     }
 
     public static string GetWords(string text)
@@ -286,6 +399,14 @@ internal sealed class InferenceDefinition
     public bool IsSkippedWriter(string symbol) => SkippedWriters.Exists(p => p.Matches(symbol));
 
     public bool IsOperator(string className) => Operators.Exists(p => p.Matches(className));
+
+    public bool IsPlanDouble(string attribute) => PlanDoubles.Exists(p => p.Matches(attribute));
+
+    public string? GetPlanNodeField(string className) => PlanNodes.Find(r => r.Class.Matches(className))?.Field;
+
+    public string? GetPlanNodeLinkField(string className) => PlanNodeLinks.Find(r => r.Class.Matches(className))?.Field;
+
+    public bool IsPlanFlag(string attribute) => PlanFlags.Exists(p => p.Matches(attribute));
 
     private string? GetActedType(string function, List<string> verbs)
     {
@@ -356,6 +477,8 @@ internal sealed class InferenceDefinition
     private static bool IsPhraseAt(List<string> words, int index, string[] phrase)
         => index + phrase.Length <= words.Count && words.GetRange(index, phrase.Length).SequenceEqual(phrase, StringComparer.Ordinal);
 
+    private static InvalidDataException GetMissingRule(string path, string key) => new($"{path} has no {key} rule");
+
     private static bool IsWordStart(string text, int index)
         => char.IsLower(text[index - 1])
            || char.IsDigit(text[index - 1])
@@ -377,4 +500,6 @@ internal sealed class InferenceDefinition
         => classNames.Select(c => rules.Find(r => r.Class.Matches(c))?.Name).FirstOrDefault(n => n is not null);
 
     private sealed record NameRule(GlobPattern Class, string Name);
+
+    private sealed record PlanNodeRule(GlobPattern Class, string Field);
 }

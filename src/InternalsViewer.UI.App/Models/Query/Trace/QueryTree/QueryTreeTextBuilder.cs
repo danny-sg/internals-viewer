@@ -97,19 +97,19 @@ public sealed class QueryTreeTextBuilder
         return string.Join(Environment.NewLine, Lines.Select(l => l.TrimEnd()));
     }
 
-    public string GetRowText(QueryTreeNode node, QueryTreeRow row)
+    public string GetRowText(QueryTreeRow row)
     {
-        string[] parts = [row.IsValue ? string.Empty : row.Name, GetValue(node, row) ?? string.Empty, .. row.Cells.Select(c => c.Text)];
+        string[] parts = [row.IsValue ? string.Empty : row.Name, GetValue(row) ?? string.Empty, .. row.Cells.Select(c => c.Text)];
 
         return string.Join(Separator, parts.Where(p => p.Length > 0));
     }
 
-    public string? GetValue(QueryTreeNode node, QueryTreeRow row)
-        => row.Detail.Length > 0 && !row.IsNameOnly && (IsValueVisible(node) || !row.IsData) ? row.Detail : null;
+    public string? GetValue(QueryTreeRow row)
+        => row.Detail.Length > 0 && !row.IsNameOnly && (Scene.IsValueVisible || !row.IsData) ? row.Detail : null;
 
     public string? GetDetail(QueryTreeNode node)
-        => node is { IsStage: false, IsOutside: false, Rows.Count: 0, Operator: null, Detail.Length: > 0 }
-           && (IsValueVisible(node) || !node.IsData)
+        => node is { IsStage: false, Rows.Count: 0, Operator: null, Detail.Length: > 0 }
+           && (Scene.IsValueVisible || !node.IsData)
             ? node.Detail
             : null;
 
@@ -236,8 +236,6 @@ public sealed class QueryTreeTextBuilder
 
         return builder.ToString().TrimEnd();
     }
-
-    private bool IsValueVisible(QueryTreeNode node) => !Scene.ValuesHidden.Contains(node.Id);
 
     private bool IsInScope(long node) => Scope is null || Scope.Contains(node);
 
@@ -414,6 +412,13 @@ public sealed class QueryTreeTextBuilder
 
             if (isLabelled)
             {
+                for (var outer = row.OuterLabels.Length - 1; outer >= 0; outer--)
+                {
+                    Add(new RowEntry(-1, level - 2 - outer, string.Empty, string.Empty, row.OuterLabels[outer].Text, null, [], []),
+                        roots,
+                        stack);
+                }
+
                 Add(new RowEntry(-1, level - 1, row.OffsetText, string.Empty, row.Label, null, [], []), roots, stack);
             }
 
@@ -441,7 +446,7 @@ public sealed class QueryTreeTextBuilder
                 continue;
             }
 
-            var value = GetValue(node, row);
+            var value = GetValue(row);
 
             Add(row.IsValue
                     ? new RowEntry(index, level, offset, row.Index, value ?? string.Empty, null, [], nodes)

@@ -1,23 +1,37 @@
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Engine.Database.Enums;
+using InternalsViewer.Internals.Engine.Records.CdRecordType;
+using InternalsViewer.Internals.Metadata.Internals;
+using InternalsViewer.Internals.Metadata.Internals.Tables;
 using InternalsViewer.Query.FullTrace.Arguments.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Arguments;
 
+/// <summary>
+/// Maps storage identifiers to names and column metadata
+/// </summary>
 public sealed class StorageIdMap
 {
     private const ulong SmallestId = 1UL << 32;
 
-    private StorageIdMap(Dictionary<ulong, StorageId> ids, Dictionary<int, string> objectNames, Func<int, int, string?> getColumnName)
+    private StorageIdMap(Dictionary<ulong, StorageId> ids,
+                         Dictionary<int, string> objectNames,
+                         Func<int, int, string?> getColumnName,
+                         ILookup<long, InternalColumnLayout> columnLayouts)
     {
         Ids = ids;
 
         ObjectNames = objectNames;
 
         ColumnNames = getColumnName;
+
+        ColumnLayouts = columnLayouts;
     }
 
-    public static StorageIdMap Empty { get; } = new([], [], (_, _) => null);
+    public static StorageIdMap Empty { get; } = new([], [], (_, _) => null, NoColumnLayouts);
+
+    private static ILookup<long, InternalColumnLayout> NoColumnLayouts
+        => Enumerable.Empty<InternalColumnLayout>().ToLookup(c => c.PartitionId);
 
     private Dictionary<ulong, StorageId> Ids { get; }
 
@@ -25,7 +39,11 @@ public sealed class StorageIdMap
 
     private Func<int, int, string?> ColumnNames { get; }
 
-    public static StorageIdMap Build(IEnumerable<AllocationUnit> allocationUnits, Func<int, int, string?>? getColumnName = null)
+    private ILookup<long, InternalColumnLayout> ColumnLayouts { get; }
+
+    public static StorageIdMap Build(IEnumerable<AllocationUnit> allocationUnits,
+                                     Func<int, int, string?>? getColumnName = null,
+                                     ILookup<long, InternalColumnLayout>? columnLayouts = null)
     {
         var named = allocationUnits.Where(a => a.TableName.Length > 0).ToList();
 
@@ -42,7 +60,7 @@ public sealed class StorageIdMap
             objectNames.TryAdd(allocationUnit.ObjectId, StorageId.GetTableName(allocationUnit));
         }
 
-        return new StorageIdMap(ids, objectNames, getColumnName ?? ((_, _) => null));
+        return new StorageIdMap(ids, objectNames, getColumnName ?? ((_, _) => null), columnLayouts ?? NoColumnLayouts);
     }
 
     public StorageId? GetHoBt(ulong hobtId)
@@ -52,6 +70,15 @@ public sealed class StorageIdMap
 
     public string? GetColumnName(ulong hobtId, int columnId)
         => GetHoBt(hobtId) is { } hobt ? ColumnNames(hobt.AllocationUnit.ObjectId, columnId) : null;
+
+    public TypeInfo? GetKeyType(ulong hobtId, int keyOrdinal)
+        => GetHoBt(hobtId) is not null
+           && ColumnLayouts[(long)hobtId].FirstOrDefault(c => c.KeyOrdinal == keyOrdinal) is { } column
+            ? column.TypeInfo.ToTypeInfo()
+            : null;
+
+    public bool IsCompressed(ulong hobtId)
+        => GetHoBt(hobtId) is { AllocationUnit.CompressionType: CompressionType.Row or CompressionType.Page };
 
     public StorageId? GetStorageId(ulong value) => value >= SmallestId ? Ids.GetValueOrDefault(value) : null;
 }

@@ -3,7 +3,6 @@ using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGeometry;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
-using Area = (double Left, double Top, double Right, double Bottom);
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
@@ -43,7 +42,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         }
     }
 
-    public Area GetBounds(List<QueryTreeNode> members)
+    public QueryTreeArea GetBounds(List<QueryTreeNode> members)
     {
         var ids = members.Select(n => n.Id).ToHashSet();
 
@@ -53,11 +52,8 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 
         var ys = members.SelectMany(n => new[] { n.Y, n.Y + n.Height }).Concat(lines.SelectMany(l => new[] { l.Y1, l.Y2 })).ToList();
 
-        return (xs.Min() - PanelPadding, ys.Min() - PanelPadding, xs.Max() + PanelPadding, ys.Max() + PanelPadding);
+        return new(xs.Min() - PanelPadding, ys.Min() - PanelPadding, xs.Max() + PanelPadding, ys.Max() + PanelPadding);
     }
-
-    public Dictionary<long, QueryTreePanel> GetContainerAreas()
-        => Containers.ToDictionary(c => c.Key, c => new QueryTreePanel(c.Value.X, c.Value.Y, c.Value.Width, c.Value.Height));
 
     public QueryTreeScene Build(double width,
                                 double height,
@@ -66,7 +62,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                 HashSet<QueryTreeConnection> links,
                                 List<QueryTreeEdge> branches,
                                 List<QueryTreeEdge> nodeLinks,
-                                double outputBandHeight = 0)
+                                double pinnedBandHeight = 0)
     {
         var right = Lines.Select(l => Math.Max(l.X1, l.X2))
                          .Concat(Nodes.Select(n => n.X + n.Width))
@@ -88,7 +84,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
             Lineage = lineage,
             Branches = branches,
             Links = nodeLinks,
-            OutputBandHeight = outputBandHeight
+            PinnedBandHeight = pinnedBandHeight
         };
     }
 
@@ -112,7 +108,11 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                       root?.ToggleContainer,
                                       root?.IsContainerCollapsed == true,
                                       isPanel,
-                                      isPanel ? null : root?.ContainerColour);
+                                      isPanel ? null : root?.ContainerColour,
+                                      root?.OpenContainerTab,
+                                      root?.IsContainerInTab == true,
+                                      isPanel ? null : root?.ContainerBadge,
+                                      isPanel ? null : root?.ContainerWatch);
     }
 
     private static (long X, long Y) GetPoint(double x, double y) => ((long)Math.Round(x * 2), (long)Math.Round(y * 2));
@@ -143,11 +143,11 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 
         foreach (var (line, connection) in horizontal)
         {
-            var (left, right) = (Math.Min(line.X1, line.X2), Math.Max(line.X1, line.X2));
+            var (left, right) = GetSpan(line.X1, line.X2);
 
             foreach (var (across, other) in vertical)
             {
-                var (top, bottom) = (Math.Min(across.Y1, across.Y2), Math.Max(across.Y1, across.Y2));
+                var (top, bottom) = GetSpan(across.Y1, across.Y2);
 
                 var isCrossing = across.X1 > left + QueryTreeHop.Radius
                                  && across.X1 < right - QueryTreeHop.Radius

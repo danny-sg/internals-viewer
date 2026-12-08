@@ -33,6 +33,5 @@ public class QueryTreeShapeTests
                    Detail = string.Empty,
                    Rows = [.. values.Select(v => new QueryTreeRow { Name = "Value", Detail = v })]
                },
-               parent,
-               false);
+               parent);
 }

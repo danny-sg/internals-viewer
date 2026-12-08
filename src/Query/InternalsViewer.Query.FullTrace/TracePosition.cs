@@ -55,6 +55,8 @@ public readonly record struct TracePosition : IComparable<TracePosition>
 
     public TracePosition Next => new(Sequence, Steps + 1);
 
+    public TracePosition Previous => Steps > 0 ? new(Sequence, Steps - 1) : Sequence > 0 ? new(Sequence - 1, StepMask) : this;
+
     private ulong Value { get; }
 
     public static bool operator <(TracePosition left, TracePosition right) 

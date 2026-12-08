@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using InternalsViewer.Internals.Metadata.Internals;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
@@ -13,7 +14,7 @@ using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree;
 
-public sealed class TraceCompileTree : IMemoryNameLookup
+public sealed partial class TraceCompileTree : IMemoryNameLookup
 {
     public const int AllStages = -1;
 
@@ -113,7 +114,13 @@ public sealed class TraceCompileTree : IMemoryNameLookup
 
     internal Func<ulong, int, string?> GetColumnName { get; private init; } = (_, _) => null;
 
+    internal Func<ulong, int, TypeInfo?> GetKeyType { get; private init; } = (_, _) => null;
+
+    internal Func<ulong, bool> IsCompressed { get; private init; } = _ => false;
+
     internal Func<ulong, string?> GetStaticClass { get; private init; } = _ => null;
+
+    internal Func<ulong, string?> GetVtableClassName { get; private init; } = _ => null;
 
     internal IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)> Writers { get; private init; } = [];
 
@@ -122,7 +129,7 @@ public sealed class TraceCompileTree : IMemoryNameLookup
 
     private IReadOnlyDictionary<ulong, string> Names { get; }
 
-    internal TraceCompileDefinition Definition { get; } = TraceCompileDefinition.Default;
+    internal TraceCompileDefinition Definition => FixedDefinition ?? TraceCompileDefinition.Default;
 
     private IReadOnlyDictionary<ulong, ulong> References { get; }
 
@@ -139,28 +146,36 @@ public sealed class TraceCompileTree : IMemoryNameLookup
 
     private ConcurrentDictionary<string, IReadOnlyList<string>> RuleClasses { get; } = new();
 
-    public static TraceCompileTree Build(MemoryHistoryStore store,
-                                         TraceStage compile,
-                                         IReadOnlyList<TraceStage> stages,
-                                         IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
-                                         Func<ulong, TracePosition, string?> getClass,
-                                         IReadOnlyDictionary<ulong, ulong>? references = null,
-                                         Func<ulong, string?>? getSymbol = null,
-                                         TraceCompilation? compilation = null,
-                                         IReadOnlyDictionary<ulong, string>? names = null,
-                                         Func<uint, TracePosition, TracePosition, IReadOnlyList<TracePoint>>? getRows = null,
-                                         IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)>? fills = null,
-                                         IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
-                                         Func<ulong, TracePosition, string?>? getRecord = null,
-                                         Func<ulong, int, TracePosition, string?>? getBufferRecord = null,
-                                         IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
-                                         IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>?
-                                             iteratorWrappers = null,
-                                         Func<ulong, string?>? getHoBtName = null,
-                                         Func<int, string?>? getObjectName = null,
-                                         Func<ulong, int, string?>? getColumnName = null,
-                                         Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null,
-                                         Func<ulong, string?>? getStaticClass = null)
+    private TraceCompileDefinition? FixedDefinition { get; init; }
+
+    private TraceCompileDefinition? CacheDefinition { get; set; }
+
+    internal static TraceCompileTree Build(MemoryHistoryStore store,
+                                           TraceStage compile,
+                                           IReadOnlyList<TraceStage> stages,
+                                           IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
+                                           Func<ulong, TracePosition, string?> getClass,
+                                           IReadOnlyDictionary<ulong, ulong>? references = null,
+                                           Func<ulong, string?>? getSymbol = null,
+                                           TraceCompilation? compilation = null,
+                                           IReadOnlyDictionary<ulong, string>? names = null,
+                                           Func<uint, TracePosition, TracePosition, IReadOnlyList<TracePoint>>? getRows = null,
+                                           IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)>? fills = null,
+                                           IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
+                                           Func<ulong, TracePosition, string?>? getRecord = null,
+                                           Func<ulong, int, TracePosition, string?>? getBufferRecord = null,
+                                           IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
+                                           IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>?
+                                               iteratorWrappers = null,
+                                           Func<ulong, string?>? getHoBtName = null,
+                                           Func<int, string?>? getObjectName = null,
+                                           Func<ulong, int, string?>? getColumnName = null,
+                                           Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null,
+                                           Func<ulong, string?>? getStaticClass = null,
+                                           Func<ulong, int, TypeInfo?>? getKeyType = null,
+                                           Func<ulong, bool>? isCompressed = null,
+                                           TraceCompileDefinition? definition = null,
+                                           Func<ulong, string?>? getVtableClass = null)
     {
         var thread = compile.ThreadId;
 
@@ -170,11 +185,13 @@ public sealed class TraceCompileTree : IMemoryNameLookup
 
         var shutdown = execution is null ? null : GetShutdown(execution, stages);
 
-        var to = shutdown?.Span.From.Position ?? execution?.Span.To.Position ?? compile.Span.To.Position;
+        var end = shutdown?.Span.From.Position ?? execution?.Span.To.Position ?? compile.Span.To.Position;
+
+        var to = shutdown?.Span.To.Position ?? end;
 
         var bindFrom = execution?.Span.From.Position ?? to;
 
-        var windowStages = stages.Where(s => s.ThreadId == thread && from <= s.Span.From.Position && s.Span.To.Position <= to)
+        var windowStages = stages.Where(s => s.ThreadId == thread && from <= s.Span.From.Position && s.Span.To.Position <= end)
                                  .OrderBy(s => s.Span.From.Position)
                                  .ThenByDescending(s => s.Span.To.Position)
                                  .ToList();
@@ -188,7 +205,9 @@ public sealed class TraceCompileTree : IMemoryNameLookup
             ? getRows?.Invoke(thread, runStage.Span.From.Position, runStage.Span.To.Position) ?? []
             : [];
 
-        foreach (var (name, stageName) in TraceCompileDefinition.Default.Sections)
+        var rules = definition ?? TraceCompileDefinition.Default;
+
+        foreach (var (name, stageName) in rules.Sections)
         {
             if (windowStages.FindIndex(s => s.Name == stageName) is >= 0 and var index)
             {
@@ -196,16 +215,14 @@ public sealed class TraceCompileTree : IMemoryNameLookup
             }
         }
 
-        var definition = TraceCompileDefinition.Default;
-
         var inWindow = constructions.Where(c => c.Thread == thread && from <= c.Position && c.Position < to)
-                                    .Where(c => c.Position >= bindFrom || !definition.IsExecution(GetNodeType(c.ClassName)))
+                                    .Where(c => c.Position >= bindFrom || !rules.IsExecution(rules.GetNodeType(c.ClassName)))
                                     .OrderBy(c => c.Position)
                                     .ToList();
 
         var writes = new Dictionary<int, MemoryHistoryWrite>();
 
-        var objects = TraceCompileObjectReader.Read(store, inWindow, GetNodeType, definition.IsExecution, writes);
+        var objects = TraceCompileObjectReader.Read(store, inWindow, rules.GetNodeType, rules.IsExecution, writes);
 
         var changes = writes.Values
                             .Where(w => from <= w.Position && w.Position < to)
@@ -239,7 +256,11 @@ public sealed class TraceCompileTree : IMemoryNameLookup
             GetObjectName = getObjectName ?? (_ => null),
             GetColumnName = getColumnName ?? ((_, _) => null),
             GetSortPages = getSortPages ?? (_ => []),
-            GetStaticClass = getStaticClass ?? (_ => null)
+            GetStaticClass = getStaticClass ?? (_ => null),
+            GetKeyType = getKeyType ?? ((_, _) => null),
+            IsCompressed = isCompressed ?? (_ => false),
+            FixedDefinition = definition,
+            GetVtableClassName = getVtableClass ?? (v => getSymbol?.Invoke(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null)
         };
     }
 
@@ -271,7 +292,9 @@ public sealed class TraceCompileTree : IMemoryNameLookup
     public bool IsUnit(int stage) => Stages[stage].IsUnit;
 
     public TraceCompileDirection GetDirection(int root)
-        => TraceCompileDefinition.Default.GetDirection(root == AllStages ? null : Stages[root].Name);
+        => Definition.GetDirection(root == AllStages ? null : Stages[root].Name);
+
+    public bool IsBadgeHidden(string badge) => Definition.IsBadgeHidden(badge);
 
     public int GetStage(TracePosition position)
     {
@@ -384,22 +407,21 @@ public sealed class TraceCompileTree : IMemoryNameLookup
             return Clamp(position);
         }
 
-        var span = Stages[root].Span;
+        var from = Stages[root].Span.From.Position;
 
-        return position < span.From.Position ? span.From.Position : position > span.To.Position ? span.To.Position : position;
+        var to = GetEnd(root);
+
+        return position < from ? from : position > to ? to : position;
     }
+
+    public TracePosition GetEnd(int root) => Stages[root].Role == TraceStageRole.Run ? ToPosition : Stages[root].Span.To.Position;
 
     public TraceCompileSnapshot GetSnapshot(TracePosition position,
                                             int root = AllStages,
                                             TraceCompileFields? fields = null,
                                             MemoryHistoryLabelResolver? labels = null,
                                             TracePosition? flowsAfter = null)
-        => new TraceCompileSnapshotBuilder(this,
-                                           Clamp(position, root),
-                                           root,
-                                           fields ?? TraceCompileFields.Default,
-                                           labels ?? Labels,
-                                           flowsAfter).Build();
+        => CreateBuilder(Clamp(position, root), root, fields ?? TraceCompileFields.Default, labels ?? Labels, flowsAfter).Build();
 
     public IReadOnlyList<TraceCompileFieldChoice> GetFieldChoices(string className, int root = AllStages)
     {
@@ -423,7 +445,7 @@ public sealed class TraceCompileTree : IMemoryNameLookup
         {
             foreach (var field in structure.Fields.Where(f => !f.IsText && names.Add(f.Name)))
             {
-                var isFollowed = field.Target is not null
+                var isFollowed = Definition.GetLinkField(classes, field).Target is not null
                                  || Definition.IsLinkOnly(classes, field.Name)
                                  || (Store.Layout.IsClass(className, Store.Layout.RowsetIterator.ClassName)
                                      && field.Name == Store.Layout.RowsetIterator.RowBufferField.Name);
@@ -461,8 +483,7 @@ public sealed class TraceCompileTree : IMemoryNameLookup
 
     string? IMemoryNameLookup.GetObjectName(int objectId) => GetObjectName(objectId);
 
-    internal string? GetVtableClass(ulong vtable)
-        => VtableClasses.GetOrAdd(vtable, v => GetSymbol(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null);
+    internal string? GetVtableClass(ulong vtable) => VtableClasses.GetOrAdd(vtable, GetVtableClassName);
 
     internal IReadOnlyList<string> GetRuleClasses(string className)
         => RuleClasses.GetOrAdd(className, c => [c, .. Store.Layout.GetClassNames(c).Where(n => n != c)]);
@@ -475,6 +496,33 @@ public sealed class TraceCompileTree : IMemoryNameLookup
                                                          && k.WriterClass.Split(',').Any(c => Store.Layout.IsClass(className, c))));
 
     internal static TraceCompileNodeType? GetNodeType(string className) => TraceCompileDefinition.Default.GetNodeType(className);
+
+    private void ClearStaleCaches()
+    {
+        if (ReferenceEquals(CacheDefinition, Definition))
+        {
+            return;
+        }
+
+        CacheDefinition = Definition;
+
+        Starts.Clear();
+
+        RunMaps.Clear();
+
+        RunObjects.Clear();
+
+        RunLoadedValues.Clear();
+    }
+
+    private TraceCompileSnapshotBuilder CreateBuilder(TracePosition position,
+                                                      int root,
+                                                      TraceCompileFields fields,
+                                                      MemoryHistoryLabelResolver labels,
+                                                      TracePosition? flowsAfter)
+        => root != AllStages && Definition.GetStart(Stages[root].Name) is not null
+            ? new TraceCompileSnapshotBuilder.ExecutionBuilder(this, position, root, fields, labels, GetRunMap(root, fields), flowsAfter)
+            : new TraceCompileSnapshotBuilder.CompilationBuilder(this, position, root, fields, labels);
 
     private static TraceStage? GetExecution(TraceStage compile, IReadOnlyList<TraceStage> stages)
     {

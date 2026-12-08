@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.IO;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.UI.App.Models;
@@ -16,6 +18,10 @@ public sealed class UserLayoutStore(ILogger<UserLayoutStore> logger, IOptions<Se
                                                  FolderName);
 
     public string AllocationTypePath => Path.Combine(Folder, AllocationTypeTable.FileName);
+
+    public string TreePath => UserTreeFile.GetPath(Folder);
+
+    public bool HasEmbeds => UserTreeFile.HasEmbeds;
 
     private ILogger<UserLayoutStore> Logger { get; } = logger;
 
@@ -41,6 +47,8 @@ public sealed class UserLayoutStore(ILogger<UserLayoutStore> logger, IOptions<Se
             {
                 Logger.LogWarning("Skipped a line in the user allocation type file: {Error}", error);
             }
+
+            LogTreeErrors(UserTreeFile.Load(Folder));
         }
         catch (IOException exception)
         {
@@ -49,6 +57,31 @@ public sealed class UserLayoutStore(ILogger<UserLayoutStore> logger, IOptions<Se
     }
 
     public string GetPath(EngineLayout layout) => UserLayoutFile.GetPath(Folder, layout);
+
+    public bool IsEmbedded(string className, string field) => UserTreeFile.Contains(UserTreeFile.GetEmbedLine(className, field));
+
+    public bool Embed(string className, string field) => ChangeTree(UserTreeFile.GetEmbedLine(className, field), UserTreeFile.Add);
+
+    public bool ClearEmbed(string className, string field)
+        => ChangeTree(UserTreeFile.GetEmbedLine(className, field), UserTreeFile.Remove);
+
+    public bool ClearEmbeds()
+    {
+        try
+        {
+            var errors = UserTreeFile.RemoveEmbeds(Folder);
+
+            LogTreeErrors(errors);
+
+            return errors.Count == 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logger.LogError(exception, "Could not clear the embedded fields in the user tree file {Path}", TreePath);
+
+            return false;
+        }
+    }
 
     public bool SaveAllocationType(string function, string type)
     {
@@ -79,6 +112,32 @@ public sealed class UserLayoutStore(ILogger<UserLayoutStore> logger, IOptions<Se
             Logger.LogError(exception, "Could not save {Field} to the user layout file in {Folder}", field.Name, Folder);
 
             return false;
+        }
+    }
+
+    private bool ChangeTree(string line, Func<string, string, List<string>> change)
+    {
+        try
+        {
+            var errors = change(Folder, line);
+
+            LogTreeErrors(errors);
+
+            return errors.Count == 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logger.LogError(exception, "Could not change {Line} in the user tree file {Path}", line, TreePath);
+
+            return false;
+        }
+    }
+
+    private void LogTreeErrors(List<string> errors)
+    {
+        foreach (var error in errors)
+        {
+            Logger.LogWarning("Skipped the user tree file: {Error}", error);
         }
     }
 }

@@ -23,6 +23,12 @@ public sealed class QueryTreeNode
 
     public const double DataValueWidth = 220;
 
+    public const double RowValueWidth = 150;
+
+    public const double RowNameCharacterWidth = 6.7;
+
+    public const double RowValueCharacterWidth = 7.3;
+
     public const double ExpressionIconSize = 12;
 
     public const double VerticalNameWidth = 14;
@@ -40,6 +46,8 @@ public sealed class QueryTreeNode
     public required string Name { get; init; }
 
     public required string Detail { get; init; }
+
+    public int MaximumNameLength { get; init; }
 
     public string ToolTip { get; init; } = string.Empty;
 
@@ -61,11 +69,15 @@ public sealed class QueryTreeNode
 
     public double? DraggedWidth { get; set; }
 
+    public double? FixedWidth { get; set; }
+
     public long? Panel { get; init; }
 
     public long? Container { get; set; }
 
     public Color? ContainerColour { get; init; }
+
+    public QueryTreeBadge? ContainerBadge { get; init; }
 
     public string? Align { get; init; }
 
@@ -79,15 +91,17 @@ public sealed class QueryTreeNode
 
     public bool IsCollapsed { get; init; }
 
-    public bool IsOutside { get; init; }
-
-    public bool IsInOutputBand { get; init; }
+    public bool IsPinned { get; init; }
 
     public bool IsIdle { get; init; }
+
+    public bool IsEmpty { get; init; }
 
     public bool IsObjectLink { get; init; }
 
     public bool IsBottomRight { get; init; }
+
+    public bool IsOutsideContainer { get; init; }
 
     public bool IsData { get; init; }
 
@@ -95,9 +109,15 @@ public sealed class QueryTreeNode
 
     public bool IsContainerCollapsed { get; init; }
 
+    public bool IsContainerInTab { get; init; }
+
     public bool IsSteppable { get; init; }
 
     public IReadOnlyList<QueryTreeBadge> Badges { get; init; } = [];
+
+    public QueryTreeWatch? Watch { get; init; }
+
+    public QueryTreeWatch? ContainerWatch { get; init; }
 
     public IReadOnlyList<QueryTreeRow> Rows { get; init; } = [];
 
@@ -115,6 +135,8 @@ public sealed class QueryTreeNode
 
     public Action? ToggleContainer { get; init; }
 
+    public Action? OpenContainerTab { get; init; }
+
     public Action? SetStart { get; init; }
 
     public Action? ClearStart { get; init; }
@@ -124,4 +146,6 @@ public sealed class QueryTreeNode
     public Action? Step { get; init; }
 
     public Action<bool>? Hover { get; init; }
+
+    public static double GetMinimumValueWidth(QueryTreeRow row, double reserve) => row.MaximumDetailLength > 0 ? CellWidth : reserve;
 }

@@ -76,6 +76,11 @@ public class BatchReaderTests
     public void A_Header_That_Cannot_Be_Read_Is_No_Batch()
         => Assert.Null(BatchReader.Read(new Memory(), Header));
 
+    [Fact]
+    public void Header_Fields_Are_Read_In_Layout_Order_And_A_Field_Past_The_Header_Has_No_Value()
+        => Assert.Equal<ulong?>([AllocationBitmap, VectorArray, PureBitmap, 0, 2, 0, 900, 2, 0, Selection, null, null, null],
+                                BatchReader.ReadFields(GetMemory(), Header));
+
     private static Memory GetMemory()
     {
         var header = new byte[0x40];

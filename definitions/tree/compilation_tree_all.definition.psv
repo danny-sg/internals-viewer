@@ -25,6 +25,9 @@ Version|All
 #     name and value, rather than as a box of its own. Embedded objects can hold embedded objects. Use it for objects that
 #     read as properties of their owner, such as names and table metadata. An object reached from more than one place is
 #     shown once as a box of its own, and the other elements of its array become boxes too, so an array reads one way.
+# Collapse|<Class>
+#     a row that leads to an object of Class, or of a class derived from it, starts collapsed wherever it is, such as the
+#     lock owner of a row or a page.
 # Named Value|<Class>
 #     an embedded object of Class that gives the row it hangs from its value is shown in that row's value column as its
 #     name beside its value, rather than as the value alone, such as the constant an instruction loads.
@@ -45,6 +48,9 @@ Version|All
 # Hide|<Stage>|<Class>
 #     when Stage is selected, objects of Class, or of a class derived from it, are left out with everything only they lead to.
 #     An object reached through a field turned on in the field menu is still shown.
+# Hide Badge|<Badge>
+#     boxes do not show the badge named Badge from the ObjectCategories file, such as the storage engine's, which its
+#     container shows once instead. The memory view still shows it.
 # Role|<Operator Class>|<Child Index>|<Label>
 #     the child of an expression whose operator is Operator Class, at Child Index of its children, plays the part Label. Use
 #     it where an operator keeps a part, such as its TOP, in a fixed child slot. The {Role} key shows it.
@@ -84,14 +90,6 @@ Version|All
 #   Skip, Skip:<Stage>
 #     the field of Class, or of a class derived from it, is not followed, so the tree shows only the links that matter.
 #     Stage is optional: with it, the field is only left out when that stage is selected.
-#   Used, Used:<Stage>
-#     what Field leads to is shown only when the stage selected reads its memory, so an object the run never touches is
-#     left out, such as a statement's output program when a direct select sends every row itself. Stage is optional:
-#     with it, the rule only applies when that stage is selected. When several objects write the same row, such as a
-#     scan's client row and the output program a statement falls back to, only the one that wrote it last is shown, or
-#     before the first row is written, the one that writes it first. The rule only decides whether the field starts on
-#     for that object. Turned on from the field menu, it is shown even when the run does not use it, and turned off, it
-#     is left out even when the run does.
 #   No Row
 #     what Field leads to hangs from the Class object's header rather than from a row for Field, such as the program an
 #     executor runs, so the program is not named twice.
@@ -129,6 +127,10 @@ Version|All
 #     in a Left Right layout the object Field leads to sits in the bottom right corner of its container, below every other
 #     box in the container and lined up with the right of the rightmost, such as a scan's prefetch buffer. Its line still
 #     leaves the row for Field.
+#   Position:<Side>
+#     the object Field leads to sits on Side of its owner. Bottom, the default, hangs it below. Left and Right put it in
+#     a column beside the owner and everything below it, level with the row for Field, such as the HoBt a data set
+#     session reads. With Container it stays in the owner's container, which widens to hold the column.
 #   Property, Property:<Replaces>
 #     a box for an object of Class, or of a class derived from it, lists Field and its value as a row, above the rows for
 #     the fields it links from. Use it for a value worth reading on the box itself, such as a plan object's Node Id.
@@ -180,6 +182,12 @@ Version|All
 #     rule other than Skip and Optional, or a Reference, Hash Row, Record or Run Values line. Every field is still in the
 #     field menu, so a field added to the Layout files is shown only once it is turned on there or named here. A field
 #     that starts off is still followed, so what it leads to can still give values, names and lines.
+#     A field that starts on is also turned off when the stage never uses it. A Property is unused when it holds no
+#     value at any point of the stage. A field that leads to objects is unused when none of the fields that start on
+#     in those objects holds a value at any point of the stage, counting the objects they lead to in turn, such as a
+#     lock owner that never holds a lock. A null pointer, a page of 0:0 and an id of 0 hold no value, but a number
+#     of 0 does, such as a lock mode named NL. A field turned on from the field menu is always shown, and so is the
+#     object that holds it.
 # List|<Class>
 #     a box for an object of Class holds a list: each element is a row with its index, and an element shown as a box of
 #     its own is connected from its row. Without it a field that leads to several boxes is one row connected to them all.
@@ -266,12 +274,15 @@ Version|All
 #     [Text] is left out when a key in it has no value or a number of 0 or less, without leaving out the part around it.
 # Container|<Class>
 # Container|<Class>|<Title>|<Colour>|<Icon>
+# Container|<Class>|<Title>|<Colour>|<Icon>|<Badge>|<Stage>
 #     an object of Class starts a container, such as a plan operator's profiling iterator. The container is drawn round
 #     its members with 6 pixels of padding, and lines that do not lead to one of its members route around it.
 #     Title, Colour and Icon are optional. Title is written like the Text title for the object that starts the container,
 #     and heads the container in place of an operator name, such as the HoBt a rowset reads. Colour is the container's
 #     background as #RRGGBB, such as the storage engine's pale red. Icon names a plan icon drawn before the title in
-#     place of an operator's icon, such as the storage engine's Database cylinder.
+#     place of an operator's icon, such as the storage engine's Database cylinder. Badge is drawn at the right of the
+#     container's heading, such as Operator or Storage Engine. Stage is an ObjectStage enum name, as in the ObjectCategories
+#     file, and gives the badge the colour it has there, or its stage's colour when that file does not name it.
 # Detach|<Class>
 #     a box of Class hangs directly from the stage rather than from the object that leads to it, which links to it
 #     instead, such as the row sent to the client. When the stage writes into it, as a Fill Writer line finds, it hangs
@@ -279,13 +290,16 @@ Version|All
 #     object and on its panel. The Execution Trace draws it in the Output band across the top instead, linked from that
 #     object, and its Output button hides it. A line into the band runs to the left edge and then up, unless it has a
 #     label, such as the Direct Select line from a scan.
+# Shared|<Class>
+#     an object of Class, or of a class derived from it, that objects in more than one container lead to is drawn once
+#     outside them, as a box of its own that each links to, such as a page buffer or a HoBt that two seeks read. Led to
+#     from one container only, it is drawn as the field that leads to it says, embedded or in the container.
 # Holds|<Class>
 #     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
 #     path counts it as where the value is held, such as the table value a hash join probe reads.
-# Sends To|<Class>|<Name>
-#     an object of Class sends what it writes to Name, which is outside the trace, such as a client row writing the row
-#     into the TDS stream. A dotted box named Name hangs from the box that object writes into, or from the object itself
-#     when it writes into no box, and the other objects of Class link to it.
+# Sends To|<Class>
+#     an object of Class sends what it writes outside the trace, such as a client row writing the row into the TDS
+#     stream. A Fill Writer line leads from it rather than from the object above it that the fill was made for.
 # Path|<Name>|<Class>|<Field Path>|<Value>
 #     a row takes the path Name while the field reached from a Class object through Field Path, fields separated by dots,
 #     reads Value, such as a direct select, which the scan sends itself rather than through the statement's output
@@ -340,6 +354,10 @@ Version|All
 # Column Name|<Class>|<Ordinal Field>|<Owner Class>|<HoBt Id Field>
 #     a Class object inside an Owner Class object is named after the column whose id Ordinal Field holds, in the object
 #     of the HoBt the owner's HoBt Id Field holds, when the database's metadata knows it.
+# Key Value|<Class>|<Value Field>|<Length Field>|<Count Field>|<Owner Class>|<HoBt Id Field>
+#     a Class object inside an Owner Class object lists the value its Value Field points to, Length Field bytes long,
+#     as the type of the first key column of the HoBt the owner's HoBt Id Field holds, when the database's metadata knows
+#     it. The field lists no value while Count Field is zero.
 # Object Name|<Class>|<Field>
 #     a Class object is named schema.table after the object whose id Field holds, when the database's metadata knows it
 #     and no HoBt Name line names it. The name replaces any other value.
@@ -447,6 +465,7 @@ Embed|CRangeEnumeratorMult::CRangeElem
 Embed|CValEsConstXVar
 Named Value|CVal
 Own|CValOdsRow
+Collapse|LockOwner
 Execution|Iterator
 Execution|Bound Value
 Section|Tokenization|Parse
@@ -515,19 +534,25 @@ Direction|Query Run|Left Right
 Start|Query Run|Statement
 Listed Fields|Query Run
 Interface|CValComp|CValRef|CValRefComp|Interface|Owner
-Field|AccBindings|HoBt Id|Property
 Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
+Field|AllocationOrderPageScanner|IAM Page|Embed
+Field|AllocationOrderPageScanner|PFS Page|Embed
+Field|BTreeMgr|Buffer|Embed
 Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
+Field|BUF|Page|Property
 Field|BUF|Latch State|Property
+Field|BaseSharedHoBt|First Page|Property
+Field|BaseSharedHoBt|Root Page|Property
+Field|BaseSharedHoBt|First IAM Page|Property
 Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
 Field|CEsExec|Program|Own,No Row,Container
 Field|CEsExec|Operand Values|Container,Collapse
 Field|CEsComp|Instructions|Container
 Field|CEsExec|Current Instruction|Current,Step:Evaluation Stack
-Field|CEsCompFull|Collations|Used
+Field|CEsCompFull|Collations|Optional
 Field|CEsCompFull|Fast Functions|On
 Field|CExecContext|Query Execution Context|On
 Field|CExecParamTbl|Parameters|Own
@@ -582,7 +607,7 @@ Field|CQScanSortNew|Push Row Executor|Own,Right,Collapse,Container
 Field|CQScanSortNew|First Row Executor|Own,Right,Collapse,Container
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
-Field|CQScanTopNew|Top Count Expression|Own,Collapse
+Field|CQScanTopNew|Top Count Expression|Own,Collapse,Skip:Query Run
 Field|CQScanTopSortNew|Top Count|Property
 Field|CQueryExecContext|Query Scan|On,Right
 Field|CQueryScan|Query Scan Context|Skip
@@ -595,17 +620,16 @@ Field|CRangeArgs|Start Key|Link,Property
 Field|CRangeArgs|End Key|Link,Property
 Field|CRangeEnumeratorMult|Ranges|Own,Container
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
-Field|CRangeEnumeratorMult::CRangeElem|First Range Index|Property
+Field|CRangeEnumeratorMult::CRangeElem|Range Index|Property
 Field|CRangeEnumeratorSingle|Executor|Own,Container
-Field|CRangeEnumeratorSingle|Range Interval|Container
-Field|CRangeInterval|Program|On
+Field|CRangeEnumeratorSingle|Range Interval|Container,Skip:Execution Setup,Skip:Query Run
 Field|CScaOp_Const|Value|Variant
 Field|CStmtSelect|Output Format|Optional
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Query Output:Operands
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
 Field|CValFetchByKey|Fetch Rowset|Link
-Field|CValFetchByKey|Range Arguments|Own
+Field|CValFetchByKey|Range Arguments|Own,Embed
 Field|CValHash|Accessor|Own,Collapse,Container
 Field|CValHashCachedSwitch|Reference|Skip:Query Run
 Field|CValHashCachedSwitch|Value|Container
@@ -616,7 +640,7 @@ Field|CValRefPrefetch|Producer|Skip
 Field|CValRefPrefetch|Storage Reference|Name From
 Field|CValRow|Bindings|Own,Container
 Field|CValRowHash|Bindings|Own,Container
-Field|CValSetRange|Range Interval|Container
+Field|CValSetRange|Range Interval|Container,Skip:Execution Setup,Skip:Query Run
 Field|CValSetRange|Rowset|Link
 Field|CValSSInRow|Rowset|Link
 Field|CValSSInRow|Accessor|Own,Collapse
@@ -626,22 +650,39 @@ Field|CValSwitch|Selector|Current:Values
 Field|CXCodeInst|Stack Change|Stack
 Field|CXCodeInst|Operands|Container
 Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
-Field|CXStmtQuery|Output Executor|Own,Used:Query Run
-Field|CXStmtQuery|Query Scan|On,Own
+Field|CXStmtQuery|Output Executor|Own,Collapse Unused:Query Run
+Field|CXStmtQuery|Query Scan|On,Own,Right
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
-Field|HeapDataSetSession|Active Row Scanner|Nest:Active Row Scanner
-Field|HeapDataSetSession|Current Row|Own,Container,Origin
-Field|HeapRowObject|HoBt Id|Property
+Field|CXte|Estimate|Optional
+Field|DatasetSession|Execution Context|Embed,Optional
+Field|DatasetSession|HoBt Access|Embed,Container
+Field|HeapDataSetSession|Row Scanner|Embed
+Field|HeapDataSetSession|Heap Row|Embed,Container
+Field|HeapDataSetSession|Current Row|Origin,Optional
+Field|HeapDataSetSession|Predicate Result|Property
 Field|HeapRowObject|Execution Context|Optional
-Field|HeapRowObject|Row Lock Owner|Own,Container
-Field|HeapRowObject|Page Lock Owner|Own,Container
-Field|HeapRowObject|Page Handle|Nest:Page Handle
-Field|HeapRowScanner|Page Scanner|Own,Container
-Field|IndexDataSetSession|Active Row Scanner|Own,Right,Container
+Field|HeapRowObject|Primary|Embed
+Field|HeapRowObject|Secondary|Embed
+Field|HeapFragment|Row Lock Owner|Own,Container
+Field|HeapFragment|Page Lock Owner|Own,Container
+Field|HeapFragment|Page Handle|Nest:Page Handle
+Field|HeapRowScanner|Page Scanner|Own,Container,Embed
+Field|HoBtAccess|Shared HoBt|Position:Right,Container
+Field|IndexDataSetSession|Row Scanner|Own,Right,Container
+Field|IndexDataSetSession|Current Row|Origin,Optional
+Field|IndexDataSetSession|Predicate Result|Property
+Field|IndexDataSetSession|Row Factory|Embed,Optional
+Field|IndexDataSetSession|Lookup Row|Own,Right,Container,Origin,Embed
+Field|IndexDataSetSession|Key Range|Own,Right,Container,Origin
+Field|IndexDataSetSession|B-Tree Manager|Own,Right,Container
+Field|IndexRowScanner|Row|Embed,Container
 Field|IndexRowScanner|Key Range|Own,Right,Container
 Field|IndexRowScanner|Root Page|Property
+Field|KeyRangeObject|Is Equality|Property
+Field|KeyRangeObject|Start Key|Embed
+Field|KeyRangeObject|End Key|Embed
 Field|Lock|Resource Type|Property
 Field|Lock|Database Id|Property
 Field|Lock|Resource 0|Property
@@ -650,11 +691,15 @@ Field|Lock|Resource 2|Property
 Field|Lock|Granted Mode|Property
 Field|LockOwner|Lock|Nest:Lock
 Field|LockOwner|Mode|Property
-Field|PageContext|Buffer|Own,Right,Container
-Field|PageContext|Lock Owner|Own,Container
-Field|PageHandle|Buffer|Own,Right,Container,Origin
-Field|PageHandle|IAM Page|Property
-Field|PageHandle|Page|Property
+Field|OperatorEstimate|Estimated IO Cost|Property
+Field|OperatorEstimate|Estimated CPU Cost|Property
+Field|OperatorEstimate|Row Goal|Property
+Field|OperatorEstimate|Estimated Subtree Cost|Property
+Field|OperatorEstimate|Table Cardinality|Property
+Field|OperatorEstimate|Estimated Rows Read|Property
+Field|PageContext|Buffer|Own,Right,Container,Embed
+Field|PageContext|Lock Owner|Own,Container,Optional
+Field|PageHandle|Buffer|Own,Right,Container,Origin,Embed
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container
@@ -663,6 +708,8 @@ Field|RowsetNewSS|First Accessor|Optional
 Field|RowsetNewSS|Last Accessor|Optional
 Field|RowsetSorted|Sort Descriptor|Own
 Field|RowsetTopN|Top N Descriptor|Own
+Field|SEBindings|Column Bindings|Skip
+Field|SEBindings|Key Value|Property
 Field|SingleColAccessor|Bindings|Own
 Field|TOPNDES|Sort Descriptor|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
@@ -695,9 +742,12 @@ List|CColMetaDataCached
 Detach|CColMetaDataCached
 Holds|CValSSTable
 Sends To|CValOdsRow
-Container|CQScanProfileNew
-Container|CQScanLightProfileNew
-Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database
+Shared|BUF
+Shared|BaseSharedHoBt
+Container|CQScanProfileNew||||Operator|Execution
+Container|CQScanLightProfileNew||||Operator|Execution
+Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
+Hide Badge|Storage Engine
 List|Prefetch Buffer
 Value|CTableMetadata|Name
 Value|CIndex|Name
@@ -771,12 +821,14 @@ Cached Value|CXVariant|Status||
 Read|CValSSInRow|Record
 Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
-Record|HeapRowObject|Buffer|Slot
+Record|HeapFragment|Buffer|Slot
+Record|BTreeMgr|Buffer|Slot
 Record|RowsetSorted|Row
 Record|RowsetTopN|Row
 Hash Row|CValHash|Partition
 HoBt Name|CTableAlias|HoBt Id
 Column Name|ColumnBinding|Ordinal|AccBindings|HoBt Id
+Key Value|SEBindings|Key Value|Key Value Length|Column Count|IndexDataSetSession|HoBt Id
 Same Column|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Hash Table|CHashWorkfilePartitionGroup
 Sort Table|SORTDES

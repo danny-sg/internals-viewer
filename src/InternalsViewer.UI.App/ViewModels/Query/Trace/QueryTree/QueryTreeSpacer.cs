@@ -58,7 +58,7 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             {
                 if (GetFitting(left, right) is { } fitting)
                 {
-                    fitting.OutsideGap += missing;
+                    fitting.OutsideGap = Math.Max(fitting.OutsideGap + missing, GetNeed(count) - QueryTreeMeasurer.OutsideClearance);
                 }
                 else
                 {
@@ -98,9 +98,7 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
     private (QueryTreeLayoutNode First, QueryTreeLayoutNode Second, double Gap)? GetChannel(QueryTreeLine line, bool isHorizontal)
     {
-        var (low, high) = isHorizontal
-            ? (Math.Min(line.X1, line.X2), Math.Max(line.X1, line.X2))
-            : (Math.Min(line.Y1, line.Y2), Math.Max(line.Y1, line.Y2));
+        var (low, high) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
 
         var at = isHorizontal ? line.Y1 : line.X1;
 
@@ -138,7 +136,30 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             ? Tree.Nodes.FirstOrDefault(n => n.GetSide() is { Count: > 0 } side
                                              && QueryTreeLayoutNode.GetSubtree(side).Contains(right)
                                              && QueryTreeLayoutNode.GetSubtree(n.GetOutside(n.GetOwnedSets())).Contains(left))
+              ?? GetRaisedBeside(left, right)
             : null;
+
+    private QueryTreeLayoutNode? GetRaisedBeside(QueryTreeLayoutNode left, QueryTreeLayoutNode right)
+    {
+        foreach (var owner in Tree.Nodes)
+        {
+            var outside = owner.GetOutside(owner.GetOwnedSets());
+
+            for (var index = 1; index < outside.Count; index++)
+            {
+                var (above, panel) = (outside[index - 1], outside[index]);
+
+                if (panel.Rise > 0
+                    && QueryTreeLayoutNode.GetSubtree([panel]).Contains(left)
+                    && QueryTreeLayoutNode.GetSubtree(above.GetSide()).Contains(right))
+                {
+                    return above;
+                }
+            }
+        }
+
+        return null;
+    }
 
     private IEnumerable<(QueryTreeLayoutNode Owner, double X, double Y, double Width, double Height)> GetWalls()
         => Tree.Nodes

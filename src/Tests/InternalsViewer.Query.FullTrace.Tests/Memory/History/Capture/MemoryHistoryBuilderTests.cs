@@ -390,6 +390,15 @@ public class MemoryHistoryBuilderTests
     }
 
     [Fact]
+    public void The_Writes_To_A_Slot_In_A_Window_Include_The_Write_That_Initialises_It()
+    {
+        var store = Build([Block(Owned, 0x10, from: 1)],
+                          [Write(2, Owned + 8, 1), Write(3, Owned, 1), Write(4, Owned + 8, 2), Write(6, Owned + 8, 3)]);
+
+        Assert.Equal([At(2), At(4)], store.GetWrites(0, 8, sizeof(ulong), At(1), At(5)).Select(w => w.Position));
+    }
+
+    [Fact]
     public void A_Pointer_Finds_The_Innermost_Block_Live_At_The_Position()
     {
         var store = Build([Block(Page, 0x2000, from: 1, to: 9), Block(Page + 0x100, 0x20, from: 2, to: 6)],

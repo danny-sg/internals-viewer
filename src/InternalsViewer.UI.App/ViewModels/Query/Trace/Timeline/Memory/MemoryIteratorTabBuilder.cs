@@ -3,6 +3,7 @@ using System.Linq;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
+using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
@@ -154,8 +155,7 @@ internal sealed class MemoryIteratorTabBuilder
             return column;
         }
 
-        return memory.TryRead(value + (ulong)memory.Layout.CachedSwitch.ValueField.Offset, out ulong entry)
-               && columns.TryGetValue(entry, out var entryColumn)
+        return columns.TryGetValue(PlanOutputValueLayout.GetCachedSwitchValue(memory, value), out var entryColumn)
             ? entryColumn
             : string.Empty;
     }
