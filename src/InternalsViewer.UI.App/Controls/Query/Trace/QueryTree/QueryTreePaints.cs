@@ -92,31 +92,21 @@ internal sealed class QueryTreePaints : IDisposable
         StrokeJoin = SKStrokeJoin.Round
     };
 
-    public SKFont NameFont { get; } = CreateFont(TextTypeface);
+    public QueryTreeTextMeasurer Measurer { get; } = new();
 
-    public SKFont DetailFont { get; } = CreateFont(TextTypeface);
+    public SKFont NameFont => Measurer.NameFont;
 
-    public SKFont AddressFont { get; } = CreateFont(AddressTypeface);
+    public SKFont DetailFont => Measurer.DetailFont;
 
-    public SKFont BadgeFont { get; } = CreateFont(BadgeTypeface);
+    public SKFont AddressFont => Measurer.AddressFont;
 
-    public SKFont OperatorFont { get; } = CreateFont(OperatorTypeface);
+    public SKFont BadgeFont => Measurer.BadgeFont;
+
+    public SKFont OperatorFont => Measurer.OperatorFont;
 
     private Dictionary<string, SKPicture?> Icons { get; } = [];
 
     private float DottedThickness { get; set; }
-
-    private static SKTypeface TextTypeface { get; } = SKTypeface.FromFamilyName("Segoe UI Variable Text") ?? SKTypeface.Default;
-
-    private static SKTypeface AddressTypeface { get; } = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
-
-    private static SKTypeface OperatorTypeface { get; } =
-        SKTypeface.FromFamilyName("Segoe UI Variable Text", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
-        ?? SKTypeface.Default;
-
-    private static SKTypeface BadgeTypeface { get; } =
-        SKTypeface.FromFamilyName("Segoe UI Variable Text", SKFontStyleWeight.SemiBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
-        ?? SKTypeface.Default;
 
     public SKPicture? GetIcon(string name, string? part = null)
     {
@@ -154,10 +144,6 @@ internal sealed class QueryTreePaints : IDisposable
 
         DottedStroke.Dispose();
 
-        BadgeFont.Dispose();
-
-        OperatorFont.Dispose();
-
         foreach (var icon in Icons.Values)
         {
             icon?.Dispose();
@@ -165,11 +151,7 @@ internal sealed class QueryTreePaints : IDisposable
 
         Icons.Clear();
 
-        NameFont.Dispose();
-
-        DetailFont.Dispose();
-
-        AddressFont.Dispose();
+        Measurer.Dispose();
     }
 
     public void SetDotted(float thickness)
@@ -189,12 +171,4 @@ internal sealed class QueryTreePaints : IDisposable
 
         previous?.Dispose();
     }
-
-    private static SKFont CreateFont(SKTypeface typeface) => new(typeface)
-    {
-        Edging = SKFontEdging.Antialias,
-        Hinting = SKFontHinting.None,
-        Subpixel = true,
-        BaselineSnap = true
-    };
 }

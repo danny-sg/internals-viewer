@@ -1393,12 +1393,14 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
 
     private void ReportPlayhead()
     {
-        if (_playhead == _reportedPlayhead)
+        if (_playhead == _reportedPlayhead && RequestedPoint == ReportedPoint)
         {
             return;
         }
 
         _reportedPlayhead = _playhead;
+
+        ReportedPoint = RequestedPoint;
 
         DispatcherQueue.TryEnqueue(() => PlayheadChanged?.Invoke());
     }

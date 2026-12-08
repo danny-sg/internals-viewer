@@ -41,7 +41,7 @@ public sealed partial class TraceCompileTree
             var pointer = GetAddress(watches[index]);
 
             if (watches[index].Length != PointerSize
-                || !reader.TryRead(pointer, out ulong target)
+                || GetHeldTarget(watches[index], reader, at) is not { } target
                 || reader.GetBlock(target) != root.Block)
             {
                 break;
@@ -164,6 +164,31 @@ public sealed partial class TraceCompileTree
     }
 
     private ulong GetAddress(TraceCompileWatch watch) => Store.Blocks[watch.Block].Address + (ulong)watch.Offset;
+
+    private ulong? GetHeldTarget(TraceCompileWatch pointer, MemoryHistoryReader reader, TracePosition at)
+    {
+        var address = GetAddress(pointer);
+
+        if (!reader.TryRead(address, out ulong target))
+        {
+            return null;
+        }
+
+        if (target != 0)
+        {
+            return target;
+        }
+
+        foreach (var change in Store.GetChanges(pointer.Block, pointer.Offset, pointer.Length, at, false))
+        {
+            if (new MemoryHistoryReader(Store, change.Position).TryRead(address, out ulong held) && held != 0)
+            {
+                return held;
+            }
+        }
+
+        return null;
+    }
 
     private IEnumerable<MemoryHistoryWrite> GetChanges(TraceCompileWatch watch, TracePosition after, TracePosition to)
         => Store.GetWrites(watch.Block, watch.Offset, watch.Length, after, to).Where(w => w.Type == MemoryHistoryAccessType.Changed);

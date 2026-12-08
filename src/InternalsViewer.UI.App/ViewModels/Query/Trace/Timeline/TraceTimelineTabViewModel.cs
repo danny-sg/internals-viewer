@@ -484,14 +484,25 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             CloseDocument(document);
         }
 
-        foreach (var document in TreeDocuments.Values)
+        foreach (var (key, document) in TreeDocuments.ToList())
         {
-            Query.Layout.Close(document);
+            if (key != ExecutionTreeKey)
+            {
+                Query.Layout.Close(document);
+            }
         }
 
         foreach (var document in StructureDocuments.ToList())
         {
             CloseDocument(document);
+        }
+    }
+
+    public void ResetExecutionTrace()
+    {
+        if (TreeDocuments.TryGetValue(ExecutionTreeKey, out var document))
+        {
+            ((ExecutionTraceViewModel)document.Content).Reset();
         }
     }
 

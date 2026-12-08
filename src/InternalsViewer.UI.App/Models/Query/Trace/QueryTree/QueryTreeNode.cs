@@ -23,6 +23,8 @@ public sealed class QueryTreeNode
 
     public const double DataValueWidth = 220;
 
+    public const double RowValueWidth = 150;
+
     public const double RowNameCharacterWidth = 6.7;
 
     public const double RowValueCharacterWidth = 7.3;

@@ -246,7 +246,7 @@ public static class TraceSortTableReader
             {
                 entries[current] = entries[current] with { Run = run, SortedIndex = order };
 
-                current = byAddress.TryGetValue(entries[current].Next, out var next) ? next : -1;
+                current = byAddress.GetValueOrDefault(entries[current].Next, -1);
             }
         }
 

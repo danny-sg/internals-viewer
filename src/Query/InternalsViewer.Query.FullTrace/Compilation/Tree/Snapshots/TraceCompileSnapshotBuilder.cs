@@ -127,13 +127,15 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
     private TraceCompileTree Tree => tree;
 
-    private TracePosition At => at;
+    private TracePosition At { get; set; } = at;
 
     private int Root => root;
 
     private TraceCompileFields Fields => fields;
 
-    private MemoryHistoryReader Memory { get; } = new(tree.Store, at);
+    private MemoryHistoryReader Memory { get; set; } = new(tree.Store, at);
+
+    private bool IsFramed => At != at;
 
     private EngineLayout Layout => tree.Store.Layout;
 
@@ -170,6 +172,10 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
     private HashSet<long> UpdatedNodes { get; } = [];
 
     private Dictionary<long, long> IdleNodes { get; } = [];
+
+    private Dictionary<long, TracePosition> Released { get; } = [];
+
+    private Dictionary<ulong, TracePosition> PendingFrames { get; } = [];
 
     private HashSet<(long Owner, string Field)> CollapsedFields { get; } = [];
 
@@ -236,6 +242,14 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
     {
     }
 
+    private protected virtual bool IsHeldElsewhere(ulong address) => false;
+
+    private protected virtual bool TryAddReleasedSlot(ulong slot, Action add) => false;
+
+    private protected virtual bool TryAddFreedBlock(ulong address, Action add) => false;
+
+    private protected virtual TracePosition? GetFreePosition(int block) => null;
+
     private protected virtual bool TryReplace(ulong address, string className, IReadOnlyList<string> classes, MemoryField field) => false;
 
     private protected virtual string? GetEmptyPointerClass(Item item, MemoryField field, ulong address) => null;
@@ -254,10 +268,48 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
     {
         while (Pending.TryDequeue(out var next))
         {
-            if (!Items.ContainsKey((long)next.Address))
+            if (Items.ContainsKey((long)next.Address))
             {
-                AddNode(next.Address, next.Type, next.ClassName, next.Type == TraceCompileNodeType.BoundValue ? IsBindingReference : null);
+                continue;
             }
+
+            void AddPendingNode()
+                => AddNode(next.Address,
+                           next.Type,
+                           next.ClassName,
+                           next.Type == TraceCompileNodeType.BoundValue ? IsBindingReference : null);
+
+            if (PendingFrames.Remove(next.Address, out var frame))
+            {
+                InFrame(frame, AddPendingNode);
+            }
+            else
+            {
+                AddPendingNode();
+            }
+        }
+    }
+
+    private void InFrame(TracePosition position, Action add)
+    {
+        var (previous, memory) = (At, Memory);
+
+        var known = Items.Keys.ToHashSet();
+
+        (At, Memory) = (position, new MemoryHistoryReader(tree.Store, position));
+
+        try
+        {
+            add();
+        }
+        finally
+        {
+            (At, Memory) = (previous, memory);
+        }
+
+        foreach (var key in Items.Keys.Where(k => !known.Contains(k)))
+        {
+            Released.TryAdd(key, position);
         }
     }
 
@@ -346,100 +398,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 continue;
             }
 
-            if (Definition.IsUsedField(RootStage, classes, field.Name)
-                && !fields.IsShown(item.ObjectPath, className, field.Name)
-                && ReadLink(address, field) is var used
-                && !IsInUse(used))
-            {
-                item.UnusedFields.Add(field.Name);
-
-                LeaveOut(used, field.Target);
-
-                continue;
-            }
-
-            if (Definition.IsCollapseUnusedField(RootStage, classes, field.Name) && !IsInUse(ReadLink(address, field)))
-            {
-                CollapsedFields.Add((item.Key, field.Name));
-            }
-
-            if (IsTicked(item, className, field.Name) && IsUnusedInRun(item, field, address))
-            {
-                item.UnusedFields.Add(field.Name);
-
-                continue;
-            }
-
-            if (field.Target is not null && IsTicked(item, className, field.Name) && ReadFieldPointer(address, field) == 0)
-            {
-                if (RunMap.CopySlots.TryGetValue((item.Key, field.Name, -1), out var isUnused) && isUnused)
-                {
-                    item.UnusedFields.Add(field.Name);
-
-                    continue;
-                }
-
-                if (IsEmptyNode(item, classes, field))
-                {
-                    AddEmpty(item, field, address, depth, order);
-
-                    continue;
-                }
-
-                item.EmptyFields.Add(field.Name);
-            }
-
-            if (Definition.IsLinkOnly(classes, field.Name))
-            {
-                PointerLinks.Add((item, field.Name, ReadLink(address, field)));
-
-                continue;
-            }
-
-            if (TryReplace(address, className, classes, field))
-            {
-                continue;
-            }
-
-            if (field.IsText)
-            {
-                item.Value ??= WideTextReader.Read(Memory, ReadPointer(address + (ulong)field.Offset));
-            }
-            else if (field is { Target: not null, IsArray: true })
-            {
-                var elements = ReadArray(address, className, field).ToList();
-
-                if (elements.Count == 0
-                    && tree.IteratorWrappers.TryGetValue(address, out var wrapped))
-                {
-                    elements.Add((0, wrapped.Iterator));
-                }
-
-                AddElements(item, field, elements, depth, order);
-            }
-            else if (field is { Target: not null, IsObjectArray: true })
-            {
-                AddElements(item, field, [.. ReadObjectArray(address, className, field)], depth, order);
-            }
-            else if (field.Target is not null && ReadFieldPointer(address, field) is > 0 and var target)
-            {
-                Follow(item, field, target, -1, depth, order);
-            }
-            else if (field.Target is null
-                     && ReadPointer(address + (ulong)field.Offset) is var pointer
-                     && GetPointerClass(item, className, classes, field, pointer, address) is { } objectClass)
-            {
-                item.ObjectFields.Add(field.Name);
-
-                if (pointer > 0)
-                {
-                    Follow(item, field with { Target = objectClass }, pointer, -1, depth, order);
-                }
-                else
-                {
-                    AddEmpty(item, field with { Target = objectClass }, address, depth, order);
-                }
-            }
+            AddField(item, address, className, classes, field, depth, order);
         }
 
         if (Layout.IsClass(className, Layout.RowsetIterator.ClassName))
@@ -465,11 +424,155 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         }
     }
 
+    private void AddField(Item item,
+                          ulong address,
+                          string className,
+                          IReadOnlyList<string> classes,
+                          MemoryField field,
+                          int depth,
+                          int order)
+    {
+        if (Definition.IsUsedField(RootStage, classes, field.Name)
+            && !fields.IsShown(item.ObjectPath, className, field.Name)
+            && ReadLink(address, field) is var used
+            && !IsInUse(used))
+        {
+            item.UnusedFields.Add(field.Name);
+
+            LeaveOut(used, field.Target);
+
+            return;
+        }
+
+        if (Definition.IsCollapseUnusedField(RootStage, classes, field.Name) && !IsInUse(ReadLink(address, field)))
+        {
+            CollapsedFields.Add((item.Key, field.Name));
+        }
+
+        if (IsTicked(item, className, field.Name) && IsUnusedInRun(item, field, address))
+        {
+            item.UnusedFields.Add(field.Name);
+
+            return;
+        }
+
+        if (field.Target is not null && IsTicked(item, className, field.Name) && ReadFieldPointer(address, field) == 0)
+        {
+            if (RunMap.CopySlots.TryGetValue((item.Key, field.Name, -1), out var isUnused) && isUnused)
+            {
+                item.UnusedFields.Add(field.Name);
+
+                return;
+            }
+
+            if (TryAddReleased(item, address, className, classes, field, depth, order))
+            {
+                return;
+            }
+
+            if (IsEmptyNode(item, classes, field))
+            {
+                AddEmpty(item, field, address, depth, order);
+
+                return;
+            }
+
+            item.EmptyFields.Add(field.Name);
+        }
+
+        if (Definition.IsLinkOnly(classes, field.Name))
+        {
+            PointerLinks.Add((item, field.Name, ReadLink(address, field)));
+
+            return;
+        }
+
+        if (TryReplace(address, className, classes, field))
+        {
+            return;
+        }
+
+        if (field.IsText)
+        {
+            item.Value ??= WideTextReader.Read(Memory, ReadPointer(address + (ulong)field.Offset));
+        }
+        else if (field is { Target: not null, IsArray: true })
+        {
+            var elements = ReadArray(address, className, field).ToList();
+
+            if (elements.Count == 0
+                && tree.IteratorWrappers.TryGetValue(address, out var wrapped))
+            {
+                elements.Add((0, wrapped.Iterator));
+            }
+
+            if (elements.Count == 0 && TryAddFreedArray(item, address, className, classes, field, depth, order))
+            {
+                return;
+            }
+
+            AddElements(item, field, elements, depth, order);
+        }
+        else if (field is { Target: not null, IsObjectArray: true })
+        {
+            var elements = ReadObjectArray(address, className, field).ToList();
+
+            if (elements.Count == 0 && TryAddFreedArray(item, address, className, classes, field, depth, order))
+            {
+                return;
+            }
+
+            AddElements(item, field, elements, depth, order);
+        }
+        else if (field.Target is not null && ReadFieldPointer(address, field) is > 0 and var target)
+        {
+            Follow(item, field, target, -1, depth, order);
+        }
+        else if (field.Target is null
+                 && ReadPointer(address + (ulong)field.Offset) is var pointer
+                 && GetPointerClass(item, className, classes, field, pointer, address) is { } objectClass)
+        {
+            item.ObjectFields.Add(field.Name);
+
+            if (pointer > 0)
+            {
+                Follow(item, field with { Target = objectClass }, pointer, -1, depth, order);
+            }
+            else if (!TryAddReleased(item, address, className, classes, field, depth, order))
+            {
+                AddEmpty(item, field with { Target = objectClass }, address, depth, order);
+            }
+        }
+    }
+
+    private bool TryAddReleased(Item item,
+                                ulong address,
+                                string className,
+                                IReadOnlyList<string> classes,
+                                MemoryField field,
+                                int depth,
+                                int order)
+        => field.Structure is null
+           && TryAddReleasedSlot(address + (ulong)field.Offset, () => AddField(item, address, className, classes, field, depth, order));
+
+    private bool TryAddReleasedPointer(ulong slot, Action add)
+        => ReadPointer(slot) is var pointer && (pointer == 0 ? TryAddReleasedSlot(slot, add) : TryAddFreedBlock(pointer, add));
+
+    private bool TryAddFreedArray(Item item,
+                                  ulong address,
+                                  string className,
+                                  IReadOnlyList<string> classes,
+                                  MemoryField field,
+                                  int depth,
+                                  int order)
+        => ReadFieldPointer(address, field) is > 0 and var array
+           && TryAddFreedBlock(array, () => AddField(item, address, className, classes, field, depth, order));
+
     private void AddHashTable(Item group, ulong address, int depth, int order)
     {
         var field = new MemoryField(PartitionsField, HashTableOffset, PointerSize) { Target = TraceHashTableLayout.PartitionClass };
 
-        foreach (var partition in TraceHashTableReader.ReadPartitions(tree.Store, address, at, tree.HashPartitions))
+        foreach (var partition in TraceHashTableReader.ReadPartitions(tree.Store, address, At, tree.HashPartitions))
         {
             Follow(group, field, partition.Address, partition.Index, depth, order);
 
@@ -503,8 +606,28 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
         var pages = tree.SortPages.GetOrAdd(iterator, tree.GetSortPages);
 
+        var freed = new Dictionary<ulong, TracePosition>();
+
+        foreach (var (pageBlock, _) in pages)
+        {
+            if (!tree.Store.IsLive(pageBlock, At) && GetFreePosition(pageBlock) is { } position)
+            {
+                freed[tree.Store.Blocks[pageBlock].Address] = position;
+            }
+        }
+
         IEnumerable<ulong> GetPages(TraceSortPartType type)
-            => pages.Where(p => p.Type == type && tree.Store.IsLive(p.Block, at)).Select(p => tree.Store.Blocks[p.Block].Address);
+            => pages.Where(p => p.Type == type)
+                    .Where(p => tree.Store.IsLive(p.Block, At) || freed.ContainsKey(tree.Store.Blocks[p.Block].Address))
+                    .Select(p => tree.Store.Blocks[p.Block].Address);
+
+        void KeepFreed(ulong page, long key)
+        {
+            if (GetBlock(page) < 0 && freed.TryGetValue(page, out var position))
+            {
+                Released.TryAdd(key, position.Previous);
+            }
+        }
 
         var recordPages = new List<long>();
 
@@ -518,11 +641,21 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
             RecordPages[page] = key;
 
             recordPages.Add(key);
+
+            KeepFreed(page, key);
         }
 
         SortRecordPages[iterator] = (descriptor.Key, recordPages);
 
-        AddPages(descriptor, ComparePagesField, SortTableOffset + 1, GetPages(TraceSortPartType.ComparePage), order, SortTablePageName);
+        foreach (var (page, key) in AddPages(descriptor,
+                                             ComparePagesField,
+                                             SortTableOffset + 1,
+                                             GetPages(TraceSortPartType.ComparePage),
+                                             order,
+                                             SortTablePageName))
+        {
+            KeepFreed(page, key);
+        }
     }
 
     private List<(ulong Page, long Key)> AddPages(Item owner,
@@ -538,7 +671,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
         foreach (var page in pages.Where(p => p != 0).Distinct().Order())
         {
-            var key = GetLinkKey(owner.Key, offset * MaximumElements + index, page);
+            var key = GetLinkKey(owner.Key, offset * MaximumElements, page);
 
             Edges.Add(new Edge(owner.Key, key, order + offset * MaximumElements + index) { Index = index, Field = field, Offset = offset });
 
@@ -561,7 +694,12 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
     {
         var field = Layout.RowsetIterator.RowBufferField;
 
-        if (AccessorBindingLayout.ReadScan(Memory, address) is not { RowBuffer: > 0 and var buffer } scan
+        void Add() => AddRowBuffer(iterator, address, order);
+
+        if (TryAddReleasedPointer(address + (ulong)Layout.RowsetIterator.RowBindingsField.Offset, Add)
+            || TryAddReleasedPointer(address + (ulong)field.Offset, Add)
+            || AccessorBindingLayout.ReadScan(Memory, address) is not { RowBuffer: > 0 and var buffer } scan
+            || TryAddReleasedPointer(scan.Bindings + (ulong)Layout.RowBindings.ColumnBindingsField.Offset, Add)
             || AccessorBindingLayout.ReadHeader(Memory, scan.Bindings) is not { } header)
         {
             return;
@@ -848,7 +986,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         foreach (var write in tree.Store.GetWrites(block))
         {
             if (write.Type != MemoryHistoryAccessType.Read
-                && write.Position <= at
+                && write.Position <= At
                 && write.Offset < offset + length
                 && offset < write.Offset + write.Length
                 && (!last.IsKnown || write.Position > last))
@@ -875,7 +1013,19 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
     private void Follow(Item owner, MemoryField field, ulong address, int index, int depth, int order)
     {
+        if (field.Structure is null && TryAddFreedBlock(address, () => Follow(owner, field, address, index, depth, order)))
+        {
+            return;
+        }
+
         address = GetObjectStart(address, field);
+
+        if (IsFramed && IsHeldElsewhere(address))
+        {
+            owner.EmptyFields.Add(field.Name);
+
+            return;
+        }
 
         var edgeOrder = order + field.Offset * MaximumElements + Math.Max(index, 0);
 
@@ -930,6 +1080,11 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         if (!isHiddenType && nodeType is { } type && IsOwned(owner, type))
         {
             Edges.Add(new Edge(owner.Key, (long)address, edgeOrder) { Index = index, Field = field.Name, Offset = field.Offset });
+
+            if (IsFramed)
+            {
+                PendingFrames.TryAdd(address, At);
+            }
 
             Pending.Enqueue((address, type, className ?? field.Target!));
 
@@ -2058,7 +2213,11 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
             var title = TraceCompileDefinition.Format(text.Title, GetKey);
 
-            var detail = IsHeadingShown(item, headings, DetailHeading) ? TraceCompileDefinition.Format(text.Detail, GetKey) : string.Empty;
+            var detail = RunMap.GetDetail(item.Key,
+                                          IsHeadingShown(item, headings, DetailHeading)
+                                              ? TraceCompileDefinition.Format(text.Detail, GetKey)
+                                              : string.Empty,
+                                          field);
 
             nodes.Add(new TraceCompileSnapshotNode(item.Key,
                                                    item.Parent,
@@ -2107,6 +2266,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                                                           .Where(p => !fields.IsHidden(item.ObjectPath, item.LayoutClass, p.Name))],
                                                   item.UnusedFields)
                                     .Where(p => !item.ObjectFields.Contains(p.Name))
+                                    .Select(p => ClearIfReleased(item, p))
                                     .ToList(),
                 UnusedFields = [.. item.UnusedFields.Distinct()],
                 EmptyFields = [.. GetEmptyFields(item, classes, children)],
@@ -2115,7 +2275,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 IsDeclaredClass = IsDeclaredClass(item, parent),
                 IsEmpty = item.IsEmpty,
                 Headings = GetHeadings(item, headings, columns),
-                Cells = RunMap.GetCells(item.Key, GetCells(item, headings, columns, third, children)),
+                Cells = [.. RunMap.GetCells(item.Key, GetCells(item, headings, columns, third, children))
+                              .Select(c => ClearIfReleased(item, c))],
                 IsCurrent = item.IsCurrent,
                 CurrentList = item.CurrentList,
                 CurrentIndex = item.CurrentIndex,
@@ -2563,6 +2724,9 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                                          && !item.LinkFields.ContainsValue(p.Name)
                                          && !children[item.Key].Any(c => c.Edge?.Field == p.Name));
 
+    private TraceCompileProperty ClearIfReleased(Item item, TraceCompileProperty property)
+        => Released.ContainsKey(item.Key) ? property with { Value = string.Empty, Address = null, Page = null } : property;
+
     private IEnumerable<string> GetEmptyFields(Item item, IReadOnlyList<string> classes, ILookup<long, Item> children)
         => item.EmptyFields.Distinct()
                            .Where(f => !Definition.GetProperties(classes).Contains(f)
@@ -2904,7 +3068,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         foreach (var write in tree.Store.GetWrites(block))
         {
             if (write.Type != MemoryHistoryAccessType.Read
-                && write.Position <= at
+                && write.Position <= At
                 && write.Offset <= offset
                 && offset < write.Offset + write.Length
                 && (!found.IsKnown || write.Position < found))
@@ -2968,9 +3132,9 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         {
             className = Known.TryGetValue(address, out var item) && !IsReused(address, item)
                 ? item.ClassName
-                : tree.IteratorWrappers.TryGetValue(address, out var wrapper) && wrapper.From <= at
+                : tree.IteratorWrappers.TryGetValue(address, out var wrapper) && wrapper.From <= At
                     ? wrapper.ClassName
-                    : tree.GetClass(address, at);
+                    : tree.GetClass(address, At);
 
             ClassesByAddress[address] = className;
         }

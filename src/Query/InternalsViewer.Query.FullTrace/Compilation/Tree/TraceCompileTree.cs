@@ -127,7 +127,7 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
 
     private IReadOnlyDictionary<ulong, string> Names { get; }
 
-    internal TraceCompileDefinition Definition => TraceCompileDefinition.Default;
+    internal TraceCompileDefinition Definition => FixedDefinition ?? TraceCompileDefinition.Default;
 
     private IReadOnlyDictionary<ulong, ulong> References { get; }
 
@@ -144,32 +144,35 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
 
     private ConcurrentDictionary<string, IReadOnlyList<string>> RuleClasses { get; } = new();
 
-    private TraceCompileDefinition CacheDefinition { get; set; } = TraceCompileDefinition.Default;
+    private TraceCompileDefinition? FixedDefinition { get; init; }
 
-    public static TraceCompileTree Build(MemoryHistoryStore store,
-                                         TraceStage compile,
-                                         IReadOnlyList<TraceStage> stages,
-                                         IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
-                                         Func<ulong, TracePosition, string?> getClass,
-                                         IReadOnlyDictionary<ulong, ulong>? references = null,
-                                         Func<ulong, string?>? getSymbol = null,
-                                         TraceCompilation? compilation = null,
-                                         IReadOnlyDictionary<ulong, string>? names = null,
-                                         Func<uint, TracePosition, TracePosition, IReadOnlyList<TracePoint>>? getRows = null,
-                                         IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)>? fills = null,
-                                         IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
-                                         Func<ulong, TracePosition, string?>? getRecord = null,
-                                         Func<ulong, int, TracePosition, string?>? getBufferRecord = null,
-                                         IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
-                                         IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>?
-                                             iteratorWrappers = null,
-                                         Func<ulong, string?>? getHoBtName = null,
-                                         Func<int, string?>? getObjectName = null,
-                                         Func<ulong, int, string?>? getColumnName = null,
-                                         Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null,
-                                         Func<ulong, string?>? getStaticClass = null,
-                                         Func<ulong, int, TypeInfo?>? getKeyType = null,
-                                         Func<ulong, bool>? isCompressed = null)
+    private TraceCompileDefinition? CacheDefinition { get; set; }
+
+    internal static TraceCompileTree Build(MemoryHistoryStore store,
+                                           TraceStage compile,
+                                           IReadOnlyList<TraceStage> stages,
+                                           IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
+                                           Func<ulong, TracePosition, string?> getClass,
+                                           IReadOnlyDictionary<ulong, ulong>? references = null,
+                                           Func<ulong, string?>? getSymbol = null,
+                                           TraceCompilation? compilation = null,
+                                           IReadOnlyDictionary<ulong, string>? names = null,
+                                           Func<uint, TracePosition, TracePosition, IReadOnlyList<TracePoint>>? getRows = null,
+                                           IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)>? fills = null,
+                                           IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
+                                           Func<ulong, TracePosition, string?>? getRecord = null,
+                                           Func<ulong, int, TracePosition, string?>? getBufferRecord = null,
+                                           IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
+                                           IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>?
+                                               iteratorWrappers = null,
+                                           Func<ulong, string?>? getHoBtName = null,
+                                           Func<int, string?>? getObjectName = null,
+                                           Func<ulong, int, string?>? getColumnName = null,
+                                           Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null,
+                                           Func<ulong, string?>? getStaticClass = null,
+                                           Func<ulong, int, TypeInfo?>? getKeyType = null,
+                                           Func<ulong, bool>? isCompressed = null,
+                                           TraceCompileDefinition? definition = null)
     {
         var thread = compile.ThreadId;
 
@@ -199,7 +202,9 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
             ? getRows?.Invoke(thread, runStage.Span.From.Position, runStage.Span.To.Position) ?? []
             : [];
 
-        foreach (var (name, stageName) in TraceCompileDefinition.Default.Sections)
+        var rules = definition ?? TraceCompileDefinition.Default;
+
+        foreach (var (name, stageName) in rules.Sections)
         {
             if (windowStages.FindIndex(s => s.Name == stageName) is >= 0 and var index)
             {
@@ -207,16 +212,14 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
             }
         }
 
-        var definition = TraceCompileDefinition.Default;
-
         var inWindow = constructions.Where(c => c.Thread == thread && from <= c.Position && c.Position < to)
-                                    .Where(c => c.Position >= bindFrom || !definition.IsExecution(GetNodeType(c.ClassName)))
+                                    .Where(c => c.Position >= bindFrom || !rules.IsExecution(rules.GetNodeType(c.ClassName)))
                                     .OrderBy(c => c.Position)
                                     .ToList();
 
         var writes = new Dictionary<int, MemoryHistoryWrite>();
 
-        var objects = TraceCompileObjectReader.Read(store, inWindow, GetNodeType, definition.IsExecution, writes);
+        var objects = TraceCompileObjectReader.Read(store, inWindow, rules.GetNodeType, rules.IsExecution, writes);
 
         var changes = writes.Values
                             .Where(w => from <= w.Position && w.Position < to)
@@ -252,7 +255,8 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
             GetSortPages = getSortPages ?? (_ => []),
             GetStaticClass = getStaticClass ?? (_ => null),
             GetKeyType = getKeyType ?? ((_, _) => null),
-            IsCompressed = isCompressed ?? (_ => false)
+            IsCompressed = isCompressed ?? (_ => false),
+            FixedDefinition = definition
         };
     }
 
@@ -284,7 +288,7 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
     public bool IsUnit(int stage) => Stages[stage].IsUnit;
 
     public TraceCompileDirection GetDirection(int root)
-        => TraceCompileDefinition.Default.GetDirection(root == AllStages ? null : Stages[root].Name);
+        => Definition.GetDirection(root == AllStages ? null : Stages[root].Name);
 
     public int GetStage(TracePosition position)
     {

@@ -42,11 +42,17 @@ internal sealed class KnownValueMatcher
                 case KnownValueType.Text:
                     Texts.Add(entry);
                     break;
+
+                case KnownValueType.Double:
+                    var (low, high) = value.GetRange();
+
+                    Doubles.Add(new DoubleEntry(low, high, entry));
+                    break;
             }
         }
     }
 
-    public bool IsEmpty => Wide.Count == 0 && Pages.Count == 0 && Texts.Count == 0;
+    public bool IsEmpty => Wide.Count == 0 && Pages.Count == 0 && Texts.Count == 0 && Doubles.Count == 0;
 
     private Func<ulong, bool> IsAddress { get; }
 
@@ -57,6 +63,8 @@ internal sealed class KnownValueMatcher
     private Dictionary<ulong, List<KnownEntry>> Pages { get; } = [];
 
     private List<KnownEntry> Texts { get; } = [];
+
+    private List<DoubleEntry> Doubles { get; } = [];
 
     public static ulong Read(ReadOnlySpan<byte> data, int offset, int size) => size switch
     {
@@ -83,6 +91,8 @@ internal sealed class KnownValueMatcher
             wide = Read(data, offset, WideSize);
 
             AddMatches(Wide, wide.Value, className, structure, WideSize, matches);
+
+            AddDoubleMatches(wide.Value, className, structure, matches);
         }
 
         if (IsUpperHalfOfAddress(data, known, offset))
@@ -152,8 +162,33 @@ internal sealed class KnownValueMatcher
         }
     }
 
+    private void AddDoubleMatches(ulong bits, string className, string structure, List<(int Size, KnownValue Value)> matches)
+    {
+        if (Doubles.Count == 0)
+        {
+            return;
+        }
+
+        var value = BitConverter.UInt64BitsToDouble(bits);
+
+        if (!double.IsNormal(value))
+        {
+            return;
+        }
+
+        foreach (var entry in Doubles)
+        {
+            if (value >= entry.Low && value <= entry.High && IsFor(entry.Entry, className, structure))
+            {
+                matches.Add((WideSize, entry.Entry.Value));
+            }
+        }
+    }
+
     private static bool IsFor(KnownEntry entry, string className, string structure)
         => entry.Class.IsAny || entry.Class.Matches(className) || entry.Class.Matches(structure);
 
     private sealed record KnownEntry(KnownValue Value, GlobPattern Class);
+
+    private sealed record DoubleEntry(double Low, double High, KnownEntry Entry);
 }

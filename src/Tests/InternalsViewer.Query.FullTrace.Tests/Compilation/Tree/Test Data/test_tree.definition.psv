@@ -1,0 +1,47 @@
+Version|All
+Stages|Compilation
+Link Depth|6
+Binding|TestReference::Bind|0|TestReference|Interface|TestReference|Bound Value
+Level|Statement|0
+Level|Plan Object|1
+Level|Plan Template|2
+Level|Iterator|2
+Level|Compiled Expression|3
+Level|Bound Value|4
+Execution|Iterator
+Execution|Bound Value
+Node|TestExpression|Expression|Operator
+Node|TestMemo|Memo|
+Node|TestGroup|Group|
+Node|TestGroupExpression|Group Expression|Operator
+Node|TestPlanObject|Plan Object|
+Node|TestProgram|Compiled Expression|
+Node|TestValue|Bound Value|
+Node|TestSwitch|Bound Value|
+Node|CEsComp|Compiled Expression|
+Node|TestFastProgram|Compiled Expression|
+Node|TestStatement|Statement|
+Node|TestQueryScan|Iterator|
+Node|TestIterator|Iterator|
+Node|TestProfile|Iterator|
+Node|TestScan|Iterator|
+Node|TestOtherStatement|Statement|
+Node|TestTop|Iterator|
+Node|TestOtherPlanObject|Plan Object|
+Node|TestInRowValue|Bound Value|
+Node|TestKeyFetch|Bound Value|
+Node|TestParameterScan|Iterator|
+Node|TestResultScan|Iterator|
+Node|TestParameter|Bound Value|
+Node|TestSortScan|Iterator|
+Node|TestFetchScan|Iterator|
+Node|TestRowsetScan|Iterator|
+Node|TestSwitchScan|Iterator|
+Node|TestValueSwitch|Bound Value|
+Node|TestEmbedScan|Iterator|
+Node|TestMemberScan|Iterator|
+Node|TestPathScan|Iterator|
+Node|TestFilterValue|Bound Value|
+Node|TestRowsetPlanObject|Plan Object|
+Node|TestProbeScan|Iterator|
+Node|TestRangeScan|Iterator|

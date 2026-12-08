@@ -2,9 +2,9 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 
-internal sealed class TraceCompileRunMap
+internal sealed class TraceCompileRunMap(bool isRun = true)
 {
-    public static TraceCompileRunMap Empty { get; } = new();
+    public static TraceCompileRunMap Empty { get; } = new(false);
 
     public Dictionary<(long Parent, string Field, int Index), bool> CopySlots { get; } = [];
 
@@ -24,6 +24,10 @@ internal sealed class TraceCompileRunMap
 
     private Dictionary<long, (int Title, int Detail)> TextLengths { get; } = [];
 
+    private HashSet<long> ValueDetails { get; } = [];
+
+    private bool IsRun { get; } = isRun;
+
     public void AddCopy(long parent, string field, int index, bool isUnused)
         => CopySlots[(parent, field, index)] = isUnused || CopySlots.GetValueOrDefault((parent, field, index));
 
@@ -38,6 +42,11 @@ internal sealed class TraceCompileRunMap
             var (title, detail) = TextLengths.GetValueOrDefault(node.Key);
 
             TextLengths[node.Key] = (Math.Max(title, GetLength(node.Title)), Math.Max(detail, GetLength(node.Detail)));
+
+            if (node.Detail.Length > 0 && node.Detail != node.Field)
+            {
+                ValueDetails.Add(node.Key);
+            }
         }
     }
 
@@ -48,16 +57,21 @@ internal sealed class TraceCompileRunMap
         => Pad(Cells, CellLengths, key, cells, _ => true);
 
     public int GetTitleLength(long key, string title)
-        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(GetLength(title), lengths.Title) : 0;
+        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(GetLength(title), lengths.Title) : GetUnsurveyedLength(title);
+
+    public string GetDetail(long key, string detail, string? field)
+        => detail == field && TextLengths.ContainsKey(key) && !ValueDetails.Contains(key) ? string.Empty : detail;
 
     public int GetDetailLength(long key, string detail)
-        => TextLengths.TryGetValue(key, out var lengths) ? Math.Max(GetLength(detail), lengths.Detail) : 0;
+        => TextLengths.TryGetValue(key, out var lengths)
+            ? Math.Max(GetLength(detail), ValueDetails.Contains(key) ? lengths.Detail : 0)
+            : GetUnsurveyedLength(detail);
 
-    private static List<TraceCompileProperty> Pad(Dictionary<long, List<TraceCompileProperty>> templateMap,
-                                                  Dictionary<(long Key, string Name, int Index), int> lengths,
-                                                  long key,
-                                                  List<TraceCompileProperty> properties,
-                                                  Func<TraceCompileProperty, bool> isKept)
+    private List<TraceCompileProperty> Pad(Dictionary<long, List<TraceCompileProperty>> templateMap,
+                                           Dictionary<(long Key, string Name, int Index), int> lengths,
+                                           long key,
+                                           List<TraceCompileProperty> properties,
+                                           Func<TraceCompileProperty, bool> isKept)
     {
         if (!templateMap.TryGetValue(key, out var templates))
         {
@@ -121,15 +135,17 @@ internal sealed class TraceCompileRunMap
         }
     }
 
-    private static TraceCompileProperty WithLength(Dictionary<(long Key, string Name, int Index), int> lengths,
-                                                   long key,
-                                                   TraceCompileProperty property)
+    private TraceCompileProperty WithLength(Dictionary<(long Key, string Name, int Index), int> lengths,
+                                            long key,
+                                            TraceCompileProperty property)
         => property with
         {
             MaximumLength = lengths.TryGetValue((key, property.Name, property.Index), out var length)
                 ? Math.Max(GetLength(property.Value), length)
-                : 0
+                : GetUnsurveyedLength(property.Value)
         };
+
+    private int GetUnsurveyedLength(string text) => IsRun ? 0 : GetLength(text);
 
     private static int GetLength(string text) => text.AsSpan().TrimEnd().Length;
 }

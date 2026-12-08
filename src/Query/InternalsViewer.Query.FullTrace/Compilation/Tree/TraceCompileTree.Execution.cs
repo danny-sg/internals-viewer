@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using InternalsViewer.Query.Extensions;
+using InternalsViewer.Query.Helpers;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
@@ -26,6 +27,8 @@ public sealed partial class TraceCompileTree
 
     private ConcurrentDictionary<(int Root, string Fields, string Path, string ClassName, ulong Address), bool> RunObjects { get; } = new();
 
+    private ConcurrentDictionary<(int Root, int Block, int Offset), (TracePosition Position, ulong Value)[]> RunPointers { get; } = new();
+
     internal List<TraceCompileTreeObject> GetStarts(int root)
     {
         ClearStaleCaches();
@@ -44,6 +47,42 @@ public sealed partial class TraceCompileTree
 
         return RunAddresses.GetOrAdd((root, block, offset), k => FindRunAddresses(k.Root, slot, k.Block, k.Offset));
     }
+
+    internal TracePosition? GetReleasePosition(int root, ulong slot, TracePosition at)
+    {
+        if (Store.GetBlock(slot, at) is not (>= 0 and var block))
+        {
+            return null;
+        }
+
+        var offset = (int)(slot - Store.Blocks[block].Address);
+
+        var values = RunPointers.GetOrAdd((root, block, offset), k => FindRunPointers(k.Root, slot, k.Block, k.Offset));
+
+        var index = SortedSearch.FirstAfter(values, at, v => v.Position) - 1;
+
+        if (index < 0 || values[index].Value != 0)
+        {
+            return null;
+        }
+
+        while (index > 0 && values[index - 1].Value == 0)
+        {
+            index--;
+        }
+
+        return index > 0 ? values[index].Position : null;
+    }
+
+    internal TracePosition? GetFreePosition(int root, ulong address, TracePosition at)
+        => Store.GetBlock(address, at) < 0 && Store.GetFreedBlock(address, at) is >= 0 and var block
+            ? GetFreePosition(root, block, at)
+            : null;
+
+    internal TracePosition? GetFreePosition(int root, int block, TracePosition at)
+        => Store.Blocks[block].ToPosition is var freed && Stages[root].Span.From.Position < freed && freed <= at
+            ? freed
+            : null;
 
     internal TraceCompileRunMap GetRunMap(int root, TraceCompileFields fields)
     {
@@ -163,6 +202,12 @@ public sealed partial class TraceCompileTree
 
         return addresses;
     }
+
+    private (TracePosition Position, ulong Value)[] FindRunPointers(int root, ulong slot, int block, int offset)
+        => [.. Store.GetWrites(block, offset, sizeof(ulong), Stages[root].Span.From.Position, GetEnd(root))
+                    .Select(w => w.Position)
+                    .Prepend(Stages[root].Span.From.Position)
+                    .Select(p => (p, new MemoryHistoryReader(Store, p).TryRead(slot, out ulong value) ? value : 0UL))];
 
     private IEnumerable<TracePosition> GetRunPositions(int root, int block, int offset, int length)
     {

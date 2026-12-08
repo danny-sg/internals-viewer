@@ -133,6 +133,23 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         }
     }
 
+    public void Reset()
+    {
+        IsOpening = Scope is null;
+
+        FixedLayouts.Clear();
+
+        FixedWidths = null;
+
+        PathFields = new Dictionary<long, string>();
+
+        SelectPath(null);
+
+        Breakpoints.Clear();
+
+        Refresh();
+    }
+
     internal static (TraceCompileSnapshotNode? Previous, TraceCompileSnapshotNode? Next) GetNearestSteps(
         IEnumerable<TraceCompileSnapshotNode> snapshots,
         Func<TracePosition, bool> isAllowed)

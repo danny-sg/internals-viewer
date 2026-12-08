@@ -5,20 +5,15 @@ using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using SkiaSharp;
 using SkiaSharp.Views.Windows;
+using static InternalsViewer.UI.App.Controls.Query.Trace.QueryTree.QueryTreeTextMeasurer;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 
 public sealed partial class QueryTreeControl
 {
-    private const float NameSize = 12;
-
     private const string ExpressionIcon = "ComputeScalar";
 
     private const string ExpressionIconPart = "Calculator";
-
-    private const float DetailSize = 12;
-
-    private const float TextPadding = 6;
 
     private const float HeaderHeight = (float)QueryTreeNode.HeaderHeight;
 
@@ -26,19 +21,11 @@ public sealed partial class QueryTreeControl
 
     private const float RowBaseline = 14.5f;
 
-    private const float RowColumnGap = 10;
-
-    private const float RowNameShare = 0.55f;
-
-    private const float TableNameShare = 0.4f;
-
     private const float NameBaseline = 15;
 
     private const float DetailBaseline = 37.5f;
 
     private const float StageBaselineShift = 0.35f;
-
-    private const float BadgeShare = 0.55f;
 
     private const float DetailZoom = 0.6f;
 
@@ -48,10 +35,6 @@ public sealed partial class QueryTreeControl
 
     private const float HighlightWidth = 2;
 
-    private const float BadgeSize = 9;
-
-    private const float BadgePadding = 5;
-
     private const float BadgeTop = 4.5f;
 
     private const float BadgeHeight = 13;
@@ -60,17 +43,11 @@ public sealed partial class QueryTreeControl
 
     private const float BadgeRadius = 3;
 
-    private const float BadgeGap = 4;
-
     private const float LabelSize = 11;
 
     private const byte DimmedAlpha = 0x80;
 
     private const byte ResizeFillAlpha = 0x20;
-
-    private const float FitExtent = 100000;
-
-    private const float FitSlack = 2;
 
     private const float TrimTolerance = 0.5f;
 
@@ -197,91 +174,6 @@ public sealed partial class QueryTreeControl
                 DrawNode(canvas, node, scene, view);
             }
         }
-    }
-
-    private double GetFitWidth(QueryTreeNode node, QueryTreeRow? row)
-        => row is not null ? Math.Ceiling(GetRowsRight(node, row) + TextPadding + FitSlack) : GetFitWidth(node);
-
-    private double GetFitWidth(QueryTreeNode node)
-    {
-        Paints.NameFont.Size = NameSize;
-
-        var badges = GetBadgesWidth(node);
-
-        var steps = node.IsSteppable ? (float)QueryTreeNode.StepButtonsWidth : 0;
-
-        var title = steps + Paints.NameFont.MeasureText(node.Name) + (badges > 0 ? BadgeGap + badges : 0);
-
-        var width = TextPadding + Math.Max(title, badges / BadgeShare) + TextPadding;
-
-        if (node.Rows.Count > 0)
-        {
-            width = Math.Max(width, GetRowsRight(node, null) + TextPadding);
-        }
-        else if (node.Detail.Length > 0 && node.Operator is null)
-        {
-            Paints.DetailFont.Size = DetailSize;
-
-            width = Math.Max(width, TextPadding + Paints.DetailFont.MeasureText(node.Detail) + TextPadding);
-        }
-
-        return Math.Ceiling(width + FitSlack);
-    }
-
-    private float GetBadgesWidth(QueryTreeNode node)
-    {
-        Paints.BadgeFont.Size = BadgeSize;
-
-        var total = 0f;
-
-        foreach (var badge in node.Badges)
-        {
-            total += (total > 0 ? BadgeGap : 0) + Paints.BadgeFont.MeasureText(badge.Name) + BadgePadding * 2;
-        }
-
-        return total;
-    }
-
-    private float GetRowsRight(QueryTreeNode node, QueryTreeRow? only)
-    {
-        var columns = GetRowColumns(node, new SKRect(0, 0, FitExtent, 0), 1);
-
-        var right = 0f;
-
-        foreach (var row in node.Rows)
-        {
-            if (only is not null && !ReferenceEquals(row, only))
-            {
-                continue;
-            }
-
-            var nameLeft = IsSpanning(row) && row.Depth > 0 ? columns.Values[row.Depth - 1] : columns.Starts[row.Depth];
-
-            var valueLeft = row.IsValue ? nameLeft : columns.Values[row.Depth];
-
-            var marks = (row.IsLinked ? (float)QueryTreeNode.ChevronSpace : 0)
-                        + (row.IsExpression && row.IsLinked ? (float)QueryTreeNode.ExpressionIconSize + 2 : 0)
-                        + GetValueWatchSpace(row);
-
-            var end = row.IsNameOnly
-                ? nameLeft + Paints.NameFont.MeasureText(row.Name)
-                : row.Detail.Length > 0 || row.MaximumDetailLength > 0
-                    ? valueLeft
-                      + GetValueNameSpace(row, 1)
-                      + Math.Max(MeasureValue(row.Detail, row.IsAddress, row.IsId)
-                                 + GetGrowth(row.Detail.Length, row.MaximumDetailLength, QueryTreeNode.RowValueCharacterWidth, 1),
-                                 row.IsData ? (float)QueryTreeNode.GetMinimumValueWidth(row, QueryTreeNode.DataValueWidth) : 0)
-                    : valueLeft;
-
-            right = Math.Max(right, end + marks);
-
-            if (row.Headings.Count > 1 && row.Depth + 1 < columns.Starts.Length)
-            {
-                right = Math.Max(right, columns.Values[row.Depth + 1] + Paints.NameFont.MeasureText(row.Headings[1]));
-            }
-        }
-
-        return right;
     }
 
     private void DrawResize(SKCanvas canvas, QueryTreeNode node, SceneView view)
@@ -816,7 +708,9 @@ public sealed partial class QueryTreeControl
 
         canvas.DrawRect(rect, Paints.Fill);
 
-        RowColumns? columns = !node.IsStage && node.Rows.Count > 0 ? GetRowColumns(node, rect, view.Zoom * view.Scale) : null;
+        RowColumns? columns = !node.IsStage && node.Rows.Count > 0
+            ? Paints.Measurer.GetRowColumns(node, rect, view.Zoom * view.Scale)
+            : null;
 
         if (columns is { } found)
         {
@@ -1098,220 +992,10 @@ public sealed partial class QueryTreeControl
                         Paints.TextPaint);
     }
 
-    private RowColumns GetRowColumns(QueryTreeNode node, SKRect rect, float unit)
-    {
-        Paints.NameFont.Size = DetailSize * unit;
-
-        var left = rect.Left + TextPadding * unit;
-
-        var right = rect.Right - TextPadding * unit;
-
-        var gap = RowColumnGap * unit;
-
-        var depths = 0;
-
-        Paints.DetailFont.Size = DetailSize * unit;
-
-        Paints.AddressFont.Size = DetailSize * unit;
-
-        var offsetWidth = 0f;
-
-        foreach (var row in node.Rows)
-        {
-            depths = Math.Max(depths, row.Depth + 1);
-
-            if (row.Offset is not null)
-            {
-                offsetWidth = Math.Max(offsetWidth, Paints.AddressFont.MeasureText(row.OffsetText));
-            }
-        }
-
-        var offsetRight = offsetWidth > 0 ? left + offsetWidth : 0;
-
-        if (offsetWidth > 0)
-        {
-            left = offsetRight + gap;
-        }
-
-        var indexWidths = new float[depths];
-
-        foreach (var row in node.Rows)
-        {
-            if (row.Index.Length > 0)
-            {
-                indexWidths[row.Depth] = Math.Max(indexWidths[row.Depth], Paints.DetailFont.MeasureText(row.Index));
-            }
-        }
-
-        var indexRight = left + indexWidths[0];
-
-        if (indexWidths[0] > 0)
-        {
-            left = indexRight + gap;
-        }
-
-        var starts = new float[depths];
-
-        var values = new float[depths];
-
-        var indexRights = new float[depths];
-
-        for (var depth = 0; depth < depths; depth++)
-        {
-            var start = depth == 0 ? left : values[depth - 1];
-
-            indexRights[depth] = depth == 0 ? indexRight : start + indexWidths[depth];
-
-            starts[depth] = depth > 0 && indexWidths[depth] > 0 ? indexRights[depth] + gap : start;
-
-            var widest = 0f;
-
-            for (var index = 0; index < node.Rows.Count; index++)
-            {
-                var row = node.Rows[index];
-
-                if (row.Depth == depth && !row.IsNameOnly)
-                {
-                    var width = row.IsVertical
-                        ? (float)QueryTreeNode.VerticalNameWidth * unit
-                        : Paints.NameFont.MeasureText(row.Name)
-                          + GetGrowth(row.Name.Length, row.MaximumNameLength, QueryTreeNode.RowNameCharacterWidth, unit);
-
-                    widest = Math.Max(widest, width);
-                }
-                else if (row.Depth == depth - 1 && row.Headings.Count > 0)
-                {
-                    widest = Math.Max(widest, Paints.NameFont.MeasureText(row.Headings[0]));
-                }
-                else if (QueryTreeRowLabel.HasLabel(row, depth))
-                {
-                    var chevron = row.ToggleList is null || depth != row.Depth - 1 ? 0 : (float)QueryTreeNode.ChevronSpace * unit;
-
-                    widest = GetLabelLines(node, index, depth)
-                        .Aggregate(widest, (w, l) => Math.Max(w, Paints.NameFont.MeasureText(l) + chevron));
-                }
-            }
-
-            var share = node.Rows.Any(row => row.Depth == depth - 1 && row.Headings.Count > 0) ? TableNameShare : RowNameShare;
-
-            var available = Math.Max(0, right - starts[depth]);
-
-            var room = Math.Max(available * share, available - GetValueSpace(node, depth, unit) - gap);
-
-            values[depth] = starts[depth] + Math.Min(widest, room) + gap;
-        }
-
-        var cells = new float[depths][];
-
-        for (var depth = 0; depth < depths; depth++)
-        {
-            cells[depth] = new float[GetCellCount(node, depth)];
-
-            for (var cell = 0; cell < cells[depth].Length; cell++)
-            {
-                cells[depth][cell] = values[depth];
-
-                values[depth] += GetCellWidth(node, depth, cell, unit);
-            }
-        }
-
-        return new RowColumns(starts, values, gap, indexRight, indexRights, cells, offsetRight);
-    }
-
-    private float GetValueSpace(QueryTreeNode node, int depth, float unit)
-    {
-        var widest = 0f;
-
-        foreach (var row in node.Rows)
-        {
-            if (row.Depth == depth && !row.IsNameOnly && (row.Detail.Length > 0 || row.MaximumDetailLength > 0))
-            {
-                var chevron = row.IsLinked ? (float)QueryTreeNode.ChevronSpace * unit : 0;
-
-                var text = MeasureValue(row.Detail, row.IsAddress, row.IsId)
-                           + GetGrowth(row.Detail.Length, row.MaximumDetailLength, QueryTreeNode.RowValueCharacterWidth, unit)
-                           + chevron
-                           + GetValueWatchSpace(row) * unit;
-
-                widest = Math.Max(widest,
-                                  GetValueNameSpace(row, unit)
-                                  + (row.IsData
-                                      ? Math.Max(text, (float)QueryTreeNode.GetMinimumValueWidth(row, QueryTreeNode.DataValueWidth) * unit)
-                                      : text));
-            }
-            else if (row.Depth == depth - 1 && row.Headings.Count > 1)
-            {
-                widest = Math.Max(widest, Paints.NameFont.MeasureText(row.Headings[1]));
-            }
-        }
-
-        for (var cell = 0; cell < GetCellCount(node, depth); cell++)
-        {
-            widest += GetCellWidth(node, depth, cell, unit);
-        }
-
-        return widest;
-    }
-
-    private static int GetCellCount(QueryTreeNode node, int depth)
-    {
-        var count = 0;
-
-        foreach (var row in node.Rows)
-        {
-            if (row.Depth == depth - 1)
-            {
-                count = Math.Max(count, row.TableCellCount);
-            }
-        }
-
-        return count;
-    }
-
-    private float GetCellWidth(QueryTreeNode node, int depth, int cell, float unit)
-    {
-        var widest = 0f;
-
-        foreach (var row in node.Rows)
-        {
-            if (row.Depth == depth && cell < row.Cells.Count)
-            {
-                var item = row.Cells[cell];
-
-                widest = Math.Max(widest,
-                                  MeasureValue(item.Text, item.IsAddress, item.IsId)
-                                  + GetGrowth(item.Text.Length, item.MaximumLength, QueryTreeNode.RowValueCharacterWidth, unit)
-                                  + (item.Watch is null ? 0 : BreakpointSpace * unit));
-            }
-            else if (row.Depth == depth - 1 && cell < row.TableCellCount)
-            {
-                widest = Math.Max(widest, Paints.NameFont.MeasureText(row.Headings[QueryTreeRow.FirstCellHeading + cell]));
-            }
-        }
-
-        return Math.Max((float)QueryTreeNode.CellWidth * unit, widest + RowColumnGap * unit);
-    }
-
-    private static float GetGrowth(int length, int maximum, double characterWidth, float unit)
-        => Math.Max(0, maximum - length) * (float)characterWidth * unit;
-
-    private float GetValueNameSpace(QueryTreeRow row, float unit)
-        => row.ValueName is { } name ? Paints.NameFont.MeasureText(name) + RowColumnGap * unit : 0;
-
     private float GetValueLine(QueryTreeRow row, RowColumns columns, float unit)
         => row.ValueName is null
             ? columns.GetLine(row.Depth)
-            : MathF.Round(columns.Values[row.Depth] + GetValueNameSpace(row, unit) - columns.Gap / 2);
-
-    private float MeasureValue(string text, bool isAddress, bool isId)
-    {
-        var length = GetIdLength(text, isAddress, isId);
-
-        return Paints.AddressFont.MeasureText(text[..length]) + Paints.DetailFont.MeasureText(text[length..]);
-    }
-
-    private static int GetIdLength(string text, bool isAddress, bool isId)
-        => isAddress ? AddressText.GetAddressLength(text) : isId ? AddressText.GetIdLength(text) : 0;
+            : MathF.Round(columns.Values[row.Depth] + Paints.Measurer.GetValueNameSpace(row, unit) - columns.Gap / 2);
 
     private void DrawValue(SKCanvas canvas,
                            string text,
@@ -1497,8 +1181,6 @@ public sealed partial class QueryTreeControl
 
     private static float GetCellLeft(SKRect rect, RowColumns columns, int depth) => depth == 0 ? rect.Left : columns.GetLine(depth - 1);
 
-    private static bool IsSpanning(QueryTreeRow row) => row.IsNameOnly && row.Index.Length == 0;
-
     private void DrawColumnLine(SKCanvas canvas, float x, float top, float bottom, float thickness)
         => canvas.DrawRect(new SKRect(x, top, x + thickness, bottom), Paints.Fill);
 
@@ -1618,7 +1300,7 @@ public sealed partial class QueryTreeControl
                                 Paints.TextPaint);
             }
 
-            var detailLeft = valueLeft + GetValueNameSpace(row, unit);
+            var detailLeft = valueLeft + Paints.Measurer.GetValueNameSpace(row, unit);
 
             if (row.Detail.Length > 0 && !row.IsNameOnly && detailLeft < textRight && (hasValues || !row.IsData))
             {
@@ -1690,7 +1372,7 @@ public sealed partial class QueryTreeControl
             labelRight -= (float)QueryTreeNode.ChevronSpace * unit;
         }
 
-        var lines = GetLabelLines(node, index, column);
+        var lines = Paints.Measurer.GetLabelLines(node, index, column);
 
         for (var line = 0; line < lines.Count; line++)
         {
@@ -1772,11 +1454,6 @@ public sealed partial class QueryTreeControl
 
         canvas.Restore();
     }
-
-    private IReadOnlyList<string> GetLabelLines(QueryTreeNode node, int index, int column)
-        => QueryTreeRowLabel.Wrap(QueryTreeRowLabel.GetText(node.Rows[index], column),
-                                  QueryTreeRowLabel.GetSpan(node.Rows, index, column),
-                                  l => Paints.NameFont.MeasureText(l));
 
     private void DrawChevron(SKCanvas canvas, float right, float middle, double space, int dx, int dy, float unit)
     {
@@ -1991,33 +1668,6 @@ public sealed partial class QueryTreeControl
         Trimmed[key] = trimmed;
 
         return trimmed;
-    }
-
-    private readonly record struct RowColumns(float[] Starts,
-                                              float[] Values,
-                                              float Gap,
-                                              float IndexRight,
-                                              float[] IndexRights,
-                                              float[][] Cells,
-                                              float OffsetRight)
-    {
-        public bool HasOffsets => OffsetRight > 0;
-
-        public float OffsetLine => MathF.Round(OffsetRight + Gap / 2);
-
-        public int GetCellCount(int depth) => depth < Cells.Length ? Cells[depth].Length : 0;
-
-        public float GetNameRight(int depth) => (GetCellCount(depth) > 0 ? Cells[depth][0] : Values[depth]) - Gap;
-
-        public float GetCellLine(int depth, int cell) => MathF.Round(Cells[depth][cell] - Gap / 2);
-
-        public float GetCellRight(int depth, int cell) => (cell + 1 < Cells[depth].Length ? Cells[depth][cell + 1] : Values[depth]) - Gap;
-
-        public float GetLine(int depth) => MathF.Round(Values[depth] - Gap / 2);
-
-        public float GetIndexLine(int depth) => MathF.Round(IndexRights[depth] + Gap / 2);
-
-        public bool IsTable(int depth) => depth > 0 && depth < Starts.Length && Starts[depth] > Values[depth - 1];
     }
 
     private readonly record struct SceneView(float Scale, float Zoom, float OffsetX, float OffsetY, float Width, float Height)

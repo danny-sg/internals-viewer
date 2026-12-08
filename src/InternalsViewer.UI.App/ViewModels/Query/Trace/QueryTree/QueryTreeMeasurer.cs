@@ -11,7 +11,7 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
                                         QueryTreePlacer placer,
                                         QueryTreeSceneBuilder scene)
 {
-    private const double OutsideClearance = 2 * LinkGap;
+    public const double OutsideClearance = 2 * LinkGap;
 
     private QueryTreeLayoutTree Tree { get; } = tree;
 

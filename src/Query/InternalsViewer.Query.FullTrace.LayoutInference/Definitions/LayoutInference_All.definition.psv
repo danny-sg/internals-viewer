@@ -44,6 +44,17 @@ Version|All
 # Batch|<Function>
 #     the function that runs one batch sent to the server, compilation included. Expression probes are recorded several
 #     to a trace, one batch each, and each probe's objects are the ones made while its call to Function ran.
+# Plan Double|<Attribute Pattern>
+#     every number in a trace's plans is a known value, named after its attribute, such as EstimateIO as Estimate IO.
+#     An attribute matching Attribute Pattern is one the engine keeps as a double, such as the optimizer's estimates
+#     and costs, and is looked for as a double that rounds to the plan's text, such as 1.6490509 for 1.64905. Every
+#     other attribute is looked for as a 4 or 8-byte whole number.
+# Plan Minimum Number|<Number>
+#     a whole number is looked for from Number up, so that small counts, sizes and flags are left out.
+# Plan Minimum Double|<Number>
+#     a double that is a whole number is looked for from Number up, so that 0, 1 and 2 are left out.
+# Plan Minimum Digits|<Count>
+#     a double that is a fraction needs at least Count significant digits, so that 0.5 and 1e-07 are left out.
 #
 Name|CEsExec|Executor
 Name|CEsComp*|Program
@@ -275,6 +286,7 @@ Abbreviation|Prev|Previous
 Abbreviation|Max|Maximum
 Abbreviation|Min|Minimum
 Abbreviation|Avg|Average
+Abbreviation|Est|Estimated
 Abbreviation|Lob|Large Object
 Abbreviation|Fmt|Format
 Abbreviation|Stmts|Statements
@@ -296,3 +308,17 @@ Operator|KeyRangeObject
 Operator|CConstraintItvl*
 
 Batch|process_request
+
+Plan Double|EstimateRows*
+Plan Double|EstimateIO
+Plan Double|EstimateCPU
+Plan Double|EstimateRebinds
+Plan Double|EstimateRewinds
+Plan Double|EstimatedRowsRead
+Plan Double|EstimatedTotalSubtreeCost
+Plan Double|TableCardinality
+Plan Double|StatementEstRows
+Plan Double|StatementSubTreeCost
+Plan Minimum Number|10000
+Plan Minimum Double|10
+Plan Minimum Digits|3

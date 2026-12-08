@@ -11,5 +11,8 @@ public enum KnownValueType
     Page,
 
     [Description("Text")]
-    Text
+    Text,
+
+    [Description("Double")]
+    Double
 }

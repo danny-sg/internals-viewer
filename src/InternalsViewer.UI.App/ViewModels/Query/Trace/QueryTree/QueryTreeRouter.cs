@@ -296,7 +296,9 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         panels.AddRange(exits.Concat(entries).Where(c => c.IsArrow).Select(GetArrowArea));
 
         var merges = HorizontalLines.Concat(VerticalLines)
-                                    .Where(l => IsOwn(l) && l.Connection.IsDotted == isDotted)
+                                    .Where(l => IsOwn(l)
+                                                && l.Connection.IsDotted == isDotted
+                                                && (!isRightEntryOnly || IsEnteringRight(l.Connection, target)))
                                     .ToList();
 
         var branches = HorizontalLines.Concat(VerticalLines)
@@ -343,6 +345,9 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
         return new QueryTreeRoute(found.Lines, [.. found.Start.Path, .. found.Lines, .. found.End.Path]);
     }
+
+    private static bool IsEnteringRight(QueryTreeConnection connection, QueryTreeNode target)
+        => connection.Lines[^1].X2 >= target.X + target.Width - Tolerance;
 
     private bool IsSimpler(Found outside, Found inside)
     {
@@ -906,6 +911,38 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         return false;
     }
 
+    private bool IsNearCrossing(in RoutedLine branch, double x, double y)
+    {
+        var isHorizontal = IsHorizontal(branch.Line);
+
+        var (at, along) = isHorizontal ? (y, x) : (x, y);
+
+        var across = CollectionsMarshal.AsSpan(isHorizontal ? VerticalLines : HorizontalLines);
+
+        for (var index = FindFirst(across, along - Lead, !isHorizontal); index < across.Length; index++)
+        {
+            ref readonly var routed = ref across[index];
+
+            var line = routed.Line;
+
+            var position = isHorizontal ? line.X1 : line.Y1;
+
+            if (position >= along + Lead)
+            {
+                break;
+            }
+
+            var (start, end) = isHorizontal ? GetSpan(line.Y1, line.Y2) : GetSpan(line.X1, line.X2);
+
+            if (at > start + Tolerance && at < end - Tolerance && !routed.Connection.IsSameTarget(branch.Connection))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private bool IsOwn(in RoutedLine line)
         => (line.IsLink || line.Connection.Source == Current.Source)
            && line.Connection.Target == Current.Target
@@ -913,7 +950,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private bool IsSibling(in RoutedLine line) => line.Connection.Source == Current.Source && line.Connection.Row == Current.Row;
 
-    private bool IsBranch(in RoutedLine line) => line.IsLink && IsSibling(line) && !IsOwn(line);
+    private bool IsBranch(in RoutedLine line) => IsSibling(line) && !IsOwn(line);
 
     private List<QueryTreeLine> Straighten(List<QueryTreeLine> lines,
                                            QueryTreeNode source,
@@ -1188,7 +1225,10 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                 continue;
             }
 
-            var isClear = at > start + Lead && at < end - Lead && !(isTurning && Math.Abs(position - from) < Lead);
+            var isClear = at > start + Lead
+                          && at < end - Lead
+                          && !(isTurning && Math.Abs(position - from) < Lead)
+                          && !HasJunctionNear(parallel, at, position, isHorizontal);
 
             penalty += isClear ? Crossing : Crossing + NearCrossingCost;
 
@@ -1196,6 +1236,28 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         }
 
         return penalty;
+    }
+
+    private static bool HasJunctionNear(ReadOnlySpan<RoutedLine> lines, double at, double position, bool isByY)
+    {
+        for (var index = FindFirst(lines, at - Lead, isByY); index < lines.Length; index++)
+        {
+            var line = lines[index].Line;
+
+            if ((isByY ? line.Y1 : line.X1) >= at + Lead)
+            {
+                break;
+            }
+
+            var (first, second) = isByY ? (line.X1, line.X2) : (line.Y1, line.Y2);
+
+            if (Math.Abs(first - position) <= Tolerance || Math.Abs(second - position) <= Tolerance)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static (double Low, double High) GetSpan(double first, double second) => (Math.Min(first, second), Math.Max(first, second));
@@ -1580,7 +1642,9 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             {
                 var (x, y) = (Xs[column], Ys[row]);
 
-                if (Math.Abs(x - end.X2) + Math.Abs(y - end.Y2) <= KeepOut || Router.IsCovered(x, y, isHorizontal, true))
+                if (Math.Abs(x - end.X2) + Math.Abs(y - end.Y2) <= KeepOut
+                    || Router.IsCovered(x, y, isHorizontal, true)
+                    || Router.IsNearCrossing(routed, x, y))
                 {
                     continue;
                 }
@@ -1589,6 +1653,32 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
                 yield return new Port(column, row, isHorizontal ? Vertical : Horizontal, x, y, null, GetPath(path));
             }
+
+            if (GetCornerPort(routed) is { } corner)
+            {
+                yield return corner;
+            }
+        }
+
+        private Port? GetCornerPort(RoutedLine routed)
+        {
+            var line = routed.Line;
+
+            if (routed.Index != routed.Connection.Lines.Count - 2)
+            {
+                return null;
+            }
+
+            var (column, row) = (FindNearest(Xs, line.X2), FindNearest(Ys, line.Y2));
+
+            if (column < 0 || row < 0 || Obstacles.Exists(o => o.Contains(Xs[column], Ys[row])))
+            {
+                return null;
+            }
+
+            var path = routed.Connection.Lines.Take(routed.Index + 1);
+
+            return new Port(column, row, IsHorizontal(line) ? Horizontal : Vertical, Xs[column], Ys[row], null, GetPath(path));
         }
 
         private IEnumerable<(int Column, int Row, bool IsHorizontal)> GetPoints(RoutedLine routed)

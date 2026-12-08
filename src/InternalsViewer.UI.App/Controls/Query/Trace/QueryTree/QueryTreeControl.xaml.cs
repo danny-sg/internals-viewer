@@ -13,6 +13,7 @@ using SkiaSharp;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
+using static InternalsViewer.UI.App.Controls.Query.Trace.QueryTree.QueryTreeTextMeasurer;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 
@@ -710,7 +711,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         if (HitResizeEdge(position) is { } edge)
         {
-            SetWidths(new Dictionary<long, double?> { [edge.Id] = Math.Min(GetFitWidth(edge), GetFitLimit()) });
+            SetWidths(new Dictionary<long, double?> { [edge.Id] = Math.Min(Paints.Measurer.GetFitWidth(edge), GetFitLimit()) });
         }
         else if (HitTest(position) is { } node
                  && IsResizable(node)
@@ -718,7 +719,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                  && !IsOnChevron(node, position)
                  && HitBreakpoint(node, HitRow(node, position), position) is null)
         {
-            var width = Math.Min(GetFitWidth(node, HitRow(node, position)), GetFitLimit());
+            var width = Math.Min(Paints.Measurer.GetFitWidth(node, HitRow(node, position)), GetFitLimit());
 
             if (width > node.Width)
             {
@@ -1033,7 +1034,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var rect = GetNodeRect(node, view);
 
-        var columns = GetRowColumns(node, rect, view.Zoom * view.Scale);
+        var columns = Paints.Measurer.GetRowColumns(node, rect, view.Zoom * view.Scale);
 
         var x = (float)(position.X * view.Scale);
 
@@ -1059,7 +1060,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var view = GetView(node);
 
-        var columns = GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
+        var columns = Paints.Measurer.GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
 
         var x = (float)(position.X * view.Scale);
 
@@ -1354,7 +1355,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var rect = GetNodeRect(node, view);
 
-        var columns = GetRowColumns(node, rect, view.Zoom * view.Scale);
+        var columns = Paints.Measurer.GetRowColumns(node, rect, view.Zoom * view.Scale);
 
         var x = (float)(position.X * view.Scale);
 
@@ -1403,7 +1404,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var view = GetView(node);
 
-        var columns = GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
+        var columns = Paints.Measurer.GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
 
         return position.X * view.Scale >= columns.GetLine(row.Depth);
     }

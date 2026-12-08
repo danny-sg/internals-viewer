@@ -7,6 +7,7 @@ using InternalsViewer.Query.FullTrace.Tests.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
+using static InternalsViewer.Query.FullTrace.Tests.Compilation.Tree.TreeScenarioHelper;
 using static InternalsViewer.Query.FullTrace.Tests.Memory.History.MemoryHistoryStoreHelper;
 using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
 
@@ -114,20 +115,22 @@ public class TraceCompileTreeWatchTests
                           [(2, Top + 0x88, BitConverter.GetBytes(Compiled)),
                            (2, Compiled + 0x08, [1]),
                            (20, Top, [1]),
-                           (20, Compiled, [1])]);
+                           (20, Compiled, [1])])
+                    .WithTestLayout();
 
         var tree = TraceCompileTree.Build(store,
                                           Compile,
                                           [Compile],
-                                          [(Top, "CXteTop", Thread, At(2)), (Compiled, "CEsComp", Thread, At(2))],
-                                          (_, _) => null);
+                                          [(Top, "TestPlanObject", Thread, At(2)), (Compiled, "TestProgram", Thread, At(2))],
+                                          (_, _) => null,
+                                          definition: Rules());
 
         var top = tree.GetSnapshot(At(10)).Nodes.Single(n => n.Key == (long)Top);
 
         var block = GetBlock(store, Top);
 
         Assert.Equal((block, 0, new TraceCompileWatch(block, 0x88, 8), null),
-                     (top.Watch?.Block, top.Watch?.Offset, top.GetFieldWatch("Top Count Expression"), top.GetFieldWatch("Missing")));
+                     (top.Watch?.Block, top.Watch?.Offset, top.GetFieldWatch("Expression"), top.GetFieldWatch("Missing")));
     }
 
     [Fact]
@@ -197,6 +200,21 @@ public class TraceCompileTreeWatchTests
     }
 
     [Fact]
+    public void A_Breakpoint_On_A_Field_Of_A_Released_Object_Follows_The_Pointer_That_Held_It()
+    {
+        var store = Build([Block(Scanner, 0x20), Block(First, 0x40)],
+                          [(2, Scanner + 0x10, BitConverter.GetBytes(0UL)),
+                           (2, First + 0x20, [1]),
+                           (30, Scanner + 0x10, BitConverter.GetBytes(First)),
+                           (40, First + 0x20, [2]),
+                           (50, Scanner + 0x10, BitConverter.GetBytes(0UL))]);
+
+        var tree = BuildTree(store);
+
+        Assert.Equal([At(30), At(40), At(50)], GetHits(tree, GetBufferPaths(store, tree, At(60)), At(0), At(100)));
+    }
+
+    [Fact]
     public void A_Path_Starts_Below_A_Pointer_That_Does_Not_Lead_To_The_Next_Watch()
     {
         var store = Build([Block(Scanner, 0x20), Block(First, 0x40), Block(Second, 0x40)],
@@ -243,5 +261,5 @@ public class TraceCompileTreeWatchTests
         };
 
     private static TraceCompileTree BuildTree(MemoryHistoryStore store)
-        => TraceCompileTree.Build(store, Compile, [Compile], [], (_, _) => null);
+        => TraceCompileTree.Build(store, Compile, [Compile], [], (_, _) => null, definition: Rules());
 }

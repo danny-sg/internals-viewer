@@ -55,6 +55,8 @@ public sealed class ExecutionTraceBreakpointStore
     {
         Paths.Clear();
 
+        HistoryStore = null;
+
         Version++;
 
         SetHits([], Version);

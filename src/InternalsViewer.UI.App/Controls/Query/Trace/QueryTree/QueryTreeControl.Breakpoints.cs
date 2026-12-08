@@ -3,13 +3,12 @@ using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using SkiaSharp;
 using Windows.Foundation;
+using static InternalsViewer.UI.App.Controls.Query.Trace.QueryTree.QueryTreeTextMeasurer;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 
 public sealed partial class QueryTreeControl
 {
-    private const float BreakpointSpace = 12;
-
     private const float BreakpointRadius = 4;
 
     private const string SetBreakpointText = "Set Breakpoint";
@@ -19,11 +18,6 @@ public sealed partial class QueryTreeControl
     private QueryTreeCell? HoveredCell { get; set; }
 
     private Dictionary<(long Node, int Row, int Cell), HighlightFade> ChangeFades { get; } = [];
-
-    private static QueryTreeWatch? GetValueWatch(QueryTreeRow row)
-        => row is { Headings.Count: 0, IsHeader: false } && (row.Cells.Count == 0 || row.IsData) ? row.Watch : null;
-
-    private static float GetValueWatchSpace(QueryTreeRow row) => GetValueWatch(row) is null ? 0 : BreakpointSpace;
 
     private static float GetBreakpointRight(QueryTreeRow row, SKRect rect, float unit)
     {
@@ -86,7 +80,7 @@ public sealed partial class QueryTreeControl
             return null;
         }
 
-        var columns = GetRowColumns(node, rect, unit);
+        var columns = Paints.Measurer.GetRowColumns(node, rect, unit);
 
         for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
         {

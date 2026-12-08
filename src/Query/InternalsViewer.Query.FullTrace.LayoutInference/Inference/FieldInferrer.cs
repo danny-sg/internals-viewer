@@ -210,8 +210,12 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
         return $"Holds {values} From {sources}{later}{upper}{supporting}{ambiguous}";
     }
 
-    private static string GetValueText(KnownValueType valueType, ulong value)
-        => valueType == KnownValueType.Page ? KnownValue.GetPageText(value) : value.ToString(CultureInfo.InvariantCulture);
+    private static string GetValueText(KnownValueType valueType, ulong value) => valueType switch
+    {
+        KnownValueType.Page => KnownValue.GetPageText(value),
+        KnownValueType.Double => BitConverter.UInt64BitsToDouble(value).ToString(CultureInfo.InvariantCulture),
+        _ => value.ToString(CultureInfo.InvariantCulture)
+    };
 
     private static InferredField WithOrdinal(InferredField field, int ordinal)
         => field with

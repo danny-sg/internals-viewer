@@ -58,7 +58,7 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             {
                 if (GetFitting(left, right) is { } fitting)
                 {
-                    fitting.OutsideGap += missing;
+                    fitting.OutsideGap = Math.Max(fitting.OutsideGap + missing, GetNeed(count) - QueryTreeMeasurer.OutsideClearance);
                 }
                 else
                 {

@@ -14,6 +14,8 @@ public sealed partial class TraceTimelineControl
 
     private TracePoint? RequestedPoint { get; set; }
 
+    private TracePoint? ReportedPoint { get; set; }
+
     public TracePosition? GetPlayheadPosition()
         => _playhead is not { } value
             ? null

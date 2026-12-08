@@ -678,6 +678,8 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
             MemoryHistory.SetTrace(value, Events, Database, ResolvePlanNode);
 
             TraceSummary.Reset();
+
+            CreatedTraceTimelineTab?.ResetExecutionTrace();
         }
     }
 

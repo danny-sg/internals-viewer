@@ -108,6 +108,20 @@ public class ExecutionTraceViewModelTests
     }
 
     [Fact]
+    public void A_New_Run_Clears_The_Breakpoints_And_The_Path_Of_The_Last_One()
+    {
+        var trace = new ExecutionTraceViewModel(new MemoryHistoryViewModel((_, _) => { }), new Navigator(), (_, _, _) => { });
+
+        trace.Breakpoints.Toggle(new TraceCompileBreakpoint("Scanner > Buffer", -1, "Page", -1), () => [], null);
+
+        trace.SelectPath(5);
+
+        trace.Reset();
+
+        Assert.Equal((false, 0, (long?)null), (trace.HasBreakpoints, trace.Breakpoints.Count, trace.PathStart));
+    }
+
+    [Fact]
     public async Task A_Trace_Opens_With_Saved_Fields()
     {
         var folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());

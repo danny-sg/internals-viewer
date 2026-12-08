@@ -90,8 +90,8 @@ FROM   dbo.ClusteredTable;
 - `-- # Probe: <Name>` names the probe and its export. Names must be unique.
 - `-- # Find: <Field Name> = <Value> [in <Class Pattern>]` names any field that holds the value. Several can follow
   one probe. Without `in`, every class is searched.
-- A value is a number (`54321` or `0xD431`), a page (`1:312`), text (`'Probe Sentinel Text'`, matched against UTF-16
-  strings a field points to) or a catalog value in braces: `{dbo.ClusteredTable HoBt Id}`,
+- A value is a number (`54321` or `0xD431`), a decimal (`54.321`), a page (`1:312`), text (`'Probe Sentinel Text'`,
+  matched against UTF-16 strings a field points to) or a catalog value in braces: `{dbo.ClusteredTable HoBt Id}`,
   `{dbo.ClusteredTable.ix_ClusteredTable_TextField Root Page}` or `{Database Id}`. The catalog values are Object Id,
   Index Id, HoBt Id, Partition Id, Allocation Unit Id, First Page, Root Page and First IAM Page. A table name alone
   means its heap or clustered index.
@@ -100,6 +100,34 @@ FROM   dbo.ClusteredTable;
 Choose values that cannot occur by chance. 54321 finds two fields. 100 finds dozens. Numbers are matched as 8 bytes at
 8-byte offsets and as 4 bytes at 4-byte offsets, and pages as 6 bytes (page, then file). The upper half of a slot that
 holds a heap address is never matched, because a heap address such as 0x228_xxxx_xxxx reads as page 552 there.
+A decimal, or a number with an exponent, is a double. It is matched as 8 bytes at 8-byte offsets to the precision it is
+written with, so `1.64905` matches 1.6490509, and its candidate line is typed `{0:double}`. The same goes for a
+`.known.psv`.
+
+## Plan values
+
+Every export's actual plan is read for known values too, with no probe. Estimates, costs, query and plan hashes and
+memory figures find the fields that hold them in the compilation and execution objects. They show as
+`From Plan Node 2 Clustered Index Seek`, or `From Plan` for an attribute outside the operators, and are named after the
+attribute (`EstimateIO` is Estimate IO).
+
+The definition file decides what is matched:
+
+- `Plan Double` lines name the attributes stored as doubles, the estimates and costs. A whole number is matched when it
+  is at least `Plan Minimum Double`, and a fraction when it has at least `Plan Minimum Digits` significant digits.
+- Every other attribute is matched as a number when it is a whole or hex value of at least `Plan Minimum Number`.
+- A value that is also a probe or catalog number is left to the probe.
+
+Reviewing plan values:
+
+- An estimate is copied through many optimizer objects at compile time (`COptCost`, `CShowPlanCost`,
+  `CCachedCostingInfo`, statistics collections etc.). Add it where it lives on into execution, such as the estimate
+  block a `CXte` points to, rather than every copy, unless the user asks for the compile objects.
+- The plan repeats values. The root's Estimate Rows is also Statement Estimated Rows, and a seek's Table Cardinality
+  is often its Estimated Rows Read, so `Also Matches` is common. Decide from the plan node and the writer.
+- Numbered names (`Estimate Rows 2`) are several fields of one class that held the same estimate. Tell them apart by
+  the writers, or by a probe that makes the two values differ.
+- When an attribute matches by chance, tune the `Plan` lines rather than rejecting the same fields in every review.
 
 ## Query the evidence
 
@@ -171,7 +199,7 @@ Other evidence terms:
 Known values are listed apart from the inferred fields, under Known Values Found in the report and `matches` in the
 evidence. Each has its size (8, 4, or 6 for a page) and its status against the layout:
 
-- `Holds 54321 From Probe Top`: the value and the probe or catalog entry it came from.
+- `Holds 54321 From Probe Top`: the value and the probe, catalog entry or plan node it came from.
 - `Constant`: the field kept the value. `Then 54320, 54319`: it moved on after holding it, so it is derived from the
   value, such as a count of rows still to return.
 - `Also Holds 65432 As Seek Value`: other probes put their own values in the same field, so it holds whatever the

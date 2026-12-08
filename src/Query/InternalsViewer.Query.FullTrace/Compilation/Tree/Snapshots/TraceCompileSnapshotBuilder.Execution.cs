@@ -48,6 +48,10 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
         private HashSet<ulong> StageTargets => field ??= [.. StageWrites.Select(w => w.Target)];
 
+        private Queue<(TracePosition Position, Action Add)> Releases { get; } = new();
+
+        private HashSet<ulong> LiveAddresses { get; set; } = [];
+
         public void Survey()
         {
             var snapshot = Build();
@@ -66,11 +70,15 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
             AddPending();
 
+            AddReleased();
+
             Link();
 
             AttachBoundValues();
 
             AddPending();
+
+            AddReleased();
 
             Link();
 
@@ -144,6 +152,34 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
             MarkFlows();
         }
+
+        private protected override bool IsHeldElsewhere(ulong address) => LiveAddresses.Contains(address);
+
+        private protected override bool TryAddReleasedSlot(ulong slot, Action add)
+        {
+            if (Tree.GetReleasePosition(Root, slot, At) is not { } released)
+            {
+                return false;
+            }
+
+            Releases.Enqueue((released.Previous, add));
+
+            return true;
+        }
+
+        private protected override bool TryAddFreedBlock(ulong address, Action add)
+        {
+            if (Tree.GetFreePosition(Root, address, At) is not { } freed)
+            {
+                return false;
+            }
+
+            Releases.Enqueue((freed.Previous, add));
+
+            return true;
+        }
+
+        private protected override TracePosition? GetFreePosition(int block) => Tree.GetFreePosition(Root, block, At);
 
         private protected override string? GetEmptyPointerClass(Item item, MemoryField field, ulong address)
             => GetRunClass(GetRunAddresses(item, field, address), null)
@@ -275,6 +311,28 @@ internal abstract partial class TraceCompileSnapshotBuilder
             {
                 LinkWrittenColumn(column.Item, operands);
             }
+        }
+
+        private void AddReleased()
+        {
+            LiveAddresses = [.. Items.Values.Where(i => i.Address != 0 && !Released.ContainsKey(i.Key)).Select(i => i.Address)];
+
+            while (Releases.TryDequeue(out var release))
+            {
+                InFrame(release.Position, release.Add);
+
+                AddPending();
+            }
+        }
+
+        private long GetReleasedRoot(Item item)
+        {
+            while (Items.TryGetValue(item.Parent, out var parent) && Released.ContainsKey(parent.Key))
+            {
+                item = parent;
+            }
+
+            return item.Key;
         }
 
         private void AddRoots()
@@ -447,7 +505,7 @@ internal abstract partial class TraceCompileSnapshotBuilder
             }
 
             return item.Address != 0
-                ? !HasRunValue(item.Address + (ulong)field.Offset, field, At)
+                ? !HasRunValue(item.Address + (ulong)field.Offset, field, Released.GetValueOrDefault(item.Key, At))
                 : item.RunAddresses.Count > 0
                   && !item.RunAddresses.Exists(a => HasRunValue(a.Address + (ulong)field.Offset, field, a.Position));
         }
@@ -719,6 +777,11 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
         private void MarkIdle()
         {
+            foreach (var key in Released.Keys.Where(Items.ContainsKey))
+            {
+                IdleNodes.TryAdd(key, GetReleasedRoot(Items[key]));
+            }
+
             var children = GetChildren();
 
             foreach (var item in Items.Values.Where(i => i.Edge?.Field is not null))
@@ -1463,10 +1526,17 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
         private void ReadRowRecords()
         {
-            foreach (var item in Items.Values.Where(i => i.Address != 0 && i.Value is null))
+            foreach (var item in Items.Values.Where(i => i.Value is null))
             {
                 if (Definition.GetRecord(GetRuleClasses(item.LayoutClass)) is not { } rule
                     || FindField(item.LayoutClass, rule.Field) is not { } field)
+                {
+                    continue;
+                }
+
+                item.ValueProperty ??= new TraceCompileProperty(RecordName, string.Empty, true, IsId: true);
+
+                if (item.Address == 0)
                 {
                     continue;
                 }

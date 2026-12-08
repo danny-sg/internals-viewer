@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
@@ -32,6 +33,14 @@ internal sealed class InferenceDefinition
 
     private const string BatchKey = "Batch";
 
+    private const string PlanDoubleKey = "Plan Double";
+
+    private const string PlanMinimumNumberKey = "Plan Minimum Number";
+
+    private const string PlanMinimumDoubleKey = "Plan Minimum Double";
+
+    private const string PlanMinimumDigitsKey = "Plan Minimum Digits";
+
     private const char PatternSeparator = ',';
 
     private const string ScopeSeparator = "::";
@@ -62,7 +71,11 @@ internal sealed class InferenceDefinition
                                 List<string> allowedPhrases,
                                 Dictionary<string, string> abbreviations,
                                 List<GlobPattern> operators,
-                                string batchFunction)
+                                string batchFunction,
+                                List<GlobPattern> planDoubles,
+                                ulong planMinimumNumber,
+                                double planMinimumDouble,
+                                int planMinimumDigits)
     {
         Names = names;
 
@@ -89,11 +102,25 @@ internal sealed class InferenceDefinition
         Operators = operators;
 
         BatchFunction = batchFunction;
+
+        PlanDoubles = planDoubles;
+
+        PlanMinimumNumber = planMinimumNumber;
+
+        PlanMinimumDouble = planMinimumDouble;
+
+        PlanMinimumDigits = planMinimumDigits;
     }
 
     public string OperatorText => string.Join(PatternSeparator, Operators.Select(o => o.Text));
 
     public string BatchFunction { get; }
+
+    public ulong PlanMinimumNumber { get; }
+
+    public double PlanMinimumDouble { get; }
+
+    public int PlanMinimumDigits { get; }
 
     private List<NameRule> Names { get; }
 
@@ -118,6 +145,8 @@ internal sealed class InferenceDefinition
     private Dictionary<string, string> Abbreviations { get; }
 
     private List<GlobPattern> Operators { get; }
+
+    private List<GlobPattern> PlanDoubles { get; }
 
     public static InferenceDefinition Read(string path)
     {
@@ -146,6 +175,14 @@ internal sealed class InferenceDefinition
         var operators = new List<GlobPattern>();
 
         var batchFunction = string.Empty;
+
+        var planDoubles = new List<GlobPattern>();
+
+        ulong? planMinimumNumber = null;
+
+        double? planMinimumDouble = null;
+
+        int? planMinimumDigits = null;
 
         foreach (var line in File.ReadLines(path))
         {
@@ -210,6 +247,22 @@ internal sealed class InferenceDefinition
                     batchFunction = columns[1];
                     break;
 
+                case PlanDoubleKey when columns.Length == WordColumnCount:
+                    planDoubles.Add(GlobPattern.Parse(columns[1]));
+                    break;
+
+                case PlanMinimumNumberKey when columns.Length == WordColumnCount:
+                    planMinimumNumber = ulong.Parse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture);
+                    break;
+
+                case PlanMinimumDoubleKey when columns.Length == WordColumnCount:
+                    planMinimumDouble = double.Parse(columns[1], NumberStyles.Float, CultureInfo.InvariantCulture);
+                    break;
+
+                case PlanMinimumDigitsKey when columns.Length == WordColumnCount:
+                    planMinimumDigits = int.Parse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture);
+                    break;
+
                 default:
                     throw new InvalidDataException($"Unknown inference rule: {line}");
             }
@@ -227,7 +280,11 @@ internal sealed class InferenceDefinition
                                        allowedPhrases,
                                        abbreviations,
                                        operators,
-                                       batchFunction);
+                                       batchFunction,
+                                       planDoubles,
+                                       planMinimumNumber ?? throw GetMissingRule(path, PlanMinimumNumberKey),
+                                       planMinimumDouble ?? throw GetMissingRule(path, PlanMinimumDoubleKey),
+                                       planMinimumDigits ?? throw GetMissingRule(path, PlanMinimumDigitsKey));
     }
 
     public static string GetWords(string text)
@@ -286,6 +343,8 @@ internal sealed class InferenceDefinition
     public bool IsSkippedWriter(string symbol) => SkippedWriters.Exists(p => p.Matches(symbol));
 
     public bool IsOperator(string className) => Operators.Exists(p => p.Matches(className));
+
+    public bool IsPlanDouble(string attribute) => PlanDoubles.Exists(p => p.Matches(attribute));
 
     private string? GetActedType(string function, List<string> verbs)
     {
@@ -355,6 +414,8 @@ internal sealed class InferenceDefinition
 
     private static bool IsPhraseAt(List<string> words, int index, string[] phrase)
         => index + phrase.Length <= words.Count && words.GetRange(index, phrase.Length).SequenceEqual(phrase, StringComparer.Ordinal);
+
+    private static InvalidDataException GetMissingRule(string path, string key) => new($"{path} has no {key} rule");
 
     private static bool IsWordStart(string text, int index)
         => char.IsLower(text[index - 1])

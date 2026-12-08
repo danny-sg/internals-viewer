@@ -146,7 +146,15 @@ SEBindings::Column|Comparison|0x0E|1|{0:byte:names[129=Equal;130=Less Than;131=L
 AllocationOrderPageScanner|IAM Page|0xE0|8|*BUF||AllocScan::MoveToStartOfScan,IAMPageRef::Fix,AllocScan::InternalReset
 AllocationOrderPageScanner|IAM Bitmap|0x108|8|Pointer||IAM_BmapScan::Init
 AllocationOrderPageScanner|PFS Page|0x150|8|*BUF||AllocScan::ProcessExtent,PFSPageRef::Fix,AllocScan::InternalReset
+CXte|Estimate|0x48|8|*OperatorEstimate||CXte::CXte
+OperatorEstimate|Estimated IO Cost|0x08|8|{0:double}||CXte::CXte
+OperatorEstimate|Estimated CPU Cost|0x10|8|{0:double}||CXte::CXte
+OperatorEstimate|Row Goal|0x18|8|{0:double}||CXte::CXte
+OperatorEstimate|Estimated Subtree Cost|0x38|8|{0:double}||CXte::CXte
+OperatorEstimate|Table Cardinality|0x50|8|{0:double}||CXte::CXte
+OperatorEstimate|Estimated Rows Read|0x60|8|{0:double}||CXte::CXte
 Size|LockOwner|0x40
 Size|Lock|0x80
 Size|CItvlVal|0x50
 Size|SEBindings::Column|0x10
+Size|OperatorEstimate|0x98

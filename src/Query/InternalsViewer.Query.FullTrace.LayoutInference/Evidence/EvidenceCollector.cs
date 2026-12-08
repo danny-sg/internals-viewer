@@ -280,7 +280,9 @@ internal sealed class EvidenceCollector(TraceResult result,
                 continue;
             }
 
-            if (size == KnownValueMatcher.WideSize && (uint)value == (uint)match.Value)
+            if (size == KnownValueMatcher.WideSize
+                && match.Evidence.ValueType != KnownValueType.Double
+                && (uint)value == (uint)match.Value)
             {
                 match.Evidence.AddUpperValue(value >> UpperShift);
 

@@ -8,6 +8,7 @@ using InternalsViewer.Query.FullTrace.LayoutInference.Operators;
 using InternalsViewer.Query.FullTrace.LayoutInference.Output;
 using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.Plans;
 using Microsoft.Data.SqlClient;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference;
@@ -110,9 +111,11 @@ internal static class LayoutInferenceCommand
 
             TraceResult? result;
 
+            List<ExecutionPlan> plans;
+
             try
             {
-                result = await TraceExportLoader.LoadAsync(trace, symbols);
+                (result, plans) = await TraceExportLoader.LoadAsync(trace, symbols);
             }
             catch (Exception exception) when (exception is InvalidDataException or FormatException or OverflowException
                                                          or JsonException or IOException)
@@ -140,7 +143,11 @@ internal static class LayoutInferenceCommand
 
             var known = KnownValueFile.Read(trace);
 
-            new EvidenceCollector(result, definition, evidence, known).Collect(Path.GetFileNameWithoutExtension(trace));
+            var planValues = PlanValueReader.Read(plans, definition, known);
+
+            Console.WriteLine($"Looking for {planValues.Count} plan values");
+
+            new EvidenceCollector(result, definition, evidence, [.. known, .. planValues]).Collect(Path.GetFileNameWithoutExtension(trace));
         }
 
         Directory.CreateDirectory(output);
@@ -238,7 +245,7 @@ internal static class LayoutInferenceCommand
 
         try
         {
-            if (await TraceExportLoader.LoadAsync(tracePath, symbols) is not { } result)
+            if ((await TraceExportLoader.LoadAsync(tracePath, symbols)).Trace is not { } result)
             {
                 Console.WriteLine($"No Full Trace in {tracePath}");
 

@@ -17,9 +17,12 @@ internal sealed record MatchedField(string ClassName,
 {
     private const string PageFormat = "{4:ushort}:{0:uint}";
 
+    private const string DoubleFormat = "{0:double}";
+
     public string LayoutFieldType => ValueType switch
     {
         KnownValueType.Page => PageFormat,
+        KnownValueType.Double => DoubleFormat,
         KnownValueType.Text => "Text",
         _ => "Number"
     };

@@ -30,6 +30,13 @@ public class MemoryFieldFormatTests
         => Assert.Equal(expected, GetText("{0:int}", value));
 
     [Theory]
+    [InlineData(0x3FF0000000000000UL, "1")]
+    [InlineData(0xBFF0000000000000UL, "-1")]
+    [InlineData(0x40BA0AAAAAAAAAABUL, "6666.666666666667")]
+    public void A_Double_Is_Read_As_A_Plain_Number(ulong value, string expected)
+        => Assert.Equal(expected, GetText("{0:double}", value));
+
+    [Theory]
     [InlineData(2UL, "Eq")]
     [InlineData(66UL, "Is")]
     [InlineData(7UL, "7")]
