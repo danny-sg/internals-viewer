@@ -270,7 +270,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
         var title = steps
                     + NameFont.MeasureText(node.Name)
                     + GetGrowth(node.Name.Length, node.MaximumNameLength, QueryTreeNode.RowNameCharacterWidth, 1)
-                    + (badges > 0 ? BadgeGap + badges : 0);
+                    + (badges > 0 ? BadgeGap + badges : 0)
+                    + (node.Watch is null ? 0 : BreakpointSpace);
 
         return TextPadding + Math.Max(title, badges / BadgeShare) + TextPadding;
     }

@@ -101,6 +101,8 @@ public sealed class QueryTreeNode
 
     public bool IsBottomRight { get; init; }
 
+    public bool IsOutsideContainer { get; init; }
+
     public bool IsData { get; init; }
 
     public bool IsHeld { get; init; }
@@ -112,6 +114,10 @@ public sealed class QueryTreeNode
     public bool IsSteppable { get; init; }
 
     public IReadOnlyList<QueryTreeBadge> Badges { get; init; } = [];
+
+    public QueryTreeWatch? Watch { get; init; }
+
+    public QueryTreeWatch? ContainerWatch { get; init; }
 
     public IReadOnlyList<QueryTreeRow> Rows { get; init; } = [];
 

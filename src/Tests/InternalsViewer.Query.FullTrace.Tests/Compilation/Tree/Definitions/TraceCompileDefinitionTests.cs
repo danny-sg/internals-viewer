@@ -327,9 +327,7 @@ public class TraceCompileDefinitionTests
     [InlineData("Hide Badge|Test Badge|Execution")]
     public void A_Hide_Badge_Line_It_Cannot_Read_Is_Refused(string line)
         => Assert.Contains(line,
-                           Assert.Throws<InvalidDataException>(() => Read($"Version|All
-{line}
-")).Message);
+                           Assert.Throws<InvalidDataException>(() => Read($"Version|All\n{line}\n")).Message);
 
     [Theory]
     [InlineData("Container|TestObject|Title|FCF0F0|Database")]

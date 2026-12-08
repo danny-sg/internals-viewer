@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
@@ -134,6 +135,74 @@ public class TraceCompileWatchMapTests
                                                               .Single();
 
         Assert.Equal((new TraceCompileWatch(0, 0x10, 8), 0x20L, 6), (chain.Watches.Single(), chain.Offsets.Single(), chain.Length));
+    }
+
+    [Fact]
+    public void An_Object_Breakpoint_Watches_Its_Own_Values_And_Its_Embedded_Objects_But_Not_The_Objects_It_Points_To()
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner", ("Buffer", 0x10, 8), ("Page", 0x20, 4), ("Row", 0x40, 0x30)) with
+        {
+            Properties = [new TraceCompileProperty("Page", "1:100")]
+        };
+
+        var row = Node(2, 0x1040, 0, "Scanner > Row", ("Record", 0x08, 8)) with
+        {
+            Parent = 1,
+            Field = "Row",
+            Type = TraceCompileNodeType.EmbeddedObject,
+            Watch = new TraceCompileWatch(0, 0x40, 0x30),
+            Properties = [new TraceCompileProperty("Record", "0x10")]
+        };
+
+        var buffer = Node(3, 0x5000, 1, "Scanner > Buffer", ("Slot", 0x10, 8)) with
+        {
+            Parent = 1,
+            Field = "Buffer",
+            Properties = [new TraceCompileProperty("Slot", "0x20")]
+        };
+
+        var breakpoint = TraceCompileBreakpoint.Create(scanner, TraceCompileBreakpointType.Object);
+
+        var chains = new TraceCompileWatchMap([scanner, row, buffer]).GetWatchChains(breakpoint);
+
+        Assert.Equal([new TraceCompileWatch(0, 0x20, 4),
+                      new TraceCompileWatch(0, 0x40, 0x30),
+                      new TraceCompileWatch(0, 0x10, 8),
+                      new TraceCompileWatch(0, 0x48, 8)],
+                     chains.Select(c => c.Watches[0]));
+    }
+
+    [Fact]
+    public void A_Container_Breakpoint_Also_Watches_The_Other_Objects_In_The_Container()
+    {
+        var scan = Node(1, 0x1000, 0, "Scan", ("Buffer", 0x10, 8), ("Page", 0x20, 4)) with
+        {
+            Properties = [new TraceCompileProperty("Page", "1:100")]
+        };
+
+        var buffer = Node(2, 0x5000, 1, "Scan > Buffer", ("Slot", 0x10, 8)) with
+        {
+            Parent = 1,
+            Field = "Buffer",
+            Container = 1,
+            Properties = [new TraceCompileProperty("Slot", "0x20")]
+        };
+
+        var other = Node(3, 0x9000, 2, "Other", ("Value", 0x08, 4)) with { Properties = [new TraceCompileProperty("Value", "1")] };
+
+        var map = new TraceCompileWatchMap([scan, buffer, other]);
+
+        var container = map.GetWatchChains(TraceCompileBreakpoint.Create(scan, TraceCompileBreakpointType.Container));
+
+        var watches = container.Select(c => c.Watches[0]).ToList();
+
+        Assert.Equal((true, true, true, false, false),
+                     (watches.Contains(new TraceCompileWatch(0, 0x20, 4)),
+                      watches.Contains(new TraceCompileWatch(0, 0x10, 8)),
+                      watches.Contains(new TraceCompileWatch(1, 0x10, 8)),
+                      watches.Contains(new TraceCompileWatch(2, 0x08, 4)),
+                      map.GetWatchChains(TraceCompileBreakpoint.Create(scan, TraceCompileBreakpointType.Object))
+                         .Exists(c => c.Watches.Contains(new TraceCompileWatch(1, 0x10, 8)))));
     }
 
     [Fact]

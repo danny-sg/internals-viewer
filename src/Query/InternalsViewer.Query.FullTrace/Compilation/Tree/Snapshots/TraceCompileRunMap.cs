@@ -12,6 +12,8 @@ internal sealed class TraceCompileRunMap(bool isRun = true)
 
     public HashSet<long> SharedKeys { get; } = [];
 
+    public HashSet<long> UncontainedKeys { get; } = [];
+
     public Dictionary<long, string> Classes { get; } = [];
 
     private Dictionary<long, List<TraceCompileProperty>> Properties { get; } = [];

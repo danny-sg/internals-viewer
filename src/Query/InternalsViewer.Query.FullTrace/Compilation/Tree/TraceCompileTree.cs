@@ -120,6 +120,8 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
 
     internal Func<ulong, string?> GetStaticClass { get; private init; } = _ => null;
 
+    internal Func<ulong, string?> GetVtableClassName { get; private init; } = _ => null;
+
     internal IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)> Writers { get; private init; } = [];
 
     internal IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> IteratorWrappers { get; private init; }
@@ -172,7 +174,8 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
                                            Func<ulong, string?>? getStaticClass = null,
                                            Func<ulong, int, TypeInfo?>? getKeyType = null,
                                            Func<ulong, bool>? isCompressed = null,
-                                           TraceCompileDefinition? definition = null)
+                                           TraceCompileDefinition? definition = null,
+                                           Func<ulong, string?>? getVtableClass = null)
     {
         var thread = compile.ThreadId;
 
@@ -256,7 +259,8 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
             GetStaticClass = getStaticClass ?? (_ => null),
             GetKeyType = getKeyType ?? ((_, _) => null),
             IsCompressed = isCompressed ?? (_ => false),
-            FixedDefinition = definition
+            FixedDefinition = definition,
+            GetVtableClassName = getVtableClass ?? (v => getSymbol?.Invoke(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null)
         };
     }
 
@@ -479,8 +483,7 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
 
     string? IMemoryNameLookup.GetObjectName(int objectId) => GetObjectName(objectId);
 
-    internal string? GetVtableClass(ulong vtable)
-        => VtableClasses.GetOrAdd(vtable, v => GetSymbol(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null);
+    internal string? GetVtableClass(ulong vtable) => VtableClasses.GetOrAdd(vtable, GetVtableClassName);
 
     internal IReadOnlyList<string> GetRuleClasses(string className)
         => RuleClasses.GetOrAdd(className, c => [c, .. Store.Layout.GetClassNames(c).Where(n => n != c)]);

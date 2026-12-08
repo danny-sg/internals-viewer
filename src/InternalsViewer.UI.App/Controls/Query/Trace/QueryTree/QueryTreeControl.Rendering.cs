@@ -260,12 +260,21 @@ public sealed partial class QueryTreeControl
             {
                 var nameRect = rect;
 
+                var right = rect.Right - (float)GetContainerHeaderInset(container) * unit;
+
+                if (container.Watch is { } watch)
+                {
+                    var isHovered = HoveredContainerHeader == container.Node;
+
+                    DrawBreakpoint(canvas, watch, isHovered, right, rect.MidY, unit, GetContainerFill(container));
+
+                    right -= BreakpointSpace * unit;
+
+                    nameRect.Right = right;
+                }
+
                 if (container.Badge is { } badge)
                 {
-                    var right = container.IsInTab || container.Toggle is not null
-                        ? rect.Right - (float)space * unit
-                        : rect.Right - TextPadding * unit;
-
                     nameRect.Right = DrawContainerBadge(canvas, badge, right, rect.Width * BadgeShare, rect.MidY, unit);
                 }
 
@@ -894,7 +903,16 @@ public sealed partial class QueryTreeControl
 
         var titleTop = MathF.Round(rect.Top + (float)node.ActivitySpace * unit);
 
-        var nameRight = isDetailed ? DrawBadges(canvas, node, right, (right - left) * BadgeShare, titleTop, unit) : right;
+        var titleRight = right;
+
+        if (isDetailed && node.Watch is { } watch)
+        {
+            DrawBreakpoint(canvas, watch, HoveredNodeHeader == node.Id, right, titleTop + HeaderHeight * unit / 2, unit);
+
+            titleRight -= BreakpointSpace * unit;
+        }
+
+        var nameRight = isDetailed ? DrawBadges(canvas, node, titleRight, (right - left) * BadgeShare, titleTop, unit) : right;
 
         var nameLeft = left;
 

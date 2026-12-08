@@ -25,6 +25,8 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public bool IsRightRow { get; set; }
 
+    public bool IsLowered { get; set; }
+
     public bool IsOnRight => IsRight || IsRightRow || (IsShared && Row >= 0);
 
     public QueryTreePlacement Placement { get; set; }

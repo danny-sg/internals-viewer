@@ -17,4 +17,5 @@ public readonly record struct QueryTreeContainer(long Node,
                                                  Color? Colour = null,
                                                  Action? OpenTab = null,
                                                  bool IsInTab = false,
-                                                 QueryTreeBadge? Badge = null);
+                                                 QueryTreeBadge? Badge = null,
+                                                 QueryTreeWatch? Watch = null);

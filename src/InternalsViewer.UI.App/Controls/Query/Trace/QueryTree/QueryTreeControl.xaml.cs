@@ -375,7 +375,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         ResizeWidth = ResizeNode?.Width ?? 0;
 
-        PressToggle = ResizeNode is null ? HitContainerToggle(point.Position) : null;
+        PressToggle = ResizeNode is null ? HitContainerAction(point.Position) : null;
 
         PressNode = PressToggle is null && ResizeNode is null ? HitTest(point.Position) : null;
 
@@ -486,6 +486,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                     row.Open?.Invoke();
                 }
             }
+            else if (HitHeaderBreakpoint(node, position) is { } header)
+            {
+                header.ToggleBreakpoint();
+            }
             else if (HitStep(node, position) is { } step)
             {
                 step.Step?.Invoke();
@@ -499,7 +503,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 node.Open?.Invoke();
             }
         }
-        else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerToggle(position), toggle))
+        else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerAction(position), toggle))
         {
             toggle();
         }
@@ -562,6 +566,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetHoveredConnection(null);
 
+        SetHoveredHeader(null, null);
+
         HideToolTip();
 
         SetCursor(InputSystemCursorShape.Arrow);
@@ -580,6 +586,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             SetHoveredLabel(null);
 
             SetHoveredConnection(null);
+
+            SetHoveredHeader(null, null);
 
             HideToolTip();
 
@@ -604,7 +612,11 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         SetHoveredConnection(node is null ? HitConnection(position) : null);
 
-        var breakpoint = HitBreakpoint(hit);
+        UpdateHoveredHeader(node, row, position);
+
+        var breakpoint = HitContainerBreakpoint(position)
+                         ?? HitBreakpoint(hit)
+                         ?? (node is not null && row is null ? HitHeaderBreakpoint(node, position) : null);
 
         var step = node is not null && row is null ? HitStep(node, position) : null;
 

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using SkiaSharp;
+using Windows.Foundation;
 using static InternalsViewer.UI.App.Controls.Query.Trace.QueryTree.QueryTreeTextMeasurer;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
@@ -16,7 +17,22 @@ public sealed partial class QueryTreeControl
 
     private QueryTreeCell? HoveredCell { get; set; }
 
+    private long? HoveredNodeHeader { get; set; }
+
+    private long? HoveredContainerHeader { get; set; }
+
     private Dictionary<(long Node, int Row, int Cell), HighlightFade> ChangeFades { get; } = [];
+
+    private static double GetContainerHeaderInset(QueryTreeContainer container)
+        => container.IsInTab || container.Toggle is not null ? QueryTreeNode.ChevronSpace + ChevronMargin : TextPadding;
+
+    private static QueryTreeContainer? GetContainerHeader(QueryTreeScene scene, SKPoint point)
+    {
+        var index = scene.Containers.FindLastIndex(c => c.Operator is not null
+                                                        && Contains(point, c.X, c.Y, c.Width, QueryTreeNode.OperatorHeight));
+
+        return index >= 0 ? scene.Containers[index] : null;
+    }
 
     private static float GetBreakpointRight(QueryTreeRow row, SKRect rect, float unit)
     {
@@ -49,6 +65,59 @@ public sealed partial class QueryTreeControl
         TreeCanvas.Invalidate();
     }
 
+    private void SetHoveredHeader(long? node, long? container)
+    {
+        if (node == HoveredNodeHeader && container == HoveredContainerHeader)
+        {
+            return;
+        }
+
+        HoveredNodeHeader = node;
+
+        HoveredContainerHeader = container;
+
+        TreeCanvas.Invalidate();
+    }
+
+    private void UpdateHoveredHeader(QueryTreeNode? node, QueryTreeRow? row, Point position)
+    {
+        var container = GetHitScene(position) is ({ } scene, var point) ? GetContainerHeader(scene, point)?.Node : null;
+
+        SetHoveredHeader(node is not null && row is null && IsOnTitle(node, position) ? node.Id : null, container);
+    }
+
+    private bool IsOnTitle(QueryTreeNode node, Point position)
+    {
+        var y = ToContent(position, node).Y;
+
+        return y >= node.Y + node.TitleTop && y < node.Y + node.RowsTop;
+    }
+
+    private QueryTreeWatch? HitHeaderBreakpoint(QueryTreeNode node, Point position)
+    {
+        if (node is not { IsStage: false, Watch: { } watch } || Viewport.Zoom < DetailZoom || !IsOnTitle(node, position))
+        {
+            return null;
+        }
+
+        return IsOnBreakpoint(ToContent(position, node).X, (float)(node.X + node.Width - TextPadding), 1) ? watch : null;
+    }
+
+    private QueryTreeWatch? HitContainerBreakpoint(Point position)
+    {
+        if (NameSize * Viewport.Zoom < MinimumTextSize
+            || GetHitScene(position) is not ({ } scene, var point)
+            || GetContainerHeader(scene, point) is not { Watch: { } watch } container)
+        {
+            return null;
+        }
+
+        return IsOnBreakpoint(point.X, (float)(container.X + container.Width - GetContainerHeaderInset(container)), 1) ? watch : null;
+    }
+
+    private Action? HitContainerAction(Point position)
+        => HitContainerBreakpoint(position)?.ToggleBreakpoint ?? HitContainerToggle(position);
+
     private QueryTreeWatch? HitBreakpoint(in PointerHit hit)
     {
         if (hit.Row is not { } row || (row.IsData && Scene?.IsValueVisible == false) || hit.Zoom < DetailZoom)
@@ -74,14 +143,20 @@ public sealed partial class QueryTreeControl
         return null;
     }
 
-    private void DrawBreakpoint(SKCanvas canvas, QueryTreeWatch watch, bool isHovered, float right, float middle, float unit)
+    private void DrawBreakpoint(SKCanvas canvas,
+                                QueryTreeWatch watch,
+                                bool isHovered,
+                                float right,
+                                float middle,
+                                float unit,
+                                SKColor? idle = null)
     {
-        if (!watch.IsBreakpoint && !isHovered)
+        if ((watch.IsBreakpoint ? Paints.Breakpoint : isHovered ? Paints.BreakpointGhost : idle) is not { } colour)
         {
             return;
         }
 
-        Paints.Shape.Color = watch.IsBreakpoint ? Paints.Breakpoint : Paints.BreakpointGhost;
+        Paints.Shape.Color = colour;
 
         canvas.DrawCircle(right - BreakpointSpace * unit / 2, middle, BreakpointRadius * unit, Paints.Shape);
     }

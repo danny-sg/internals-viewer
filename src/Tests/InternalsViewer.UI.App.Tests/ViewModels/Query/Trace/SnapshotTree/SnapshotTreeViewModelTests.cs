@@ -31,6 +31,29 @@ public class SnapshotTreeViewModelTests
     }
 
     [Fact]
+    public void A_Link_Ends_On_The_Row_It_Points_At_Before_That_Row_Holds_A_Value()
+    {
+        var instruction = Node(4, 0, TraceCompileNodeType.EmbeddedObject, "GetData") with
+        {
+            LinkMembers = new Dictionary<long, List<long>> { [1] = [3] }
+        };
+
+        TraceCompileSnapshotNode[] nodes =
+        [
+            Node(1, 0, TraceCompileNodeType.LinkedObject, "Prefetch Buffer"),
+            Node(2, 1, TraceCompileNodeType.EmbeddedObject, "Column 1", "Slots", 0),
+            Node(3, 1, TraceCompileNodeType.EmbeddedObject, "Column 2", "Slots", 1)
+        ];
+
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
+
+        Dictionary<long, long> owners = new() { [2] = 1, [3] = 1 };
+
+        Assert.Equal((plan.EmbeddedRows[3], 3L), SnapshotTreeViewModel.GetTargetRow(instruction, 1, owners, plan));
+    }
+
+    [Fact]
     public void A_Link_To_A_Collapsed_Node_Ends_On_The_Row_It_Is_Collapsed_Under()
     {
         static (long Box, int Row) GetShown(long node, int row) => node == 5 ? (1, 3) : (node, row);

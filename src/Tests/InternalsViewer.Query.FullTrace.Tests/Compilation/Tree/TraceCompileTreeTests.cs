@@ -17,6 +17,7 @@ using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
 using InternalsViewer.Query.FullTrace.Replay.Native;
+using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 using InternalsViewer.Query.FullTrace.Tests.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
@@ -2522,6 +2523,25 @@ public class TraceCompileTreeTests
                      (snapshot.Nodes.Any(n => n.Name is "TestRuntimeValue" or "TestCompiledOperand"),
                       load.Links.Contains(buffer.Key),
                       load.Detail));
+    }
+
+    [Fact]
+    public void A_Variant_Load_Names_The_Slot_It_Points_At_While_Its_Program_Sits_Idle()
+    {
+        static (bool IsRead, bool IsNamed) GetLoad(byte directSelect)
+        {
+            var snapshot = BuildExecution(isVariant: true, directSelect: directSelect, isRun: true).GetSnapshot(At(160), 2);
+
+            var buffer = snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer");
+
+            var slot = snapshot.Nodes.Single(n => n.Parent == buffer.Key);
+
+            var load = snapshot.Nodes.Single(n => n.Address == Instructions);
+
+            return (load.Sources.Contains(slot.Key), load.LinkMembers.GetValueOrDefault(buffer.Key) is [var member] && member == slot.Key);
+        }
+
+        Assert.Equal(((true, true), (false, true)), (GetLoad(0), GetLoad(1)));
     }
 
     [Fact]
@@ -5572,15 +5592,17 @@ public class TraceCompileTreeTests
                     .GetSnapshot(At(160), 1)
                     .Nodes;
 
-        var rowset = nodes.Single(n => n.Address == Rowset);
+        var (rowset, session) = (nodes.Single(n => n.Address == Rowset), nodes.Single(n => n.Address == DataSetSession));
 
         Assert.Equal(("Test Badge", ObjectStage.Storage, true),
-                     (rowset.ContainerBadge?.Name, rowset.ContainerBadge?.Stage ?? default, nodes.Single(n => n.Address == DataSetSession).ContainerBadge is null));
+                     (rowset.ContainerBadge?.Name, rowset.ContainerBadge?.Stage ?? default, session.ContainerBadge is null));
     }
 
     [Fact]
     public void A_Hide_Badge_Line_Hides_The_Badge_In_The_Tree()
-        => Assert.Equal((true, false), (BuildRowsetGroup("Hide Badge|Test Badge").IsBadgeHidden("Test Badge"), BuildRowsetGroup().IsBadgeHidden("Test Badge")));
+        => Assert.Equal((true, false),
+                        (BuildRowsetGroup("Hide Badge|Test Badge").IsBadgeHidden("Test Badge"),
+                         BuildRowsetGroup().IsBadgeHidden("Test Badge")));
 
     [Fact]
     public void A_Container_Line_Titles_Its_Container_With_Its_Fallback_When_The_Object_Has_No_Name()
@@ -5737,7 +5759,96 @@ public class TraceCompileTreeTests
                      (buffer.Parent, buffer.Field, context.UnusedFields.Contains("Buffer"), context.LinkFields.ContainsKey(buffer.Key)));
     }
 
-    private static TraceCompileTree BuildPageContext()
+    [Fact]
+    public void A_Shared_Object_Two_Containers_Lead_To_Is_A_Box_Outside_Both_That_Each_Links_To()
+    {
+        var nodes = BuildTwoScansOfOnePage("Shared|TestBuffer").GetSnapshot(At(170), 2).Nodes;
+
+        var buffer = nodes.Single(n => n.Address == PageBuffer);
+
+        var contexts = nodes.Where(n => n.Field == "Page Context").ToList();
+
+        var linking = contexts.Single(c => c.Key != buffer.Parent);
+
+        Assert.Equal((TraceCompileNodeType.LinkedObject, (long?)null, true, true),
+                     (buffer.Type, buffer.Container, contexts.Exists(c => c.Key == buffer.Parent), linking.Links.Contains(buffer.Key)));
+    }
+
+    [Fact]
+    public void A_Shared_Object_One_Container_Leads_To_Twice_Stays_Embedded_In_The_Object_That_Set_It()
+    {
+        var fields = new TraceCompileFields(new Dictionary<string, IReadOnlySet<string>>
+                                            {
+                                                ["TestPageContext"] = new HashSet<string> { "Page Handle" }
+                                            },
+                                            new Dictionary<string, IReadOnlySet<string>>());
+
+        var nodes = BuildPageContext("Shared|TestBuffer").GetSnapshot(At(170), 2, fields).Nodes;
+
+        var buffer = nodes.Single(n => n.Address == PageBuffer);
+
+        Assert.Equal((TraceCompileNodeType.EmbeddedObject, nodes.Single(n => n.Address == PageHandle).Key),
+                     (buffer.Type, buffer.Parent));
+    }
+
+    private static TraceCompileTree BuildTwoScansOfOnePage(params string[] rules)
+    {
+        const ulong Row = Table;
+
+        const ulong OtherIterator = 0x1F4_0007_0000;
+
+        const ulong OtherRowset = 0x1F4_0007_2000;
+
+        const ulong OtherRow = 0x1F4_0007_4000;
+
+        const ulong OtherPageContext = 0x1F4_0007_6000;
+
+        var store = Build([Block(Iterator, 0x308, 140),
+                           Block(Rowset, 0x110, 140),
+                           Block(Row, 0x170, 140),
+                           Block(PageContext, 0xA8, 140),
+                           Block(OtherIterator, 0x308, 140),
+                           Block(OtherRowset, 0x110, 140),
+                           Block(OtherRow, 0x170, 140),
+                           Block(OtherPageContext, 0xA8, 140),
+                           Block(PageBuffer, 0xC0, 140)],
+                          [(150, Iterator + 0x300, BitConverter.GetBytes(Rowset + 0x70)),
+                           (150, Rowset + 0xB8, BitConverter.GetBytes(Row)),
+                           (150, Row + 0x18, BitConverter.GetBytes(PageContext)),
+                           (150, PageContext + 0x30, BitConverter.GetBytes(PageBuffer)),
+                           (150, OtherIterator + 0x300, BitConverter.GetBytes(OtherRowset + 0x70)),
+                           (150, OtherRowset + 0xB8, BitConverter.GetBytes(OtherRow)),
+                           (150, OtherRow + 0x18, BitConverter.GetBytes(OtherPageContext)),
+                           (150, OtherPageContext + 0x30, BitConverter.GetBytes(PageBuffer)),
+                           (150, PageBuffer + 0xA8, BitConverter.GetBytes(0x1000UL))]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "TestRowset",
+            [Row] = "TestIndexRow",
+            [PageContext] = "TestPageContext",
+            [OtherRowset] = "TestRowset",
+            [OtherRow] = "TestIndexRow",
+            [OtherPageContext] = "TestPageContext",
+            [PageBuffer] = "TestBuffer"
+        };
+
+        TraceStage[] stages =
+        [
+            Compile,
+            Stage("Execution Setup", 120, 200, TraceStageRole.Execution),
+            Stage("Query Run", 160, 190, TraceStageRole.Run, 1)
+        ];
+
+        return TraceCompileTree.Build(store,
+                                      Compile,
+                                      stages,
+                                      [Construct(Iterator, "TestFetchScan", 140), Construct(OtherIterator, "TestFetchScan", 140)],
+                                      (a, _) => classes.GetValueOrDefault(a),
+                                      definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. rules]));
+    }
+
+    private static TraceCompileTree BuildPageContext(params string[] rules)
     {
         const ulong Row = Table;
 
@@ -5776,7 +5887,7 @@ public class TraceCompileTreeTests
                                       stages,
                                       [Construct(Iterator, "TestFetchScan", 140)],
                                       (a, _) => classes.GetValueOrDefault(a),
-                                      definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules]));
+                                      definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. rules]));
     }
 
     private static TraceCompileTree BuildRowsetGroup(params string[] rules)

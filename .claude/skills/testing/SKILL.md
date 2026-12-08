@@ -138,7 +138,7 @@ the failing test names where they are listed.
 | --- | --- | --- |
 | `InternalsViewer.Internals.Tests` | 736 of 749 (2026-11-19) | See below |
 | `InternalsViewer.Query.Tests` | 433 of 434 (2026-11-19) | `QueryRunnerTests.Can_Run_Simple_Query` without a live server |
-| `InternalsViewer.Query.FullTrace.Tests` | 1955 of 1955 (2026-12-01, Debug) | None |
+| `InternalsViewer.Query.FullTrace.Tests` | 2270 of 2270 (2026-12-08, Release) | None |
 | `InternalsViewer.Connection.BackupFile.Tests` | 53 of 59 (2026-11-19) | Not yet named |
 | `InternalsViewer.UI.App.Tests` | 962 of 964 (2026-11-30) | Two `TraceMemoryPaneTests` click tests, off by 3 bytes |
 | `InternalsViewer.Mcp.Tests` | 247 of 249 (2026-11-30) | `MemoryToolsTests.Memory_Map_Groups_By_The_Memory_Object_An_Allocation_Came_From` and `Memory_Map_Groups_By_Class_And_Lists_The_Matching_Entries` |
@@ -156,6 +156,7 @@ A "Test host process crashed" abort after every test has reported is common in `
 counts printed before it are valid.
 
 Run `InternalsViewer.Query.FullTrace.Tests` in Debug. The preview layouts are only copied to the output in Debug builds, so a
-Release run adds 7 failures in `EngineLayoutTests` and `TraceCompileTreeTests`. While Visual Studio is open, build
+Release run fails the tests that depend on preview lines, mostly in `EngineLayoutTests` and `TraceCompileTreeTests`. On
+2026-12-08 the previews were promoted and none did. While Visual Studio is open, build
 into separate folders (`'-p:OutDir=bin\verify-debug\' '-p:IntermediateOutputPath=obj\verify-debug\'`) so the two
 builds do not write the same `obj` files.

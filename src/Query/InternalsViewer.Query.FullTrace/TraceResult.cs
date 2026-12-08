@@ -68,6 +68,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     public IReadOnlyDictionary<ulong, string> VtableClasses { get; init; } = new Dictionary<ulong, string>();
 
+    internal Dictionary<ulong, string[]> SharedVtables { get; init; } = [];
+
     internal IReadOnlyList<TraceModule> ModuleImages { get; init; } = [];
 
     internal ModuleSymbolIndex ModuleSymbols { get; init; } = ModuleSymbolIndex.Empty;
@@ -361,7 +363,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              i => TraceSortTableReader.GetPages(MemoryHistory, AddressMap, i),
                                                              GetStaticClass,
                                                              (h, o) => StorageIds.GetKeyType(h, o),
-                                                             h => StorageIds.IsCompressed(h)))];
+                                                             h => StorageIds.IsCompressed(h),
+                                                             getVtableClass: GetVtableClassName))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
@@ -476,9 +479,12 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     private string? GetVtableClass(ulong address, TracePosition position)
         => new MemoryHistoryReader(MemoryHistory, position).TryRead(address, out ulong vtable) && vtable != 0
-            ? VtableClasses.GetValueOrDefault(vtable)
-              ?? (ModuleSymbols.Find(vtable) is { Offset: 0, Symbol: { } symbol } ? VtableResolver.GetClassName(symbol) : null)
+            ? GetVtableClassName(vtable)
             : null;
+
+    private string? GetVtableClassName(ulong vtable)
+        => VtableClasses.GetValueOrDefault(vtable)
+           ?? (SharedVtables.TryGetValue(vtable, out var classes) ? VtableResolver.GetSharedClass(classes, MemoryHistory.Layout) : null);
 
     private string? GetMapClass(int block)
         => MemoryHistory.Blocks[block] is { IsStack: false } item

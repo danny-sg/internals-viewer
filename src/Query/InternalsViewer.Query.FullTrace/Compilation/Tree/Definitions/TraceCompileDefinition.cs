@@ -442,6 +442,8 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsHolder(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.Holds);
 
+    public bool IsShared(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.Shared);
+
     public bool IsContainer(IEnumerable<string> classNames) => classNames.Any(Containers.ContainsKey);
 
     public bool IsBadgeHidden(string badge) => HiddenBadges.Contains(badge);

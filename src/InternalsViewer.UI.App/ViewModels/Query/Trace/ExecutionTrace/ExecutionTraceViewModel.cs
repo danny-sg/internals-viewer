@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using InternalsViewer.Query.Helpers;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
@@ -270,6 +271,33 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
             return new QueryTreeWatch(isBreakpoint,
                                       changedAfter is { } after && found.Exists(w => tree.IsChanged(w, after, at)),
+                                      () => ToggleBreakpoint(breakpoint, () => GetWatchPaths(tree, watches, breakpoint, at)));
+        };
+    }
+
+    private protected override Func<TraceCompileSnapshotNode, TraceCompileBreakpointType, QueryTreeWatch?>? GetObjectWatchFactory(
+        SnapshotTreeRequest request,
+        TraceCompileTree tree,
+        TraceCompileWatchMap watches,
+        TracePosition at)
+    {
+        var execution = (ExecutionTraceRequest)request;
+
+        var watchable = new Dictionary<TraceCompileBreakpoint, bool>();
+
+        return (node, breakpointType) =>
+        {
+            var breakpoint = TraceCompileBreakpoint.Create(node, breakpointType);
+
+            var isBreakpoint = execution.Breakpoints.Contains(breakpoint);
+
+            if (!isBreakpoint && !IsWatchable(watches, breakpoint, watchable))
+            {
+                return null;
+            }
+
+            return new QueryTreeWatch(isBreakpoint,
+                                      false,
                                       () => ToggleBreakpoint(breakpoint, () => GetWatchPaths(tree, watches, breakpoint, at)));
         };
     }

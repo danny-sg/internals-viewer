@@ -83,6 +83,13 @@ outlines and output band are kept as they were.
 - `A_Box_That_Appears_Moves_Or_Changes_Its_Rows_Or_A_New_Link_Changes_The_Shape`
 - `Placing_New_Values_Keeps_The_Laid_Out_Positions`, `Placing_New_Values_Keeps_The_Output_Band`
 
+A link counts by its ends, rows included, so the row a link ends on must not depend on values. A link into a buffer ends on the slot
+its pointer names, whether or not a value is read through it at that step. An output program that sits idle while the scan sends the
+row itself keeps the lines it has when it runs. Only a link with no slot of its own takes its end row from the value it reads.
+
+- `A_Link_Ends_On_The_Row_It_Points_At_Before_That_Row_Holds_A_Value` (`SnapshotTreeViewModelTests`)
+- `A_Variant_Load_Names_The_Slot_It_Points_At_While_Its_Program_Sits_Idle` (`InternalsViewer.Query.FullTrace.Tests`)
+
 ### Fixed layouts (Execution Trace)
 
 - The Execution Trace keeps up to 8 laid-out scenes. One is reused when the tree, root, fields version, activity and offset visibility,
@@ -431,7 +438,8 @@ bundled, shifted or straightened (`A_Labelled_Link_Puts_Its_Label_Beside_Its_Lin
     (`Links_Leaving_The_Right_Of_A_Row_Enter_The_Right_Of_A_Box_In_The_Same_Container`).
 - When the ports run out, a forced right exit falls back to the left, then to the row middle whether it is taken or not
   (`A_Row_With_Every_Right_Port_Taken_Still_Gets_A_Route`). A line always gets a route.
-- A port's first stretch may not cross another box or an arrowhead's area.
+- A port's first stretch may not cross another box or an arrowhead's area. Through a container it also keeps 8 px from the other
+  boxes of that container (`A_Link_Into_A_Container_Keeps_Eight_Pixels_From_The_Boxes_It_Passes_On_Its_Way_In`).
 - A profiled operator is met at its title and its bottom, below the container header
   (`Lines_Meet_A_Profiled_Operator_At_Its_Title_And_Bottom_Below_The_Container_Header`).
 

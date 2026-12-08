@@ -49,6 +49,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public IReadOnlyDictionary<long, List<int>> LinkIndexes { get; init; } = new Dictionary<long, List<int>>();
 
+    public IReadOnlyDictionary<long, List<long>> LinkMembers { get; init; } = new Dictionary<long, List<long>>();
+
     public IReadOnlyDictionary<string, string> LinkValues { get; init; } = new Dictionary<string, string>();
 
     public List<TraceCompileProperty> Properties { get; init; } = [];
@@ -96,6 +98,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsObjectLink { get; init; }
 
     public bool IsBottomRight { get; init; }
+
+    public bool IsOutsideContainer { get; init; }
 
     public TraceCompileBoxPosition BoxPosition { get; init; }
 

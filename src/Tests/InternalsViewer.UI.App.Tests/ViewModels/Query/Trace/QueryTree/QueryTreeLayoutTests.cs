@@ -1478,6 +1478,36 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Container_Takes_The_Breakpoint_Of_The_Object_That_Starts_It()
+    {
+        var watch = new QueryTreeWatch(true, false, () => { });
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Operator = "Rowset",
+            Container = 1,
+            ContainerWatch = watch,
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Container = 1,
+            ContainerWatch = new QueryTreeWatch(false, false, () => { })
+        };
+
+        var scene = Build([new(rowset, -1), new(session, 1, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+
+        Assert.Same(watch, scene.Containers.Single().Watch);
+    }
+
+    [Fact]
     public void A_Container_Takes_The_Title_Icon_And_Colour_Of_The_Object_That_Starts_It()
     {
         var colour = Windows.UI.Color.FromArgb(0xFF, 0xFC, 0xF0, 0xF0);
@@ -2801,6 +2831,64 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Link_Into_A_Container_Keeps_Eight_Pixels_From_The_Boxes_It_Passes_On_Its_Way_In()
+    {
+        var iterator = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CQScanRangeNew",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Rowset" }, new QueryTreeRow { Name = "Range Enumerator" }]
+        };
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode { Id = 2, Name = "IndexDataSetSession", Detail = string.Empty, Container = 1 };
+
+        var enumerator = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "CRangeEnumeratorSingle",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Executor" }, new QueryTreeRow { Name = "Range Interval" }]
+        };
+
+        var range = new QueryTreeNode
+        {
+            Id = 4,
+            Name = "CValSetRange",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Rowset" }]
+        };
+
+        var scene = Build([new(iterator, -1),
+                           new(rowset, 0, 0),
+                           new(session, 1, 0, IsOwned: true, IsRight: true),
+                           new(enumerator, 0, 1, IsOwned: true),
+                           new(range, 3, 0, IsOwned: true)],
+                          links: [new(4, 0, 1)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var (left, top) = (session.X - 7.5, session.Y - 7.5);
+
+        var (right, bottom) = (session.X + session.Width + 7.5, session.Y + session.Height + 7.5);
+
+        var lines = scene.Connections.Single(c => c.Source == 4 && c.Target == 1).Lines;
+
+        Assert.DoesNotContain(lines, l => Math.Max(l.X1, l.X2) > left
+                                          && Math.Min(l.X1, l.X2) < right
+                                          && Math.Max(l.Y1, l.Y2) > top
+                                          && Math.Min(l.Y1, l.Y2) < bottom);
+    }
+
+    [Fact]
     public void A_Node_In_A_Container_Sits_Under_Its_Iterator_Even_With_A_Tall_Branch_Beside_It()
     {
         var iterator = new QueryTreeNode
@@ -2851,6 +2939,62 @@ public class QueryTreeLayoutTests
         var container = scene.Containers.Single();
 
         Assert.True(enumerator.Y - (container.Y + container.Height) >= 8);
+    }
+
+    [Fact]
+    public void A_Box_Outside_Its_Owners_Container_Sits_Below_The_Container_And_Is_Linked_From_Its_Owner_Row()
+    {
+        var rowset = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "B-Tree Manager" }, new QueryTreeRow { Name = "Row Scanner" }]
+        };
+
+        var scanner = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "IndexRowScanner",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Root Page" }, new QueryTreeRow { Name = "Buffer" }]
+        };
+
+        var manager = new QueryTreeNode
+        {
+            Id = 4,
+            Name = "BTreeMgr",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Record" }]
+        };
+
+        var buffer = new QueryTreeNode { Id = 5, Name = "BUF", Detail = string.Empty, IsOutsideContainer = true };
+
+        var scene = Build([new(rowset, -1),
+                           new(session, 1, 0, IsOwned: true, IsRight: true),
+                           new(manager, 2, 0, IsOwned: true, IsRight: true),
+                           new(scanner, 2, 1, IsOwned: true, IsRight: true),
+                           new(buffer, 3, 1, IsOwned: true, IsRight: true)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        Assert.Equal((true, true, false),
+                     (buffer.Y > container.Y + container.Height,
+                      scene.Connections.Exists(c => c is { Source: 3, Row: 1, Target: 5 }),
+                      scene.Connections.Exists(c => c is { Source: 1, Target: 5 })));
     }
 
     [Fact]

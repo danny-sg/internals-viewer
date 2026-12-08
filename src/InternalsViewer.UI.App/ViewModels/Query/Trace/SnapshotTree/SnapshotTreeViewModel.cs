@@ -273,11 +273,13 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                       Dictionary<long, long> owners,
                                                       SnapshotTreeRowPlan plan)
     {
-        var rows = snapshot.Sources.Where(s => s != target && owners.TryGetValue(s, out var owner) && owner == target)
-                                   .Select(s => (Row: plan.EmbeddedRows.GetValueOrDefault(s, -1), Node: s))
-                                   .Where(r => r.Row >= 0)
-                                   .DistinctBy(r => r.Row)
-                                   .ToList();
+        var members = snapshot.LinkMembers.GetValueOrDefault(target) ?? snapshot.Sources;
+
+        var rows = members.Where(s => s != target && owners.TryGetValue(s, out var owner) && owner == target)
+                          .Select(s => (Row: plan.EmbeddedRows.GetValueOrDefault(s, -1), Node: s))
+                          .Where(r => r.Row >= 0)
+                          .DistinctBy(r => r.Row)
+                          .ToList();
 
         return rows.Count == 1 ? rows[0] : (-1, target);
     }
@@ -436,6 +438,13 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                                                                         TraceCompileWatchMap watches,
                                                                                                         TracePosition at,
                                                                                                         TracePosition? flowsAfter)
+        => null;
+
+    private protected virtual Func<TraceCompileSnapshotNode, TraceCompileBreakpointType, QueryTreeWatch?>? GetObjectWatchFactory(
+        SnapshotTreeRequest request,
+        TraceCompileTree tree,
+        TraceCompileWatchMap watches,
+        TracePosition at)
         => null;
 
     private protected virtual void OnPlayheadMoved(TracePosition? previous, TracePosition position)
@@ -795,6 +804,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var getWatch = GetWatchFactory(request, tree, watches, at, flowsAfter) ?? ((_, _, _) => null);
 
+        var getObjectWatch = GetObjectWatchFactory(request, tree, watches, at) ?? ((_, _) => null);
+
         var scoped = Scope is { } scope ? SnapshotTreeStart.Apply(treeSnapshot.Nodes, scope) : treeSnapshot.Nodes;
 
         var started = state.Start is { } startNode ? SnapshotTreeStart.Apply(scoped, startNode) : scoped;
@@ -890,7 +901,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                   collapsedContainers,
                                   tabContainers,
                                   GetFieldMenu(tree, root, snapshot),
-                                  request.Activity is null ? null : GetActivity(request.Activity, snapshot, at));
+                                  request.Activity is null ? null : GetActivity(request.Activity, snapshot, at),
+                                  getObjectWatch);
 
             var isMoved = moved.ContainsKey(snapshot.Key);
 
@@ -1175,7 +1187,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                      HashSet<long> collapsedContainers,
                                      Dictionary<long, SnapshotTreeTab> tabContainers,
                                      QueryTreeFieldMenu? fieldMenu,
-                                     QueryTreeActivity? activity)
+                                     QueryTreeActivity? activity,
+                                     Func<TraceCompileSnapshotNode, TraceCompileBreakpointType, QueryTreeWatch?> getObjectWatch)
     {
         Action? setStart = snapshot.Key == state.Start ? null : () => SetStart(snapshot.Key);
 
@@ -1221,6 +1234,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var containerTab = tabContainers.GetValueOrDefault(snapshot.Key);
 
+        var container = snapshot.Container ?? (plan is null ? null : snapshot.Key);
+
         return new QueryTreeNode
         {
             Id = snapshot.Key,
@@ -1232,11 +1247,13 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             Rows = rows,
             Activity = activity,
             Panel = snapshot.PanelRoot,
-            Container = snapshot.Container ?? (plan is null ? null : snapshot.Key),
+            Container = container,
             ContainerColour = ColourHelpers.FromHex(snapshot.ContainerColour),
             ContainerBadge = snapshot.ContainerBadge is { } containerBadge ? GetBadge(containerBadge) : null,
             Align = snapshot.Align,
             Badges = GetBadges(tree, snapshot.Name),
+            Watch = getObjectWatch(snapshot, TraceCompileBreakpointType.Object),
+            ContainerWatch = container == snapshot.Key ? getObjectWatch(snapshot, TraceCompileBreakpointType.Container) : null,
             ToolTip = string.Join(Environment.NewLine, GetToolTipLines(snapshot, wasName).Where(l => l.Length > 0)),
             IsNew = isNew,
             IsCollapsed = isCollapsed,
@@ -1245,6 +1262,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             IsEmpty = snapshot.IsEmpty,
             IsObjectLink = snapshot.IsObjectLink,
             IsBottomRight = snapshot.IsBottomRight,
+            IsOutsideContainer = snapshot.IsOutsideContainer,
             IsData = SnapshotTreeRowPlan.IsData(snapshot),
             IsHeld = SnapshotTreeRowPlan.IsHeld(snapshot),
             Open = block >= 0 ? () => ShowMemory(block, snapshot.Address, at) : null,

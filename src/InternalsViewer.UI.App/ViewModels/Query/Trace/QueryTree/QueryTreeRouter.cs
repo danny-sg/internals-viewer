@@ -833,13 +833,18 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             _ => new Candidate(side, at, node.Y + node.Height, at, Math.Max(area.Bottom, RoundUp(node.Y + node.Height + depth)), isArrow)
         };
 
-        return outer is null || !Nodes.Any(b => !ReferenceEquals(b, node) && IsCrossing(b, candidate)) ? candidate : null;
+        var container = GetContainer(node);
+
+        return outer is null || !Nodes.Any(b => !ReferenceEquals(b, node) && IsCrossing(b, candidate, GetContainer(b) == container))
+            ? candidate
+            : null;
     }
 
     private static QueryTreeArea GetStub(Candidate candidate)
         => GetBounds(candidate.EdgeX, candidate.EdgeY, candidate.OutsideX, candidate.OutsideY);
 
-    private static bool IsCrossing(QueryTreeNode node, Candidate candidate) => GetStub(candidate).Intersects(GetBounds(node));
+    private static bool IsCrossing(QueryTreeNode node, Candidate candidate, bool isBeside)
+        => GetStub(candidate).Intersects(isBeside ? Inflate(node) : GetBounds(node));
 
     private QueryTreeArea GetScene()
         => new(0,

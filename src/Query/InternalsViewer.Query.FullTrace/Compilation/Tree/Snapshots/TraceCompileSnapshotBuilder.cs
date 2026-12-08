@@ -167,6 +167,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
     private HashSet<long> Detached { get; } = [];
 
+    private HashSet<long> Uncontained { get; } = [];
+
     private HashSet<long> UpdatedNodes { get; } = [];
 
     private Dictionary<long, long> IdleNodes { get; } = [];
@@ -850,6 +852,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
             if (pointer != 0 && Items.ContainsKey(item.Key) && (FindBox(pointer, item) ?? FindBoundBox(pointer, item)) is { } box)
             {
                 AddLink(item, box.Key, field);
+
+                AddLinkMember(item, box.Key, pointer);
             }
         }
 
@@ -1946,6 +1950,9 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
             var isEmbeddedMember = IsEmbeddedMember(kept);
 
+            var isUncontained = Definition.IsShared(GetRuleClasses(kept.LayoutClass))
+                                && group.Select(GetContainer).Distinct().Count(c => c is not null) > 1;
+
             SurveyMap?.SharedKeys.Add(kept.Key);
 
             if (kept.Type == TraceCompileNodeType.EmbeddedObject
@@ -1963,11 +1970,18 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 }
             }
 
-            if (!isEmbeddedMember)
+            if (!isEmbeddedMember || isUncontained)
             {
                 kept.Type = TraceCompileNodeType.LinkedObject;
 
                 SurveyMap?.LinkedKeys.Add(kept.Key);
+            }
+
+            if (isUncontained)
+            {
+                Uncontained.Add(kept.Key);
+
+                SurveyMap?.UncontainedKeys.Add(kept.Key);
             }
 
             var isOrigin = IsOrigin(kept) || (isEmbeddedMember && group.Any(i => i != kept && IsOrigin(i)));
@@ -2017,6 +2031,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 linked.Type = TraceCompileNodeType.LinkedObject;
             }
         }
+
+        Uncontained.UnionWith(RunMap.UncontainedKeys.Where(Items.ContainsKey));
     }
 
     private static HashSet<long> GetSubtree(IEnumerable<Item> tops, Func<long, IEnumerable<Item>> getChildren)
@@ -2223,6 +2239,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 Via = [.. item.Via.Where(v => v != item.Key && Items.ContainsKey(v) && !IdleNodes.ContainsKey(v)).Distinct()],
                 LinkFields = item.LinkFields,
                 LinkIndexes = item.LinkIndexes,
+                LinkMembers = item.LinkMembers,
                 LinkValues = item.LinkValues,
                 Properties = RunMap.GetProperties(item.Key,
                                                   [.. new[] { item.ValueProperty }.OfType<TraceCompileProperty>(),
@@ -2259,6 +2276,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 IsFromHeader = field is not null && Definition.IsFromHeader(parentClasses, field),
                 IsObjectLink = field is not null && Definition.IsObjectLink(parentClasses, field),
                 IsBottomRight = field is not null && Definition.IsBottomRight(parentClasses, field),
+                IsOutsideContainer = Uncontained.Contains(item.Key),
                 BoxPosition = field is not null ? Definition.GetBoxPosition(parentClasses, field) : TraceCompileBoxPosition.Bottom,
                 IsOutput = item.IsOutput,
                 IsDetached = Detached.Contains(item.Key),
@@ -2299,7 +2317,10 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
                 var own = Definition.IsContainer(classes) ? item.Key : container;
 
-                var childContainer = own is not null && child.Edge?.Field is { } through && Definition.IsContainerField(classes, through)
+                var childContainer = own is not null
+                                     && !Uncontained.Contains(child.Key)
+                                     && child.Edge?.Field is { } through
+                                     && Definition.IsContainerField(classes, through)
                     ? own
                     : null;
 
@@ -2378,6 +2399,26 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
             }
 
             indexes.Add(index);
+        }
+    }
+
+    private void AddLinkMember(Item item, long target, ulong pointer)
+    {
+        if (!Slots.TryGetValue(pointer, out var slot) || slot.Buffer != target)
+        {
+            return;
+        }
+
+        if (!item.LinkMembers.TryGetValue(target, out var members))
+        {
+            members = [];
+
+            item.LinkMembers[target] = members;
+        }
+
+        if (!members.Contains(slot.Key))
+        {
+            members.Add(slot.Key);
         }
     }
 
@@ -2795,6 +2836,37 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         }
 
         return false;
+    }
+
+    private long? GetContainer(Item item)
+    {
+        var depth = 0;
+
+        for (var current = item; depth <= Items.Count; depth++)
+        {
+            if (Definition.IsContainer(GetRuleClasses(current.LayoutClass)))
+            {
+                return current.Key;
+            }
+
+            if (current.Edge?.Field is not { } field || !Items.TryGetValue(current.Parent, out var parent))
+            {
+                return null;
+            }
+
+            var parentClasses = GetRuleClasses(parent.LayoutClass);
+
+            if (current.Type != TraceCompileNodeType.EmbeddedObject
+                && Definition.GetNest(parentClasses, field) is null
+                && !Definition.IsContainerField(parentClasses, field))
+            {
+                return null;
+            }
+
+            current = parent;
+        }
+
+        return null;
     }
 
     private TracePosition? GetLastFill(Item item) => Items.TryGetValue(item.Parent, out var owner) ? GetLastFill(owner.Address) : null;
@@ -3220,6 +3292,8 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         public Dictionary<long, string> LinkFields { get; } = [];
 
         public Dictionary<long, List<int>> LinkIndexes { get; } = [];
+
+        public Dictionary<long, List<long>> LinkMembers { get; } = [];
 
         public List<string> EmptyFields { get; } = [];
 

@@ -290,6 +290,10 @@ Version|All
 #     object and on its panel. The Execution Trace draws it in the Output band across the top instead, linked from that
 #     object, and its Output button hides it. A line into the band runs to the left edge and then up, unless it has a
 #     label, such as the Direct Select line from a scan.
+# Shared|<Class>
+#     an object of Class, or of a class derived from it, that objects in more than one container lead to is drawn once
+#     outside them, as a box of its own that each links to, such as a page buffer or a HoBt that two seeks read. Led to
+#     from one container only, it is drawn as the field that leads to it says, embedded or in the container.
 # Holds|<Class>
 #     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
 #     path counts it as where the value is held, such as the table value a hash join probe reads.
@@ -738,6 +742,8 @@ List|CColMetaDataCached
 Detach|CColMetaDataCached
 Holds|CValSSTable
 Sends To|CValOdsRow
+Shared|BUF
+Shared|BaseSharedHoBt
 Container|CQScanProfileNew||||Operator|Execution
 Container|CQScanLightProfileNew||||Operator|Execution
 Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
