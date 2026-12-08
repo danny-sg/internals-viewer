@@ -270,10 +270,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     internal static (int Row, long Node) GetTargetRow(TraceCompileSnapshotNode snapshot,
                                                       long target,
-                                                      Dictionary<long, (long Node, int Depth)> owners,
+                                                      Dictionary<long, long> owners,
                                                       SnapshotTreeRowPlan plan)
     {
-        var rows = snapshot.Sources.Where(s => s != target && owners.TryGetValue(s, out var owner) && owner.Node == target)
+        var rows = snapshot.Sources.Where(s => s != target && owners.TryGetValue(s, out var owner) && owner == target)
                                    .Select(s => (Row: plan.EmbeddedRows.GetValueOrDefault(s, -1), Node: s))
                                    .Where(r => r.Row >= 0)
                                    .DistinctBy(r => r.Row)
@@ -295,10 +295,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     internal static QueryTreeLink GetLink(TraceCompileSnapshotNode snapshot,
                                           long target,
-                                          Dictionary<long, (long Node, int Depth)> owners,
+                                          Dictionary<long, long> owners,
                                           SnapshotTreeRowPlan plan)
     {
-        var node = snapshot.IsEmbedded ? owners[snapshot.Key].Node : snapshot.Key;
+        var node = snapshot.IsEmbedded ? owners[snapshot.Key] : snapshot.Key;
 
         var row = plan.LinkAnchors.TryGetValue((snapshot.Key, target), out var anchor)
             ? anchor
@@ -308,7 +308,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         if (plan.EmbeddedRows.TryGetValue(target, out var embeddedRow) && owners.TryGetValue(target, out var owner))
         {
-            return new(node, row, owner.Node, TargetRow: embeddedRow, From: from, To: target);
+            return new(node, row, owner, TargetRow: embeddedRow, From: from, To: target);
         }
 
         var (targetRow, targetNode) = GetTargetRow(snapshot, target, owners, plan);
@@ -334,7 +334,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     internal static Dictionary<(long Node, int Row), SnapshotTreeTab> GetTabRows(List<SnapshotTreeTab> tabs,
                                                                                 Dictionary<long, int> anchors,
-                                                                                Dictionary<long, (long Node, int Depth)> owners)
+                                                                                Dictionary<long, long> owners)
     {
         var rows = new Dictionary<(long Node, int Row), SnapshotTreeTab>();
 
@@ -344,7 +344,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             {
                 if (anchors.TryGetValue(root, out var row) && row >= 0 && owners.TryGetValue(root, out var owner))
                 {
-                    rows.TryAdd((owner.Node, row), tab);
+                    rows.TryAdd((owner, row), tab);
                 }
             }
         }
@@ -363,7 +363,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     internal static List<(QueryTreeRow Row, TraceCompileSnapshotNode Snapshot)> GetObjectRows(
         SnapshotTreeRowPlan plan,
-        Dictionary<long, (long Node, int Depth)> owners,
+        Dictionary<long, long> owners,
         List<TraceCompileSnapshotNode> snapshots)
     {
         var objectRows = new List<(QueryTreeRow Row, TraceCompileSnapshotNode Snapshot)>();
@@ -372,7 +372,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         {
             if (plan.EmbeddedRows.TryGetValue(snapshot.Key, out var row)
                 && owners.TryGetValue(snapshot.Key, out var owner)
-                && plan.Rows.TryGetValue(owner.Node, out var rows)
+                && plan.Rows.TryGetValue(owner, out var rows)
                 && row >= 0
                 && row < rows.Count)
             {
@@ -401,11 +401,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             Tabs = [.. Tabs]
         };
 
-    private protected virtual bool HasTree(int run) => true;
-
-    private protected abstract int GetRoot(int run, int selected);
-
-    private protected abstract TracePosition GetPosition(TraceCompileTree tree, int run, TracePosition position);
+    private protected abstract (int Root, TracePosition Position)? GetRootPosition(TraceCompileTree tree,
+                                                                                   int run,
+                                                                                   int selected,
+                                                                                   TracePosition playhead);
 
     private protected virtual TracePosition? GetFlowsAfter(SnapshotTreeRequest request,
                                                            TraceCompileTree tree,
@@ -705,13 +704,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         Refresh();
     }
 
-    private void SetRowExpanded(QueryTreeExpander expander, long node, int row, bool isExpanded)
-    {
-        expander.SetRow(node, row, isExpanded, State.CollapsedNodes, State.ToggledRows);
-
-        Refresh();
-    }
-
     private void Apply(SnapshotTreeLoad load)
     {
         var isNewTree = !ReferenceEquals(Tree, load.Tree);
@@ -752,24 +744,22 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var tree = trees.Count == 0 ? null : GetTree(trees, request.Playhead);
 
-        var run = tree is null ? -1 : GetRunStage(tree);
+        var isSameTree = ReferenceEquals(tree, request.Tree);
 
-        if (tree is null || !HasTree(run))
+        var selected = isSameTree ? request.Root : TraceCompileTree.AllStages;
+
+        var shown = tree is null ? null : GetRootPosition(tree, GetRunStage(tree), selected, request.Playhead ?? tree.ToPosition);
+
+        if (tree is null || shown is not var (root, position))
         {
             return SnapshotTreeLoad.Empty;
         }
-
-        var isSameTree = ReferenceEquals(tree, request.Tree);
-
-        var root = GetRoot(run, isSameTree ? request.Root : TraceCompileTree.AllStages);
 
         var state = isSameTree ? request.State : new SnapshotTreeViewState();
 
         var previous = isSameTree ? request.Position : null;
 
         var previousNames = isSameTree ? request.Names : new Dictionary<long, string>();
-
-        var position = GetPosition(tree, run, request.Playhead ?? tree.ToPosition);
 
         var flowsAfter = GetFlowsAfter(request, tree, root, position, previous);
 
@@ -839,10 +829,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                              getWatch);
 
         var anchored = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
-                                    .ToLookup(n => (Node: owners[n.Key].Node, Row: plan.Anchors[n.Key]), n => n.Key);
+                                    .ToLookup(n => (Node: owners[n.Key], Row: plan.Anchors[n.Key]), n => n.Key);
 
         var collapsedByDefault = nodeSnapshots.Where(n => n.IsCollapsed && plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
-                                              .Select(n => (owners[n.Key].Node, plan.Anchors[n.Key]))
+                                              .Select(n => (owners[n.Key], plan.Anchors[n.Key]))
                                               .ToHashSet();
 
         var tabRows = GetTabRows(request.Tabs, plan.Anchors, owners);
@@ -853,11 +843,11 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                               .ToHashSet();
 
         var hidden = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row)
-                                              && collapsedRows.Contains((owners[n.Key].Node, row)))
+                                              && collapsedRows.Contains((owners[n.Key], row)))
                                   .Select(n => n.Key)
                                   .ToHashSet();
 
-        var containerNodes = nodeSnapshots.Select(n => (n.Key, owners[n.Key].Node, IsContainerRoot(n))).ToList();
+        var containerNodes = nodeSnapshots.Select(n => (n.Key, owners[n.Key], IsContainerRoot(n))).ToList();
 
         var tabContainers = request.Tabs.Where(t => t.IsContainer).ToDictionary(t => t.Roots[0]);
 
@@ -868,7 +858,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         hidden.UnionWith(inside);
 
         long GetParent(TraceCompileSnapshotNode snapshot)
-            => moved.TryGetValue(snapshot.Key, out var container) ? container : owners[snapshot.Key].Node;
+            => moved.TryGetValue(snapshot.Key, out var container) ? container : owners[snapshot.Key];
 
         var collapse = QueryTreeCollapse.Build(nodeSnapshots.Select(n => GetCollapseItem(n, GetParent(n), at, previous)).ToList(),
                                                state.CollapsedNodes,
@@ -880,7 +870,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var linkedRows = GetLinkedRows(anchored, plan, allLinks);
 
-        var expander = new QueryTreeExpander(collapse, linkedRows.ToLookup(r => r.Node, r => r.Row), anchored, collapsedByDefault);
+        var expander = new QueryTreeExpander(collapse, linkedRows.ToLookup(r => r.Node, r => r.Row), collapsedByDefault);
 
         var items = new List<QueryTreeLayoutItem>();
 
@@ -915,7 +905,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var shownSnapshots = nodeSnapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
 
-        MarkLinkedRows(plan, linkedRows, collapsedRows, expander, tabRows, anchored, shownSnapshots);
+        MarkLinkedRows(plan, linkedRows, collapsedRows, tabRows, anchored, shownSnapshots);
 
         MarkObjectRows(GetObjectRows(plan, owners, snapshots), objectTabs, plan.OuterLabels);
 
@@ -944,8 +934,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                      at,
                                      GetLineage(snapshots),
                                      snapshots,
-                                     nodeSnapshots,
-                                     watches);
+                                     nodeSnapshots);
     }
 
     private static List<(long Node, int Row)> GetLinkedRows(ILookup<(long Node, int Row), long> anchored,
@@ -960,7 +949,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private void MarkLinkedRows(SnapshotTreeRowPlan plan,
                                 List<(long Node, int Row)> linkedRows,
                                 HashSet<(long Node, int Row)> collapsedRows,
-                                QueryTreeExpander expander,
                                 Dictionary<(long Node, int Row), SnapshotTreeTab> tabRows,
                                 ILookup<(long Node, int Row), long> anchored,
                                 Dictionary<long, TraceCompileSnapshotNode> snapshots)
@@ -983,10 +971,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             }
 
             rows[row].Toggle = () => Toggle(State.ToggledRows, (node, row));
-
-            rows[row].ExpandAll = () => SetRowExpanded(expander, node, row, true);
-
-            rows[row].CollapseAll = () => SetRowExpanded(expander, node, row, false);
 
             var roots = anchored[(node, row)].Distinct().ToList();
 
@@ -1078,22 +1062,17 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private static QueryTreeDirection GetDirection(TraceCompileTree tree, int root)
         => tree.GetDirection(root) == TraceCompileDirection.LeftRight ? QueryTreeDirection.LeftRight : QueryTreeDirection.TopDown;
 
-    private static Dictionary<long, (long Node, int Depth)> GetOwners(IReadOnlyList<TraceCompileSnapshotNode> snapshots)
+    private static Dictionary<long, long> GetOwners(IReadOnlyList<TraceCompileSnapshotNode> snapshots)
     {
-        var owners = new Dictionary<long, (long Node, int Depth)>();
+        var owners = new Dictionary<long, long>();
 
         var embedded = snapshots.Where(n => n.IsEmbedded).Select(n => n.Key).ToHashSet();
 
         foreach (var snapshot in snapshots)
         {
-            if (!embedded.Contains(snapshot.Parent) || !owners.TryGetValue(snapshot.Parent, out var parent))
-            {
-                owners[snapshot.Key] = (snapshot.Parent, 0);
-            }
-            else
-            {
-                owners[snapshot.Key] = (parent.Node, snapshot.IsEmbedded ? parent.Depth + 1 : 0);
-            }
+            owners[snapshot.Key] = embedded.Contains(snapshot.Parent) && owners.TryGetValue(snapshot.Parent, out var owner)
+                ? owner
+                : snapshot.Parent;
         }
 
         return owners;
@@ -1251,7 +1230,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             ToolTip = string.Join(Environment.NewLine, GetToolTipLines(snapshot, wasName).Where(l => l.Length > 0)),
             IsNew = isNew,
             IsCollapsed = isCollapsed,
-            IsOutside = snapshot.IsOutside,
             IsPinned = run.IsPinned,
             IsIdle = snapshot.IdleRoot == snapshot.Key,
             IsEmpty = snapshot.IsEmpty,
@@ -1280,7 +1258,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     }
 
     private static QueryTreeActivity? GetActivity(SnapshotTreeActivityBuilder builder, TraceCompileSnapshotNode snapshot, TracePosition at)
-        => snapshot.IsStage || snapshot.IsOutside
+        => snapshot.IsStage
             ? null
             : builder.GetActivity(snapshot.Address, snapshot.ObjectSize, snapshot.FieldAddress, at);
 
@@ -1358,6 +1336,5 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                       TracePosition At,
                                                       QueryTreeLineage Lineage,
                                                       List<TraceCompileSnapshotNode> Snapshots,
-                                                      List<TraceCompileSnapshotNode> NodeSnapshots,
-                                                      TraceCompileWatchMap Watches);
+                                                      List<TraceCompileSnapshotNode> NodeSnapshots);
 }

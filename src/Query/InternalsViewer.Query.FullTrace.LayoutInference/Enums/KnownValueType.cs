@@ -14,5 +14,8 @@ public enum KnownValueType
     Text,
 
     [Description("Double")]
-    Double
+    Double,
+
+    [Description("Plan Attribute")]
+    Attribute
 }

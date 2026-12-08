@@ -3,4 +3,4 @@ using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
-internal sealed record QueryTreeRoute(List<QueryTreeLine> Lines, List<QueryTreeLine> Path);
+internal sealed record QueryTreeRoute(List<QueryTreeLine> Lines, List<QueryTreeLine> Path, int Start);

@@ -82,8 +82,6 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
         return Math.Ceiling(width + FitSlack);
     }
 
-    public double GetTitleWidth(QueryTreeNode node) => Math.Ceiling(GetTitleSpace(node) + FitSlack);
-
     public double GetOperatorWidth(string name) => Math.Ceiling(GetOperatorSpace(name) + FitSlack);
 
     public double GetCellsWidth(QueryTreeNode node)

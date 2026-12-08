@@ -6,7 +6,6 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.CompilationTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
@@ -63,10 +62,11 @@ public sealed partial class CompilationTreeViewModel(MemoryHistoryViewModel hist
     private protected override SnapshotTreeRequest CreateRequest()
         => base.CreateRequest() with { Root = SelectedRoot?.Stage ?? TraceCompileTree.AllStages };
 
-    private protected override int GetRoot(int run, int selected) => selected;
-
-    private protected override TracePosition GetPosition(TraceCompileTree tree, int run, TracePosition position)
-        => run >= 0 && GetCompilationEnd(tree, run) is var end && position > end ? end : position;
+    private protected override (int Root, TracePosition Position)? GetRootPosition(TraceCompileTree tree,
+                                                                                   int run,
+                                                                                   int selected,
+                                                                                   TracePosition playhead)
+        => (selected, run >= 0 && GetCompilationEnd(tree, run) is var end && playhead > end ? end : playhead);
 
     private protected override SnapshotTreeLoad CreateLoad(SnapshotTreeRequest request,
                                                            TraceCompileTree tree,
@@ -76,7 +76,10 @@ public sealed partial class CompilationTreeViewModel(MemoryHistoryViewModel hist
     {
         var load = base.CreateLoad(request, tree, root, state, parts);
 
-        return new CompilationTreeLoad(load with { Scene = WithoutValues(load.Scene) }) { Change = GetChange(tree, parts.At) };
+        return new CompilationTreeLoad(load with { Scene = load.Scene.With(isValueVisible: false) })
+        {
+            Change = GetChange(tree, parts.At)
+        };
     }
 
     private protected override void OnLoaded(SnapshotTreeLoad load, bool isNewTree)
@@ -148,17 +151,6 @@ public sealed partial class CompilationTreeViewModel(MemoryHistoryViewModel hist
 
         return ends.Count > 0 ? ends.Max() : start;
     }
-
-    private static QueryTreeScene WithoutValues(QueryTreeScene scene)
-        => new(scene.Nodes, scene.Lines, scene.Connections, scene.Hops, scene.Width, scene.Height, scene.Focus)
-        {
-            Containers = scene.Containers,
-            Labels = scene.Labels,
-            ValuesHidden = scene.Nodes.Select(n => n.Id).ToHashSet(),
-            Branches = scene.Branches,
-            Links = scene.Links,
-            PinnedBandHeight = scene.PinnedBandHeight
-        };
 
     private CompilationTreeChange? GetChange(TraceCompileTree tree, TracePosition at)
         => tree.GetLatestChange(at) is { } change

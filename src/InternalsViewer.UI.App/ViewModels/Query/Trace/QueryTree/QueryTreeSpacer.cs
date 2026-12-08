@@ -98,9 +98,7 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
     private (QueryTreeLayoutNode First, QueryTreeLayoutNode Second, double Gap)? GetChannel(QueryTreeLine line, bool isHorizontal)
     {
-        var (low, high) = isHorizontal
-            ? (Math.Min(line.X1, line.X2), Math.Max(line.X1, line.X2))
-            : (Math.Min(line.Y1, line.Y2), Math.Max(line.Y1, line.Y2));
+        var (low, high) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
 
         var at = isHorizontal ? line.Y1 : line.X1;
 

@@ -55,6 +55,17 @@ Version|All
 #     a double that is a whole number is looked for from Number up, so that 0, 1 and 2 are left out.
 # Plan Minimum Digits|<Count>
 #     a double that is a fraction needs at least Count significant digits, so that 0.5 and 1e-07 are left out.
+# Plan Node|<Class Pattern>|<Node Id Field>
+#     an object whose class matches Class Pattern is built for the plan node whose NodeId its Node Id Field holds, such
+#     as a plan object. The plan's flags and words for that node, such as ForceSeek or ScanDirection, are compared with
+#     the object's bytes and bits across every trace, and a byte or bit that agrees with one of them is named after it.
+#     Numbers are left to the known values above.
+# Plan Node Link|<Class Pattern>|<Pointer Field>
+#     an object whose class matches Class Pattern belongs to the plan node of the Plan Node object its Pointer Field
+#     points to, such as an iterator, so its fields are compared with that node's flags and words too.
+# Plan Minimum Traces|<Count>
+#     a flag or word is only compared once each of its values has been seen in Count traces, so a field that only
+#     differs in one query is not taken for one that follows the flag.
 #
 Name|CEsExec|Executor
 Name|CEsComp*|Program
@@ -322,3 +333,6 @@ Plan Double|StatementSubTreeCost
 Plan Minimum Number|10000
 Plan Minimum Double|10
 Plan Minimum Digits|3
+Plan Node|CXte*|Node Id
+Plan Node Link|CQScan*|Plan Object
+Plan Minimum Traces|2

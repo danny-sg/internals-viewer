@@ -17,6 +17,8 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
 
     private const string BatchSeparator = "\r\nGO\r\n";
 
+    private const string RestartSql = "SELECT 1;";
+
     private TimeTravelRecorder Recorder { get; } = new(new WinDbgSettings(winDbgPath), NullLogger<TimeTravelRecorder>.Instance);
 
     private QueryRunner Runner => field ??= new QueryRunner(NullLogger<QueryRunner>.Instance,
@@ -52,7 +54,7 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
     {
         var statementType = GetStatementType(probe);
 
-        var queryOptions = new QueryOptions();
+        var queryOptions = new QueryOptions { ClearBufferPool = probe.IsClearBufferPool };
 
         var eventOptions = new EventOptions { RecordTimeTravel = true, CropToQuery = false };
 
@@ -61,6 +63,22 @@ internal sealed class ProbeRecorder(string winDbgPath, string symbolsPath)
         var result = await Runner.TraceQuery(payload, database.Source, eventOptions, symbolsPath, progress, cancellationToken);
 
         return await LoadAsync(result, probe.SqlText, queryOptions, eventOptions, database, tracePath, progress, cancellationToken);
+    }
+
+    public async Task RestartServerAsync(ProbeDatabase database, IProgress<ProgressDetail> progress, CancellationToken cancellationToken)
+    {
+        var eventOptions = new EventOptions { RecordTimeTravel = true, CropToQuery = false };
+
+        var payload = new ExecuteSqlPayload(RestartSql, new QueryOptions(), Parser.GetStatementType(RestartSql), null);
+
+        var result = await Runner.TraceQuery(payload, database.Source, eventOptions, symbolsPath, progress, cancellationToken);
+
+        if (!result.IsSuccess || result.TraceRequest is null)
+        {
+            throw new ProbeException($"{database.ServerName} could not be restarted: {result.Message ?? "no Full Trace was recorded"}");
+        }
+
+        await Recorder.WaitForDetachAsync(cancellationToken);
     }
 
     public async Task<TraceResult> RecordBatchAsync(IReadOnlyList<Probe> probes,

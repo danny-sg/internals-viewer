@@ -89,8 +89,6 @@ public sealed class QueryTreeNode
 
     public bool IsCollapsed { get; init; }
 
-    public bool IsOutside { get; init; }
-
     public bool IsPinned { get; init; }
 
     public bool IsIdle { get; init; }

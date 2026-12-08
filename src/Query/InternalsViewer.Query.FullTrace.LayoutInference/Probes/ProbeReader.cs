@@ -11,6 +11,8 @@ internal static partial class ProbeReader
 
     private const string FindKey = "Find";
 
+    private const string ClearBufferPoolKey = "Clear Buffer Pool";
+
     private const string ClassMarker = "in ";
 
     private const string ScriptPattern = "*.sql";
@@ -66,6 +68,8 @@ internal static partial class ProbeReader
 
             var finds = new List<ProbeFind>();
 
+            var isClearBufferPool = false;
+
             var sql = new StringBuilder();
 
             foreach (var line in batch.Split(LineEnd).Select(l => l.TrimEnd(CarriageReturn)))
@@ -83,7 +87,7 @@ internal static partial class ProbeReader
 
                 var separator = directive.IndexOf(KeySeparator);
 
-                var key = separator > 0 ? directive[..separator].Trim() : string.Empty;
+                var key = (separator > 0 ? directive[..separator] : directive).Trim();
 
                 var value = separator > 0 ? directive[(separator + 1)..].Trim() : string.Empty;
 
@@ -95,6 +99,10 @@ internal static partial class ProbeReader
 
                     case FindKey:
                         finds.Add(ReadFind(path, value));
+                        break;
+
+                    case ClearBufferPoolKey when separator < 0:
+                        isClearBufferPool = true;
                         break;
 
                     default:
@@ -114,7 +122,7 @@ internal static partial class ProbeReader
                 throw new ProbeException($"Probe {name} in {path} has no query");
             }
 
-            yield return new Probe(name, path, sqlText, finds);
+            yield return new Probe(name, path, sqlText, finds, isClearBufferPool);
         }
     }
 

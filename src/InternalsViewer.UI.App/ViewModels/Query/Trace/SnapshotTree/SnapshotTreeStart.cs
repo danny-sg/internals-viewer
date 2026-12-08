@@ -15,7 +15,7 @@ internal static class SnapshotTreeStart
             return snapshots;
         }
 
-        var kept = GetKept(snapshots, [start], false);
+        var kept = GetSubtree(snapshots, [start]);
 
         return [.. snapshots.Where(n => kept.Contains(n.Key)).Select(n => Keep(n, [start], kept))];
     }
@@ -24,14 +24,14 @@ internal static class SnapshotTreeStart
     {
         var roots = snapshots.Select(n => n.Key).Where(tab.Roots.Contains).ToHashSet();
 
-        var kept = GetKept(snapshots, roots, tab.IsContainer);
+        var kept = GetSubtree(snapshots, roots, tab.IsContainer);
 
         return [.. snapshots.Where(n => kept.Contains(n.Key)).Select(n => Keep(n, roots, kept) with { IsCollapsed = false })];
     }
 
     public static List<TraceCompileSnapshotNode> Close(List<TraceCompileSnapshotNode> snapshots, HashSet<long> roots)
     {
-        var moved = GetKept(snapshots, roots, false);
+        var moved = GetSubtree(snapshots, roots);
 
         moved.ExceptWith(roots);
 
@@ -40,7 +40,7 @@ internal static class SnapshotTreeStart
         return [.. snapshots.Where(n => kept.Contains(n.Key)).Select(n => roots.Contains(n.Key) ? Empty(Trim(n, kept)) : Trim(n, kept))];
     }
 
-    private static HashSet<long> GetKept(List<TraceCompileSnapshotNode> snapshots, HashSet<long> starts, bool isContainer)
+    public static HashSet<long> GetSubtree(List<TraceCompileSnapshotNode> snapshots, HashSet<long> starts, bool isContainer = false)
     {
         var children = snapshots.ToLookup(n => n.Parent);
 
@@ -62,6 +62,18 @@ internal static class SnapshotTreeStart
         return kept;
     }
 
+    public static TraceCompileSnapshotNode MoveTo(TraceCompileSnapshotNode snapshot, long parent)
+        => snapshot with
+        {
+            Parent = parent,
+            Field = null,
+            Index = -1,
+            Offset = -1,
+            IsOwned = false,
+            IsInput = false,
+            IsRight = false
+        };
+
     private static TraceCompileSnapshotNode Keep(TraceCompileSnapshotNode snapshot, HashSet<long> starts, HashSet<long> kept)
     {
         var trimmed = Trim(snapshot, kept);
@@ -71,17 +83,10 @@ internal static class SnapshotTreeStart
             return trimmed;
         }
 
-        return trimmed with
+        return MoveTo(trimmed, TraceCompileSnapshotNode.NoParent) with
         {
             Type = snapshot.IsEmbedded ? TraceCompileNodeType.LinkedObject : snapshot.Type,
             IsNested = false,
-            Parent = TraceCompileSnapshotNode.NoParent,
-            Field = null,
-            Index = -1,
-            Offset = -1,
-            IsOwned = false,
-            IsInput = false,
-            IsRight = false,
             IsCollapsed = false,
             IsFromHeader = false,
             IsObjectLink = false

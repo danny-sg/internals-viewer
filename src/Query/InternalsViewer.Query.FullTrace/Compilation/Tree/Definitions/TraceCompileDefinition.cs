@@ -393,11 +393,9 @@ internal sealed partial class TraceCompileDefinition
 
     private List<NoFillRule> NoFills { get; } = [];
 
-    private HashSet<(string Class, string Field, string? Stage)> UsedFields { get; } = [];
-
     private HashSet<(string Class, string Field, string? Stage)> CollapseUnusedFields { get; } = [];
 
-    private Dictionary<string, string?> SendsTo { get; } = [];
+    private HashSet<string> Senders { get; } = [];
 
     private Dictionary<(string Class, string Field), string> IdleFields { get; } = [];
 
@@ -577,13 +575,7 @@ internal sealed partial class TraceCompileDefinition
     public bool IsBottomRight(IEnumerable<string> classNames, string field)
         => Has(classNames, field, TraceCompileFieldFlags.BottomRight);
 
-    public string? GetSendsTo(IEnumerable<string> classNames)
-        => classNames.FirstOrDefault(SendsTo.ContainsKey) is { } className ? SendsTo[className] : null;
-
-    public bool IsSender(IEnumerable<string> classNames) => classNames.Any(SendsTo.ContainsKey);
-
-    public bool IsUsedField(string? stage, IEnumerable<string> classNames, string field)
-        => classNames.Any(c => UsedFields.Contains((c, field, null)) || stage is not null && UsedFields.Contains((c, field, stage)));
+    public bool IsSender(IEnumerable<string> classNames) => classNames.Any(Senders.Contains);
 
     public bool IsCollapseUnusedField(string? stage, IEnumerable<string> classNames, string field)
         => classNames.Any(c => CollapseUnusedFields.Contains((c, field, null))
@@ -852,8 +844,8 @@ internal sealed partial class TraceCompileDefinition
                                        columns.Length == LabelledFillColumnCount ? columns[4] : null));
                 break;
 
-            case SendsToKey when columns.Length is KeyColumnCount or FieldColumnCount:
-                SendsTo[columns[1]] = columns.Length == FieldColumnCount ? columns[2] : null;
+            case SendsToKey when columns.Length == KeyColumnCount:
+                Senders.Add(columns[1]);
                 break;
 
             case FillWriterKey when columns.Length == FillWriterColumnCount:
@@ -1008,14 +1000,6 @@ internal sealed partial class TraceCompileDefinition
 
             case [SkipKey, var stage]:
                 Skipped.Add((className, field, stage));
-                break;
-
-            case [UsedKey]:
-                UsedFields.Add((className, field, null));
-                break;
-
-            case [UsedKey, var stage]:
-                UsedFields.Add((className, field, stage));
                 break;
 
             case [CollapseUnusedKey]:

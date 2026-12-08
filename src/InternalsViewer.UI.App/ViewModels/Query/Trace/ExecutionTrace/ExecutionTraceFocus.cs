@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
@@ -98,17 +99,7 @@ internal static class ExecutionTraceFocus
             return focused;
         }
 
-        return focused with
-        {
-            Parent = GetKeptAncestor(snapshot, kept, byKey),
-            Field = null,
-            Index = -1,
-            Offset = -1,
-            IsOwned = false,
-            IsInput = false,
-            IsRight = false,
-            IsCollapsed = false
-        };
+        return SnapshotTreeStart.MoveTo(focused, GetKeptAncestor(snapshot, kept, byKey)) with { IsCollapsed = false };
     }
 
     private static long GetKeptAncestor(TraceCompileSnapshotNode snapshot,

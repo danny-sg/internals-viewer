@@ -13,13 +13,14 @@ internal sealed record MatchedField(string ClassName,
                                     IReadOnlyList<string> Sources,
                                     IReadOnlyList<string> Writers,
                                     string Evidence,
-                                    string? DeclaredIn)
+                                    string? DeclaredIn,
+                                    string? Format = null)
 {
     private const string PageFormat = "{4:ushort}:{0:uint}";
 
     private const string DoubleFormat = "{0:double}";
 
-    public string LayoutFieldType => ValueType switch
+    public string LayoutFieldType => Format ?? ValueType switch
     {
         KnownValueType.Page => PageFormat,
         KnownValueType.Double => DoubleFormat,

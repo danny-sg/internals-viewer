@@ -26,7 +26,7 @@ public class QueryTreeRowLabelTests
         new() { Name = "E", Depth = 0 }
         ];
 
-        Assert.Equal((3, 1), (QueryTreeRowLabel.GetSpan(rows, 0), QueryTreeRowLabel.GetSpan(rows, 3)));
+        Assert.Equal((3, 1), (QueryTreeRowLabel.GetSpan(rows, 0, 0), QueryTreeRowLabel.GetSpan(rows, 3, 0)));
     }
 
     [Fact]
@@ -76,9 +76,9 @@ public class QueryTreeRowLabelTests
 
         Assert.Equal((4, 4, 2, 2, "1,0", "Next Page Handle", "0,2,4"),
                      (QueryTreeRowLabel.GetSpan(rows, 0, 0),
-                      QueryTreeRowLabel.GetSpan(rows, 0),
+                      QueryTreeRowLabel.GetSpan(rows, 0, rows[0].Depth - 1),
                       QueryTreeRowLabel.GetSpan(rows, 1, 2),
-                      QueryTreeRowLabel.GetSpan(rows, 1),
+                      QueryTreeRowLabel.GetSpan(rows, 1, rows[1].Depth - 1),
                       $"{QueryTreeRowLabel.GetLabelIndex(rows, 2, 2)},{QueryTreeRowLabel.GetLabelIndex(rows, 2, 0)}",
                       QueryTreeRowLabel.GetText(rows[3], 2),
                       string.Join(",", rows.Take(3).Select(QueryTreeRowLabel.GetLineDepth))));

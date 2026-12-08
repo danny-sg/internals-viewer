@@ -127,7 +127,8 @@ public sealed partial class TraceCompileTree
 
         foreach (var position in GetSurveyPositions(root))
         {
-            new TraceCompileSnapshotBuilder.ExecutionBuilder(this, position, root, fields, Labels, survey: map).Survey();
+            new TraceCompileSnapshotBuilder.ExecutionBuilder(this, position, root, fields, Labels, TraceCompileRunMap.Empty, survey: map)
+                .Survey();
         }
 
         return map;
@@ -182,17 +183,11 @@ public sealed partial class TraceCompileTree
 
     private List<(TracePosition Position, ulong Address)> FindRunAddresses(int root, ulong slot, int block, int offset)
     {
-        var span = Stages[root].Span;
-
-        var positions = Store.GetWrites(block, offset, sizeof(ulong), span.From.Position, span.To.Position)
-                             .Select(w => w.Position)
-                             .Prepend(span.From.Position);
-
         var found = new HashSet<ulong>();
 
         var addresses = new List<(TracePosition Position, ulong Address)>();
 
-        foreach (var position in positions)
+        foreach (var position in GetRunPositions(root, block, offset, sizeof(ulong)))
         {
             if (new MemoryHistoryReader(Store, position).TryRead(slot, out ulong address) && address != 0 && found.Add(address))
             {
@@ -204,16 +199,14 @@ public sealed partial class TraceCompileTree
     }
 
     private (TracePosition Position, ulong Value)[] FindRunPointers(int root, ulong slot, int block, int offset)
-        => [.. Store.GetWrites(block, offset, sizeof(ulong), Stages[root].Span.From.Position, GetEnd(root))
-                    .Select(w => w.Position)
-                    .Prepend(Stages[root].Span.From.Position)
-                    .Select(p => (p, new MemoryHistoryReader(Store, p).TryRead(slot, out ulong value) ? value : 0UL))];
+        => [.. GetRunPositions(root, block, offset, sizeof(ulong), GetEnd(root))
+                .Select(p => (p, new MemoryHistoryReader(Store, p).TryRead(slot, out ulong value) ? value : 0UL))];
 
-    private IEnumerable<TracePosition> GetRunPositions(int root, int block, int offset, int length)
+    private IEnumerable<TracePosition> GetRunPositions(int root, int block, int offset, int length, TracePosition? to = null)
     {
         var span = Stages[root].Span;
 
-        return Store.GetWrites(block, offset, length, span.From.Position, span.To.Position)
+        return Store.GetWrites(block, offset, length, span.From.Position, to ?? span.To.Position)
                     .Select(w => w.Position)
                     .Prepend(span.From.Position);
     }

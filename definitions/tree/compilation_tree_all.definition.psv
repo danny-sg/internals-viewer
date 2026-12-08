@@ -87,14 +87,6 @@ Version|All
 #   Skip, Skip:<Stage>
 #     the field of Class, or of a class derived from it, is not followed, so the tree shows only the links that matter.
 #     Stage is optional: with it, the field is only left out when that stage is selected.
-#   Used, Used:<Stage>
-#     what Field leads to is shown only when the stage selected reads its memory, so an object the run never touches is
-#     left out, such as a statement's output program when a direct select sends every row itself. Stage is optional:
-#     with it, the rule only applies when that stage is selected. When several objects write the same row, such as a
-#     scan's client row and the output program a statement falls back to, only the one that wrote it last is shown, or
-#     before the first row is written, the one that writes it first. The rule only decides whether the field starts on
-#     for that object. Turned on from the field menu, it is shown even when the run does not use it, and turned off, it
-#     is left out even when the run does.
 #   No Row
 #     what Field leads to hangs from the Class object's header rather than from a row for Field, such as the program an
 #     executor runs, so the program is not named twice.
@@ -291,10 +283,9 @@ Version|All
 # Holds|<Class>
 #     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
 #     path counts it as where the value is held, such as the table value a hash join probe reads.
-# Sends To|<Class>|<Name>
-#     an object of Class sends what it writes to Name, which is outside the trace, such as a client row writing the row
-#     into the TDS stream. A dotted box named Name hangs from the box that object writes into, or from the object itself
-#     when it writes into no box, and the other objects of Class link to it.
+# Sends To|<Class>
+#     an object of Class sends what it writes outside the trace, such as a client row writing the row into the TDS
+#     stream. A Fill Writer line leads from it rather than from the object above it that the fill was made for.
 # Path|<Name>|<Class>|<Field Path>|<Value>
 #     a row takes the path Name while the field reached from a Class object through Field Path, fields separated by dots,
 #     reads Value, such as a direct select, which the scan sends itself rather than through the statement's output
@@ -647,6 +638,7 @@ Field|CXStmtQuery|Query Scan|On,Own,Right
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
+Field|CXte|Estimate|Optional
 Field|DatasetSession|Execution Context|Embed,Optional
 Field|DatasetSession|HoBt Access|Embed,Optional
 Field|HeapDataSetSession|Row Scanner|Embed
@@ -681,6 +673,12 @@ Field|Lock|Resource 2|Property
 Field|Lock|Granted Mode|Property
 Field|LockOwner|Lock|Nest:Lock
 Field|LockOwner|Mode|Property
+Field|OperatorEstimate|Estimated IO Cost|Property
+Field|OperatorEstimate|Estimated CPU Cost|Property
+Field|OperatorEstimate|Row Goal|Property
+Field|OperatorEstimate|Estimated Subtree Cost|Property
+Field|OperatorEstimate|Table Cardinality|Property
+Field|OperatorEstimate|Estimated Rows Read|Property
 Field|PageContext|Buffer|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
 Field|PageHandle|Buffer|Own,Right,Container,Origin,Embed

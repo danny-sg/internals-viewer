@@ -147,7 +147,19 @@ internal static class LayoutInferenceCommand
 
             Console.WriteLine($"Looking for {planValues.Count} plan values");
 
-            new EvidenceCollector(result, definition, evidence, [.. known, .. planValues]).Collect(Path.GetFileNameWithoutExtension(trace));
+            var traceName = Path.GetFileNameWithoutExtension(trace);
+
+            var classifier = new ValueClassifier(result);
+
+            var functions = new FunctionLookup(result, definition);
+
+            new EvidenceCollector(result, evidence, [.. known, .. planValues], classifier, functions).Collect(traceName);
+
+            var nodes = PlanNodeReader.Read(plans);
+
+            var (objectCount, repeatedCount) = new PlanNodeCollector(result, definition, evidence, classifier, functions, nodes).Collect(traceName);
+
+            Console.WriteLine($"Tied {objectCount} objects to {nodes.Count} plan nodes, {repeatedCount} node ids built more than once");
         }
 
         Directory.CreateDirectory(output);
@@ -162,7 +174,8 @@ internal static class LayoutInferenceCommand
 
             var bases = comparer.CompareBases(inferrer.InferBases());
 
-            var matches = comparer.CompareMatches(inferrer.InferMatches());
+            var matches = comparer.CompareMatches([.. inferrer.InferMatches(),
+                                                   .. new PlanAttributeInferrer(definition, evidence, inferrer).Infer()]);
 
             var files = ReportWriter.Write(output, evidence, comparisons, bases, matches);
 

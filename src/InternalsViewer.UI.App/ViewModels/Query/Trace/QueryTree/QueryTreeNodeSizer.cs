@@ -64,11 +64,6 @@ internal static class QueryTreeNodeSizer
 
     private static double GetWidth(QueryTreeNode node, QueryTreeTextMeasurer measurer)
     {
-        if (node.IsOutside)
-        {
-            return Math.Min(measurer.GetTitleWidth(node), MaximumNodeWidth);
-        }
-
         var width = Math.Max(measurer.GetFitWidth(node), NodeWidth);
 
         if (node.Rows.Count == 0)

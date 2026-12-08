@@ -309,7 +309,7 @@ internal static class ReportWriter
 
         if (rows.Count > 0)
         {
-            text.Append($"# Known values the probes put in the trace{NewLine}");
+            text.Append($"# Known values and plan attributes found in the trace{NewLine}");
         }
 
         foreach (var (className, row) in rows)

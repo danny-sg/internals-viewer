@@ -90,6 +90,9 @@ FROM   dbo.ClusteredTable;
 - `-- # Probe: <Name>` names the probe and its export. Names must be unique.
 - `-- # Find: <Field Name> = <Value> [in <Class Pattern>]` names any field that holds the value. Several can follow
   one probe. Without `in`, every class is searched.
+- `-- # Clear Buffer Pool` records the probe with no warm-up and an empty buffer pool. These probes are recorded last,
+  after a SQL Server restart, so objects built when a table is first used, such as its shared HoBt, are written inside
+  the recording. Use it when a field's value is set before every ordinary probe starts.
 - A value is a number (`54321` or `0xD431`), a decimal (`54.321`), a page (`1:312`), text (`'Probe Sentinel Text'`,
   matched against UTF-16 strings a field points to) or a catalog value in braces: `{dbo.ClusteredTable HoBt Id}`,
   `{dbo.ClusteredTable.ix_ClusteredTable_TextField Root Page}` or `{Database Id}`. The catalog values are Object Id,
@@ -128,6 +131,32 @@ Reviewing plan values:
 - Numbered names (`Estimate Rows 2`) are several fields of one class that held the same estimate. Tell them apart by
   the writers, or by a probe that makes the two values differ.
 - When an attribute matches by chance, tune the `Plan` lines rather than rejecting the same fields in every review.
+
+## Plan flags
+
+The plan's flags and words (ForceSeek, ScanDirection, Ordered, EstimatedExecutionMode, Storage etc.) are found by
+agreement rather than by value. Objects a `Plan Node` line matches (plan objects) are tied to their plan node by Node Id,
+and objects a `Plan Node Link` line matches (iterators) through the pointer to their plan object. Across every trace, a
+byte or bit of a class agrees with an attribute when each attribute value always comes with the same byte value and the
+other way round. They show under Known Values Found:
+
+- `Agrees With Scan Direction In 9 Instances From 6 Traces: Backward = 0 (3), Forward = 1 (6)`: the attribute, how many
+  objects and traces, and the byte value for each attribute value. The candidate line carries a names format. A bit
+  shows as `Bit 3 Agrees With` and a `{0:byte:bitmap}` line for its byte.
+- `Also Agrees With <Attribute>`: another attribute moves with it in these exports, so the field could follow either. A
+  probe that changes one without the other settles it.
+- `Passed To <Class> <Offset> By <Function>`, `Passed From`: the same attribute agrees with a field of another class,
+  and the function reads one and writes the other, such as an iterator's copy of its plan object's flag. Name them alike.
+- Read By names the functions that use the field, which says what the flag changes at run time.
+
+Reviewing plan flags:
+
+- Anything else that differs only between the queries that hold a value agrees with it too, such as a table's id or an
+  operator's size. Operator types (Logical Operator, Physical Operator) and execution mode often agree this way by
+  chance. Accept a field when a writer or reader says what it is, or when more traces agree, and reject the rest.
+- A flag needs two values, each in `Plan Minimum Traces` traces. Most flags take one value in ordinary queries, so they
+  are only found from probes that change them, such as those in `ProbeScripts/Plan Flags.sql`. Capture those before
+  concluding that a flag is not kept.
 
 ## Query the evidence
 

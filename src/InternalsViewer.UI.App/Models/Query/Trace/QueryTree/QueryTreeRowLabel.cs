@@ -6,8 +6,6 @@ public static class QueryTreeRowLabel
 {
     private const char WordSeparator = ' ';
 
-    public static int GetSpan(IReadOnlyList<QueryTreeRow> rows, int index) => GetSpan(rows, index, rows[index].Depth - 1);
-
     public static int GetSpan(IReadOnlyList<QueryTreeRow> rows, int index, int column)
     {
         var span = 1;

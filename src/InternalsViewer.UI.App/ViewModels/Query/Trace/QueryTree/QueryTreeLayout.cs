@@ -121,23 +121,7 @@ internal sealed class QueryTreeLayout
             current.TryAdd(node.Id, node);
         }
 
-        List<QueryTreeNode> placed = [.. laidOut.Nodes.Select(n => MoveTo(current[n.Id], n))];
-
-        return new QueryTreeScene(placed,
-                                  laidOut.Lines,
-                                  laidOut.Connections,
-                                  laidOut.Hops,
-                                  laidOut.Width,
-                                  laidOut.Height,
-                                  laidOut.Focus)
-        {
-            Containers = laidOut.Containers,
-            Labels = laidOut.Labels,
-            Lineage = lineage ?? laidOut.Lineage,
-            Branches = laidOut.Branches,
-            Links = laidOut.Links,
-            PinnedBandHeight = laidOut.PinnedBandHeight
-        };
+        return laidOut.With([.. laidOut.Nodes.Select(n => MoveTo(current[n.Id], n))], lineage);
     }
 
     private static QueryTreeNode MoveTo(QueryTreeNode node, QueryTreeNode laidOut)

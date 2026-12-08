@@ -330,7 +330,7 @@ public sealed partial class QueryTreeControl
                             SKColor colour,
                             bool isRoute = false)
     {
-        if (connection.Lines.Count == 0 || (!isRoute && !connection.HasArrow && !IsData(connection)))
+        if (connection.Lines.Count == 0 || (!isRoute && !IsData(connection)))
         {
             return;
         }
@@ -339,7 +339,7 @@ public sealed partial class QueryTreeControl
 
         var (first, last) = (connection.Lines[0], connection.Lines[^1]);
 
-        var arrow = Flow.GetArrow(connection.Source, connection.Target, connection.From, connection.To, connection.HasArrow || isRoute);
+        var arrow = Flow.GetArrow(connection.Source, connection.Target, connection.From, connection.To, isRoute);
 
         if (arrow == QueryTreeArrow.Target && view.IsVisible(last))
         {
@@ -700,11 +700,11 @@ public sealed partial class QueryTreeControl
     {
         var thickness = view.Thickness;
 
-        var hasValues = !scene.ValuesHidden.Contains(node.Id);
+        var hasValues = scene.IsValueVisible;
 
         var rect = GetNodeRect(node, view);
 
-        Paints.Fill.Color = node.IsStage ? Paints.Stage : node.IsOutside ? Paints.Outside : Paints.Node;
+        Paints.Fill.Color = node.IsStage ? Paints.Stage : Paints.Node;
 
         canvas.DrawRect(rect, Paints.Fill);
 
@@ -749,7 +749,7 @@ public sealed partial class QueryTreeControl
 
         var borderWidth = isHovered ? thickness * 2 : thickness;
 
-        var border = (node.IsOutside || node.IsIdle || node.IsEmpty || !hasValues) && !isHovered ? Paints.DottedStroke : Paints.Stroke;
+        var border = (node.IsIdle || node.IsEmpty || !hasValues) && !isHovered ? Paints.DottedStroke : Paints.Stroke;
 
         border.Color = borderColour;
 
@@ -865,12 +865,12 @@ public sealed partial class QueryTreeControl
 
         Paints.TextPaint.Color = Paints.Text;
 
-        if (node.IsStage || node.IsOutside)
+        if (node.IsStage)
         {
             canvas.DrawText(Trim(node.Name, Paints.NameFont, right - left),
-                            node.IsOutside ? rect.MidX : left,
+                            left,
                             MathF.Round(rect.MidY + NameSize * unit * StageBaselineShift),
-                            node.IsOutside ? SKTextAlign.Center : SKTextAlign.Left,
+                            SKTextAlign.Left,
                             Paints.NameFont,
                             Paints.TextPaint);
 

@@ -25,7 +25,7 @@ public class SnapshotTreeViewModelTests
         var plan = SnapshotTreeRowPlan.Build(nodes,
                                              (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
 
-        Dictionary<long, (long Box, int Depth)> owners = new() { [2] = (1, 0), [3] = (1, 0) };
+        Dictionary<long, long> owners = new() { [2] = 1, [3] = 1 };
 
         Assert.Equal((plan.EmbeddedRows[3], 3L), SnapshotTreeViewModel.GetTargetRow(instruction, 1, owners, plan));
     }
@@ -62,7 +62,7 @@ public class SnapshotTreeViewModelTests
         var plan = SnapshotTreeRowPlan.Build(nodes,
                                              (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
 
-        Dictionary<long, (long Box, int Depth)> owners = new() { [1] = (0, 0), [2] = (1, 0) };
+        Dictionary<long, long> owners = new() { [1] = 0, [2] = 1 };
 
         var link = SnapshotTreeViewModel.GetLink(session, 2, owners, plan);
 
@@ -78,7 +78,7 @@ public class SnapshotTreeViewModelTests
 
         Dictionary<long, int> anchors = new() { [20] = 2, [21] = 2, [30] = 4 };
 
-        Dictionary<long, (long Node, int Depth)> owners = new() { [20] = (1, 0), [21] = (1, 0), [30] = (1, 0) };
+        Dictionary<long, long> owners = new() { [20] = 1, [21] = 1, [30] = 1 };
 
         var rows = SnapshotTreeViewModel.GetTabRows([row, container], anchors, owners);
 
@@ -107,7 +107,7 @@ public class SnapshotTreeViewModelTests
                                                  Depth = depth
                                              });
 
-        Dictionary<long, (long Node, int Depth)> owners = new() { [1] = (-1, 0), [2] = (1, 0), [3] = (1, 0) };
+        Dictionary<long, long> owners = new() { [1] = -1, [2] = 1, [3] = 1 };
 
         var rows = SnapshotTreeViewModel.GetObjectRows(plan, owners, [.. nodes])
                                         .Select(r => (r.Row, IsLabel: SnapshotTreeViewModel.IsObjectLabel(r.Row, r.Snapshot)))

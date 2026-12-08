@@ -220,14 +220,20 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
             FixedWidths = FixedWidths
         };
 
-    private protected override bool HasTree(int run) => run >= 0;
+    private protected override (int Root, TracePosition Position)? GetRootPosition(TraceCompileTree tree,
+                                                                                   int run,
+                                                                                   int selected,
+                                                                                   TracePosition playhead)
+    {
+        if (run < 0)
+        {
+            return null;
+        }
 
-    private protected override int GetRoot(int run, int selected) => run;
+        var start = tree.Stages[run].Span.From.Position;
 
-    private protected override TracePosition GetPosition(TraceCompileTree tree, int run, TracePosition position)
-        => position < tree.Stages[run].Span.From.Position
-            ? tree.RunPoint?.Position ?? tree.Stages[run].Span.From.Position
-            : position;
+        return (run, playhead < start ? tree.RunPoint?.Position ?? start : playhead);
+    }
 
     private protected override TracePosition? GetFlowsAfter(SnapshotTreeRequest request,
                                                             TraceCompileTree tree,

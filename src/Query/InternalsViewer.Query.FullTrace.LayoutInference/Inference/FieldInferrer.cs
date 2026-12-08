@@ -75,6 +75,9 @@ internal sealed class FieldInferrer(InferenceDefinition definition, LayoutEviden
                                       .Select(g => g.MaxBy(b => b.InstanceCount)!)
                                       .OrderBy(b => b.ClassName, StringComparer.Ordinal)];
 
+    public string? GetDeclaringClass(ClassEvidence item, int offset)
+        => item.Slots.TryGetValue(offset / PointerSize * PointerSize, out var slot) ? GetDeclaringClass(slot, GetChain(item)) : null;
+
     public List<string> GetChain(ClassEvidence item)
     {
         if (!Chains.TryGetValue(item.ClassName, out var chain))

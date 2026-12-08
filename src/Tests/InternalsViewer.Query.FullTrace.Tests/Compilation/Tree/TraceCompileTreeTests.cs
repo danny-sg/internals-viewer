@@ -1701,8 +1701,7 @@ public class TraceCompileTreeTests
 
         var column = snapshot.Nodes.Single(n => n.Address == Column);
 
-        Assert.Equal((snapshot.Nodes.Single(n => n.Address == Value).Key, false),
-                     (column.Parent, snapshot.Nodes.Any(n => n.IsOutside)));
+        Assert.Equal(snapshot.Nodes.Single(n => n.Address == Value).Key, column.Parent);
     }
 
     [Fact]
@@ -1774,7 +1773,7 @@ public class TraceCompileTreeTests
 
         var snapshot = tree.GetSnapshot(At(160), 1);
 
-        Assert.Equal((true, false), (snapshot.Nodes.Any(n => n.Address == Value), snapshot.Nodes.Any(n => n.IsOutside)));
+        Assert.Contains(snapshot.Nodes, n => n.Address == Value);
     }
 
     [Theory]

@@ -73,8 +73,6 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
     private const string MatchKey = "Match";
 
-    private const int BitsPerByte = 8;
-
     private const string PushText = "Push";
 
     private const string PopText = "Pop";
@@ -231,10 +229,6 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
     }
 
     private protected abstract void BuildTree();
-
-    private protected virtual void LeaveOut(ulong address, string? target)
-    {
-    }
 
     private protected virtual bool IsEmptyNode(Item owner, IReadOnlyList<string> classes, MemoryField field) => false;
 
@@ -432,18 +426,6 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                           int depth,
                           int order)
     {
-        if (Definition.IsUsedField(RootStage, classes, field.Name)
-            && !fields.IsShown(item.ObjectPath, className, field.Name)
-            && ReadLink(address, field) is var used
-            && !IsInUse(used))
-        {
-            item.UnusedFields.Add(field.Name);
-
-            LeaveOut(used, field.Target);
-
-            return;
-        }
-
         if (Definition.IsCollapseUnusedField(RootStage, classes, field.Name) && !IsInUse(ReadLink(address, field)))
         {
             CollapsedFields.Add((item.Key, field.Name));
@@ -1928,22 +1910,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
 
         var count = children[parent].Where(c => c.Edge!.Field == rule.ArrayField).Select(c => c.Edge!.Index + 1).DefaultIfEmpty(0).Max();
 
-        var marked = new List<int>();
-
-        for (var element = 0; element < count; element++)
-        {
-            if (!Memory.TryRead(bitmap + (ulong)(element / BitsPerByte), out byte bits))
-            {
-                return null;
-            }
-
-            if ((bits & (1 << (element % BitsPerByte))) != 0)
-            {
-                marked.Add(element);
-            }
-        }
-
-        return marked;
+        return ExpressionOperandMap.ReadSetBits(Memory, bitmap, count);
     }
 
     private static int GetRemaining(long parent, string arrayField, int index, HashSet<(long Parent, string Field, int Index)> used)
@@ -2293,7 +2260,6 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 IsObjectLink = field is not null && Definition.IsObjectLink(parentClasses, field),
                 IsBottomRight = field is not null && Definition.IsBottomRight(parentClasses, field),
                 IsOutput = item.IsOutput,
-                IsOutside = item.IsOutside,
                 IsDetached = Detached.Contains(item.Key),
                 FillLabels = item.FillLabels,
                 IdleFills = [.. item.FillLabels.Where(f => IsPathNotTaken(f.Value)).Select(f => f.Key).Union(item.PendingFills)],
@@ -3296,8 +3262,6 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
         public long? Written { get; set; }
 
         public TraceCompileWatch? Watch { get; init; }
-
-        public bool IsOutside { get; init; }
 
         public Dictionary<long, string> FillLabels { get; } = [];
 

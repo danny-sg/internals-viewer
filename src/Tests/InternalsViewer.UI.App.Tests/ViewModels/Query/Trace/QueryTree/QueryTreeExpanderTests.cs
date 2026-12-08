@@ -15,12 +15,9 @@ public class QueryTreeExpanderTests
 
     private static readonly (long Node, int Row)[] Rows = [(0, 0), (0, 1), (1, 0), (3, 2)];
 
-    private static readonly (long Node, int Row, long Child)[] Anchors = [(0, 0, 1), (0, 1, 4), (1, 0, 2)];
-
     private static readonly QueryTreeExpander Expander =
         new(QueryTreeCollapse.Build(Items, new HashSet<long>()),
             Rows.ToLookup(r => r.Node, r => r.Row),
-            Anchors.ToLookup(a => (a.Node, a.Row), a => a.Child),
             new HashSet<(long Node, int Row)> { (1, 0) });
 
     [Fact]
@@ -45,30 +42,6 @@ public class QueryTreeExpanderTests
         Expander.SetNode(1, false, collapsed, toggled);
 
         Assert.Equal(("1, 2", "(3, 2)"), (Show(collapsed), Show(toggled)));
-    }
-
-    [Fact]
-    public void Expand_All_On_A_Variable_Opens_What_It_Holds_But_Not_The_Other_Variables()
-    {
-        var collapsed = new HashSet<long> { 2 };
-
-        var toggled = new HashSet<(long Node, int Row)> { (0, 0), (0, 1) };
-
-        Expander.SetRow(0, 0, true, collapsed, toggled);
-
-        Assert.Equal((string.Empty, "(0, 1), (1, 0)"), (Show(collapsed), Show(toggled)));
-    }
-
-    [Fact]
-    public void Collapse_All_On_A_Variable_Closes_It_And_What_It_Holds()
-    {
-        var collapsed = new HashSet<long>();
-
-        var toggled = new HashSet<(long Node, int Row)> { (1, 0) };
-
-        Expander.SetRow(0, 0, false, collapsed, toggled);
-
-        Assert.Equal(("1, 2", "(0, 0), (3, 2)"), (Show(collapsed), Show(toggled)));
     }
 
     [Fact]

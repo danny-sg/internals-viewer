@@ -23,20 +23,18 @@ internal abstract partial class TraceCompileSnapshotBuilder
                                            int root,
                                            TraceCompileFields fields,
                                            MemoryHistoryLabelResolver labels,
+                                           TraceCompileRunMap runMap,
                                            TracePosition? flowsAfter = null,
                                            TraceCompileRunMap? survey = null)
         : TraceCompileSnapshotBuilder(tree, at, root, fields, labels)
     {
-        private const long OutsideKey = long.MinValue + 1;
-
         private const string StackSlotName = "Evaluation Stack Slot";
 
         private const string RecordName = "Record";
 
         private protected override bool IsWalk => true;
 
-        private protected override TraceCompileRunMap RunMap
-            => field ??= SurveyMap is null ? Tree.GetRunMap(Root, Fields) : TraceCompileRunMap.Empty;
+        private protected override TraceCompileRunMap RunMap { get; } = runMap;
 
         private protected override TraceCompileRunMap? SurveyMap => survey;
 
@@ -145,8 +143,6 @@ internal abstract partial class TraceCompileSnapshotBuilder
             MarkUnusedProperties();
 
             HideFields();
-
-            AddOutside();
 
             MarkIdle();
 
@@ -670,38 +666,6 @@ internal abstract partial class TraceCompileSnapshotBuilder
             }
         }
 
-        private void AddOutside()
-        {
-            var groups = Items.Values.Where(i => i.Type != TraceCompileNodeType.EmbeddedObject && i.Address != 0)
-                                     .Select(i => (Item: i, Name: Definition.GetSendsTo(GetRuleClasses(i.LayoutClass))))
-                                     .Where(s => s.Name is not null)
-                                     .GroupBy(s => s.Name!, s => s.Item)
-                                     .ToList();
-
-            for (var index = 0; index < groups.Count; index++)
-            {
-                var senders = groups[index].OrderBy(i => GetSentRow(i) is null).ThenBy(i => i.Written is null).ThenBy(i => i.Key).ToList();
-
-                var key = OutsideKey + index;
-
-                var name = groups[index].Key;
-
-                var parent = GetSentRow(senders[0]) ?? senders[0];
-
-                Items[key] = new Item(key, TraceCompileNodeType.LinkedObject, name, name, 0, TracePosition.Unknown, null)
-                {
-                    Parent = parent.Key,
-                    Edge = new Edge(parent.Key, key, 0),
-                    IsOutside = true
-                };
-
-                foreach (var sender in senders.Skip(1))
-                {
-                    AddLink(sender, key, null);
-                }
-            }
-        }
-
         private void LinkWriters()
         {
             var children = GetChildren();
@@ -740,8 +704,6 @@ internal abstract partial class TraceCompileSnapshotBuilder
                 }
             }
         }
-
-        private Item? GetSentRow(Item sender) => Items.Values.FirstOrDefault(i => i.Parent == sender.Key && Detached.Contains(i.Key));
 
         private Item GetSender(Item writer, ILookup<long, Item> children)
         {
@@ -1660,7 +1622,7 @@ internal abstract partial class TraceCompileSnapshotBuilder
             {
                 if (GetBlock(item.Address) is not (>= 0 and var block)
                     || !SortRecordPages.TryGetValue(Tree.Store.Blocks[block].Iterator, out var sort)
-                    || !Items.TryGetValue(sort.Descriptor, out var descriptor))
+                    || !Items.ContainsKey(sort.Descriptor))
                 {
                     continue;
                 }
@@ -1672,11 +1634,6 @@ internal abstract partial class TraceCompileSnapshotBuilder
                     page.Sources.AddRange(columns);
 
                     page.IsFed = true;
-                }
-
-                if (Items.GetValueOrDefault(columns[0]) is { } column && GetOwnerBox(column) is { } box && box != descriptor)
-                {
-                    AddLink(box, descriptor.Key, null);
                 }
             }
         }

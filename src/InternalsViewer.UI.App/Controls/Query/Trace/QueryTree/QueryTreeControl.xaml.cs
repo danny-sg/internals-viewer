@@ -255,38 +255,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private void ApplyTheme()
     {
-        Paints.Line = GetColour(LineProbe, Paints.Line);
-        Paints.Node = GetColour(NodeProbe, Paints.Node);
-        Paints.Value = GetColour(ValueProbe, Paints.Value);
-        Paints.Stage = GetColour(StageProbe, Paints.Stage);
-        Paints.Border = GetColour(BorderProbe, Paints.Border);
         Paints.Accent = GetColour(AccentProbe, Paints.Accent);
         Paints.Link = GetColour(LinkProbe, Paints.Link);
         Paints.Text = GetColour(TextProbe, Paints.Text);
         Paints.Heading = GetColour(HeadingProbe, Paints.Heading);
-        Paints.Current = GetColour(CurrentProbe, Paints.Current);
-        Paints.Output = GetColour(OutputProbe, Paints.Output);
-        Paints.OutputRow = GetColour(OutputRowProbe, Paints.OutputRow);
-        Paints.Panel = GetColour(PanelProbe, Paints.Panel);
-
-        Paints.Container = GetColour(ContainerProbe, Paints.Container);
-        Paints.ContainerHeader = GetColour(ContainerHeaderProbe, Paints.ContainerHeader);
-        Paints.Outside = GetColour(OutsideProbe, Paints.Outside);
-        Paints.Reference = GetColour(ReferenceProbe, Paints.Reference);
-        Paints.Route = GetColour(RouteProbe, Paints.Route);
-        Paints.RouteLine = GetColour(RouteLineProbe, Paints.RouteLine);
-        Paints.RouteSource = GetColour(RouteSourceProbe, Paints.RouteSource);
-        Paints.RouteSourceLine = GetColour(RouteSourceLineProbe, Paints.RouteSourceLine);
-        Paints.DataLine = GetColour(DataLineProbe, Paints.DataLine);
         Paints.HoverFill = GetColour(HoverProbe, Paints.HoverFill);
         Paints.Step = GetColour(StepProbe, Paints.Step);
-        Paints.Progress = GetColour(ProgressProbe, Paints.Progress);
-        Paints.Active = GetColour(ActiveProbe, Paints.Active);
-        Paints.PinnedBand = GetColour(PinnedBandProbe, Paints.PinnedBand);
-        Paints.PinnedBandText = GetColour(PinnedBandTextProbe, Paints.PinnedBandText);
-        Paints.Change = GetColour(ChangeProbe, Paints.Change);
-        Paints.Breakpoint = GetColour(BreakpointProbe, Paints.Breakpoint);
-        Paints.BreakpointGhost = GetColour(BreakpointGhostProbe, Paints.BreakpointGhost);
 
         IndicatorOverlay.Paints.Apply(ActualTheme == ElementTheme.Dark, Paints.Accent);
     }
@@ -474,6 +448,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var position = e.GetCurrentPoint(TreeCanvas).Position;
 
+        var hit = GetHit(position);
+
         if (ResizeNode is { } resized)
         {
             if (Math.Abs(ResizeWidth - resized.Width) >= 1)
@@ -481,17 +457,15 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 SetWidths(new Dictionary<long, double?> { [resized.Id] = ResizeWidth });
             }
         }
-        else if (!IsPanning && PressNode is { } node && ReferenceEquals(HitTest(position), node))
+        else if (!IsPanning && PressNode is { } node && ReferenceEquals(hit.Node, node))
         {
-            if (PressRow is { } row && ReferenceEquals(HitRow(node, position), row))
+            if (PressRow is { } row && ReferenceEquals(hit.Row, row))
             {
-                var labelOpen = HitLabel(node, row, position);
-
-                if (HitBreakpoint(node, row, position) is { } breakpoint)
+                if (HitBreakpoint(hit) is { } breakpoint)
                 {
                     breakpoint.ToggleBreakpoint();
                 }
-                else if (labelOpen is not null)
+                else if (HitLabelCell(hit)?.Open is { } labelOpen)
                 {
                     labelOpen();
                 }
@@ -499,7 +473,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 {
                     toggle();
                 }
-                else if (HitCell(node, row, position) is { Open: { } openCell })
+                else if (HitCell(hit) is { Open: { } openCell })
                 {
                     openCell();
                 }
@@ -614,29 +588,33 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return;
         }
 
-        var node = HitTest(position);
+        var hit = GetHit(position);
 
-        var row = HitRow(node, position);
+        var (node, row) = (hit.Node, hit.Row);
+
+        var cell = HitCell(hit);
+
+        var label = HitLabelCell(hit);
 
         SetHover(node, row);
 
-        SetHoveredCell(node is not null && row is not null ? HitCell(node, row, position) : null);
+        SetHoveredCell(cell);
 
-        SetHoveredLabel(HitLabelCell(node, row, position));
+        SetHoveredLabel(label);
 
         SetHoveredConnection(node is null ? HitConnection(position) : null);
 
-        var breakpoint = node is not null ? HitBreakpoint(node, row, position) : null;
+        var breakpoint = HitBreakpoint(hit);
 
         var step = node is not null && row is null ? HitStep(node, position) : null;
 
-        var open = step is { } hit
-            ? hit.Step
-            : row is null ? node?.Open : node is not null && HitCell(node, row, position) is { Open: { } cell } ? cell : row.Open;
+        var open = step is { } found
+            ? found.Step
+            : row is null ? node?.Open : cell is { Open: { } openCell } ? openCell : row.Open;
 
         var isValue = row is { IsData: true, Node: not null }
                       || node is not null && row is null && step is null && IsOnValue(node, position)
-                      || HitLabel(node, row, position) is not null;
+                      || label?.Open is not null;
 
         SetCursor(HitResizeEdge(position) is not null
                       ? InputSystemCursorShape.SizeWestEast
@@ -698,6 +676,31 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return scene.Nodes.FirstOrDefault(n => Contains(point, n.X, n.Y, n.Width, n.Height));
     }
 
+    private PointerHit GetHit(Point position)
+    {
+        var node = HitTest(position);
+
+        if (node is null || HitRow(node, position) is not { } row)
+        {
+            return new PointerHit(node, null);
+        }
+
+        var view = GetView(node);
+
+        var rect = GetNodeRect(node, view);
+
+        var unit = view.Zoom * view.Scale;
+
+        return new PointerHit(node, row)
+        {
+            Rect = rect,
+            Columns = Paints.Measurer.GetRowColumns(node, rect, unit),
+            X = (float)(position.X * view.Scale),
+            Unit = unit,
+            Zoom = view.Zoom
+        };
+    }
+
     private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         var position = e.GetPosition(TreeCanvas);
@@ -713,13 +716,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         {
             SetWidths(new Dictionary<long, double?> { [edge.Id] = Math.Min(Paints.Measurer.GetFitWidth(edge), GetFitLimit()) });
         }
-        else if (HitTest(position) is { } node
+        else if (GetHit(position) is { Node: { } node } hit
                  && IsResizable(node)
                  && ToContent(position, node).Y >= node.Y + node.RowsTop
                  && !IsOnChevron(node, position)
-                 && HitBreakpoint(node, HitRow(node, position), position) is null)
+                 && HitBreakpoint(hit) is null)
         {
-            var width = Math.Min(Paints.Measurer.GetFitWidth(node, HitRow(node, position)), GetFitLimit());
+            var width = Math.Min(Paints.Measurer.GetFitWidth(node, hit.Row), GetFitLimit());
 
             if (width > node.Width)
             {
@@ -1012,35 +1015,24 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        return point.X < back ? (GetStep(node, node.StepBack), StepBackText) : (GetStep(node, node.Step), StepForwardText);
+        return point.X < back ? (GetStep(node.StepBack), StepBackText) : (GetStep(node.Step), StepForwardText);
     }
 
-    private Action? GetStep(QueryTreeNode node, Action? step) => Scene?.ValuesHidden.Contains(node.Id) == true ? null : step;
+    private Action? GetStep(Action? step) => Scene?.IsValueVisible == false ? null : step;
 
     private bool IsOnValue(QueryTreeNode node, Point position)
-        => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 }
-           && ToContent(position, node).Y >= node.Y + node.ActivitySpace + HeaderHeight;
+        => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 } && IsBelowTitle(node, position);
 
-    private Action? HitLabel(QueryTreeNode? node, QueryTreeRow? row, Point position) => HitLabelCell(node, row, position)?.Open;
-
-    private QueryTreeLabelCell? HitLabelCell(QueryTreeNode? node, QueryTreeRow? row, Point position)
+    private static QueryTreeLabelCell? HitLabelCell(in PointerHit hit)
     {
-        if (node is null || row is null || GetRowIndex(node, row) is not (>= 0 and var index))
+        if (hit is not { Node: { } node, Row: { } row } || GetRowIndex(node, row) is not (>= 0 and var index))
         {
             return null;
         }
 
-        var view = GetView(node);
-
-        var rect = GetNodeRect(node, view);
-
-        var columns = Paints.Measurer.GetRowColumns(node, rect, view.Zoom * view.Scale);
-
-        var x = (float)(position.X * view.Scale);
-
         for (var column = 0; column < row.Depth; column++)
         {
-            if (x >= GetCellLeft(rect, columns, column) && x < columns.GetLine(column))
+            if (hit.X >= GetCellLeft(hit.Rect, hit.Columns, column) && hit.X < hit.Columns.GetLine(column))
             {
                 return QueryTreeRowLabel.GetLabelIndex(node.Rows, index, column) is >= 0 and var label
                     ? new QueryTreeLabelCell(node.Rows[label], column)
@@ -1051,22 +1043,18 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return null;
     }
 
-    private QueryTreeCell? HitCell(QueryTreeNode node, QueryTreeRow row, Point position)
+    private static QueryTreeCell? HitCell(in PointerHit hit)
     {
-        if (row.Cells.Count == 0)
+        if (hit.Row is not { Cells.Count: > 0 } row)
         {
             return null;
         }
 
-        var view = GetView(node);
-
-        var columns = Paints.Measurer.GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
-
-        var x = (float)(position.X * view.Scale);
+        var columns = hit.Columns;
 
         for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
         {
-            if (x >= columns.Cells[row.Depth][cell] && x < columns.GetCellRight(row.Depth, cell))
+            if (hit.X >= columns.Cells[row.Depth][cell] && hit.X < columns.GetCellRight(row.Depth, cell))
             {
                 return row.Cells[cell];
             }
@@ -1193,13 +1181,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var menu = new MenuFlyout();
 
-        var node = HitTest(point);
+        var hit = GetHit(point);
 
-        var row = HitRow(node, point);
+        var (node, row) = (hit.Node, hit.Row);
 
         var container = node is null ? HitContainer(point) : null;
 
-        var label = HitLabelCell(node, row, point);
+        var label = HitLabelCell(hit);
 
         if (node is not null && row is not null)
         {
@@ -1274,7 +1262,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             }
         }
 
-        if (GetCopy(point, node, row, container) is { } copy)
+        if (GetCopy(point, hit, container) is { } copy)
         {
             if (menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)
             {
@@ -1299,7 +1287,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         e.Handled = true;
     }
 
-    private Func<string>? GetCopy(Point position, QueryTreeNode? node, QueryTreeRow? row, QueryTreeContainer? container)
+    private Func<string>? GetCopy(Point position, in PointerHit hit, QueryTreeContainer? container)
     {
         if (Scene is not { Nodes.Count: > 0 } scene)
         {
@@ -1313,12 +1301,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return () => text.GetText(found);
         }
 
-        if (node is null)
+        if (hit.Node is not { } node)
         {
             return text.GetText;
         }
 
-        if (row is null)
+        if (hit.Row is not { } row)
         {
             if (text.GetDetail(node) is { } detail && IsBelowTitle(node, position))
             {
@@ -1328,36 +1316,30 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return () => text.GetText(node);
         }
 
-        if (HitBlock(node, GetRowIndex(node, row), position) is var (first, count))
+        if (HitBlock(hit, node, GetRowIndex(node, row)) is var (first, count))
         {
             return () => text.GetRowsText(node, first, count);
         }
 
-        if (HitCell(node, row, position) is { } cell)
+        if (HitCell(hit) is { } cell)
         {
             return () => cell.Text;
         }
 
-        if (IsOnRowValue(node, row, position) && text.GetValue(node, row) is { } value)
+        if (IsOnRowValue(hit, row) && text.GetValue(row) is { } value)
         {
             return () => value;
         }
 
-        return () => text.GetRowText(node, row);
+        return () => text.GetRowText(row);
     }
 
     private bool IsBelowTitle(QueryTreeNode node, Point position)
         => ToContent(position, node).Y >= node.Y + node.ActivitySpace + HeaderHeight;
 
-    private (int First, int Count)? HitBlock(QueryTreeNode node, int index, Point position)
+    private static (int First, int Count)? HitBlock(in PointerHit hit, QueryTreeNode node, int index)
     {
-        var view = GetView(node);
-
-        var rect = GetNodeRect(node, view);
-
-        var columns = Paints.Measurer.GetRowColumns(node, rect, view.Zoom * view.Scale);
-
-        var x = (float)(position.X * view.Scale);
+        var (rect, columns, x) = (hit.Rect, hit.Columns, hit.X);
 
         for (var start = index; start >= 0; start--)
         {
@@ -1395,19 +1377,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return null;
     }
 
-    private bool IsOnRowValue(QueryTreeNode node, QueryTreeRow row, Point position)
-    {
-        if (row.IsValue || row.IsNameOnly)
-        {
-            return row.IsValue;
-        }
-
-        var view = GetView(node);
-
-        var columns = Paints.Measurer.GetRowColumns(node, GetNodeRect(node, view), view.Zoom * view.Scale);
-
-        return position.X * view.Scale >= columns.GetLine(row.Depth);
-    }
+    private static bool IsOnRowValue(in PointerHit hit, QueryTreeRow row)
+        => row.IsValue || (!row.IsNameOnly && hit.X >= hit.Columns.GetLine(row.Depth));
 
     private static void AddCollapseItems(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)
     {
@@ -1580,4 +1551,17 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private static void OnProgressChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((QueryTreeControl)d).TreeCanvas.Invalidate();
+
+    private readonly record struct PointerHit(QueryTreeNode? Node, QueryTreeRow? Row)
+    {
+        public SKRect Rect { get; init; }
+
+        public RowColumns Columns { get; init; }
+
+        public float X { get; init; }
+
+        public float Unit { get; init; }
+
+        public float Zoom { get; init; }
+    }
 }

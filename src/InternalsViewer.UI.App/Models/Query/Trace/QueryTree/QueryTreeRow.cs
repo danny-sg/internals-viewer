@@ -70,10 +70,6 @@ public sealed class QueryTreeRow
 
     public Action? Toggle { get; set; }
 
-    public Action? ExpandAll { get; set; }
-
-    public Action? CollapseAll { get; set; }
-
     public Action? OpenTab { get; set; }
 
     public Action? OpenObjectTab { get; set; }
@@ -99,6 +95,4 @@ public sealed class QueryTreeRow
     public bool IsNameOnly => Headings.Count == 0 && Cells.Count == 0 && Detail == Name;
 
     public int TableCellCount => Math.Max(0, Headings.Count - FirstCellHeading);
-
-    public bool HasTableDetail => Headings.Count < FirstCellHeading || Headings[FirstCellHeading - 1].Length > 0;
 }

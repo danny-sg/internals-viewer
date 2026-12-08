@@ -33,6 +33,7 @@ Base|CacheOnlyPageScanner|PageScanner
 Base|PageIdOrderPageScanner|PageScanner
 Base|UnOrderPageScanner|PageScanner
 Base|CConstraintItvl|CReferencedObject
+Base|VisibleHoBt|BaseSharedHoBt
 CPhysOpJoin|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;3=Right Semi;4=Left Anti Semi;5=Right Anti Semi;6=Right Outer;7=Left Outer;8=Full Outer]}||
 CPhyOp_Apply|Join Type|0x40|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
 CLogOp_Apply|Join Type|0x64|4|{0:int:names[1=Inner;2=Left Semi;4=Left Anti Semi;6=Left Outer]}||
@@ -153,6 +154,13 @@ OperatorEstimate|Row Goal|0x18|8|{0:double}||CXte::CXte
 OperatorEstimate|Estimated Subtree Cost|0x38|8|{0:double}||CXte::CXte
 OperatorEstimate|Table Cardinality|0x50|8|{0:double}||CXte::CXte
 OperatorEstimate|Estimated Rows Read|0x60|8|{0:double}||CXte::CXte
+BaseSharedHoBt|First Page|0x44C|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
+BaseSharedHoBt|Root Page|0x454|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
+BaseSharedHoBt|First IAM Page|0x45C|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
+CMEDAllocUnit|First Page|0x22|6|{0:ulong:page}||CMEDScan::FindColumn
+CMEDAllocUnit|Root Page|0x28|6|{0:ulong:page}||CMEDScan::FindColumn
+CMEDAllocUnit|First IAM Page|0x2E|6|{0:ulong:page}||CMEDScan::FindColumn
+CMEDAllocUnit|HoBt Id|0x58|8|{0:ulong:hobt}||CMEDCatalogSEIndex::GetAllocUnit
 Size|LockOwner|0x40
 Size|Lock|0x80
 Size|CItvlVal|0x50

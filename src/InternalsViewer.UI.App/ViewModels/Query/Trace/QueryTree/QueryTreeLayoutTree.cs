@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.Enums;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
@@ -19,7 +20,7 @@ internal sealed class QueryTreeLayoutTree
 
         EndLead = hasData ? QueryTreeConnection.ArrowLength + ArrowLeadIn : RowGap / 2;
 
-        Nodes = [.. items.Select(i => new QueryTreeLayoutNode(this, i, outputs.Contains(i.Node.Id), corners.Contains(i.Node.Id)))];
+        Nodes = [.. items.Select(i => new QueryTreeLayoutNode(this, i))];
 
         foreach (var node in Nodes)
         {
@@ -39,7 +40,16 @@ internal sealed class QueryTreeLayoutTree
                                 && node.Node.Container is { } container
                                 && parent.Node.Container == container;
 
-                node.IsRightRow = isLeftRight && !node.IsOutput && parent.Node.Rows.ElementAtOrDefault(node.Row)?.IsRight == true;
+                var isOutput = outputs.Contains(node.Node.Id);
+
+                node.IsRightRow = isLeftRight && !isOutput && parent.Node.Rows.ElementAtOrDefault(node.Row)?.IsRight == true;
+
+                var isBelow = node.IsOwned || node.IsShared || (!isLeftRight && node.Row < 0);
+
+                node.Placement = isOutput ? QueryTreePlacement.Output
+                    : corners.Contains(node.Node.Id) ? QueryTreePlacement.Corner
+                    : isBelow ? QueryTreePlacement.Below
+                    : QueryTreePlacement.Side;
             }
             else
             {

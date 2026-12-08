@@ -23,8 +23,6 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
         private HashSet<ulong> Replaced { get; } = [];
 
-        private HashSet<ulong> LeftOut { get; } = [];
-
         private protected override void BuildTree()
         {
             var values = AddRoots();
@@ -159,26 +157,6 @@ internal abstract partial class TraceCompileSnapshotBuilder
             }
         }
 
-        private protected override void LeaveOut(ulong address, string? target)
-        {
-            if (address == 0 || (GetObjectClass(address) ?? target) is not { } className)
-            {
-                return;
-            }
-
-            LeftOut.Add(address);
-
-            var classes = GetRuleClasses(className);
-
-            foreach (var field in GetLinkFields(className).Where(f => f.Target is not null && Definition.IsOwned(classes, f.Name)))
-            {
-                if (ReadLink(address, field) is > 0 and var owned)
-                {
-                    LeftOut.Add(owned);
-                }
-            }
-        }
-
         private void ArrangeRoots()
         {
             var children = GetChildren();
@@ -213,9 +191,7 @@ internal abstract partial class TraceCompileSnapshotBuilder
                 }
             }
 
-            var unused = Items.Values.Where(i => i.Parent == NoParent
-                                                 && (LeftOut.Contains(i.Address) || Definition.IsUsedOnly(RootStage, i.Type) && !IsUsed(i)))
-                                     .ToList();
+            var unused = Items.Values.Where(i => i.Parent == NoParent && Definition.IsUsedOnly(RootStage, i.Type) && !IsUsed(i)).ToList();
 
             foreach (var item in unused)
             {

@@ -18,8 +18,6 @@ public sealed record McpQueryTree
 
     public string EmptyText { get; init; } = string.Empty;
 
-    public bool IsVisible { get; init; }
-
     public bool IsLoading { get; init; }
 
     public TracePosition? Position { get; init; }

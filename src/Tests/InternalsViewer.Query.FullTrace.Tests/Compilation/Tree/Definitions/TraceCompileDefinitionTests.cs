@@ -140,9 +140,6 @@ public class TraceCompileDefinitionTests
     [InlineData("Skip:Query Run", "Query Run", true)]
     [InlineData("Skip:Query Run", "Execution Setup", false)]
     [InlineData("Skip:Query Run", null, false)]
-    [InlineData("Used", "Query Run", true)]
-    [InlineData("Used:Query Run", "Query Run", true)]
-    [InlineData("Used:Query Run", "Execution Setup", false)]
     [InlineData("Collapse Unused", "Query Run", true)]
     [InlineData("Collapse Unused:Query Run", "Query Run", true)]
     [InlineData("Collapse Unused:Query Run", "Execution Setup", false)]
@@ -405,18 +402,18 @@ public class TraceCompileDefinitionTests
     public void A_Record_Line_Names_The_Field_That_Leads_To_The_Record_And_Can_Name_Its_Slot(string line, string field, string? slot)
         => Assert.Equal(new TraceCompileDefinition.RecordRule(field, slot), Rules(line).GetRecord(["TestObject"]));
 
-    [Theory]
-    [InlineData("Sends To|TestObject", null)]
-    [InlineData("Sends To|TestObject|Test Target", "Test Target")]
-    public void A_Sends_To_Line_Makes_Its_Class_A_Sender_And_Can_Name_Where_It_Sends(string line, string? target)
+    [Fact]
+    public void A_Sends_To_Line_Makes_Its_Class_A_Sender()
     {
-        var definition = Rules(line);
+        var definition = Rules("Sends To|TestObject");
 
-        Assert.Equal((true, target, false),
-                     (definition.IsSender(["TestObject"]),
-                      definition.GetSendsTo(["TestObject"]),
-                      definition.IsSender(["TestOtherObject"])));
+        Assert.Equal((true, false), (definition.IsSender(["TestObject"]), definition.IsSender(["TestOtherObject"])));
     }
+
+    [Fact]
+    public void A_Sends_To_Line_That_Names_Where_It_Sends_Is_Refused()
+        => Assert.Contains("Sends To|TestObject|Test Target",
+                           Assert.Throws<InvalidDataException>(() => Read("Version|All\nSends To|TestObject|Test Target\n")).Message);
 
     [Theory]
     [InlineData(TraceCompileNodeType.LinkedObject, true)]
@@ -583,6 +580,7 @@ public class TraceCompileDefinitionTests
     [Theory]
     [InlineData("Field|TestObject|Test Field|Owned")]
     [InlineData("Field|TestObject|Test Field|Own:Query Run")]
+    [InlineData("Field|TestObject|Test Field|Used")]
     [InlineData("Field|TestObject|Test Field")]
     [InlineData("Own|TestObject|Test Field")]
     public void A_Field_Rule_It_Cannot_Read_Is_Refused(string line)
@@ -646,7 +644,6 @@ public class TraceCompileDefinitionTests
     private static bool HasStageOption(TraceCompileDefinition definition, string option, string? stage) => option switch
     {
         "Skip" => definition.IsSkipped(stage, ["TestObject"], "Test Field"),
-        "Used" => definition.IsUsedField(stage, ["TestObject"], "Test Field"),
         "Collapse Unused" => definition.IsCollapseUnusedField(stage, ["TestObject"], "Test Field"),
         _ => throw new ArgumentOutOfRangeException(nameof(option), option, null)
     };

@@ -63,6 +63,11 @@ internal static class PlanValueReader
         return values;
     }
 
+    public static string GetSource(XElement element)
+        => element.AncestorsAndSelf().FirstOrDefault(e => e.Name.LocalName == OperatorElement) is { } node
+            ? $"{PlanSource} Node {(string?)node.Attribute(NodeIdAttribute)} {(string?)node.Attribute(PhysicalOperatorAttribute)}"
+            : PlanSource;
+
     private static IEnumerable<KnownValue> GetValues(string name,
                                                      string text,
                                                      bool isDouble,
@@ -106,9 +111,4 @@ internal static class PlanValueReader
             yield return KnownValue.FromDouble(name, text, value, null, source);
         }
     }
-
-    private static string GetSource(XElement element)
-        => element.AncestorsAndSelf().FirstOrDefault(e => e.Name.LocalName == OperatorElement) is { } node
-            ? $"{PlanSource} Node {(string?)node.Attribute(NodeIdAttribute)} {(string?)node.Attribute(PhysicalOperatorAttribute)}"
-            : PlanSource;
 }

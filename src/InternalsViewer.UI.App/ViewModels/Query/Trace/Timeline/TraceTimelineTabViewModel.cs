@@ -353,8 +353,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
                     static () => new ExecutionTraceView(),
                     static () => new ExecutionTraceTabCommands());
 
-    public List<(SnapshotTreeViewModel Tree, bool IsVisible)> GetTrees()
-        => [.. TreeDocuments.Values.Select(d => ((SnapshotTreeViewModel)d.Content, IsSelected(d)))];
+    public List<SnapshotTreeViewModel> GetTrees() => [.. TreeDocuments.Values.Select(d => (SnapshotTreeViewModel)d.Content)];
 
     public void OpenHashTable(ulong group, TraceHashPart? part)
     {

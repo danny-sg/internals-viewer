@@ -3,7 +3,6 @@ using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGeometry;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
-using Area = (double Left, double Top, double Right, double Bottom);
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
@@ -43,7 +42,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         }
     }
 
-    public Area GetBounds(List<QueryTreeNode> members)
+    public QueryTreeArea GetBounds(List<QueryTreeNode> members)
     {
         var ids = members.Select(n => n.Id).ToHashSet();
 
@@ -53,7 +52,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 
         var ys = members.SelectMany(n => new[] { n.Y, n.Y + n.Height }).Concat(lines.SelectMany(l => new[] { l.Y1, l.Y2 })).ToList();
 
-        return (xs.Min() - PanelPadding, ys.Min() - PanelPadding, xs.Max() + PanelPadding, ys.Max() + PanelPadding);
+        return new(xs.Min() - PanelPadding, ys.Min() - PanelPadding, xs.Max() + PanelPadding, ys.Max() + PanelPadding);
     }
 
     public QueryTreeScene Build(double width,
@@ -142,11 +141,11 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 
         foreach (var (line, connection) in horizontal)
         {
-            var (left, right) = (Math.Min(line.X1, line.X2), Math.Max(line.X1, line.X2));
+            var (left, right) = GetSpan(line.X1, line.X2);
 
             foreach (var (across, other) in vertical)
             {
-                var (top, bottom) = (Math.Min(across.Y1, across.Y2), Math.Max(across.Y1, across.Y2));
+                var (top, bottom) = GetSpan(across.Y1, across.Y2);
 
                 var isCrossing = across.X1 > left + QueryTreeHop.Radius
                                  && across.X1 < right - QueryTreeHop.Radius

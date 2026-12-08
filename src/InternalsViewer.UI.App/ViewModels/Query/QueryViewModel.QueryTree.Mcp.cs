@@ -39,7 +39,7 @@ public partial class QueryViewModel : IQueryTreeCommands
     public Task<McpIndicatorResult?> WaitForTreeIndicatorAsync(Guid id, TimeSpan timeout)
     {
         var closed = TraceTimelineTab.GetTrees()
-                                     .Select(t => t.Tree.Indicator.GetClose(id))
+                                     .Select(t => t.Indicator.GetClose(id))
                                      .FirstOrDefault(c => c is not null)
                      ?? throw new InvalidOperationException($"No indicator {id}.");
 
@@ -50,7 +50,7 @@ public partial class QueryViewModel : IQueryTreeCommands
     {
         var isCleared = false;
 
-        foreach (var (tree, _) in TraceTimelineTab.GetTrees())
+        foreach (var tree in TraceTimelineTab.GetTrees())
         {
             isCleared |= tree.Indicator.Close(TraceIndicatorClose.Cleared);
         }
@@ -59,7 +59,7 @@ public partial class QueryViewModel : IQueryTreeCommands
     }
 
     private List<McpQueryTree> GetTrees()
-        => TraceTimeline is null ? [] : [.. TraceTimelineTab.GetTrees().Select(t => GetTree(t.Tree, t.IsVisible))];
+        => TraceTimeline is null ? [] : [.. TraceTimelineTab.GetTrees().Select(GetTree)];
 
     private SnapshotTreeViewModel ShowTree(McpQueryTreeMode mode, bool isActivating)
     {
@@ -68,7 +68,7 @@ public partial class QueryViewModel : IQueryTreeCommands
             throw new InvalidOperationException("The Execution Trace and the Compilation Tree need a Full Trace run.");
         }
 
-        if (TraceTimelineTab.GetTrees().TrueForAll(t => GetTreeMode(t.Tree) != mode))
+        if (TraceTimelineTab.GetTrees().TrueForAll(t => GetTreeMode(t) != mode))
         {
             Layout.ShowTraceTimeline();
         }
@@ -81,7 +81,7 @@ public partial class QueryViewModel : IQueryTreeCommands
     private static McpQueryTreeMode GetTreeMode(SnapshotTreeViewModel tree)
         => tree is ExecutionTraceViewModel ? McpQueryTreeMode.Execution : McpQueryTreeMode.Compilation;
 
-    private static McpQueryTree GetTree(SnapshotTreeViewModel tree, bool isVisible)
+    private static McpQueryTree GetTree(SnapshotTreeViewModel tree)
     {
         var scene = tree.Scene;
 
@@ -93,7 +93,6 @@ public partial class QueryViewModel : IQueryTreeCommands
             PathName = tree is ExecutionTraceViewModel execution ? execution.PathName : string.Empty,
             Root = tree is CompilationTreeViewModel compilation ? compilation.SelectedRoot?.Name : null,
             EmptyText = tree.EmptyText,
-            IsVisible = isVisible,
             IsLoading = tree.IsLoading,
             Position = tree.Position,
             Tree = tree.Tree,
@@ -108,13 +107,11 @@ public partial class QueryViewModel : IQueryTreeCommands
         => new(node.Id, node.Name, node.Detail)
         {
             Operator = node.Operator,
-            Container = node.Container,
-            Panel = node.Panel,
             IsStage = node.IsStage,
             IsCollapsed = node.IsCollapsed || node.IsContainerCollapsed,
             IsNew = node.IsNew,
             IsData = node.IsData,
-            IsValueHidden = scene.ValuesHidden.Contains(node.Id),
+            IsValueHidden = !scene.IsValueVisible,
             Rows = [.. node.Rows.Select(GetTreeRow)]
         };
 

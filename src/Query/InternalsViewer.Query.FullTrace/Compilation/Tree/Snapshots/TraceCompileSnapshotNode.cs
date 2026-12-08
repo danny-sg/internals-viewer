@@ -98,8 +98,6 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsOutput { get; init; }
 
-    public bool IsOutside { get; init; }
-
     public bool IsDetached { get; init; }
 
     public string? Panel { get; init; }

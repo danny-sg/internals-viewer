@@ -516,7 +516,7 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
                                                       MemoryHistoryLabelResolver labels,
                                                       TracePosition? flowsAfter)
         => root != AllStages && Definition.GetStart(Stages[root].Name) is not null
-            ? new TraceCompileSnapshotBuilder.ExecutionBuilder(this, position, root, fields, labels, flowsAfter)
+            ? new TraceCompileSnapshotBuilder.ExecutionBuilder(this, position, root, fields, labels, GetRunMap(root, fields), flowsAfter)
             : new TraceCompileSnapshotBuilder.CompilationBuilder(this, position, root, fields, labels);
 
     private static TraceStage? GetExecution(TraceStage compile, IReadOnlyList<TraceStage> stages)

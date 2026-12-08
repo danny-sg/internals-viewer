@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using SkiaSharp;
-using Windows.Foundation;
 using static InternalsViewer.UI.App.Controls.Query.Trace.QueryTree.QueryTreeTextMeasurer;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
@@ -50,37 +49,19 @@ public sealed partial class QueryTreeControl
         TreeCanvas.Invalidate();
     }
 
-    private QueryTreeWatch? HitBreakpoint(QueryTreeNode node, QueryTreeRow? row, Point position)
+    private QueryTreeWatch? HitBreakpoint(in PointerHit hit)
     {
-        if (row is null || (row.IsData && Scene?.ValuesHidden.Contains(node.Id) == true))
+        if (hit.Row is not { } row || (row.IsData && Scene?.IsValueVisible == false) || hit.Zoom < DetailZoom)
         {
             return null;
         }
 
-        var view = GetView(node);
+        var (x, unit, columns) = (hit.X, hit.Unit, hit.Columns);
 
-        if (view.Zoom < DetailZoom)
-        {
-            return null;
-        }
-
-        var unit = view.Zoom * view.Scale;
-
-        var rect = GetNodeRect(node, view);
-
-        var x = (float)(position.X * view.Scale);
-
-        if (GetValueWatch(row) is { } watch && IsOnBreakpoint(x, GetBreakpointRight(row, rect, unit), unit))
+        if (GetValueWatch(row) is { } watch && IsOnBreakpoint(x, GetBreakpointRight(row, hit.Rect, unit), unit))
         {
             return watch;
         }
-
-        if (!row.Cells.Exists(c => c.Watch is not null))
-        {
-            return null;
-        }
-
-        var columns = Paints.Measurer.GetRowColumns(node, rect, unit);
 
         for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
         {

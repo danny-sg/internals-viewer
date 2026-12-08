@@ -117,16 +117,7 @@ internal sealed class QueryTreeLinkLayout
 
         var (isRightExitOnly, isRightEntryOnly) = GetSides(link);
 
-        var route = Router.Route(source.Node,
-                                 link.Row,
-                                 target.Node,
-                                 link.IsDotted,
-                                 isRightExitOnly,
-                                 isRerouting,
-                                 link.TargetRow,
-                                 link.From,
-                                 link.To,
-                                 isRightEntryOnly);
+        var route = Router.Route(link, source.Node, target.Node, isRightExitOnly, isRightEntryOnly, isRerouting);
 
         if (route is null && isRerouting)
         {
@@ -137,18 +128,9 @@ internal sealed class QueryTreeLinkLayout
 
         var label = link.Label is { } text ? PlaceLabel(text, lines) : null;
 
-        var connection = new QueryTreeConnection(link.Source,
-                                                 link.Row,
-                                                 link.Target,
-                                                 route is null ? lines : GetStyled(route.Path, link.IsDotted),
-                                                 source.Node.Rows.ElementAtOrDefault(link.Row)?.IsOutput == true,
-                                                 link.IsDotted,
-                                                 target.Node.IsOutside,
-                                                 link.TargetRow,
-                                                 link.From,
-                                                 link.To);
+        var path = route is null ? lines : GetStyled(route.Path, link.IsDotted);
 
-        return new QueryTreeLinkRoute(link, lines, connection, label);
+        return new QueryTreeLinkRoute(link, lines, CreateConnection(link, source.Node, path), label, route?.Start ?? 0);
     }
 
     public bool HasSameSides(QueryTreeLink first, QueryTreeLink second) => GetSides(first) == GetSides(second);
@@ -197,6 +179,17 @@ internal sealed class QueryTreeLinkLayout
         Routes[index] = route;
     }
 
+    private static QueryTreeConnection CreateConnection(QueryTreeLink link, QueryTreeNode source, IReadOnlyList<QueryTreeLine> lines)
+        => new(link.Source,
+               link.Row,
+               link.Target,
+               lines,
+               source.Rows.ElementAtOrDefault(link.Row)?.IsOutput == true,
+               link.IsDotted,
+               link.TargetRow,
+               link.From,
+               link.To);
+
     private static List<QueryTreeLine> GetStyled(List<QueryTreeLine> lines, bool isDotted)
         => isDotted ? [.. lines.Select(l => l with { IsDotted = true })] : lines;
 
@@ -233,14 +226,14 @@ internal sealed class QueryTreeLinkLayout
 
     private static List<QueryTreeLine> GetRoute(double fromX, double fromY, double lane, double toX, double toY)
     {
-        var route = new List<QueryTreeLine> { new(fromX, fromY, lane, fromY, false) };
+        var route = new List<QueryTreeLine> { new(fromX, fromY, lane, fromY) };
 
         if (Math.Abs(toY - fromY) > Tolerance)
         {
-            route.Add(new QueryTreeLine(lane, fromY, lane, toY, false));
+            route.Add(new QueryTreeLine(lane, fromY, lane, toY));
         }
 
-        route.Add(new QueryTreeLine(lane, toY, toX, toY, false));
+        route.Add(new QueryTreeLine(lane, toY, toX, toY));
 
         return route;
     }
@@ -262,26 +255,15 @@ internal sealed class QueryTreeLinkLayout
             Height = QueryTreeNode.HeaderHeight
         };
 
-        var route = Router.Route(source, link.Row, turn, link.IsDotted, from: link.From, to: link.To, isRightEntryOnly: true);
+        var route = Router.Route(link with { Target = LaneTurnId, TargetRow = -1 }, source, turn, isRightEntryOnly: true);
 
-        List<QueryTreeLine> path = route?.Path ?? [new QueryTreeLine(source.X, middle, OutputLane, middle, false)];
+        List<QueryTreeLine> path = route?.Path ?? [new QueryTreeLine(source.X, middle, OutputLane, middle)];
 
         var end = path[^1];
 
-        var lines = GetStyled([.. path, new QueryTreeLine(end.X2, end.Y2, end.X2, target.Y + target.Height, false)], link.IsDotted);
+        var lines = GetStyled([.. path, new QueryTreeLine(end.X2, end.Y2, end.X2, target.Y + target.Height)], link.IsDotted);
 
-        var connection = new QueryTreeConnection(link.Source,
-                                                 link.Row,
-                                                 link.Target,
-                                                 lines,
-                                                 source.Rows.ElementAtOrDefault(link.Row)?.IsOutput == true,
-                                                 link.IsDotted,
-                                                 target.IsOutside,
-                                                 link.TargetRow,
-                                                 link.From,
-                                                 link.To);
-
-        return new QueryTreeLinkRoute(link, lines, connection, null);
+        return new QueryTreeLinkRoute(link, lines, CreateConnection(link, source, lines), null);
     }
 
     private QueryTreeLinkRoute RouteLoop(QueryTreeLink link)
@@ -301,18 +283,7 @@ internal sealed class QueryTreeLinkLayout
 
         var styled = GetStyled(lines, link.IsDotted);
 
-        var connection = new QueryTreeConnection(link.Source,
-                                                 link.Row,
-                                                 link.Target,
-                                                 styled,
-                                                 node.Rows.ElementAtOrDefault(link.Row)?.IsOutput == true,
-                                                 link.IsDotted,
-                                                 node.IsOutside,
-                                                 link.TargetRow,
-                                                 link.From,
-                                                 link.To);
-
-        return new QueryTreeLinkRoute(link, styled, connection, null);
+        return new QueryTreeLinkRoute(link, styled, CreateConnection(link, node, styled), null);
     }
 
     private (bool IsRightExitOnly, bool IsRightEntryOnly) GetSides(QueryTreeLink link)
@@ -348,7 +319,7 @@ internal sealed class QueryTreeLinkLayout
         {
             foreach (var (x, y, align) in GetLabelSpots(line, width, height))
             {
-                var label = new QueryTreeLabel(x, y, width, height, text, align);
+                var label = new QueryTreeLabel(x, y, width, height, text, align, line);
 
                 first ??= label;
 
@@ -364,23 +335,15 @@ internal sealed class QueryTreeLinkLayout
 
     private bool IsFree(QueryTreeLabel label, IReadOnlyList<QueryTreeLine> route)
     {
-        var (left, top) = (label.X - LabelGap, label.Y - LabelGap);
+        var area = new QueryTreeArea(label.X - LabelGap,
+                                     label.Y - LabelGap,
+                                     label.X + label.Width + LabelGap,
+                                     label.Y + label.Height + LabelGap);
 
-        var (right, bottom) = (label.X + label.Width + LabelGap, label.Y + label.Height + LabelGap);
-
-        bool IsOverlapping(double x, double y, double width, double height)
-            => x < right && x + width > left && y < bottom && y + height > top;
-
-        bool IsCrossing(QueryTreeLine line)
-            => IsOverlapping(Math.Min(line.X1, line.X2),
-                             Math.Min(line.Y1, line.Y2),
-                             Math.Abs(line.X2 - line.X1),
-                             Math.Abs(line.Y2 - line.Y1));
-
-        return !Scene.Nodes.Any(n => IsOverlapping(n.X, n.Y, n.Width, n.Height))
-               && !Scene.Containers.Values.Any(c => IsOverlapping(c.X, c.Y, c.Width, c.Height))
-               && !Scene.Labels.Any(l => IsOverlapping(l.X, l.Y, l.Width, l.Height))
-               && !Scene.Lines.Except(route).Any(IsCrossing);
+        return !Scene.Nodes.Any(n => area.Intersects(GetBounds(n)))
+               && !Scene.Containers.Values.Any(c => area.Intersects(GetBounds(c)))
+               && !Scene.Labels.Any(l => area.Intersects(GetBounds(l)))
+               && !Scene.Lines.Except(route).Any(l => area.Intersects(GetBounds(l)));
     }
 
     private List<QueryTreeLine> GetFallbackRoute(QueryTreeNode source, int row, QueryTreeNode target, int targetRow)

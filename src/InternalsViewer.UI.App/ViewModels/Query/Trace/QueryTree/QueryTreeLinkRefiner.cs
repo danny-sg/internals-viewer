@@ -48,21 +48,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
         ExtendLeads();
     }
 
-    private static bool IsTouching(QueryTreeLine first, QueryTreeLine second)
-    {
-        var (firstLeft, firstRight) = (Math.Min(first.X1, first.X2), Math.Max(first.X1, first.X2));
-
-        var (firstTop, firstBottom) = (Math.Min(first.Y1, first.Y2), Math.Max(first.Y1, first.Y2));
-
-        var (secondLeft, secondRight) = (Math.Min(second.X1, second.X2), Math.Max(second.X1, second.X2));
-
-        var (secondTop, secondBottom) = (Math.Min(second.Y1, second.Y2), Math.Max(second.Y1, second.Y2));
-
-        return firstLeft <= secondRight + Tolerance
-               && secondLeft <= firstRight + Tolerance
-               && firstTop <= secondBottom + Tolerance
-               && secondTop <= firstBottom + Tolerance;
-    }
+    private static bool IsTouching(QueryTreeLine first, QueryTreeLine second) => GetBounds(first).IsTouching(GetBounds(second));
 
     private static bool IsArm(double end, double at, double position, double arm = MinimumArm)
         => Math.Sign(position - end) == Math.Sign(at - end) && Math.Abs(position - end) >= arm;
@@ -83,8 +69,6 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
             : new Segment(index, false, line.Y1, before.Y1, after.Y2);
     }
 
-    private static int GetStart(QueryTreeLinkRoute route) => FindWindow(route.Connection.Lines, [.. route.Lines]);
-
     private static QueryTreeLinkRoute GetMoved(QueryTreeLinkRoute route, Segment segment, double position)
     {
         var (index, isVertical) = (segment.Index, segment.IsVertical);
@@ -99,7 +83,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
         moved[index + 1] = isVertical ? moved[index + 1] with { X1 = position } : moved[index + 1] with { Y1 = position };
 
-        var start = GetStart(route);
+        var start = route.Start;
 
         List<QueryTreeLine> path =
         [
@@ -128,8 +112,8 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
             var across = segment.IsVertical ? arm.Y1 : arm.X1;
 
             yield return segment.IsVertical
-                ? new QueryTreeLine(segment.At, across, position, across, false)
-                : new QueryTreeLine(across, segment.At, across, position, false);
+                ? new QueryTreeLine(segment.At, across, position, across)
+                : new QueryTreeLine(across, segment.At, across, position);
         }
     }
 
@@ -539,7 +523,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
         for (var index = 0; index < Routes.Count; index++)
         {
-            if (Routes[index].Label is not null || GetStart(Routes[index]) > 0)
+            if (Routes[index].Label is not null || Routes[index].Start > 0)
             {
                 continue;
             }
@@ -668,13 +652,13 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
             ?
             [
                 before with { Y2 = position },
-                new QueryTreeLine(first.X1, position, second.X2, position, first.IsNew),
+                new QueryTreeLine(first.X1, position, second.X2, position),
                 after with { Y1 = position }
             ]
             :
             [
                 before with { X2 = position },
-                new QueryTreeLine(position, first.Y1, position, second.Y2, first.IsNew),
+                new QueryTreeLine(position, first.Y1, position, second.Y2),
                 after with { X1 = position }
             ];
     }
@@ -762,7 +746,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
                 continue;
             }
 
-            if (FindWindow(other.Connection.Lines, window) is >= 0 and var offset && GetStart(other) == 0)
+            if (FindWindow(other.Connection.Lines, window) is >= 0 and var offset && other.Start == 0)
             {
                 sharing.Add((index, offset));
 
@@ -857,7 +841,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
         var isSource = Flow.GetArrow(link.Source, link.Target, link.From, link.To, true) == QueryTreeArrow.Source;
 
-        var start = GetStart(route);
+        var start = route.Start;
 
         var isShared = isSource ? start > 0 : start + lines.Count != route.Connection.Lines.Count;
 
@@ -922,7 +906,7 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
 
     private static bool IsCopied(QueryTreeLinkRoute other, IReadOnlyList<QueryTreeLine> lines)
     {
-        var start = GetStart(other);
+        var start = other.Start;
 
         var copies = other.Connection.Lines.Take(start).Concat(other.Connection.Lines.Skip(start + other.Lines.Count));
 

@@ -41,6 +41,12 @@ internal sealed class InferenceDefinition
 
     private const string PlanMinimumDigitsKey = "Plan Minimum Digits";
 
+    private const string PlanNodeKey = "Plan Node";
+
+    private const string PlanNodeLinkKey = "Plan Node Link";
+
+    private const string PlanMinimumTracesKey = "Plan Minimum Traces";
+
     private const char PatternSeparator = ',';
 
     private const string ScopeSeparator = "::";
@@ -75,7 +81,10 @@ internal sealed class InferenceDefinition
                                 List<GlobPattern> planDoubles,
                                 ulong planMinimumNumber,
                                 double planMinimumDouble,
-                                int planMinimumDigits)
+                                int planMinimumDigits,
+                                List<PlanNodeRule> planNodes,
+                                List<PlanNodeRule> planNodeLinks,
+                                int planMinimumTraces)
     {
         Names = names;
 
@@ -110,6 +119,12 @@ internal sealed class InferenceDefinition
         PlanMinimumDouble = planMinimumDouble;
 
         PlanMinimumDigits = planMinimumDigits;
+
+        PlanNodes = planNodes;
+
+        PlanNodeLinks = planNodeLinks;
+
+        PlanMinimumTraces = planMinimumTraces;
     }
 
     public string OperatorText => string.Join(PatternSeparator, Operators.Select(o => o.Text));
@@ -121,6 +136,8 @@ internal sealed class InferenceDefinition
     public double PlanMinimumDouble { get; }
 
     public int PlanMinimumDigits { get; }
+
+    public int PlanMinimumTraces { get; }
 
     private List<NameRule> Names { get; }
 
@@ -147,6 +164,10 @@ internal sealed class InferenceDefinition
     private List<GlobPattern> Operators { get; }
 
     private List<GlobPattern> PlanDoubles { get; }
+
+    private List<PlanNodeRule> PlanNodes { get; }
+
+    private List<PlanNodeRule> PlanNodeLinks { get; }
 
     public static InferenceDefinition Read(string path)
     {
@@ -183,6 +204,12 @@ internal sealed class InferenceDefinition
         double? planMinimumDouble = null;
 
         int? planMinimumDigits = null;
+
+        var planNodes = new List<PlanNodeRule>();
+
+        var planNodeLinks = new List<PlanNodeRule>();
+
+        int? planMinimumTraces = null;
 
         foreach (var line in File.ReadLines(path))
         {
@@ -263,6 +290,18 @@ internal sealed class InferenceDefinition
                     planMinimumDigits = int.Parse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture);
                     break;
 
+                case PlanNodeKey when columns.Length == NameColumnCount:
+                    planNodes.Add(new PlanNodeRule(GlobPattern.Parse(columns[1]), columns[2]));
+                    break;
+
+                case PlanNodeLinkKey when columns.Length == NameColumnCount:
+                    planNodeLinks.Add(new PlanNodeRule(GlobPattern.Parse(columns[1]), columns[2]));
+                    break;
+
+                case PlanMinimumTracesKey when columns.Length == WordColumnCount:
+                    planMinimumTraces = int.Parse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture);
+                    break;
+
                 default:
                     throw new InvalidDataException($"Unknown inference rule: {line}");
             }
@@ -284,7 +323,10 @@ internal sealed class InferenceDefinition
                                        planDoubles,
                                        planMinimumNumber ?? throw GetMissingRule(path, PlanMinimumNumberKey),
                                        planMinimumDouble ?? throw GetMissingRule(path, PlanMinimumDoubleKey),
-                                       planMinimumDigits ?? throw GetMissingRule(path, PlanMinimumDigitsKey));
+                                       planMinimumDigits ?? throw GetMissingRule(path, PlanMinimumDigitsKey),
+                                       planNodes,
+                                       planNodeLinks,
+                                       planMinimumTraces ?? throw GetMissingRule(path, PlanMinimumTracesKey));
     }
 
     public static string GetWords(string text)
@@ -345,6 +387,10 @@ internal sealed class InferenceDefinition
     public bool IsOperator(string className) => Operators.Exists(p => p.Matches(className));
 
     public bool IsPlanDouble(string attribute) => PlanDoubles.Exists(p => p.Matches(attribute));
+
+    public string? GetPlanNodeField(string className) => PlanNodes.Find(r => r.Class.Matches(className))?.Field;
+
+    public string? GetPlanNodeLinkField(string className) => PlanNodeLinks.Find(r => r.Class.Matches(className))?.Field;
 
     private string? GetActedType(string function, List<string> verbs)
     {
@@ -438,4 +484,6 @@ internal sealed class InferenceDefinition
         => classNames.Select(c => rules.Find(r => r.Class.Matches(c))?.Name).FirstOrDefault(n => n is not null);
 
     private sealed record NameRule(GlobPattern Class, string Name);
+
+    private sealed record PlanNodeRule(GlobPattern Class, string Field);
 }

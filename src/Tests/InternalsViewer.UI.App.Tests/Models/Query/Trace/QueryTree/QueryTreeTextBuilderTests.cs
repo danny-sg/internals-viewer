@@ -141,12 +141,12 @@ public class QueryTreeTextBuilderTests
 
         var node = Node(1, "A", data, Row("m_count", "6"));
 
-        var scene = new QueryTreeScene([node], [], [], [], 0, 0, -1) { ValuesHidden = new HashSet<long> { 1 } };
+        var scene = new QueryTreeScene([node], [], [], [], 0, 0, -1) { IsValueVisible = false };
 
         var text = new QueryTreeTextBuilder(scene);
 
         Assert.Equal((Text("A", "|- m_value", "|- m_count | 6"), null, "m_value"),
-                     (text.GetText(), text.GetValue(node, data), text.GetRowText(node, data)));
+                     (text.GetText(), text.GetValue(data), text.GetRowText(data)));
     }
 
     [Fact]
@@ -163,10 +163,10 @@ public class QueryTreeTextBuilderTests
         var text = new QueryTreeTextBuilder(Scene([node], []));
 
         Assert.Equal(("m_pLeft | 0x10", "42", "3 Items", "0x10"),
-                     (text.GetRowText(node, field),
-                      text.GetRowText(node, value),
-                      text.GetRowText(node, named),
-                      text.GetValue(node, field)));
+                     (text.GetRowText(field),
+                      text.GetRowText(value),
+                      text.GetRowText(named),
+                      text.GetValue(field)));
     }
 
     [Fact]

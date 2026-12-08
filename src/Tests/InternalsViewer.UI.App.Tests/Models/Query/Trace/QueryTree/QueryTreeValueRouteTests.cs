@@ -18,9 +18,9 @@ public class QueryTreeValueRouteTests
         Node(8, new QueryTreeRow { Name = "Row", Node = 9 })
         ];
 
-        var feeding = new QueryTreeConnection(8, 0, 1, [new QueryTreeLine(0, 0, 1, 0, false)], TargetRow: 0, From: 9, To: 2);
+        var feeding = new QueryTreeConnection(8, 0, 1, [new QueryTreeLine(0, 0, 1, 0)], TargetRow: 0, From: 9, To: 2);
 
-        var reading = new QueryTreeConnection(1, 0, 6, [new QueryTreeLine(0, 0, 1, 0, false)], TargetRow: 0, From: 2, To: 5);
+        var reading = new QueryTreeConnection(1, 0, 6, [new QueryTreeLine(0, 0, 1, 0)], TargetRow: 0, From: 2, To: 5);
 
         var scene = new QueryTreeScene(nodes, [], [feeding, reading], [], 0, 0, -1) { Lineage = lineage };
 
@@ -42,7 +42,7 @@ public class QueryTreeValueRouteTests
         Node(20, new QueryTreeRow { Name = "Row 1", Node = 21, IsHeld = true })
         ];
 
-        var fill = new QueryTreeConnection(10, -1, 20, [new QueryTreeLine(0, 0, 1, 0, false)]);
+        var fill = new QueryTreeConnection(10, -1, 20, [new QueryTreeLine(0, 0, 1, 0)]);
 
         var scene = new QueryTreeScene(nodes, [], [fill], [], 0, 0, -1) { Lineage = lineage };
 
@@ -95,9 +95,9 @@ public class QueryTreeValueRouteTests
 
         List<QueryTreeNode> nodes = [Node(10), Node(20), Node(30)];
 
-        var idle = new QueryTreeConnection(10, -1, 20, [new QueryTreeLine(0, 0, 1, 0, false)], From: 10, To: 20);
+        var idle = new QueryTreeConnection(10, -1, 20, [new QueryTreeLine(0, 0, 1, 0)], From: 10, To: 20);
 
-        var taken = new QueryTreeConnection(10, -1, 30, [new QueryTreeLine(0, 0, 1, 0, false)], From: 10, To: 30);
+        var taken = new QueryTreeConnection(10, -1, 30, [new QueryTreeLine(0, 0, 1, 0)], From: 10, To: 30);
 
         var scene = new QueryTreeScene(nodes, [], [idle, taken], [], 0, 0, -1) { Lineage = lineage };
 
@@ -123,13 +123,13 @@ public class QueryTreeValueRouteTests
         Node(5)
         ];
 
-        var session = new QueryTreeConnection(2, 0, 3, [new QueryTreeLine(0, 0, 1, 0, false)]);
+        var session = new QueryTreeConnection(2, 0, 3, [new QueryTreeLine(0, 0, 1, 0)]);
 
-        var scanner = new QueryTreeConnection(3, 0, 4, [new QueryTreeLine(0, 0, 1, 0, false)]);
+        var scanner = new QueryTreeConnection(3, 0, 4, [new QueryTreeLine(0, 0, 1, 0)]);
 
-        var current = new QueryTreeConnection(3, 1, 4, [new QueryTreeLine(0, 0, 1, 0, false)], TargetRow: 0, From: 3, To: 1);
+        var current = new QueryTreeConnection(3, 1, 4, [new QueryTreeLine(0, 0, 1, 0)], TargetRow: 0, From: 3, To: 1);
 
-        var fill = new QueryTreeConnection(2, -1, 5, [new QueryTreeLine(0, 0, 1, 0, false)], From: 2, To: 5);
+        var fill = new QueryTreeConnection(2, -1, 5, [new QueryTreeLine(0, 0, 1, 0)], From: 2, To: 5);
 
         var scene = new QueryTreeScene(nodes, [], [session, scanner, current, fill], [], 0, 0, -1) { Lineage = lineage };
 

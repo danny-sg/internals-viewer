@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
@@ -15,31 +16,9 @@ internal static class ExecutionTraceOutput
             return snapshots;
         }
 
-        var subtree = GetSubtree(snapshots, detached);
+        var subtree = SnapshotTreeStart.GetSubtree(snapshots, detached);
 
         return isVisible ? Raise(snapshots, detached, subtree) : Remove(snapshots, subtree);
-    }
-
-    private static HashSet<long> GetSubtree(List<TraceCompileSnapshotNode> snapshots, HashSet<long> roots)
-    {
-        var children = snapshots.ToLookup(n => n.Parent, n => n.Key);
-
-        var subtree = new HashSet<long>(roots);
-
-        var pending = new Stack<long>(roots);
-
-        while (pending.TryPop(out var key))
-        {
-            foreach (var child in children[key])
-            {
-                if (subtree.Add(child))
-                {
-                    pending.Push(child);
-                }
-            }
-        }
-
-        return subtree;
     }
 
     private static List<TraceCompileSnapshotNode> Raise(List<TraceCompileSnapshotNode> snapshots,
@@ -56,15 +35,8 @@ internal static class ExecutionTraceOutput
     }
 
     private static TraceCompileSnapshotNode ToBand(TraceCompileSnapshotNode snapshot, HashSet<long> subtree)
-        => ToInside(snapshot, subtree) with
+        => SnapshotTreeStart.MoveTo(ToInside(snapshot, subtree), TraceCompileSnapshotNode.NoParent) with
         {
-            Parent = TraceCompileSnapshotNode.NoParent,
-            Field = null,
-            Index = -1,
-            Offset = -1,
-            IsOwned = false,
-            IsInput = false,
-            IsRight = false,
             IsFromHeader = false,
             IsObjectLink = false
         };

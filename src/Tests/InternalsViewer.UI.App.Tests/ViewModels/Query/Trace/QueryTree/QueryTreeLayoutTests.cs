@@ -576,6 +576,20 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Labelled_Line_Into_The_Output_Band_Has_No_Step_To_The_Right_When_The_Tree_Scrolls_Across()
+    {
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)],
+                          links: [new(1, -1, 2, true, "Direct Select")],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var band = new QueryTreePinnedBand(scene, 40, 0);
+
+        var lines = band.Band.Connections.Single(c => c.Target == 2).Lines;
+
+        Assert.Equal((true, false), (lines.Count > 0, lines.Any(l => l.X2 > l.X1)));
+    }
+
+    [Fact]
     public void Placing_New_Values_Keeps_The_Output_Band()
     {
         var laidOut = Build([Item(0, -1), OutputItem(1)], direction: QueryTreeDirection.LeftRight);
@@ -740,18 +754,6 @@ public class QueryTreeLayoutTests
         var scene = Build([Item(0, -1), Item(1, -1)]);
 
         Assert.Equal((Margin, Margin + NodeWidth + ColumnGap), (scene.Nodes[0].X, scene.Nodes[1].X));
-    }
-
-    [Fact]
-    public void A_New_Child_Has_A_New_Connector_Down_To_It()
-    {
-        var node = new QueryTreeNode { Id = 1, Name = "Node 1", Detail = string.Empty, IsNew = true };
-
-        var scene = Build([Item(0, -1), new QueryTreeLayoutItem(node, 0), Item(2, 0)]);
-
-        var child = scene.Nodes[1];
-
-        Assert.Equal([(child.X + child.Width / 2, child.Y)], scene.Lines.Where(l => l.IsNew).Select(l => (l.X2, l.Y2)));
     }
 
     [Fact]
@@ -1041,6 +1043,40 @@ public class QueryTreeLayoutTests
                      (scene.Nodes.Exists(n => n.Container != 1 && Overlaps(n.X, n.Y, n.Width, n.Height, container)),
                       scene.Containers.Exists(c => c != container && Overlaps(c.X, c.Y, c.Width, c.Height, container)),
                       plan.Y > top.Y + top.Height));
+    }
+
+    [Fact]
+    public void A_Child_Outside_The_Container_Stays_Beside_Its_Row_When_A_Lane_To_A_Lower_Box_Passes_Outside_It()
+    {
+        var profile = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Inputs" }, new QueryTreeRow { Name = "Plan Object" }]
+        };
+
+        var top = new QueryTreeNode { Id = 2, Name = "CQScanTopNew", Detail = string.Empty, Container = 1 };
+
+        var plan = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "CXteTop",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Node Id", Detail = "0" }, new QueryTreeRow { Name = "Estimate" }]
+        };
+
+        var estimate = new QueryTreeNode { Id = 4, Name = "OperatorEstimate", Detail = string.Empty };
+
+        var scene = Build([new(profile, -1), new(top, 1, 0), new(plan, 1, 1), new(estimate, 3, 1)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var lane = scene.Connections.Single(c => c.Target == 2).Lines.Max(l => l.X1);
+
+        Assert.Equal((plan.X + plan.Width + ColumnGap + LinkGap, true, true),
+                     (estimate.X, lane > estimate.X + estimate.Width, top.Y > estimate.Y + estimate.Height));
     }
 
     [Fact]
@@ -2864,42 +2900,6 @@ public class QueryTreeLayoutTests
 
         Assert.Equal(("Direct Select", false, true),
                      (label.Text, scene.Nodes.Any(IsOverlapping), scene.Connections.Single(c => c.Source == 1).Lines.Any(IsBeside)));
-    }
-
-    [Fact]
-    public void A_Node_Outside_The_Trace_Fits_Its_Name_And_Its_Line_Ends_In_An_Arrow()
-    {
-        var outside = new QueryTreeNode { Id = 1, Name = "TDS", Detail = string.Empty, IsOutside = true };
-
-        var scene = Build([Item(0, -1), new(outside, 0)]);
-
-        Assert.Equal((true, true, false),
-                     (outside.Width < QueryTreeNodeSizer.NodeWidth,
-                      scene.Connections.Single(c => c.Target == 1).HasArrow,
-                      scene.Connections.Any(c => c.Target != 1 && c.HasArrow)));
-    }
-
-    [Fact]
-    public void A_Node_Outside_The_Trace_Hangs_Under_Its_Sender_On_A_Straight_Line_In_Left_Right()
-    {
-        var sender = new QueryTreeNode
-        {
-            Id = 0,
-            Name = "CValOdsRow",
-            Detail = string.Empty,
-            Rows = [new QueryTreeRow { Name = "Id", Detail = "10900" }, new QueryTreeRow { Name = "TextField", Detail = "Row" }]
-        };
-
-        var outside = new QueryTreeNode { Id = 1, Name = "TDS", Detail = string.Empty, IsOutside = true };
-
-        var scene = Build([new(sender, -1), new(outside, 0, 1)], direction: QueryTreeDirection.LeftRight);
-
-        var line = scene.Connections.Single(c => c.Target == 1).Lines.Single();
-
-        var centre = outside.X + outside.Width / 2;
-
-        Assert.Equal(((centre, sender.Y + sender.Height), (centre, outside.Y), true),
-                     ((line.X1, line.Y1), (line.X2, line.Y2), outside.X > sender.X && outside.X + outside.Width < sender.X + sender.Width));
     }
 
     [Fact]

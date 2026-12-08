@@ -6,15 +6,15 @@ namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 
 internal sealed class QueryTreePaints : IDisposable
 {
-    public SKColor Line { get; set; } = new(0xA6, 0xA6, 0xA6);
+    public SKColor Line { get; } = new(0xA6, 0xA6, 0xA6);
 
-    public SKColor Node { get; set; } = new(0xF3, 0xF3, 0xF3);
+    public SKColor Node { get; } = new(0xF3, 0xF3, 0xF3);
 
-    public SKColor Value { get; set; } = SKColors.White;
+    public SKColor Value { get; } = SKColors.White;
 
-    public SKColor Stage { get; set; } = new(0xEB, 0xEB, 0xEB);
+    public SKColor Stage { get; } = new(0xEB, 0xEB, 0xEB);
 
-    public SKColor Border { get; set; } = new(0xBD, 0xBD, 0xBD);
+    public SKColor Border { get; } = new(0xBD, 0xBD, 0xBD);
 
     public SKColor Accent { get; set; } = new(0x00, 0x5F, 0xB8);
 
@@ -24,49 +24,49 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor Heading { get; set; } = new(0x8A, 0x8A, 0x8A);
 
-    public SKColor Current { get; set; } = new(0xFF, 0xF2, 0xE3);
+    public SKColor Current { get; } = new(0xFF, 0xF2, 0xE3);
 
-    public SKColor Output { get; set; } = new(0x1E, 0x6B, 0x2E);
+    public SKColor Output { get; } = new(0x1E, 0x6B, 0x2E);
 
-    public SKColor OutputRow { get; set; } = new(0xEA, 0xF6, 0xEA);
+    public SKColor OutputRow { get; } = new(0xEA, 0xF6, 0xEA);
 
-    public SKColor Panel { get; set; } = new(0xF3, 0xFA, 0xF3);
+    public SKColor Panel { get; } = new(0xF3, 0xFA, 0xF3);
 
-    public SKColor Container { get; set; } = new(0xEF, 0xF5, 0xFC);
+    public SKColor Container { get; } = new(0xEF, 0xF5, 0xFC);
 
-    public SKColor ContainerHeader { get; set; } = new(0x00, 0x00, 0x00, 0x0F);
+    public SKColor ContainerHeader { get; } = new(0x00, 0x00, 0x00, 0x0F);
 
-    public SKColor Outside { get; set; } = new(0xFF, 0xF8, 0xD6);
+    public SKColor Outside { get; } = new(0xFF, 0xF8, 0xD6);
 
-    public SKColor Reference { get; set; } = new(0xFF, 0xFC, 0xEB);
+    public SKColor Reference { get; } = new(0xFF, 0xFC, 0xEB);
 
-    public SKColor Route { get; set; } = new(0xFF, 0xE4, 0xE4);
+    public SKColor Route { get; } = new(0xFF, 0xE4, 0xE4);
 
-    public SKColor RouteLine { get; set; } = new(0xD3, 0x2F, 0x2F);
+    public SKColor RouteLine { get; } = new(0xD3, 0x2F, 0x2F);
 
-    public SKColor RouteSource { get; set; } = new(0xFD, 0xE4, 0xD0);
+    public SKColor RouteSource { get; } = new(0xFD, 0xE4, 0xD0);
 
-    public SKColor RouteSourceLine { get; set; } = new(0xF0, 0x9B, 0x59);
+    public SKColor RouteSourceLine { get; } = new(0xF0, 0x9B, 0x59);
 
-    public SKColor DataLine { get; set; } = new(0xB8, 0xAA, 0x6A);
+    public SKColor DataLine { get; } = new(0xB8, 0xAA, 0x6A);
 
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
     public SKColor Step { get; set; } = new(0x0F, 0x7B, 0x0F);
 
-    public SKColor Progress { get; set; } = new(0x80, 0x80, 0x80, 0x59);
+    public SKColor Progress { get; } = new(0x80, 0x80, 0x80, 0x59);
 
-    public SKColor Active { get; set; } = new(0x60, 0x60, 0x60);
+    public SKColor Active { get; } = new(0x60, 0x60, 0x60);
 
-    public SKColor PinnedBand { get; set; } = new(0x4A, 0x4A, 0x4A);
+    public SKColor PinnedBand { get; } = new(0x4A, 0x4A, 0x4A);
 
-    public SKColor PinnedBandText { get; set; } = SKColors.White;
+    public SKColor PinnedBandText { get; } = SKColors.White;
 
-    public SKColor Change { get; set; } = new(0xC6, 0xEF, 0xCE);
+    public SKColor Change { get; } = new(0xC6, 0xEF, 0xCE);
 
-    public SKColor Breakpoint { get; set; } = new(0xE5, 0x14, 0x00);
+    public SKColor Breakpoint { get; } = new(0xE5, 0x14, 0x00);
 
-    public SKColor BreakpointGhost { get; set; } = new(0xC8, 0xC8, 0xC8);
+    public SKColor BreakpointGhost { get; } = new(0xC8, 0xC8, 0xC8);
 
     public SKPaint Fill { get; } = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
 

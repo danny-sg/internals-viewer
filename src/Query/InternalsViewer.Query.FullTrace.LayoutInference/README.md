@@ -156,6 +156,8 @@ FROM   dbo.ClusteredTable;
 - `-- # Probe: <Name>` names the probe and its export. Names must be unique.
 - `-- # Find: <Field Name> = <Value> [in <Class Pattern>]` names any field that holds the value. Several can follow one
   probe. Without `in`, every class is searched.
+- `-- # Clear Buffer Pool` records the probe with Clear Buffer Pool on, so there is no warm-up run and the buffer pool is
+  emptied first. Use it for objects SQL Server builds the first time a table is used and then keeps.
 - A value is a number (`54321` or `0xD431`), a decimal (`54.321`), a page (`1:312`), text (`'Probe Sentinel Text'`,
   matched against the wide strings a field points to) or a catalog value in braces, such as `{dbo.ClusteredTable HoBt Id}`
   or `{Database Id}`.
@@ -178,12 +180,15 @@ as an 8-byte double to the precision it is written with, so `1.64905` matches a 
    allocation unit.
 4. Records each probe with Full Trace and writes `<Output Folder>\Traces\<Probe>.ivtrace`, replacing an earlier capture
    of that probe. Next to it goes `<Probe>.known.psv`, the values the probe should find with the catalog values filled in.
+   Probes with `Clear Buffer Pool` go last. Every recording restarts SQL Server when it detaches, so they start with
+   nothing cached. When nothing has been recorded yet, the tool records `SELECT 1` first to get that restart.
 5. Drops the database, even when a probe fails or the run is cancelled with Ctrl+C. `--keep` leaves it.
 
 A `.known.psv` next to any export is read, so known values work with exports recorded by hand too.
 
 Probes only need capturing once for each SQL Server version. Later runs read the captured exports again, so capture
-again only when a probe or setup script changes.
+again only when a probe or setup script changes. `--capture` records every probe in the folder, so to record only new
+probes, give `--probes` a folder that holds their file and a copy of `Setup`.
 
 ### Requirements
 
@@ -217,6 +222,32 @@ with no probe.
 
 A plan value names where an estimate is kept, which is mostly in the optimizer's own objects at compile time. Values that
 several attributes share, such as the estimated rows of two operators, show as `Also Matches`.
+
+## Plan Flags
+
+The plan's flags and words, such as ForceSeek, ScanDirection or EstimatedExecutionMode, are not numbers, and a flag kept
+as 0 or 1 would match almost anywhere. They are found by agreement instead:
+
+1. Each object a `Plan Node` line matches, such as a plan object, is tied to the plan node whose NodeId it holds. Each
+   object a `Plan Node Link` line matches, such as an iterator, is tied to the node of the object it points to. A node id
+   built more than once in a trace is left out.
+2. A node's flags and words are the attributes of its `RelOp` element and of the elements directly inside it, such as
+   `IndexScan` or `Top`. Numbers are left to the plan values.
+3. Across every trace, each byte of a class is compared with each attribute. A byte agrees when each value of the
+   attribute always comes with the same byte value, and each byte value with the same attribute value. For a flag, each
+   bit is compared too.
+4. Agreeing bytes side by side, or a field read whole at that offset, become one field of 2, 4 or 8 bytes.
+5. A value only counts once `Plan Minimum Traces` traces hold it, and an attribute needs two such values. A byte in a
+   pointer, or in a layout field that is not a choice of names, is not compared.
+
+A field found this way is listed under Known Values Found with a names format, such as
+`{0:byte:names[0=Backward;1=Forward]}`, or as `{0:byte:bitmap}` for a bit, with the functions that read it. When the same
+attribute agrees with a field of another class, a function that reads one and writes the other links them, such as a
+plan object's field and the iterator's copy of it: `Passed To <Class> <Offset> By <Function>`, or `Passed From`.
+
+Most flags take one value in ordinary queries, so they need probes that change them. `ProbeScripts/Plan Flags.sql` has
+two probes for each value: backward scans and seeks, FORCESEEK, FORCESCAN, forced indexes, TOP WITH TIES, TOP PERCENT
+and unordered scans.
 
 ## Expression Probes
 
@@ -315,6 +346,9 @@ describes every line in full.
 | `Plan Minimum Number\|<Number>` | The smallest whole number another plan attribute is matched with |
 | `Plan Minimum Double\|<Number>` | The smallest whole number a `Plan Double` attribute is matched with |
 | `Plan Minimum Digits\|<Count>` | The fewest significant digits a fraction of a `Plan Double` attribute is matched with |
+| `Plan Node\|<Class Pattern>\|<Node Id Field>` | Objects built for a plan node, tied to it by the NodeId they hold |
+| `Plan Node Link\|<Class Pattern>\|<Pointer Field>` | Objects tied to the plan node of the `Plan Node` object they point to |
+| `Plan Minimum Traces\|<Count>` | How many traces must hold a flag's value before it is compared |
 
 When a review decision applies beyond one field, it belongs here as a rule, so the next run gets it right without a
 review.
@@ -338,3 +372,5 @@ the tests to run after applying.
 - Reads are merged for each call. A call that reads several fields of an object is credited only to the first and last
   of them, unless it read them all at once, and it never names a field.
 - Objects that are only read, never written, during the trace are not reported.
+- A plan flag is only found when the exports hold two of its values, each in `Plan Minimum Traces` traces. Anything else
+  that differs only between those queries agrees with it too, so a flag found from few traces is checked in review.
