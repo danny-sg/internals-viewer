@@ -5,6 +5,9 @@ using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.Query.FullTrace.Arguments;
 
+/// <summary>
+/// Finds the count and accessor flags parameters for an OLE DB binding array argument
+/// </summary>
 internal static class BindingArgumentLayout
 {
     public const string AccessorFlagsType = FunctionSignature.EnumPrefix + "DBACCESSORFLAGS";

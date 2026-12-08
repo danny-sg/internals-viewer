@@ -7,6 +7,9 @@ using InternalsViewer.Query.FullTrace.Arguments.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Arguments;
 
+/// <summary>
+/// Maps storage identifiers to names and column metadata
+/// </summary>
 public sealed class StorageIdMap
 {
     private const ulong SmallestId = 1UL << 32;

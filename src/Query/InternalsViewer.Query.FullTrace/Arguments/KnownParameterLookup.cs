@@ -1,5 +1,8 @@
 namespace InternalsViewer.Query.FullTrace.Arguments;
 
+/// <summary>
+/// Applies known parameter metadata to argument layouts
+/// </summary>
 public static class KnownParameterLookup
 {
     private const string HoBtIdName = "hobt_id";
