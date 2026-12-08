@@ -110,7 +110,8 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                       isPanel,
                                       isPanel ? null : root?.ContainerColour,
                                       root?.OpenContainerTab,
-                                      root?.IsContainerInTab == true);
+                                      root?.IsContainerInTab == true,
+                                      isPanel ? null : root?.ContainerBadge);
     }
 
     private static (long X, long Y) GetPoint(double x, double y) => ((long)Math.Round(x * 2), (long)Math.Round(y * 2));

@@ -10,7 +10,7 @@ When you press Execute, Internals Viewer runs a sequence of steps on its connect
 
 2. **`CHECKPOINT`** - if the buffer pool is being cleared, dirty pages are flushed first so they can be dropped.
 
-3. **`DBCC DROPCLEANBUFFERS`** - if _Clear Buffer Pool_ is on. Empties the buffer pool so every page the query touches has to be physically read, making the reads visible to the trace.
+3. **`DBCC DROPCLEANBUFFERS`** - if _Clear Buffer Pool_ is on, as it always is for a [Full Trace](/docs/deep-dives/full-trace). Empties the buffer pool so every page the query touches has to be physically read, making the reads visible to the trace.
 
 4. **`DBCC TRACEON(652)`** - if _Disable Read-Ahead_ is on. Trace flag 652 disables read-ahead for the session, so instead of pre-fetching large blocks the engine reads pages one at a time as it needs them - slower, but a much clearer picture of the access pattern.
 

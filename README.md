@@ -59,7 +59,8 @@ Use caution with Query tracing - the **Clear Buffer Pool** option runs `CHECKPOI
 before executing a query, emptying the buffer pool for the whole server.
 
 The Full Trace feature could generate very large local trace files and will restart the SQL Server
-service to clear the attached tracing.
+service to clear the attached tracing. Before recording it also takes the query's database offline and
+back online.
 
 ## Usage
 

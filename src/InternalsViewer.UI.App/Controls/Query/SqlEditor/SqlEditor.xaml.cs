@@ -402,8 +402,10 @@ public sealed partial class SqlEditorControl : UserControl, IDisposable
 
     private void Execute(string text)
     {
+        var queryOptions = QueryOptions with { ClearBufferPool = IsBufferPoolCleared(QueryOptions.ClearBufferPool, IsFullTrace) };
+
         var payload = new ExecuteSqlPayload(text,
-                                            QueryOptions,
+                                            queryOptions,
                                             StatementParser.GetStatementType(text),
                                             TrackedSelection);
 
@@ -611,6 +613,15 @@ public sealed partial class SqlEditorControl : UserControl, IDisposable
         };
 
         Bindings.Update();
+    }
+
+    private bool IsBufferPoolCleared(bool clearBufferPool, bool isFullTrace) => clearBufferPool || isFullTrace;
+
+    private void OnClearBufferPoolClick(object sender, RoutedEventArgs e)
+    {
+        QueryOptions.ClearBufferPool = ((ToggleButton)sender).IsChecked == true;
+
+        OnRunOptionClick(sender, e);
     }
 
     private void OnRunOptionClick(object sender, RoutedEventArgs e)

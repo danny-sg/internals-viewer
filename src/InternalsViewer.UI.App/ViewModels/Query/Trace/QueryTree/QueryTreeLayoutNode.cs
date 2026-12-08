@@ -104,6 +104,9 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public List<QueryTreeLayoutNode> GetSide() => [.. Children.Where(c => c.Placement == QueryTreePlacement.Side).OrderBy(c => c.Row)];
 
+    public List<QueryTreeLayoutNode> GetLeftSide()
+        => [.. Children.Where(c => c.Placement == QueryTreePlacement.Left).OrderBy(c => c.Row)];
+
     public List<QueryTreeLayoutNode> GetNear() => [.. Children.Where(c => c.Placement == QueryTreePlacement.Near).OrderBy(c => c.Row)];
 
     public List<QueryTreeLayoutNode> GetOutputs() => [.. Children.Where(c => c.Placement == QueryTreePlacement.Output)];

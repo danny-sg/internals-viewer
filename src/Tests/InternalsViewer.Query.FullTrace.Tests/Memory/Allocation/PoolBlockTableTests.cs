@@ -33,6 +33,10 @@ public class PoolBlockTableTests
                          PoolBlockTable.Default.GetBlockType("LockManager::GetLockBlocks")));
 
     [Fact]
+    public void The_HoBt_Factory_Hands_Out_Visible_HoBts_From_A_Free_List()
+        => Assert.Equal("VisibleHoBt", PoolBlockTable.Default.GetBlockType("HoBtFactory::GetFreeHoBt"));
+
+    [Fact]
     public void A_Symbol_The_Table_Names_Is_A_Pool_Function_Handing_Out_Its_Type()
     {
         var table = Read($"{LockBlocks}|Lock");

@@ -3,6 +3,7 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
+using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 using static InternalsViewer.Query.FullTrace.Tests.Compilation.Tree.TreeScenarioHelper;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Compilation.Tree.Definitions;
@@ -112,6 +113,23 @@ public class TraceCompileDefinitionTests
     }
 
     [Theory]
+    [InlineData("Position:Left", TraceCompileBoxPosition.Left)]
+    [InlineData("Position:Right", TraceCompileBoxPosition.Right)]
+    [InlineData("Position:Bottom", TraceCompileBoxPosition.Bottom)]
+    [InlineData("Own,Container", TraceCompileBoxPosition.Bottom)]
+    public void A_Position_Rule_Puts_What_Its_Field_Leads_To_On_That_Side_For_Its_Class_And_Derived_Classes(
+        string rule,
+        TraceCompileBoxPosition expected)
+    {
+        var definition = Rules($"Field|TestObject|Test Field|{rule}");
+
+        Assert.Equal((expected, expected, TraceCompileBoxPosition.Bottom),
+                     (definition.GetBoxPosition(["TestObject"], "Test Field"),
+                      definition.GetBoxPosition(["TestDerived", "TestObject"], "Test Field"),
+                      definition.GetBoxPosition(["TestObject"], "Other Field")));
+    }
+
+    [Theory]
     [InlineData("Embed")]
     [InlineData("Own")]
     [InlineData("Collapse")]
@@ -159,6 +177,7 @@ public class TraceCompileDefinitionTests
     [InlineData("Field|TestObject|Test Field|On", false)]
     [InlineData("Field|TestObject|Test Field|Property", false)]
     [InlineData("Field|TestObject|Test Field|Own", false)]
+    [InlineData("Field|TestObject|Test Field|Position:Right", false)]
     [InlineData("Field|TestObject|Test Field|Optional", true)]
     [InlineData("Field|TestObject|Test Field|Skip:Execution Setup", true)]
     [InlineData("Field|TestObject|Other Field|On", true)]
@@ -286,12 +305,42 @@ public class TraceCompileDefinitionTests
     public void A_Container_Line_Gives_The_Container_Its_Title_Colour_And_Icon(string line, string? title, string? colour, string? icon)
         => Assert.Equal(new TraceCompileDefinition.ContainerRule(title, colour, icon), Rules(line).GetContainer(["TestObject"]));
 
+    [Fact]
+    public void A_Container_Line_With_A_Badge_Gives_The_Container_That_Badge_In_Its_Stage()
+    {
+        var container = Rules("Container|TestObject|Title|||Test Badge|Execution").GetContainer(["TestObject"]);
+
+        Assert.Equal(("Title", "Test Badge", ObjectStage.Execution),
+                     container is { Badge: { } badge } ? (container.Title, badge.Name, badge.Stage) : default);
+    }
+
+    [Fact]
+    public void A_Hide_Badge_Line_Hides_That_Badge_Only()
+    {
+        var definition = Rules("Hide Badge|Test Badge");
+
+        Assert.Equal((true, false), (definition.IsBadgeHidden("Test Badge"), definition.IsBadgeHidden("Other Badge")));
+    }
+
+    [Theory]
+    [InlineData("Hide Badge|")]
+    [InlineData("Hide Badge|Test Badge|Execution")]
+    public void A_Hide_Badge_Line_It_Cannot_Read_Is_Refused(string line)
+        => Assert.Contains(line,
+                           Assert.Throws<InvalidDataException>(() => Read($"Version|All
+{line}
+")).Message);
+
     [Theory]
     [InlineData("Container|TestObject|Title|FCF0F0|Database")]
     [InlineData("Container|TestObject|Title|#FCF0F|Database")]
     [InlineData("Container|TestObject|Title|#FCF0FG|Database")]
     [InlineData("Container|TestObject|Title|#FCF0F0")]
     [InlineData("Container|TestObject|Title")]
+    [InlineData("Container|TestObject|Title|||Test Badge")]
+    [InlineData("Container|TestObject|Title|||Test Badge|")]
+    [InlineData("Container|TestObject|Title|||Test Badge|Nowhere")]
+    [InlineData("Container|TestObject|Title||||Execution")]
     public void A_Container_Line_It_Cannot_Read_Is_Refused(string line)
         => Assert.Contains(line,
                            Assert.Throws<InvalidDataException>(() => Read($"Version|All\n{line}\n")).Message);
@@ -581,6 +630,8 @@ public class TraceCompileDefinitionTests
     [InlineData("Field|TestObject|Test Field|Owned")]
     [InlineData("Field|TestObject|Test Field|Own:Query Run")]
     [InlineData("Field|TestObject|Test Field|Used")]
+    [InlineData("Field|TestObject|Test Field|Position")]
+    [InlineData("Field|TestObject|Test Field|Position:Top")]
     [InlineData("Field|TestObject|Test Field")]
     [InlineData("Own|TestObject|Test Field")]
     public void A_Field_Rule_It_Cannot_Read_Is_Refused(string line)

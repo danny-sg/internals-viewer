@@ -290,6 +290,8 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
     public TraceCompileDirection GetDirection(int root)
         => Definition.GetDirection(root == AllStages ? null : Stages[root].Name);
 
+    public bool IsBadgeHidden(string badge) => Definition.IsBadgeHidden(badge);
+
     public int GetStage(TracePosition position)
     {
         var found = NoStage;

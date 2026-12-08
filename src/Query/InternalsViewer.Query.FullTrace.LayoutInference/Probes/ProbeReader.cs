@@ -11,7 +11,6 @@ internal static partial class ProbeReader
 
     private const string FindKey = "Find";
 
-    private const string ClearBufferPoolKey = "Clear Buffer Pool";
 
     private const string ClassMarker = "in ";
 
@@ -68,8 +67,6 @@ internal static partial class ProbeReader
 
             var finds = new List<ProbeFind>();
 
-            var isClearBufferPool = false;
-
             var sql = new StringBuilder();
 
             foreach (var line in batch.Split(LineEnd).Select(l => l.TrimEnd(CarriageReturn)))
@@ -101,10 +98,6 @@ internal static partial class ProbeReader
                         finds.Add(ReadFind(path, value));
                         break;
 
-                    case ClearBufferPoolKey when separator < 0:
-                        isClearBufferPool = true;
-                        break;
-
                     default:
                         throw new ProbeException($"Unknown directive in {path}: {text}");
                 }
@@ -122,7 +115,7 @@ internal static partial class ProbeReader
                 throw new ProbeException($"Probe {name} in {path} has no query");
             }
 
-            yield return new Probe(name, path, sqlText, finds, isClearBufferPool);
+            yield return new Probe(name, path, sqlText, finds);
         }
     }
 

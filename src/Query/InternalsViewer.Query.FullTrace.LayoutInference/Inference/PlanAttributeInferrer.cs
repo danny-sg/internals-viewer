@@ -37,6 +37,8 @@ internal sealed class PlanAttributeInferrer(InferenceDefinition definition, Layo
 
     private const string BitmapFormat = "{0:byte:bitmap}";
 
+    private const string MergedReadText = "In A Merged Read";
+
     private static readonly int[] Widths = [sizeof(long), sizeof(int), sizeof(short)];
 
     private static readonly char[] ReservedCharacters = [';', '=', '[', ']', '{', '}', '|'];
@@ -323,9 +325,9 @@ internal sealed class PlanAttributeInferrer(InferenceDefinition definition, Layo
 
     private IEnumerable<string> GetLinks(Correlation correlation, List<Correlation> all, PlanNodeClassEvidence item)
     {
-        var readers = GetFunctions(item.Reads, correlation).ToHashSet(StringComparer.Ordinal);
+        var readers = GetReaders(item.Reads, correlation);
 
-        var writers = GetFunctions(item.Writes, correlation).ToHashSet(StringComparer.Ordinal);
+        var writers = GetFunctions(item.Writes, correlation);
 
         var others = all.Where(c => c.Attribute == correlation.Attribute && c.ClassName != correlation.ClassName)
                         .OrderBy(c => c.ClassName, StringComparer.Ordinal)
@@ -337,17 +339,40 @@ internal sealed class PlanAttributeInferrer(InferenceDefinition definition, Layo
 
             var location = $"{other.ClassName} {LayoutText.Hex(other.Offset)}";
 
-            if (GetFunctions(target.Writes, other).FirstOrDefault(readers.Contains) is { } passedTo)
+            if (GetLink(GetFunctions(target.Writes, other), readers) is { } passedTo)
             {
                 yield return $"Passed To {location} By {passedTo}";
             }
 
-            if (GetFunctions(target.Reads, other).FirstOrDefault(writers.Contains) is { } passedFrom)
+            if (GetLink(writers, GetReaders(target.Reads, other)) is { } passedFrom)
             {
                 yield return $"Passed From {location} By {passedFrom}";
             }
         }
     }
+
+    private static Dictionary<string, bool> GetReaders(HashSet<FieldAccess> reads, Correlation correlation)
+    {
+        var readers = new Dictionary<string, bool>(StringComparer.Ordinal);
+
+        foreach (var read in reads)
+        {
+            var isCovered = read.Covers(correlation.Offset, correlation.Size);
+
+            if (isCovered || read.Spans(correlation.Offset, correlation.Size))
+            {
+                readers[read.Function] = isCovered || readers.GetValueOrDefault(read.Function);
+            }
+        }
+
+        return readers;
+    }
+
+    private static string? GetLink(List<string> writers, Dictionary<string, bool> readers)
+        => writers.Where(readers.ContainsKey)
+                  .OrderByDescending(f => readers[f])
+                  .Select(f => readers[f] ? f : $"{f} {MergedReadText}")
+                  .FirstOrDefault();
 
     private string GetFormat(Correlation correlation)
     {

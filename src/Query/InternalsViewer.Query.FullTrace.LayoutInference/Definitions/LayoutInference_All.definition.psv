@@ -63,6 +63,9 @@ Version|All
 # Plan Node Link|<Class Pattern>|<Pointer Field>
 #     an object whose class matches Class Pattern belongs to the plan node of the Plan Node object its Pointer Field
 #     points to, such as an iterator, so its fields are compared with that node's flags and words too.
+# Plan Flag|<Attribute Pattern>
+#     an attribute matching Attribute Pattern is a flag, such as ForceSeek. Plans write a flag as true or false, or as 1
+#     or 0, and both are compared as Yes or No. Without the rule a 1 or 0 is taken for a number and left out.
 # Plan Minimum Traces|<Count>
 #     a flag or word is only compared once each of its values has been seen in Count traces, so a field that only
 #     differs in one query is not taken for one that follows the flag.
@@ -335,4 +338,27 @@ Plan Minimum Double|10
 Plan Minimum Digits|3
 Plan Node|CXte*|Node Id
 Plan Node Link|CQScan*|Plan Object
+Plan Flag|Parallel
+Plan Flag|Partitioned
+Plan Flag|IsAdaptive
+Plan Flag|Lookup
+Plan Flag|Ordered
+Plan Flag|ForcedIndex
+Plan Flag|ForceSeek
+Plan Flag|ForceScan
+Plan Flag|NoExpandHint
+Plan Flag|DynamicSeek
+Plan Flag|RowCount
+Plan Flag|IsPercent
+Plan Flag|WithTies
+Plan Flag|Distinct
+Plan Flag|BitmapCreator
+Plan Flag|Optimized
+Plan Flag|WithOrderedPrefetch
+Plan Flag|WithUnorderedPrefetch
+Plan Flag|ManyToMany
+Plan Flag|ComputeSequence
+Plan Flag|Stack
+Plan Flag|StartupExpression
+Plan Flag|DMLRequestSort
 Plan Minimum Traces|2

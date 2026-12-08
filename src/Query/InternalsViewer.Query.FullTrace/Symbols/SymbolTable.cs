@@ -33,9 +33,6 @@ namespace InternalsViewer.Query.FullTrace.Symbols;
 /// as UTF-8 bytes of 128 symbols per chunk, with an array of start offsets for each field in the chunk. Chunks are compressed with ZLib to
 /// reduce memory usage.
 ///
-/// 
-///
-///
 ///  DG
 /// </remarks>
 internal sealed class SymbolTable

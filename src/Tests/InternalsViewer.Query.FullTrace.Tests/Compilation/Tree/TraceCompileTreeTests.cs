@@ -5566,6 +5566,23 @@ public class TraceCompileTreeTests
     }
 
     [Fact]
+    public void A_Container_Line_With_A_Badge_Gives_The_Object_That_Starts_The_Container_Its_Badge()
+    {
+        var nodes = BuildRowsetGroup("Container|TestRowset|{Value?'Rowset'}|#FCF0F0|Database|Test Badge|Storage")
+                    .GetSnapshot(At(160), 1)
+                    .Nodes;
+
+        var rowset = nodes.Single(n => n.Address == Rowset);
+
+        Assert.Equal(("Test Badge", ObjectStage.Storage, true),
+                     (rowset.ContainerBadge?.Name, rowset.ContainerBadge?.Stage ?? default, nodes.Single(n => n.Address == DataSetSession).ContainerBadge is null));
+    }
+
+    [Fact]
+    public void A_Hide_Badge_Line_Hides_The_Badge_In_The_Tree()
+        => Assert.Equal((true, false), (BuildRowsetGroup("Hide Badge|Test Badge").IsBadgeHidden("Test Badge"), BuildRowsetGroup().IsBadgeHidden("Test Badge")));
+
+    [Fact]
     public void A_Container_Line_Titles_Its_Container_With_Its_Fallback_When_The_Object_Has_No_Name()
     {
         var rowset = BuildRowsetGroup().GetSnapshot(At(160), 1).Nodes.Single(n => n.Address == Rowset);
@@ -5762,7 +5779,7 @@ public class TraceCompileTreeTests
                                       definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules]));
     }
 
-    private static TraceCompileTree BuildRowsetGroup()
+    private static TraceCompileTree BuildRowsetGroup(params string[] rules)
     {
         const ulong Row = RowScanner + 0xB0;
 
@@ -5796,7 +5813,19 @@ public class TraceCompileTreeTests
                                       [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                       [Construct(Iterator, "TestFetchScan", 140)],
                                       (a, _) => classes.GetValueOrDefault(a),
-                                      definition: Rules([.. FetchRules, .. IndexRules]));
+                                      definition: Rules([.. FetchRules, .. IndexRules, .. rules]));
+    }
+
+    [Theory]
+    [InlineData("Position:Right", TraceCompileBoxPosition.Right)]
+    [InlineData("Position:Left", TraceCompileBoxPosition.Left)]
+    [InlineData("On", TraceCompileBoxPosition.Bottom)]
+    public void An_Object_Takes_The_Position_The_Field_That_Leads_To_It_Names(string rule, TraceCompileBoxPosition expected)
+    {
+        var nodes = BuildRowsetGroup($"Field|TestIndexSession|Row Scanner|{rule}").GetSnapshot(At(160), 1).Nodes;
+
+        Assert.Equal((expected, TraceCompileBoxPosition.Bottom),
+                     (nodes.Single(n => n.Address == RowScanner).BoxPosition, nodes.Single(n => n.Address == DataSetSession).BoxPosition));
     }
 
     [Theory]

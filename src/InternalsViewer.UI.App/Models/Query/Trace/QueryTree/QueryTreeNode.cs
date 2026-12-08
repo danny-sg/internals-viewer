@@ -77,6 +77,8 @@ public sealed class QueryTreeNode
 
     public Color? ContainerColour { get; init; }
 
+    public QueryTreeBadge? ContainerBadge { get; init; }
+
     public string? Align { get; init; }
 
     public double Height { get; set; }

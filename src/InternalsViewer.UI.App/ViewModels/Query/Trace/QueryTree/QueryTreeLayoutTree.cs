@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.Enums;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
 
@@ -48,6 +49,8 @@ internal sealed class QueryTreeLayoutTree
 
                 node.Placement = isOutput ? QueryTreePlacement.Output
                     : corners.Contains(node.Node.Id) ? QueryTreePlacement.Corner
+                    : items[index].BoxPosition == QueryTreeBoxPosition.Left ? QueryTreePlacement.Left
+                    : items[index].BoxPosition == QueryTreeBoxPosition.Right ? QueryTreePlacement.Side
                     : isBelow ? QueryTreePlacement.Below
                     : QueryTreePlacement.Side;
             }

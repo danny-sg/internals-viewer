@@ -45,6 +45,8 @@ internal sealed class InferenceDefinition
 
     private const string PlanNodeLinkKey = "Plan Node Link";
 
+    private const string PlanFlagKey = "Plan Flag";
+
     private const string PlanMinimumTracesKey = "Plan Minimum Traces";
 
     private const char PatternSeparator = ',';
@@ -84,6 +86,7 @@ internal sealed class InferenceDefinition
                                 int planMinimumDigits,
                                 List<PlanNodeRule> planNodes,
                                 List<PlanNodeRule> planNodeLinks,
+                                List<GlobPattern> planFlags,
                                 int planMinimumTraces)
     {
         Names = names;
@@ -123,6 +126,8 @@ internal sealed class InferenceDefinition
         PlanNodes = planNodes;
 
         PlanNodeLinks = planNodeLinks;
+
+        PlanFlags = planFlags;
 
         PlanMinimumTraces = planMinimumTraces;
     }
@@ -169,6 +174,8 @@ internal sealed class InferenceDefinition
 
     private List<PlanNodeRule> PlanNodeLinks { get; }
 
+    private List<GlobPattern> PlanFlags { get; }
+
     public static InferenceDefinition Read(string path)
     {
         var names = new List<NameRule>();
@@ -208,6 +215,8 @@ internal sealed class InferenceDefinition
         var planNodes = new List<PlanNodeRule>();
 
         var planNodeLinks = new List<PlanNodeRule>();
+
+        var planFlags = new List<GlobPattern>();
 
         int? planMinimumTraces = null;
 
@@ -298,6 +307,10 @@ internal sealed class InferenceDefinition
                     planNodeLinks.Add(new PlanNodeRule(GlobPattern.Parse(columns[1]), columns[2]));
                     break;
 
+                case PlanFlagKey when columns.Length == WordColumnCount:
+                    planFlags.Add(GlobPattern.Parse(columns[1]));
+                    break;
+
                 case PlanMinimumTracesKey when columns.Length == WordColumnCount:
                     planMinimumTraces = int.Parse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture);
                     break;
@@ -326,6 +339,7 @@ internal sealed class InferenceDefinition
                                        planMinimumDigits ?? throw GetMissingRule(path, PlanMinimumDigitsKey),
                                        planNodes,
                                        planNodeLinks,
+                                       planFlags,
                                        planMinimumTraces ?? throw GetMissingRule(path, PlanMinimumTracesKey));
     }
 
@@ -391,6 +405,8 @@ internal sealed class InferenceDefinition
     public string? GetPlanNodeField(string className) => PlanNodes.Find(r => r.Class.Matches(className))?.Field;
 
     public string? GetPlanNodeLinkField(string className) => PlanNodeLinks.Find(r => r.Class.Matches(className))?.Field;
+
+    public bool IsPlanFlag(string attribute) => PlanFlags.Exists(p => p.Matches(attribute));
 
     private string? GetActedType(string function, List<string> verbs)
     {

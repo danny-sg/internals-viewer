@@ -4,6 +4,7 @@ using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
+using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 
@@ -117,11 +118,17 @@ internal sealed partial class TraceCompileDefinition
 
     private const int StyledContainerColumnCount = 5;
 
+    private const int BadgedContainerColumnCount = 7;
+
+    private const string HideBadgeKey = "Hide Badge";
+
     private const char ColourMark = '#';
 
     private const int ColourDigitCount = 6;
 
     private const string NestKey = "Nest";
+
+    private const string PositionKey = "Position";
 
     private const int RoleColumnCount = 4;
 
@@ -339,6 +346,8 @@ internal sealed partial class TraceCompileDefinition
 
     private HashSet<(string Stage, string Class)> Hidden { get; } = [];
 
+    private HashSet<string> HiddenBadges { get; } = [];
+
     private Dictionary<string, string> Tokens { get; } = [];
 
     private Dictionary<string, TraceCompileNodeType> Starts { get; } = [];
@@ -352,6 +361,8 @@ internal sealed partial class TraceCompileDefinition
     private Dictionary<string, ContainerRule> Containers { get; } = [];
 
     private Dictionary<(string Class, string Field), string> Nests { get; } = [];
+
+    private Dictionary<(string Class, string Field), TraceCompileBoxPosition> BoxPositions { get; } = [];
 
     private Dictionary<string, (string Type, string Details)> Types { get; } = [];
 
@@ -432,6 +443,8 @@ internal sealed partial class TraceCompileDefinition
     public bool IsHolder(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.Holds);
 
     public bool IsContainer(IEnumerable<string> classNames) => classNames.Any(Containers.ContainsKey);
+
+    public bool IsBadgeHidden(string badge) => HiddenBadges.Contains(badge);
 
     public ContainerRule? GetContainer(IEnumerable<string> classNames) => Find(Containers, classNames);
 
@@ -574,6 +587,19 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsBottomRight(IEnumerable<string> classNames, string field)
         => Has(classNames, field, TraceCompileFieldFlags.BottomRight);
+
+    public TraceCompileBoxPosition GetBoxPosition(IEnumerable<string> classNames, string field)
+    {
+        foreach (var className in classNames)
+        {
+            if (BoxPositions.TryGetValue((className, field), out var position))
+            {
+                return position;
+            }
+        }
+
+        return TraceCompileBoxPosition.Bottom;
+    }
 
     public bool IsSender(IEnumerable<string> classNames) => classNames.Any(Senders.Contains);
 
@@ -813,6 +839,17 @@ internal sealed partial class TraceCompileDefinition
                 Containers[columns[1]] = new ContainerRule(GetOptional(columns[2]),
                                                            ReadColour(line, columns[3]),
                                                            GetOptional(columns[4]));
+                break;
+
+            case ContainerKey when columns.Length == BadgedContainerColumnCount:
+                Containers[columns[1]] = new ContainerRule(GetOptional(columns[2]),
+                                                           ReadColour(line, columns[3]),
+                                                           GetOptional(columns[4]),
+                                                           ReadBadge(line, columns[5], columns[6]));
+                break;
+
+            case HideBadgeKey when columns.Length == KeyColumnCount && columns[1].Length > 0:
+                HiddenBadges.Add(columns[1]);
                 break;
 
             case DirectionKey when columns.Length == StageRuleColumnCount:
@@ -1073,6 +1110,10 @@ internal sealed partial class TraceCompileDefinition
                 Panels[(className, field)] = new PanelRule(name, endField);
                 break;
 
+            case [PositionKey, var side] when TryReadFlag(side, out TraceCompileBoxPosition position):
+                BoxPositions[(className, field)] = position;
+                break;
+
             case [var key] when TryReadFlag(key, out TraceCompileFieldFlags flag):
                 FieldFlags[(className, field)] = FieldFlags.GetValueOrDefault((className, field)) | flag;
                 break;
@@ -1101,7 +1142,10 @@ internal sealed partial class TraceCompileDefinition
         => classNames.Any(c => FieldFlags.GetValueOrDefault((c, field)).HasFlag(flag));
 
     private bool IsObjectField(IEnumerable<string> classNames, string field)
-        => classNames.Any(c => Nests.ContainsKey((c, field)) || Panels.ContainsKey((c, field)) || FieldFlags.ContainsKey((c, field)));
+        => classNames.Any(c => Nests.ContainsKey((c, field))
+                               || Panels.ContainsKey((c, field))
+                               || BoxPositions.ContainsKey((c, field))
+                               || FieldFlags.ContainsKey((c, field)));
 
     private static T? Find<T>(Dictionary<string, T> rules, IEnumerable<string> classNames) where T : class
         => classNames.Select(c => rules.GetValueOrDefault(c)).FirstOrDefault(r => r is not null);
@@ -1158,6 +1202,11 @@ internal sealed partial class TraceCompileDefinition
               && uint.TryParse(digits, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)
                 ? text
                 : throw Refuse(line);
+
+    private static ObjectBadge ReadBadge(string line, string name, string stage)
+        => name.Length > 0 && TryReadFlag(stage, out ObjectStage value)
+            ? ObjectCategoryTable.Default.GetBadge(name, value)
+            : throw Refuse(line);
 
     private static InvalidDataException Refuse(string line)
         => new($"{DefinitionFile.GetFileName(TreeFileType)} has a line it cannot read: {line}");
@@ -1224,7 +1273,7 @@ internal sealed partial class TraceCompileDefinition
 
     internal sealed record PanelRule(string Name, string EndField);
 
-    internal sealed record ContainerRule(string? Title, string? Colour, string? Icon);
+    internal sealed record ContainerRule(string? Title, string? Colour, string? Icon, ObjectBadge? Badge = null);
 
     internal sealed record FillValuesRule(string TypeField, int Stride, string? DetailsField = null);
 

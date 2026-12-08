@@ -898,7 +898,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                               GetParent(snapshot),
                                               isMoved ? -1 : plan.Anchors.GetValueOrDefault(snapshot.Key, -1),
                                               !isMoved && snapshot.IsOwned,
-                                              !isMoved && snapshot.IsOwned && snapshot.IsInput));
+                                              !isMoved && snapshot.IsOwned && snapshot.IsInput,
+                                              isMoved ? QueryTreeBoxPosition.Bottom : GetBoxPosition(snapshot.BoxPosition)));
         }
 
         var names = snapshots.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
@@ -1061,6 +1062,14 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     private static QueryTreeDirection GetDirection(TraceCompileTree tree, int root)
         => tree.GetDirection(root) == TraceCompileDirection.LeftRight ? QueryTreeDirection.LeftRight : QueryTreeDirection.TopDown;
+
+    private static QueryTreeBoxPosition GetBoxPosition(TraceCompileBoxPosition position)
+        => position switch
+        {
+            TraceCompileBoxPosition.Left => QueryTreeBoxPosition.Left,
+            TraceCompileBoxPosition.Right => QueryTreeBoxPosition.Right,
+            _ => QueryTreeBoxPosition.Bottom
+        };
 
     private static Dictionary<long, long> GetOwners(IReadOnlyList<TraceCompileSnapshotNode> snapshots)
     {
@@ -1225,8 +1234,9 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             Panel = snapshot.PanelRoot,
             Container = snapshot.Container ?? (plan is null ? null : snapshot.Key),
             ContainerColour = ColourHelpers.FromHex(snapshot.ContainerColour),
+            ContainerBadge = snapshot.ContainerBadge is { } containerBadge ? GetBadge(containerBadge) : null,
             Align = snapshot.Align,
-            Badges = GetBadges(snapshot.Name),
+            Badges = GetBadges(tree, snapshot.Name),
             ToolTip = string.Join(Environment.NewLine, GetToolTipLines(snapshot, wasName).Where(l => l.Length > 0)),
             IsNew = isNew,
             IsCollapsed = isCollapsed,
@@ -1274,14 +1284,15 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             snapshot.FromPosition.IsKnown ? ConstructedAtPrefix + snapshot.FromPosition : string.Empty
         ];
 
-    private QueryTreeBadge[] GetBadges(string className)
-        => Badges.GetOrAdd(className,
-                           c => [.. ObjectCategoryTable.Default
-                                                       .GetBadges(c)
-                                                       .Select(b => new QueryTreeBadge(b.Name,
-                                                                                       ObjectBadgeBrush.GetColour(b.Stage,
-                                                                                                                  b.Index,
-                                                                                                                  b.Count)))]);
+    private static QueryTreeBadge GetBadge(ObjectBadge badge)
+        => new(badge.Name, ObjectBadgeBrush.GetColour(badge.Stage, badge.Index, badge.Count));
+
+    private QueryTreeBadge[] GetBadges(TraceCompileTree tree, string className)
+    {
+        var badges = Badges.GetOrAdd(className, c => [.. ObjectCategoryTable.Default.GetBadges(c).Select(GetBadge)]);
+
+        return Array.Exists(badges, b => tree.IsBadgeHidden(b.Name)) ? [.. badges.Where(b => !tree.IsBadgeHidden(b.Name))] : badges;
+    }
 
     private static string GetStatus(TraceCompileTree tree, TracePosition at)
     {

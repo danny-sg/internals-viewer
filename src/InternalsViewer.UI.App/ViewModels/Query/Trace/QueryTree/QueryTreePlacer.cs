@@ -58,6 +58,11 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
         {
             PlaceSide(node, side, left + node.GetSideColumn(side) + node.SideShift);
         }
+
+        if (node.GetLeftSide() is { Count: > 0 } leftSide)
+        {
+            PlaceLeftSide(node, leftSide, left - node.GetSideGap(leftSide));
+        }
     }
 
     public T PlaceTrial<T>(QueryTreeLayoutNode node, Func<T> read)
@@ -332,6 +337,68 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                 var toY = target.Y + GetTitleMiddle(target);
 
                 var branch = new QueryTreeLine(lane, toY, target.X, toY);
+
+                Scene.Lines.Add(branch);
+
+                AddConnection(parent, row, target, stub, new QueryTreeLine(lane, fromY, lane, toY), branch);
+            }
+        }
+    }
+
+    private void PlaceLeftSide(QueryTreeLayoutNode node, List<QueryTreeLayoutNode> side, double column)
+    {
+        var parent = node.Node;
+
+        var tops = node.GetSideTops(side);
+
+        for (var index = 0; index < side.Count; index++)
+        {
+            Place(side[index], column - side[index].Width, parent.Y + tops[index]);
+        }
+
+        var lanes = 0;
+
+        foreach (var members in GetRowSets(side))
+        {
+            var row = members[0].Row;
+
+            lanes++;
+
+            var lane = column + node.GetFirstLane() + (lanes - 1) * LinkGap;
+
+            var fromY = parent.Y + GetRowMiddle(parent, row);
+
+            if (members is [var only] && Math.Abs(only.Node.Y + GetTitleMiddle(only.Node) - fromY) <= Tolerance)
+            {
+                var straight = new QueryTreeLine(parent.X, fromY, only.Node.X + only.Node.Width, fromY);
+
+                Scene.Lines.Add(straight);
+
+                AddConnection(parent, row, only.Node, straight);
+
+                continue;
+            }
+
+            var stub = new QueryTreeLine(parent.X, fromY, lane, fromY);
+
+            var top = Math.Min(fromY, members.Min(m => m.Node.Y + GetTitleMiddle(m.Node)));
+
+            var bottom = Math.Max(fromY, members.Max(m => m.Node.Y + GetTitleMiddle(m.Node)));
+
+            Scene.Lines.Add(stub);
+
+            if (bottom - top > Tolerance)
+            {
+                Scene.Lines.Add(new QueryTreeLine(lane, top, lane, bottom));
+            }
+
+            foreach (var member in members)
+            {
+                var target = member.Node;
+
+                var toY = target.Y + GetTitleMiddle(target);
+
+                var branch = new QueryTreeLine(lane, toY, target.X + target.Width, toY);
 
                 Scene.Lines.Add(branch);
 

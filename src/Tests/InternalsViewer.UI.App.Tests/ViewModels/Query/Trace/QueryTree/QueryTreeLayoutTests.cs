@@ -516,6 +516,64 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Box_Positioned_Right_Sits_Beside_Its_Owner_And_What_Hangs_Below_It_Inside_Their_Container()
+    {
+        static QueryTreeNode Member(int id, string name, params string[] rows) => new()
+        {
+            Id = id,
+            Name = name,
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [.. rows.Select(r => new QueryTreeRow { Name = r })]
+        };
+
+        var session = Member(2, "IndexDataSetSession", "Row Scanner", "Shared HoBt");
+
+        var scanner = Member(3, "IndexRowScanner With A Long Name That Reaches Past Its Owner", "Current Row");
+
+        var hobt = Member(4, "VisibleHoBt", "First Page");
+
+        var scene = Build([new(Member(1, "RowsetNewSS", "Session"), -1),
+                           new(session, 1, 0, IsOwned: true),
+                           new(scanner, 2, 0, IsOwned: true),
+                           new(hobt, 2, 1, BoxPosition: QueryTreeBoxPosition.Right)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var container = scene.Containers.Single(c => c.Node == 1);
+
+        var level = session.Y + QueryTreeGeometry.GetRowMiddle(session, 1) - (hobt.Y + QueryTreeGeometry.GetTitleMiddle(hobt));
+
+        Assert.Equal((true, true, true),
+                     (hobt.X > Math.Max(session.X + session.Width, scanner.X + scanner.Width),
+                      Math.Abs(level) < 0.001,
+                      hobt.X + hobt.Width <= container.X + container.Width));
+    }
+
+    [Fact]
+    public void A_Box_Positioned_Left_Sits_Left_Of_Its_Owner_Level_With_Its_Row()
+    {
+        var owner = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Row Scanner" }, new QueryTreeRow { Name = "Shared HoBt" }]
+        };
+
+        var hobt = Node(1);
+
+        var scene = Build([new(owner, -1), new(hobt, 0, 1, BoxPosition: QueryTreeBoxPosition.Left)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var lines = scene.Connections.Single().Lines;
+
+        var level = owner.Y + QueryTreeGeometry.GetRowMiddle(owner, 1) - (hobt.Y + QueryTreeGeometry.GetTitleMiddle(hobt));
+
+        Assert.Equal((true, true, owner.X, hobt.X + hobt.Width),
+                     (hobt.X + hobt.Width < owner.X, Math.Abs(level) < 0.001, lines[0].X1, lines[^1].X2));
+    }
+
+    [Fact]
     public void Separate_Roots_Are_Stacked_In_Left_Right()
     {
         var scene = Build([Item(0, -1), Item(1, -1)], direction: QueryTreeDirection.LeftRight);
@@ -1387,6 +1445,36 @@ public class QueryTreeLayoutTests
         var panel = scene.Containers.Single();
 
         Assert.Equal(("Query Output", true, true), (panel.Operator, panel.IsPanel, panel.Toggle is not null));
+    }
+
+    [Fact]
+    public void A_Container_Takes_The_Badge_Of_The_Object_That_Starts_It()
+    {
+        var badge = new QueryTreeBadge("Storage Engine", Windows.UI.Color.FromArgb(0xFF, 0x06, 0x00, 0xA0));
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Operator = "Rowset",
+            Container = 1,
+            ContainerBadge = badge,
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Container = 1,
+            ContainerBadge = new QueryTreeBadge("Other Badge", Windows.UI.Color.FromArgb(0xFF, 0, 0, 0))
+        };
+
+        var scene = Build([new(rowset, -1), new(session, 1, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+
+        Assert.Equal(badge, scene.Containers.Single().Badge);
     }
 
     [Fact]

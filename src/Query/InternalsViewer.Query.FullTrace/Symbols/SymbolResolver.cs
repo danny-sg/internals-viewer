@@ -50,7 +50,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
 
     private ConcurrentDictionary<string, DiaResolver> ResolverCache { get; } = new();
 
-    private HashSet<string> UnknownSymbolSet { get; } = new(StringComparer.Ordinal);
+    private HashSet<string> UnknownSymbolSet { get; } = [with(StringComparer.Ordinal)];
 
     private bool IsDisposed { get; set; }
 
@@ -219,7 +219,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
 
     public void ResolveSignatures(IEnumerable<CallTreeFrame> frames)
     {
-        var functions = frames.Where(f => f.Function is { Signature: null } && f.Module.HasSymbols)
+        var functions = frames.Where(f => f is { Function: { Signature: null }, Module.HasSymbols: true })
                               .GroupBy(f => (f.Module.Pdb, f.Module.Guid, f.Module.Age, Rva: GetFunctionRva(f)));
 
         foreach (var function in functions)

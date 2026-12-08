@@ -67,6 +67,12 @@ WHERE  Category > 3
 ORDER BY Category;
 GO
 
+-- # Probe: Top With Ties Two Columns
+SELECT TOP (5) WITH TIES TextField, Id
+FROM   dbo.ClusteredTable
+ORDER BY TextField, Id;
+GO
+
 -- # Probe: Top Percent
 SELECT TOP (10) PERCENT Id, TextField
 FROM   dbo.ClusteredTable;

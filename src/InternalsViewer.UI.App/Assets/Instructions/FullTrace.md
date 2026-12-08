@@ -27,8 +27,8 @@ A recording has no clock, so the Timeline, Events and Allocations panes are hidd
 ## On Execute
 
 1. A User Account Control prompt starts the recorder
-2. Unless **Clear Buffer Pool** is on, the query runs once untraced and is rolled back, so reading pages from disk and
-   compiling the plan stay out of the recording
+2. The query's database is taken offline and back online, ending every other connection to it, so what SQL Server holds
+   in memory for it is built again inside the recording. **Clear Buffer Pool** is always on for Full Trace
 3. The query runs under the recorder
 4. The SQL Server service is restarted to detach the recorder, dropping every connection to it
 5. The results and plan appear, and the recording loads in the background. The Call Tree shows its progress, with a

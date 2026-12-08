@@ -2259,6 +2259,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 IsFromHeader = field is not null && Definition.IsFromHeader(parentClasses, field),
                 IsObjectLink = field is not null && Definition.IsObjectLink(parentClasses, field),
                 IsBottomRight = field is not null && Definition.IsBottomRight(parentClasses, field),
+                BoxPosition = field is not null ? Definition.GetBoxPosition(parentClasses, field) : TraceCompileBoxPosition.Bottom,
                 IsOutput = item.IsOutput,
                 IsDetached = Detached.Contains(item.Key),
                 FillLabels = item.FillLabels,
@@ -2274,6 +2275,7 @@ internal abstract partial class TraceCompileSnapshotBuilder(TraceCompileTree tre
                 ContainerTitle = containerRule?.Title is { } containerTitle ? TraceCompileDefinition.Format(containerTitle, GetKey) : null,
                 ContainerColour = containerRule?.Colour,
                 ContainerIcon = containerRule?.Icon,
+                ContainerBadge = containerRule?.Badge,
                 PanelRoot = panel?.Root
             });
 

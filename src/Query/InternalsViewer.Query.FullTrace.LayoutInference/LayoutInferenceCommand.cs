@@ -155,7 +155,7 @@ internal static class LayoutInferenceCommand
 
             new EvidenceCollector(result, evidence, [.. known, .. planValues], classifier, functions).Collect(traceName);
 
-            var nodes = PlanNodeReader.Read(plans);
+            var nodes = PlanNodeReader.Read(plans, definition);
 
             var (objectCount, repeatedCount) = new PlanNodeCollector(result, definition, evidence, classifier, functions, nodes).Collect(traceName);
 

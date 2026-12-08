@@ -1,5 +1,6 @@
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Symbols.Categories;
 
 namespace InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 
@@ -96,6 +97,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public bool IsBottomRight { get; init; }
 
+    public TraceCompileBoxPosition BoxPosition { get; init; }
+
     public bool IsOutput { get; init; }
 
     public bool IsDetached { get; init; }
@@ -117,6 +120,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public string? ContainerColour { get; init; }
 
     public string? ContainerIcon { get; init; }
+
+    public ObjectBadge? ContainerBadge { get; init; }
 
     public string? ValueType { get; init; }
 

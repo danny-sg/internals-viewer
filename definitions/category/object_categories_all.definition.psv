@@ -237,6 +237,7 @@ IndexPageManager|Storage Engine|Storage
 KeyRangeObject|Storage Engine|Storage
 HoBt*|Storage Engine|Storage
 VisibleHoBt|Storage Engine|Storage
+CacheOnlyHoBt|Storage Engine|Storage
 CTreeHandle|Storage Engine|Storage
 AllocationCaches*|Storage Engine|Storage
 PageCache|Storage Engine|Storage
@@ -271,6 +272,7 @@ IndexPageManager|B-Tree|Storage
 KeyRangeObject|B-Tree|Storage
 HoBt*|HoBt|Storage
 VisibleHoBt|HoBt|Storage
+CacheOnlyHoBt|HoBt|Storage
 CTreeHandle|HoBt|Storage
 AllocationCaches*|Allocation Cache|Storage
 PageCache|Allocation Cache|Storage

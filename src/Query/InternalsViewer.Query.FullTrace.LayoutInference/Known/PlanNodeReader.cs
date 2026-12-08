@@ -12,7 +12,15 @@ internal static class PlanNodeReader
 
     private const string HexPrefix = "0x";
 
-    public static Dictionary<int, PlanNode> Read(List<ExecutionPlan> plans)
+    private const string TrueText = "true";
+
+    private const string FalseText = "false";
+
+    private const string TrueNumber = "1";
+
+    private const string FalseNumber = "0";
+
+    public static Dictionary<int, PlanNode> Read(List<ExecutionPlan> plans, InferenceDefinition definition)
     {
         var nodes = new Dictionary<int, PlanNode>();
 
@@ -32,7 +40,7 @@ internal static class PlanNodeReader
                     continue;
                 }
 
-                if (!nodes.TryAdd(nodeId, new PlanNode(nodeId, PlanValueReader.GetSource(element), GetAttributes(element))))
+                if (!nodes.TryAdd(nodeId, new PlanNode(nodeId, PlanValueReader.GetSource(element), GetAttributes(element, definition))))
                 {
                     repeated.Add(nodeId);
                 }
@@ -47,7 +55,7 @@ internal static class PlanNodeReader
         return nodes;
     }
 
-    private static Dictionary<string, string> GetAttributes(XElement element)
+    private static Dictionary<string, string> GetAttributes(XElement element, InferenceDefinition definition)
     {
         var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -55,14 +63,12 @@ internal static class PlanNodeReader
 
         foreach (var attribute in element.Elements().Prepend(element).SelectMany(e => e.Attributes()))
         {
-            var value = attribute.Value.Trim();
+            var name = attribute.Name.LocalName;
 
-            if (attribute.IsNamespaceDeclaration || !IsWord(value))
+            if (attribute.IsNamespaceDeclaration || GetValue(name, attribute.Value.Trim(), definition) is not { } value)
             {
                 continue;
             }
-
-            var name = attribute.Name.LocalName;
 
             if (attributes.TryGetValue(name, out var existing) && existing != value)
             {
@@ -79,6 +85,13 @@ internal static class PlanNodeReader
 
         return attributes;
     }
+
+    private static string? GetValue(string name, string value, InferenceDefinition definition) => value switch
+    {
+        TrueText or TrueNumber when definition.IsPlanFlag(name) => TrueText,
+        FalseText or FalseNumber when definition.IsPlanFlag(name) => FalseText,
+        _ => IsWord(value) ? value : null
+    };
 
     private static bool IsWord(string value)
         => value.Length > 0

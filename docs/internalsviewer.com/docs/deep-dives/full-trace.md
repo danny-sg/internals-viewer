@@ -98,14 +98,14 @@ Before attaching, the harness still lists the modules loaded in SQL Server. If T
 A Full Trace run goes:
 
 1. **Prepare** - the harness starts, and restarts SQL Server if an earlier recording is still loaded in it, before the query's connection opens
-2. **Warm up** - unless **Clear Buffer Pool** is on, the query runs once untraced inside a transaction that is rolled back, so reading its pages from disk is not in the recording
+2. **Restart the database** - `ALTER DATABASE SET OFFLINE WITH ROLLBACK IMMEDIATE`, then `ALTER DATABASE SET ONLINE`, each as a batch of its own on a connection to `master`. Taking the database offline drops everything SQL Server holds for it: its pages, its metadata and the shared HoBts that rowsets open its tables through. They are built again inside the recording, where Memory History can follow them. Sent as one batch, the `SET ONLINE` fails and leaves the database offline, which is why the two are separate. System databases cannot be taken offline and are skipped
 3. **Snapshot the memory clerks** - `sys.dm_os_memory_clerks` and `sys.dm_os_memory_objects`, for naming memory later
-4. **Attach** - the event session is created, the database's plan cache is cleared with `ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE`, and the harness attaches TTD to the process with `-module sqlmin.dll -module sqllang.dll` just before the session starts
+4. **Attach** - the event session is created, the buffer pool is emptied with `CHECKPOINT` and `DBCC DROPCLEANBUFFERS` (**Clear Buffer Pool** is always on for a Full Trace run), the database's plan cache is cleared with `ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE`, and the harness attaches TTD to the process with `-module sqlmin.dll -module sqllang.dll` just before the session starts
 5. **Run the query** - its results are read, then the harness runs `TTD.exe -stop` and the recording is closed
 6. **Snapshot the memory clerks again** - while it is still the same SQL Server process
 7. **Detach** - once the events have been read, the harness restarts SQL Server and the app waits for the database to come back online
 
-Clearing the plan cache puts compiling the plan in the recording, and that is on purpose. SQL Server builds some of what a plan runs with once, keeps it with the cached plan and reuses it on every run. The accessors that scans and seeks read rows through are one example. A plan compiled by the warm-up, or by any earlier run, would leave them out of the recording, and Memory History could not follow them.
+Clearing the plan cache puts compiling the plan in the recording, and that is on purpose. SQL Server builds some of what a plan runs with once, keeps it with the cached plan and reuses it on every run. The accessors that scans and seeks read rows through are one example. A plan compiled by an earlier run would leave them out of the recording, and Memory History could not follow them.
 
 ### A minimal event session
 

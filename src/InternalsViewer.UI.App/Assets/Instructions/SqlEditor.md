@@ -18,6 +18,8 @@ If Track query is off the query runs without a trace, and a modification runs wi
 Clearing the buffer pool clears the in-memory data cache for the **entire server** before the query runs. This means that the query will
 run 'cold' - reads will be physical reads from disk rather than logical reads from memory.
 
+**Full Trace** always clears the buffer pool, so the option is on and cannot be changed while Full Trace is on.
+
 > **This option should not be used on a production server**
 
 ## Disable Read Ahead

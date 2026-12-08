@@ -14,8 +14,9 @@ slot 3 on that page. A read of 8 consecutive pages is one extent.
 
 **Reads.** A read group is one read as the app shows it. `NonCached` is a disk read (a latch suspend, a file read, then
 `physical_page_read`), `Cached` is a buffer pool read (a `BUF SH` latch on a page already in memory). Pages lists every page the
-read covered. With Clear Buffer Pool on, disk reads are the point of the run. With it off a warm-up ran first and the reads are
-mostly buffer pool reads. The same page can appear in several reads.
+read covered. With Clear Buffer Pool on, disk reads are the point of the run. With it off, pages already in memory are buffer
+pool reads. A Full Trace run always has it on. An older Full Trace export with it off ran the query once first, so its reads
+are mostly buffer pool reads. The same page can appear in several reads.
 
 **Events are folded.** Top-level events are the list the app shows. The others are children: the pages, latches and file reads
 inside a read group, the acquire half of an acquire and release pair, the object pool lookup behind a columnstore read. `query_events`

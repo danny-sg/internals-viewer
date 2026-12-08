@@ -132,16 +132,9 @@ internal static class ProbeCapture
 
             var metadata = await database.ReadMetadataAsync(cancellation.Token);
 
-            foreach (var probe in probes.OrderBy(p => p.IsClearBufferPool).TakeWhile(_ => result != ProbeResult.ServerLost))
+            foreach (var probe in probes.TakeWhile(_ => result != ProbeResult.ServerLost))
             {
                 var path = GetPath(traces, probe.Name);
-
-                if (probe.IsClearBufferPool && recorded == 0)
-                {
-                    Console.WriteLine($"Restarting {database.ServerName} so {probe.Name} starts with nothing cached");
-
-                    await recorder.RestartServerAsync(database, new ConsoleProgress(), cancellation.Token);
-                }
 
                 result = await RecordAsync(probe.Name,
                                            t => recorder.RecordAsync(probe, database, path, new ConsoleProgress(), t),

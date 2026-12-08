@@ -17,6 +17,8 @@ adds I/O load, and some features go further:
   so every database on the instance loses its cached pages.
 - Full Trace restarts the SQL Server service at the end of each run recorded with Time Travel Debugging, to
   detach the recorder, which drops every connection, and the instance runs many times slower while recording.
+  Before recording it also takes the query's database offline and back online, which drops every connection
+  to that database.
 
 Harm caused by running the tool against a server you depend on is not a vulnerability and will not get an
 advisory. If you think the app could have warned you better, open an ordinary issue.

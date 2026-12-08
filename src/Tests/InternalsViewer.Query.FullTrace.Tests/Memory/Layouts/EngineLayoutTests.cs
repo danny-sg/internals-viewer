@@ -35,7 +35,7 @@ public class EngineLayoutTests
     [InlineData("CEsComp",
                 "Instruction Count,Maximum Stack Depth,Instructions,Operands,Operand Count,Direct Operand Count,Direct Operand Bitmap,"
                 + "Evaluation Type")]
-    [InlineData("CQScanTopNew", "Inputs,Plan Object,Execution Context,Rows Remaining,Top Count,Top Count Expression")]
+    [InlineData("CQScanTopNew", "Inputs,Plan Object,Execution Context,With Ties,Rows Remaining,Top Count,Top Count Expression")]
     [InlineData("CQScanUnknown", "")]
     public void A_Class_Has_Its_Own_Fields_And_Its_Base_Classes_Fields(string className, string expected)
         => Assert.Equal(expected, string.Join(",", EngineLayout.Latest.GetFields(className).Select(f => f.Name)));

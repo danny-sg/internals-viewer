@@ -50,6 +50,8 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
         var height = mainHeight;
 
+        var lowest = side.Count > 0 ? side[^1] : null;
+
         if (side.Count > 0)
         {
             var tops = node.GetSideTops(side);
@@ -59,11 +61,25 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
             height = Math.Max(mainHeight, tops[^1] + side[^1].Height);
         }
 
+        if (node.GetLeftSide() is { Count: > 0 } leftSide)
+        {
+            var tops = node.GetSideTops(leftSide);
+
+            var bottom = tops[^1] + leftSide[^1].Height;
+
+            if (lowest is null || bottom > height)
+            {
+                lowest = leftSide[^1];
+            }
+
+            height = Math.Max(height, bottom);
+        }
+
         node.OwnedTop = height;
 
         node.SideShift = 0;
 
-        node.Inset = GetContainerInset(node) + GetOutputSpace(node);
+        node.Inset = GetContainerInset(node) + GetOutputSpace(node) + GetLeftSpace(node);
 
         if (Tree.IsLeftRight && side.Count > 0 && below.Count > 0
             && node.GetOutside(node.GetOwnedSets()) is { Count: > 0 } outside)
@@ -76,13 +92,15 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
             RaisePanels(node);
         }
 
+        SetSideContainedWidth(node, side);
+
         node.Width = Math.Max(Math.Max(main, width + node.SideShift), node.OwnedWidth) + node.Inset;
 
         node.Height = Math.Max(Math.Max(height, node.OwnedTop + node.OwnedHeight), GetOutputHeight(node));
 
-        node.BottomContainer = node.OwnedTop + node.OwnedHeight < height
-            ? side[^1].BottomContainer
-            : GetBottomContainer(node, side, height > mainHeight);
+        node.BottomContainer = node.OwnedTop + node.OwnedHeight < height && lowest is not null
+            ? lowest.BottomContainer
+            : GetBottomContainer(node, lowest, height > mainHeight);
     }
 
     private static void KeepInsideSidesOutside(QueryTreeLayoutNode node,
@@ -174,6 +192,24 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
             corner.CornerLeft = Math.Max(node.NodeOffset + corner.Before, right - corner.Inset - corner.ContainedWidth);
 
             node.ContainedWidth = Math.Max(node.ContainedWidth, corner.CornerLeft + corner.Inset + corner.ContainedWidth);
+        }
+    }
+
+    private static double GetLeftSpace(QueryTreeLayoutNode node)
+        => node.GetLeftSide() is { Count: > 0 } leftSide ? leftSide.Max(c => c.Width) + node.GetSideGap(leftSide) : 0;
+
+    private static void SetSideContainedWidth(QueryTreeLayoutNode node, List<QueryTreeLayoutNode> side)
+    {
+        if (node.Container is not { } container || side.Count == 0)
+        {
+            return;
+        }
+
+        var column = node.GetSideColumn(side) + node.SideShift;
+
+        foreach (var child in side.Where(c => c.Container == container))
+        {
+            node.ContainedWidth = Math.Max(node.ContainedWidth, column + child.Inset + child.ContainedWidth);
         }
     }
 
@@ -405,16 +441,16 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
                           .Select(g => Scene.GetBounds([.. g.Select(n => n.Node)]))];
     }
 
-    private long? GetBottomContainer(QueryTreeLayoutNode node, List<QueryTreeLayoutNode> side, bool isSideLower)
+    private long? GetBottomContainer(QueryTreeLayoutNode node, QueryTreeLayoutNode? lowest, bool isSideLower)
     {
         if (Tree.IsLeftRight && node.GetOutside(node.GetOwnedSets()) is [.., var last])
         {
             return last.BottomContainer;
         }
 
-        if (isSideLower)
+        if (isSideLower && lowest is not null)
         {
-            return side[^1].BottomContainer;
+            return lowest.BottomContainer;
         }
 
         return node.Container;

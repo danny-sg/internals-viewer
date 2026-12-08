@@ -44,6 +44,11 @@ CPhyOp_Top|Percent|0x48|1|{0:byte:names[0=No;1=Yes]}||
 CPhyOp_Top|With Ties|0x49|1|{0:byte:names[0=No;1=Yes]}||
 CLogOp_Top|Percent|0x20|1|{0:byte:names[0=No;1=Yes]}||
 CLogOp_Top|With Ties|0x21|1|{0:byte:names[0=No;1=Yes]}||
+CXteTop|Percent|0x6C|1|{0:byte:names[0=No;1=Yes]}||CXteTop::CXteTop
+CXteTop|With Ties|0x6D|1|{0:byte:names[0=No;1=Yes]}||CXteTop::CXteTop
+CXteTop|Tie Columns|0x60|8|**CValRef[Tie Column Count]||CXteTop::CXteTop
+CXteTop|Tie Column Count|0x68|4|Number||CXteTop::CXteTop
+CQScanTopNew|With Ties|0x40|1|{0:byte:names[0=No;1=Yes]}||CQScanTopNew::CQScanTopNew
 CPhyOp_Range|Direction|0x78|1|{0:byte:names[0=Backward;2=Forward]}||
 CRelOp_IntersectExcept|Operation|0x58|1|{0:byte:names[0=Intersect;1=Except]}||
 CScaOp_Case|Form|0x40|4|{0:int:names[1=Simple Case;2=Searched Case;4=Coalesce;8=Null If]}||
@@ -156,12 +161,14 @@ OperatorEstimate|Estimated Rows Read|0x60|8|{0:double}||CXte::CXte
 BaseSharedHoBt|First Page|0x44C|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
 BaseSharedHoBt|Root Page|0x454|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
 BaseSharedHoBt|First IAM Page|0x45C|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
+HoBtAccess|Shared HoBt|0x08|8|*BaseSharedHoBt||HoBtFactory::GetHoBtAccess
 CMEDAllocUnit|First Page|0x22|6|{0:ulong:page}||CMEDScan::FindColumn
 CMEDAllocUnit|Root Page|0x28|6|{0:ulong:page}||CMEDScan::FindColumn
 CMEDAllocUnit|First IAM Page|0x2E|6|{0:ulong:page}||CMEDScan::FindColumn
 CMEDAllocUnit|HoBt Id|0x58|8|{0:ulong:hobt}||CMEDCatalogSEIndex::GetAllocUnit
 Size|LockOwner|0x40
 Size|Lock|0x80
+Size|VisibleHoBt|0x7C0
 Size|CItvlVal|0x48
 Size|SEBindings::Column|0x10
 Size|OperatorEstimate|0x98

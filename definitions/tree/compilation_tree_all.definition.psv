@@ -48,6 +48,9 @@ Version|All
 # Hide|<Stage>|<Class>
 #     when Stage is selected, objects of Class, or of a class derived from it, are left out with everything only they lead to.
 #     An object reached through a field turned on in the field menu is still shown.
+# Hide Badge|<Badge>
+#     boxes do not show the badge named Badge from the ObjectCategories file, such as the storage engine's, which its
+#     container shows once instead. The memory view still shows it.
 # Role|<Operator Class>|<Child Index>|<Label>
 #     the child of an expression whose operator is Operator Class, at Child Index of its children, plays the part Label. Use
 #     it where an operator keeps a part, such as its TOP, in a fixed child slot. The {Role} key shows it.
@@ -124,6 +127,10 @@ Version|All
 #     in a Left Right layout the object Field leads to sits in the bottom right corner of its container, below every other
 #     box in the container and lined up with the right of the rightmost, such as a scan's prefetch buffer. Its line still
 #     leaves the row for Field.
+#   Position:<Side>
+#     the object Field leads to sits on Side of its owner. Bottom, the default, hangs it below. Left and Right put it in
+#     a column beside the owner and everything below it, level with the row for Field, such as the HoBt a data set
+#     session reads. With Container it stays in the owner's container, which widens to hold the column.
 #   Property, Property:<Replaces>
 #     a box for an object of Class, or of a class derived from it, lists Field and its value as a row, above the rows for
 #     the fields it links from. Use it for a value worth reading on the box itself, such as a plan object's Node Id.
@@ -267,12 +274,15 @@ Version|All
 #     [Text] is left out when a key in it has no value or a number of 0 or less, without leaving out the part around it.
 # Container|<Class>
 # Container|<Class>|<Title>|<Colour>|<Icon>
+# Container|<Class>|<Title>|<Colour>|<Icon>|<Badge>|<Stage>
 #     an object of Class starts a container, such as a plan operator's profiling iterator. The container is drawn round
 #     its members with 6 pixels of padding, and lines that do not lead to one of its members route around it.
 #     Title, Colour and Icon are optional. Title is written like the Text title for the object that starts the container,
 #     and heads the container in place of an operator name, such as the HoBt a rowset reads. Colour is the container's
 #     background as #RRGGBB, such as the storage engine's pale red. Icon names a plan icon drawn before the title in
-#     place of an operator's icon, such as the storage engine's Database cylinder.
+#     place of an operator's icon, such as the storage engine's Database cylinder. Badge is drawn at the right of the
+#     container's heading, such as Operator or Storage Engine. Stage is an ObjectStage enum name, as in the ObjectCategories
+#     file, and gives the badge the colour it has there, or its stage's colour when that file does not name it.
 # Detach|<Class>
 #     a box of Class hangs directly from the stage rather than from the object that leads to it, which links to it
 #     instead, such as the row sent to the client. When the stage writes into it, as a Fill Writer line finds, it hangs
@@ -529,6 +539,9 @@ Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
 Field|BUF|Page|Property
 Field|BUF|Latch State|Property
+Field|BaseSharedHoBt|First Page|Property
+Field|BaseSharedHoBt|Root Page|Property
+Field|BaseSharedHoBt|First IAM Page|Property
 Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
 Field|CEsExec|Program|Own,No Row,Container
@@ -640,7 +653,7 @@ Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
 Field|CXte|Estimate|Optional
 Field|DatasetSession|Execution Context|Embed,Optional
-Field|DatasetSession|HoBt Access|Embed,Optional
+Field|DatasetSession|HoBt Access|Embed,Container
 Field|HeapDataSetSession|Row Scanner|Embed
 Field|HeapDataSetSession|Heap Row|Embed,Container
 Field|HeapDataSetSession|Current Row|Origin,Optional
@@ -652,6 +665,7 @@ Field|HeapFragment|Row Lock Owner|Own,Container
 Field|HeapFragment|Page Lock Owner|Own,Container
 Field|HeapFragment|Page Handle|Nest:Page Handle
 Field|HeapRowScanner|Page Scanner|Own,Container,Embed
+Field|HoBtAccess|Shared HoBt|Position:Right,Container
 Field|IndexDataSetSession|Row Scanner|Own,Right,Container
 Field|IndexDataSetSession|Current Row|Origin,Optional
 Field|IndexDataSetSession|Predicate Result|Property
@@ -724,9 +738,10 @@ List|CColMetaDataCached
 Detach|CColMetaDataCached
 Holds|CValSSTable
 Sends To|CValOdsRow
-Container|CQScanProfileNew
-Container|CQScanLightProfileNew
-Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database
+Container|CQScanProfileNew||||Operator|Execution
+Container|CQScanLightProfileNew||||Operator|Execution
+Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
+Hide Badge|Storage Engine
 List|Prefetch Buffer
 Value|CTableMetadata|Name
 Value|CIndex|Name

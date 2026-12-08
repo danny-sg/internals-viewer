@@ -54,7 +54,9 @@ Capturing:
    allocation unit.
 4. Records each probe with Full Trace, loads it and writes `<output folder>\Traces\<Probe>.ivtrace`, replacing an
    earlier capture of that probe. Next to each export it writes `<Probe>.known.psv`, the values that probe should
-   find, with the catalog values added.
+   find, with the catalog values added. Every recording starts cold: Full Trace takes the database offline and online
+   and empties the buffer pool first, so objects built when a table is first used, such as its shared HoBt, are written
+   inside the recording.
 5. Drops the database, even when a probe fails or the run is cancelled. `--keep` leaves it for a look afterwards.
 
 Recording needs what Full Trace needs in the app: a SQL Server on this machine, WinDbg with TTD (`--windbg <path>` when it
@@ -90,9 +92,6 @@ FROM   dbo.ClusteredTable;
 - `-- # Probe: <Name>` names the probe and its export. Names must be unique.
 - `-- # Find: <Field Name> = <Value> [in <Class Pattern>]` names any field that holds the value. Several can follow
   one probe. Without `in`, every class is searched.
-- `-- # Clear Buffer Pool` records the probe with no warm-up and an empty buffer pool. These probes are recorded last,
-  after a SQL Server restart, so objects built when a table is first used, such as its shared HoBt, are written inside
-  the recording. Use it when a field's value is set before every ordinary probe starts.
 - A value is a number (`54321` or `0xD431`), a decimal (`54.321`), a page (`1:312`), text (`'Probe Sentinel Text'`,
   matched against UTF-16 strings a field points to) or a catalog value in braces: `{dbo.ClusteredTable HoBt Id}`,
   `{dbo.ClusteredTable.ix_ClusteredTable_TextField Root Page}` or `{Database Id}`. The catalog values are Object Id,
@@ -147,10 +146,14 @@ other way round. They show under Known Values Found:
   probe that changes one without the other settles it.
 - `Passed To <Class> <Offset> By <Function>`, `Passed From`: the same attribute agrees with a field of another class,
   and the function reads one and writes the other, such as an iterator's copy of its plan object's flag. Name them alike.
+  `In A Merged Read` at the end means the function's reads there were merged, so it read a span that holds the field
+  rather than the field itself. When two fields of one class agree with the attribute, each gets the link.
 - Read By names the functions that use the field, which says what the flag changes at run time.
 
 Reviewing plan flags:
 
+- A plan can write a flag as 1 or 0, and then it is only compared when a `Plan Flag` line names it. Add a line for a
+  flag that is missing from the comparison.
 - Anything else that differs only between the queries that hold a value agrees with it too, such as a table's id or an
   operator's size. Operator types (Logical Operator, Physical Operator) and execution mode often agree this way by
   chance. Accept a field when a writer or reader says what it is, or when more traces agree, and reject the rest.

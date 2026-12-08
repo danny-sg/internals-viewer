@@ -254,12 +254,23 @@ public sealed partial class QueryTreeControl
 
             canvas.DrawRect(rect, Paints.Fill);
 
+            var space = QueryTreeNode.ChevronSpace + ChevronMargin;
+
             if (NameSize * unit >= MinimumTextSize * view.Scale)
             {
-                DrawOperator(canvas, container.OperatorIcon, name, rect, unit);
-            }
+                var nameRect = rect;
 
-            var space = QueryTreeNode.ChevronSpace + ChevronMargin;
+                if (container.Badge is { } badge)
+                {
+                    var right = container.IsInTab || container.Toggle is not null
+                        ? rect.Right - (float)space * unit
+                        : rect.Right - TextPadding * unit;
+
+                    nameRect.Right = DrawContainerBadge(canvas, badge, right, rect.Width * BadgeShare, rect.MidY, unit);
+                }
+
+                DrawOperator(canvas, container.OperatorIcon, name, nameRect, unit);
+            }
 
             if (container.IsInTab)
             {
@@ -1601,29 +1612,46 @@ public sealed partial class QueryTreeControl
 
         for (var index = 0; index < widths.Count; index++)
         {
-            var badge = node.Badges[index];
+            DrawBadge(canvas, node.Badges[index], x, widths[index], top, unit);
 
-            var width = widths[index];
-
-            var bounds = new SKRect(x, top + BadgeTop * unit, x + width, top + (BadgeTop + BadgeHeight) * unit);
-
-            Paints.Shape.Color = new SKColor(badge.Colour.R, badge.Colour.G, badge.Colour.B, badge.Colour.A);
-
-            canvas.DrawRoundRect(bounds, BadgeRadius * unit, BadgeRadius * unit, Paints.Shape);
-
-            Paints.TextPaint.Color = SKColors.White;
-
-            canvas.DrawText(badge.Name,
-                            x + BadgePadding * unit,
-                            MathF.Round(top + BadgeBaseline * unit),
-                            SKTextAlign.Left,
-                            Paints.BadgeFont,
-                            Paints.TextPaint);
-
-            x += width + BadgeGap * unit;
+            x += widths[index] + BadgeGap * unit;
         }
 
         return start - BadgeGap * unit;
+    }
+
+    private float DrawContainerBadge(SKCanvas canvas, QueryTreeBadge badge, float right, float maximumWidth, float middle, float unit)
+    {
+        Paints.BadgeFont.Size = BadgeSize * unit;
+
+        var width = Paints.BadgeFont.MeasureText(badge.Name) + BadgePadding * 2 * unit;
+
+        if (width > maximumWidth)
+        {
+            return right;
+        }
+
+        DrawBadge(canvas, badge, right - width, width, middle - (BadgeTop + BadgeHeight / 2) * unit, unit);
+
+        return right - width - BadgeGap * unit;
+    }
+
+    private void DrawBadge(SKCanvas canvas, QueryTreeBadge badge, float left, float width, float top, float unit)
+    {
+        var bounds = new SKRect(left, top + BadgeTop * unit, left + width, top + (BadgeTop + BadgeHeight) * unit);
+
+        Paints.Shape.Color = new SKColor(badge.Colour.R, badge.Colour.G, badge.Colour.B, badge.Colour.A);
+
+        canvas.DrawRoundRect(bounds, BadgeRadius * unit, BadgeRadius * unit, Paints.Shape);
+
+        Paints.TextPaint.Color = SKColors.White;
+
+        canvas.DrawText(badge.Name,
+                        left + BadgePadding * unit,
+                        MathF.Round(top + BadgeBaseline * unit),
+                        SKTextAlign.Left,
+                        Paints.BadgeFont,
+                        Paints.TextPaint);
     }
 
     private string Trim(string text, SKFont font, float width)

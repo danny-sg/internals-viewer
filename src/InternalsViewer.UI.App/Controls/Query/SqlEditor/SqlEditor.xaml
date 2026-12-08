@@ -106,8 +106,9 @@
                     <ToggleButton Margin="12,0,8,0"
                                   ToolTipService.ToolTip
                                   ="Clear the Buffer Pool (DBCC DROPCLEANBUFFERS) to ensure no pages are cached before executing the query"
-                                  IsChecked="{x:Bind QueryOptions.ClearBufferPool, Mode=TwoWay}"
-                                  Click="OnRunOptionClick"
+                                  IsChecked="{x:Bind IsBufferPoolCleared(QueryOptions.ClearBufferPool, IsFullTrace), Mode=OneWay}"
+                                  IsEnabled="{x:Bind IsFullTrace, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
+                                  Click="OnClearBufferPoolClick"
                                   BorderThickness="0">
                         <TextBlock Text="Clear Buffer Pool" VerticalAlignment="Center" />
                     </ToggleButton>
