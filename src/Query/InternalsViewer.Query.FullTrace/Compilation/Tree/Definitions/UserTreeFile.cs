@@ -22,7 +22,7 @@ public static class UserTreeFile
 
         if (!File.Exists(path))
         {
-            Apply(null, []);
+            Apply([], []);
 
             return [];
         }
@@ -31,13 +31,13 @@ public static class UserTreeFile
 
         try
         {
-            Apply(TraceCompileDefinition.Read(path, text), GetRuleLines(text));
+            Apply(DefinitionReader.GetLines(path, text), GetRuleLines(text));
 
             return [];
         }
         catch (DefinitionFileException exception)
         {
-            Apply(null, []);
+            Apply([], []);
 
             return [exception.Message];
         }
@@ -89,9 +89,9 @@ public static class UserTreeFile
         return Load(folder);
     }
 
-    private static void Apply(TraceCompileDefinition? definition, HashSet<string> lines)
+    private static void Apply(List<DefinitionLine> definitionLines, HashSet<string> lines)
     {
-        TraceCompileDefinition.SetUser(definition);
+        TraceCompileDefinition.SetUserLines(definitionLines);
 
         Lines = lines;
     }

@@ -54,6 +54,8 @@ public sealed class QueryTreeRow
 
     public long? Node { get; init; }
 
+    public QueryTreeRowField? Field { get; set; }
+
     public int? Offset { get; set; }
 
     public bool IsLinked { get; set; }

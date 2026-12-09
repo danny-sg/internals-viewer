@@ -25,7 +25,8 @@ internal abstract partial class TraceCompileSnapshotBuilder
                                            MemoryHistoryLabelResolver labels,
                                            TraceCompileRunMap runMap,
                                            TracePosition? flowsAfter = null,
-                                           TraceCompileRunMap? survey = null)
+                                           TraceCompileRunMap? survey = null,
+                                           TracePosition? playhead = null)
         : TraceCompileSnapshotBuilder(tree, at, root, fields, labels)
     {
         private const string StackSlotName = "Evaluation Stack Slot";
@@ -144,6 +145,8 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
             HideFields();
 
+            MarkUncreated();
+
             MarkIdle();
 
             MarkFlows();
@@ -161,6 +164,52 @@ internal abstract partial class TraceCompileSnapshotBuilder
             Releases.Enqueue((released.Previous, add));
 
             return true;
+        }
+
+        private protected override bool TryAddReleasedLocal(ulong owner, string field, Action add)
+        {
+            if (Tree.GetLocalRelease(Root, owner, field, At) is not { } released)
+            {
+                return false;
+            }
+
+            Releases.Enqueue((released.Previous, add));
+
+            return true;
+        }
+
+        private protected override bool TryAddReleasedCall(ulong owner, string field, Action add)
+        {
+            if (owner == 0 || Tree.GetCallRelease(Root, owner, field, At) is not { } released)
+            {
+                return false;
+            }
+
+            Releases.Enqueue((released, add));
+
+            return true;
+        }
+
+        private protected override TraceCompileCall? GetEmptyCall(Item owner, MemoryField field, ulong ownerAddress)
+            => GetRunCalls(owner, field, ownerAddress).FirstOrDefault();
+
+        private protected override List<ulong> GetFrameOwners(Item owner)
+        {
+            var addresses = owner.RunAddresses.Select(a => a.Address).ToHashSet();
+
+            if (owner.Address != 0)
+            {
+                addresses.Add(owner.Address);
+            }
+
+            if (owner.Edge is { Field: { } name }
+                && Items.TryGetValue(owner.Parent, out var holder)
+                && GetLinkFields(holder.LayoutClass).Find(f => f.Name == name) is { Target: not null, Structure: null } holderField)
+            {
+                addresses.UnionWith(GetRunAddresses(holder, holderField, holder.Address).Select(a => a.Address));
+            }
+
+            return [.. addresses];
         }
 
         private protected override bool TryAddFreedBlock(ulong address, Action add)
@@ -188,6 +237,11 @@ internal abstract partial class TraceCompileSnapshotBuilder
                 || Definition.GetProperties(GetRuleClasses(owner.LayoutClass)).Contains(field.Name))
             {
                 return false;
+            }
+
+            if (IsCall(GetRuleClasses(owner.LayoutClass), field))
+            {
+                return GetRunCalls(owner, field, ownerAddress).Count == 0;
             }
 
             if (field.IsArray || field.IsObjectArray)
@@ -321,9 +375,9 @@ internal abstract partial class TraceCompileSnapshotBuilder
             }
         }
 
-        private long GetReleasedRoot(Item item)
+        private long GetIdleRoot(Item item)
         {
-            while (Items.TryGetValue(item.Parent, out var parent) && Released.ContainsKey(parent.Key))
+            while (Items.TryGetValue(item.Parent, out var parent) && !IsLive(parent))
             {
                 item = parent;
             }
@@ -361,11 +415,23 @@ internal abstract partial class TraceCompileSnapshotBuilder
         }
 
         private List<(TracePosition Position, ulong Address)> GetRunAddresses(Item owner, MemoryField field, ulong ownerAddress)
-            => [.. (ownerAddress != 0
-                        ? Tree.GetRunAddresses(Root, ownerAddress + (ulong)field.Offset, At)
-                        : owner.RunAddresses.SelectMany(a => Tree.GetRunAddresses(Root, a.Address + (ulong)field.Offset, a.Position)))
+            => [.. (IsLocal(GetRuleClasses(owner.LayoutClass), field)
+                        ? GetLocalRunAddresses(owner, field, ownerAddress)
+                        : ownerAddress != 0
+                            ? Tree.GetRunAddresses(Root, ownerAddress + (ulong)field.Offset, At)
+                            : owner.RunAddresses.SelectMany(a => Tree.GetRunAddresses(Root, a.Address + (ulong)field.Offset, a.Position)))
                    .Where(a => a.Address is >= MinimumAddress and <= MaximumAddress)
                    .DistinctBy(a => a.Address)];
+
+        private List<TraceCompileCall> GetRunCalls(Item owner, MemoryField field, ulong ownerAddress)
+            => [.. (ownerAddress != 0 ? [ownerAddress] : owner.RunAddresses.Select(a => a.Address).Distinct())
+                   .SelectMany(a => Tree.GetRunCalls(Root, a, field.Name))
+                   .OrderBy(c => c.From.Position)];
+
+        private IEnumerable<(TracePosition Position, ulong Address)> GetLocalRunAddresses(Item owner, MemoryField field, ulong ownerAddress)
+            => ownerAddress != 0
+                ? Tree.GetLocalRunAddresses(Root, ownerAddress, field.Name)
+                : owner.RunAddresses.SelectMany(a => Tree.GetLocalRunAddresses(Root, a.Address, field.Name));
 
         private string? GetRunClass(List<(TracePosition Position, ulong Address)> addresses, string? target)
             => addresses.Select(a => Tree.GetClass(a.Address, a.Position))
@@ -535,6 +601,13 @@ internal abstract partial class TraceCompileSnapshotBuilder
                 if (field.Target is null)
                 {
                     item.ObjectFields.Add(field.Name);
+                }
+
+                if (IsCall(classes, field))
+                {
+                    AddCall(item, 0, className, classes, field, depth, 0);
+
+                    continue;
                 }
 
                 if (IsUnusedInRun(item, field.Target is null ? field with { Target = target } : field, 0))
@@ -737,11 +810,29 @@ internal abstract partial class TraceCompileSnapshotBuilder
 
         private bool IsFlow(TracePosition position) => flowsAfter is { } after && after < position && position <= At;
 
+        private void MarkUncreated()
+        {
+            if (playhead is not { } position || position >= At)
+            {
+                return;
+            }
+
+            foreach (var item in Items.Values.Where(i => !IsCreated(i, position)))
+            {
+                Uncreated.Add(item.Key);
+            }
+        }
+
+        private bool IsCreated(Item item, TracePosition position)
+            => item.Address != 0 && Tree.Store.GetBlock(item.Address, At) is >= 0 and var block
+                ? Tree.Store.Blocks[block].FromPosition <= position
+                : item.FromPosition.IsKnown && item.FromPosition <= position;
+
         private void MarkIdle()
         {
-            foreach (var key in Released.Keys.Where(Items.ContainsKey))
+            foreach (var key in Released.Keys.Concat(Uncreated).Where(Items.ContainsKey))
             {
-                IdleNodes.TryAdd(key, GetReleasedRoot(Items[key]));
+                IdleNodes.TryAdd(key, GetIdleRoot(Items[key]));
             }
 
             var children = GetChildren();

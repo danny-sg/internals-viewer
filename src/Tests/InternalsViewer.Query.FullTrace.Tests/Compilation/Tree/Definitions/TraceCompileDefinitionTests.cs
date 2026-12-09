@@ -17,7 +17,7 @@ public class TraceCompileDefinitionTests
         "Reference Value", "Loaded Value", "Read", "Written By", "Hash Table", "Sort Table", "Sort Insert", "Headings", "Record",
         "Hash Row", "Value", "Cached Value", "Type", "HoBt Name", "Object Name", "Jump", "Match", "No Result", "Run Values",
         "Evaluation Stack", "Column Name", "Same Column", "Key Value", "Owner Name", "Value From", "Reference", "Fill Values",
-        "Interface"
+        "Interface", "Shared", "Container Fields"
     ];
 
     private static HashSet<string> TreeOnlyClasses { get; } =
@@ -31,7 +31,9 @@ public class TraceCompileDefinitionTests
     {
         var text = DefinitionFile.ReadText(TraceCompileDefinition.FileName);
 
-        Assert.NotNull(TraceCompileDefinition.Read(new StringReader(text)));
+        var definition = TraceCompileDefinition.Read(new StringReader(text));
+
+        Assert.NotNull(definition);
 
         var names = EngineLayout.All.SelectMany(l => l.GetStructureNames()).ToHashSet();
 
@@ -50,8 +52,13 @@ public class TraceCompileDefinitionTests
 
             var isKnown = columns[0] switch
             {
-                "Field" => IsKnownField(names, columns[1], columns[2]),
+                "Field" => IsKnownField(names, columns[1], columns[2])
+                           || definition.GetLocal([columns[1]], columns[2]) is not null
+                           || definition.GetCall([columns[1]], columns[2]) is not null,
                 "Hide" or "Path" => IsKnownClass(names, columns[2]),
+                "Local" => IsKnownClass(names, columns[1]) && IsKnownClass(names, columns[3]),
+                "Call" => IsKnownClass(names, columns[1]),
+                "Parameter" => definition.Calls.Exists(c => c.Function == columns[1]),
                 var key when ClassKeys.Contains(key) => IsKnownClass(names, columns[1]),
                 _ => true
             };
@@ -74,7 +81,6 @@ public class TraceCompileDefinitionTests
     [InlineData("Optional")]
     [InlineData("Embed")]
     [InlineData("Object Link")]
-    [InlineData("Container")]
     [InlineData("Link")]
     [InlineData("No Row")]
     [InlineData("No Fill Line")]
@@ -91,10 +97,10 @@ public class TraceCompileDefinitionTests
     }
 
     [Theory]
-    [InlineData("Own,Right,Container", "Own", true)]
-    [InlineData("Own,Right,Container", "Right", true)]
-    [InlineData("Own,Right,Container", "Container", true)]
-    [InlineData("Own,Right,Container", "Collapse", false)]
+    [InlineData("Own,Right,Origin", "Own", true)]
+    [InlineData("Own,Right,Origin", "Right", true)]
+    [InlineData("Own,Right,Origin", "Origin", true)]
+    [InlineData("Own,Right,Origin", "Collapse", false)]
     [InlineData("Embed,Optional", "Embed", true)]
     [InlineData("Embed,Optional", "Optional", true)]
     [InlineData("Embed,Optional", "Own", false)]
@@ -116,7 +122,7 @@ public class TraceCompileDefinitionTests
     [InlineData("Position:Left", TraceCompileBoxPosition.Left)]
     [InlineData("Position:Right", TraceCompileBoxPosition.Right)]
     [InlineData("Position:Bottom", TraceCompileBoxPosition.Bottom)]
-    [InlineData("Own,Container", TraceCompileBoxPosition.Bottom)]
+    [InlineData("Own,Collapse", TraceCompileBoxPosition.Bottom)]
     public void A_Position_Rule_Puts_What_Its_Field_Leads_To_On_That_Side_For_Its_Class_And_Derived_Classes(
         string rule,
         TraceCompileBoxPosition expected)
@@ -532,6 +538,17 @@ public class TraceCompileDefinitionTests
                       fill.Label));
     }
 
+    [Fact]
+    public void A_Local_Line_Names_The_Owner_Class_The_Field_And_The_Class_Of_The_Stack_Object()
+    {
+        var definition = Rules("Local|TestManager|Search|TestSearch", "Local|TestManager|Search|TestOtherSearch");
+
+        Assert.Equal((new TraceCompileDefinition.LocalRule("TestManager", "Search", "TestOtherSearch"), true, false),
+                     (definition.Locals.Single(),
+                      definition.GetLocal(["TestDerivedManager", "TestManager"], "Search") is not null,
+                      definition.GetLocal(["TestDerivedManager"], "Search") is not null));
+    }
+
     [Theory]
     [InlineData("Fill Writer|TestCopy|0|TestCaller|1.Held Object")]
     [InlineData("Fill Inside|TestCopy|0|TestCaller|1.Held Object|Test Label")]
@@ -665,7 +682,6 @@ public class TraceCompileDefinitionTests
         "Optional" => definition.IsOptional(classes, field),
         "Embed" => definition.IsEmbedded(classes, field),
         "Object Link" => definition.IsObjectLink(classes, field),
-        "Container" => definition.IsContainerField(classes, field),
         "Link" => definition.IsLinkOnly(classes, field),
         "No Row" => definition.IsFromHeader(classes, field),
         "No Fill Line" => definition.IsFillLineHidden(classes, field),

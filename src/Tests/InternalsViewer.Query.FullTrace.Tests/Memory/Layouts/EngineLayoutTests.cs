@@ -199,6 +199,16 @@ public class EngineLayoutTests
         Assert.Equal(expected, layout.GetStructure("BTreeMgr").Get("Slot").Format?.GetText(layout, value));
     }
 
+    [Theory]
+    [InlineData("layout_16_0_0_0")]
+    [InlineData("layout_17_0_0_0")]
+    public void A_Merge_Join_Key_Comparison_Reads_As_A_Signed_Number(string name)
+    {
+        var layout = EngineLayout.All.Single(l => l.Name == name);
+
+        Assert.Equal("-1", layout.GetStructure("CQScanMergeJoinNew").Get("Key Comparison").Format?.GetText(layout, 0xFFFFFFFFUL));
+    }
+
     [Fact]
     public void A_Field_Whose_Type_Is_Not_A_Structure_Is_Refused()
     {

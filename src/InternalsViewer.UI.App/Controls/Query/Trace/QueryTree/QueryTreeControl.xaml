@@ -36,7 +36,7 @@
                 Grid.Column="0" 
                 IsHitTestVisible="False">
             <Popup x:Name="ToolTipPopup" IsHitTestVisible="False">
-                <Border Background="#EB1E1E1E" CornerRadius="3" IsHitTestVisible="False">
+                <Border x:Name="ToolTipBorder" Background="#EB1E1E1E" CornerRadius="3" IsHitTestVisible="False">
                     <TextBlock x:Name="ToolTipText" Foreground="White" FontSize="11" Margin="6,3,6,3"/>
                 </Border>
             </Popup>

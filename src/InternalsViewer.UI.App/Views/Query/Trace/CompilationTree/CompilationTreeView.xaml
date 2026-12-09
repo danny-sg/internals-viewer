@@ -3,15 +3,21 @@
     x:Class="InternalsViewer.UI.App.Views.Query.Trace.CompilationTree.CompilationTreeView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:queryTree="using:InternalsViewer.UI.App.Controls.Query.Trace.QueryTree">
+    xmlns:queryTree="using:InternalsViewer.UI.App.Controls.Query.Trace.QueryTree"
+    xmlns:snapshotTree="using:InternalsViewer.UI.App.Views.Query.Trace.SnapshotTree">
 
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="40"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
 
         <Grid Grid.Row="0"
+              Grid.ColumnSpan="2"
               ColumnSpacing="12"
               BorderThickness="0,0,0,1"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
@@ -73,7 +79,10 @@
                                             Scene="{x:Bind ViewModel.Scene, Mode=OneWay}"
                                             Progress="{x:Bind ViewModel.ActivityProgress, Mode=OneWay}"
                                             IsActivityVisible="{x:Bind ViewModel.IsActivityVisible, Mode=OneWay}"
-                                            IsOffsetVisible="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"/>
+                                            IsOffsetVisible="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"
+                                            ExpandAllCommand="{x:Bind ViewModel.ExpandAllCommand, Mode=OneWay}"
+                                            CollapseAllCommand="{x:Bind ViewModel.CollapseAllCommand, Mode=OneWay}"
+                                            IsSelecting="{x:Bind ViewModel.Configuration.IsVisible, Mode=OneWay, FallbackValue=False}"/>
 
         <TextBlock Grid.Row="1"
                    Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"
@@ -82,5 +91,9 @@
                    FontSize="12"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                    IsHitTestVisible="False"/>
+        <snapshotTree:SnapshotTreeConfigurationPanel Grid.Row="1"
+                                                     Grid.Column="1"
+                                                     DataContext="{x:Bind ViewModel.Configuration, Mode=OneWay}"
+                                                     Visibility="{x:Bind ViewModel.Configuration.IsVisible, Mode=OneWay, FallbackValue=Collapsed}"/>
     </Grid>
 </UserControl>

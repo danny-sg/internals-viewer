@@ -344,7 +344,11 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     public void OpenExecutionTree() => ShowExecutionTrace(true);
 
     public CompilationTreeViewModel ShowCompilationTree(bool isActivating)
-        => ShowTree(CompilationTreeKey, isActivating, CreateCompilationTree, static () => new CompilationTreeView());
+        => ShowTree(CompilationTreeKey,
+                    isActivating,
+                    CreateCompilationTree,
+                    static () => new CompilationTreeView(),
+                    static () => new CompilationTreeTabCommands());
 
     public ExecutionTraceViewModel ShowExecutionTrace(bool isActivating)
         => ShowTree(ExecutionTreeKey,
@@ -1076,6 +1080,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         tree.ChangesChanged += OnCompilationChangesChanged;
 
+        tree.SetConfiguration(CreateConfiguration());
+
         return tree;
     }
 
@@ -1095,8 +1101,13 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         tree.TabRequested += OnTabRequested;
 
+        tree.SetConfiguration(CreateConfiguration());
+
         return tree;
     }
+
+    private static SnapshotTreeConfigurationViewModel CreateConfiguration()
+        => new(App.GetService<TreeDefinitionStore>(), App.GetService<SettingsViewModel>());
 
     private void ShowCompilationChanges()
     {

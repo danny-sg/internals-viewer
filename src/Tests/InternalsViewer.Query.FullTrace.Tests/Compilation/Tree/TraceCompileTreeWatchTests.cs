@@ -83,6 +83,28 @@ public class TraceCompileTreeWatchTests
     }
 
     [Fact]
+    public void Next_And_Previous_Change_Are_The_Nearest_Changes_Of_Any_Watch()
+    {
+        var tree = BuildTree(Build([Block(First, 0x10), Block(Second, 0x10)],
+                                   [(2, First, [1]),
+                                    (2, Second, [1]),
+                                    (20, First, [2]),
+                                    (30, Second, [2]),
+                                    (35, Second, [2]),
+                                    (40, First, [3]),
+                                    (50, Second, [3])]));
+
+        List<TraceCompileWatch> watches = [new(0, 0, 1), new(1, 0, 1)];
+
+        Assert.Equal(((TracePosition?)At(30), (TracePosition?)At(40), (TracePosition?)At(30), (TracePosition?)At(20), (TracePosition?)null),
+                     (tree.GetNextChange(watches, At(20), At(100))?.Position,
+                      tree.GetNextChange(watches, At(30), At(100))?.Position,
+                      tree.GetPreviousChange(watches, At(0), At(40))?.Position,
+                      tree.GetPreviousChange(watches, At(0), At(30))?.Position,
+                      tree.GetNextChange(watches, At(50), At(100))?.Position));
+    }
+
+    [Fact]
     public void A_Change_Is_Only_Seen_Inside_Its_Range()
     {
         var tree = BuildTree(Build([Block(First, 0x10)], [(2, First, [1]), (20, First, [2])]));

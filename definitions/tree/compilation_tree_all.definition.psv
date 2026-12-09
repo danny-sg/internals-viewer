@@ -259,6 +259,24 @@ Version|All
 # No Fill|<Function Pattern>|<Return Value>
 #     a call to Function that returns Return Value, in hex, writes nothing, so it is not a Fill, such as the fetch that
 #     finds a rowset has no more rows. The fill before it stays the latest.
+# Local|<Owner Class>|<Field>|<Class>
+#     a Class object on the stack shows as Field of an Owner Class object, such as the search a b-tree manager's seek
+#     fills in. The object is found from the call log, as the object a method of Class is called on while a method of the
+#     Owner Class object runs. Field holds it until the call it lives in returns. Its values then clear, so its short
+#     lived values show only while stepping through that call or stopped at a breakpoint. It is shown inside the box of
+#     the Owner Class object, as an Embed field is, and starts on.
+# Call|<Class>|<Field>|<Function>
+#     a call of Function made on a Class object shows as Field of that object, a box inside its box with a row for each
+#     parameter of the function and one for its return value, the values the call log has for that call. The rows fill
+#     in when the call starts, and the return value when it returns. Once the call has returned its values clear, so
+#     they show only while stepping through that call or stopped at a breakpoint. A later call on the same object takes
+#     its place. A breakpoint on the box or a row stops where each such call starts and returns, on every object the
+#     field's path held in the run. Field starts off unless a Field line names it.
+# Parameter|<Function>|<Number>|<Name>
+# Parameter|<Function>|<Number>|<Name>|<Format>
+#     names the row of a Call box for parameter Number of Function, counted from 1 without this, or Return for its return
+#     value, and reads the value with Format, written as a layout field's format such as {0:int:names[0=No;1=Yes]}. A row
+#     with no Parameter line is named Argument and its number, or Return Value.
 # Fill Values|<Element Class>|<Type Field>|<Stride>|<Details Field>
 #     a list of Element Class objects that a Fill writes into takes its values from the memory in the fill's object slot,
 #     read at the latest such call. Element n reads the value at that address plus n times Stride, with the SQL type in
@@ -283,6 +301,11 @@ Version|All
 #     place of an operator's icon, such as the storage engine's Database cylinder. Badge is drawn at the right of the
 #     container's heading, such as Operator or Storage Engine. Stage is an ObjectStage enum name, as in the ObjectCategories
 #     file, and gives the badge the colour it has there, or its stage's colour when that file does not name it.
+# Container Fields|<Class>
+#     what an object of Class, or of a class derived from it, leads to joins the container the object is in, as if each
+#     of its fields had the Container option, such as an iterator's expressions and range enumerator. An object that
+#     other boxes link to as well stays outside, because it is not the object's alone, unless its field has the Container
+#     option. An object that starts a container of its own still starts it.
 # Detach|<Class>
 #     a box of Class hangs directly from the stage rather than from the object that leads to it, which links to it
 #     instead, such as the row sent to the client. When the stage writes into it, as a Fill Writer line finds, it hangs
@@ -292,8 +315,11 @@ Version|All
 #     label, such as the Direct Select line from a scan.
 # Shared|<Class>
 #     an object of Class, or of a class derived from it, that objects in more than one container lead to is drawn once
-#     outside them, as a box of its own that each links to, such as a page buffer or a HoBt that two seeks read. Led to
-#     from one container only, it is drawn as the field that leads to it says, embedded or in the container.
+#     outside them, as a box of its own that each links to, such as a page buffer or a HoBt that two seeks read. It sits
+#     on the right of the object it hangs from, as Position:Right puts a box, unless a Position option puts it on the
+#     left. Led to from one container only, it is drawn as the field that leads to it says, embedded or in the container.
+#     A pointer that has let go of it keeps its own empty copy, which is never shared, because it no longer leads to the
+#     object.
 # Holds|<Class>
 #     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
 #     path counts it as where the value is held, such as the table value a hash join probe reads.
@@ -357,7 +383,10 @@ Version|All
 # Key Value|<Class>|<Value Field>|<Length Field>|<Count Field>|<Owner Class>|<HoBt Id Field>
 #     a Class object inside an Owner Class object lists the value its Value Field points to, Length Field bytes long,
 #     as the type of the first key column of the HoBt the owner's HoBt Id Field holds, when the database's metadata knows
-#     it. The field lists no value while Count Field is zero.
+#     it. The field lists no value while Count Field is zero. The Class object's box shows the column's type.
+# Key Value|<Class>|<Value Field>|<Owner Class>|<HoBt Id Field>
+#     a Class object inside an Owner Class object lists the value Value Field holds itself, as the type of the first key
+#     column of the HoBt the owner's HoBt Id Field holds, when that type has a fixed length that fits in the field.
 # Object Name|<Class>|<Field>
 #     a Class object is named schema.table after the object whose id Field holds, when the database's metadata knows it
 #     and no HoBt Name line names it. The name replaces any other value.
@@ -539,6 +568,7 @@ Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|AllocationOrderPageScanner|IAM Page|Embed
 Field|AllocationOrderPageScanner|PFS Page|Embed
 Field|BTreeMgr|Buffer|Embed
+Field|BTreeMgr|Handle Root|Embed
 Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
 Field|BUF|Page|Property
@@ -700,6 +730,8 @@ Field|OperatorEstimate|Estimated Rows Read|Property
 Field|PageContext|Buffer|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
 Field|PageHandle|Buffer|Own,Right,Container,Origin,Embed
+Field|PageRef|Buffer|Embed
+Field|PageRef|Search|Embed
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container
@@ -710,6 +742,9 @@ Field|RowsetSorted|Sort Descriptor|Own
 Field|RowsetTopN|Top N Descriptor|Own
 Field|SEBindings|Column Bindings|Skip
 Field|SEBindings|Key Value|Property
+Field|SearchInfo|Key Bindings|Embed
+Field|SearchInfo|Is Key Found|Property
+Field|SearchInfo|Last Compared Key|Property
 Field|SingleColAccessor|Bindings|Own
 Field|TOPNDES|Sort Descriptor|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
@@ -747,6 +782,7 @@ Shared|BaseSharedHoBt
 Container|CQScanProfileNew||||Operator|Execution
 Container|CQScanLightProfileNew||||Operator|Execution
 Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
+Container Fields|CQScanNew
 Hide Badge|Storage Engine
 List|Prefetch Buffer
 Value|CTableMetadata|Name
@@ -773,6 +809,22 @@ Path|Direct Select|CXStmtQuery|Query Scan.Query Scan Context.Direct Select|Yes
 Fill Inside|memcpy|0|IndexDataSetSession::FetchRowByKeyValueInternal|3
 Fill Inside|memcpy|0|HeapDataSetSession::FetchRowByKeyValueInternal|3
 Fill Values|COneColMD|Type Id|0x20|Type Details
+Local|BTreeMgr|Search|SearchInfo
+Local|BTreeMgr|Search Page|PageRef
+Call|BTreeMgr|Seek|BTreeMgr::Seek
+Call|BTreeMgr|Handle Root|BTreeMgr::HandleRoot
+Call|PageRef|Search|PageRef::SearchPage
+Parameter|BTreeMgr::Seek|1|Bindings
+Parameter|BTreeMgr::Seek|2|Seek Option
+Parameter|BTreeMgr::Seek|3|Traversal Mode
+Parameter|BTreeMgr::Seek|6|Search Info
+Parameter|BTreeMgr::Seek|7|Prefetch
+Parameter|BTreeMgr::Seek|Return|Result
+Parameter|BTreeMgr::HandleRoot|1|Traversal Mode
+Parameter|BTreeMgr::HandleRoot|4|Search Page
+Parameter|BTreeMgr::HandleRoot|Return|Status
+Parameter|PageRef::SearchPage|1|Search Info
+Parameter|PageRef::SearchPage|Return|Slot
 Role|CRelOp_QuerySpec|3|Top
 Text|Expression|{Name}|{Role},{Operation?Value?Value Type}
 Text|Memo|Memo|
@@ -829,6 +881,8 @@ Hash Row|CValHash|Partition
 HoBt Name|CTableAlias|HoBt Id
 Column Name|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Key Value|SEBindings|Key Value|Key Value Length|Column Count|IndexDataSetSession|HoBt Id
+Key Value|SearchInfo|Key|IndexDataSetSession|HoBt Id
+Key Value|SearchInfo|Last Compared Key|IndexDataSetSession|HoBt Id
 Same Column|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Hash Table|CHashWorkfilePartitionGroup
 Sort Table|SORTDES

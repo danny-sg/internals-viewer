@@ -7,6 +7,7 @@ using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 using InternalsViewer.UI.App.Models;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
@@ -43,6 +44,35 @@ public class ExecutionTraceViewModelTests
                       ExecutionTraceViewModel.GetAdjacentHit(hits, At(15), true),
                       ExecutionTraceViewModel.GetAdjacentHit(hits, At(15), false),
                       ExecutionTraceViewModel.GetAdjacentHit(hits, At(30), true)));
+    }
+
+    [Fact]
+    public void Next_And_Previous_Watch_The_Rows_And_Cells_Drawn_In_The_Tree()
+    {
+        QueryTreeWatch GetWatch(int block) => new(false, false, () => { }) { Watches = [new TraceCompileWatch(block, 0, 1)] };
+
+        var shown = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "Scan",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Count", Watch = GetWatch(1), Cells = [new QueryTreeCell("1") { Watch = GetWatch(2) }] },
+                    new QueryTreeRow { Name = "Name" }]
+        };
+
+        var folded = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "Join",
+            Detail = string.Empty,
+            Operator = "Merge Join",
+            IsContainerCollapsed = true,
+            Rows = [new QueryTreeRow { Name = "Key", Watch = GetWatch(3) }]
+        };
+
+        var scene = new QueryTreeScene([shown, folded], [], [], [], 0, 0, -1);
+
+        Assert.Equal([1, 2], ExecutionTraceViewModel.GetVisibleWatches(scene).Select(w => w.Block));
     }
 
     [Fact]

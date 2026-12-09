@@ -101,8 +101,6 @@ public sealed class QueryTreeNode
 
     public bool IsBottomRight { get; init; }
 
-    public bool IsOutsideContainer { get; init; }
-
     public bool IsData { get; init; }
 
     public bool IsHeld { get; init; }

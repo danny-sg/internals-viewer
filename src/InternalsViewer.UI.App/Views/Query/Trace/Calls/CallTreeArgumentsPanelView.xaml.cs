@@ -95,7 +95,7 @@ public sealed partial class CallTreeArgumentsPanelView : UserControl, IDocumentC
         {
             e.Menu.Items.Add(MenuItems.Create("Go To Call", () => viewModel.Tree.GoToCall(node)));
 
-            e.Menu.Items.Add(MenuItems.Create("Call Stack", () => viewModel.ShowCallStack(node, index)));
+            e.Menu.Items.Add(MenuItems.Create("Call Stack", () => viewModel.ShowCallStack(node, index), "Alt+6"));
 
             e.Menu.Items.Add(MenuItems.Create("Scope", () => viewModel.Query.TraceTimelineTab.PlayheadStack.Scope(node)));
         }

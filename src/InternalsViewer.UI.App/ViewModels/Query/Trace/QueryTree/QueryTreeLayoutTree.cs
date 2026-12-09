@@ -15,7 +15,6 @@ internal sealed class QueryTreeLayoutTree
                                bool isLeftRight,
                                HashSet<long> outputs,
                                HashSet<long> corners,
-                               HashSet<long> lowered,
                                bool hasData)
     {
         IsLeftRight = isLeftRight;
@@ -41,8 +40,6 @@ internal sealed class QueryTreeLayoutTree
                                 && !node.IsOwned
                                 && node.Node.Container is { } container
                                 && parent.Node.Container == container;
-
-                node.IsLowered = lowered.Contains(node.Node.Id);
 
                 var isOutput = outputs.Contains(node.Node.Id);
 

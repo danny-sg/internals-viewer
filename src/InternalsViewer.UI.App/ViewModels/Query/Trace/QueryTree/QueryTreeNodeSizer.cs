@@ -23,7 +23,7 @@ internal static class QueryTreeNodeSizer
         {
             SetVertical(item.Node);
 
-            item.Node.Width = item.Node is { IsContainerCollapsed: true, Operator: { } name } ? measurer.GetOperatorWidth(name)
+            item.Node.Width = item.Node is { IsContainerCollapsed: true, Operator: not null } ? measurer.GetFoldedWidth(item.Node)
                 : item.Node.DraggedWidth is { } dragged ? Math.Max(NodeWidth, dragged)
                 : item.Node.FixedWidth ?? GetWidth(item.Node, measurer);
 

@@ -856,7 +856,8 @@ public sealed partial class TraceTimelineControl
 
     private int VisiblePaneCount => (ShowsOperators ? 1 : 0) + (ShowsMemory ? 1 : 0) + (ShowsFlameChart ? 1 : 0);
 
-    private MenuFlyoutItem CallStackItem(TracePoint? point) => MenuItems.Create("Call Stack", () => CallStackRequested?.Invoke(point));
+    private MenuFlyoutItem CallStackItem(TracePoint? point)
+        => MenuItems.Create("Call Stack", () => CallStackRequested?.Invoke(point), "Alt+6");
 
     private void Select(FlameHit? hit)
     {

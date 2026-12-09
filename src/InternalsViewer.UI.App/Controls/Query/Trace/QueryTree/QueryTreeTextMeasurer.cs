@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using SkiaSharp;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
@@ -25,6 +26,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
     public const float BadgeGap = 4;
 
     public const float BreakpointSpace = 12;
+
+    public const float HeaderBreakpointSpace = 15;
 
     private const float RowNameShare = 0.55f;
 
@@ -82,7 +85,14 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
         return Math.Ceiling(width + FitSlack);
     }
 
-    public double GetOperatorWidth(string name) => Math.Ceiling(GetOperatorSpace(name) + FitSlack);
+    public double GetFoldedWidth(QueryTreeNode node)
+        => Math.Ceiling(GetOperatorSpace(node.Operator ?? string.Empty)
+                        + (node.ContainerBadge is { } badge ? BadgeGap + GetBadgeWidth(badge.Name) : 0)
+                        + (node.ContainerWatch is null ? 0 : HeaderBreakpointSpace)
+                        + QueryTreeNode.ChevronSpace
+                        + QueryTreeControl.ContainerChevronMargin
+                        - 2 * QueryTreeLayout.PanelPadding
+                        + FitSlack);
 
     public double GetCellsWidth(QueryTreeNode node)
     {
@@ -271,7 +281,7 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
                     + NameFont.MeasureText(node.Name)
                     + GetGrowth(node.Name.Length, node.MaximumNameLength, QueryTreeNode.RowNameCharacterWidth, 1)
                     + (badges > 0 ? BadgeGap + badges : 0)
-                    + (node.Watch is null ? 0 : BreakpointSpace);
+                    + (node.Watch is null ? 0 : HeaderBreakpointSpace);
 
         return TextPadding + Math.Max(title, badges / BadgeShare) + TextPadding;
     }
@@ -285,16 +295,21 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
     private float GetBadgesWidth(QueryTreeNode node)
     {
-        BadgeFont.Size = BadgeSize;
-
         var total = 0f;
 
         foreach (var badge in node.Badges)
         {
-            total += (total > 0 ? BadgeGap : 0) + BadgeFont.MeasureText(badge.Name) + BadgePadding * 2;
+            total += (total > 0 ? BadgeGap : 0) + GetBadgeWidth(badge.Name);
         }
 
         return total;
+    }
+
+    private float GetBadgeWidth(string name)
+    {
+        BadgeFont.Size = BadgeSize;
+
+        return BadgeFont.MeasureText(name) + BadgePadding * 2;
     }
 
     private float GetRowsRight(QueryTreeNode node, QueryTreeRow? only)

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Input;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 using InternalsViewer.UI.App.Helpers;
@@ -119,6 +120,42 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     {
         get => (bool)GetValue(IsOffsetVisibleProperty);
         set => SetValue(IsOffsetVisibleProperty, value);
+    }
+
+    public static readonly DependencyProperty ExpandAllCommandProperty =
+        DependencyProperty.Register(nameof(ExpandAllCommand),
+                                    typeof(ICommand),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(null));
+
+    public ICommand? ExpandAllCommand
+    {
+        get => (ICommand?)GetValue(ExpandAllCommandProperty);
+        set => SetValue(ExpandAllCommandProperty, value);
+    }
+
+    public static readonly DependencyProperty CollapseAllCommandProperty =
+        DependencyProperty.Register(nameof(CollapseAllCommand),
+                                    typeof(ICommand),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(null));
+
+    public ICommand? CollapseAllCommand
+    {
+        get => (ICommand?)GetValue(CollapseAllCommandProperty);
+        set => SetValue(CollapseAllCommandProperty, value);
+    }
+
+    public static readonly DependencyProperty ClearBreakpointsCommandProperty =
+        DependencyProperty.Register(nameof(ClearBreakpointsCommand),
+                                    typeof(ICommand),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(null));
+
+    public ICommand? ClearBreakpointsCommand
+    {
+        get => (ICommand?)GetValue(ClearBreakpointsCommandProperty);
+        set => SetValue(ClearBreakpointsCommandProperty, value);
     }
 
     public QueryTreeControl()
@@ -457,6 +494,14 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 SetWidths(new Dictionary<long, double?> { [resized.Id] = ResizeWidth });
             }
         }
+        else if (!IsPanning
+                 && IsSelecting
+                 && PressNode is { } selected
+                 && ReferenceEquals(hit.Node, selected)
+                 && !(PressRow is { Toggle: not null } && IsOnChevron(selected, position)))
+        {
+            Select(selected, PressRow is { } pressed && ReferenceEquals(hit.Row, pressed) ? pressed : null);
+        }
         else if (!IsPanning && PressNode is { } node && ReferenceEquals(hit.Node, node))
         {
             if (PressRow is { } row && ReferenceEquals(hit.Row, row))
@@ -506,6 +551,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerAction(position), toggle))
         {
             toggle();
+        }
+        else if (!IsPanning && IsSelecting && PressNode is null && PressToggle is null && HitContainer(position) is { } container)
+        {
+            SelectContainer(container);
         }
         else if (!IsPanning && PressNode is null && PressToggle is null)
         {
@@ -640,7 +689,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         if (toolTip is { Length: > 0 })
         {
-            OpenToolTip(toolTip, position);
+            OpenToolTip(toolTip, position, breakpoint is { IsBreakpoint: false });
         }
         else
         {
@@ -1116,8 +1165,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return offset >= 0 && index < node.Rows.Count ? node.Rows[index] : null;
     }
 
-    private void OpenToolTip(string text, Point position)
+    private void OpenToolTip(string text, Point position, bool isSetBreakpoint)
     {
+        SetToolTipBackground(isSetBreakpoint);
+
         ToolTipText.Text = text;
 
         ToolTipPopup.IsOpen = true;
@@ -1249,6 +1300,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         if (node is null && container is null)
         {
+            AddCollapseItems(menu, false, null, GetAction(ExpandAllCommand), GetAction(CollapseAllCommand));
+
             menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
 
             menu.Items.Add(MenuItems.Create("Zoom to Fit", ZoomToFit));
@@ -1271,6 +1324,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 menu.Items.Add(new MenuFlyoutSeparator());
 
                 menu.Items.Add(MenuItems.Create(ResetAllWidthsText, () => SetWidths(dragged.ToDictionary(n => n, _ => (double?)null))));
+            }
+
+            if (GetAction(ClearBreakpointsCommand) is { } clearBreakpoints)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+
+                menu.Items.Add(MenuItems.Create(ClearAllBreakpointsText, clearBreakpoints));
             }
         }
 
@@ -1391,6 +1451,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private static bool IsOnRowValue(in PointerHit hit, QueryTreeRow row)
         => row.IsValue || (!row.IsNameOnly && hit.X >= hit.Columns.GetLine(row.Depth));
+
+    private static Action? GetAction(ICommand? command) => command?.CanExecute(null) == true ? () => command.Execute(null) : null;
 
     private static void AddCollapseItems(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)
     {

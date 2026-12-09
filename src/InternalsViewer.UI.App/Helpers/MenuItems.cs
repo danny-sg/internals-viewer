@@ -8,9 +8,14 @@ namespace InternalsViewer.UI.App.Helpers;
 
 public static class MenuItems
 {
-    public static MenuFlyoutItem Create(string text, Action click)
+    public static MenuFlyoutItem Create(string text, Action click, string? shortcut = null)
     {
         var item = new MenuFlyoutItem { Text = text };
+
+        if (shortcut is not null)
+        {
+            item.KeyboardAcceleratorTextOverride = shortcut;
+        }
 
         item.Click += (_, _) => click();
 

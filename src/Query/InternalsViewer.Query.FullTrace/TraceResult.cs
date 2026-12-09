@@ -31,6 +31,7 @@ using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Symbols.Search;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
@@ -340,6 +341,10 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var writeEnds = TraceCallFillReader.ReadWriteEnds(Store);
 
+        var locals = TraceCallLocalReader.Read(Store, MemoryHistory);
+
+        var calls = TraceCallArgumentReader.Read(Store, GetArgumentLayout);
+
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
                          .Select(s => TraceCompileTree.Build(MemoryHistory,
                                                              s,
@@ -364,7 +369,9 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                              GetStaticClass,
                                                              (h, o) => StorageIds.GetKeyType(h, o),
                                                              h => StorageIds.IsCompressed(h),
-                                                             getVtableClass: GetVtableClassName))];
+                                                             getVtableClass: GetVtableClassName,
+                                                             locals: locals,
+                                                             calls: calls))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
@@ -491,6 +498,26 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
             ? AddressMap.GetVtableClassName(item.Address, item.FromPosition, item.ToPosition)
               ?? AddressMap.GetClassName(item.Address, item.FromPosition, item.ToPosition)
             : null;
+
+    private ArgumentLayout? GetArgumentLayout(ulong function)
+    {
+        if (ModuleSymbols.GetSignature(function) is not { } signature)
+        {
+            return null;
+        }
+
+        var parameters = new List<string>();
+
+        return FunctionSignature.TryParse(signature,
+                                          ModuleSymbols.GetDecoratedName(function),
+                                          null,
+                                          parameters,
+                                          out var functionType,
+                                          out var returnType,
+                                          out var hasReturnBuffer)
+            ? ArgumentLayout.GetLayout(new FunctionSignature(parameters, functionType, returnType, hasReturnBuffer))
+            : null;
+    }
 
     private string? GetSymbolText(ulong address)
         => ModuleSymbols.Find(address) is { } found

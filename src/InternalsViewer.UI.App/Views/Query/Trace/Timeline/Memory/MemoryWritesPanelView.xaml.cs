@@ -42,7 +42,7 @@ public sealed partial class MemoryWritesPanelView : UserControl
 
         if (e.Ordinal == MemoryWritesViewModel.PositionColumn)
         {
-            e.Menu.Items.Add(MenuItems.Create("Call Stack", () => viewModel.ShowWriteCallStack(index)));
+            e.Menu.Items.Add(MenuItems.Create("Call Stack", () => viewModel.ShowWriteCallStack(index), "Alt+6"));
         }
 
         MenuItems.AddCopy(e.Menu, e.Cell);

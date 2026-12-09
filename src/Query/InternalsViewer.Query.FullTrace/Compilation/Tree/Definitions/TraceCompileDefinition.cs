@@ -146,6 +146,20 @@ internal sealed partial class TraceCompileDefinition
 
     private const int NoFillColumnCount = 3;
 
+    private const string LocalKey = "Local";
+
+    private const int LocalColumnCount = 4;
+
+    private const string CallKey = "Call";
+
+    private const int CallColumnCount = 4;
+
+    private const string ParameterKey = "Parameter";
+
+    private const int ParameterColumnCount = 4;
+
+    private const int FormattedParameterColumnCount = 5;
+
     private const string NameFromKey = "Name From";
 
     private const string OwnerNameKey = "Owner Name";
@@ -230,6 +244,8 @@ internal sealed partial class TraceCompileDefinition
 
     private const int KeyValueColumnCount = 7;
 
+    private const int InlineKeyValueColumnCount = 5;
+
     private const int SlotRecordColumnCount = 4;
 
     private const string AllIndex = "All";
@@ -287,6 +303,10 @@ internal sealed partial class TraceCompileDefinition
     public List<FillWriterRule> FillWriters { get; } = [];
 
     public List<InsideFillRule> InsideFills { get; } = [];
+
+    public List<LocalRule> Locals { get; } = [];
+
+    public List<CallRule> Calls { get; } = [];
 
     public List<PathRule> Paths { get; } = [];
 
@@ -390,9 +410,11 @@ internal sealed partial class TraceCompileDefinition
 
     private Dictionary<string, ColumnNameRule> SameColumns { get; } = [];
 
-    private Dictionary<string, KeyValueRule> KeyValues { get; } = [];
+    private Dictionary<(string Class, string Field), KeyValueRule> KeyValues { get; } = [];
 
     private Dictionary<string, RecordRule> Records { get; } = [];
+
+    private Dictionary<(string Function, string Parameter), ParameterRule> Parameters { get; } = [];
 
     private Dictionary<string, string> HashRows { get; } = [];
 
@@ -431,7 +453,10 @@ internal sealed partial class TraceCompileDefinition
 
     public bool IsEmbedded(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.Embed);
 
-    public bool IsEmbedded(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceCompileFieldFlags.Embed);
+    public bool IsEmbedded(IEnumerable<string> classNames, string field)
+        => Has(classNames, field, TraceCompileFieldFlags.Embed)
+           || GetLocal(classNames, field) is not null
+           || GetCall(classNames, field) is not null;
 
     public IEnumerable<string> GetProperties(IEnumerable<string> classNames)
         => classNames.Where(Properties.ContainsKey).SelectMany(c => Properties[c]).Distinct();
@@ -443,6 +468,8 @@ internal sealed partial class TraceCompileDefinition
     public bool IsHolder(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.Holds);
 
     public bool IsShared(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.Shared);
+
+    public bool HasContainerFields(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.ContainerFields);
 
     public bool IsContainer(IEnumerable<string> classNames) => classNames.Any(Containers.ContainsKey);
 
@@ -538,7 +565,12 @@ internal sealed partial class TraceCompileDefinition
 
     public ColumnNameRule? GetSameColumn(IEnumerable<string> classNames) => Find(SameColumns, classNames);
 
-    public KeyValueRule? GetKeyValue(IEnumerable<string> classNames) => Find(KeyValues, classNames);
+    public KeyValueRule? GetKeyValue(IEnumerable<string> classNames, string field)
+        => classNames.Select(c => KeyValues.GetValueOrDefault((c, field))).FirstOrDefault(r => r is not null);
+
+    public KeyValueRule? GetPointerKeyValue(IEnumerable<string> classNames)
+        => classNames.SelectMany(c => KeyValues.Where(k => k.Key.Class == c).Select(k => k.Value))
+                     .FirstOrDefault(k => k.LengthField is not null);
 
     public bool IsHashTable(IEnumerable<string> classNames) => Has(classNames, TraceCompileClassFlags.HashTable);
 
@@ -629,6 +661,18 @@ internal sealed partial class TraceCompileDefinition
     public TraceCompileNodeType? GetStart(string? stage) => stage is not null && Starts.TryGetValue(stage, out var type) ? type : null;
 
     public IReadOnlyList<ReferenceRule> GetReferences(IEnumerable<string> classNames) => Find(References, classNames) ?? [];
+
+    public List<LocalRule> GetLocals(IEnumerable<string> classNames) => Locals.FindAll(l => classNames.Contains(l.OwnerClass));
+
+    public LocalRule? GetLocal(IEnumerable<string> classNames, string field)
+        => Locals.Find(l => l.Field == field && classNames.Contains(l.OwnerClass));
+
+    public List<CallRule> GetCalls(IEnumerable<string> classNames) => Calls.FindAll(c => classNames.Contains(c.OwnerClass));
+
+    public CallRule? GetCall(IEnumerable<string> classNames, string field)
+        => Calls.Find(c => c.Field == field && classNames.Contains(c.OwnerClass));
+
+    public ParameterRule? GetParameter(string function, string parameter) => Parameters.GetValueOrDefault((function, parameter));
 
     public string? GetNamingField(TraceCompileNodeType type) => Nodes.Find(n => n.Type == type && n.NamingField is not null)?.NamingField;
 
@@ -902,6 +946,27 @@ internal sealed partial class TraceCompileDefinition
                                                    columns.Length == LabelledInsideFillColumnCount ? columns[5] : null));
                 break;
 
+            case LocalKey when columns.Length == LocalColumnCount:
+                Locals.RemoveAll(l => l.OwnerClass == columns[1] && l.Field == columns[2]);
+
+                Locals.Add(new LocalRule(columns[1], columns[2], columns[3]));
+
+                NamedFields.Add((columns[1], columns[2]));
+                break;
+
+            case CallKey when columns.Length == CallColumnCount:
+                Calls.RemoveAll(c => c.OwnerClass == columns[1] && c.Field == columns[2]);
+
+                Calls.Add(new CallRule(columns[1], columns[2], columns[3]));
+                break;
+
+            case ParameterKey when columns.Length is ParameterColumnCount or FormattedParameterColumnCount:
+                Parameters[(columns[1], columns[2])] = new ParameterRule(columns[3],
+                                                                         columns.Length == FormattedParameterColumnCount
+                                                                             ? MemoryFieldFormat.Parse(columns[4])
+                                                                             : null);
+                break;
+
             case NoFillKey when columns.Length == NoFillColumnCount:
                 NoFills.Add(new NoFillRule(GlobPattern.Parse(columns[1]), Convert.ToUInt64(columns[2], 16)));
                 break;
@@ -972,7 +1037,11 @@ internal sealed partial class TraceCompileDefinition
                 break;
 
             case KeyValueKey when columns.Length == KeyValueColumnCount:
-                KeyValues[columns[1]] = new KeyValueRule(columns[2], columns[3], columns[4], columns[5], columns[6]);
+                KeyValues[(columns[1], columns[2])] = new KeyValueRule(columns[2], columns[3], columns[4], columns[5], columns[6]);
+                break;
+
+            case KeyValueKey when columns.Length == InlineKeyValueColumnCount:
+                KeyValues[(columns[1], columns[2])] = new KeyValueRule(columns[2], null, null, columns[3], columns[4]);
                 break;
 
             case PathKey when columns.Length == PathColumnCount:
@@ -1267,6 +1336,12 @@ internal sealed partial class TraceCompileDefinition
 
     internal sealed record FillSlot(int Slot, string? Field);
 
+    internal sealed record LocalRule(string OwnerClass, string Field, string ClassName);
+
+    internal sealed record CallRule(string OwnerClass, string Field, string Function);
+
+    internal sealed record ParameterRule(string Name, MemoryFieldFormat? Format);
+
     internal sealed record PathRule(string Name, string Class, string[] FieldPath, string Value);
 
     internal sealed record NoFillRule(GlobPattern Function, ulong ReturnValue);
@@ -1287,7 +1362,7 @@ internal sealed partial class TraceCompileDefinition
 
     internal sealed record ColumnNameRule(string OrdinalField, string OwnerClass, string HoBtField);
 
-    internal sealed record KeyValueRule(string ValueField, string LengthField, string CountField, string OwnerClass, string HoBtField);
+    internal sealed record KeyValueRule(string ValueField, string? LengthField, string? CountField, string OwnerClass, string HoBtField);
 
     internal sealed record RecordRule(string Field, string? SlotField);
 

@@ -232,6 +232,9 @@ TestPageContext|Buffer|0x30|8|*TestBuffer||
 Size|TestBTreeManager|0x178
 TestBTreeManager|Buffer|0x18|8|*TestBuffer||
 TestBTreeManager|Slot|0x30|4|{0:int:names[-1=None]}||
+Size|TestSearchInfo|0x50
+TestSearchInfo|Is Key Found|0x15|1|{0:byte:names[0=No;1=Yes]}||
+TestSearchInfo|Key|0x38|8|Hex||
 Size|TestKeyRange|0x20
 TestKeyRange|Start Key|0x08|8|*TestKeyBindings||
 TestKeyRange|End Key|0x10|8|*TestKeyBindings||

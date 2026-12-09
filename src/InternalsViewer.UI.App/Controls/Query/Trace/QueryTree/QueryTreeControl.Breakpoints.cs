@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using Microsoft.UI.Xaml.Media;
 using SkiaSharp;
 using Windows.Foundation;
 using static InternalsViewer.UI.App.Controls.Query.Trace.QueryTree.QueryTreeTextMeasurer;
@@ -9,11 +11,15 @@ namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 
 public sealed partial class QueryTreeControl
 {
+    internal const double ContainerChevronMargin = ChevronMargin - 1;
+
     private const float BreakpointRadius = 4;
 
     private const string SetBreakpointText = "Set Breakpoint";
 
     private const string ClearBreakpointText = "Clear Breakpoint";
+
+    private const string ClearAllBreakpointsText = "Clear All Breakpoints";
 
     private QueryTreeCell? HoveredCell { get; set; }
 
@@ -21,10 +27,14 @@ public sealed partial class QueryTreeControl
 
     private long? HoveredContainerHeader { get; set; }
 
+    private Brush? ToolTipBackground { get; set; }
+
+    private SolidColorBrush BreakpointToolTipBackground => field ??= new SolidColorBrush(Paints.Breakpoint.ToWindowsColor());
+
     private Dictionary<(long Node, int Row, int Cell), HighlightFade> ChangeFades { get; } = [];
 
     private static double GetContainerHeaderInset(QueryTreeContainer container)
-        => container.IsInTab || container.Toggle is not null ? QueryTreeNode.ChevronSpace + ChevronMargin : TextPadding;
+        => container.IsInTab || container.Toggle is not null ? QueryTreeNode.ChevronSpace + ContainerChevronMargin : TextPadding;
 
     private static QueryTreeContainer? GetContainerHeader(QueryTreeScene scene, SKPoint point)
     {
@@ -63,6 +73,13 @@ public sealed partial class QueryTreeControl
         HoveredCell = cell;
 
         TreeCanvas.Invalidate();
+    }
+
+    private void SetToolTipBackground(bool isSetBreakpoint)
+    {
+        ToolTipBackground ??= ToolTipBorder.Background;
+
+        ToolTipBorder.Background = isSetBreakpoint ? BreakpointToolTipBackground : ToolTipBackground;
     }
 
     private void SetHoveredHeader(long? node, long? container)

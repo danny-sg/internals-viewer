@@ -29,6 +29,8 @@ public sealed record TraceCompileSnapshotNode(long Key,
 
     public TraceCompileWatch? Watch { get; init; }
 
+    public TraceCompileFrameWatch? FrameWatch { get; init; }
+
     public int GroupId { get; init; } = -1;
 
     public IReadOnlyList<int> ChildGroups { get; init; } = [];
@@ -98,8 +100,6 @@ public sealed record TraceCompileSnapshotNode(long Key,
     public bool IsObjectLink { get; init; }
 
     public bool IsBottomRight { get; init; }
-
-    public bool IsOutsideContainer { get; init; }
 
     public TraceCompileBoxPosition BoxPosition { get; init; }
 

@@ -22,7 +22,7 @@ public class QueryTreeLinkLayoutTests
 
         (node.X, node.Y) = (100, 50);
 
-        var tree = new QueryTreeLayoutTree(items, false, [], [], [], false);
+        var tree = new QueryTreeLayoutTree(items, false, [], [], false);
 
         var scene = new QueryTreeSceneBuilder([node]);
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation.Tree;
 using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
@@ -138,6 +139,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     private IReadOnlyDictionary<long, string> Names { get; set; } = new Dictionary<long, string>();
 
+    private QueryTreeExpander? Expander { get; set; }
+
     private SnapshotTreeViewState State { get; } = new();
 
     private ConcurrentDictionary<string, QueryTreeBadge[]> Badges { get; } = new();
@@ -242,6 +245,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         Loader.Cancel();
 
         Scene = QueryTreeScene.Empty;
+
+        CloseConfiguration();
 
         OnClosed();
     }
@@ -408,6 +413,16 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                                                    int selected,
                                                                                    TracePosition playhead);
 
+    private protected virtual TraceCompileTree? GetTree(IReadOnlyList<TraceCompileTree> trees, TracePosition? playhead)
+    {
+        if (playhead is not { } position)
+        {
+            return trees[0];
+        }
+
+        return trees.LastOrDefault(t => t.FromPosition <= position) ?? trees[0];
+    }
+
     private protected virtual TracePosition? GetFlowsAfter(SnapshotTreeRequest request,
                                                            TraceCompileTree tree,
                                                            int root,
@@ -472,7 +487,9 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                   QueryTreeScene scene)
         => new(tree, parts.At, parts.Names, scene, GetStatus(tree, parts.At))
         {
-            Progress = request.Activity?.GetProgress(parts.At) ?? 0
+            Progress = request.Activity?.GetProgress(parts.At) ?? 0,
+            Expander = parts.Expander,
+            Snapshots = parts.Snapshots
         };
 
     private protected void SaveViewSetting(string key, bool isVisible)
@@ -713,6 +730,24 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         Refresh();
     }
 
+    [RelayCommand]
+    private void ExpandAll() => SetAll(e => e.ExpandAll(State.CollapsedNodes, State.ToggledRows, State.ToggledContainers));
+
+    [RelayCommand]
+    private void CollapseAll() => SetAll(e => e.CollapseContainers(State.ToggledContainers));
+
+    private void SetAll(Action<QueryTreeExpander> set)
+    {
+        if (Expander is null)
+        {
+            return;
+        }
+
+        set(Expander);
+
+        Refresh();
+    }
+
     private void Apply(SnapshotTreeLoad load)
     {
         var isNewTree = !ReferenceEquals(Tree, load.Tree);
@@ -731,6 +766,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         FlowsAfter = load.FlowsAfter;
 
         Names = load.Names;
+
+        Expander = load.Expander;
+
+        Snapshots = load.Snapshots;
 
         OnLoading(load, isNewTree);
 
@@ -881,7 +920,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var linkedRows = GetLinkedRows(anchored, plan, allLinks);
 
-        var expander = new QueryTreeExpander(collapse, linkedRows.ToLookup(r => r.Node, r => r.Row), collapsedByDefault);
+        var expander = new QueryTreeExpander(collapse,
+                                             linkedRows.ToLookup(r => r.Node, r => r.Row),
+                                             collapsedByDefault,
+                                             nodeSnapshots.Where(IsContainerRoot).ToDictionary(n => n.Key, n => n.IsContainerCollapsed));
 
         var items = new List<QueryTreeLayoutItem>();
 
@@ -947,7 +989,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                      at,
                                      GetLineage(snapshots),
                                      snapshots,
-                                     nodeSnapshots);
+                                     nodeSnapshots,
+                                     expander);
     }
 
     private static List<(long Node, int Row)> GetLinkedRows(ILookup<(long Node, int Row), long> anchored,
@@ -1060,16 +1103,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         }
 
         return tab is { } open ? () => TabRequested?.Invoke(this, open) : () => Toggle(State.ToggledContainers, snapshot.Key);
-    }
-
-    private static TraceCompileTree GetTree(IReadOnlyList<TraceCompileTree> trees, TracePosition? playhead)
-    {
-        if (playhead is not { } position)
-        {
-            return trees[0];
-        }
-
-        return trees.LastOrDefault(t => t.FromPosition <= position) ?? trees[0];
     }
 
     private static QueryTreeDirection GetDirection(TraceCompileTree tree, int root)
@@ -1262,7 +1295,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             IsEmpty = snapshot.IsEmpty,
             IsObjectLink = snapshot.IsObjectLink,
             IsBottomRight = snapshot.IsBottomRight,
-            IsOutsideContainer = snapshot.IsOutsideContainer,
             IsData = SnapshotTreeRowPlan.IsData(snapshot),
             IsHeld = SnapshotTreeRowPlan.IsHeld(snapshot),
             Open = block >= 0 ? () => ShowMemory(block, snapshot.Address, at) : null,
@@ -1356,6 +1388,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         public double Progress { get; init; }
 
         public TracePosition? FlowsAfter { get; init; }
+
+        public QueryTreeExpander? Expander { get; init; }
+
+        public List<TraceCompileSnapshotNode> Snapshots { get; init; } = [];
     }
 
     private protected sealed record SnapshotTreeParts(List<QueryTreeLayoutItem> Items,
@@ -1365,5 +1401,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                       TracePosition At,
                                                       QueryTreeLineage Lineage,
                                                       List<TraceCompileSnapshotNode> Snapshots,
-                                                      List<TraceCompileSnapshotNode> NodeSnapshots);
+                                                      List<TraceCompileSnapshotNode> NodeSnapshots,
+                                                      QueryTreeExpander Expander);
 }

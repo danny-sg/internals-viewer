@@ -44,6 +44,11 @@ public sealed class TraceCompileWatchMap(List<TraceCompileSnapshotNode> nodes)
 
     private TraceCompileWatchChain? GetWatchChain(TraceCompileSnapshotNode owner, string field, int index)
     {
+        if (owner.FrameWatch is { } frame && index < 0)
+        {
+            return GetFrameChain(owner, frame, field);
+        }
+
         if (GetValueWatches(owner, field, index) is { Count: > 0 } watches)
         {
             return new TraceCompileWatchChain(watches, [], watches[0].Length);
@@ -84,6 +89,15 @@ public sealed class TraceCompileWatchMap(List<TraceCompileSnapshotNode> nodes)
                           .Concat(node.LinkFields.Where(l => !node.LinkIndexes.ContainsKey(l.Key)).Select(l => (l.Value, -1)))
                           .Concat(node.EmptyFields.Select(f => (f, -1)))
                           .Distinct();
+
+    private TraceCompileWatchChain GetFrameChain(TraceCompileSnapshotNode owner, TraceCompileFrameWatch frame, string field)
+    {
+        var watches = GetValueWatches(owner, field, -1);
+
+        return owner.FieldOffsets.TryGetValue(field, out var offset) && owner.FieldLengths.TryGetValue(field, out var length)
+            ? new TraceCompileWatchChain(watches, [], length) { Frame = frame with { Offset = offset, Length = length } }
+            : new TraceCompileWatchChain(watches, [], watches.Count > 0 ? watches[0].Length : 0) { Frame = frame };
+    }
 
     private TraceCompileWatchChain? GetEmptyChain(TraceCompileSnapshotNode owner, string field)
     {

@@ -174,6 +174,8 @@ public sealed partial class QueryTreeControl
                 DrawNode(canvas, node, scene, view);
             }
         }
+
+        DrawSelection(canvas, scene, view);
     }
 
     private void DrawResize(SKCanvas canvas, QueryTreeNode node, SceneView view)
@@ -268,7 +270,7 @@ public sealed partial class QueryTreeControl
 
                     DrawBreakpoint(canvas, watch, isHovered, right, rect.MidY, unit, GetContainerFill(container));
 
-                    right -= BreakpointSpace * unit;
+                    right -= HeaderBreakpointSpace * unit;
 
                     nameRect.Right = right;
                 }
@@ -907,9 +909,11 @@ public sealed partial class QueryTreeControl
 
         if (isDetailed && node.Watch is { } watch)
         {
-            DrawBreakpoint(canvas, watch, HoveredNodeHeader == node.Id, right, titleTop + HeaderHeight * unit / 2, unit);
+            var middle = titleTop + HeaderHeight * unit / 2;
 
-            titleRight -= BreakpointSpace * unit;
+            DrawBreakpoint(canvas, watch, HoveredNodeHeader == node.Id, right, middle, unit, Paints.Value);
+
+            titleRight -= HeaderBreakpointSpace * unit;
         }
 
         var nameRight = isDetailed ? DrawBadges(canvas, node, titleRight, (right - left) * BadgeShare, titleTop, unit) : right;

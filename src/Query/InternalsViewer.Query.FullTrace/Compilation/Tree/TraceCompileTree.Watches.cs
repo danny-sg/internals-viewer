@@ -10,10 +10,49 @@ public sealed partial class TraceCompileTree
 {
     private const int PointerSize = sizeof(ulong);
 
+    private const int NoWrite = -1;
+
     public bool IsChanged(TraceCompileWatch watch, TracePosition after, TracePosition to) => GetChanges(watch, after, to).Any();
+
+    public TracePoint? GetNextChange(List<TraceCompileWatch> watches, TracePosition after, TracePosition to)
+    {
+        MemoryHistoryWrite? first = null;
+
+        foreach (var watch in watches)
+        {
+            foreach (var change in GetChanges(watch, after, first?.Position ?? to))
+            {
+                first = change;
+
+                break;
+            }
+        }
+
+        return first is { } found ? Store.GetPoint(found.Index) : null;
+    }
+
+    public TracePoint? GetPreviousChange(List<TraceCompileWatch> watches, TracePosition after, TracePosition before)
+    {
+        MemoryHistoryWrite? last = null;
+
+        foreach (var watch in watches)
+        {
+            foreach (var change in GetChanges(watch, last?.Position ?? after, before).Where(c => c.Position < before))
+            {
+                last = change;
+            }
+        }
+
+        return last is { } found ? Store.GetPoint(found.Index) : null;
+    }
 
     public TraceCompileWatchPath? GetWatchPath(TraceCompileWatchChain chain, TracePosition at)
     {
+        if (chain.Frame is { } frame)
+        {
+            return new TraceCompileWatchPath(default, [], chain.Length) { Frame = frame };
+        }
+
         var path = GetWatchPath(chain.Watches, at);
 
         return path is not null && chain.Offsets.Length > 0
@@ -65,7 +104,14 @@ public sealed partial class TraceCompileTree
 
         foreach (var path in paths)
         {
-            AddHits(path, after, to, hits);
+            if (path.Frame is { } frame)
+            {
+                AddFrameHits(frame, after, to, hits);
+            }
+            else
+            {
+                AddHits(path, after, to, hits);
+            }
         }
 
         return [.. hits.DistinctBy(h => h.Point).OrderBy(h => h.Point.Position)];
@@ -99,6 +145,58 @@ public sealed partial class TraceCompileTree
             }
 
             position = next;
+        }
+    }
+
+    private void AddFrameHits(TraceCompileFrameWatch frame, TracePosition after, TracePosition to, List<TraceCompileWatchHit> hits)
+    {
+        foreach (var owner in frame.Owners)
+        {
+            if (Calls.TryGetValue((owner, frame.Field), out var calls))
+            {
+                AddCallHits(calls, after, to, hits);
+            }
+
+            if (frame.Offset >= 0 && Locals.TryGetValue((owner, frame.Field), out var locals))
+            {
+                AddLocalHits(locals, frame, after, to, hits);
+            }
+        }
+    }
+
+    private static void AddCallHits(TraceCompileCall[] calls, TracePosition after, TracePosition to, List<TraceCompileWatchHit> hits)
+    {
+        foreach (var call in calls)
+        {
+            foreach (var point in (ReadOnlySpan<TracePoint>)[call.From, call.To])
+            {
+                if (after <= point.Position && point.Position <= to)
+                {
+                    hits.Add(new TraceCompileWatchHit(point, NoWrite));
+                }
+            }
+        }
+    }
+
+    private void AddLocalHits(TraceCompileLocal[] locals,
+                              TraceCompileFrameWatch frame,
+                              TracePosition after,
+                              TracePosition to,
+                              List<TraceCompileWatchHit> hits)
+    {
+        foreach (var local in locals.Where(l => l.From <= to && after < l.To))
+        {
+            if (Store.GetBlock(local.Address, local.From) is not (>= 0 and var block))
+            {
+                continue;
+            }
+
+            var watch = new TraceCompileWatch(block, (int)(local.Address - Store.Blocks[block].Address) + frame.Offset, frame.Length);
+
+            foreach (var change in GetChanges(watch, after < local.From ? local.From : after, to < local.To ? to : local.To))
+            {
+                hits.Add(new TraceCompileWatchHit(Store.GetPoint(change.Index), change.Index));
+            }
         }
     }
 

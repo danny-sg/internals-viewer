@@ -85,7 +85,7 @@ public static class TraceLinkMenu
             menu.Items.Add(MenuItems.Create($"Zoom to{suffix}", () => navigator.ZoomToCall(node, link.CallIndex)));
         }
 
-        menu.Items.Add(MenuItems.Create($"Call Stack{suffix}", () => navigator.ShowCallStack(link.Point)));
+        menu.Items.Add(MenuItems.Create($"Call Stack{suffix}", () => navigator.ShowCallStack(link.Point), "Alt+6"));
 
         if (canFind && link is { Node: { } found, CallIndex: >= 0 })
         {

@@ -124,6 +124,10 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
 
     internal IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)> Writers { get; private init; } = [];
 
+    private Dictionary<(ulong Owner, string Field), TraceCompileLocal[]> Locals { get; init; } = [];
+
+    private Dictionary<(ulong Owner, string Field), TraceCompileCall[]> Calls { get; init; } = [];
+
     internal IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> IteratorWrappers { get; private init; }
         = new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>();
 
@@ -175,7 +179,9 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
                                            Func<ulong, int, TypeInfo?>? getKeyType = null,
                                            Func<ulong, bool>? isCompressed = null,
                                            TraceCompileDefinition? definition = null,
-                                           Func<ulong, string?>? getVtableClass = null)
+                                           Func<ulong, string?>? getVtableClass = null,
+                                           List<TraceCompileLocal>? locals = null,
+                                           List<TraceCompileCall>? calls = null)
     {
         var thread = compile.ThreadId;
 
@@ -260,6 +266,9 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
             GetKeyType = getKeyType ?? ((_, _) => null),
             IsCompressed = isCompressed ?? (_ => false),
             FixedDefinition = definition,
+            Locals = (locals ?? []).GroupBy(l => (l.Owner, l.Field)).ToDictionary(g => g.Key, g => g.OrderBy(l => l.From).ToArray()),
+            Calls = (calls ?? []).GroupBy(c => (c.Owner, c.Field))
+                                 .ToDictionary(g => g.Key, g => g.OrderBy(c => c.From.Position).ToArray()),
             GetVtableClassName = getVtableClass ?? (v => getSymbol?.Invoke(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null)
         };
     }
@@ -287,6 +296,13 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
         }
 
         return low > 0 ? Changes[low - 1] : null;
+    }
+
+    public static TraceCompileTree? GetRunTree(IReadOnlyList<TraceCompileTree> trees, TracePosition? position)
+    {
+        var runs = trees.Where(t => t.Stages.Any(s => s.Role == TraceStageRole.Run)).ToList();
+
+        return position is { } at ? runs.Find(t => at <= t.ToPosition) ?? runs.LastOrDefault() : runs.FirstOrDefault();
     }
 
     public bool IsUnit(int stage) => Stages[stage].IsUnit;
@@ -421,7 +437,10 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
                                             TraceCompileFields? fields = null,
                                             MemoryHistoryLabelResolver? labels = null,
                                             TracePosition? flowsAfter = null)
-        => CreateBuilder(Clamp(position, root), root, fields ?? TraceCompileFields.Default, labels ?? Labels, flowsAfter).Build();
+        => CreateBuilder(Clamp(position, root), root, fields ?? TraceCompileFields.Default, labels ?? Labels, flowsAfter, position).Build();
+
+    public IReadOnlyList<string> GetRuleClasses(string className)
+        => RuleClasses.GetOrAdd(className, c => [c, .. Store.Layout.GetClassNames(c).Where(n => n != c)]);
 
     public IReadOnlyList<TraceCompileFieldChoice> GetFieldChoices(string className, int root = AllStages)
     {
@@ -462,6 +481,26 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
             }
         }
 
+        foreach (var local in Definition.GetLocals(classes).Where(l => names.Add(l.Field)))
+        {
+            var isDefault = !isHiddenType
+                            && !Definition.IsSkipped(stage, classes, local.Field)
+                            && !Definition.IsOptional(classes, local.Field)
+                            && !Definition.IsStartedOff(stage, classes, local.Field);
+
+            choices.Add(new TraceCompileFieldChoice(local.Field, isDefault));
+        }
+
+        foreach (var call in Definition.GetCalls(classes).Where(c => names.Add(c.Field)))
+        {
+            var isDefault = !isHiddenType
+                            && !Definition.IsSkipped(stage, classes, call.Field)
+                            && !Definition.IsOptional(classes, call.Field)
+                            && !Definition.IsStartedOff(stage, classes, call.Field);
+
+            choices.Add(new TraceCompileFieldChoice(call.Field, isDefault));
+        }
+
         return choices;
     }
 
@@ -484,9 +523,6 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
     string? IMemoryNameLookup.GetObjectName(int objectId) => GetObjectName(objectId);
 
     internal string? GetVtableClass(ulong vtable) => VtableClasses.GetOrAdd(vtable, GetVtableClassName);
-
-    internal IReadOnlyList<string> GetRuleClasses(string className)
-        => RuleClasses.GetOrAdd(className, c => [c, .. Store.Layout.GetClassNames(c).Where(n => n != c)]);
 
     internal bool IsWrittenBy(ulong target, string writerClass)
         => WrittenTargets.GetOrAdd((target, writerClass),
@@ -519,9 +555,17 @@ public sealed partial class TraceCompileTree : IMemoryNameLookup
                                                       int root,
                                                       TraceCompileFields fields,
                                                       MemoryHistoryLabelResolver labels,
-                                                      TracePosition? flowsAfter)
+                                                      TracePosition? flowsAfter,
+                                                      TracePosition playhead)
         => root != AllStages && Definition.GetStart(Stages[root].Name) is not null
-            ? new TraceCompileSnapshotBuilder.ExecutionBuilder(this, position, root, fields, labels, GetRunMap(root, fields), flowsAfter)
+            ? new TraceCompileSnapshotBuilder.ExecutionBuilder(this,
+                                                               position,
+                                                               root,
+                                                               fields,
+                                                               labels,
+                                                               GetRunMap(root, fields),
+                                                               flowsAfter,
+                                                               playhead: playhead)
             : new TraceCompileSnapshotBuilder.CompilationBuilder(this, position, root, fields, labels);
 
     private static TraceStage? GetExecution(TraceStage compile, IReadOnlyList<TraceStage> stages)

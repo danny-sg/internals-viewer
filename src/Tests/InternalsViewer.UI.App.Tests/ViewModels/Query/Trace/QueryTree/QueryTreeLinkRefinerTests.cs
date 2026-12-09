@@ -29,7 +29,7 @@ public class QueryTreeLinkRefinerTests
 
         (floor.X, floor.Y, floor.Width, floor.Height) = (0, 832, 700, 100);
 
-        var tree = new QueryTreeLayoutTree(items, true, [], [], [], false);
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
 
         var scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]);
 
@@ -71,7 +71,7 @@ public class QueryTreeLinkRefinerTests
             (nodes[index].X, nodes[index].Y) = positions[index];
         }
 
-        var tree = new QueryTreeLayoutTree(items, true, [], [], [], false);
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
 
         var scene = new QueryTreeSceneBuilder(nodes);
 
@@ -99,7 +99,7 @@ public class QueryTreeLinkRefinerTests
 
         (source.X, source.Y, target.X, target.Y) = (0, 0, 400, 200);
 
-        var tree = new QueryTreeLayoutTree(items, true, [], [], [], false);
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
 
         var scene = new QueryTreeSceneBuilder([source, target]);
 
@@ -134,7 +134,7 @@ public class QueryTreeLinkRefinerTests
 
         (nodes[0].X, nodes[0].Y, nodes[1].X, nodes[1].Y, nodes[2].X, nodes[2].Y) = (0, 0, 400, 200, 400, 340);
 
-        var tree = new QueryTreeLayoutTree(items, true, [], [], [], false);
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
 
         var scene = new QueryTreeSceneBuilder(nodes);
 

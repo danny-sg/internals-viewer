@@ -15,5 +15,6 @@ internal enum TraceCompileClassFlags
     SortTable = 1 << 9,
     SortInsert = 1 << 10,
     NamedValue = 1 << 11,
-    Shared = 1 << 12
+    Shared = 1 << 12,
+    ContainerFields = 1 << 13
 }

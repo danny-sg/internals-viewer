@@ -74,6 +74,42 @@ public sealed partial class TraceCompileTree
         return index > 0 ? values[index].Position : null;
     }
 
+    internal ulong GetLocal(ulong owner, string field, TracePosition at)
+        => GetLatestLocal(owner, field, at) is { } local && at < local.To ? local.Address : 0;
+
+    internal TracePosition? GetLocalRelease(int root, ulong owner, string field, TracePosition at)
+        => GetLatestLocal(owner, field, at) is { } local && Stages[root].Span.From.Position < local.To && local.To <= at
+            ? local.To
+            : null;
+
+    internal List<(TracePosition Position, ulong Address)> GetLocalRunAddresses(int root, ulong owner, string field)
+    {
+        var span = Stages[root].Span;
+
+        return Locals.TryGetValue((owner, field), out var locals)
+            ? [.. locals.Where(l => span.From.Position <= l.From && l.From <= span.To.Position).Select(l => (l.From, l.Address))]
+            : [];
+    }
+
+    internal TraceCompileCall? GetCall(ulong owner, string field, TracePosition at)
+        => GetLatestCall(owner, field, at) is { } call && at <= call.To.Position ? call : null;
+
+    internal TracePosition? GetCallRelease(int root, ulong owner, string field, TracePosition at)
+        => GetLatestCall(owner, field, at) is { } call
+           && Stages[root].Span.From.Position < call.To.Position
+           && call.To.Position < at
+            ? call.To.Position
+            : null;
+
+    internal List<TraceCompileCall> GetRunCalls(int root, ulong owner, string field)
+    {
+        var span = Stages[root].Span;
+
+        return Calls.TryGetValue((owner, field), out var calls)
+            ? [.. calls.Where(c => span.From.Position <= c.From.Position && c.From.Position <= span.To.Position)]
+            : [];
+    }
+
     internal TracePosition? GetFreePosition(int root, ulong address, TracePosition at)
         => Store.GetBlock(address, at) < 0 && Store.GetFreedBlock(address, at) is >= 0 and var block
             ? GetFreePosition(root, block, at)
@@ -197,6 +233,17 @@ public sealed partial class TraceCompileTree
 
         return addresses;
     }
+
+    private TraceCompileCall? GetLatestCall(ulong owner, string field, TracePosition at)
+        => Calls.TryGetValue((owner, field), out var calls)
+           && SortedSearch.FirstAfter(calls, at, c => c.From.Position) - 1 is >= 0 and var index
+            ? calls[index]
+            : null;
+
+    private TraceCompileLocal? GetLatestLocal(ulong owner, string field, TracePosition at)
+        => Locals.TryGetValue((owner, field), out var locals) && SortedSearch.FirstAfter(locals, at, l => l.From) - 1 is >= 0 and var index
+            ? locals[index]
+            : null;
 
     private (TracePosition Position, ulong Value)[] FindRunPointers(int root, ulong slot, int block, int offset)
         => [.. GetRunPositions(root, block, offset, sizeof(ulong), GetEnd(root))

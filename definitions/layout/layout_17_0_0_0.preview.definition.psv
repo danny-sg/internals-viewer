@@ -1,3 +1,8 @@
 Version|17.0.0.0-17.*.*.*
 Type|Name|Offset|Length|Field Type|Count|Writers
 CScaOp_WindowAggFunc|Direction|0x50|1|{0:byte:names[0=Lag;128=Lead]}||
+CQScanMergeJoinNew|Key Comparison|0x60|4|{0:int}||CEsExec::FastTupleCompare
+SearchInfo|Search Mask|0x10|1|{0:byte:names[0=None;1=Partial Key;2=Backward;3=Partial Key And Backward]}||SearchInfo::InitSlow,GetRowForKeyValue
+SearchInfo|Is Key Found|0x15|1|{0:byte:names[0=No;1=Yes]}||PageRef::SearchPage
+SearchInfo|Last Compared Key|0x40|8|Hex||PageRef::SearchPage
+IndexRowScanner|Root Slot|0xD28|4|{0:int:names[-1=None]}||IndexPageManager::GetPageWithKey,IndexRowScanner::SeekInternal

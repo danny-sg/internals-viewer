@@ -21,9 +21,11 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
 
     public const int AddressColumn = 3;
 
-    public const int LengthColumn = 4;
+    public const int OffsetColumn = 4;
 
-    public const int CountColumn = 5;
+    public const int LengthColumn = 5;
+
+    public const int CountColumn = 6;
 
     private const int PositionWidth = 110;
 
@@ -196,6 +198,7 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
                 new SwatchText(label, Owner.GetReadColour(read.ReplayNodeIndex).ToColor()),
                 Owner.History.GetWriter(read.ReplayNodeIndex) is { } reader ? new CallValue(reader, read.CallIndex) : null,
                 new ActionText($"{HexPrefix}{start:X16}", []) { Label = fieldLabel },
+                $"{HexPrefix}{read.Offset:X}",
                 read.Length,
                 $"{read.Count:N0}"
             ])
@@ -208,7 +211,7 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
 
         IEnumerable<(int Index, ulong Start, int Count, ResultRow<long> Row)> ordered = SortColumn switch
         {
-            AddressColumn => entries.OrderBy(e => e.Start).ThenBy(e => e.Index),
+            AddressColumn or OffsetColumn => entries.OrderBy(e => e.Start).ThenBy(e => e.Index),
             CountColumn => entries.OrderBy(e => e.Count).ThenBy(e => e.Index),
             _ => entries.OrderBy(e => e.Index)
         };
@@ -227,6 +230,7 @@ public sealed partial class MemoryReadsViewModel(PlayheadMemoryViewModel owner) 
         new(FunctionColumn, "Function", typeof(string), false) { Width = FunctionWidth, IsStar = true },
         new(CallColumn, "Call", typeof(long), false) { Width = CallWidth, Alignment = ResultAlignment.Right },
         SortableColumn(AddressColumn, "Address", isLabelled ? AddressWidth + AddressLabelWidth : AddressWidth),
+        SortableColumn(OffsetColumn, "Offset", MemoryFieldTableBuilder.OffsetWidth) with { Alignment = ResultAlignment.Right },
         new(LengthColumn, "Length", typeof(int), false) { Width = LengthWidth, Alignment = ResultAlignment.Right },
         SortableColumn(CountColumn, "Reads", CountWidth) with { Alignment = ResultAlignment.Right }
     ];

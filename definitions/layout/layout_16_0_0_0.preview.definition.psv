@@ -1,2 +1,7 @@
 Version|16.0.0.0-16.*.*.*
 Type|Name|Offset|Length|Field Type|Count|Writers
+CQScanMergeJoinNew|Key Comparison|0x98|4|{0:int}||CEsExec::FastTupleCompare
+SearchInfo|Search Mask|0x10|1|{0:byte:names[0=None;1=Partial Key;2=Backward;3=Partial Key And Backward]}||SearchInfo::InitSlow,GetRowForKeyValue
+SearchInfo|Is Key Found|0x15|1|{0:byte:names[0=No;1=Yes]}||PageRef::SearchPage
+SearchInfo|Last Compared Key|0x40|8|Hex||PageRef::SearchPage
+IndexRowScanner|Root Slot|0xD20|4|{0:int:names[-1=None]}||BTreeMgr::GetHPageIdWithKey,IndexRowScanner::SeekInternal

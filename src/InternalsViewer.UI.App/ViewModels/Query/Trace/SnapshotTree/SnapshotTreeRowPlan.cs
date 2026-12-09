@@ -250,6 +250,7 @@ internal sealed class SnapshotTreeRowPlan
                     : property.Page is { } page ? Context.GetOpenPage(page)
                     : null,
                 Node = snapshot.Key,
+                Field = property.IsMember ? new QueryTreeRowField(snapshot.Key, property.Name) : null,
                 Offset = isElement && !isFirst ? null : GetFieldOffset(snapshot, property.Name),
                 Embed = property.IsMember ? Context.GetEmbed(snapshot.LayoutClass, property.Name) : null,
                 Watch = Context.GetWatch(snapshot, property.Name, property.Index)
@@ -340,6 +341,7 @@ internal sealed class SnapshotTreeRowPlan
             Detail = string.Empty,
             Depth = depth,
             Node = owner.Key,
+            Field = new QueryTreeRowField(owner.Key, field),
             Offset = GetFieldOffset(owner, field),
             Watch = Context.GetWatch(owner, field, -1)
         });
@@ -409,6 +411,7 @@ internal sealed class SnapshotTreeRowPlan
             Name = name,
             Depth = depth,
             Headings = headings,
+            Field = name.Length > 0 ? new QueryTreeRowField(items[0].Parent, name) : null,
             FieldMenu = Context.CreateRow(items[0], depth + 1, null, null).FieldMenu,
             ClearEmbed = GetClearEmbedAction(items[0]),
             Offset = name.Length > 0 ? GetMemberFieldOffset(items[0], name) : null
@@ -450,6 +453,8 @@ internal sealed class SnapshotTreeRowPlan
         }
 
         rows[first].Label = field;
+
+        rows[first].Field = new QueryTreeRowField(owner.Key, field);
 
         rows[first].Offset ??= GetFieldOffset(owner, field);
 
@@ -504,6 +509,7 @@ internal sealed class SnapshotTreeRowPlan
             IsData = linkValue is not null && detail == linkValue,
             IsRight = members.Exists(m => m.IsRight),
             Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null),
+            Field = new QueryTreeRowField(owner.Key, field),
             Offset = GetFieldOffset(owner, field),
             Embed = Context.GetEmbed(owner.LayoutClass, field),
             Watch = Context.GetWatch(owner, field, -1)
@@ -584,6 +590,7 @@ internal sealed class SnapshotTreeRowPlan
                 IsRight = isRight,
                 IsCurrent = entry.IsLink ? IsCurrentIndex(owner, field, index) : node is not null && IsCurrent(node),
                 Node = entry.IsLink ? null : entry.Key,
+                Field = new QueryTreeRowField(owner.Key, field),
                 Offset = position == 0 ? GetFieldOffset(owner, field) : null,
                 Embed = Context.GetEmbed(owner.LayoutClass, field)
             });

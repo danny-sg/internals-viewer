@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Windows.Input;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -19,14 +20,6 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
     private const string RunGlyph = "\uE768";
 
     private const string PauseGlyph = "\uE769";
-
-    private const string PreviousRowText = "Previous Row";
-
-    private const string NextRowText = "Next Row";
-
-    private const string PreviousBreakpointText = "Previous Breakpoint";
-
-    private const string NextBreakpointText = "Next Breakpoint";
 
     public ExecutionTraceView()
     {
@@ -48,6 +41,8 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
         TreeControl.ActivityVisibleChanged += OnActivityVisibleChanged;
 
         TreeControl.OffsetVisibleChanged += OnOffsetVisibleChanged;
+
+        TreeControl.TargetSelected += OnTargetSelected;
     }
 
     public ExecutionTraceViewModel? ViewModel => DataContext as ExecutionTraceViewModel;
@@ -59,10 +54,6 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
     public static string GetPlayToolTip(bool isPlaying) => $"{GetPlayLabel(isPlaying)} ({GetPlayShortcut(isPlaying)})";
 
     public static string GetPlayGlyph(bool isPlaying) => isPlaying ? PauseGlyph : RunGlyph;
-
-    public static string GetPreviousLabel(bool hasBreakpoints) => hasBreakpoints ? PreviousBreakpointText : PreviousRowText;
-
-    public static string GetNextLabel(bool hasBreakpoints) => hasBreakpoints ? NextBreakpointText : NextRowText;
 
     public void Dispose()
     {
@@ -77,6 +68,8 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
         TreeControl.ActivityVisibleChanged -= OnActivityVisibleChanged;
 
         TreeControl.OffsetVisibleChanged -= OnOffsetVisibleChanged;
+
+        TreeControl.TargetSelected -= OnTargetSelected;
 
         TreeControl.Dispose();
     }
@@ -97,6 +90,8 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
     private void OnActivityVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetActivityVisible(isVisible);
 
     private void OnOffsetVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetOffsetVisible(isVisible);
+
+    private void OnTargetSelected(object? sender, QueryTreeSelection selection) => ViewModel?.SelectConfiguration(selection);
 
     private void OnRunInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
         => Invoke(ViewModel?.RunCommand, args);

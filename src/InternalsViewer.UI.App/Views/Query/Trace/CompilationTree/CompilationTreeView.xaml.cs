@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Linq;
 using InternalsViewer.UI.App.Controls.Query.Timeline;
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.CompilationTree;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls;
@@ -25,6 +26,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         TreeControl.ActivityVisibleChanged += OnActivityVisibleChanged;
 
         TreeControl.OffsetVisibleChanged += OnOffsetVisibleChanged;
+
+        TreeControl.TargetSelected += OnTargetSelected;
     }
 
     public CompilationTreeViewModel? ViewModel => DataContext as CompilationTreeViewModel;
@@ -44,6 +47,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         TreeControl.ActivityVisibleChanged -= OnActivityVisibleChanged;
 
         TreeControl.OffsetVisibleChanged -= OnOffsetVisibleChanged;
+
+        TreeControl.TargetSelected -= OnTargetSelected;
 
         Subscribe(null);
 
@@ -125,6 +130,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
     private void OnActivityVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetActivityVisible(isVisible);
 
     private void OnOffsetVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetOffsetVisible(isVisible);
+
+    private void OnTargetSelected(object? sender, QueryTreeSelection selection) => ViewModel?.SelectConfiguration(selection);
 
     private void ShowChange()
     {

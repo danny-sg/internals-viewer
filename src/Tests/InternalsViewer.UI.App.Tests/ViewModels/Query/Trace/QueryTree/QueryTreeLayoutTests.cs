@@ -1055,6 +1055,47 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void An_Operator_Below_One_Whose_Storage_Container_Is_Raised_Keeps_The_Usual_Gap_From_It()
+    {
+        static QueryTreeNode Member(int id, long? container, params string[] rows) => new()
+        {
+            Id = id,
+            Name = $"Node {id}",
+            Detail = string.Empty,
+            Container = container,
+            Rows = [.. rows.Select(r => new QueryTreeRow { Name = r })]
+        };
+
+        static double GetGap(bool hasStorage)
+        {
+            List<QueryTreeLayoutItem> items =
+            [
+                new(Member(1, null, "Input 0", "Input 1"), -1),
+                new(Member(10, 10), 1, 0),
+                new(Member(11, 10, "Current Range", "Range Is Set", "Rowset"), 10, IsOwned: true),
+                new(Member(20, 20), 1, 1),
+                new(Member(21, 20, "Rowset"), 20, IsOwned: true)
+            ];
+
+            if (hasStorage)
+            {
+                items.AddRange([new(Member(12, 12, "Data Set Session"), 11, 2),
+                                new(Member(13, 12, "Row Scanner"), 12, 0, IsOwned: true),
+                                new(Member(14, 12, "Row"), 12, 0, IsOwned: true),
+                                new(Member(15, 12, "Page"), 12, 0, IsOwned: true)]);
+            }
+
+            var scene = Build(items, direction: QueryTreeDirection.LeftRight);
+
+            var above = scene.Nodes.Where(n => n.Container is 10 or 12).Max(n => n.Y + n.Height);
+
+            return scene.Nodes.Single(n => n.Id == 20).Y - above;
+        }
+
+        Assert.Equal(GetGap(false), GetGap(true), 3);
+    }
+
+    [Fact]
     public void A_Plan_Object_Hangs_Below_Its_Iterator_And_Keeps_Its_Container_Clear_Of_The_Inputs()
     {
         var profile = new QueryTreeNode { Id = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
@@ -1508,6 +1549,30 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Placed_Scene_Takes_The_Container_Breakpoint_Of_The_New_Nodes()
+    {
+        QueryTreeNode Rowset(bool isBreakpoint) => new()
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Operator = "Rowset",
+            Container = 1,
+            ContainerWatch = new QueryTreeWatch(isBreakpoint, false, () => { }),
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        QueryTreeNode Session() => new() { Id = 2, Name = "IndexDataSetSession", Detail = string.Empty, Container = 1 };
+
+        var laidOut = Build([new(Rowset(true), -1), new(Session(), 1, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+
+        var placed = Place(laidOut, [Rowset(false), Session()]);
+
+        Assert.Equal((true, false),
+                     (laidOut.Containers.Single().Watch?.IsBreakpoint == true, placed.Containers.Single().Watch?.IsBreakpoint == true));
+    }
+
+    [Fact]
     public void A_Container_Takes_The_Title_Icon_And_Colour_Of_The_Object_That_Starts_It()
     {
         var colour = Windows.UI.Color.FromArgb(0xFF, 0xFC, 0xF0, 0xF0);
@@ -1785,6 +1850,43 @@ public class QueryTreeLayoutTests
         var scene = Build([new(root, -1)]);
 
         Assert.Equal(QueryTreeNode.OperatorHeight, scene.Containers.Single().Height);
+    }
+
+    [Fact]
+    public void A_Collapsed_Container_Leaves_Its_Title_Room_Beside_Its_Badge_And_Chevron()
+    {
+        const string Title = "Clustered Index Seek (Node 2)";
+
+        var root = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Operator = Title,
+            Container = 0,
+            IsContainerCollapsed = true,
+            ContainerBadge = new QueryTreeBadge("Operator", default)
+        };
+
+        var container = Build([new(root, -1)]).Containers.Single();
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        measurer.OperatorFont.Size = QueryTreeTextMeasurer.NameSize;
+
+        measurer.BadgeFont.Size = QueryTreeTextMeasurer.BadgeSize;
+
+        var badge = QueryTreeTextMeasurer.BadgeGap + measurer.BadgeFont.MeasureText("Operator") + 2 * QueryTreeTextMeasurer.BadgePadding;
+
+        var room = container.Width
+                   - 2 * QueryTreeTextMeasurer.TextPadding
+                   - QueryTreeNode.IconSize
+                   - QueryTreeNode.IconGap
+                   - badge
+                   - QueryTreeNode.ChevronSpace
+                   - QueryTreeControl.ContainerChevronMargin;
+
+        Assert.True(room >= measurer.OperatorFont.MeasureText(Title));
     }
 
     [Fact]
@@ -2942,7 +3044,7 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void A_Box_Outside_Its_Owners_Container_Sits_Below_The_Container_And_Is_Linked_From_Its_Owner_Row()
+    public void A_Box_On_The_Right_Outside_Its_Owners_Container_Sits_Beyond_A_Lane_That_Passes_Its_Owner()
     {
         var rowset = new QueryTreeNode
         {
@@ -2980,21 +3082,68 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "Record" }]
         };
 
-        var buffer = new QueryTreeNode { Id = 5, Name = "BUF", Detail = string.Empty, IsOutsideContainer = true };
+        var buffer = new QueryTreeNode { Id = 5, Name = "BUF", Detail = string.Empty };
 
         var scene = Build([new(rowset, -1),
                            new(session, 1, 0, IsOwned: true, IsRight: true),
                            new(manager, 2, 0, IsOwned: true, IsRight: true),
                            new(scanner, 2, 1, IsOwned: true, IsRight: true),
-                           new(buffer, 3, 1, IsOwned: true, IsRight: true)],
+                           new(buffer, 3, 1, BoxPosition: QueryTreeBoxPosition.Right)],
                           direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
-        Assert.Equal((true, true, false),
-                     (buffer.Y > container.Y + container.Height,
-                      scene.Connections.Exists(c => c is { Source: 3, Row: 1, Target: 5 }),
-                      scene.Connections.Exists(c => c is { Source: 1, Target: 5 })));
+        var lane = scene.Connections.Single(c => c.Target == manager.Id).Lines.Max(l => Math.Max(l.X1, l.X2));
+
+        Assert.Equal((true, true, true),
+                     (manager.Y > scanner.Y,
+                      lane > scanner.X + scanner.Width && lane < buffer.X,
+                      buffer.X >= container.X + container.Width));
+    }
+
+    [Fact]
+    public void A_Box_On_The_Right_Outside_Its_Owners_Container_Sits_Right_Of_The_Container_And_Is_Linked_From_Its_Owner_Row()
+    {
+        var rowset = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Row Scanner" }]
+        };
+
+        var scanner = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "IndexRowScanner",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Root Page" }, new QueryTreeRow { Name = "Buffer" }]
+        };
+
+        var buffer = new QueryTreeNode { Id = 5, Name = "BUF", Detail = string.Empty };
+
+        var scene = Build([new(rowset, -1),
+                           new(session, 1, 0, IsOwned: true, IsRight: true),
+                           new(scanner, 2, 0, IsOwned: true, IsRight: true),
+                           new(buffer, 3, 1, BoxPosition: QueryTreeBoxPosition.Right)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        Assert.Equal((true, true),
+                     (buffer.X >= container.X + container.Width,
+                      scene.Connections.Exists(c => c is { Source: 3, Row: 1, Target: 5 })));
     }
 
     [Fact]

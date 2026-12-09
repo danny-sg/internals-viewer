@@ -27,6 +27,8 @@ internal sealed class QueryTreeCollapse
 
     private IReadOnlySet<long> Collapsed { get; }
 
+    public IEnumerable<long> Nodes => Items.Keys;
+
     public static QueryTreeCollapse Build(IReadOnlyList<QueryTreeCollapseItem> items,
                                           IReadOnlySet<long> collapsed,
                                           IReadOnlySet<long>? hidden = null)

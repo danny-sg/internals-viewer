@@ -62,6 +62,7 @@ public partial class SettingsViewModel(SettingsService settingsService,
     private const string McpServerEnabledKey = "McpServerEnabled";
     private const string McpServerPortKey = "McpServerPort";
     private const string McpServerTokenKey = "McpServerToken";
+    private const string IsDeveloperOptionsEnabledKey = "IsDeveloperOptionsEnabled";
 
     private const char HiddenTokenCharacter = '\u25CF';
 
@@ -187,6 +188,9 @@ public partial class SettingsViewModel(SettingsService settingsService,
     [ObservableProperty]
     private string _mcpServerStatus = McpServerStoppedStatus;
 
+    [ObservableProperty]
+    private bool _isDeveloperOptionsEnabled;
+
     public string McpServerEndpoint => GetMcpHostSettings().Endpoint;
 
     public string McpServerTokenText => IsMcpServerTokenVisible ? McpServerToken : new string(HiddenTokenCharacter, McpServerToken.Length);
@@ -309,6 +313,8 @@ public partial class SettingsViewModel(SettingsService settingsService,
         PlanDetailedSteps = await SettingsService.ReadSettingAsync<bool?>(PlanDetailedStepsKey) ?? false;
 
         DecodeValues = await SettingsService.ReadSettingAsync<bool?>(DecodeValuesKey) ?? true;
+
+        IsDeveloperOptionsEnabled = await SettingsService.ReadSettingAsync<bool?>(IsDeveloperOptionsEnabledKey) ?? false;
 
         var savedPort = await SettingsService.ReadSettingAsync<double?>(McpServerPortKey);
 
@@ -550,6 +556,11 @@ public partial class SettingsViewModel(SettingsService settingsService,
     partial void OnDecodeValuesChanged(bool value)
     {
         _ = SettingsService.SaveSettingAsync(DecodeValuesKey, value);
+    }
+
+    partial void OnIsDeveloperOptionsEnabledChanged(bool value)
+    {
+        _ = SettingsService.SaveSettingAsync(IsDeveloperOptionsEnabledKey, value);
     }
 
     partial void OnUseCustomTraceDirectoryChanged(bool value)
