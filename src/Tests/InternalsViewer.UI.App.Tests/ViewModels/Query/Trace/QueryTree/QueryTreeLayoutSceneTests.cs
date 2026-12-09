@@ -57,8 +57,9 @@ public class QueryTreeLayoutSceneTests
 
     [Theory]
     [MemberData(nameof(Scenes))]
-    public void Each_Crossing_Has_A_Hop_Of_Its_Own(string name, QueryTreeDirection direction)
-        => Assert.All(Build(name, direction).Hops, h => Assert.Equal(2 * QueryTreeHop.Radius, h.Right - h.Left, Tolerance));
+    public void Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run_Of_More_Than_Two(string name, QueryTreeDirection direction)
+        => Assert.All(Build(name, direction).Hops,
+                      h => Assert.True(h.IsStep ? h.CrossingCount > 2 : Math.Abs(h.Right - h.Left - 2 * QueryTreeHop.Radius) < Tolerance));
 
     [Theory]
     [InlineData(QueryTreeDirection.TopDown, 2)]
@@ -70,7 +71,7 @@ public class QueryTreeLayoutSceneTests
     [InlineData(QueryTreeDirection.TopDown, 385)]
     [InlineData(QueryTreeDirection.LeftRight, 445)]
     public void Crossings_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(QueryTreeDirection direction, int budget)
-        => Assert.InRange(GetNames().Sum(n => Build(n, direction).Hops.Length), 0, budget);
+        => Assert.InRange(GetNames().Sum(n => Build(n, direction).Hops.Sum(h => h.CrossingCount)), 0, budget);
 
     [Theory]
     [InlineData(QueryTreeDirection.TopDown, 373)]

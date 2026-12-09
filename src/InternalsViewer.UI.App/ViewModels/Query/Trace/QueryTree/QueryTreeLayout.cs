@@ -236,7 +236,9 @@ internal sealed class QueryTreeLayout
 
         var spacer = new QueryTreeSpacer(Tree, Scene);
 
-        if (spacer.AddSpace(new QueryTreeLinkLayout(Tree, Scene, Flow, Links, false).Lines))
+        var trial = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, false);
+
+        if (spacer.AddSpace(trial.Lines, trial.Loops))
         {
             ArrangeNodes();
         }

@@ -43,4 +43,66 @@ public class QueryTreeLinkLayoutTests
                       connection.Lines[^1].Y2,
                       connection.Lines.All(l => Math.Min(l.X1, l.X2) >= right)));
     }
+
+    [Fact]
+    public void Loops_Leaving_One_Row_Share_The_Lane_Nearest_The_Node()
+    {
+        var (node, connections) = RouteLoops(new QueryTreeLink(1, 0, 1, TargetRow: 2), new QueryTreeLink(1, 0, 1, TargetRow: 4));
+
+        var lanes = connections.Select(c => c.Lines[1].X1).Distinct().ToList();
+
+        Assert.Equal((2, 1, node.X + node.Width + QueryTreeLayout.LinkGap), (connections.Count, lanes.Count, lanes[0]));
+    }
+
+    [Fact]
+    public void A_Loop_Leaving_The_Row_Another_Loop_Enters_Leaves_Beside_Its_Arrow_In_The_Lane_Nearest_The_Node()
+    {
+        var (node, connections) = RouteLoops(new QueryTreeLink(1, 0, 1, TargetRow: 2), new QueryTreeLink(1, 2, 1, TargetRow: 4));
+
+        var onward = connections.Single(c => c.Row == 2);
+
+        var middle = node.Y + QueryTreeGeometry.GetRowMiddle(node, 2);
+
+        Assert.Equal((true, node.X + node.Width + QueryTreeLayout.LinkGap),
+                     (Math.Abs(onward.Lines[0].Y1 - middle) >= QueryTreeRouter.PortGap - 0.5, onward.Lines[1].X1));
+    }
+
+    [Fact]
+    public void Loops_That_Cannot_Share_A_Lane_Are_A_Lane_Apart_So_Hops_Across_Them_Keep_Their_Gap()
+    {
+        var (_, connections) = RouteLoops(new QueryTreeLink(1, 0, 1, TargetRow: 3), new QueryTreeLink(1, 1, 1, TargetRow: 4));
+
+        var lanes = connections.Select(c => c.Lines[1].X1).Order().ToList();
+
+        Assert.Equal(QueryTreeLayout.LinkGap, lanes[1] - lanes[0], 0.5);
+    }
+
+    private static (QueryTreeNode Node, List<QueryTreeConnection> Connections) RouteLoops(params QueryTreeLink[] links)
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "Node 1",
+            Detail = string.Empty,
+            Rows = [.. new[] { "a", "b", "c", "d", "e" }.Select(r => new QueryTreeRow { Name = r })]
+        };
+
+        List<QueryTreeLayoutItem> items = [new(node, -1)];
+
+        QueryTreeNodeSizer.Size(items);
+
+        (node.X, node.Y) = (100, 50);
+
+        var scene = new QueryTreeSceneBuilder([node]);
+
+        scene.SetContainers();
+
+        var layout = new QueryTreeLinkLayout(new QueryTreeLayoutTree(items, false, [], [], false),
+                                             scene,
+                                             QueryTreeFlow.Empty,
+                                             [.. links],
+                                             true);
+
+        return (node, [.. layout.GetConnections()]);
+    }
 }

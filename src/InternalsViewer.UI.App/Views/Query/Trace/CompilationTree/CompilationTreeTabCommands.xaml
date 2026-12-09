@@ -9,6 +9,11 @@
                 Margin="0,0,8,0"
                 Spacing="4">
         <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
+                      ToolTipService.ToolTip="Show the Method Running on Each Object"
+                      IsChecked="{x:Bind ViewModel.IsCurrentCallVisible, Mode=TwoWay, FallbackValue=False}">
+            <TextBlock Text="Calls" VerticalAlignment="Center" />
+        </ToggleButton>
+        <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
                       ToolTipService.ToolTip="Change the Definition Lines That Lay Out the Selected Node"
                       IsChecked="{x:Bind ViewModel.Configuration.IsOpen, Mode=TwoWay, FallbackValue=False}"
                       Visibility="{x:Bind ViewModel.Configuration.IsAvailable, Mode=OneWay, FallbackValue=Collapsed}">

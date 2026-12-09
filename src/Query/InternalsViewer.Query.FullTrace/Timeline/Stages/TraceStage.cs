@@ -1,7 +1,7 @@
 using InternalsViewer.Query.FullTrace.Calls.Tree;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
 
 namespace InternalsViewer.Query.FullTrace.Timeline.Stages;
 
@@ -15,7 +15,7 @@ public sealed record TraceStage(string Name, CallTreeNode Node, uint ThreadId, T
 
     public bool IsUnit => Role != TraceStageRole.None;
 
-    public static string CompilationType => TraceCompileDefinition.Default.StageType;
+    public static string CompilationType => TraceTreeDefinition.Default.StageType;
 
     public static IReadOnlyList<TraceStage> Build(TraceTimeline timeline, TraceStore store, string? type = null)
         => Build(timeline, store, TraceStageDefinition.GetGroup(type ?? CompilationType));

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.IO;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.UI.App.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

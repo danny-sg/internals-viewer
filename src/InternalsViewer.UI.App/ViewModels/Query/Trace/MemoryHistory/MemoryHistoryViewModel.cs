@@ -11,7 +11,7 @@ using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Compilation;
-using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Tree;
 using InternalsViewer.Query.Events;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Iterators;
@@ -337,7 +337,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public TraceCompilation GetCompilation() => Trace?.GetCompilation() ?? TraceCompilation.Empty;
 
-    public IReadOnlyList<TraceCompileTree> GetCompileTrees() => Trace?.GetCompileTrees() ?? [];
+    public IReadOnlyList<TraceTree> GetCompileTrees() => Trace?.GetCompileTrees() ?? [];
 
     public string? GetCreatedTypeName(int block) => Trace?.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex);
 

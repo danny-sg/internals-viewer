@@ -1,5 +1,5 @@
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
@@ -8,17 +8,17 @@ namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 
 public class SnapshotTreeViewModelConfigurationTests
 {
-    private static List<TraceCompileSnapshotNode> Snapshots { get; } =
+    private static List<TraceTreeSnapshotNode> Snapshots { get; } =
     [
-        Node(1, TraceCompileSnapshotNode.NoParent, TraceCompileNodeType.Stage, "Stage", string.Empty),
-        Node(2, 1, TraceCompileNodeType.LinkedObject, "Range", "CXteRange") with { Field = "m_root" },
-        Node(3, 2, TraceCompileNodeType.LinkedObject, "Column", "CXteColumn") with
+        Node(1, TraceTreeSnapshotNode.NoParent, TraceTreeNodeType.Stage, "Stage", string.Empty),
+        Node(2, 1, TraceTreeNodeType.LinkedObject, "Range", "CXteRange") with { Field = "m_root" },
+        Node(3, 2, TraceTreeNodeType.LinkedObject, "Column", "CXteColumn") with
         {
             Field = "m_pColumn",
-            BoxPosition = TraceCompileBoxPosition.Left,
+            NodePosition = TraceTreeNodePosition.Left,
             IsOwned = true
         },
-        Node(4, 2, TraceCompileNodeType.EmbeddedObject, "Value", "CValRef") with { Field = "m_value" }
+        Node(4, 2, TraceTreeNodeType.EmbeddedObject, "Value", "CValRef") with { Field = "m_value" }
     ];
 
     [Fact]
@@ -77,6 +77,6 @@ public class SnapshotTreeViewModelConfigurationTests
     private static IReadOnlyList<string> GetRuleClasses(string className)
         => className.Length == 0 ? [string.Empty] : [className, $"{className[1..]} Base"];
 
-    private static TraceCompileSnapshotNode Node(long key, long parent, TraceCompileNodeType type, string title, string layoutClass)
+    private static TraceTreeSnapshotNode Node(long key, long parent, TraceTreeNodeType type, string title, string layoutClass)
         => new(key, parent, type, layoutClass, 0, default) { Title = title, LayoutClass = layoutClass };
 }

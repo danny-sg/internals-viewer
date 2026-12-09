@@ -20,6 +20,8 @@ public sealed class QueryTreeRow
 
     public int MaximumDetailLength { get; set; }
 
+    public double MinimumValueWidth { get; init; }
+
     public string? ValueName { get; init; }
 
     public List<QueryTreeCell> Cells { get; set; } = [];
@@ -91,6 +93,8 @@ public sealed class QueryTreeRow
     public Action<bool>? Hover { get; init; }
 
     public QueryTreeWatch? Watch { get; set; }
+
+    public QueryTreeCurrentCall? CurrentCall { get; init; }
 
     public string OffsetText => Offset is { } offset ? $"+0x{offset:X}" : string.Empty;
 

@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using InternalsViewer.Internals.Engine.Address;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
@@ -13,7 +13,7 @@ internal sealed class SnapshotTreeRowPlan
 {
     private const int HeaderRow = -1;
 
-    private SnapshotTreeRowPlan(IReadOnlyList<TraceCompileSnapshotNode> snapshots, RowContext context)
+    private SnapshotTreeRowPlan(IReadOnlyList<TraceTreeSnapshotNode> snapshots, RowContext context)
     {
         Context = context;
 
@@ -23,7 +23,7 @@ internal sealed class SnapshotTreeRowPlan
 
         Titles = snapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
 
-        Expressions = [.. snapshots.Where(n => n.Type == TraceCompileNodeType.CompiledExpression)
+        Expressions = [.. snapshots.Where(n => n.Type == TraceTreeNodeType.CompiledExpression)
                                    .SelectMany(n => n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
 
         OuterLabels = [];
@@ -56,17 +56,17 @@ internal sealed class SnapshotTreeRowPlan
 
     private RowContext Context { get; }
 
-    private Dictionary<long, TraceCompileSnapshotNode> Snapshots { get; }
+    private Dictionary<long, TraceTreeSnapshotNode> Snapshots { get; }
 
-    private ILookup<long, TraceCompileSnapshotNode> Children { get; }
+    private ILookup<long, TraceTreeSnapshotNode> Children { get; }
 
     private Dictionary<long, string> Titles { get; }
 
     private HashSet<long> Expressions { get; }
 
-    public static SnapshotTreeRowPlan Build(IReadOnlyList<TraceCompileSnapshotNode> snapshots,
-                                            Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> createRow,
-                                            Func<TraceCompileSnapshotNode, string?>? getOperatorName = null,
+    public static SnapshotTreeRowPlan Build(IReadOnlyList<TraceTreeSnapshotNode> snapshots,
+                                            Func<TraceTreeSnapshotNode, int, string?, string?, QueryTreeRow> createRow,
+                                            Func<TraceTreeSnapshotNode, string?>? getOperatorName = null,
                                             IReadOnlySet<(long Owner, string Field)>? toggledLists = null,
                                             Action<long, string>? toggleList = null,
                                             Func<ulong, Action?>? getOpen = null,
@@ -74,7 +74,8 @@ internal sealed class SnapshotTreeRowPlan
                                             Func<PageAddress, Action?>? getOpenPage = null,
                                             Func<string, string, Action?>? getEmbed = null,
                                             Func<string, string, Action?>? getClearEmbed = null,
-                                            Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?>? getWatch = null)
+                                            Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?>? getWatch = null,
+                                            Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?>? getCurrentCall = null)
     {
         var context = new RowContext(createRow,
                                      getOperatorName ?? (_ => null),
@@ -85,7 +86,8 @@ internal sealed class SnapshotTreeRowPlan
                                      getOpenPage ?? (_ => null),
                                      getEmbed ?? ((_, _) => null),
                                      getClearEmbed ?? ((_, _) => null),
-                                     getWatch ?? ((_, _, _) => null));
+                                     getWatch ?? ((_, _, _) => null),
+                                     getCurrentCall ?? (_ => null));
 
         var plan = new SnapshotTreeRowPlan(snapshots, context);
 
@@ -103,9 +105,17 @@ internal sealed class SnapshotTreeRowPlan
         return plan;
     }
 
-    internal static bool IsData(TraceCompileSnapshotNode snapshot) => snapshot.IsData && snapshot.Detail == snapshot.Value;
+    internal static bool IsData(TraceTreeSnapshotNode snapshot) => snapshot.IsData && snapshot.Detail == snapshot.Value;
 
-    internal static bool IsHeld(TraceCompileSnapshotNode snapshot) => snapshot.IsHeld && (IsData(snapshot) || !snapshot.IsData);
+    internal static bool IsHeld(TraceTreeSnapshotNode snapshot) => snapshot.IsHeld && (IsData(snapshot) || !snapshot.IsData);
+
+    internal static double GetMinimumValueWidth(TraceTreeValueType valueType)
+        => valueType switch
+        {
+            TraceTreeValueType.Page => QueryTreeNode.PageValueWidth,
+            TraceTreeValueType.Record => QueryTreeNode.RecordValueWidth,
+            _ => 0
+        };
 
     internal static string GetCountText(string field, int count)
     {
@@ -121,37 +131,37 @@ internal sealed class SnapshotTreeRowPlan
         return $"{count.ToString(CultureInfo.InvariantCulture)} {noun}";
     }
 
-    private int? GetFieldOffset(TraceCompileSnapshotNode owner, string? field)
+    private int? GetFieldOffset(TraceTreeSnapshotNode owner, string? field)
         => Context.IsOffsetVisible && field is not null && owner.FieldOffsets.TryGetValue(field, out var offset) ? offset : null;
 
-    private int? GetMemberFieldOffset(TraceCompileSnapshotNode member, string? field)
+    private int? GetMemberFieldOffset(TraceTreeSnapshotNode member, string? field)
         => Snapshots.TryGetValue(member.Parent, out var owner) ? GetFieldOffset(owner, field) : null;
 
-    private static bool IsAfter(TraceCompileSnapshotNode owner, string? field, string empty)
+    private static bool IsAfter(TraceTreeSnapshotNode owner, string? field, string empty)
         => field is not null
            && owner.FieldOffsets.TryGetValue(field, out var offset)
            && owner.FieldOffsets.TryGetValue(empty, out var emptyOffset)
            && offset > emptyOffset;
 
-    private static bool IsContainerField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
+    private static bool IsContainerField(TraceTreeSnapshotNode owner, List<TraceTreeSnapshotNode> children, string? field)
         => owner.Container is { } container && children.Exists(c => c.Field == field && c.Container == container);
 
-    private bool IsBottomRightField(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> children, string? field)
+    private bool IsBottomRightField(TraceTreeSnapshotNode owner, List<TraceTreeSnapshotNode> children, string? field)
         => children.Exists(c => c.Field == field && c.IsBottomRight)
            || owner.Links.Exists(t => owner.LinkFields.GetValueOrDefault(t) == field
                                       && Snapshots.TryGetValue(t, out var target)
                                       && target.IsBottomRight);
 
-    private static string? GetIndex(TraceCompileSnapshotNode snapshot)
+    private static string? GetIndex(TraceTreeSnapshotNode snapshot)
         => snapshot.Index >= 0 ? snapshot.Index.ToString(CultureInfo.InvariantCulture) : null;
 
-    private static string GetListDetail(TraceCompileSnapshotNode item) => item.Detail == item.Field ? string.Empty : item.Detail;
+    private static string GetListDetail(TraceTreeSnapshotNode item) => item.Detail == item.Field ? string.Empty : item.Detail;
 
-    private QueryTreeRow CreateObjectRow(TraceCompileSnapshotNode snapshot, int depth, string? index, string? name)
+    private QueryTreeRow CreateObjectRow(TraceTreeSnapshotNode snapshot, int depth, string? index, string? name)
     {
         var row = Context.CreateRow(snapshot, depth, index, name);
 
-        if (snapshot.IsEmpty)
+        if (snapshot.IsEmpty && row.Detail != row.Name)
         {
             row.Detail = string.Empty;
         }
@@ -159,7 +169,7 @@ internal sealed class SnapshotTreeRowPlan
         return row;
     }
 
-    private static List<string> GetHeadings(List<TraceCompileSnapshotNode> items)
+    private static List<string> GetHeadings(List<TraceTreeSnapshotNode> items)
     {
         if (items[0].Headings.Count > 0)
         {
@@ -177,7 +187,7 @@ internal sealed class SnapshotTreeRowPlan
 
         var isValue = items.Exists(i => i.Value is not null && i.Detail == i.Value);
 
-        return [string.Empty, isValue ? TraceCompileFields.ValueField : string.Empty, .. cells];
+        return [string.Empty, isValue ? TraceTreeFields.ValueField : string.Empty, .. cells];
     }
 
     private static void ClearRepeatedField(List<QueryTreeRow> rows, int first, string field)
@@ -193,7 +203,7 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private static void AlignCells(List<QueryTreeRow> rows, int first, List<TraceCompileSnapshotNode> items, List<string> headings)
+    private static void AlignCells(List<QueryTreeRow> rows, int first, List<TraceTreeSnapshotNode> items, List<string> headings)
     {
         var columns = headings.Skip(QueryTreeRow.FirstCellHeading).ToList();
 
@@ -221,8 +231,13 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private void AddProperties(TraceCompileSnapshotNode snapshot, List<QueryTreeRow> rows, int depth)
+    private void AddProperties(TraceTreeSnapshotNode snapshot, List<QueryTreeRow> rows, int depth)
     {
+        if (Context.GetCurrentCall(snapshot) is { } call)
+        {
+            rows.Add(new QueryTreeRow { Name = string.Empty, Depth = depth, Node = snapshot.Key, CurrentCall = call });
+        }
+
         string? list = null;
 
         foreach (var property in snapshot.Properties)
@@ -240,6 +255,7 @@ internal sealed class SnapshotTreeRowPlan
                 Name = property.IsValue || isElement ? string.Empty : property.Name,
                 Detail = property.Value,
                 MaximumDetailLength = property.MaximumLength,
+                MinimumValueWidth = GetMinimumValueWidth(property.ValueType),
                 Depth = isElement ? depth + 1 : depth,
                 IsData = property.IsData,
                 IsHeld = property.IsHeld,
@@ -258,7 +274,7 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private void AddFields(TraceCompileSnapshotNode owner, List<QueryTreeRow> rows, int depth, int anchor)
+    private void AddFields(TraceTreeSnapshotNode owner, List<QueryTreeRow> rows, int depth, int anchor)
     {
         var children = Children[owner.Key].ToList();
 
@@ -334,7 +350,7 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private void AddEmpty(TraceCompileSnapshotNode owner, string field, List<QueryTreeRow> rows, int depth)
+    private void AddEmpty(TraceTreeSnapshotNode owner, string field, List<QueryTreeRow> rows, int depth)
         => rows.Add(new QueryTreeRow
         {
             Name = field,
@@ -346,8 +362,8 @@ internal sealed class SnapshotTreeRowPlan
             Watch = Context.GetWatch(owner, field, -1)
         });
 
-    private void AddUnnamed(TraceCompileSnapshotNode owner,
-                            List<TraceCompileSnapshotNode> members,
+    private void AddUnnamed(TraceTreeSnapshotNode owner,
+                            List<TraceTreeSnapshotNode> members,
                             List<long> targets,
                             List<QueryTreeRow> rows,
                             int depth,
@@ -371,7 +387,7 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private void AddItems(IEnumerable<TraceCompileSnapshotNode> items, int depth, List<QueryTreeRow> rows)
+    private void AddItems(IEnumerable<TraceTreeSnapshotNode> items, int depth, List<QueryTreeRow> rows)
     {
         foreach (var item in items)
         {
@@ -401,10 +417,10 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private bool IsListCollapsed(TraceCompileSnapshotNode owner, string field, List<TraceCompileSnapshotNode> items)
+    private bool IsListCollapsed(TraceTreeSnapshotNode owner, string field, List<TraceTreeSnapshotNode> items)
         => items[0].IsCollapsed != Context.ToggledLists.Contains((owner.Key, field));
 
-    private void AddTable(string name, List<TraceCompileSnapshotNode> items, List<string> headings, int depth, List<QueryTreeRow> rows)
+    private void AddTable(string name, List<TraceTreeSnapshotNode> items, List<string> headings, int depth, List<QueryTreeRow> rows)
     {
         rows.Add(new QueryTreeRow
         {
@@ -423,15 +439,25 @@ internal sealed class SnapshotTreeRowPlan
 
         ClearRepeatedField(rows, first, items[0].Field ?? string.Empty);
 
+        foreach (var item in items)
+        {
+            if (EmbeddedRows.TryGetValue(item.Key, out var row) && row >= first)
+            {
+                rows[row].FieldMenu = null;
+
+                rows[row].Embed = GetLinkField(item, row) is { } field ? Context.GetEmbed(item.LayoutClass, field) : null;
+            }
+        }
+
         if (items[0].Headings.Count == 0)
         {
             AlignCells(rows, first, items, headings);
         }
     }
 
-    private void AddLabelledItems(TraceCompileSnapshotNode owner,
+    private void AddLabelledItems(TraceTreeSnapshotNode owner,
                                   string field,
-                                  List<TraceCompileSnapshotNode> items,
+                                  List<TraceTreeSnapshotNode> items,
                                   int depth,
                                   List<QueryTreeRow> rows)
     {
@@ -463,9 +489,9 @@ internal sealed class SnapshotTreeRowPlan
         rows[first].ToggleList = Context.ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
     }
 
-    private void AddTargets(TraceCompileSnapshotNode owner,
+    private void AddTargets(TraceTreeSnapshotNode owner,
                             string field,
-                            List<TraceCompileSnapshotNode> members,
+                            List<TraceTreeSnapshotNode> members,
                             List<long> targets,
                             List<QueryTreeRow> rows,
                             int depth)
@@ -526,9 +552,9 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private void AddList(TraceCompileSnapshotNode owner,
+    private void AddList(TraceTreeSnapshotNode owner,
                          string field,
-                         List<TraceCompileSnapshotNode> members,
+                         List<TraceTreeSnapshotNode> members,
                          List<long> targets,
                          List<QueryTreeRow> rows,
                          int depth)
@@ -597,31 +623,44 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private Action? GetClearEmbedAction(TraceCompileSnapshotNode item)
+    private string? GetLinkField(TraceTreeSnapshotNode item, int row)
+    {
+        var fields = Children[item.Key].Where(c => !c.IsEmbedded && Anchors.GetValueOrDefault(c.Key, -1) == row)
+                                       .Select(c => c.Field)
+                                       .Concat(item.Links.Where(t => LinkAnchors.GetValueOrDefault((item.Key, t), -1) == row)
+                                                         .Select(t => item.LinkFields.GetValueOrDefault(t)))
+                                       .OfType<string>()
+                                       .Distinct()
+                                       .ToList();
+
+        return fields.Count == 1 ? fields[0] : null;
+    }
+
+    private Action? GetClearEmbedAction(TraceTreeSnapshotNode item)
         => item.Field is { } field && Snapshots.TryGetValue(item.Parent, out var owner)
             ? Context.GetClearEmbed(owner.LayoutClass, field)
             : null;
 
-    private QueryTreeWatch? GetMemberWatch(TraceCompileSnapshotNode member)
+    private QueryTreeWatch? GetMemberWatch(TraceTreeSnapshotNode member)
         => member.Field is { } field && Snapshots.TryGetValue(member.Parent, out var owner)
             ? Context.GetWatch(owner, field, member.Index)
             : null;
 
-    private static bool IsMixedList(TraceCompileSnapshotNode owner, List<TraceCompileSnapshotNode> members, List<long> targets)
+    private static bool IsMixedList(TraceTreeSnapshotNode owner, List<TraceTreeSnapshotNode> members, List<long> targets)
         => members.Exists(m => m.IsEmbedded)
            && members.TrueForAll(m => m.Index >= 0)
            && (members.Exists(m => !m.IsEmbedded) || targets.Exists(owner.LinkIndexes.ContainsKey));
 
-    private static List<int> GetLinkIndexes(TraceCompileSnapshotNode owner, long target)
+    private static List<int> GetLinkIndexes(TraceTreeSnapshotNode owner, long target)
         => owner.LinkIndexes.TryGetValue(target, out var indexes) && indexes.Count > 0 ? indexes : [-1];
 
-    private bool IsCurrent(TraceCompileSnapshotNode item)
+    private bool IsCurrent(TraceTreeSnapshotNode item)
         => item.IsCurrent || (Snapshots.TryGetValue(item.Parent, out var owner) && IsCurrentIndex(owner, item.Field, item.Index));
 
-    private static bool IsCurrentIndex(TraceCompileSnapshotNode owner, string? field, int index)
+    private static bool IsCurrentIndex(TraceTreeSnapshotNode owner, string? field, int index)
         => index >= 0 && owner.CurrentList is { } list && list == field && owner.CurrentIndex == index;
 
-    private void AddEmbedded(TraceCompileSnapshotNode snapshot, int depth, string? index, string? name, List<QueryTreeRow> rows)
+    private void AddEmbedded(TraceTreeSnapshotNode snapshot, int depth, string? index, string? name, List<QueryTreeRow> rows)
     {
         if (snapshot.IsNested)
         {
@@ -664,7 +703,7 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private void AddNested(TraceCompileSnapshotNode snapshot, int depth, string? index, string? name, List<QueryTreeRow> rows)
+    private void AddNested(TraceTreeSnapshotNode snapshot, int depth, string? index, string? name, List<QueryTreeRow> rows)
     {
         var title = CreateObjectRow(snapshot, depth, index, snapshot.Title);
 
@@ -693,7 +732,7 @@ internal sealed class SnapshotTreeRowPlan
 
         var shift = 0;
 
-        if (index is null && nestedRows is [_, { Label.Length: 0 } first, ..] && first.Depth == depth)
+        if (index is null && nestedRows is [_, { Label.Length: 0, CurrentCall: null } first, ..] && first.Depth == depth)
         {
             first.Label = title.Label;
 
@@ -749,7 +788,7 @@ internal sealed class SnapshotTreeRowPlan
         AddAnchors(EmbeddedRows, nested.EmbeddedRows, start, shift);
     }
 
-    private static bool IsDeclaredClassTitle(TraceCompileSnapshotNode snapshot)
+    private static bool IsDeclaredClassTitle(TraceTreeSnapshotNode snapshot)
         => snapshot is { IsDeclaredClass: true, Value: null, Cells.Count: 0 } && snapshot.Title == snapshot.ObjectClass;
 
     private static void AddAnchors<TKey>(Dictionary<TKey, int> anchors, Dictionary<TKey, int> nested, int start, int shift)
@@ -763,8 +802,8 @@ internal sealed class SnapshotTreeRowPlan
 
     private readonly record struct ListEntry(int Index, long Key, bool IsLink);
 
-    private sealed record RowContext(Func<TraceCompileSnapshotNode, int, string?, string?, QueryTreeRow> CreateRow,
-                                     Func<TraceCompileSnapshotNode, string?> GetOperatorName,
+    private sealed record RowContext(Func<TraceTreeSnapshotNode, int, string?, string?, QueryTreeRow> CreateRow,
+                                     Func<TraceTreeSnapshotNode, string?> GetOperatorName,
                                      IReadOnlySet<(long Owner, string Field)> ToggledLists,
                                      Action<long, string>? ToggleList,
                                      Func<ulong, Action?> GetOpen,
@@ -772,5 +811,6 @@ internal sealed class SnapshotTreeRowPlan
                                      Func<PageAddress, Action?> GetOpenPage,
                                      Func<string, string, Action?> GetEmbed,
                                      Func<string, string, Action?> GetClearEmbed,
-                                     Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?> GetWatch);
+                                     Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?> GetWatch,
+                                     Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?> GetCurrentCall);
 }

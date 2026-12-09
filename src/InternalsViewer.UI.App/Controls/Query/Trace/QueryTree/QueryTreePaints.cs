@@ -26,6 +26,8 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor Current { get; } = new(0xFF, 0xF2, 0xE3);
 
+    public SKColor CallOutOfScope { get; } = SKColors.WhiteSmoke;
+
     public SKColor Output { get; } = new(0x1E, 0x6B, 0x2E);
 
     public SKColor OutputRow { get; } = new(0xEA, 0xF6, 0xEA);

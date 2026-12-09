@@ -1,11 +1,11 @@
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
@@ -36,9 +36,9 @@ public class ExecutionTraceViewModelTests
     [Fact]
     public void Next_And_Previous_Breakpoint_Go_To_The_Nearest_Hit()
     {
-        TraceCompileWatchHit[] hits = [Hit(10), Hit(20), Hit(30)];
+        TraceTreeWatchHit[] hits = [Hit(10), Hit(20), Hit(30)];
 
-        Assert.Equal((Hit(30), Hit(10), Hit(20), Hit(10), (TraceCompileWatchHit?)null),
+        Assert.Equal((Hit(30), Hit(10), Hit(20), Hit(10), (TraceTreeWatchHit?)null),
                      (ExecutionTraceViewModel.GetAdjacentHit(hits, At(20), true),
                       ExecutionTraceViewModel.GetAdjacentHit(hits, At(20), false),
                       ExecutionTraceViewModel.GetAdjacentHit(hits, At(15), true),
@@ -49,7 +49,7 @@ public class ExecutionTraceViewModelTests
     [Fact]
     public void Next_And_Previous_Watch_The_Rows_And_Cells_Drawn_In_The_Tree()
     {
-        QueryTreeWatch GetWatch(int block) => new(false, false, () => { }) { Watches = [new TraceCompileWatch(block, 0, 1)] };
+        QueryTreeWatch GetWatch(int block) => new(false, false, () => { }) { Watches = [new TraceTreeWatch(block, 0, 1)] };
 
         var shown = new QueryTreeNode
         {
@@ -78,9 +78,9 @@ public class ExecutionTraceViewModelTests
     [Fact]
     public void Play_Stops_At_The_First_Hit_After_The_Previous_Playhead()
     {
-        TraceCompileWatchHit[] hits = [Hit(10), Hit(20), Hit(30)];
+        TraceTreeWatchHit[] hits = [Hit(10), Hit(20), Hit(30)];
 
-        Assert.Equal((Hit(20), Hit(20), (TraceCompileWatchHit?)null),
+        Assert.Equal((Hit(20), Hit(20), (TraceTreeWatchHit?)null),
                      (ExecutionTraceViewModel.GetFirstHit(hits, At(10), At(25)),
                       ExecutionTraceViewModel.GetFirstHit(hits, At(15), At(20)),
                       ExecutionTraceViewModel.GetFirstHit(hits, At(20), At(29))));
@@ -89,20 +89,20 @@ public class ExecutionTraceViewModelTests
     [Fact]
     public void An_Instruction_Step_Goes_To_The_Nearest_Step_Of_Any_Executor()
     {
-        TraceCompileSnapshotNode Executor(long key, ulong previous, ulong next)
-            => Node(key, 0, TraceCompileNodeType.LinkedObject, "CEsExec") with
+        TraceTreeSnapshotNode Executor(long key, ulong previous, ulong next)
+            => Node(key, 0, TraceTreeNodeType.LinkedObject, "CEsExec") with
             {
                 IsSteppable = true,
                 PreviousStep = Row(previous),
                 NextStep = Row(next)
             };
 
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Executor(1, 12, 40),
             Executor(2, 18, 25),
             Executor(3, 5, 22),
-            Node(4, 0, TraceCompileNodeType.LinkedObject, "CEsComp")
+            Node(4, 0, TraceTreeNodeType.LinkedObject, "CEsComp")
         ];
 
         var (previous, next) = ExecutionTraceViewModel.GetNearestSteps(nodes, p => p != At(18));
@@ -138,11 +138,35 @@ public class ExecutionTraceViewModelTests
     }
 
     [Fact]
+    public void A_Step_Changes_The_Values_Written_Between_The_Shown_Position_And_The_New_One_In_Either_Direction()
+    {
+        Assert.Equal((((TracePosition, TracePosition)?)(At(10), At(20)), ((TracePosition, TracePosition)?)(At(20), At(30))),
+                     (ExecutionTraceViewModel.GetChangeRange(false, At(10), At(20), null),
+                      ExecutionTraceViewModel.GetChangeRange(false, At(30), At(20), null)));
+    }
+
+    [Fact]
+    public void Nothing_Changes_When_The_Tree_Opens_Or_Reloads_In_Place_While_Stopped()
+    {
+        Assert.Equal((((TracePosition, TracePosition)?)null, ((TracePosition, TracePosition)?)null),
+                     (ExecutionTraceViewModel.GetChangeRange(false, null, At(20), null),
+                      ExecutionTraceViewModel.GetChangeRange(false, At(20), At(20), At(5))));
+    }
+
+    [Fact]
+    public void Changes_While_Playing_Follow_The_Flows()
+    {
+        Assert.Equal((((TracePosition, TracePosition)?)(At(5), At(20)), ((TracePosition, TracePosition)?)null),
+                     (ExecutionTraceViewModel.GetChangeRange(true, At(10), At(20), At(5)),
+                      ExecutionTraceViewModel.GetChangeRange(true, At(10), At(20), null)));
+    }
+
+    [Fact]
     public void A_New_Run_Clears_The_Breakpoints_And_The_Path_Of_The_Last_One()
     {
         var trace = new ExecutionTraceViewModel(new MemoryHistoryViewModel((_, _) => { }), new Navigator(), (_, _, _) => { });
 
-        trace.Breakpoints.Toggle(new TraceCompileBreakpoint("Scanner > Buffer", -1, "Page", -1), () => [], null);
+        trace.Breakpoints.Toggle(new TraceTreeBreakpoint("Scanner > Buffer", -1, "Page", -1), () => [], null);
 
         trace.SelectPath(5);
 
@@ -181,14 +205,14 @@ public class ExecutionTraceViewModelTests
 
     private static TracePoint Row(ulong sequence) => new(At(sequence), sequence);
 
-    private static TraceCompileWatchHit Hit(ulong sequence) => new(Row(sequence), (int)sequence);
+    private static TraceTreeWatchHit Hit(ulong sequence) => new(Row(sequence), (int)sequence);
 
-    private static TraceCompileSnapshotNode Node(long key,
-                                                 long parent,
-                                                 TraceCompileNodeType type,
-                                                 string title,
-                                                 string? field = null,
-                                                 int index = -1)
+    private static TraceTreeSnapshotNode Node(long key,
+                                              long parent,
+                                              TraceTreeNodeType type,
+                                              string title,
+                                              string? field = null,
+                                              int index = -1)
         => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
 
     private sealed class Navigator : ITraceNavigator

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
@@ -18,20 +18,20 @@ public sealed class ExecutionTraceBreakpointStore
 
     public int HitsVersion { get; private set; }
 
-    public TraceCompileWatchHit[] Hits { get; private set; } = [];
+    public TraceTreeWatchHit[] Hits { get; private set; } = [];
 
     public TracePoint[] Points { get; private set; } = [];
 
     public MemoryHistoryStore? HistoryStore { get; private set; }
 
-    private Dictionary<TraceCompileBreakpoint, List<TraceCompileWatchPath>> Paths { get; } = [];
+    private Dictionary<TraceTreeBreakpoint, List<TraceTreeWatchPath>> Paths { get; } = [];
 
-    public HashSet<TraceCompileBreakpoint> GetBreakpoints() => [.. Paths.Keys];
+    public HashSet<TraceTreeBreakpoint> GetBreakpoints() => [.. Paths.Keys];
 
-    public List<TraceCompileWatchPath> GetPaths() => [.. Paths.Values.SelectMany(p => p)];
+    public List<TraceTreeWatchPath> GetPaths() => [.. Paths.Values.SelectMany(p => p)];
 
-    public void Toggle(TraceCompileBreakpoint breakpoint,
-                       Func<List<TraceCompileWatchPath>> getPaths,
+    public void Toggle(TraceTreeBreakpoint breakpoint,
+                       Func<List<TraceTreeWatchPath>> getPaths,
                        MemoryHistoryStore? historyStore)
     {
         if (!Paths.Remove(breakpoint))
@@ -64,7 +64,7 @@ public sealed class ExecutionTraceBreakpointStore
         BreakpointsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void SetHits(TraceCompileWatchHit[] hits, int version)
+    public void SetHits(TraceTreeWatchHit[] hits, int version)
     {
         if (version != Version)
         {

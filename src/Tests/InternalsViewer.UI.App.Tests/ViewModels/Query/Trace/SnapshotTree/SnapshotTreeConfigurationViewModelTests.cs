@@ -1,5 +1,5 @@
 using System.IO;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;

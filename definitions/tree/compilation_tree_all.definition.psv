@@ -51,6 +51,14 @@ Version|All
 # Hide Badge|<Badge>
 #     boxes do not show the badge named Badge from the ObjectCategories file, such as the storage engine's, which its
 #     container shows once instead. The memory view still shows it.
+# Current Call|<Class Pattern>
+#     while Calls is on, a box for an object of a class matching Class Pattern, or of a class derived from one, has a bar
+#     under its header naming the methods running on the object, such as a scan's GetRow. The field menu of a box turns
+#     the bar on or off for that box. Patterns are written as for Node lines.
+# Summary|<Class Pattern>
+#     a box for an object of a class matching Class Pattern, or of a class derived from one, starts as a summary: its
+#     header and its Current Call bar only. What hangs from its rows hangs from its header instead. The chevron in its
+#     header shows the detail. Patterns are written as for Node lines.
 # Role|<Operator Class>|<Child Index>|<Label>
 #     the child of an expression whose operator is Operator Class, at Child Index of its children, plays the part Label. Use
 #     it where an operator keeps a part, such as its TOP, in a fixed child slot. The {Role} key shows it.
@@ -266,17 +274,19 @@ Version|All
 #     lived values show only while stepping through that call or stopped at a breakpoint. It is shown inside the box of
 #     the Owner Class object, as an Embed field is, and starts on.
 # Call|<Class>|<Field>|<Function>
-#     a call of Function made on a Class object shows as Field of that object, a box inside its box with a row for each
-#     parameter of the function and one for its return value, the values the call log has for that call. The rows fill
-#     in when the call starts, and the return value when it returns. Once the call has returned its values clear, so
-#     they show only while stepping through that call or stopped at a breakpoint. A later call on the same object takes
-#     its place. A breakpoint on the box or a row stops where each such call starts and returns, on every object the
-#     field's path held in the run. Field starts off unless a Field line names it.
+#     names the box a call of Function made on a Class object shows as. Without the line the box takes the method's
+#     name, split into words. Every method of the class seen in the run is listed under Calls in the object's menu, with
+#     its arguments and return value. The box shows only when one of its rows is on, and holds only the rows that are
+#     on. The rows fill in when the call starts, and the return value when it returns. Once the call has returned its
+#     values clear, so they show only while stepping through that call or stopped at a breakpoint. A later call on the
+#     same object takes its place. A breakpoint on the box or a row stops where each such call starts and returns, on
+#     every object the field's path held in the run. A row starts off unless a Field|<Function>|<Name>|Property line
+#     names it.
 # Parameter|<Function>|<Number>|<Name>
 # Parameter|<Function>|<Number>|<Name>|<Format>
-#     names the row of a Call box for parameter Number of Function, counted from 1 without this, or Return for its return
-#     value, and reads the value with Format, written as a layout field's format such as {0:int:names[0=No;1=Yes]}. A row
-#     with no Parameter line is named Argument and its number, or Return Value.
+#     names the row for parameter Number of Function in the Calls menu and the call box, counted from 1 without this,
+#     or Return for its return value, and reads the value with Format, written as a layout field's format such as
+#     {0:int:names[0=No;1=Yes]}. A row with no Parameter line is named Argument and its number, or Return Value.
 # Fill Values|<Element Class>|<Type Field>|<Stride>|<Details Field>
 #     a list of Element Class objects that a Fill writes into takes its values from the memory in the fill's object slot,
 #     read at the latest such call. Element n reads the value at that address plus n times Stride, with the SQL type in
@@ -568,7 +578,8 @@ Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|AllocationOrderPageScanner|IAM Page|Embed
 Field|AllocationOrderPageScanner|PFS Page|Embed
 Field|BTreeMgr|Buffer|Embed
-Field|BTreeMgr|Handle Root|Embed
+Field|BTreeMgr::HandleRoot|Traversal Mode|Property
+Field|BTreeMgr::HandleRoot|Status|Property
 Field|BTreeRow|Lock Owner|Own,Container
 Field|BTreeRow|Page Context|Nest:Page Context
 Field|BUF|Page|Property
@@ -699,7 +710,7 @@ Field|HeapFragment|Row Lock Owner|Own,Container
 Field|HeapFragment|Page Lock Owner|Own,Container
 Field|HeapFragment|Page Handle|Nest:Page Handle
 Field|HeapRowScanner|Page Scanner|Own,Container,Embed
-Field|HoBtAccess|Shared HoBt|Position:Right,Container
+Field|HoBtAccess|Shared HoBt|Collapse,Position:Right,Container
 Field|IndexDataSetSession|Row Scanner|Own,Right,Container
 Field|IndexDataSetSession|Current Row|Origin,Optional
 Field|IndexDataSetSession|Predicate Result|Property
@@ -731,7 +742,8 @@ Field|PageContext|Buffer|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
 Field|PageHandle|Buffer|Own,Right,Container,Origin,Embed
 Field|PageRef|Buffer|Embed
-Field|PageRef|Search|Embed
+Field|PageRef::SearchPage|Search Info|Property
+Field|PageRef::SearchPage|Slot|Property
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container
@@ -784,6 +796,14 @@ Container|CQScanLightProfileNew||||Operator|Execution
 Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
 Container Fields|CQScanNew
 Hide Badge|Storage Engine
+Current Call|CXStmtSelect
+Current Call|CQ*
+Current Call|Rowset*
+Current Call|IndexDataSetSession
+Current Call|HeapDataSetSession
+Current Call|IndexRowScanner
+Current Call|HeapRowScanner
+Summary|CQueryScan
 List|Prefetch Buffer
 Value|CTableMetadata|Name
 Value|CIndex|Name
@@ -812,7 +832,7 @@ Fill Values|COneColMD|Type Id|0x20|Type Details
 Local|BTreeMgr|Search|SearchInfo
 Local|BTreeMgr|Search Page|PageRef
 Call|BTreeMgr|Seek|BTreeMgr::Seek
-Call|BTreeMgr|Handle Root|BTreeMgr::HandleRoot
+Call|BTreeMgr|Root|BTreeMgr::HandleRoot
 Call|PageRef|Search|PageRef::SearchPage
 Parameter|BTreeMgr::Seek|1|Bindings
 Parameter|BTreeMgr::Seek|2|Seek Option

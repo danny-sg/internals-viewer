@@ -47,9 +47,9 @@ internal sealed class TraceCompilationDefinition
 
     public string GrammarSeparator { get; private set; } = string.Empty;
 
-    public HashSet<string> BindMethods { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> BindMethods { get; } = [with(StringComparer.Ordinal)];
 
-    public HashSet<string> BindWrappers { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> BindWrappers { get; } = [with(StringComparer.Ordinal)];
 
     public List<TreePoint> Trees { get; } = [];
 

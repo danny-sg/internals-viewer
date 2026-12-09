@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.UI.App.Helpers;
 using Microsoft.Extensions.Logging;
 using Windows.Storage;
@@ -24,7 +24,7 @@ public sealed class TreeDefinitionStore(string folder, ILogger<TreeDefinitionSto
 
     public List<string> Lines => LocalTreeFile.Lines;
 
-    public TraceCompileRuleTable Rules { get; private set; } = TraceCompileRuleTable.Create([]);
+    public TraceTreeRuleTable Rules { get; private set; } = TraceTreeRuleTable.Create([]);
 
     private ILogger<TreeDefinitionStore>? Logger { get; } = logger;
 
@@ -43,12 +43,12 @@ public sealed class TreeDefinitionStore(string folder, ILogger<TreeDefinitionSto
             SetError(exception.Message);
         }
 
-        Rules = TraceCompileRuleTable.Create(Lines);
+        Rules = TraceTreeRuleTable.Create(Lines);
 
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public bool Change(Func<TraceCompileRuleTable, List<string>> change)
+    public bool Change(Func<TraceTreeRuleTable, List<string>> change)
     {
         var lines = change(Rules);
 

@@ -1,6 +1,6 @@
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
@@ -13,13 +13,13 @@ public class SnapshotTreeViewModelTests
     [Fact]
     public void A_Link_Ends_On_The_Row_Of_The_Field_It_Reads()
     {
-        var instruction = Node(4, 0, TraceCompileNodeType.EmbeddedObject, "GetData") with { Sources = [3] };
+        var instruction = Node(4, 0, TraceTreeNodeType.EmbeddedObject, "GetData") with { Sources = [3] };
 
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
-            Node(1, 0, TraceCompileNodeType.LinkedObject, "Prefetch Buffer"),
-            Node(2, 1, TraceCompileNodeType.EmbeddedObject, "Column 1", "Slots", 0),
-            Node(3, 1, TraceCompileNodeType.EmbeddedObject, "Column 2", "Slots", 1)
+            Node(1, 0, TraceTreeNodeType.LinkedObject, "Prefetch Buffer"),
+            Node(2, 1, TraceTreeNodeType.EmbeddedObject, "Column 1", "Slots", 0),
+            Node(3, 1, TraceTreeNodeType.EmbeddedObject, "Column 2", "Slots", 1)
         ];
 
         var plan = SnapshotTreeRowPlan.Build(nodes,
@@ -33,16 +33,16 @@ public class SnapshotTreeViewModelTests
     [Fact]
     public void A_Link_Ends_On_The_Row_It_Points_At_Before_That_Row_Holds_A_Value()
     {
-        var instruction = Node(4, 0, TraceCompileNodeType.EmbeddedObject, "GetData") with
+        var instruction = Node(4, 0, TraceTreeNodeType.EmbeddedObject, "GetData") with
         {
             LinkMembers = new Dictionary<long, List<long>> { [1] = [3] }
         };
 
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
-            Node(1, 0, TraceCompileNodeType.LinkedObject, "Prefetch Buffer"),
-            Node(2, 1, TraceCompileNodeType.EmbeddedObject, "Column 1", "Slots", 0),
-            Node(3, 1, TraceCompileNodeType.EmbeddedObject, "Column 2", "Slots", 1)
+            Node(1, 0, TraceTreeNodeType.LinkedObject, "Prefetch Buffer"),
+            Node(2, 1, TraceTreeNodeType.EmbeddedObject, "Column 1", "Slots", 0),
+            Node(3, 1, TraceTreeNodeType.EmbeddedObject, "Column 2", "Slots", 1)
         ];
 
         var plan = SnapshotTreeRowPlan.Build(nodes,
@@ -74,13 +74,13 @@ public class SnapshotTreeViewModelTests
     [Fact]
     public void A_Link_To_An_Embedded_Object_Ends_On_Its_Row_In_The_Node_That_Holds_It()
     {
-        var session = Node(1, 0, TraceCompileNodeType.LinkedObject, "HeapDataSetSession") with
+        var session = Node(1, 0, TraceTreeNodeType.LinkedObject, "HeapDataSetSession") with
         {
             Links = [2],
             LinkFields = new Dictionary<long, string> { [2] = "Active Row Scanner" }
         };
 
-        TraceCompileSnapshotNode[] nodes = [session, Node(2, 1, TraceCompileNodeType.EmbeddedObject, "HeapRowScanner", "Row Scanner")];
+        TraceTreeSnapshotNode[] nodes = [session, Node(2, 1, TraceTreeNodeType.EmbeddedObject, "HeapRowScanner", "Row Scanner")];
 
         var plan = SnapshotTreeRowPlan.Build(nodes,
                                              (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
@@ -111,15 +111,15 @@ public class SnapshotTreeViewModelTests
     [Fact]
     public void A_Label_Names_The_Object_It_Starts_And_A_List_Label_Does_Not()
     {
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
-            Node(1, -1, TraceCompileNodeType.LinkedObject, "HeapRowObject"),
-            Node(2, 1, TraceCompileNodeType.EmbeddedObject, "RowLocator", "Primary") with
+            Node(1, -1, TraceTreeNodeType.LinkedObject, "HeapRowObject"),
+            Node(2, 1, TraceTreeNodeType.EmbeddedObject, "RowLocator", "Primary") with
             {
                 IsNested = true,
-                Properties = [new TraceCompileProperty("Record", "(1:18976:43)")]
+                Properties = [new TraceTreeProperty("Record", "(1:18976:43)")]
             },
-            Node(3, 1, TraceCompileNodeType.EmbeddedObject, "Column 1", "Slots", 0)
+            Node(3, 1, TraceTreeNodeType.EmbeddedObject, "Column 1", "Slots", 0)
         ];
 
         var plan = SnapshotTreeRowPlan.Build(nodes,
@@ -142,12 +142,12 @@ public class SnapshotTreeViewModelTests
     [Fact]
     public void Only_A_Tab_Of_One_Embedded_Object_Closes_That_Object()
     {
-        List<TraceCompileSnapshotNode> nodes =
+        List<TraceTreeSnapshotNode> nodes =
         [
-            Node(1, -1, TraceCompileNodeType.LinkedObject, "HeapDataSetSession"),
-            Node(2, 1, TraceCompileNodeType.EmbeddedObject, "HeapRowObject", "Heap Row"),
-            Node(3, 1, TraceCompileNodeType.EmbeddedObject, "HeapRowScanner", "Row Scanner"),
-            Node(4, 1, TraceCompileNodeType.LinkedObject, "LockOwner")
+            Node(1, -1, TraceTreeNodeType.LinkedObject, "HeapDataSetSession"),
+            Node(2, 1, TraceTreeNodeType.EmbeddedObject, "HeapRowObject", "Heap Row"),
+            Node(3, 1, TraceTreeNodeType.EmbeddedObject, "HeapRowScanner", "Row Scanner"),
+            Node(4, 1, TraceTreeNodeType.LinkedObject, "LockOwner")
         ];
 
         List<SnapshotTreeTab> tabs =
@@ -166,11 +166,11 @@ public class SnapshotTreeViewModelTests
     [Fact]
     public void A_Panel_The_Run_Does_Not_Use_Starts_Collapsed_Until_It_Is_Toggled()
     {
-        List<TraceCompileSnapshotNode> nodes =
+        List<TraceTreeSnapshotNode> nodes =
         [
-            Node(1, -1, TraceCompileNodeType.Statement, "CXStmtSelect"),
-            Node(2, 1, TraceCompileNodeType.LinkedObject, "CEsExec", "Output Executor") with { PanelRoot = 2, IsContainerCollapsed = true },
-            Node(3, 1, TraceCompileNodeType.LinkedObject, "CQueryScan", "Query Scan") with { Container = 3 }
+            Node(1, -1, TraceTreeNodeType.Statement, "CXStmtSelect"),
+            Node(2, 1, TraceTreeNodeType.LinkedObject, "CEsExec", "Output Executor") with { PanelRoot = 2, IsContainerCollapsed = true },
+            Node(3, 1, TraceTreeNodeType.LinkedObject, "CQueryScan", "Query Scan") with { Container = 3 }
         ];
 
         string GetCollapsed(HashSet<long> toggled)
@@ -179,11 +179,41 @@ public class SnapshotTreeViewModelTests
         Assert.Equal(("2", "", "2,3"), (GetCollapsed([]), GetCollapsed([2]), GetCollapsed([3])));
     }
 
-    private static TraceCompileSnapshotNode Node(long key,
-                                                 long parent,
-                                                 TraceCompileNodeType type,
-                                                 string title,
-                                                 string? field = null,
-                                                 int index = -1)
+    [Fact]
+    public void A_Box_Is_A_Summary_When_Its_Class_Starts_As_One_Unless_The_User_Toggled_It()
+    {
+        List<TraceTreeSnapshotNode> nodes =
+        [
+            Node(1, 0, TraceTreeNodeType.LinkedObject, "Query Scan") with { LayoutClass = "CQueryScan" },
+            Node(2, 0, TraceTreeNodeType.LinkedObject, "Query Scan") with { LayoutClass = "CQueryScan" },
+            Node(3, 0, TraceTreeNodeType.LinkedObject, "Rowset") with { LayoutClass = "RowsetNewSS" },
+            Node(4, 0, TraceTreeNodeType.LinkedObject, "Rowset") with { LayoutClass = "RowsetNewSS" }
+        ];
+
+        var summaries = SnapshotTreeViewModel.GetSummaries(nodes, c => c == "CQueryScan", [2, 3]);
+
+        Assert.Equal([1L, 3L], summaries.Order());
+    }
+
+    [Fact]
+    public void A_Summary_Keeps_Only_The_Current_Call_Of_Its_Own_Object()
+    {
+        List<QueryTreeRow> rows =
+        [
+            new() { Name = string.Empty, Node = 1, CurrentCall = new QueryTreeCurrentCall("GetRow", null) },
+            new() { Name = "Plan", Node = 1 },
+            new() { Name = string.Empty, Node = 2, Depth = 1, CurrentCall = new QueryTreeCurrentCall("Open", null) },
+            new() { Name = "Rowset", Node = 2, Depth = 1 }
+        ];
+
+        Assert.Equal([rows[0]], SnapshotTreeViewModel.GetSummaryRows(1, rows));
+    }
+
+    private static TraceTreeSnapshotNode Node(long key,
+                                              long parent,
+                                              TraceTreeNodeType type,
+                                              string title,
+                                              string? field = null,
+                                              int index = -1)
         => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
 }

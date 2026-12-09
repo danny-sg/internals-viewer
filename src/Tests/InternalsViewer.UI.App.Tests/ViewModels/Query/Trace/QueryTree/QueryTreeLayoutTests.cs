@@ -1145,6 +1145,45 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void Loops_Out_Of_A_Box_Keep_Its_Container_Clear_Of_The_Container_Beside_It()
+    {
+        var profile = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Inputs" }]
+        };
+
+        var hash = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [.. Enumerable.Range(0, 40).Select(i => new QueryTreeRow { Name = $"Entry {i}" })]
+        };
+
+        var input = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 3,
+            Rows = [new QueryTreeRow { Name = "Inputs" }]
+        };
+
+        var scene = Build([new(profile, -1), new(hash, 1, IsOwned: true), new(input, 1, 0)],
+                          links: [.. Enumerable.Range(0, 20).Select(i => new QueryTreeLink(2, i, 2, TargetRow: 39 - i))],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var (own, beside) = (scene.Containers.Single(c => c.Node == 1), scene.Containers.Single(c => c.Node == 3));
+
+        Assert.False(Overlaps(own.X, own.Y, own.Width, own.Height, beside));
+    }
+
+    [Fact]
     public void A_Child_Outside_The_Container_Stays_Beside_Its_Row_When_A_Lane_To_A_Lower_Box_Passes_Outside_It()
     {
         var profile = new QueryTreeNode
@@ -2121,6 +2160,60 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Blank_Page_Takes_The_Room_Of_A_Page()
+    {
+        QueryTreeNode Buffer(string page) => new()
+        {
+            Id = 0,
+            Name = "BUF",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow
+                    {
+                        Name = "Page",
+                        Detail = page,
+                        MaximumDetailLength = page.Length,
+                        MinimumValueWidth = QueryTreeNode.PageValueWidth
+                    }]
+        };
+
+        var (blank, read) = (Buffer(string.Empty), Buffer("1:1048"));
+
+        Build([new(blank, -1)]);
+
+        Build([new(read, -1)]);
+
+        Assert.Equal(read.Width, blank.Width);
+    }
+
+    [Fact]
+    public void A_Blank_Record_Cell_Takes_The_Room_Of_A_Record()
+    {
+        QueryTreeNode Rows(string record) => new()
+        {
+            Id = 0,
+            Name = "CValRow",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "I", Headings = ["Value", "Operand", "Record"] },
+                    new QueryTreeRow
+                    {
+                        Index = "0",
+                        Name = "G",
+                        Detail = "1",
+                        Depth = 1,
+                        Cells = [new(record, IsId: true) { MaximumLength = record.Length, MinimumWidth = QueryTreeNode.RecordValueWidth }]
+                    }]
+        };
+
+        var (blank, read) = (Rows(string.Empty), Rows("(1:100:3)"));
+
+        Build([new(blank, -1)]);
+
+        Build([new(read, -1)]);
+
+        Assert.Equal(read.Width, blank.Width);
+    }
+
+    [Fact]
     public void A_Third_Column_Widens_For_Its_Longest_Text()
     {
         QueryTreeNode Program(string extra) => new()
@@ -2299,6 +2392,47 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Value_That_Can_Step_To_Its_Next_Change_Makes_Room_For_The_Step_Next_Button_Beside_Its_Breakpoint()
+    {
+        QueryTreeNode Handler(Action? stepNext) => new()
+        {
+            Id = 0,
+            Name = "CEsCompFull",
+            Detail = string.Empty,
+            Rows =
+            [
+                new QueryTreeRow
+                {
+                    Name = "Handler",
+                    Detail = "TCValSSInRowExprFilter<VarBinary,0,0>",
+                    Watch = new QueryTreeWatch(false, false, () => { }) { StepNext = stepNext }
+                }
+            ]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        Assert.Equal(QueryTreeTextMeasurer.BreakpointSpace,
+                     measurer.GetFitWidth(Handler(() => { })) - measurer.GetFitWidth(Handler(null)),
+                     3);
+    }
+
+    [Fact]
+    public void A_Call_Row_Makes_Room_For_The_Longest_Chain_Of_Calls_It_Could_Show()
+    {
+        const string Chain = "Seek › HandleRoot › GetFirstLeafPage";
+
+        QueryTreeNode Box(QueryTreeRow row) => new() { Id = 0, Name = "BTreeMgr", Detail = string.Empty, Rows = [row] };
+
+        var call = new QueryTreeCurrentCall(string.Empty, null) { Chains = ["Seek", Chain] };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        Assert.Equal(measurer.GetFitWidth(Box(new QueryTreeRow { Name = Chain, Detail = Chain })),
+                     measurer.GetFitWidth(Box(new QueryTreeRow { Name = string.Empty, CurrentCall = call })));
+    }
+
+    [Fact]
     public void Trailing_Spaces_In_A_Value_Do_Not_Widen_A_Node()
     {
         QueryTreeNode Column(string value) => new()
@@ -2436,23 +2570,23 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void A_Steppable_Node_Makes_Room_For_Its_Step_Buttons_Before_Its_Title()
+    public void A_Box_With_A_Summary_Chevron_Makes_Room_For_It_In_Its_Header()
     {
-        QueryTreeNode Executor(bool isSteppable) => new()
+        QueryTreeNode Scan(bool hasDetail) => new()
         {
             Id = 0,
             Name = "Build Hash Expression Executor For The Probe Input",
             Detail = string.Empty,
-            IsSteppable = isSteppable
+            ToggleSummary = hasDetail ? () => { } : null
         };
 
-        var (steppable, plain) = (Executor(true), Executor(false));
+        var (toggled, plain) = (Scan(true), Scan(false));
 
-        Build([new(steppable, -1)]);
+        Build([new(toggled, -1)]);
 
         Build([new(plain, -1)]);
 
-        Assert.Equal(QueryTreeNode.StepButtonsWidth, steppable.Width - plain.Width, 6);
+        Assert.Equal(QueryTreeNode.ChevronSpace, toggled.Width - plain.Width, 6);
     }
 
     [Fact]

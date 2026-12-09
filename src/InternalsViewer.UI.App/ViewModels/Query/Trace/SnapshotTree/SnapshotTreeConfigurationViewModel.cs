@@ -4,8 +4,8 @@ using System.ComponentModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.Services.Query.Trace;
 
@@ -59,9 +59,9 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
 
         Settings = settings;
 
-        FieldOptions = [.. TraceCompileRuleTable.FieldOptions.Select(o => new SnapshotTreeRuleOption(o, OnFieldOptionChanged))];
+        FieldOptions = [.. TraceTreeRuleTable.FieldOptions.Select(o => new SnapshotTreeRuleOption(o, OnFieldOptionChanged))];
 
-        ClassOptions = [.. TraceCompileRuleTable.ClassRules.Select(r => new SnapshotTreeRuleOption(r, OnClassOptionChanged))];
+        ClassOptions = [.. TraceTreeRuleTable.ClassRules.Select(r => new SnapshotTreeRuleOption(r, OnClassOptionChanged))];
 
         Store.Changed += OnStoreChanged;
 
@@ -97,7 +97,7 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
 
     public string PlacementText => Target is { } target ? string.Join(RuleSeparator, target.Placement) : string.Empty;
 
-    public List<string> Positions { get; } = [DefaultPosition, .. TraceCompileRuleTable.Positions.Select(p => $"{p}")];
+    public List<string> Positions { get; } = [DefaultPosition, .. TraceTreeRuleTable.Positions.Select(p => $"{p}")];
 
     public List<SnapshotTreeRuleOption> FieldOptions { get; }
 
@@ -111,7 +111,7 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
 
     private SettingsViewModel? Settings { get; }
 
-    private TraceCompileRuleTable Rules => Store.Rules;
+    private TraceTreeRuleTable Rules => Store.Rules;
 
     private bool IsUpdating { get; set; }
 
@@ -154,7 +154,7 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
         }
     }
 
-    internal static List<string> RemoveRule(TraceCompileRuleTable table,
+    internal static List<string> RemoveRule(TraceTreeRuleTable table,
                                             List<string> classNames,
                                             string field,
                                             Func<string, bool> isRemoved)
@@ -172,7 +172,7 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
         return current.LocalLines;
     }
 
-    internal static List<string> ClearClassRule(TraceCompileRuleTable table, List<string> classNames, string rule)
+    internal static List<string> ClearClassRule(TraceTreeRuleTable table, List<string> classNames, string rule)
     {
         var current = table;
 
@@ -184,13 +184,13 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
         return current.LocalLines;
     }
 
-    internal static List<string> SetPosition(List<string> rules, TraceCompileBoxPosition? position)
+    internal static List<string> SetPosition(List<string> rules, TraceTreeNodePosition? position)
     {
-        var kept = rules.Where(r => TraceCompileRuleTable.GetPosition(r) is null).ToList();
+        var kept = rules.Where(r => TraceTreeRuleTable.GetPosition(r) is null).ToList();
 
         if (position is { } side)
         {
-            kept.Add(TraceCompileRuleTable.GetPositionRule(side));
+            kept.Add(TraceTreeRuleTable.GetPositionRule(side));
         }
 
         return kept;
@@ -201,7 +201,7 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
     {
         if (GetField() is var (className, field))
         {
-            Change(t => t.SetFieldRules(className, field, TraceCompileRuleTable.ReadRules(FieldRulesText)));
+            Change(t => t.SetFieldRules(className, field, TraceTreeRuleTable.ReadRules(FieldRulesText)));
         }
     }
 
@@ -255,7 +255,7 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
             return;
         }
 
-        TraceCompileBoxPosition? position = Enum.TryParse<TraceCompileBoxPosition>(value, out var side) ? side : null;
+        TraceTreeNodePosition? position = Enum.TryParse<TraceTreeNodePosition>(value, out var side) ? side : null;
 
         Change(t => t.SetFieldRules(className, field, SetPosition(t.GetFieldRules(className, field) ?? [], position)));
     }
@@ -309,7 +309,7 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
         }
     }
 
-    private void Change(Func<TraceCompileRuleTable, List<string>> change)
+    private void Change(Func<TraceTreeRuleTable, List<string>> change)
     {
         if (!Store.Change(change))
         {
@@ -390,7 +390,7 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
             option.Set(holder is not null, holder is not null && holder != className ? holder : string.Empty);
         }
 
-        var position = rules.Select(TraceCompileRuleTable.GetPosition).FirstOrDefault(p => p is not null);
+        var position = rules.Select(TraceTreeRuleTable.GetPosition).FirstOrDefault(p => p is not null);
 
         SelectedPosition = position is { } side ? $"{side}" : DefaultPosition;
 

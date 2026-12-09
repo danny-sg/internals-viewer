@@ -21,6 +21,14 @@ public sealed partial class QueryTreeControl
 
     private const string ClearAllBreakpointsText = "Clear All Breakpoints";
 
+    private const string StepNextText = "Step Next";
+
+    private const string StepPreviousText = "Step Previous";
+
+    private const string ShowDetailText = "Show Detail";
+
+    private const string ShowSummaryText = "Show Summary";
+
     private QueryTreeCell? HoveredCell { get; set; }
 
     private long? HoveredNodeHeader { get; set; }
@@ -32,6 +40,8 @@ public sealed partial class QueryTreeControl
     private SolidColorBrush BreakpointToolTipBackground => field ??= new SolidColorBrush(Paints.Breakpoint.ToWindowsColor());
 
     private Dictionary<(long Node, int Row, int Cell), HighlightFade> ChangeFades { get; } = [];
+
+    private Dictionary<(long Node, int Row), ColourFade> CallFades { get; } = [];
 
     private static double GetContainerHeaderInset(QueryTreeContainer container)
         => container.IsInTab || container.Toggle is not null ? QueryTreeNode.ChevronSpace + ContainerChevronMargin : TextPadding;
@@ -117,8 +127,24 @@ public sealed partial class QueryTreeControl
             return null;
         }
 
-        return IsOnBreakpoint(ToContent(position, node).X, (float)(node.X + node.Width - TextPadding), 1) ? watch : null;
+        return IsOnBreakpoint(ToContent(position, node).X, (float)GetHeaderRight(node), 1) ? watch : null;
     }
+
+    private Action? HitSummaryToggle(QueryTreeNode node, Point position)
+    {
+        if (node is not { IsStage: false, ToggleSummary: { } toggle }
+            || NameSize * Viewport.Zoom < MinimumTextSize
+            || !IsOnTitle(node, position)
+            || !IsOnChevron(node, position))
+        {
+            return null;
+        }
+
+        return toggle;
+    }
+
+    private static double GetHeaderRight(QueryTreeNode node)
+        => node.X + node.Width - TextPadding - (node.ToggleSummary is null ? 0 : QueryTreeNode.ChevronSpace);
 
     private QueryTreeWatch? HitContainerBreakpoint(Point position)
     {
@@ -135,7 +161,11 @@ public sealed partial class QueryTreeControl
     private Action? HitContainerAction(Point position)
         => HitContainerBreakpoint(position)?.ToggleBreakpoint ?? HitContainerToggle(position);
 
-    private QueryTreeWatch? HitBreakpoint(in PointerHit hit)
+    private QueryTreeWatch? HitBreakpoint(in PointerHit hit) => HitWatch(hit, 0);
+
+    private QueryTreeWatch? HitStepWatch(in PointerHit hit) => HitWatch(hit, BreakpointSpace) is { StepNext: not null } watch ? watch : null;
+
+    private QueryTreeWatch? HitWatch(in PointerHit hit, float inset)
     {
         if (hit.Row is not { } row || (row.IsData && Scene?.IsValueVisible == false) || hit.Zoom < DetailZoom)
         {
@@ -144,14 +174,14 @@ public sealed partial class QueryTreeControl
 
         var (x, unit, columns) = (hit.X, hit.Unit, hit.Columns);
 
-        if (GetValueWatch(row) is { } watch && IsOnBreakpoint(x, GetBreakpointRight(row, hit.Rect, unit), unit))
+        if (GetValueWatch(row) is { } watch && IsOnBreakpoint(x, GetBreakpointRight(row, hit.Rect, unit) - inset * unit, unit))
         {
             return watch;
         }
 
         for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
         {
-            if (row.Cells[cell].Watch is { } cellWatch && IsOnBreakpoint(x, columns.GetCellRight(row.Depth, cell), unit))
+            if (row.Cells[cell].Watch is { } cellWatch && IsOnBreakpoint(x, columns.GetCellRight(row.Depth, cell) - inset * unit, unit))
             {
                 return cellWatch;
             }
@@ -178,17 +208,47 @@ public sealed partial class QueryTreeControl
         canvas.DrawCircle(right - BreakpointSpace * unit / 2, middle, BreakpointRadius * unit, Paints.Shape);
     }
 
+    private float DrawWatch(SKCanvas canvas, QueryTreeWatch watch, bool isHovered, float right, float middle, float unit)
+    {
+        DrawBreakpoint(canvas, watch, isHovered, right, middle, unit);
+
+        right -= BreakpointSpace * unit;
+
+        if (watch.StepNext is null)
+        {
+            return right;
+        }
+
+        if (isHovered)
+        {
+            var height = 2 * BreakpointRadius * unit;
+
+            DrawStep(canvas, right - (BreakpointSpace * unit + height * StepWidthShare) / 2, middle, height, IsStepBack, Paints.Step);
+        }
+
+        return right - BreakpointSpace * unit;
+    }
+
     private void UpdateChanges(QueryTreeScene? scene)
     {
         var now = Environment.TickCount64;
 
         var shown = new HashSet<(long Node, int Row, int Cell)>();
 
+        var calls = new HashSet<(long Node, int Row)>();
+
         foreach (var node in scene?.Nodes ?? [])
         {
             for (var index = 0; index < node.Rows.Count; index++)
             {
                 var row = node.Rows[index];
+
+                if (row.CurrentCall is { } call)
+                {
+                    UpdateCallFade(calls, (node.Id, index), GetCurrentCallFill(call), now);
+
+                    continue;
+                }
 
                 if (row.IsData)
                 {
@@ -197,14 +257,14 @@ public sealed partial class QueryTreeControl
 
                 if (GetValueWatch(row) is { } watch)
                 {
-                    UpdateChange(shown, (node.Id, index, -1), watch.IsChanged, now);
+                    UpdateChange(shown, (node.Id, index, -1), watch, now);
                 }
 
                 for (var cell = 0; cell < row.Cells.Count; cell++)
                 {
                     if (row.Cells[cell].Watch is { } cellWatch)
                     {
-                        UpdateChange(shown, (node.Id, index, cell), cellWatch.IsChanged, now);
+                        UpdateChange(shown, (node.Id, index, cell), cellWatch, now);
                     }
                 }
             }
@@ -214,13 +274,35 @@ public sealed partial class QueryTreeControl
         {
             ChangeFades.Remove(key);
         }
+
+        foreach (var key in CallFades.Keys.Where(k => !calls.Contains(k)).ToList())
+        {
+            CallFades.Remove(key);
+        }
     }
 
-    private void UpdateChange(HashSet<(long Node, int Row, int Cell)> shown, (long Node, int Row, int Cell) key, bool isChanged, long now)
+    private void UpdateCallFade(HashSet<(long Node, int Row)> shown, (long Node, int Row) key, SKColor colour, long now)
     {
         shown.Add(key);
 
-        if (isChanged)
+        if (CallFades.TryGetValue(key, out var fade))
+        {
+            fade.Set(colour, now);
+        }
+        else
+        {
+            CallFades[key] = new ColourFade(colour);
+        }
+    }
+
+    private void UpdateChange(HashSet<(long Node, int Row, int Cell)> shown,
+                              (long Node, int Row, int Cell) key,
+                              QueryTreeWatch watch,
+                              long now)
+    {
+        shown.Add(key);
+
+        if (watch.IsChanged)
         {
             if (!ChangeFades.TryGetValue(key, out var fade))
             {
@@ -229,7 +311,14 @@ public sealed partial class QueryTreeControl
                 ChangeFades[key] = fade;
             }
 
-            fade.Light(now);
+            if (watch.IsFlashed)
+            {
+                fade.Flash(now);
+            }
+            else
+            {
+                fade.Light(now);
+            }
         }
         else if (ChangeFades.TryGetValue(key, out var lit))
         {
@@ -237,7 +326,10 @@ public sealed partial class QueryTreeControl
         }
     }
 
-    private bool IsFading(long now) => FlowFades.Values.Any(f => f.Fade.IsFading(now)) || ChangeFades.Values.Any(f => f.IsFading(now));
+    private bool IsFading(long now)
+        => FlowFades.Values.Any(f => f.Fade.IsFading(now))
+           || ChangeFades.Values.Any(f => f.IsFading(now))
+           || CallFades.Values.Any(f => f.IsFading(now));
 
     private void DrawChanges(SKCanvas canvas,
                              QueryTreeNode node,

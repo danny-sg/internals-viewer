@@ -254,7 +254,10 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
     public static QueryTreeWatch? GetValueWatch(QueryTreeRow row)
         => row is { Headings.Count: 0, IsHeader: false } && (row.Cells.Count == 0 || row.IsData) ? row.Watch : null;
 
-    public static float GetValueWatchSpace(QueryTreeRow row) => GetValueWatch(row) is null ? 0 : BreakpointSpace;
+    public static float GetValueWatchSpace(QueryTreeRow row) => GetWatchSpace(GetValueWatch(row));
+
+    public static float GetWatchSpace(QueryTreeWatch? watch)
+        => watch is null ? 0 : watch.StepNext is null ? BreakpointSpace : 2 * BreakpointSpace;
 
     public void Dispose()
     {
@@ -275,13 +278,11 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
         var badges = GetBadgesWidth(node);
 
-        var steps = node.IsSteppable ? (float)QueryTreeNode.StepButtonsWidth : 0;
-
-        var title = steps
-                    + NameFont.MeasureText(node.Name)
+        var title = NameFont.MeasureText(node.Name)
                     + GetGrowth(node.Name.Length, node.MaximumNameLength, QueryTreeNode.RowNameCharacterWidth, 1)
                     + (badges > 0 ? BadgeGap + badges : 0)
-                    + (node.Watch is null ? 0 : HeaderBreakpointSpace);
+                    + (node.Watch is null ? 0 : HeaderBreakpointSpace)
+                    + (node.ToggleSummary is null ? 0 : (float)QueryTreeNode.ChevronSpace);
 
         return TextPadding + Math.Max(title, badges / BadgeShare) + TextPadding;
     }
@@ -335,9 +336,9 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
             var reserve = row.IsData ? QueryTreeNode.DataValueWidth : QueryTreeNode.RowValueWidth;
 
-            var end = row.IsNameOnly
-                ? nameLeft + NameFont.MeasureText(row.Name)
-                : row.Detail.Length > 0 || row.MaximumDetailLength > 0
+            var end = row.CurrentCall is { } call ? nameLeft + GetCallWidth(call)
+                : row.IsNameOnly ? nameLeft + NameFont.MeasureText(row.Name)
+                : row.Detail.Length > 0 || row.MaximumDetailLength > 0 || row.MinimumValueWidth > 0
                     ? valueLeft
                       + GetValueNameSpace(row, 1)
                       + Math.Max(MeasureValue(row.Detail, row.IsAddress, row.IsId)
@@ -356,18 +357,36 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
         return right;
     }
 
+    private float GetCallWidth(QueryTreeCurrentCall call)
+    {
+        var widest = 0f;
+
+        foreach (var chain in call.Chains)
+        {
+            widest = Math.Max(widest, DetailFont.MeasureText(chain));
+        }
+
+        return widest;
+    }
+
     private float GetValueSpace(QueryTreeNode node, int depth, float unit)
     {
         var widest = 0f;
 
         foreach (var row in node.Rows)
         {
-            if (row.Depth == depth && !row.IsNameOnly && (row.Detail.Length > 0 || row.MaximumDetailLength > 0))
+            if (row.Depth == depth
+                && !row.IsNameOnly
+                && (row.Detail.Length > 0 || row.MaximumDetailLength > 0 || row.MinimumValueWidth > 0))
             {
                 var chevron = row.IsLinked ? (float)QueryTreeNode.ChevronSpace * unit : 0;
 
-                var text = MeasureValue(row.Detail, row.IsAddress, row.IsId)
-                           + GetGrowth(GetValueLength(row.Detail), row.MaximumDetailLength, QueryTreeNode.RowValueCharacterWidth, unit)
+                var text = Math.Max(MeasureValue(row.Detail, row.IsAddress, row.IsId)
+                                    + GetGrowth(GetValueLength(row.Detail),
+                                                row.MaximumDetailLength,
+                                                QueryTreeNode.RowValueCharacterWidth,
+                                                unit),
+                                    (float)row.MinimumValueWidth * unit)
                            + chevron
                            + GetValueWatchSpace(row) * unit;
 
@@ -417,9 +436,13 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
                 var item = row.Cells[cell];
 
                 widest = Math.Max(widest,
-                                  MeasureValue(item.Text, item.IsAddress, item.IsId)
-                                  + GetGrowth(GetValueLength(item.Text), item.MaximumLength, QueryTreeNode.RowValueCharacterWidth, unit)
-                                  + (item.Watch is null ? 0 : BreakpointSpace * unit));
+                                  Math.Max(MeasureValue(item.Text, item.IsAddress, item.IsId)
+                                           + GetGrowth(GetValueLength(item.Text),
+                                                       item.MaximumLength,
+                                                       QueryTreeNode.RowValueCharacterWidth,
+                                                       unit),
+                                           (float)item.MinimumWidth * unit)
+                                  + GetWatchSpace(item.Watch) * unit);
             }
             else if (row.Depth == depth - 1 && cell < row.TableCellCount)
             {

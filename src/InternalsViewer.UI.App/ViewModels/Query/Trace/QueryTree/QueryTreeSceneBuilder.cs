@@ -8,6 +8,8 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 {
+    private const int MaximumHopRun = 2;
+
     public List<QueryTreeNode> Nodes { get; } = nodes;
 
     public List<QueryTreeLine> Lines { get; } = [];
@@ -161,10 +163,56 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
             }
         }
 
-        return [.. crossings.OrderBy(c => c.Y)
-                            .ThenBy(c => c.X)
-                            .Select(c => new QueryTreeHop(c.X - QueryTreeHop.Radius,
-                                                          c.X + QueryTreeHop.Radius,
-                                                          c.Y))];
+        return GetRuns([.. crossings.OrderBy(c => c.Y).ThenBy(c => c.X)], junctions.ToLookup(j => j.Y, j => j.X));
+    }
+
+    private static QueryTreeHop[] GetRuns(List<(double X, double Y)> crossings, ILookup<long, long> ends)
+    {
+        var hops = new List<QueryTreeHop>();
+
+        var start = 0;
+
+        while (start < crossings.Count)
+        {
+            var end = start + 1;
+
+            while (end < crossings.Count && IsInRun(crossings[end - 1], crossings[end], ends))
+            {
+                end++;
+            }
+
+            if (end - start > MaximumHopRun)
+            {
+                hops.Add(new QueryTreeHop(crossings[start].X - QueryTreeHop.Radius,
+                                          crossings[end - 1].X + QueryTreeHop.Radius,
+                                          crossings[start].Y,
+                                          end - start));
+            }
+            else
+            {
+                for (var index = start; index < end; index++)
+                {
+                    var (x, y) = crossings[index];
+
+                    hops.Add(new QueryTreeHop(x - QueryTreeHop.Radius, x + QueryTreeHop.Radius, y));
+                }
+            }
+
+            start = end;
+        }
+
+        return [.. hops];
+    }
+
+    private static bool IsInRun((double X, double Y) previous, (double X, double Y) next, ILookup<long, long> ends)
+    {
+        if (Math.Abs(previous.Y - next.Y) >= Tolerance || next.X - previous.X > LinkGap + Tolerance)
+        {
+            return false;
+        }
+
+        var (from, to) = (GetPoint(previous.X, previous.Y), GetPoint(next.X, next.Y));
+
+        return !ends[from.Y].Any(x => x > from.X && x < to.X);
     }
 }

@@ -141,29 +141,32 @@ public sealed partial class MemoryHistoryStore
     {
         var size = BlockArray[block].Size;
 
-        var data = new byte[size];
-
-        var known = new bool[size];
-
-        var changed = new bool[size];
+        var image = new MemoryHistoryImage(new byte[size], new bool[size], new bool[size]);
 
         using var writes = GetBlockWrites(block);
 
         for (var index = 0; index < writes.Length && index <= writeIndex; index++)
         {
-            var write = writes[index];
-
-            writes.GetBytes(index).CopyTo(data.AsSpan(write.Offset));
-
-            known.AsSpan(write.Offset, write.Length).Fill(true);
-
-            if (write.Type == MemoryHistoryAccessType.Changed)
-            {
-                changed.AsSpan(write.Offset, write.Length).Fill(true);
-            }
+            Apply(writes, index, image);
         }
 
-        return new MemoryHistoryImage(data, known, changed);
+        return image;
+    }
+
+    public int Advance(int block, MemoryHistoryImage image, int writeCount, TracePosition position)
+    {
+        using var writes = GetBlockWrites(block);
+
+        var index = writeCount;
+
+        while (index < writes.Length && writes[index].Position <= position)
+        {
+            Apply(writes, index, image);
+
+            index++;
+        }
+
+        return index;
     }
 
     public int[] GetLastWrites(int block, int writeIndex)
@@ -298,6 +301,71 @@ public sealed partial class MemoryHistoryStore
         }
     }
 
+    public List<(TracePosition Position, byte[]? Value)> GetRangeValues(int block,
+                                                                       int offset,
+                                                                       int length,
+                                                                       TracePosition from,
+                                                                       TracePosition to)
+    {
+        if (block < 0 || block >= BlockArray.Length)
+        {
+            return [(from, null)];
+        }
+
+        var value = new byte[length];
+
+        var known = new bool[length];
+
+        using var writes = GetBlockWrites(block);
+
+        var start = writes.GetFirstAfter(from);
+
+        var end = writes.GetFirstAfter(to, start);
+
+        ReadBefore(writes, start, offset, value, known);
+
+        List<(TracePosition Position, byte[]? Value)> values = [(from, GetKnownValue(value, known))];
+
+        TracePosition? pending = null;
+
+        for (var index = start; index < end; index++)
+        {
+            var write = writes[index];
+
+            if (pending is { } written && write.Position != written)
+            {
+                values.Add((written, GetKnownValue(value, known)));
+
+                pending = null;
+            }
+
+            if (GetOverlap(write, offset, length) is not { } overlap)
+            {
+                continue;
+            }
+
+            var bytes = writes.GetBytes(index);
+
+            var copied = Math.Min(overlap.Last, write.Offset + bytes.Length) - overlap.First;
+
+            if (copied > 0)
+            {
+                bytes.Slice(overlap.First - write.Offset, copied).CopyTo(value.AsSpan(overlap.First - offset));
+            }
+
+            known.AsSpan(overlap.First - offset, overlap.Last - overlap.First).Fill(true);
+
+            pending = write.Position;
+        }
+
+        if (pending is { } last)
+        {
+            values.Add((last, GetKnownValue(value, known)));
+        }
+
+        return values;
+    }
+
     public string? GetWriterSymbol(MemoryHistoryWrite write) => Timeline?.GetNode(write.ReplayNodeIndex)?.Symbol;
 
     public (int First, int Count) GetChangedWriteRange(int block, TracePosition from, TracePosition to)
@@ -339,6 +407,20 @@ public sealed partial class MemoryHistoryStore
             : new(BlockArray, Writes, Iterators, Timeline, Reads, ReadStarts, Instances) { Layout = layout };
 
     private WriteRange GetBlockWrites(int block) => new(Writes, BlockArray[block].FirstWrite, BlockArray[block].WriteCount);
+
+    private static void Apply(in WriteRange writes, int index, MemoryHistoryImage image)
+    {
+        var write = writes[index];
+
+        writes.GetBytes(index).CopyTo(image.Data.AsSpan(write.Offset));
+
+        image.Known.AsSpan(write.Offset, write.Length).Fill(true);
+
+        if (write.Type == MemoryHistoryAccessType.Changed)
+        {
+            image.Changed.AsSpan(write.Offset, write.Length).Fill(true);
+        }
+    }
 
     private MemoryHistoryWrite GetWrite(int index, MemoryHistoryAccessEntry write)
     {
@@ -400,6 +482,52 @@ public sealed partial class MemoryHistoryStore
 
         return 0;
     }
+
+    private static void ReadBefore(in WriteRange writes, int end, int offset, byte[] value, bool[] known)
+    {
+        var isSet = new bool[value.Length];
+
+        var remaining = value.Length;
+
+        for (var index = end - 1; index >= 0 && remaining > 0; index--)
+        {
+            var write = writes[index];
+
+            if (GetOverlap(write, offset, value.Length) is not { } overlap)
+            {
+                continue;
+            }
+
+            var bytes = writes.GetBytes(index);
+
+            for (var blockOffset = overlap.First; blockOffset < overlap.Last; blockOffset++)
+            {
+                var valueIndex = blockOffset - offset;
+
+                known[valueIndex] = true;
+
+                if (!isSet[valueIndex] && blockOffset - write.Offset < bytes.Length)
+                {
+                    value[valueIndex] = bytes[blockOffset - write.Offset];
+
+                    isSet[valueIndex] = true;
+
+                    remaining--;
+                }
+            }
+        }
+    }
+
+    private static (int First, int Last)? GetOverlap(MemoryHistoryAccessEntry write, int offset, int length)
+    {
+        var first = Math.Max(write.Offset, offset);
+
+        var last = Math.Min(write.Offset + write.Length, offset + length);
+
+        return first < last ? (first, last) : null;
+    }
+
+    private static byte[]? GetKnownValue(byte[] value, bool[] known) => Array.IndexOf(known, false) < 0 ? [.. value] : null;
 
     private sealed record AddressOrder(int[] Blocks, AddressIndex Addresses);
 

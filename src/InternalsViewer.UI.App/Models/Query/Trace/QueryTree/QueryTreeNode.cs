@@ -25,6 +25,10 @@ public sealed class QueryTreeNode
 
     public const double RowValueWidth = 150;
 
+    public const double PageValueWidth = 120;
+
+    public const double RecordValueWidth = 160;
+
     public const double RowNameCharacterWidth = 6.7;
 
     public const double RowValueCharacterWidth = 7.3;
@@ -32,12 +36,6 @@ public sealed class QueryTreeNode
     public const double ExpressionIconSize = 12;
 
     public const double VerticalNameWidth = 14;
-
-    public const double StepSize = 10;
-
-    public const double StepGap = 5;
-
-    public const double StepButtonsWidth = 2 * (StepSize + StepGap);
 
     public const double ActivityHeight = 5;
 
@@ -109,7 +107,7 @@ public sealed class QueryTreeNode
 
     public bool IsContainerInTab { get; init; }
 
-    public bool IsSteppable { get; init; }
+    public bool IsSummary { get; init; }
 
     public IReadOnlyList<QueryTreeBadge> Badges { get; init; } = [];
 
@@ -133,17 +131,18 @@ public sealed class QueryTreeNode
 
     public Action? ToggleContainer { get; init; }
 
+    public Action? ToggleSummary { get; init; }
+
     public Action? OpenContainerTab { get; init; }
 
     public Action? SetStart { get; init; }
 
     public Action? ClearStart { get; init; }
 
-    public Action? StepBack { get; init; }
-
-    public Action? Step { get; init; }
-
     public Action<bool>? Hover { get; init; }
 
-    public static double GetMinimumValueWidth(QueryTreeRow row, double reserve) => row.MaximumDetailLength > 0 ? CellWidth : reserve;
+    public static double GetMinimumValueWidth(QueryTreeRow row, double reserve)
+        => row.MinimumValueWidth > 0 ? row.MinimumValueWidth
+            : row.MaximumDetailLength > 0 ? CellWidth
+            : reserve;
 }

@@ -2,7 +2,8 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 namespace InternalsViewer.Query.FullTrace.Memory.History.Values;
 
-public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition position) : ITraceMemoryReader
+public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition position, MemoryHistoryImageCache? images = null)
+    : ITraceMemoryReader
 {
     public TracePosition Position { get; } = position;
 
@@ -84,6 +85,13 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
         return false;
     }
 
+    private (MemoryHistoryImage Image, int WriteCount) GetStoreImage(int block)
+    {
+        var count = store.GetWriteCount(block, Position);
+
+        return (store.GetImage(block, count - 1), count);
+    }
+
     private (MemoryHistoryImage Image, int WriteCount, bool[] IsRead) GetImage(int block)
     {
         if (Images.TryGetValue(block, out var read))
@@ -91,9 +99,7 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
             return read;
         }
 
-        var count = store.GetWriteCount(block, Position);
-
-        var image = store.GetImage(block, count - 1);
+        var (image, count) = images?.Get(block, Position) ?? GetStoreImage(block);
 
         read = (image, count, new bool[image.Data.Length]);
 

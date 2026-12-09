@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 
@@ -14,7 +14,7 @@ public abstract partial class SnapshotTreeViewModel
 
     private QueryTreeSelection? ConfigurationSelection { get; set; }
 
-    private List<TraceCompileSnapshotNode> Snapshots { get; set; } = [];
+    private List<TraceTreeSnapshotNode> Snapshots { get; set; } = [];
 
     public void SetConfiguration(SnapshotTreeConfigurationViewModel configuration)
     {
@@ -31,7 +31,7 @@ public abstract partial class SnapshotTreeViewModel
     }
 
     internal static SnapshotTreeConfigurationTarget? GetConfigurationTarget(Func<string, IReadOnlyList<string>> getRuleClasses,
-                                                                             List<TraceCompileSnapshotNode> snapshots,
+                                                                             List<TraceTreeSnapshotNode> snapshots,
                                                                              QueryTreeSelection selection)
     {
         var nodes = snapshots.DistinctBy(s => s.Key).ToDictionary(s => s.Key);
@@ -99,10 +99,10 @@ public abstract partial class SnapshotTreeViewModel
         Refresh();
     }
 
-    private static List<string> GetRuleClasses(Func<string, IReadOnlyList<string>> getRuleClasses, TraceCompileSnapshotNode snapshot)
+    private static List<string> GetRuleClasses(Func<string, IReadOnlyList<string>> getRuleClasses, TraceTreeSnapshotNode snapshot)
         => [.. getRuleClasses(snapshot.LayoutClass).Union(getRuleClasses(snapshot.Name)).Where(c => c.Length > 0)];
 
-    private static List<string> GetPlacement(TraceCompileSnapshotNode snapshot)
+    private static List<string> GetPlacement(TraceTreeSnapshotNode snapshot)
     {
         List<(bool IsSet, string Name)> flags =
         [
@@ -120,6 +120,6 @@ public abstract partial class SnapshotTreeViewModel
             (snapshot.Container is not null && !IsContainerRoot(snapshot), "In Container")
         ];
 
-        return [$"{PositionPrefix}{snapshot.BoxPosition}", .. flags.Where(f => f.IsSet).Select(f => f.Name)];
+        return [$"{PositionPrefix}{snapshot.NodePosition}", .. flags.Where(f => f.IsSet).Select(f => f.Name)];
     }
 }

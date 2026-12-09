@@ -58,7 +58,7 @@ Moves the lines of the local file into the shipped definition file, then empties
 
    ```bash
    dotnet build src/Tests/InternalsViewer.Query.FullTrace.Tests -c Debug -p:Platform=x64 '-p:OutDir=binerify-debug' '-p:IntermediateOutputPath=objerify-debug'
-   dotnet test src/Tests/InternalsViewer.Query.FullTrace.Tests/bin/verify-debug/InternalsViewer.Query.FullTrace.Tests.dll --filter "FullyQualifiedName~TraceCompileTreeTests|FullyQualifiedName~TraceCompileDefinitionTests|FullyQualifiedName~LocalTreeFileTests"
+   dotnet test src/Tests/InternalsViewer.Query.FullTrace.Tests/bin/verify-debug/InternalsViewer.Query.FullTrace.Tests.dll --filter "FullyQualifiedName~TraceTreeTests|FullyQualifiedName~TraceTreeDefinitionTests|FullyQualifiedName~LocalTreeFileTests"
    ```
 
    The tree tests build their own scenarios, so a failure here means the file no longer reads. Fix the line, never the

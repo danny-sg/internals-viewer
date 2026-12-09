@@ -6,6 +6,8 @@ internal sealed class HighlightFade
 
     private static readonly TimeSpan MaximumFade = TimeSpan.FromMilliseconds(250);
 
+    private static readonly TimeSpan FlashFade = TimeSpan.FromMilliseconds(1000);
+
     public bool IsLit { get; private set; }
 
     public TimeSpan Duration { get; private set; } = MaximumFade;
@@ -28,6 +30,17 @@ internal sealed class HighlightFade
         }
 
         IsLit = true;
+    }
+
+    public void Flash(long now)
+    {
+        IsLit = false;
+
+        Duration = FlashFade;
+
+        LitAt = now;
+
+        FadedAt = now;
     }
 
     public void Fade(long now)

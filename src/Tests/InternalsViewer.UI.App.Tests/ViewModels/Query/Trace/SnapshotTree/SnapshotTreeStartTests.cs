@@ -1,5 +1,5 @@
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
@@ -7,11 +7,11 @@ namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 
 public class SnapshotTreeStartTests
 {
-    private const TraceCompileNodeType Linked = TraceCompileNodeType.LinkedObject;
+    private const TraceTreeNodeType Linked = TraceTreeNodeType.LinkedObject;
 
-    private const TraceCompileNodeType Row = TraceCompileNodeType.EmbeddedObject;
+    private const TraceTreeNodeType Row = TraceTreeNodeType.EmbeddedObject;
 
-    private static List<TraceCompileSnapshotNode> Nodes =>
+    private static List<TraceTreeSnapshotNode> Nodes =>
     [
         Node(1, -1, Linked, "Statement"),
         Node(2, 1, Linked, "Output Executor", "Output Executor"),
@@ -63,7 +63,7 @@ public class SnapshotTreeStartTests
     [Fact]
     public void A_Container_Tab_Leaves_The_Containers_Inside_It_In_The_Tree_It_Came_From()
     {
-        List<TraceCompileSnapshotNode> nodes =
+        List<TraceTreeSnapshotNode> nodes =
         [
             Node(1, -1, Linked, "Iterator") with { Container = 1 },
             Node(2, 1, Linked, "Rowset") with { Container = 1 },
@@ -90,7 +90,7 @@ public class SnapshotTreeStartTests
     [Fact]
     public void Closing_An_Object_Keeps_Its_Row_And_Moves_What_Is_In_It_To_The_Tab()
     {
-        List<TraceCompileSnapshotNode> nodes =
+        List<TraceTreeSnapshotNode> nodes =
         [
             Node(1, -1, Linked, "HeapDataSetSession") with { Links = [3, 4] },
             Node(2, 1, Row, "HeapRowObject", "Primary") with { Properties = [new("Record", "(1:18976:43)")], Links = [4] },
@@ -107,11 +107,11 @@ public class SnapshotTreeStartTests
                       closed[2].Links.Count));
     }
 
-    private static TraceCompileSnapshotNode Node(long key,
-                                                 long parent,
-                                                 TraceCompileNodeType type,
-                                                 string title,
-                                                 string? field = null,
-                                                 int index = -1)
+    private static TraceTreeSnapshotNode Node(long key,
+                                              long parent,
+                                              TraceTreeNodeType type,
+                                              string title,
+                                              string? field = null,
+                                              int index = -1)
         => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
 }
