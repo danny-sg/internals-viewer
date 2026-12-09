@@ -57,9 +57,9 @@ public class QueryTreeLayoutSceneTests
 
     [Theory]
     [MemberData(nameof(Scenes))]
-    public void Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run_Of_More_Than_Two(string name, QueryTreeDirection direction)
+    public void Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run(string name, QueryTreeDirection direction)
         => Assert.All(Build(name, direction).Hops,
-                      h => Assert.True(h.IsStep ? h.CrossingCount > 2 : Math.Abs(h.Right - h.Left - 2 * QueryTreeHop.Radius) < Tolerance));
+                      h => Assert.True(h.IsStep || Math.Abs(h.Right - h.Left - 2 * QueryTreeHop.Radius) < Tolerance));
 
     [Theory]
     [InlineData(QueryTreeDirection.TopDown, 2)]

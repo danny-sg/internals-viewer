@@ -26,7 +26,8 @@ internal static class TraceCallArgumentReader
                                     f => GetParameters(GetLayout(f)),
                                     f => ReadCalls(store, f, GetLayout(f)),
                                     p => ReadStack(store, p),
-                                    (from, to, isClass) => ReadNestedCalls(store, from, to, isClass));
+                                    (from, to, isClass) => ReadNestedCalls(store, from, to, isClass),
+                                    isClass => ReadClassCalls(store, isClass));
     }
 
     private static Dictionary<string, (string ClassName, ulong Address)> ReadMethods(TraceStore store)
@@ -169,6 +170,22 @@ internal static class TraceCallArgumentReader
         }
 
         return nested;
+    }
+
+    private static List<TraceTreeStackCall> ReadClassCalls(TraceStore store, Func<string, bool> isClass)
+    {
+        var calls = new List<TraceTreeStackCall>();
+
+        foreach (var (_, span) in store.Timeline.GetSpans(n => n is { IsConstructor: false, Frame.Function.ClassName: { Length: > 0 } c }
+                                                               && isClass(c)))
+        {
+            if (GetStackCall(store, span) is { } call)
+            {
+                calls.Add(call);
+            }
+        }
+
+        return calls;
     }
 
     private static int CompareNesting(TraceSpan first, TraceSpan second)

@@ -2065,6 +2065,23 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private static Item? GetOwnerNode(Item item) => GetOwners(item).FirstOrDefault(o => o.Type != TraceTreeNodeType.EmbeddedObject);
 
+    private protected void EmbedNodes()
+    {
+        foreach (var item in Items.Values.Where(i => i.Type is not (TraceTreeNodeType.LinkedObject
+                                                                 or TraceTreeNodeType.EmbeddedObject
+                                                                 or TraceTreeNodeType.BoundValue)
+                                                    && i.Edge?.Field is not null
+                                                    && Items.ContainsKey(i.Parent)))
+        {
+            if (Definition.IsEmbedded(GetRuleClasses(Items[item.Parent].LayoutClass), item.Edge!.Field!))
+            {
+                item.Type = TraceTreeNodeType.EmbeddedObject;
+
+                item.IsNested = item.Edge.Index < 0;
+            }
+        }
+    }
+
     private void LinkReferences()
     {
         var children = GetEdgeChildren();
@@ -2128,6 +2145,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             else if (element is not null)
             {
                 element.Parent = item.Key;
+
+                if (element.Type == TraceTreeNodeType.LinkedObject
+                    && Definition.IsEmbedded(GetRuleClasses(item.LayoutClass), rule.ArrayField))
+                {
+                    element.Type = TraceTreeNodeType.EmbeddedObject;
+                }
             }
             else if (children[item.Parent].FirstOrDefault(c => c.Edge!.Field == rule.ArrayField && c.Edge.Index == position) is { } shared)
             {
@@ -2527,6 +2550,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 IsBottomRight = field is not null && Definition.IsBottomRight(parentClasses, field),
                 NodePosition = GetNodePosition(item, parentClasses),
                 IsOutput = item.IsOutput,
+                IsExpression = item.IsExpression,
                 IsDetached = Detached.Contains(item.Key),
                 FillLabels = item.FillLabels,
                 IdleFills = [.. item.FillLabels.Where(f => IsPathNotTaken(f.Value)).Select(f => f.Key).Union(item.PendingFills)],
@@ -3513,6 +3537,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         public long Key { get; } = key;
 
         public TraceTreeNodeType Type { get; set; } = type;
+
+        public bool IsExpression { get; } = type == TraceTreeNodeType.CompiledExpression;
 
         public string Name { get; } = name;
 

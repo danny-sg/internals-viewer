@@ -1312,6 +1312,47 @@ public class TraceTreeTests
                      (operand.Parent, operand.Detail, reference.Parent, reference.Field, reference.Value));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_Operand_Is_Embedded_In_The_Instruction_That_Uses_It_When_The_Instruction_Embeds_Its_Operands(bool isEmbedded)
+    {
+        var expression = TestLayout.Expression;
+
+        var code = TestLayout.CodeInstruction;
+
+        var store = Build([Block(Compiled, 0x80, 1), Block(Instructions, 0x40, 1), Block(Inputs, 0x10, 1), Block(Constant, 0x58, 1)],
+                          [(5, Compiled + (ulong)expression.InstructionsField.Offset, BitConverter.GetBytes(Instructions)),
+                           (5, Compiled + (ulong)expression.OperandsField.Offset, BitConverter.GetBytes(Inputs)),
+                           (5, Compiled + (ulong)expression.OperandCountField.Offset, BitConverter.GetBytes(1)),
+                           (5, Inputs, BitConverter.GetBytes(Constant)),
+                           (5, Instructions + (ulong)code.HandlerField.Offset, BitConverter.GetBytes(LoadHandler)),
+                           (5, Instructions + (ulong)code.StackChangeField.Offset, BitConverter.GetBytes(-1)),
+                           (5, Instructions + (ulong)code.FirstParameterField.Offset, BitConverter.GetBytes(0)),
+                           (5, Constant, BitConverter.GetBytes(PrimaryVtable)),
+                           (40, Compiled, [1])]);
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   [Compile],
+                                   [Construct(Compiled, "CEsComp", 3)],
+                                   (a, _) => a == Constant ? "TestOperand" : null,
+                                   getSymbol: a => a == LoadHandler ? "TestOperand::Load" : null,
+                                   definition: Rules([.. isEmbedded ? ["Field|CXCodeInst|Operands|Embed"] : Array.Empty<string>(),
+                                                      "Node|CEsComp|Compiled Expression|",
+                                                      "Embed|CXCodeInst",
+                                                      "Reference|CXCodeInst|Parameter 1|Operands|Stack Change|-1|All"]));
+
+        var snapshot = tree.GetSnapshot(At(10));
+
+        var instruction = snapshot.Nodes.Single(n => n.Address == Instructions);
+
+        var operand = snapshot.Nodes.Single(n => n.Address == Constant);
+
+        Assert.Equal((instruction.Key, isEmbedded ? TraceTreeNodeType.EmbeddedObject : TraceTreeNodeType.LinkedObject),
+                     (operand.Parent, operand.Type));
+    }
+
     [Fact]
     public void A_Named_Value_Shows_Its_Name_And_Value_On_The_Instruction_That_Loads_It()
     {
@@ -3347,6 +3388,33 @@ public class TraceTreeTests
     }
 
     [Fact]
+    public void The_Operand_A_Store_Instruction_Writes_To_Is_Updated_When_The_Instruction_Runs_And_A_Loaded_One_Is_Not()
+    {
+        var tree = BuildInRowExecution(isRun: true, hasStore: true);
+
+        bool IsUpdated(ulong after, ulong operand)
+            => tree.GetSnapshot(At(160), 2, flowsAfter: At(after)).Nodes.Single(n => n.Address == operand).IsUpdated;
+
+        Assert.Equal((true, false, false), (IsUpdated(150, Constant), IsUpdated(150, RuntimeValue), IsUpdated(155, Constant)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Program_Is_Embedded_In_Its_Executor_When_The_Executor_Embeds_It(bool isRun)
+    {
+        var stage = isRun ? 2 : 1;
+
+        TraceTreeSnapshotNode GetProgram(bool embedsProgram)
+            => BuildInRowExecution(isRun: isRun, embedsProgram: embedsProgram).GetSnapshot(At(160), stage)
+                                                                             .Nodes
+                                                                             .Single(n => n.Address == Compiled);
+
+        Assert.Equal((TraceTreeNodeType.CompiledExpression, TraceTreeNodeType.EmbeddedObject, true),
+                     (GetProgram(false).Type, GetProgram(true).Type, GetProgram(true).IsExpression));
+    }
+
+    [Fact]
     public void A_Stack_Slot_Is_Updated_With_The_Instruction_That_Pushed_It()
     {
         var tree = BuildInRowExecution(isRun: true);
@@ -3750,6 +3818,24 @@ public class TraceTreeTests
 
         Assert.Equal(("TestRangeSingle,TestRangeSingle,TestRangeSingle", "0,1,2", false),
                      (GetCells("Range"), GetCells("Range Index"), isAddress));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    [InlineData(4, 2)]
+    [InlineData(-1, -1)]
+    public void A_Range_Scan_Marks_The_Element_Whose_Ranges_Hold_Its_Current_Range_And_Lists_The_Range_Once(int current, int expected)
+    {
+        var snapshot = BuildMultiRange(current, [0, 2, 3], isRun: true);
+
+        var owner = snapshot.Nodes.Single(n => n.Name == "TestRangeList");
+
+        var scan = snapshot.Nodes.Single(n => n.Name == "TestRangeScan");
+
+        Assert.Equal(("Ranges", expected, 1),
+                     (owner.CurrentList, owner.CurrentIndex, scan.Properties.Count(p => p.Name == "Current Range")));
     }
 
     [Fact]
@@ -6392,6 +6478,33 @@ public class TraceTreeTests
     }
 
     [Fact]
+    public void The_Nearest_Call_Of_An_Object_Is_Its_Last_Call_Since_It_Was_Created_Or_Else_Its_First_Call_To_Come()
+    {
+        TraceTreeStackCall Call(ulong instance, string methodName, ulong from, int replayNodeIndex)
+            => new(instance,
+                   "TestBTreeManager",
+                   methodName,
+                   new TraceSpan(new TracePoint(At(from), 0), new TracePoint(At(from + 1), 0), replayNodeIndex, 0, default));
+
+        List<TraceTreeStackCall> calls = [Call(BTreeManager, "Seek", 175, 3),
+                                          Call(BTreeManager, "Find", 150, 0),
+                                          Call(BTreeManager, "Release", 130, 4),
+                                          Call(Rowset, "Fetch", 158, 2),
+                                          Call(BTreeManager + 0x10, "HandleRoot", 155, 1)];
+
+        var tree = BuildBTreeManager(calls: [], classCalls: isClass => isClass("TestBTreeManager") ? calls : []);
+
+        string GetNearest(ulong address, string className, ulong position)
+            => tree.GetNearestCall(address, className, At(position)) is { } call ? $"{call.MethodName}:{call.Span.ReplayNodeIndex}" : "";
+
+        Assert.Equal(("Find:0", "HandleRoot:1", "Seek:3", ""),
+                     (GetNearest(BTreeManager, "TestBTreeManager", 145),
+                      GetNearest(BTreeManager, "TestBTreeManager", 160),
+                      GetNearest(BTreeManager, "TestBTreeManager", 180),
+                      GetNearest(DataSetSession, "TestIndexSession", 160)));
+    }
+
+    [Fact]
     public void A_Current_Call_Line_Turns_The_Call_Bar_On_For_Classes_Matching_Its_Pattern_And_The_Classes_Derived_From_Them()
     {
         var tree = BuildBTreeManager(calls: [], rules: ["Current Call|TestBTree*", "Current Call|TestDataSetSession"]);
@@ -6487,7 +6600,8 @@ public class TraceTreeTests
                                                Func<TracePosition,
                                                     TracePosition,
                                                     Func<string, bool>,
-                                                    List<List<TraceTreeStackCall>>>? nested = null)
+                                                    List<List<TraceTreeStackCall>>>? nested = null,
+                                               Func<Func<string, bool>, List<TraceTreeStackCall>>? classCalls = null)
     {
         const int Slot = 111;
 
@@ -6530,7 +6644,7 @@ public class TraceTreeTests
                                getKeyType: getKeyType,
                                definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. LocalRules, .. rules ?? []]),
                                locals: locals,
-                               calls: calls is null ? null : GetCallMap(calls, stack, nested));
+                               calls: calls is null ? null : GetCallMap(calls, stack, nested, classCalls));
     }
 
     private static TraceTreeCallMap GetCallMap(List<TraceTreeCall> calls,
@@ -6538,12 +6652,14 @@ public class TraceTreeTests
                                                Func<TracePosition,
                                                     TracePosition,
                                                     Func<string, bool>,
-                                                    List<List<TraceTreeStackCall>>>? nested = null)
+                                                    List<List<TraceTreeStackCall>>>? nested = null,
+                                               Func<Func<string, bool>, List<TraceTreeStackCall>>? classCalls = null)
         => new(c => [.. calls.Select(f => f.Function).Where(f => f.StartsWith($"{c}::", StringComparison.Ordinal)).Distinct()],
                f => calls.Find(c => c.Function == f) is { } call ? GetParameters(call) : [],
                f => calls.FindAll(c => c.Function == f),
                stack ?? (_ => []),
-               nested ?? ((_, _, _) => []));
+               nested ?? ((_, _, _) => []),
+               classCalls ?? (_ => []));
 
     private static TraceTreeStackCall GetStackCall(ulong instance, string className, string methodName, int replayNodeIndex)
         => new(instance,
@@ -7121,7 +7237,10 @@ public class TraceTreeTests
                                definition: Rules([.. ExecutionRules, .. FastProgramRules]));
     }
 
-    private static TraceTree BuildInRowExecution(byte[]? stackSlot = null, bool isRun = false)
+    private static TraceTree BuildInRowExecution(byte[]? stackSlot = null,
+                                                 bool isRun = false,
+                                                 bool hasStore = false,
+                                                 bool embedsProgram = false)
     {
         const ulong Statement = Top;
 
@@ -7139,18 +7258,18 @@ public class TraceTreeTests
             Block(CompiledOperand, 0x40, 1),
             Block(InputValues, 0x10, 140),
             Block(RuntimeValue, 0x90, 140),
-            Block(Stack, 2 * VariantSize, 1)
-
+            Block(Stack, 2 * VariantSize, 1),
+            .. hasStore ? [Block(Constant, 0x58, 140)] : Array.Empty<MemoryBlock>()
         ];
 
         (ulong, ulong, byte[])[] writes =
         [
             (50, Compiled + GetOffset("CEsComp", "Instructions"), BitConverter.GetBytes(Instructions)),
             (50, GetInstruction(0), GetCode(LoadHandler, -1)),
-            (50, GetInstruction(1), GetCode(ContainsHandler)),
+            (50, GetInstruction(1), hasStore ? GetCode(StoreHandler, 1, 1) : GetCode(ContainsHandler)),
             (50, GetInstruction(2), GetCode(0)),
             (50, Compiled + GetOffset("Expression", "Operands"), BitConverter.GetBytes(CompiledOperands)),
-            (50, Compiled + GetOffset("Expression", "Operand Count"), BitConverter.GetBytes(1)),
+            (50, Compiled + GetOffset("Expression", "Operand Count"), BitConverter.GetBytes(hasStore ? 2 : 1)),
             (50, CompiledOperands, BitConverter.GetBytes(CompiledOperand)),
             (50, CompiledOperand + 0x08, [1]),
             (130, Executor + GetOffset("CEsExec", "Program"), BitConverter.GetBytes(Compiled)),
@@ -7167,7 +7286,10 @@ public class TraceTreeTests
             (156, Executor + stack, BitConverter.GetBytes(0L)),
             (160, Statement + 0x0C, [1]),
             (160, Compiled + 0x20, [2]),
-            (160, CompiledOperand + 0x08, [2])
+            (160, CompiledOperand + 0x08, [2]),
+            .. hasStore
+                ? [(145UL, InputValues + sizeof(ulong), BitConverter.GetBytes(Constant)), (145UL, Constant + 0x08, [1])]
+                : Array.Empty<(ulong, ulong, byte[])>()
         ];
 
         var store = isRun
@@ -7182,13 +7304,18 @@ public class TraceTreeTests
             [Statement] = "TestStatement",
             [Executor] = "CEsExec",
             [CompiledOperand] = "TestCompiledOperand",
-            [RuntimeValue] = "TestInRowValue"
+            [RuntimeValue] = "TestInRowValue",
+            [Constant] = "TestRuntimeValue"
         };
 
         return TraceTree.Build(store,
                                Compile,
                                isRun ? GetRunStages(150) : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
+                               [Construct(Compiled, "CEsComp", 50),
+                                Construct(Statement, "TestStatement", 110),
+                                .. hasStore
+                                    ? [Construct(Constant, "TestRuntimeValue", 140)]
+                                    : Array.Empty<(ulong, string, uint, TracePosition)>()],
                                (a, _) => classes.GetValueOrDefault(a),
                                names: new Dictionary<ulong, string> { [Reference] = "TextField" },
                                boundValues: new Dictionary<ulong, (ulong Value, TracePosition Position)>
@@ -7196,13 +7323,25 @@ public class TraceTreeTests
                                    [Reference] = (RuntimeValue, At(145))
                                },
                                getRecord: (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null,
+                               getSymbol: a => a == StoreHandler ? "ManipData" : null,
                                definition: Rules([.. ExecutionRules,
+                                                  .. embedsProgram ? ["Field|CEsExec|Program|Embed"] : Array.Empty<string>(),
                                                   "Reference Value|TestInRowValue",
                                                   "Read|TestInRowValue|Record"]));
     }
 
-    private static TraceTreeSnapshot BuildMultiRange()
+    private static TraceTreeFields ShowTestRanges { get; } =
+        new(new Dictionary<string, IReadOnlySet<string>>
+            {
+                ["TestRangeScan"] = new HashSet<string> { "Range Enumerator" },
+                ["TestRangeList"] = new HashSet<string> { "Ranges" }
+            },
+            new Dictionary<string, IReadOnlySet<string>>());
+
+    private static TraceTreeSnapshot BuildMultiRange(int currentRange = -1, int[]? rangeIndexes = null, bool isRun = false)
     {
+        int[] starts = rangeIndexes ?? [0, 1, 2];
+
         const ulong First = Rowset;
 
         const ulong Second = Executor;
@@ -7218,9 +7357,10 @@ public class TraceTreeTests
                            (150, Inputs, BitConverter.GetBytes(First)),
                            (150, Inputs + 0x10, BitConverter.GetBytes(Second)),
                            (150, Inputs + 0x20, BitConverter.GetBytes(Third)),
-                           (155, Inputs + 0x08, BitConverter.GetBytes(0)),
-                           (155, Inputs + 0x18, BitConverter.GetBytes(1)),
-                           (155, Inputs + 0x28, BitConverter.GetBytes(2)),
+                           (155, Inputs + 0x08, BitConverter.GetBytes(starts[0])),
+                           (155, Inputs + 0x18, BitConverter.GetBytes(starts[1])),
+                           (155, Inputs + 0x28, BitConverter.GetBytes(starts[2])),
+                           (158, Iterator + 0x200, BitConverter.GetBytes(currentRange)),
                            (150, First, BitConverter.GetBytes(PrimaryVtable)),
                            (150, Second, BitConverter.GetBytes(PrimaryVtable)),
                            (150, Third, BitConverter.GetBytes(PrimaryVtable))]);
@@ -7235,18 +7375,21 @@ public class TraceTreeTests
 
         var tree = TraceTree.Build(store,
                                    Compile,
-                                   [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                   isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                    [Construct(Iterator, "TestRangeScan", 140)],
                                    (a, _) => classes.GetValueOrDefault(a),
-                                   definition: Rules("Field|TestRangeScan|Range Enumerator|On",
+                                   definition: Rules([.. isRun ? RunStageRules : Array.Empty<string>(),
+                                                     "Field|TestRangeScan|Range Enumerator|On",
+                                                     "Field|TestRangeScan|Current Range"
+                                                     + "|Property,Current:Range Enumerator.Ranges:Range Index",
                                                      "Field|TestRangeList|Ranges|Own,Container",
                                                      "Field|TestRangeList::Element|Range|Own,Container",
                                                      "Field|TestRangeList::Element|Range Index|Property",
                                                      "Embed|TestRangeList::Element",
                                                      "List|TestRangeList",
-                                                     "Class Text|TestRangeList::Element|Range|{Value}"));
+                                                     "Class Text|TestRangeList::Element|Range|{Value}"]));
 
-        return tree.GetSnapshot(At(160), 1);
+        return isRun ? tree.GetSnapshot(At(160), 2, ShowTestRanges) : tree.GetSnapshot(At(160), 1);
     }
 
     private static TraceTree BuildJump(bool isRun = false)

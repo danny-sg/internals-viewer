@@ -10,7 +10,8 @@ public sealed record QueryTreeConnection(long Source,
                                          bool IsDotted = false,
                                          int TargetRow = -1,
                                          long? From = null,
-                                         long? To = null)
+                                         long? To = null,
+                                         bool IsCopy = false)
 {
     public const double ArrowLength = 7;
 

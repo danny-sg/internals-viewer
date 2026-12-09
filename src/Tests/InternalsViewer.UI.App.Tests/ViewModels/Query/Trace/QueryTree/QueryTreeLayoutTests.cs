@@ -2,6 +2,7 @@ using InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using SkiaSharp;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeNodeSizer;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
 
@@ -2433,6 +2434,19 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Box_With_An_Embedded_Expression_Makes_Room_For_The_Icon_Before_Its_Title()
+    {
+        QueryTreeNode Box(bool hasExpression)
+            => new() { Id = 0, Name = "CRangeEnumeratorSingle", Detail = string.Empty, HasExpression = hasExpression };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        Assert.InRange(measurer.GetFitWidth(Box(true)) - measurer.GetFitWidth(Box(false)),
+                       QueryTreeNode.ExpressionIconSize + QueryTreeNode.IconGap - 1,
+                       QueryTreeNode.ExpressionIconSize + QueryTreeNode.IconGap + 1);
+    }
+
+    [Fact]
     public void Trailing_Spaces_In_A_Value_Do_Not_Widen_A_Node()
     {
         QueryTreeNode Column(string value) => new()
@@ -3000,6 +3014,7 @@ public class QueryTreeLayoutTests
 
     [Theory]
     [InlineData(4, true)]
+    [InlineData(3, true)]
     [InlineData(1, false)]
     public void A_Table_Heading_With_Room_Is_Written_Upright_In_A_Narrow_Column(int count, bool expected)
     {
@@ -3015,6 +3030,67 @@ public class QueryTreeLayoutTests
         Build([new(node, -1)]);
 
         Assert.Equal(expected, node.Rows[0].IsVertical);
+    }
+
+    [Fact]
+    public void A_Table_Heading_Spans_Only_Its_Own_Rows_When_An_Embedded_Box_Follows_It()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CEsExec",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Evaluation Stack", Headings = ["Status", "Type", "Value"] },
+                    .. Enumerable.Range(0, 2).Select(i => new QueryTreeRow { Index = $"{i}", Name = "Push", Depth = 1 }),
+                    new QueryTreeRow { Name = "Instructions", Label = "Program", Depth = 1, Headings = ["Handler", "Stack", "Operand"] },
+                    .. Enumerable.Range(0, 6).Select(i => new QueryTreeRow { Index = $"{i}", Name = "GetData", Depth = 2 })]
+        };
+
+        Build([new(node, -1)]);
+
+        Assert.Equal((false, true), (node.Rows[0].IsVertical, node.Rows[3].IsVertical));
+    }
+
+    [Fact]
+    public void A_Label_Column_Is_Sized_Apart_From_The_Names_Of_Plain_Rows_Beside_It()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "HeapDataSetSession",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Predicate Result", Detail = "0" },
+                    new QueryTreeRow { Name = "Heap Parameters", Detail = "0" },
+                    new QueryTreeRow { Name = "Shared HoBt", Label = "HoBt", Depth = 1, Detail = "0" }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
+
+        Assert.Equal((true, true),
+                     (columns.Lefts[1] < columns.Values[0],
+                      columns.Values[0] - columns.Starts[0] >= measurer.NameFont.MeasureText("Heap Parameters")));
+    }
+
+    [Fact]
+    public void A_Label_Column_Shares_Its_Width_With_The_Names_Beside_It_When_A_Table_Is_In_The_Column()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CEsExec",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Evaluation Stack", Headings = ["Status", "Type", "Value"] },
+                    new QueryTreeRow { Index = "0", Name = "Push", Depth = 1 },
+                    new QueryTreeRow { Name = "Instructions", Label = "Program", Depth = 1, Detail = "0" }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
+
+        Assert.Equal(columns.Values[0], columns.Lefts[1]);
     }
 
     [Fact]
@@ -3432,6 +3508,24 @@ public class QueryTreeLayoutTests
         var scene = Build([new(owner, -1), new(Node(1), 0, 0), new(Node(2), 0, 1)]);
 
         Assert.Equal([false, true], scene.Connections.OrderBy(c => c.Row).Select(c => c.IsOutput));
+    }
+
+    [Fact]
+    public void The_Line_From_A_Copy_Row_Is_A_Copy_Whether_It_Leads_To_A_Child_Or_Through_A_Link()
+    {
+        var owner = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CValSetRange",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Expression" },
+                    new QueryTreeRow { Name = "Rowset", Detail = "RowsetNewSS", IsCopy = true }]
+        };
+
+        var scene = Build([new(owner, -1), new(Node(1), 0, 0), new(Node(2), 0, 1), new(Node(3), -1)], links: [new(0, 1, 3)]);
+
+        Assert.Equal([(1L, false), (2L, true), (3L, true)],
+                     scene.Connections.Where(c => c.Source == 0).Select(c => (c.Target, c.IsCopy)).OrderBy(c => c.Target));
     }
 
     [Fact]

@@ -29,6 +29,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private const string NoExecution = "No Query Run in This Trace";
 
+    private const string BuildingExecution = "Building Execution Trace";
+
     private const string QueryPathName = "Query";
 
     private const string FieldSeparator = ", ";
@@ -36,6 +38,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     private const string OutputSettingKey = "QueryTreeOutput";
 
     private const string ChangeSettingKey = "ExecutionTraceChanges";
+
+    private const string DataChangeSettingKey = "ExecutionTraceDataChanges";
 
     private const int MaximumFixedLayouts = 8;
 
@@ -57,6 +61,9 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     [ObservableProperty]
     private bool _isChangeVisible = true;
+
+    [ObservableProperty]
+    private bool _isDataChangeVisible = true;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NextBreakpointCommand))]
@@ -103,6 +110,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     internal ExecutionTraceBreakpointStore Breakpoints { get; private set; } = new();
 
     private protected override string NoTreeText => NoExecution;
+
+    private protected override string LoadingText => BuildingExecution;
 
     private protected override bool CanOpenTabs => true;
 
@@ -170,6 +179,17 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         Breakpoints.Clear();
 
         Refresh();
+    }
+
+    public override void ResetAll()
+    {
+        IsOutputVisible = true;
+
+        IsChangeVisible = true;
+
+        IsDataChangeVisible = true;
+
+        base.ResetAll();
     }
 
     internal static (TraceTreeSnapshotNode? Previous, TraceTreeSnapshotNode? Next) GetNearestSteps(
@@ -495,6 +515,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         Refresh();
     }
 
+    partial void OnIsDataChangeVisibleChanged(bool value) => SaveViewSetting(DataChangeSettingKey, value);
+
     [RelayCommand]
     private void Previous() => Move(false);
 
@@ -564,6 +586,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         }
 
         IsChangeVisible = await Settings.ReadSettingAsync<bool?>(ChangeSettingKey) ?? true;
+
+        IsDataChangeVisible = await Settings.ReadSettingAsync<bool?>(DataChangeSettingKey) ?? true;
     }
 
     private static List<TraceTreeWatchPath> GetWatchPaths(TraceTree tree,

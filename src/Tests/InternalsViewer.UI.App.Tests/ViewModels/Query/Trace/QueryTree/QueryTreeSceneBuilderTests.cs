@@ -8,20 +8,28 @@ public class QueryTreeSceneBuilderTests
     private const double LineY = 100;
 
     [Fact]
-    public void Three_Crossings_A_Lane_Apart_Are_Stepped_Over_Together()
-        => Assert.Equal([new QueryTreeHop(46, 78, LineY, 3)], GetHops([50, 62, 74], []));
+    public void Three_Crossings_A_Lane_Apart_Are_Stepped_Over_Together_Level_A_Hop_Before_The_First_And_After_The_Last()
+        => Assert.Equal([new QueryTreeHop(42, 82, LineY, 3)], GetHops([50, 62, 74], []));
 
     [Fact]
-    public void Two_Crossings_A_Lane_Apart_Keep_A_Hop_Each()
-        => Assert.Equal([new QueryTreeHop(46, 54, LineY), new QueryTreeHop(58, 66, LineY)], GetHops([50, 62], []));
+    public void A_Step_Stops_At_The_End_Of_Its_Line()
+        => Assert.Equal([new QueryTreeHop(0, 38, LineY, 3)], GetHops([6, 18, 30], []));
+
+    [Fact]
+    public void Two_Crossings_A_Lane_Apart_Are_Stepped_Over_Together()
+        => Assert.Equal([new QueryTreeHop(42, 70, LineY, 2)], GetHops([50, 62], []));
+
+    [Fact]
+    public void A_Crossing_On_Its_Own_Keeps_Its_Hop()
+        => Assert.Equal([new QueryTreeHop(46, 54, LineY)], GetHops([50], []));
 
     [Fact]
     public void Crossings_More_Than_A_Lane_Apart_Keep_A_Hop_Each()
         => Assert.Equal(3, GetHops([50, 70, 90], []).Count(h => !h.IsStep));
 
     [Fact]
-    public void A_Run_Of_Crossings_Is_Not_Stepped_Over_A_Junction()
-        => Assert.DoesNotContain(GetHops([50, 62, 74, 86], [68]), h => h.IsStep);
+    public void A_Step_Never_Passes_Over_A_Junction()
+        => Assert.DoesNotContain(GetHops([50, 62, 74, 86], [68]), h => h.Left < 68 && h.Right > 68);
 
     private static QueryTreeHop[] GetHops(double[] crossings, double[] junctions)
     {

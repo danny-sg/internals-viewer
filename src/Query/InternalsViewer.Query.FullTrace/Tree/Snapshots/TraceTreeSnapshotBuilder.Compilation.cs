@@ -61,6 +61,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             LinkPointers();
 
+            EmbedNodes();
+
             ShareDuplicates();
 
             LinkCopies();

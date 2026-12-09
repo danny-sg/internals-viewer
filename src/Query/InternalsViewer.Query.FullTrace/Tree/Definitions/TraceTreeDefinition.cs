@@ -546,6 +546,8 @@ internal sealed partial class TraceTreeDefinition
 
     public string? GetCurrentList(IEnumerable<string> classNames) => Find(Currents, classNames)?.List;
 
+    internal CurrentRule? GetCurrentRule(IEnumerable<string> classNames) => Find(Currents, classNames);
+
     public bool IsOwned(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Own);
 
     public bool IsOwned(IEnumerable<string> classNames) => Has(classNames, TraceTreeClassFlags.Own);
@@ -662,6 +664,8 @@ internal sealed partial class TraceTreeDefinition
 
     public bool IsObjectLink(IEnumerable<string> classNames, string field)
         => Has(classNames, field, TraceTreeFieldFlags.ObjectLink);
+
+    public bool IsCopy(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Copy);
 
     public bool IsOrigin(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Origin);
 
@@ -1274,6 +1278,10 @@ internal sealed partial class TraceTreeDefinition
                 Currents[className] = new CurrentRule(field, list);
                 break;
 
+            case [CurrentKey, var list, var startField]:
+                Currents[className] = new CurrentRule(field, list, startField);
+                break;
+
             case [StackKey]:
                 Stacks[className] = field;
                 break;
@@ -1675,7 +1683,10 @@ internal sealed partial class TraceTreeDefinition
 
     internal sealed record HeadingRule(string[] Names, string? Text);
 
-    internal sealed record CurrentRule(string Field, string? List);
+    internal sealed record CurrentRule(string Field, string? List, string? StartField = null)
+    {
+        public string[] ListPath { get; } = List?.Split(PathSeparator) ?? [];
+    }
 
     internal sealed record NoResultRule(string ConditionField, GlobPattern Condition, bool IsAbsent)
     {

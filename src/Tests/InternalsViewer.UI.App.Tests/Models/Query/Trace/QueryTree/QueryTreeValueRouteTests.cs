@@ -31,6 +31,27 @@ public class QueryTreeValueRouteTests
     }
 
     [Fact]
+    public void A_Copy_Line_Is_Hit_When_The_Object_That_Hands_Its_Value_On_Was_Updated()
+    {
+        var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>>(), new Dictionary<long, IReadOnlyList<long>>());
+
+        List<QueryTreeNode> nodes = [Node(1, new QueryTreeRow { Name = "Rowset", IsCopy = true }), Node(2), Node(3)];
+
+        var copy = new QueryTreeConnection(1, 0, 2, [new QueryTreeLine(0, 0, 1, 0)], From: 4, IsCopy: true);
+
+        var placed = new QueryTreeConnection(3, 0, 2, [new QueryTreeLine(0, 0, 1, 0)], IsCopy: true);
+
+        var plain = new QueryTreeConnection(1, 0, 3, [new QueryTreeLine(0, 0, 1, 0)], From: 4);
+
+        var scene = new QueryTreeScene(nodes, [], [copy, placed, plain], [], 0, 0, -1) { Lineage = lineage };
+
+        string IsHit(params long[] updated)
+            => string.Join(",", scene.Connections.Select(QueryTreeValueRoute.Create(updated, scene).IsCopyHit));
+
+        Assert.Equal(("True,False,False", "False,True,False", "False,False,False"), (IsHit(4), IsHit(3), IsHit(1)));
+    }
+
+    [Fact]
     public void A_Fill_Feeds_The_Rows_It_Holds_When_The_Buffer_And_Its_Rows_Are_Traced_Together()
     {
         var lineage = new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [20] = [10], [21] = [10] },

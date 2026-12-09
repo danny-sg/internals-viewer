@@ -5,3 +5,15 @@ SearchInfo|Search Mask|0x10|1|{0:byte:names[0=None;1=Partial Key;2=Backward;3=Pa
 SearchInfo|Is Key Found|0x15|1|{0:byte:names[0=No;1=Yes]}||PageRef::SearchPage
 SearchInfo|Last Compared Key|0x40|8|Hex||PageRef::SearchPage
 IndexRowScanner|Root Slot|0xD20|4|{0:int:names[-1=None]}||BTreeMgr::GetHPageIdWithKey,IndexRowScanner::SeekInternal
+HeapDataSetSession|Heap Parameters|0x2D8|8|*HeapParam||HeapDataSetSession::Init,HeapDataSetSession::NullifyForInit
+HeapRowScanner|Heap Parameters|0x18|8|*HeapParam||HeapRowScanner::Init
+HeapRowObject|Heap Parameters|0x20|8|*HeapParam||HeapRowObject::Init,HeapRowObject::Destroy
+HeapParam|Page Manager|0x00|8|*HeapPageManager||HeapParam::HeapParam
+HeapParam|Memory Object|0x08|8|Pointer||HeapParam::HeapParam
+HeapParam|User Information|0x10|8|Pointer||HeapParam::HeapParam
+HeapParam|Usage Descriptor|0x48|8|*DatasetUsageDescriptor||HeapParam::HeapParam
+HeapPageManager|Execution Context|0x00|8|*DatasetExecContext||HeapDataSetSession::WakeUpInternal
+HeapPageManager|Memory Object|0x08|8|Pointer||HeapDataSetSession::Init,HeapPageManager::Destroy
+HeapPageManager|User Information|0x10|8|Pointer||HeapDataSetSession::Init,HeapPageManager::Destroy
+HeapPageManager|Statistics|0x18|8|Pointer||HeapDataSetSession::Init,HeapPageManager::Destroy
+HeapPageManager|Page Scanner|0x30|8|*PageScanner||HeapPageManager::CreateScanner,HeapPageManager::Destroy

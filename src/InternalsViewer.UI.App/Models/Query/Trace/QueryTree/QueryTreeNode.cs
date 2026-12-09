@@ -109,6 +109,8 @@ public sealed class QueryTreeNode
 
     public bool IsSummary { get; init; }
 
+    public bool HasExpression { get; init; }
+
     public IReadOnlyList<QueryTreeBadge> Badges { get; init; } = [];
 
     public QueryTreeWatch? Watch { get; init; }

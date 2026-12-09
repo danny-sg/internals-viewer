@@ -138,6 +138,8 @@ tests are in `InternalsViewer.Query.FullTrace.Tests` (`TraceTreeRunMapTests`):
 - A table heading is written upright when its row has headings, the heading has a name, it spans more than one row, and the name fits
   the span at 6.7 px a character against 20 px a row (`A_Table_Heading_With_Room_Is_Written_Upright_In_A_Narrow_Column`,
   `A_Table_Heading_With_No_Name_Is_Never_Written_Upright`).
+- A table spans its own rows only. It ends at a row labelled in its column or further left, such as the first row of an embedded box
+  (`A_Table_Heading_Spans_Only_Its_Own_Rows_When_An_Embedded_Box_Follows_It`).
 
 ### Widths
 
@@ -173,6 +175,9 @@ tests are in `InternalsViewer.Query.FullTrace.Tests` (`TraceTreeRunMapTests`):
 - A row that repeats its name needs no value column (`A_Row_That_Repeats_Its_Name_Needs_No_Value_Column`). A value shown with its name
   makes room for the name (`A_Value_Shown_With_Its_Name_Makes_Room_For_The_Name`). A list name widens the column before its items
   like a field name (`A_List_Name_Widens_The_Column_Before_Its_Items_Like_A_Field_Name`).
+- Labels and plain row names in the same column are sized apart, so a short label does not take the width of a long name beside it
+  (`A_Label_Column_Is_Sized_Apart_From_The_Names_Of_Plain_Rows_Beside_It`). When a table or boxed row heads deeper rows in that column,
+  its labels and names share one width (`A_Label_Column_Shares_Its_Width_With_The_Names_Beside_It_When_A_Table_Is_In_The_Column`).
 - Offsets add their own column (`Offsets_Widen_A_Node_By_Their_Column`).
 
 ## Placement
@@ -500,8 +505,9 @@ Two lines share a route only when they go into the same box **and** the same row
 ### Hops
 
 - A crossing gets a hop: an arc of radius 4 on the horizontal line, where the vertical line passes. One hop per crossing, unless
-  more than two crossings in a row are a lane or less apart. The line then steps over them together: it curves up, runs flat over the
-  run and curves down (`Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run_Of_More_Than_Two`). A run never steps over a junction.
+  two or more crossings in a row are a lane or less apart. The line then steps over them together. It rises like the first half of a
+  hop, runs flat over the run and falls like the second half, level a radius before the first crossing and after the last
+  (`Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run`). A step stops at a junction or the end of its line.
 - Lines that share a route do not hop each other.
 - A hop never marks a junction. Routing keeps crossings 8 px from line ends, junctions and bends
   (`Hops_Mark_Crossings_But_Never_A_Junction`).
@@ -569,7 +575,7 @@ These must be zero in every scene:
 
 - `Lines_Never_Pass_Through_A_Node_They_Do_Not_Connect`
 - `Hops_Mark_Crossings_But_Never_A_Junction`
-- `Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run_Of_More_Than_Two`
+- `Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run`
 - `A_Link_Never_Stops_Short_Of_Another_Link_Closer_Than_A_Lane`
 
 These are budgets, summed over all the scenes:

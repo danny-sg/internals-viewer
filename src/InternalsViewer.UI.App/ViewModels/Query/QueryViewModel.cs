@@ -936,6 +936,10 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
         SetGuidePositionText();
     }
 
+    partial void OnIsTraceLoadingChanged(bool value) => CreatedTraceTimelineTab?.SetTraceLoading(value, TraceStatus);
+
+    partial void OnTraceStatusChanged(string? value) => CreatedTraceTimelineTab?.SetTraceLoading(IsTraceLoading, value);
+
     partial void OnSelectedEventChanged(EngineEvent? value) => SelectedEventProperties = value?.GetProperties() ?? [];
 
     partial void OnCallTreeChanged(CallTree? value)

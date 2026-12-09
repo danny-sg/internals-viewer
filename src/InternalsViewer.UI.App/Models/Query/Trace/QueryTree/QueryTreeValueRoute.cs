@@ -9,6 +9,8 @@ public sealed class QueryTreeValueRoute
     {
         var route = scene.Lineage.GetRoute(starts);
 
+        Starts = [.. starts];
+
         Route = route;
 
         NodesById = scene.NodesById;
@@ -41,6 +43,8 @@ public sealed class QueryTreeValueRoute
 
     public IReadOnlySet<long> Sourced { get; }
 
+    private HashSet<long> Starts { get; }
+
     private IReadOnlySet<long> ActualBoxes { get; }
 
     private Dictionary<long, QueryTreeNode> NodesById { get; }
@@ -55,6 +59,8 @@ public sealed class QueryTreeValueRoute
         => IsOnRoute(connection.From, connection.Source)
            && IsOnRoute(connection.To, connection.Target)
            && !Lineage.IsIdle(connection);
+
+    public bool IsCopyHit(QueryTreeConnection connection) => connection.IsCopy && Starts.Contains(connection.From ?? connection.Source);
 
     public bool IsObjectLink(QueryTreeConnection connection)
         => connection is { From: null, To: null } && NodesById.TryGetValue(connection.Target, out var node) && node.IsObjectLink;

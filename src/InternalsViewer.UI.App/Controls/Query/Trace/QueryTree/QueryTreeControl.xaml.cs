@@ -118,6 +118,18 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         set => SetValue(IsOffsetVisibleProperty, value);
     }
 
+    public static readonly DependencyProperty IsDataChangeVisibleProperty =
+        DependencyProperty.Register(nameof(IsDataChangeVisible),
+                                    typeof(bool),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(true, OnIsDataChangeVisibleChanged));
+
+    public bool IsDataChangeVisible
+    {
+        get => (bool)GetValue(IsDataChangeVisibleProperty);
+        set => SetValue(IsDataChangeVisibleProperty, value);
+    }
+
     public static readonly DependencyProperty ExpandAllCommandProperty =
         DependencyProperty.Register(nameof(ExpandAllCommand),
                                     typeof(ICommand),
@@ -230,7 +242,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeFlow Flow { get; set; } = QueryTreeFlow.Empty;
 
-    private Dictionary<(long Source, int Row, long Target, int TargetRow), (HighlightFade Fade, bool IsActual)> FlowFades { get; } = [];
+    private Dictionary<(long Source, int Row, long Target, int TargetRow),
+                       (HighlightFade Fade, bool IsActual, bool IsCopy)> FlowFades { get; } = [];
+
+    private HashSet<(long Source, int Row, long Target, int TargetRow)> FlowKeys { get; set; } = [];
 
     private bool IsFlowFrameAttached { get; set; }
 
@@ -343,6 +358,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         UpdateChanges(scene);
 
         UpdateFlows(scene);
+
+        ValueCells = GetValueCells(scene);
 
         UpdateRoute(scene);
 
@@ -1018,13 +1035,17 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
             shown.Add(key);
 
-            if (updated.IsOnRoute(connection) && !updated.IsObjectLink(connection))
+            var isCopyHit = updated.IsCopyHit(connection);
+
+            if (IsDataChangeVisible
+                && HadData(connection, key)
+                && (isCopyHit || (updated.IsOnRoute(connection) && !updated.IsObjectLink(connection))))
             {
                 var fade = FlowFades.TryGetValue(key, out var lit) ? lit.Fade : new HighlightFade();
 
                 fade.Light(now);
 
-                FlowFades[key] = (fade, updated.IsActual(connection));
+                FlowFades[key] = (fade, updated.IsActual(connection), isCopyHit);
             }
             else if (FlowFades.TryGetValue(key, out var faded))
             {
@@ -1037,8 +1058,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             FlowFades.Remove(key);
         }
 
+        FlowKeys = shown;
+
         SetFlowFrameAttached(IsFading(now));
     }
+
+    private bool HadData(QueryTreeConnection connection, (long Source, int Row, long Target, int TargetRow) key)
+        => FlowKeys.Contains(key) && (connection.TargetRow < 0 || ValueCells.Contains((connection.Target, connection.TargetRow, -1)));
 
     private static (long Source, int Row, long Target, int TargetRow) GetFlowKey(QueryTreeConnection connection)
         => (connection.Source, connection.Row, connection.Target, connection.TargetRow);
@@ -1086,7 +1112,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         for (var column = 0; column < row.Depth; column++)
         {
-            if (hit.X >= GetCellLeft(hit.Rect, hit.Columns, column) && hit.X < hit.Columns.GetLine(column))
+            if (hit.X >= GetCellLeft(hit.Rect, hit.Columns, column) && hit.X < hit.Columns.GetLeftLine(column + 1))
             {
                 return QueryTreeRowLabel.GetLabelIndex(node.Rows, index, column) is >= 0 and var label
                     ? new QueryTreeLabelCell(node.Rows[label], column)
@@ -1457,10 +1483,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
             if (row.Headings.Count > 0)
             {
-                var span = GetTableSpan(node, start);
+                var span = QueryTreeRowLabel.GetTableSpan(node.Rows, start);
 
                 if (index < start + span
-                    && (start == index || (x >= GetCellLeft(rect, columns, row.Depth) && x < columns.GetLine(row.Depth))))
+                    && (start == index || (x >= GetCellLeft(rect, columns, row.Depth) && x < columns.GetLeftLine(row.Depth + 1))))
                 {
                     return (start, span);
                 }
@@ -1477,7 +1503,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             {
                 var span = QueryTreeRowLabel.GetSpan(node.Rows, start, column);
 
-                if (index < start + span && x >= GetCellLeft(rect, columns, column) && x < columns.GetLine(column))
+                if (index < start + span && x >= GetCellLeft(rect, columns, column) && x < columns.GetLeftLine(column + 1))
                 {
                     return (start, span);
                 }
@@ -1685,6 +1711,18 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private static void OnProgressChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((QueryTreeControl)d).TreeCanvas.Invalidate();
+
+    private static void OnIsDataChangeVisibleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var control = (QueryTreeControl)d;
+
+        if (e.NewValue is false)
+        {
+            control.FlowFades.Clear();
+        }
+
+        control.TreeCanvas.Invalidate();
+    }
 
     private readonly record struct PointerHit(QueryTreeNode? Node, QueryTreeRow? Row)
     {

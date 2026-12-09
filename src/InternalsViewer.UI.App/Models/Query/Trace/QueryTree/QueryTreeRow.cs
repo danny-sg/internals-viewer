@@ -22,7 +22,7 @@ public sealed class QueryTreeRow
 
     public double MinimumValueWidth { get; init; }
 
-    public string? ValueName { get; init; }
+    public string? ValueName { get; set; }
 
     public List<QueryTreeCell> Cells { get; set; } = [];
 
@@ -37,6 +37,8 @@ public sealed class QueryTreeRow
     public bool IsCurrent { get; set; }
 
     public bool IsOutput { get; init; }
+
+    public bool IsCopy { get; init; }
 
     public bool IsExpression { get; init; }
 
@@ -53,6 +55,8 @@ public sealed class QueryTreeRow
     public bool IsRight { get; init; }
 
     public bool IsHeader { get; set; }
+
+    public bool IsBoxTitle { get; set; }
 
     public long? Node { get; init; }
 

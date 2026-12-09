@@ -65,6 +65,28 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Box_Has_An_Embedded_Expression_When_One_Is_Embedded_At_Any_Depth()
+    {
+        var plan = Build(Node(1, -1, Linked, "CRangeEnumeratorSingle"),
+                         Node(2, 1, Embedded, "CEsExec", "Executor"),
+                         Node(3, 2, Embedded, "CEsComp", "Program") with { IsExpression = true },
+                         Node(4, -1, Linked, "CEsExec"),
+                         Node(5, 4, Linked, "CEsComp", "Program") with { IsExpression = true });
+
+        Assert.Equal((true, false), (plan.HasEmbeddedExpression(1), plan.HasEmbeddedExpression(4)));
+    }
+
+    [Fact]
+    public void A_Row_Leading_To_An_Executor_Runs_An_Expression_When_Its_Program_Is_Embedded()
+    {
+        var plan = Build(Node(1, -1, Linked, "CQScanRangeNew"),
+                         Node(2, 1, Linked, "CEsExec", "Predicate"),
+                         Node(3, 2, Embedded, "CEsComp", "Program") with { IsOwned = true, IsExpression = true });
+
+        Assert.True(plan.Rows[1].Single(r => r.Name == "Predicate").IsExpression);
+    }
+
+    [Fact]
     public void A_Link_Shows_The_Title_Of_What_It_Leads_To()
     {
         var plan = Build(Node(1, -1, Linked, "CEsExec") with { Links = [5], LinkFields = new Dictionary<long, string> { [5] = "Program" } },
@@ -374,6 +396,51 @@ public class SnapshotTreeRowPlanTests
                      (ReferenceEquals(rows[0].FieldMenu, instructionMenu),
                       string.Join(",", rows.Skip(1).Select(r => r.FieldMenu is not null)),
                       string.Join(";", embedded)));
+    }
+
+    [Fact]
+    public void An_Object_Embedded_In_A_Table_Row_Is_Boxed_In_Its_Value_Cell_With_Its_Fields_Below()
+    {
+        string[] headings = ["Handler", "Operand"];
+
+        var plan = Build(Node(1, -1, Linked, "CEsComp"),
+                         Node(2, 1, Embedded, "EsGetData8", "Instructions", 0) with { Headings = headings },
+                         Node(3, 1, Embedded, "ManipData", "Instructions", 1) with { Headings = headings, Detail = "Operand 0" },
+                         Node(4, 3, Embedded, "CValSetRange", "Operands", 0) with
+                         {
+                             Links = [5],
+                             LinkFields = new Dictionary<long, string> { [5] = "Rowset" }
+                         },
+                         Node(5, -1, Linked, "RowsetNewSS"),
+                         Node(6, 1, Embedded, "End", "Instructions", 2) with { Headings = headings });
+
+        var rows = plan.Rows[1];
+
+        Assert.Equal(("|Instructions||0; 0|EsGetData8||1; 1|ManipData|CValSetRange|1; |Rowset|RowsetNewSS|2; 2|End||1",
+                      "False,False,True,False,False",
+                      2,
+                      3),
+                     (Describe(plan, 1),
+                      string.Join(",", rows.Select(r => r.IsBoxTitle)),
+                      plan.EmbeddedRows[4],
+                      plan.LinkAnchors[(4, 5)]));
+    }
+
+    [Fact]
+    public void A_Field_That_Hands_Its_Value_On_Marks_Its_Row_As_A_Copy()
+    {
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "CValSetRange") with
+                                              {
+                                                  LayoutClass = "CValSetRange",
+                                                  Links = [2],
+                                                  LinkFields = new Dictionary<long, string> { [2] = "Rowset" }
+                                              },
+                                              Node(2, -1, Linked, "RowsetNewSS"),
+                                              Node(3, 1, Linked, "CEsComp", "Expression")],
+                                             CreateTableRow,
+                                             isCopy: (c, f) => c == "CValSetRange" && f == "Rowset");
+
+        Assert.Equal("Expression False, Rowset True", string.Join(", ", plan.Rows[1].Select(r => $"{r.Name} {r.IsCopy}")));
     }
 
     [Fact]

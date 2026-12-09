@@ -76,7 +76,21 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private string _emptyText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
     private bool _isLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
+    private bool _isLoaded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
+    [NotifyPropertyChangedFor(nameof(BusyText))]
+    private bool _isTraceLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BusyText))]
+    private string? _traceStatus;
 
     [ObservableProperty]
     private bool _isActivityVisible;
@@ -126,6 +140,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     public TraceTree? Tree { get; private set; }
 
+    public bool IsBusy => IsTraceLoading || (IsLoading && !IsLoaded);
+
+    public string BusyText => IsTraceLoading ? TraceStatus ?? string.Empty : LoadingText;
+
     public TracePosition? Position { get; private set; }
 
     private protected MemoryHistoryViewModel History { get; }
@@ -137,6 +155,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private protected TracePosition? Playhead { get; private set; }
 
     private protected abstract string NoTreeText { get; }
+
+    private protected abstract string LoadingText { get; }
 
     private protected SnapshotTreeTab? Scope { get; }
 
@@ -270,14 +290,38 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         OnClosed();
     }
 
-    public void ResetAllFields()
+    public void SetTraceLoading(bool isLoading, string? status)
     {
-        var isEmbedCleared = UserLayouts is { HasEmbeds: true } store && store.ClearEmbeds();
-
-        if (FieldSettings.Count == 0 && !isEmbedCleared)
+        if (isLoading)
         {
-            return;
+            IsLoaded = false;
         }
+
+        IsTraceLoading = isLoading;
+
+        TraceStatus = status;
+    }
+
+    public virtual void ResetAll()
+    {
+        if (UserLayouts is { HasEmbeds: true } store)
+        {
+            store.ClearEmbeds();
+        }
+
+        Configuration?.Clear();
+
+        State.Clear();
+
+        SetActivityVisible(false);
+
+        SetOffsetVisible(false);
+
+        IsCurrentCallVisible = false;
+
+        CurrentCallSettings.Clear();
+
+        SaveCurrentCallSettings();
 
         FieldSettings.Clear();
 
@@ -779,7 +823,11 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         var call = calls.Count > 0
             ? new QueryTreeCurrentCall(string.Join(CallSeparator, calls.Select(c => c.MethodName)),
                                        History.GetCategoryColour(calls[^1].Span.ReplayNodeIndex))
-            : new QueryTreeCurrentCall(string.Empty, null);
+            : snapshot.IdleRoot is null && tree.GetNearestCall(snapshot.Address, snapshot.LayoutClass, at) is { } nearest
+                ? new QueryTreeCurrentCall(string.Empty,
+                                           ColourHelpers.Lighten(History.GetCategoryColour(nearest.Span.ReplayNodeIndex).ToColor())
+                                                        .ToWindowsColor())
+                : new QueryTreeCurrentCall(string.Empty, null);
 
         return call with { Chains = [.. chains.Select(c => string.Join(CallSeparator, c))] };
     }
@@ -924,6 +972,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     private void Apply(SnapshotTreeLoad load)
     {
+        IsLoaded |= !IsTraceLoading;
+
         var isNewTree = !ReferenceEquals(Tree, load.Tree);
 
         if (isNewTree && Tree is not null)
@@ -1051,7 +1101,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                              GetEmbed,
                                              GetClearEmbed,
                                              getWatch,
-                                             n => GetCurrentCall(request, tree, root, n, at));
+                                             n => GetCurrentCall(request, tree, root, n, at),
+                                             tree.IsCopy);
 
         var anchored = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
                                     .ToLookup(n => (Node: owners[n.Key], Row: plan.Anchors[n.Key]), n => n.Key);
@@ -1122,6 +1173,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                   isSummary ? summaryRows : allRows,
                                   isSummary,
                                   summaryRows.Count < allRows.Count,
+                                  plan.HasEmbeddedExpression(snapshot.Key),
                                   state,
                                   collapsedContainers,
                                   tabContainers,
@@ -1404,6 +1456,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                      IReadOnlyList<QueryTreeRow> rows,
                                      bool isSummary,
                                      bool hasDetail,
+                                     bool hasExpression,
                                      SnapshotTreeViewState state,
                                      HashSet<long> collapsedContainers,
                                      Dictionary<long, SnapshotTreeTab> tabContainers,
@@ -1496,6 +1549,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             IsContainerCollapsed = collapsedContainers.Contains(snapshot.Key),
             IsContainerInTab = containerTab is not null,
             IsSummary = isSummary,
+            HasExpression = hasExpression,
             ToggleSummary = hasDetail ? () => Toggle(State.ToggledSummaries, snapshot.Key) : null,
             Hover = block >= 0 ? h => Navigator.HighlightMemory(h ? block : null) : null,
             FieldMenu = fieldMenu

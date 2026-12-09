@@ -431,5 +431,6 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                                                          row,
                                                          target.Id,
                                                          lines.Where(l => l.X1 != l.X2 || l.Y1 != l.Y2).ToList(),
-                                                         source.Rows.ElementAtOrDefault(row)?.IsOutput == true));
+                                                         source.Rows.ElementAtOrDefault(row)?.IsOutput == true,
+                                                         IsCopy: source.Rows.ElementAtOrDefault(row)?.IsCopy == true));
 }

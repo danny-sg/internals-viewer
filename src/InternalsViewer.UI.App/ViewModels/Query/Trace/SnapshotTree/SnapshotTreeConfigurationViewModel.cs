@@ -144,6 +144,9 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
         RefreshRules();
     }
 
+    [RelayCommand]
+    public void Clear() => Store.Clear();
+
     public void Dispose()
     {
         Store.Changed -= OnStoreChanged;
@@ -207,9 +210,6 @@ public sealed partial class SnapshotTreeConfigurationViewModel : ObservableObjec
 
     [RelayCommand]
     private void RemoveLine(string line) => Store.RemoveLine(line);
-
-    [RelayCommand]
-    private void Clear() => Store.Clear();
 
     [RelayCommand]
     private void Reload() => Store.Load();

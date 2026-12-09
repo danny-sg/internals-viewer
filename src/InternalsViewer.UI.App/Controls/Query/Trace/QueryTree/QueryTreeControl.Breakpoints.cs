@@ -43,6 +43,8 @@ public sealed partial class QueryTreeControl
 
     private Dictionary<(long Node, int Row), ColourFade> CallFades { get; } = [];
 
+    private HashSet<(long Node, int Row, int Cell)> ValueCells { get; set; } = [];
+
     private static double GetContainerHeaderInset(QueryTreeContainer container)
         => container.IsInTab || container.Toggle is not null ? QueryTreeNode.ChevronSpace + ContainerChevronMargin : TextPadding;
 
@@ -302,7 +304,7 @@ public sealed partial class QueryTreeControl
     {
         shown.Add(key);
 
-        if (watch.IsChanged)
+        if (watch.IsChanged && ValueCells.Contains(key))
         {
             if (!ChangeFades.TryGetValue(key, out var fade))
             {
@@ -324,6 +326,36 @@ public sealed partial class QueryTreeControl
         {
             lit.Fade(now);
         }
+    }
+
+    private static HashSet<(long Node, int Row, int Cell)> GetValueCells(QueryTreeScene? scene)
+    {
+        var cells = new HashSet<(long Node, int Row, int Cell)>();
+
+        foreach (var node in scene?.Nodes ?? [])
+        {
+            for (var index = 0; index < node.Rows.Count; index++)
+            {
+                var row = node.Rows[index];
+
+                if (row.Detail.Length > 0)
+                {
+                    cells.Add((node.Id, index, -1));
+                }
+
+                for (var cell = 0; cell < row.Cells.Count; cell++)
+                {
+                    if (row.Cells[cell].Text.Length > 0)
+                    {
+                        cells.Add((node.Id, index, cell));
+
+                        cells.Add((node.Id, index, -1));
+                    }
+                }
+            }
+        }
+
+        return cells;
     }
 
     private bool IsFading(long now)

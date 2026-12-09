@@ -85,6 +85,7 @@ public class TraceTreeDefinitionTests
     [InlineData("Optional")]
     [InlineData("Embed")]
     [InlineData("Object Link")]
+    [InlineData("Copy")]
     [InlineData("Link")]
     [InlineData("No Row")]
     [InlineData("No Fill Line")]
@@ -241,6 +242,16 @@ public class TraceTreeDefinitionTests
         var definition = Rules($"Field|TestObject|Test Field|{rule}");
 
         Assert.Equal(("Test Field", list), (definition.GetCurrentField(["TestObject"]), definition.GetCurrentList(["TestObject"])));
+    }
+
+    [Fact]
+    public void A_Current_Field_Can_Reach_Its_List_Through_Another_Object_And_Name_Where_Each_Element_Starts()
+    {
+        var definition = Rules("Field|TestObject|Test Field|Current:Test Owner.Values:Test Start");
+
+        var rule = definition.GetCurrentRule(["TestObject"]);
+
+        Assert.Equal(("Test Owner,Values", "Test Start"), (string.Join(",", rule!.ListPath), rule.StartField));
     }
 
     [Theory]
@@ -686,6 +697,7 @@ public class TraceTreeDefinitionTests
         "Optional" => definition.IsOptional(classes, field),
         "Embed" => definition.IsEmbedded(classes, field),
         "Object Link" => definition.IsObjectLink(classes, field),
+        "Copy" => definition.IsCopy(classes, field),
         "Link" => definition.IsLinkOnly(classes, field),
         "No Row" => definition.IsFromHeader(classes, field),
         "No Fill Line" => definition.IsFillLineHidden(classes, field),

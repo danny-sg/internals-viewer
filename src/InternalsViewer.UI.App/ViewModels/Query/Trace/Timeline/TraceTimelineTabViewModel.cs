@@ -357,6 +357,14 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     public List<SnapshotTreeViewModel> GetTrees() => [.. TreeDocuments.Values.Select(d => (SnapshotTreeViewModel)d.Content)];
 
+    public void SetTraceLoading(bool isLoading, string? status)
+    {
+        foreach (var tree in GetTrees())
+        {
+            tree.SetTraceLoading(isLoading, status);
+        }
+    }
+
     public void OpenHashTable(ulong group, TraceHashPart? part)
     {
         OpenHashTable(group, -1, -1, isBelowPlan: false);
@@ -1080,6 +1088,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         tree.SetConfiguration(CreateConfiguration());
 
+        tree.SetTraceLoading(Query.IsTraceLoading, Query.TraceStatus);
+
         return tree;
     }
 
@@ -1102,6 +1112,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         tree.TabRequested += OnTabRequested;
 
         tree.SetConfiguration(CreateConfiguration());
+
+        tree.SetTraceLoading(Query.IsTraceLoading, Query.TraceStatus);
 
         return tree;
     }

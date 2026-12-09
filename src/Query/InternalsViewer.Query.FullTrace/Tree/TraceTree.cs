@@ -14,6 +14,7 @@ using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
+using InternalsViewer.Query.Helpers;
 
 namespace InternalsViewer.Query.FullTrace.Tree;
 
@@ -573,9 +574,47 @@ public sealed partial class TraceTree : IMemoryNameLookup
         return Calls.GetStack(at).FindAll(c => address <= c.Instance && c.Instance < end && IsCallOn(c.ClassName, className, classes));
     }
 
+    public TraceTreeStackCall? GetNearestCall(ulong address, string className, TracePosition at)
+    {
+        if (address == 0)
+        {
+            return null;
+        }
+
+        var block = Store.GetBlock(address, at) is >= 0 and var found ? Store.Blocks[found] : null;
+
+        var end = block is null ? address + 1 : block.Address + (ulong)block.Size;
+
+        var classes = GetRuleClasses(className);
+
+        var calls = Calls.GetClassCalls(className, c => IsCallOn(c, className, classes));
+
+        var next = SortedSearch.FirstAfter(calls, at, static c => c.Span.From.Position);
+
+        for (var index = next - 1; index >= 0 && (block is null || calls[index].Span.From.Position >= block.FromPosition); index--)
+        {
+            if (address <= calls[index].Instance && calls[index].Instance < end)
+            {
+                return calls[index];
+            }
+        }
+
+        for (var index = next; index < calls.Length && (block is null || calls[index].Span.From.Position <= block.ToPosition); index++)
+        {
+            if (address <= calls[index].Instance && calls[index].Instance < end)
+            {
+                return calls[index];
+            }
+        }
+
+        return null;
+    }
+
     public bool IsCurrentCallOn(string className) => Definition.IsCurrentCallOn(GetRuleClasses(className));
 
     public bool IsSummary(string className) => Definition.IsSummary(GetRuleClasses(className));
+
+    public bool IsCopy(string className, string field) => Definition.IsCopy(GetRuleClasses(className), field);
 
     public List<List<string>> GetCallChains(string className, int root)
         => CallChains.TryGetValue((className, root), out var chains)

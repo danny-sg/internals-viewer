@@ -52,6 +52,8 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor DataLine { get; } = new(0xB8, 0xAA, 0x6A);
 
+    public SKColor CopyLine { get; } = new(0x7B, 0x3F, 0xC4);
+
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 
     public SKColor Step { get; set; } = new(0x0F, 0x7B, 0x0F);

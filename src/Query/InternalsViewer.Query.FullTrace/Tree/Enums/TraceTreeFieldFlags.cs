@@ -15,5 +15,6 @@ internal enum TraceTreeFieldFlags
     ObjectLink = 1 << 9,
     Origin = 1 << 10,
     BottomRight = 1 << 11,
-    Container = 1 << 12
+    Container = 1 << 12,
+    Copy = 1 << 13
 }

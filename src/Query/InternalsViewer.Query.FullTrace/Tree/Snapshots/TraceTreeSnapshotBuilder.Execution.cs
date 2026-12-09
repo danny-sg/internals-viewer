@@ -111,6 +111,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             LinkPointers();
 
+            EmbedNodes();
+
             ShareDuplicates();
 
             LinkCopies();
@@ -949,12 +951,27 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 return;
             }
 
+            MarkStoredOperands(children);
+
             var produced = Items.Values.Where(i => !TimedNodes.Contains(i.Key)
                                                    && GetSources(i).Any(s => RunNodes.Contains(s) && UpdatedNodes.Contains(s)))
                                        .Select(i => i.Key)
                                        .ToList();
 
             UpdatedNodes.UnionWith(produced);
+        }
+
+        private void MarkStoredOperands(ILookup<long, Item> children)
+        {
+            foreach (var store in Items.Values.Where(i => i.IsOutput && UpdatedNodes.Contains(i.Key)).ToList())
+            {
+                foreach (var rule in Definition.GetReferences(GetRuleClasses(store.LayoutClass)))
+                {
+                    UpdatedNodes.UnionWith(children[store.Key].Where(c => c.Edge!.Field == rule.ArrayField).Select(c => c.Key));
+
+                    UpdatedNodes.UnionWith(store.Links.Where(t => store.LinkFields.GetValueOrDefault(t) == rule.Field));
+                }
+            }
         }
 
         private void MarkRuns(ILookup<long, Item> children)
@@ -1503,33 +1520,71 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private void ReadCurrentIndexes()
         {
-            foreach (var item in Items.Values.Where(i => i.Address != 0))
+            var children = Items.Values.Where(i => i.Edge is not null).ToLookup(i => i.Parent);
+
+            foreach (var item in Items.Values.Where(i => i.Address != 0).ToList())
             {
                 var classes = GetRuleClasses(item.LayoutClass);
 
-                if (Definition.GetCurrentList(classes) is not { } list
-                    || Definition.GetCurrentField(classes) is not { } name
-                    || FindField(item.LayoutClass, name) is not { } field)
+                if (Definition.GetCurrentRule(classes) is not { List: not null } rule
+                    || FindField(item.LayoutClass, rule.Field) is not { } field
+                    || GetListOwner(item, rule.ListPath, children) is not { } owner)
                 {
                     continue;
                 }
 
-                item.CurrentList = list;
+                var list = rule.ListPath[^1];
 
-                var pointer = ReadPointer(item.Address + (ulong)field.Offset);
+                owner.CurrentList = list;
 
-                if (pointer == 0 || !Memory.TryRead(pointer, out int index))
+                var isProperty = Definition.GetProperties(classes).Contains(rule.Field);
+
+                var address = field.IsPointer ? ReadPointer(item.Address + (ulong)field.Offset) : item.Address + (ulong)field.Offset;
+
+                if (address == 0 || !Memory.TryRead(address, out int number))
                 {
-                    item.CurrentProperty = new TraceTreeProperty(name, string.Empty);
+                    item.CurrentProperty = isProperty ? null : new TraceTreeProperty(rule.Field, string.Empty);
 
                     continue;
                 }
 
-                item.CurrentIndex = index;
+                owner.CurrentIndex = rule.StartField is { } startField
+                    ? GetCoveringIndex(children[owner.Key].Where(c => c.Edge!.Field == list), startField, number)
+                    : number;
 
-                item.CurrentProperty = new TraceTreeProperty(name, index.ToString(CultureInfo.InvariantCulture));
+                item.CurrentProperty = isProperty ? null : new TraceTreeProperty(rule.Field, number.ToString(CultureInfo.InvariantCulture));
             }
         }
+
+        private Item? GetListOwner(Item item, string[] path, ILookup<long, Item> children)
+        {
+            if (path.Length == 1)
+            {
+                return item;
+            }
+
+            var (address, _) = FollowPath(item.Address, item.LayoutClass, path[..^1]);
+
+            return address == 0
+                ? null
+                : Items.Values.FirstOrDefault(i => i.Address == address && children[i.Key].Any(c => c.Edge!.Field == path[^1]));
+        }
+
+        private int GetCoveringIndex(IEnumerable<Item> elements, string startField, int number)
+            => elements.Where(e => e.Edge!.Index >= 0)
+                       .Select(e => (e.Edge!.Index, Start: ReadStart(e, startField)))
+                       .Where(e => e.Start >= 0 && e.Start <= number)
+                       .OrderBy(e => e.Start)
+                       .ThenBy(e => e.Index)
+                       .Select(e => e.Index)
+                       .DefaultIfEmpty(-1)
+                       .Last();
+
+        private int ReadStart(Item element, string startField)
+            => FindField(element.LayoutClass, startField) is { } field
+               && Memory.TryRead(element.Address + (ulong)field.Offset, out int start)
+                ? start
+                : -1;
 
         private void NestWrapped()
         {

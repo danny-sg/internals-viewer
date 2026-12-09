@@ -25,6 +25,8 @@ public sealed partial class CompilationTreeViewModel(MemoryHistoryViewModel hist
 
     private const string NoCompilation = "No Compilation in This Trace";
 
+    private const string BuildingCompilation = "Building Compilation Tree";
+
     private const string AllStagesName = "Compilation (All)";
 
     [ObservableProperty]
@@ -46,6 +48,8 @@ public sealed partial class CompilationTreeViewModel(MemoryHistoryViewModel hist
     public IReadOnlyList<TraceTreeChange> Changes => Tree?.Changes ?? [];
 
     private protected override string NoTreeText => NoCompilation;
+
+    private protected override string LoadingText => BuildingCompilation;
 
     private List<CompilationTreeStage> Stages { get; set; } = [];
 

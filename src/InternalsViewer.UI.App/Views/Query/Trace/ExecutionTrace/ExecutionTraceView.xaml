@@ -83,12 +83,26 @@
                                                 KeyboardAcceleratorTextOverride="Ctrl+Shift+F9"
                                                 Command="{x:Bind ViewModel.ClearBreakpointsCommand, Mode=OneWay}" />
                                 <MenuFlyoutSeparator/>
-                                <ToggleMenuFlyoutItem Text="Show Changes"
-                                                      IsChecked="{x:Bind ViewModel.IsChangeVisible, Mode=TwoWay}" />
-                                <MenuFlyoutSeparator/>
                                 <MenuFlyoutItem Text="Call Stack"
                                                 KeyboardAcceleratorTextOverride="Alt+6"
                                                 Command="{x:Bind ViewModel.ShowCallStackCommand, Mode=OneWay}" />
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </AppBarElementContainer>
+
+                <AppBarElementContainer VerticalContentAlignment="Center">
+                    <DropDownButton Content="View"
+                                    Margin="4,0,0,0"
+                                    FontSize="12"
+                                    Background="Transparent"
+                                    BorderThickness="0">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <ToggleMenuFlyoutItem Text="Value Changes"
+                                                      IsChecked="{x:Bind ViewModel.IsChangeVisible, Mode=TwoWay}" />
+                                <ToggleMenuFlyoutItem Text="Data Changes"
+                                                      IsChecked="{x:Bind ViewModel.IsDataChangeVisible, Mode=TwoWay}" />
                             </MenuFlyout>
                         </DropDownButton.Flyout>
                     </DropDownButton>
@@ -168,13 +182,6 @@
                     </SplitButton>
                 </AppBarElementContainer>
             </CommandBar>
-
-            <ProgressRing Grid.Column="1"
-                          Width="16"
-                          Height="16"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Center"
-                          IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"/>
         </Grid>
 
         <queryTree:QueryTreeControl x:Name="TreeControl"
@@ -183,6 +190,7 @@
                                             Progress="{x:Bind ViewModel.ActivityProgress, Mode=OneWay}"
                                             IsActivityVisible="{x:Bind ViewModel.IsActivityVisible, Mode=OneWay}"
                                             IsOffsetVisible="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"
+                                            IsDataChangeVisible="{x:Bind ViewModel.IsDataChangeVisible, Mode=OneWay}"
                                             ExpandAllCommand="{x:Bind ViewModel.ExpandAllCommand, Mode=OneWay}"
                                             CollapseAllCommand="{x:Bind ViewModel.CollapseAllCommand, Mode=OneWay}"
                                             ClearBreakpointsCommand="{x:Bind ViewModel.ClearBreakpointsCommand, Mode=OneWay}"
@@ -195,6 +203,24 @@
                    FontSize="12"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                    IsHitTestVisible="False"/>
+
+        <Grid Grid.Row="1"
+              Background="White"
+              RequestedTheme="Light"
+              Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}">
+            <StackPanel Orientation="Vertical"
+                        Spacing="8"
+                        MaxWidth="360"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                              HorizontalAlignment="Center"/>
+                <TextBlock Text="{x:Bind ViewModel.BusyText, Mode=OneWay}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+        </Grid>
         <snapshotTree:SnapshotTreeConfigurationPanel Grid.Row="1"
                                                      Grid.Column="1"
                                                      DataContext="{x:Bind ViewModel.Configuration, Mode=OneWay}"

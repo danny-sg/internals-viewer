@@ -174,17 +174,25 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
         var values = new float[depths];
 
+        var lefts = new float[depths];
+
         var indexRights = new float[depths];
+
+        lefts[0] = left;
 
         for (var depth = 0; depth < depths; depth++)
         {
-            var start = depth == 0 ? left : values[depth - 1];
+            var start = lefts[depth];
 
             indexRights[depth] = depth == 0 ? indexRight : start + indexWidths[depth];
 
             starts[depth] = depth > 0 && indexWidths[depth] > 0 ? indexRights[depth] + gap : start;
 
+            var isParent = HasParent(node, depth);
+
             var widest = 0f;
+
+            var labelWidest = 0f;
 
             for (var index = 0; index < node.Rows.Count; index++)
             {
@@ -207,9 +215,14 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
                 {
                     var chevron = row.ToggleList is null || depth != row.Depth - 1 ? 0 : (float)QueryTreeNode.ChevronSpace * unit;
 
-                    widest = GetLabelLines(node, index, depth)
-                        .Aggregate(widest, (w, l) => Math.Max(w, NameFont.MeasureText(l) + chevron));
+                    labelWidest = GetLabelLines(node, index, depth)
+                        .Aggregate(labelWidest, (w, l) => Math.Max(w, NameFont.MeasureText(l) + chevron));
                 }
+            }
+
+            if (isParent)
+            {
+                widest = Math.Max(widest, labelWidest);
             }
 
             var share = node.Rows.Any(row => row.Depth == depth - 1 && row.Headings.Count > 0) ? TableNameShare : RowNameShare;
@@ -219,6 +232,11 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
             var room = Math.Max(available * share, available - GetValueSpace(node, depth, unit) - gap);
 
             values[depth] = starts[depth] + Math.Min(widest, room) + gap;
+
+            if (depth + 1 < depths)
+            {
+                lefts[depth + 1] = isParent ? values[depth] : starts[depth] + Math.Min(labelWidest, room) + gap;
+            }
         }
 
         var cells = new float[depths][];
@@ -235,7 +253,7 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
             }
         }
 
-        return new RowColumns(starts, values, gap, indexRight, indexRights, cells, offsetRight);
+        return new RowColumns(starts, values, lefts, gap, indexRight, indexRights, cells, offsetRight);
     }
 
     public float GetValueNameSpace(QueryTreeRow row, float unit)
@@ -278,7 +296,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
         var badges = GetBadgesWidth(node);
 
-        var title = NameFont.MeasureText(node.Name)
+        var title = (node.HasExpression ? (float)(QueryTreeNode.ExpressionIconSize + QueryTreeNode.IconGap) : 0)
+                    + NameFont.MeasureText(node.Name)
                     + GetGrowth(node.Name.Length, node.MaximumNameLength, QueryTreeNode.RowNameCharacterWidth, 1)
                     + (badges > 0 ? BadgeGap + badges : 0)
                     + (node.Watch is null ? 0 : HeaderBreakpointSpace)
@@ -326,7 +345,7 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
                 continue;
             }
 
-            var nameLeft = IsSpanning(row) && row.Depth > 0 ? columns.Values[row.Depth - 1] : columns.Starts[row.Depth];
+            var nameLeft = IsSpanning(row) && row.Depth > 0 ? columns.Lefts[row.Depth] : columns.Starts[row.Depth];
 
             var valueLeft = row.IsValue ? nameLeft : columns.Values[row.Depth];
 
@@ -367,6 +386,19 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
         }
 
         return widest;
+    }
+
+    private static bool HasParent(QueryTreeNode node, int depth)
+    {
+        for (var index = 0; index < node.Rows.Count; index++)
+        {
+            if (node.Rows[index].Depth == depth && QueryTreeRowLabel.GetTableSpan(node.Rows, index) > 1)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private float GetValueSpace(QueryTreeNode node, int depth, float unit)
@@ -477,6 +509,7 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
     public readonly record struct RowColumns(float[] Starts,
                                              float[] Values,
+                                             float[] Lefts,
                                              float Gap,
                                              float IndexRight,
                                              float[] IndexRights,
@@ -499,6 +532,10 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
         public float GetIndexLine(int depth) => MathF.Round(IndexRights[depth] + Gap / 2);
 
-        public bool IsTable(int depth) => depth > 0 && depth < Starts.Length && Starts[depth] > Values[depth - 1];
+        public float GetLeftLine(int depth) => MathF.Round(Lefts[depth] - Gap / 2);
+
+        public float GetLabelRight(int column) => (column + 1 < Lefts.Length ? Lefts[column + 1] : Values[column]) - Gap;
+
+        public bool IsTable(int depth) => depth > 0 && depth < Starts.Length && Starts[depth] > Lefts[depth];
     }
 }

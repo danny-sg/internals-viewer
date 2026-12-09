@@ -263,6 +263,7 @@ TestProbeScan|Probe Input Values|0xD0|8|**TestValue[]||
 Base|TestRangeScan|TestIterator
 Size|TestRangeScan|0x220
 TestRangeScan|Range Enumerator|0x1D0|8|*TestRangeList||
+TestRangeScan|Current Range|0x200|4|{0:int:names[-1=None]}||
 Size|TestRangeList|0x20
 TestRangeList|Range Count|0x08|4|{0:int:names[-2=Not Prepared]}||
 TestRangeList|Ranges|0x10|8|*TestRangeList::Element[Element Count]||

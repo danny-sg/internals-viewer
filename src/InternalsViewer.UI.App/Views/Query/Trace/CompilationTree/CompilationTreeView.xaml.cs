@@ -125,7 +125,7 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
 
     private void OnNodeWidthsChanged(object? sender, IReadOnlyDictionary<long, double?> widths) => ViewModel?.SetNodeWidths(widths);
 
-    private void OnFieldsReset(object? sender, EventArgs e) => ViewModel?.ResetAllFields();
+    private void OnFieldsReset(object? sender, EventArgs e) => ViewModel?.ResetAll();
 
     private void OnActivityVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetActivityVisible(isVisible);
 

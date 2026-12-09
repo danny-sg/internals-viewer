@@ -23,8 +23,7 @@ internal sealed class SnapshotTreeRowPlan
 
         Titles = snapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
 
-        Expressions = [.. snapshots.Where(n => n.Type == TraceTreeNodeType.CompiledExpression)
-                                   .SelectMany(n => n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
+        Expressions = [.. snapshots.Where(n => n.IsExpression).SelectMany(n => n.IsOwned ? [n.Key, n.Parent] : new[] { n.Key })];
 
         OuterLabels = [];
     }
@@ -75,7 +74,8 @@ internal sealed class SnapshotTreeRowPlan
                                             Func<string, string, Action?>? getEmbed = null,
                                             Func<string, string, Action?>? getClearEmbed = null,
                                             Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?>? getWatch = null,
-                                            Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?>? getCurrentCall = null)
+                                            Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?>? getCurrentCall = null,
+                                            Func<string, string, bool>? isCopy = null)
     {
         var context = new RowContext(createRow,
                                      getOperatorName ?? (_ => null),
@@ -87,7 +87,8 @@ internal sealed class SnapshotTreeRowPlan
                                      getEmbed ?? ((_, _) => null),
                                      getClearEmbed ?? ((_, _) => null),
                                      getWatch ?? ((_, _, _) => null),
-                                     getCurrentCall ?? (_ => null));
+                                     getCurrentCall ?? (_ => null),
+                                     isCopy ?? ((_, _) => false));
 
         var plan = new SnapshotTreeRowPlan(snapshots, context);
 
@@ -104,6 +105,9 @@ internal sealed class SnapshotTreeRowPlan
 
         return plan;
     }
+
+    public bool HasEmbeddedExpression(long key)
+        => Children[key].Any(c => c.IsEmbedded && (c.IsExpression || HasEmbeddedExpression(c.Key)));
 
     internal static bool IsData(TraceTreeSnapshotNode snapshot) => snapshot.IsData && snapshot.Detail == snapshot.Value;
 
@@ -387,13 +391,13 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private void AddItems(IEnumerable<TraceTreeSnapshotNode> items, int depth, List<QueryTreeRow> rows)
+    private void AddItems(IEnumerable<TraceTreeSnapshotNode> items, int depth, List<QueryTreeRow> rows, bool isTable = false)
     {
         foreach (var item in items)
         {
             if (item.IsEmbedded)
             {
-                AddEmbedded(item, depth, GetIndex(item), null, rows);
+                AddEmbedded(item, depth, GetIndex(item), null, rows, isTable);
             }
             else
             {
@@ -435,7 +439,7 @@ internal sealed class SnapshotTreeRowPlan
 
         var first = rows.Count;
 
-        AddItems(items.OrderBy(m => m.Index), depth + 1, rows);
+        AddItems(items.OrderBy(m => m.Index), depth + 1, rows, true);
 
         ClearRepeatedField(rows, first, items[0].Field ?? string.Empty);
 
@@ -538,7 +542,8 @@ internal sealed class SnapshotTreeRowPlan
             Field = new QueryTreeRowField(owner.Key, field),
             Offset = GetFieldOffset(owner, field),
             Embed = Context.GetEmbed(owner.LayoutClass, field),
-            Watch = Context.GetWatch(owner, field, -1)
+            Watch = Context.GetWatch(owner, field, -1),
+            IsCopy = Context.IsCopy(owner.LayoutClass, field)
         });
 
         foreach (var member in members)
@@ -618,7 +623,8 @@ internal sealed class SnapshotTreeRowPlan
                 Node = entry.IsLink ? null : entry.Key,
                 Field = new QueryTreeRowField(owner.Key, field),
                 Offset = position == 0 ? GetFieldOffset(owner, field) : null,
-                Embed = Context.GetEmbed(owner.LayoutClass, field)
+                Embed = Context.GetEmbed(owner.LayoutClass, field),
+                IsCopy = Context.IsCopy(owner.LayoutClass, field)
             });
         }
     }
@@ -660,7 +666,12 @@ internal sealed class SnapshotTreeRowPlan
     private static bool IsCurrentIndex(TraceTreeSnapshotNode owner, string? field, int index)
         => index >= 0 && owner.CurrentList is { } list && list == field && owner.CurrentIndex == index;
 
-    private void AddEmbedded(TraceTreeSnapshotNode snapshot, int depth, string? index, string? name, List<QueryTreeRow> rows)
+    private void AddEmbedded(TraceTreeSnapshotNode snapshot,
+                             int depth,
+                             string? index,
+                             string? name,
+                             List<QueryTreeRow> rows,
+                             bool isTableItem = false)
     {
         if (snapshot.IsNested)
         {
@@ -685,9 +696,15 @@ internal sealed class SnapshotTreeRowPlan
 
         rows.Add(created);
 
+        var boxed = isTableItem && Children[snapshot.Key].Where(c => c.IsEmbedded).ToList() is [var single] ? single.Key : (long?)null;
+
         foreach (var child in Children[snapshot.Key])
         {
-            if (child.IsEmbedded)
+            if (child.Key == boxed)
+            {
+                AddBoxed(child, row, depth + 1, rows);
+            }
+            else if (child.IsEmbedded)
             {
                 AddEmbedded(child, depth + 1, null, null, rows);
             }
@@ -788,6 +805,44 @@ internal sealed class SnapshotTreeRowPlan
         AddAnchors(EmbeddedRows, nested.EmbeddedRows, start, shift);
     }
 
+    private void AddBoxed(TraceTreeSnapshotNode snapshot, int title, int depth, List<QueryTreeRow> rows)
+    {
+        var titleRow = rows[title];
+
+        titleRow.Detail = snapshot.Title;
+
+        titleRow.ValueName = null;
+
+        titleRow.IsBoxTitle = true;
+
+        titleRow.ClearEmbed ??= GetClearEmbedAction(snapshot);
+
+        var nested = new SnapshotTreeRowPlan(this);
+
+        var boxRows = new List<QueryTreeRow> { titleRow };
+
+        nested.AddProperties(snapshot, boxRows, depth);
+
+        nested.AddFields(snapshot, boxRows, depth, 0);
+
+        var fieldMenu = Context.CreateRow(snapshot, depth, null, null).FieldMenu;
+
+        foreach (var row in boxRows.Skip(1))
+        {
+            row.FieldMenu ??= fieldMenu;
+        }
+
+        EmbeddedRows[snapshot.Key] = title;
+
+        rows.AddRange(boxRows.Skip(1));
+
+        AddAnchors(Anchors, nested.Anchors, title, 0);
+
+        AddAnchors(LinkAnchors, nested.LinkAnchors, title, 0);
+
+        AddAnchors(EmbeddedRows, nested.EmbeddedRows, title, 0);
+    }
+
     private static bool IsDeclaredClassTitle(TraceTreeSnapshotNode snapshot)
         => snapshot is { IsDeclaredClass: true, Value: null, Cells.Count: 0 } && snapshot.Title == snapshot.ObjectClass;
 
@@ -812,5 +867,6 @@ internal sealed class SnapshotTreeRowPlan
                                      Func<string, string, Action?> GetEmbed,
                                      Func<string, string, Action?> GetClearEmbed,
                                      Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?> GetWatch,
-                                     Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?> GetCurrentCall);
+                                     Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?> GetCurrentCall,
+                                     Func<string, string, bool> IsCopy);
 }

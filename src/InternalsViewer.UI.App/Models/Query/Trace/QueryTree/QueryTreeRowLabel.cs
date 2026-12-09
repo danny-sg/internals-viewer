@@ -18,6 +18,8 @@ public static class QueryTreeRowLabel
         return span;
     }
 
+    public static int GetTableSpan(IReadOnlyList<QueryTreeRow> rows, int index) => GetSpan(rows, index, rows[index].Depth);
+
     public static int GetLabelIndex(IReadOnlyList<QueryTreeRow> rows, int index, int column)
     {
         for (var label = index; label >= 0 && rows[label].Depth > column; label--)

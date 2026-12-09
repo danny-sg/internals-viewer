@@ -57,13 +57,6 @@
                 </AppBarElementContainer>
             </CommandBar>
 
-            <ProgressRing Grid.Column="1"
-                          Width="16"
-                          Height="16"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Center"
-                          IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"/>
-
             <Border x:Name="ChangeBadge"
                     Grid.Column="3"
                     Margin="0,0,0,0"
@@ -91,6 +84,24 @@
                    FontSize="12"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                    IsHitTestVisible="False"/>
+
+        <Grid Grid.Row="1"
+              Background="White"
+              RequestedTheme="Light"
+              Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}">
+            <StackPanel Orientation="Vertical"
+                        Spacing="8"
+                        MaxWidth="360"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                              HorizontalAlignment="Center"/>
+                <TextBlock Text="{x:Bind ViewModel.BusyText, Mode=OneWay}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+        </Grid>
         <snapshotTree:SnapshotTreeConfigurationPanel Grid.Row="1"
                                                      Grid.Column="1"
                                                      DataContext="{x:Bind ViewModel.Configuration, Mode=OneWay}"

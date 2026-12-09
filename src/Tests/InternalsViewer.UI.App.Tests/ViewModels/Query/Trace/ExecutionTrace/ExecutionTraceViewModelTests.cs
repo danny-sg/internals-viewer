@@ -4,12 +4,15 @@ using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.Services;
+using InternalsViewer.UI.App.Services.Query.Trace;
+using InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
@@ -19,6 +22,7 @@ using Microsoft.Extensions.Options;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.ExecutionTrace;
 
+[Collection(SnapshotTreeConfigurationCollection.CollectionName)]
 public class ExecutionTraceViewModelTests
 {
     [Fact]
@@ -197,6 +201,90 @@ public class ExecutionTraceViewModelTests
         }
         finally
         {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public async Task The_Tree_Is_Blanked_With_The_Shared_Message_While_The_Trace_Loads_Then_Its_Own_Until_It_First_Loads()
+    {
+        var trace = new ExecutionTraceViewModel(new MemoryHistoryViewModel((_, _) => { }), new Navigator(), (_, _, _) => { });
+
+        try
+        {
+            trace.SetTraceLoading(true, "Opening Full Trace");
+
+            var traceLoading = (trace.IsBusy, trace.BusyText);
+
+            trace.Refresh();
+
+            await trace.WaitForLoadAsync();
+
+            var isLoadedWhileTraceLoads = trace.IsLoaded;
+
+            trace.SetTraceLoading(false, null);
+
+            var treeLoading = trace.BusyText;
+
+            trace.Refresh();
+
+            await trace.WaitForLoadAsync();
+
+            Assert.Equal(((true, "Opening Full Trace"), false, "Building Execution Trace", (false, true)),
+                         (traceLoading, isLoadedWhileTraceLoads, treeLoading, (trace.IsBusy, trace.IsLoaded)));
+        }
+        finally
+        {
+            trace.Close();
+        }
+    }
+
+    [Fact]
+    public void Reset_All_Clears_The_Local_Definition_File_And_Puts_The_View_Options_Back()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())).FullName;
+
+        var store = new TreeDefinitionStore(folder);
+
+        var trace = new ExecutionTraceViewModel(new MemoryHistoryViewModel((_, _) => { }), new Navigator(), (_, _, _) => { });
+
+        try
+        {
+            var configuration = new SnapshotTreeConfigurationViewModel(store, null);
+
+            trace.SetConfiguration(configuration);
+
+            Assert.True(store.Change(_ => ["Version|All", "Shared|ResetTestClass"]));
+
+            trace.SetActivityVisible(true);
+
+            trace.SetOffsetVisible(true);
+
+            trace.IsCurrentCallVisible = true;
+
+            trace.IsOutputVisible = false;
+
+            trace.IsChangeVisible = false;
+
+            trace.IsDataChangeVisible = false;
+
+            trace.ResetAll();
+
+            Assert.Equal((false, false, false, true, true, true, 0),
+                         (trace.IsActivityVisible,
+                          trace.IsOffsetVisible,
+                          trace.IsCurrentCallVisible,
+                          trace.IsOutputVisible,
+                          trace.IsChangeVisible,
+                          trace.IsDataChangeVisible,
+                          configuration.LocalLines.Count));
+        }
+        finally
+        {
+            trace.Close();
+
+            LocalTreeFile.Load(Path.Combine(folder, "None"));
+
             Directory.Delete(folder, true);
         }
     }

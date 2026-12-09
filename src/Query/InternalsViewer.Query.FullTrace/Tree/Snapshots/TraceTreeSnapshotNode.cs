@@ -105,6 +105,8 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public bool IsOutput { get; init; }
 
+    public bool IsExpression { get; init; }
+
     public bool IsDetached { get; init; }
 
     public string? Panel { get; init; }

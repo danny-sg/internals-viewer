@@ -190,7 +190,8 @@ internal sealed class QueryTreeLinkLayout
                link.IsDotted,
                link.TargetRow,
                link.From,
-               link.To);
+               link.To,
+               source.Rows.ElementAtOrDefault(link.Row)?.IsCopy == true);
 
     private static List<QueryTreeLine> GetStyled(List<QueryTreeLine> lines, bool isDotted)
         => isDotted ? [.. lines.Select(l => l with { IsDotted = true })] : lines;
