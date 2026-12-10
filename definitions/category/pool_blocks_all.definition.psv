@@ -3,14 +3,26 @@ Version|All
 # PURPOSE
 # Functions that hand out a block from a pool, so the block is watched in the Memory History.
 # A pool the engine filled before the trace has no allocation in the trace, so the memory it hands out is not watched.
-# Each call of a function here makes its return value a block of the type, from the start of the call until the same
-# address is handed out again or the trace ends.
+# Each call of a function here that hands out a block makes it a block of the type, from the start of the call until a
+# Lock Release line releases it, the same address is handed out again or the trace ends.
 #
 # FORMAT
-# Function|Type
-#   Function  the function that returns the block, Class::Method
+# Function|Type|Address
+#   Function  the function that hands out the block, Class::Method
 #   Type      the class of the block. Its size is the class's size in the Layout file for the server's version: its Size
 #             line, or the end of its last field when it has none. A class the Layout file does not know is not watched
+#   Address   where the block's address is:
+#               Return            the return value
+#               Transaction Lock  the lock owner the call added to the end of its transaction's lock list. The
+#                                 transaction is the Transaction of the LockRequest in the first argument, and the list
+#                                 end is its Last Lock Owner, which points at the owner's Next Transaction Lock. A call
+#                                 that leaves the list end as it was hands out nothing. When the owner is the only
+#                                 Granted Owner of its Lock, the call created that Lock too, so the Lock is handed
+#                                 out as well, at the size of its class in the Layout file
+#               Lock Release      the lock owner in the first argument, which the call releases, so its block ends
+#                                 when the call returns. When its Lock has no Granted Owner once the call returns, the
+#                                 Lock is released too and its block ends there as well. Only the blocks a Transaction
+#                                 Lock line handed out end this way
 #
 # HOW TO UPDATE
 # - Add a line per pool function, and a Size line for its class to the Layout files.
@@ -20,7 +32,9 @@ Version|All
 # such as 17_1. The files are embedded in InternalsViewer.Query.FullTrace and read by Definitions\DefinitionFile.cs.
 # After changing a file, build InternalsViewer.Query.FullTrace and run its tests. DefinitionFileTests checks every Version line.
 #
-Function|Type
-LockManager::GetLockOwnerBlocks|LockOwner
-LockManager::GetLockBlocks|Lock
-HoBtFactory::GetFreeHoBt|VisibleHoBt
+Function|Type|Address
+LockManager::GetLockOwnerBlocks|LockOwner|Return
+LockManager::GetLockBlocks|Lock|Return
+HoBtFactory::GetFreeHoBt|VisibleHoBt|Return
+lck_lockInternal<0>|LockOwner|Transaction Lock
+LockOwner::RemoveGrantedLockOwner|LockOwner|Lock Release

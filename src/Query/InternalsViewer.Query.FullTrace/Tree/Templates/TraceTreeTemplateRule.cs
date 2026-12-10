@@ -34,6 +34,7 @@ public sealed record TraceTreeTemplateRule(TraceTreeTemplateRuleType RuleType, G
         {
             TraceTreeTemplateRuleType.Hide => TraceTreeTemplateRuleType.Show,
             TraceTreeTemplateRuleType.HideCurrentCall => TraceTreeTemplateRuleType.CurrentCall,
+            TraceTreeTemplateRuleType.Summary => TraceTreeTemplateRuleType.Expand,
             _ => ruleType
         };
 }

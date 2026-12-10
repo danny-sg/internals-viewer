@@ -8,12 +8,12 @@ internal static class TraceTreeObjectReader
 {
     private const int PackedLimit = 0x100;
 
-    public static List<TraceTreeObject> Read(
-        MemoryHistoryStore store,
-        List<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
-        Func<string, TraceTreeNodeType?> getType,
-        Func<TraceTreeNodeType?, bool> isExecution,
-        Dictionary<int, MemoryHistoryWrite> writes)
+    public static List<TraceTreeObject> 
+        Read(MemoryHistoryStore store,
+             List<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
+             Func<string, TraceTreeNodeType?> getType,
+             Func<TraceTreeNodeType?, bool> isExecution,
+             Dictionary<int, MemoryHistoryWrite> writes)
     {
         var instances = GetInstances(constructions, getType);
 
@@ -90,41 +90,6 @@ internal static class TraceTreeObjectReader
 
         var span = ends.Select((e, i) => e - starts[i]).DefaultIfEmpty(0).Max();
 
-        void Attribute(int offset, int length, TracePosition position, MemoryHistoryWrite? write)
-        {
-            var index = Array.BinarySearch(starts, offset);
-
-            index = index >= 0 ? index : ~index - 1;
-
-            while (index > 0 && starts[index - 1] > offset - span)
-            {
-                index--;
-            }
-
-            for (index = Math.Max(0, index); index < starts.Length && starts[index] < offset + length; index++)
-            {
-                if (ends[index] <= offset || addresses[index].Instances.FindLast(i => i.FromPosition <= position) is not { } instance)
-                {
-                    continue;
-                }
-
-                if (position > instance.LastUse)
-                {
-                    instance.LastUse = position;
-                }
-
-                if (write is { } written)
-                {
-                    instance.Writes.Add(position);
-
-                    if (instance.Type is not null)
-                    {
-                        writes[written.Index] = written;
-                    }
-                }
-            }
-        }
-
         foreach (var write in store.GetWrites(block))
         {
             if (write.Type != MemoryHistoryAccessType.Read)
@@ -163,6 +128,43 @@ internal static class TraceTreeObjectReader
                                                  instance.FromPosition,
                                                  to,
                                                  [.. instance.Writes.Order()]);
+            }
+        }
+
+        yield break;
+
+        void Attribute(int offset, int length, TracePosition position, MemoryHistoryWrite? write)
+        {
+            var index = Array.BinarySearch(starts, offset);
+
+            index = index >= 0 ? index : ~index - 1;
+
+            while (index > 0 && starts[index - 1] > offset - span)
+            {
+                index--;
+            }
+
+            for (index = Math.Max(0, index); index < starts.Length && starts[index] < offset + length; index++)
+            {
+                if (ends[index] <= offset || addresses[index].Instances.FindLast(i => i.FromPosition <= position) is not { } instance)
+                {
+                    continue;
+                }
+
+                if (position > instance.LastUse)
+                {
+                    instance.LastUse = position;
+                }
+
+                if (write is { } written)
+                {
+                    instance.Writes.Add(position);
+
+                    if (instance.Type is not null)
+                    {
+                        writes[written.Index] = written;
+                    }
+                }
             }
         }
     }

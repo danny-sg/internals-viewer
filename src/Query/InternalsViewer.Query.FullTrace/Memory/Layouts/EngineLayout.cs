@@ -121,6 +121,10 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public LockResourceLayout? LockResource { get; } = structures.TryGetValue("LockRes", out var lockResource) ? new(lockResource) : null;
 
+    public TransactionLockLayout? TransactionLock { get; } = structures.TryGetValue("LockRequest", out var lockRequest)
+        ? new(lockRequest, Get(structures, "XactLockInfo"), Get(structures, "LockOwner"), Get(structures, "Lock"))
+        : null;
+
     public BatchLayout Batch { get; } = new(Get(structures, "CBpBatch"), Get(structures, "BatchVector"));
 
     public DeepDataPageLayout DeepDataPage { get; } = new(Get(structures, "DeepDataPage"));
@@ -894,6 +898,24 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField ResourceTypeField { get; } = structure.Get("Resource Type");
     }
 
+    public sealed class TransactionLockLayout(MemoryStructure request,
+                                              MemoryStructure transaction,
+                                              MemoryStructure owner,
+                                              MemoryStructure lockStructure)
+    {
+        public MemoryField TransactionField { get; } = request.Get("Transaction");
+
+        public MemoryField LastLockOwnerField { get; } = transaction.Get("Last Lock Owner");
+
+        public MemoryField NextTransactionLockField { get; } = owner.Get("Next Transaction Lock");
+
+        public MemoryField LockField { get; } = owner.Get("Lock");
+
+        public string LockClassName { get; } = lockStructure.Name;
+
+        public MemoryField GrantedOwnerField { get; } = lockStructure.Get("Granted Owner");
+    }
+
     public sealed class BatchLayout(MemoryStructure structure, MemoryStructure vector)
     {
         public int VectorSize { get; } = vector.Size;
@@ -936,7 +958,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         public MemoryField AllocationPageIdField { get; } = allocationPage.Get("Page Id");
 
-        public MemoryField PageHandleBufferField { get; } = pageHandle.Get("Buffer");
+        public MemoryField PageHandleBufferField { get; } = pageHandle.Get("Buffer Descriptor");
     }
 
     public sealed class ColumnStoreObjectKeyLayout(MemoryStructure structure)

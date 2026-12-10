@@ -300,7 +300,9 @@ Version|All
 # Parameter|<Function>|<Number>|<Name>|<Format>
 #     names the row for parameter Number of Function in the Calls menu and the call box, counted from 1 without this,
 #     or Return for its return value, and reads the value with Format, written as a layout field's format such as
-#     {0:int:names[0=No;1=Yes]}. A row with no Parameter line is named Argument and its number, or Return Value.
+#     {0:int:names[0=No;1=Yes]}. For a pointer or reference parameter Format reads the memory it points at, so a
+#     value the function hands back through it shows once it is written. A row with no Parameter line is named
+#     Argument and its number, or Return Value.
 # Caller Call|<Function Pattern>|<Field>
 #     a call of a function matching Function Pattern counts as a call on the object of the nearest method of a class
 #     below it on the stack, not on an object of its own, such as a lock a row takes through a function with no class.
@@ -454,6 +456,13 @@ Version|All
 #     record is read where it last did, so it is the record those values came from.
 #     The holder's pointer to the row is read there too, so a rowset that lets its row go once its scan ends still leads
 #     to the row its last values came from.
+# Probe|<Class>|<Function Pattern>
+#     while a call of a function matching Function Pattern runs inside a call on a Class object, the box shows the record
+#     that call last read on a buffer pool page as a Probe row after its Record row, as page and slot, such as each row a
+#     b-tree search compares its key with on its way to the row it wants. The row clears once the call returns. A box
+#     whose calls read no record during the run, such as when the run captured no page reads, has no Probe row. A call
+#     inside a call on another object whose class has a Probe line for the same function shows on that object only, such
+#     as the descent a b-tree manager makes for its index session. Patterns are written as for Node lines.
 # Hash Row|<Class>|<Field>
 #     Field of a Class object points at the field of a hash table that holds the partition it reads, such as a column of
 #     the hash table reading the matched row. Its value comes from the row that partition is on, and the workfile page
@@ -597,8 +606,8 @@ Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|AllocationOrderPageScanner|IAM Page|Embed
 Field|AllocationOrderPageScanner|PFS Page|Embed
-Field|BTreeMgr|Buffer|Embed
-Field|BTreeRow|Lock Owner|Own,Container
+Field|BTreeMgr|Buffer Descriptor|Embed,Optional
+Field|BTreeRow|Lock Owner|Own,Container,Optional
 Field|BTreeRow|Page Context|Nest:Page Context
 Field|BUF|Page|Property,Display
 Field|BaseSharedHoBt|First Page|Property
@@ -648,6 +657,7 @@ Field|CQScanLightProfileNew|Inputs|Container
 Field|CQScanMergeJoinNew|Outer Status|Property
 Field|CQScanMergeJoinNew|Inner Status|Property
 Field|CQScanMergeJoinNew|Key Comparison|Property
+Field|CQScanMergeJoinNew|Work Table Rowset|On
 Field|CQScanNLJoinNew|Outer Status|Property
 Field|CQScanNLJoinNew|Inner Status|Property
 Field|CQScanNew|Plan Object|Optional,Container
@@ -686,7 +696,7 @@ Field|CStmtSelect|Output Format|Optional
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Query Output:Operands
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
-Field|CValFetchByKey|Fetch Rowset|Link
+Field|CValFetchByKey|Fetch Rowset|Link,Copy
 Field|CValFetchByKey|Range Arguments|Own,Embed
 Field|CValHash|Accessor|Own,Collapse,Container
 Field|CValHashCachedSwitch|Reference|Skip:Query Run
@@ -723,8 +733,8 @@ Field|HeapDataSetSession|Predicate Result|Property
 Field|HeapRowObject|Execution Context|Optional
 Field|HeapRowObject|Primary|Embed
 Field|HeapRowObject|Secondary|Embed
-Field|HeapFragment|Row Lock Owner|Own,Container
-Field|HeapFragment|Page Lock Owner|Own,Container
+Field|HeapFragment|Row Lock Owner|Own,Container,Optional
+Field|HeapFragment|Page Lock Owner|Own,Container,Optional
 Field|HeapFragment|Page Handle|Nest:Page Handle
 Field|HeapRowScanner|Page Scanner|Own,Container,Embed
 Field|HoBtAccess|Shared HoBt|Collapse,Position:Right,Container
@@ -742,22 +752,22 @@ Field|KeyRangeObject|Start Key|Embed
 Field|KeyRangeObject|End Key|Embed
 Field|Lock|Resource Type|Property
 Field|Lock|Database Id|Property
-Field|Lock|Resource 0|Property
-Field|Lock|Resource 1|Property
-Field|Lock|Resource 2|Property
+Field|Lock|Resource|Property
 Field|Lock|Granted Mode|Property
 Field|LockOwner|Lock|Nest:Lock
 Field|LockOwner|Mode|Property
+Field|XDES|Lock Info|Embed
+Field|XactLockInfo|Lock Owners|On
 Field|OperatorEstimate|Estimated IO Cost|Property
 Field|OperatorEstimate|Estimated CPU Cost|Property
 Field|OperatorEstimate|Row Goal|Property
 Field|OperatorEstimate|Estimated Subtree Cost|Property
 Field|OperatorEstimate|Table Cardinality|Property
 Field|OperatorEstimate|Estimated Rows Read|Property
-Field|PageContext|Buffer|Own,Right,Container,Embed
+Field|PageContext|Buffer Descriptor|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
-Field|PageHandle|Buffer|Own,Right,Container,Origin,Embed
-Field|PageRef|Buffer|Embed
+Field|PageHandle|Buffer Descriptor|Own,Right,Container,Origin,Embed
+Field|PageRef|Buffer Descriptor|Embed
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container
@@ -805,6 +815,7 @@ Holds|CValSSTable
 Sends To|CValOdsRow
 Shared|BUF
 Shared|BaseSharedHoBt
+Shared|XDES
 Container|CQScanProfileNew||||Operator|Execution
 Container|CQScanLightProfileNew||||Operator|Execution
 Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
@@ -847,6 +858,7 @@ Fill Inside|memcpy|0|HeapDataSetSession::FetchRowByKeyValueInternal|3
 Fill Values|COneColMD|Type Id|0x20|Type Details
 Parameter|CQScan*::GetRow|Return|Return Value|{0:int:names[0=Row;265926=End Of Rowset]}
 Parameter|CQScan*::GetRowWithPrefetch|Return|Return Value|{0:int:names[0=Row;265926=End Of Rowset]}
+Local|BTreeMgr|Page Reference|PageRef
 Call|BTreeMgr|Seek|BTreeMgr::Seek
 Parameter|BTreeMgr::Seek|1|Bindings
 Parameter|BTreeMgr::Seek|2|Seek Option
@@ -873,7 +885,7 @@ Parameter|GetDataLock|Return|Result
 Caller Call|GetHoBtLockInternal|HoBt Lock
 Parameter|GetHoBtLockInternal|1|Transaction
 Parameter|GetHoBtLockInternal|3|HoBt Access
-Parameter|GetHoBtLockInternal|4|Mode
+Parameter|GetHoBtLockInternal|4|Mode|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}
 Parameter|GetHoBtLockInternal|10|Wait Option
 Parameter|GetHoBtLockInternal|Return|Result
 Caller Call|LockReference::Release|Release Lock
@@ -926,7 +938,9 @@ Read|CValSSInRow|Record
 Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
 Record|HeapFragment|Buffer|Slot
-Record|BTreeMgr|Buffer|Slot
+Record|BTreeMgr|Buffer Descriptor|Slot
+Probe|BTreeMgr|PageRef::SearchPage
+Probe|IndexDataSetSession|PageRef::SearchPage
 Record|RowsetSorted|Row
 Record|RowsetTopN|Row
 Hash Row|CValHash|Partition

@@ -37,6 +37,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
     private const float FitSlack = 2;
 
+    private const float ColumnSnap = 5;
+
     public SKFont NameFont { get; } = CreateFont(TextTypeface);
 
     public SKFont DetailFont { get; } = CreateFont(TextTypeface);
@@ -231,11 +233,11 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
             var room = Math.Max(available * share, available - GetValueSpace(node, depth, unit) - gap);
 
-            values[depth] = starts[depth] + Math.Min(widest, room) + gap;
+            values[depth] = Snap(rect.Left, starts[depth] + Math.Min(widest, room) + gap, unit);
 
             if (depth + 1 < depths)
             {
-                lefts[depth + 1] = isParent ? values[depth] : starts[depth] + Math.Min(labelWidest, room) + gap;
+                lefts[depth + 1] = isParent ? values[depth] : Snap(rect.Left, starts[depth] + Math.Min(labelWidest, room) + gap, unit);
             }
         }
 
@@ -288,6 +290,13 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
         BadgeFont.Dispose();
 
         OperatorFont.Dispose();
+    }
+
+    private static float Snap(float origin, float position, float unit)
+    {
+        var step = ColumnSnap * unit;
+
+        return origin + MathF.Ceiling((position - origin) / step) * step;
     }
 
     private float GetTitleSpace(QueryTreeNode node)

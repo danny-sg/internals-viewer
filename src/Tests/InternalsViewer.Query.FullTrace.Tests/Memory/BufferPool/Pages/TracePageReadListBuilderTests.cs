@@ -33,6 +33,12 @@ public class TracePageReadListBuilderTests
     }
 
     [Fact]
+    public void A_Read_Of_Bytes_An_Earlier_Read_Already_Covered_Is_A_New_Page_Read()
+        => Assert.Equal([(At(3), Frame + 0x60), (At(4), Frame + 0x1FF8), (At(5), Frame + 0x81)],
+                        Record(Read(3, Frame + 0x60, 0x1FA0), Read(4, Frame + 0x1FF8, 2), Read(5, Frame + 0x81, 5))
+                            .Select(r => (r.Position, r.Address)));
+
+    [Fact]
     public void A_Slot_Array_Read_And_The_Record_It_Points_At_Are_Separate_Page_Reads()
         => Assert.Equal([Frame + 0x1FF6, Frame + 0x5B3],
                         Record(Read(3, Frame + 0x1FF6, 2), Read(4, Frame + 0x5B3, 4)).Select(r => r.Address));

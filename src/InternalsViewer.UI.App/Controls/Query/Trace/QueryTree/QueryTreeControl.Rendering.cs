@@ -1302,42 +1302,6 @@ public sealed partial class QueryTreeControl
                 DrawCellLines(canvas, columns, row.Depth + 1, top, bottom, thickness);
             }
         }
-
-        DrawCellBoxes(canvas, node, rect, columns, unit, thickness);
-    }
-
-    private void DrawCellBoxes(SKCanvas canvas, QueryTreeNode node, SKRect rect, RowColumns columns, float unit, float thickness)
-    {
-        for (var index = 0; index < node.Rows.Count; index++)
-        {
-            var row = node.Rows[index];
-
-            if (!row.IsBoxTitle)
-            {
-                continue;
-            }
-
-            var last = index;
-
-            while (last + 1 < node.Rows.Count && node.Rows[last + 1].Depth > row.Depth)
-            {
-                last++;
-            }
-
-            var (top, _) = GetRowBounds(node, rect, index, unit);
-
-            var (_, bottom) = GetRowBounds(node, rect, last, unit);
-
-            Paints.Stroke.Color = Paints.Border;
-
-            Paints.Stroke.StrokeWidth = 2 * thickness;
-
-            canvas.DrawRect(new SKRect(columns.GetLine(row.Depth) + thickness,
-                                       top + thickness,
-                                       rect.Right - thickness,
-                                       Math.Min(bottom + thickness, rect.Bottom - thickness)),
-                            Paints.Stroke);
-        }
     }
 
     private void DrawCurrentCallCell(SKCanvas canvas,

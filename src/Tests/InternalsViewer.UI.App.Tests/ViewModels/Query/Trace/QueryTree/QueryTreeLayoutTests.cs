@@ -3074,6 +3074,56 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void Columns_Snap_To_A_Five_Pixel_Grid_From_The_Box_Edge_So_Columns_Of_Close_Widths_Line_Up()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "BTreeMgr",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Record", Detail = "0" },
+                    new QueryTreeRow { Name = "Seek Option", Label = "Seek", Depth = 1, Detail = "0" }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(3, 0, 1003, 0), 2);
+
+        Assert.All([columns.Values[0], columns.Lefts[1], columns.Values[1]],
+                   x => Assert.Equal(Math.Round((x - 3) / 10.0), (x - 3) / 10.0, 3));
+    }
+
+    [Theory]
+    [InlineData("Seek")]
+    [InlineData("Seek Option")]
+    [InlineData("Traversal Mode")]
+    [InlineData("Record")]
+    [InlineData("Probe")]
+    [InlineData("Buffer")]
+    [InlineData("Result")]
+    public void Snapping_A_Column_Never_Moves_It_Into_The_Names_Or_Labels_Before_It(string name)
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "BTreeMgr",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = name, Detail = "0" },
+                    new QueryTreeRow { Name = "Slot", Label = name, Depth = 1, Detail = "0" }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
+
+        var width = measurer.NameFont.MeasureText(name) + QueryTreeTextMeasurer.RowColumnGap;
+
+        Assert.True(columns.Values[0] - columns.Starts[0] >= width, $"Name column {columns.Values[0] - columns.Starts[0]} < {width}");
+
+        Assert.True(columns.Lefts[1] - columns.Starts[0] >= width, $"Label column {columns.Lefts[1] - columns.Starts[0]} < {width}");
+    }
+
+    [Fact]
     public void A_Label_Column_Shares_Its_Width_With_The_Names_Beside_It_When_A_Table_Is_In_The_Column()
     {
         var node = new QueryTreeNode

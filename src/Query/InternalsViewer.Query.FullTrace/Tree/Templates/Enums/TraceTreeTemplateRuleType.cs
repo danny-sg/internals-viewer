@@ -20,5 +20,11 @@ public enum TraceTreeTemplateRuleType
     HideCurrentCall,
 
     [Description("Expand")]
-    Expand
+    Expand,
+
+    [Description("Summary")]
+    Summary,
+
+    [Description("No Embed")]
+    NoEmbed
 }

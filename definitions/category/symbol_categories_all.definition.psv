@@ -1170,7 +1170,6 @@ sqlmin|*|GetCSIScanColumnBindingTypeInfo|ColumnStore
 *|CEncryption*|*|Security
 *|CGlobalEncryptionTypeDeductionContext*|*|Security
 *|CEsAECompContext*|*|Security
-*|UserInfo*|*|Security
 *|BatchAuditAdditionalInfo*|*|Security
 *|CryptoBase*|*|Security
 *|Ssl*|*|Security
@@ -1711,6 +1710,7 @@ sqldk|CFeatureSwitchesDk*|*|SqlOs
 *|DdlRowset*|*|Metadata
 *|TableInfo*|*|Metadata
 *|TTableInfoBase*|*|Metadata
+*|UserInfo*|*|Metadata
 *|TSimpleTableInfoEngineHost*|*|Metadata
 *|DBTABLE*|*|Metadata
 *|DataDictionary*|*|Metadata

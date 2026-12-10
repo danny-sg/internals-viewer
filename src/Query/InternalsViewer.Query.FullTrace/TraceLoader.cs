@@ -1,6 +1,8 @@
+using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Allocation;
+using InternalsViewer.Query.FullTrace.Memory.Allocation.Enums;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture;
 using InternalsViewer.Query.FullTrace.Replay.Native;
@@ -406,7 +408,11 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger,
                                                   functions.AllocationFunctions,
                                                   capture.BufferBlocks,
                                                   [.. builder.MemoryObjects.GetPageBlocks()],
-                                                  GetPoolHandouts(store.Calls, functions.PoolFunctions, builder.ServerVersion))
+                                                  GetPoolHandouts(store.Calls,
+                                                                  functions.PoolFunctions,
+                                                                  capture.TransactionLockBlocks,
+                                                                  capture.LockBlocks,
+                                                                  builder.ServerVersion))
             : [];
 
         var pageReads = request.IsPageReadCaptured && builder.BufferPool.Count > 0
@@ -444,7 +450,11 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger,
         return new MemoryCapture(allocations, historyBuilder, pageReads);
     }
 
-    private List<PoolHandoutList> GetPoolHandouts(TraceCallStore calls, AddressTable<PoolFunction> functions, Version? serverVersion)
+    private List<MemoryBlock> GetPoolHandouts(TraceCallStore calls,
+                                              AddressTable<PoolFunction> functions,
+                                              MemoryBlock[] transactionLocks,
+                                              MemoryBlock[] locks,
+                                              Version? serverVersion)
     {
         foreach (var function in PoolBlockTable.Default.GetMissingFunctions(functions.Values))
         {
@@ -460,9 +470,26 @@ public sealed class TraceLoader(ILogger<TraceLoader> logger,
             Logger.LogWarning("The layout has no size for {Type}, so the blocks pool functions hand out as one are not watched", type);
         }
 
-        Logger.LogInformation("{Blocks} block(s) handed out from pools", handouts.Sum(h => h.Calls.Count));
+        if (layout.TransactionLock is null && functions.Values.Any(f => f.Source == PoolAddressSource.TransactionLock))
+        {
+            Logger.LogWarning("The layout has no LockRequest Transaction field, so lock owners added to transactions are not watched");
+        }
 
-        return handouts;
+        if (layout.TransactionLock is { } transactionLock && layout.GetKnownSize(transactionLock.LockClassName) <= 0)
+        {
+            Logger.LogWarning("The layout has no size for {Type}, so the locks created for lock owners are not watched",
+                              transactionLock.LockClassName);
+        }
+
+        Logger.LogInformation("{Blocks} block(s) handed out from pools, {Owners} lock owner(s) added to transactions, "
+                              + "{Locks} lock(s) created for them, {ReleasedOwners} owner(s) and {ReleasedLocks} lock(s) released",
+                              handouts.Count,
+                              transactionLocks.Length,
+                              locks.Length,
+                              transactionLocks.Count(b => b.ToPosition.IsKnown),
+                              locks.Count(b => b.ToPosition.IsKnown));
+
+        return [.. handouts, .. transactionLocks, .. locks];
     }
 
     private async Task<(MemoryHistoryStore History, TracePageReadList PageReads)> CaptureMemoryAsync(ReplaySession session,

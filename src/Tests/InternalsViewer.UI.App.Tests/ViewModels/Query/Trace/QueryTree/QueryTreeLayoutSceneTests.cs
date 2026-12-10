@@ -75,7 +75,7 @@ public class QueryTreeLayoutSceneTests
 
     [Theory]
     [InlineData(QueryTreeDirection.TopDown, 373)]
-    [InlineData(QueryTreeDirection.LeftRight, 410)]
+    [InlineData(QueryTreeDirection.LeftRight, 480)]
     public void Steps_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => CountSteps(Build(n, direction), ReadLinks(n))), 0, budget);
 

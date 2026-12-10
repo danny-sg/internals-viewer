@@ -14,10 +14,16 @@ public class ObjectClassResolverTests
 
     private const ulong DerivedVtable = 0x7FF8_0090_0100;
 
+    private const ulong RangeVtable = 0x7FF8_0090_0200;
+
+    private const ulong FetchByKeyVtable = 0x7FF8_0090_0300;
+
     private static readonly Dictionary<ulong, string> Classes = new()
     {
         [BaseVtable] = "CValRefOrdinal",
-        [DerivedVtable] = "CValRefPrefetch"
+        [DerivedVtable] = "CValRefPrefetch",
+        [RangeVtable] = "CValSetRange",
+        [FetchByKeyVtable] = "CValFetchByKey"
     };
 
     [Fact]
@@ -114,6 +120,18 @@ public class ObjectClassResolverTests
         var map = AddressMap.Build([Constructed("CValRefPrefetch") with { Operation = AddressMapOperation.Visited }], _ => null);
 
         Assert.Null(ObjectClassResolver.Resolve(map, store, Classes).GetVtableClassName(Object, At(0), At(100)));
+    }
+
+    [Fact]
+    public void A_Constructed_Object_Freed_As_A_Class_Derived_From_Its_Constructors_Takes_That_Class()
+    {
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(Object, 0x90, from: 1, to: 100)],
+                                                   [(2, Object, BitConverter.GetBytes(RangeVtable)),
+                                                    (3, Object, BitConverter.GetBytes(FetchByKeyVtable))]);
+
+        var map = AddressMap.Build([Constructed("CValSetRange")], _ => null);
+
+        Assert.Equal("CValFetchByKey", ObjectClassResolver.Resolve(map, store, Classes).GetVtableClassName(Object, At(0), At(100)));
     }
 
     [Fact]

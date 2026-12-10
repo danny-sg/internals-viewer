@@ -23,6 +23,12 @@ Version|All
 # Expand|<Class Pattern>
 #     a box whose class matches Class Pattern shows its detail rather than starting as a summary, and the rows leading to
 #     it or hanging from it start expanded. It overrides Summary and Collapse lines and the Collapse field option.
+# Summary|<Class Pattern>
+#     a box whose class matches Class Pattern starts as a summary, as a Summary line in the tree's settings makes it.
+#     Expand lines override it.
+# No Embed|<Class Pattern>
+#     an object whose class matches Class Pattern is drawn as a box of its own rather than inside the box it hangs from.
+#     It overrides Embed lines and the Embed field option.
 
 Template|Expressions
 Show Class|CEsExec
@@ -31,8 +37,11 @@ Expand|CEsExec
 Expand|CEsComp
 
 Template|Locks
+Show|RowsetNewSS|Transaction
 Show Class|LockOwner
 Show Class|LockReference
+Hide|LockOwner|Next Free Owner
+Hide|Lock|Granted Owner
 Expand|LockOwner
 Expand|LockReference
 Show|lck_lockInternal<0>|Resource
@@ -59,6 +68,12 @@ Show|BTreeMgr::Seek|Seek Option
 Show|BTreeMgr::Seek|Traversal Mode
 Show|BTreeMgr::Seek|Result
 Show|BTreeMgr|Slot
+
+Template|Values
+Summary|*
+Show Class|CVal*
+Expand|CVal*
+No Embed|CVal*
 
 Template|Hash Join
 Expand|CValHashCachedSwitch

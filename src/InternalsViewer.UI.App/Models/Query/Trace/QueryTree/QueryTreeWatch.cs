@@ -7,6 +7,8 @@ public sealed record QueryTreeWatch(bool IsBreakpoint, bool IsChanged, Action To
 {
     public List<TraceTreeWatch> Watches { get; init; } = [];
 
+    public TraceTreeFrameWatch? Frame { get; init; }
+
     public Action? StepNext { get; init; }
 
     public Action? StepPrevious { get; init; }

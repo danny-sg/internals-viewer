@@ -216,6 +216,8 @@ internal sealed partial class TraceTreeDefinition
 
     private const string RecordKey = "Record";
 
+    private const string ProbeKey = "Probe";
+
     private const string HashRowKey = "Hash Row";
 
     private const string JumpKey = "Jump";
@@ -436,6 +438,8 @@ internal sealed partial class TraceTreeDefinition
 
     private Dictionary<string, RecordRule> Records { get; } = [];
 
+    private Dictionary<string, ProbeRule> Probes { get; } = [];
+
     private Dictionary<(string Function, string Parameter), ParameterRule> Parameters { get; } = [];
 
     private List<ParameterPatternRule> ParameterPatterns { get; } = [];
@@ -645,6 +649,11 @@ internal sealed partial class TraceTreeDefinition
     public string? GetHashRowField(IEnumerable<string> classNames) => Find(HashRows, classNames);
 
     public RecordRule? GetRecord(IEnumerable<string> classNames) => Find(Records, classNames);
+
+    public ProbeRule? GetProbe(IEnumerable<string> classNames) => Find(Probes, classNames);
+
+    public List<string> GetProbeClasses(GlobPattern function)
+        => [.. Probes.Where(p => p.Value.Function.Text == function.Text).Select(p => p.Key)];
 
     public IReadOnlyList<JumpRule> GetJumps(IEnumerable<string> classNames) => Find(Jumps, classNames) ?? [];
 
@@ -1211,6 +1220,10 @@ internal sealed partial class TraceTreeDefinition
                 NamedFields.Add((columns[1], columns[2]));
                 break;
 
+            case ProbeKey when columns.Length == FieldColumnCount && columns[2].Length > 0:
+                Probes[columns[1]] = new ProbeRule(GlobPattern.Parse(columns[2]));
+                break;
+
             case HashRowKey when columns.Length == FieldColumnCount:
                 HashRows[columns[1]] = columns[2];
 
@@ -1730,6 +1743,8 @@ internal sealed partial class TraceTreeDefinition
     internal sealed record KeyValueRule(string ValueField, string? LengthField, string? CountField, string OwnerClass, string HoBtField);
 
     internal sealed record RecordRule(string Field, string? SlotField);
+
+    internal sealed record ProbeRule(GlobPattern Function);
 
     internal sealed record CachedValueRule(string VariantField, string TypeField, string ValueField);
 

@@ -55,6 +55,17 @@ public class TraceTreeTemplateLayerTests
         Assert.Equal((true, false), (layer.IsExpanded(["CQScanTopNew", "CQScanNew"]), layer.IsExpanded(["CXStmtQuery"])));
     }
 
+    [Fact]
+    public void Summary_And_Expand_Are_One_Choice_So_A_Later_Rule_For_The_Same_Class_Replaces_The_Earlier_One()
+    {
+        var layer = Layer("Expand|CQScanTopNew", "Expand|CQScanNew").Add([Rule("Summary|CQScanTopNew")]);
+
+        Assert.Equal(("Expand|CQScanNew, Summary|CQScanTopNew", true, false),
+                     (string.Join(", ", layer.Rules.Select(r => r.Line)),
+                      layer.IsSummary(["CQScanTopNew"]),
+                      layer.IsExpanded(["CQScanTopNew"])));
+    }
+
     private static TraceTreeTemplateLayer Layer(params string[] lines) => new([.. lines.Select(Rule)]);
 
     private static TraceTreeTemplateRule Rule(string line) => TraceTreeTemplateFile.ReadRule(line)!;

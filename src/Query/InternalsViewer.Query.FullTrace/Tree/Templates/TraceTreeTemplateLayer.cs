@@ -47,6 +47,12 @@ public sealed class TraceTreeTemplateLayer(List<TraceTreeTemplateRule> rules)
     public bool IsExpanded(IReadOnlyList<string> classes)
         => Rules.Exists(r => r.RuleType == TraceTreeTemplateRuleType.Expand && r.Matches(classes));
 
+    public bool IsSummary(IReadOnlyList<string> classes)
+        => Rules.Exists(r => r.RuleType == TraceTreeTemplateRuleType.Summary && r.Matches(classes));
+
+    public bool IsNotEmbedded(IReadOnlyList<string> classes)
+        => Rules.Exists(r => r.RuleType == TraceTreeTemplateRuleType.NoEmbed && r.Matches(classes));
+
     public TraceTreeTemplateFields GetFields(IReadOnlyList<string> classes,
                                              List<(string Name, IReadOnlyList<string> Targets)> targets)
     {

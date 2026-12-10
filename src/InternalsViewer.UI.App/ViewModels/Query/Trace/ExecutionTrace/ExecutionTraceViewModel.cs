@@ -43,6 +43,14 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private const int MaximumFixedLayouts = 8;
 
+    private const string PreviousChangeText = "Previous Change";
+
+    private const string NextChangeText = "Next Change";
+
+    private const string PreviousBreakpointText = "Previous Breakpoint";
+
+    private const string NextBreakpointText = "Next Breakpoint";
+
     [ObservableProperty]
     private string _pathName = QueryPathName;
 
@@ -69,6 +77,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     [NotifyCanExecuteChangedFor(nameof(NextBreakpointCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousBreakpointCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearBreakpointsCommand))]
+    [NotifyPropertyChangedFor(nameof(PreviousToolTip))]
+    [NotifyPropertyChangedFor(nameof(NextToolTip))]
     private bool _hasBreakpoints;
 
     public ExecutionTraceViewModel(MemoryHistoryViewModel history,
@@ -105,6 +115,10 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     public bool HasPath => PathStart is not null;
 
+    public string PreviousToolTip => HasBreakpoints ? PreviousBreakpointText : PreviousChangeText;
+
+    public string NextToolTip => HasBreakpoints ? NextBreakpointText : NextChangeText;
+
     public bool IsCommandBarVisible => Scope is null;
 
     internal ExecutionTraceBreakpointStore Breakpoints { get; private set; } = new();
@@ -129,6 +143,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private HashSet<TraceTreeWatch> StepWatches { get; set; } = [];
 
+    private HashSet<(ulong Owner, string ClassName)> StepProbes { get; set; } = [];
+
     private TraceMemoryWrites? StepMarks { get; set; }
 
     public void SetPlaying(bool isPlaying) => IsPlaying = isPlaying;
@@ -140,7 +156,11 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
             return StepMarks;
         }
 
-        var steps = tree.GetSteps([.. StepWatches], tree.Stages[run].Span.From.Position, tree.GetEnd(run));
+        var from = tree.Stages[run].Span.From.Position;
+
+        var steps = tree.GetSteps([.. StepWatches], from, tree.GetEnd(run))
+                        .Concat(tree.GetProbeSteps([.. StepProbes], from, tree.GetEnd(run)))
+                        .OrderBy(s => s.Point.Position);
 
         StepMarks = new TraceMemoryWrites([.. steps.Select(s => new TraceMemoryWrite(s.Point, 0, 0, s.ReplayNodeIndex))]);
 
@@ -209,6 +229,21 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
                           .OfType<QueryTreeWatch>()
                           .SelectMany(w => w.Watches)
                           .Distinct()];
+
+    internal static List<(ulong Owner, string ClassName)> GetVisibleProbes(QueryTreeScene scene)
+        => [.. scene.Nodes.Where(n => n is not { IsContainerCollapsed: true, Operator: not null })
+                          .SelectMany(n => n.Rows)
+                          .Select(r => r.Watch?.Frame)
+                          .OfType<TraceTreeFrameWatch>()
+                          .SelectMany(f => f.ProbeClass is { } probeClass ? f.Owners.Select(o => (o, probeClass)) : [])
+                          .Distinct()];
+
+    internal static TracePoint? GetFirstStep(TracePoint? change, TracePoint? probe, bool isNext)
+        => (change, probe) switch
+        {
+            ({ } first, { } second) => isNext == (first.Position <= second.Position) ? first : second,
+            _ => change ?? probe
+        };
 
     internal static TracePoint? GetRow(IReadOnlyList<TracePoint> rows, TracePosition current, bool isNext)
     {
@@ -336,6 +371,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
                                       () => ToggleBreakpoint(breakpoint, () => GetWatchPaths(tree, watches, breakpoint, at)))
             {
                 Watches = found,
+                Frame = TraceTreeWatchMap.GetPropertyFrame(owner, field, index),
                 StepNext = () => StepNext(tree, GetWatchPaths(tree, watches, breakpoint, at)),
                 StepPrevious = () => StepPrevious(tree, GetWatchPaths(tree, watches, breakpoint, at)),
                 IsFlashed = !execution.IsPlaying
@@ -628,12 +664,16 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     {
         var watches = GetVisibleWatches(Scene).ToHashSet();
 
-        if (!isNewTree && watches.SetEquals(StepWatches))
+        var probes = GetVisibleProbes(Scene).ToHashSet();
+
+        if (!isNewTree && watches.SetEquals(StepWatches) && probes.SetEquals(StepProbes))
         {
             return;
         }
 
         StepWatches = watches;
+
+        StepProbes = probes;
 
         StepMarks = null;
 
@@ -642,6 +682,13 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private void Move(bool isNext)
     {
+        if (HasBreakpoints)
+        {
+            MoveBreakpoint(isNext);
+
+            return;
+        }
+
         if (Tree is not { } tree || Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
         {
             return;
@@ -657,7 +704,13 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
             ? tree.GetNextChange(watches, current, tree.GetEnd(run))
             : tree.GetPreviousChange(watches, start, current);
 
-        if (change is { } point)
+        var probes = isNext
+            ? tree.GetProbeSteps(GetVisibleProbes(Scene), current, tree.GetEnd(run))
+            : tree.GetProbeSteps(GetVisibleProbes(Scene), start, current).FindAll(s => s.Point.Position < current);
+
+        TracePoint? probe = probes.Count == 0 ? null : isNext ? probes[0].Point : probes[^1].Point;
+
+        if (GetFirstStep(change, probe, isNext) is { } point)
         {
             Navigator.MovePlayhead(point);
         }
@@ -665,14 +718,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private void MoveBreakpoint(bool isNext)
     {
-        if (Tree is not { } tree || Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
-        {
-            return;
-        }
-
-        var start = tree.Stages[run].Span.From.Position;
-
-        if (GetAdjacentHit(Breakpoints.Hits, playhead < start ? start : playhead, isNext) is { } hit)
+        if (Playhead is { } playhead && GetAdjacentHit(Breakpoints.Hits, playhead, isNext) is { } hit)
         {
             GoToHit(hit);
         }

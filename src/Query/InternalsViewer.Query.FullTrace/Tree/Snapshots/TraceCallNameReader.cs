@@ -2,7 +2,6 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
-using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 
 namespace InternalsViewer.Query.FullTrace.Tree.Snapshots;

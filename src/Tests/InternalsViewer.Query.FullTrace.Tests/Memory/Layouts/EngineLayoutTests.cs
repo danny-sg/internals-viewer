@@ -268,6 +268,29 @@ public class EngineLayoutTests
     }
 
     [Fact]
+    public void A_Linked_List_Reads_Its_Target_And_The_Field_That_Leads_Each_Object_To_The_Next()
+    {
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
+
+        var layout = EngineLayoutReader.Read("Test", new StringReader(text + "BUF|Extra|0xB8|8|*LockOwner(Next Transaction Lock)||\n"));
+
+        var field = layout.GetStructure("BUF").Get("Extra");
+
+        Assert.Equal(("LockOwner", "Next Transaction Lock", false, false, "*LockOwner(Next Transaction Lock)"),
+                     (field.Target, field.NextField, field.IsArray, field.IsObjectArray, EngineLayoutReader.GetFieldType(field)));
+    }
+
+    [Fact]
+    public void A_Linked_List_Whose_Next_Field_Its_Class_Does_Not_Declare_Is_Refused()
+    {
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
+
+        var reader = new StringReader(text + "BUF|Extra|0xB8|8|*LockOwner(Missing)||\n");
+
+        Assert.Throws<InvalidDataException>(() => EngineLayoutReader.Read("Test", reader));
+    }
+
+    [Fact]
     public void An_Object_Array_Of_A_Class_Without_A_Size_Is_Refused()
     {
         var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;

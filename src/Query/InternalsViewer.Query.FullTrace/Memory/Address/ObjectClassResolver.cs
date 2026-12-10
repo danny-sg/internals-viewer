@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Enums;
+using InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Address;
 
@@ -15,7 +16,7 @@ internal static class ObjectClassResolver
     {
         var polymorphic = classes.Values.ToHashSet();
 
-        var known = new Dictionary<int, bool>();
+        var known = new Dictionary<int, List<string>>();
 
         var uses = new Dictionary<int, List<TracePosition>>();
 
@@ -28,7 +29,15 @@ internal static class ObjectClassResolver
 
             if (IsKnownClass(operation, className))
             {
-                known[block] = known.GetValueOrDefault(block) || polymorphic.Contains(className!);
+                if (!known.TryGetValue(block, out var knownClasses))
+                {
+                    known[block] = knownClasses = [];
+                }
+
+                if (!knownClasses.Contains(className!))
+                {
+                    knownClasses.Add(className!);
+                }
             }
 
             if (operation is AddressMapOperation.Visited or AddressMapOperation.Declared)
@@ -45,7 +54,8 @@ internal static class ObjectClassResolver
         var resolved = new Dictionary<int, string?>();
 
         return map.WithVtableClasses((address, fromPosition, vtableClassName)
-                                         => GetEntryClass(store, classes, known, uses, resolved, address, fromPosition) ?? vtableClassName);
+                                         => GetEntryClass(store, classes, polymorphic, known, uses, resolved, address, fromPosition)
+                                            ?? vtableClassName);
     }
 
     public static bool IsKnownClass(AddressMapOperation operation, string? className)
@@ -159,7 +169,8 @@ internal static class ObjectClassResolver
 
     private static string? GetEntryClass(MemoryHistoryStore store,
                                          IReadOnlyDictionary<ulong, string> classes,
-                                         Dictionary<int, bool> known,
+                                         HashSet<string> polymorphic,
+                                         Dictionary<int, List<string>> known,
                                          Dictionary<int, List<TracePosition>> uses,
                                          Dictionary<int, string?> resolved,
                                          ulong address,
@@ -174,17 +185,23 @@ internal static class ObjectClassResolver
         {
             var found = GetClass(store, classes, block, uses.GetValueOrDefault(block) ?? []);
 
-            var isKnown = known.TryGetValue(block, out var isPolymorphic);
-
-            var isDoubtful = !isPolymorphic || found.VtableCount < 2 || found.IsLeftAtFree;
-
-            className = isKnown && isDoubtful ? null : found.ClassName;
+            className = known.TryGetValue(block, out var knownClasses) && IsDoubtful(store.Layout, found, knownClasses, polymorphic)
+                ? null
+                : found.ClassName;
 
             resolved[block] = className;
         }
 
         return className;
     }
+
+    private static bool IsDoubtful(EngineLayout layout, ObjectClass found, List<string> knownClasses, HashSet<string> polymorphic)
+        => !knownClasses.Exists(polymorphic.Contains)
+           || found.VtableCount < 2
+           || (found.IsLeftAtFree && !IsDerivedFromAny(layout, found.ClassName, knownClasses));
+
+    private static bool IsDerivedFromAny(EngineLayout layout, string? className, List<string> baseClasses)
+        => baseClasses.Exists(b => b != className && layout.IsClass(className, b));
 
     private readonly record struct VtableWrite(TracePosition Position, ulong Vtable, string? ClassName);
 

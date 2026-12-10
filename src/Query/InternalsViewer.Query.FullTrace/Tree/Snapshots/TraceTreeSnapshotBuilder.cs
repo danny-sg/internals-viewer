@@ -536,6 +536,10 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
             AddElements(item, field, elements, depth, order);
         }
+        else if (field is { Target: not null, NextField: not null })
+        {
+            AddElements(item, field, [.. ReadList(address, field)], depth, order);
+        }
         else if (field.Target is not null && ReadFieldPointer(address, field) is > 0 and var target)
         {
             Follow(item, field, target, -1, depth, order);
@@ -717,10 +721,31 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private string GetArgumentText(string function, TraceTreeArgument argument)
         => Definition.GetParameter(function, argument.Parameter)?.Format is { } format
-            ? format.GetText(Layout, argument.Value)
+            ? GetFormattedArgumentText(format, argument)
             : GetLockResourceArgumentText(argument)
               ?? ArgumentValue.Decode(argument.Type, argument.Value)
               ?? ArgumentValue.Format(argument.Type, argument.Value);
+
+    private string GetFormattedArgumentText(MemoryFieldFormat format, TraceTreeArgument argument)
+    {
+        if (!ArgumentValue.IsPointer(argument.Type))
+        {
+            return format.GetText(Layout, argument.Value);
+        }
+
+        return IsArgumentPointer(argument) && ReadReferenced(argument.Value, format.Length) is { } value
+            ? format.GetText(Layout, value)
+            : ArgumentValue.Format(argument.Type, argument.Value);
+    }
+
+    private ulong? ReadReferenced(ulong address, int length)
+    {
+        var bytes = new byte[sizeof(ulong)];
+
+        var size = Math.Min(length, bytes.Length);
+
+        return Memory.Read(address, bytes.AsSpan(0, size)) == size ? BitConverter.ToUInt64(bytes) : null;
+    }
 
     private string? GetLockResourceArgumentText(TraceTreeArgument argument)
         => IsArgumentPointer(argument)
@@ -1345,9 +1370,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         var from = field.IsObjectArray ? GetWritten(address) : GetAllocated(address);
 
-        var isFieldEmbedded = Definition.IsEmbedded(GetRuleClasses(owner.LayoutClass), field.Name);
+        var isFieldEmbedded = IsEmbedded(owner.LayoutClass, field.Name, layoutClass);
 
-        var isEmbedded = Definition.IsEmbedded(GetRuleClasses(layoutClass)) || isFieldEmbedded;
+        var isEmbedded = IsEmbedded(layoutClass) || isFieldEmbedded;
 
         var linkedType = isEmbedded && !isHiddenType
             ? TraceTreeNodeType.EmbeddedObject
@@ -1420,6 +1445,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         if (field.Target is null
             || field.IsArray
             || field.IsObjectArray
+            || field.NextField is not null
             || Known.ContainsKey(address)
             || GetBlock(address) is not (>= 0 and var block))
         {
@@ -1532,6 +1558,25 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             {
                 yield return (index, element);
             }
+        }
+    }
+
+    private IEnumerable<(int Index, ulong Element)> ReadList(ulong owner, MemoryField field)
+    {
+        if (FindField(field.Target!, field.NextField!) is not { } next)
+        {
+            yield break;
+        }
+
+        var head = owner + (ulong)field.Offset;
+
+        var link = ReadPointer(head);
+
+        for (var index = 0; index < MaximumElements && link > (ulong)next.Offset && link != head; index++)
+        {
+            yield return (index, link - (ulong)next.Offset);
+
+            link = ReadPointer(link);
         }
     }
 
@@ -2095,7 +2140,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                                     && i.Edge?.Field is not null
                                                     && Items.ContainsKey(i.Parent)))
         {
-            if (Definition.IsEmbedded(GetRuleClasses(Items[item.Parent].LayoutClass), item.Edge!.Field!))
+            if (IsEmbedded(Items[item.Parent].LayoutClass, item.Edge!.Field!, item.LayoutClass))
             {
                 item.Type = TraceTreeNodeType.EmbeddedObject;
 
@@ -2169,7 +2214,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 element.Parent = item.Key;
 
                 if (element.Type == TraceTreeNodeType.LinkedObject
-                    && Definition.IsEmbedded(GetRuleClasses(item.LayoutClass), rule.ArrayField))
+                    && IsEmbedded(item.LayoutClass, rule.ArrayField, element.LayoutClass))
                 {
                     element.Type = TraceTreeNodeType.EmbeddedObject;
                 }
@@ -2545,7 +2590,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 LinkMembers = item.LinkMembers,
                 LinkValues = item.LinkValues,
                 Properties = RunMap.GetProperties(item.Key,
-                        [.. new[] { item.ValueProperty }.OfType<TraceTreeProperty>(),
+                        [.. new[] { item.ValueProperty, item.ProbeProperty }.OfType<TraceTreeProperty>(),
                             .. GetProperties(item, classes),
                             .. GetAddressFields(item, classes, children),
                             .. new[] { item.ReadProperty, item.CurrentProperty }
@@ -3399,6 +3444,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private bool IsExpanded(IReadOnlyList<string> classes, IReadOnlyList<string> parentClasses)
         => fields.Templates.IsExpanded(classes) || fields.Templates.IsExpanded(parentClasses);
 
+    private bool IsEmbedded(string className)
+        => GetRuleClasses(className) is var classes && Definition.IsEmbedded(classes) && !fields.Templates.IsNotEmbedded(classes);
+
+    private bool IsEmbedded(string ownerClass, string field, string className)
+        => Definition.IsEmbedded(GetRuleClasses(ownerClass), field) && !fields.Templates.IsNotEmbedded(GetRuleClasses(className));
+
     private MemoryField? FindField(string className, string name) => GetFields(className).Find(f => f.Name == name);
 
     private List<MemoryField> GetFields(string className)
@@ -3701,6 +3752,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         public TraceTreeProperty? ReadProperty { get; set; }
 
         public TraceTreeProperty? ValueProperty { get; set; }
+
+        public TraceTreeProperty? ProbeProperty { get; set; }
 
         public long? Written { get; set; }
 

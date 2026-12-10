@@ -5,6 +5,7 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
 using InternalsViewer.Query.FullTrace.Locators.Values;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
@@ -34,6 +35,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
         private const string StackSlotName = "Evaluation Stack Slot";
 
         private const string RecordName = "Record";
+
+        private const string ProbeName = "Probe";
 
         private protected override bool IsWalk => true;
 
@@ -92,6 +95,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
             ReadCachedValues();
 
             ReadRowRecords();
+
+            ReadProbes();
 
             MarkOutputs();
 
@@ -314,9 +319,9 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 ? found
                 : (TraceTreeNodeType?)null;
 
-            var isFieldEmbedded = Definition.IsEmbedded(GetRuleClasses(owner.LayoutClass), field.Name);
+            var isFieldEmbedded = IsEmbedded(owner.LayoutClass, field.Name, className);
 
-            var isEmbedded = Definition.IsEmbedded(classes) || isFieldEmbedded;
+            var isEmbedded = IsEmbedded(className) || isFieldEmbedded;
 
             var type = nodeType ?? (isEmbedded ? TraceTreeNodeType.EmbeddedObject : TraceTreeNodeType.LinkedObject);
 
@@ -907,6 +912,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 item.CurrentProperty = item.CurrentProperty is { } current ? current with { Value = string.Empty } : null;
 
                 item.ValueProperty = item.ValueProperty is { } value ? value with { Value = string.Empty } : null;
+
+                item.ProbeProperty = item.ProbeProperty is { } probe ? probe with { Value = string.Empty } : null;
 
                 item.ReadProperty = item.ReadProperty is { } read ? read with { Value = string.Empty } : null;
             }
@@ -1738,6 +1745,34 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                     page.IsHeld = true;
                 }
+            }
+        }
+
+        private void ReadProbes()
+        {
+            foreach (var item in Items.Values)
+            {
+                if (Definition.GetProbe(GetRuleClasses(item.LayoutClass)) is null)
+                {
+                    continue;
+                }
+
+                var owners = GetFrameOwners(item);
+
+                if (!owners.Exists(o => Array.Exists(Tree.GetProbes(o, item.LayoutClass), p => p.Row is not null)))
+                {
+                    continue;
+                }
+
+                var probe = item.Address == 0 ? null : Tree.GetProbe(item.Address, item.LayoutClass, SnapshotPosition);
+
+                var text = probe is null ? string.Empty : RowIdentifierText.GetText(probe);
+
+                item.ProbeProperty = new TraceTreeProperty(ProbeName, text, IsId: true)
+                {
+                    ValueType = TraceTreeValueType.Record,
+                    FrameWatch = owners.Count == 0 ? null : new TraceTreeFrameWatch(ProbeName, owners) { ProbeClass = item.LayoutClass }
+                };
             }
         }
 

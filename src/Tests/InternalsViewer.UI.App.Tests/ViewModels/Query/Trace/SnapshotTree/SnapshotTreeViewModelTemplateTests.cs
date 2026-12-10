@@ -1,3 +1,5 @@
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Tree.Templates;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
@@ -71,6 +73,27 @@ public class SnapshotTreeViewModelTemplateTests
                       IsVisible("Sort", false, true),
                       IsVisible("Sort", true, null)));
     }
+
+    [Theory]
+    [InlineData("Summary|CQScan*", "2")]
+    [InlineData("Expand|CQScanTopNew", "2")]
+    [InlineData("Show|CQScanTopNew|Top Count", "1,2")]
+    public void Applying_A_Template_That_Sets_A_Box_To_Summary_Or_Detail_Clears_The_Toggle_Of_Each_Box_It_Covers(string rule,
+                                                                                                                 string expected)
+    {
+        var state = new SnapshotTreeViewState();
+
+        state.ToggledSummaries.UnionWith([1, 2]);
+
+        List<TraceTreeSnapshotNode> snapshots = [Node(1, "CQScanTopNew"), Node(2, "CXStmtQuery")];
+
+        SnapshotTreeViewModel.ClearToggles(Layer(rule), state, snapshots, c => [c]);
+
+        Assert.Equal(expected, string.Join(",", state.ToggledSummaries.Order()));
+    }
+
+    private static TraceTreeSnapshotNode Node(long key, string layoutClass)
+        => new(key, TraceTreeSnapshotNode.NoParent, TraceTreeNodeType.LinkedObject, layoutClass, 0, default) { LayoutClass = layoutClass };
 
     private static TraceTreeTemplateLayer Layer(params string[] lines) => new([.. lines.Select(l => TraceTreeTemplateFile.ReadRule(l)!)]);
 }

@@ -10,10 +10,10 @@ namespace InternalsViewer.Query.FullTrace.Tree.Snapshots;
 
 internal static class TraceCallFillReader
 {
-    public static List<(ulong Source, ulong Target, TracePosition Position, string? Label)> Read(
-        TraceStore store,
-        MemoryHistoryStore history,
-        Func<ulong, TracePosition, string?> getClass)
+    public static List<(ulong Source, ulong Target, TracePosition Position, string? Label)> 
+        Read(TraceStore store,
+             MemoryHistoryStore history,
+             Func<ulong, TracePosition, string?> getClass)
     {
         var fills = new HashSet<(ulong Source, ulong Target, TracePosition Position, string? Label)>();
 

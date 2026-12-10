@@ -23,4 +23,6 @@ public sealed record TraceTreeProperty(string Name,
     public bool IsDisplay { get; init; }
 
     public TraceTreeWatch? Watch { get; init; }
+
+    public TraceTreeFrameWatch? FrameWatch { get; init; }
 }

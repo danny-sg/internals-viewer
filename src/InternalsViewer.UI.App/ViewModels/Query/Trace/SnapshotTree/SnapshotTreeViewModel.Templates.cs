@@ -128,7 +128,9 @@ public abstract partial class SnapshotTreeViewModel
                                       List<TraceTreeSnapshotNode> snapshots,
                                       Func<string, IReadOnlyList<string>> getRuleClasses)
     {
-        foreach (var snapshot in snapshots.Where(s => s.LayoutClass.Length > 0 && applied.IsExpanded(getRuleClasses(s.LayoutClass))))
+        foreach (var snapshot in snapshots.Where(s => s.LayoutClass.Length > 0
+                                                      && getRuleClasses(s.LayoutClass) is var classes
+                                                      && (applied.IsExpanded(classes) || applied.IsSummary(classes))))
         {
             state.ClearToggles(snapshot.Key, snapshot.Parent);
         }

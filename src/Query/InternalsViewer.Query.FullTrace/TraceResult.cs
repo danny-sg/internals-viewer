@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Data;
-using System.Globalization;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
@@ -34,6 +33,7 @@ using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Symbols.Search;
 using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks.Sources;
@@ -134,6 +134,13 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     private PlanOutputResultReader StatementResults => field ??= new PlanOutputResultReader(this);
 
     private DeclaredTypeMap DeclaredTypes => field ??= DeclaredTypeMap.Build(MemoryHistory, GetMapClass, GetVtableClass);
+
+    private TracePageProbeReader ProbeReader
+        => field ??= new TracePageProbeReader(p => Store.Timeline.GetStack(p),
+                                              isProbe => Store.Timeline.GetSpans(n => isProbe(n.Symbol)),
+                                              PageReads,
+                                              r => GetFrameRow(r.Address, r.Position),
+                                              Store.Timeline.GetPoint);
 
     public void SetActivityWindow(TraceTimeline window)
     {
@@ -372,7 +379,8 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
                                                       h => StorageIds.IsCompressed(h),
                                                       getVtableClass: GetVtableClassName,
                                                       locals: locals,
-                                                      calls: calls))];
+                                                      calls: calls,
+                                                      getProbes: (owner, p, isClaimed) => ProbeReader.GetProbes(owner, p, isClaimed)))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
@@ -419,18 +427,21 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     }
 
     private string? GetRecordText(ulong address, TracePosition position)
+        => GetFrameRecordText(address, position) ?? WorkfilePageReader.GetRecordText(MemoryHistory, address, position);
+
+    private string? GetFrameRecordText(ulong address, TracePosition position)
+        => GetFrameRow(address, position) is { } row ? RowIdentifierText.GetText(row) : null;
+
+    private RowIdentifier? GetFrameRow(ulong address, TracePosition position)
         => BufferPool.GetFrameReference(address, position) is { } reference
            && BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
-            ? GetRowText(reference.Page, slot)
-            : WorkfilePageReader.GetRecordText(MemoryHistory, address, position);
+            ? new RowIdentifier(reference.Page, (ushort)slot)
+            : null;
 
     private string? GetBufferRecordText(ulong buffer, int slot, TracePosition position)
         => slot >= 0 && BufferPool.GetReference(buffer, position) is { IsBuffer: true } reference
-            ? GetRowText(reference.Page, slot)
+            ? RowIdentifierText.GetText(reference.Page, slot)
             : null;
-
-    private static string GetRowText(PageAddress page, int slot)
-        => string.Create(CultureInfo.InvariantCulture, $"{page.FileId}:{page.PageId}:{slot}");
 
     private IReadOnlyList<TracePoint> GetRows(uint thread,
                                               TracePosition from,

@@ -178,6 +178,18 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
 
         var visited = new HashSet<long>();
 
+        foreach (var root in nodes.Where(n => !Templates.ContainsKey(n.Parent)))
+        {
+            Visit(root);
+        }
+
+        foreach (var node in nodes)
+        {
+            Visit(node);
+        }
+
+        return ordered;
+
         void Visit(TraceTreeSnapshotNode node)
         {
             if (!visited.Add(node.Key))
@@ -192,18 +204,6 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
                 Visit(child);
             }
         }
-
-        foreach (var root in nodes.Where(n => !Templates.ContainsKey(n.Parent)))
-        {
-            Visit(root);
-        }
-
-        foreach (var node in nodes)
-        {
-            Visit(node);
-        }
-
-        return ordered;
     }
 
     private static TraceTreeSnapshotNode Copy(TraceTreeSnapshotNode node)

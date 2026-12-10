@@ -554,6 +554,7 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
                     && map.GetClassName(info.Address, info.FromPosition, info.ToPosition) is { } type
                     && GetTypeLabel(block) == type
                     && map.GetNextObject(info.Address, end, type, info.FromPosition, info.ToPosition) is { } next
+                    && (ulong)info.Size % (next - info.Address) == 0
                 ? (type, next - info.Address)
                 : null;
 
@@ -609,12 +610,21 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
     }
 
     private string? GetArrayLabel(int block)
-        => Store.GetArray(block) is { } array
-           && Store.Blocks[block] is var allocation
-           && (Map?.GetVtableClassName(array.FirstElement, allocation.FromPosition, allocation.ToPosition)
-               ?? Map?.GetClassName(array.FirstElement, allocation.FromPosition, allocation.ToPosition)) is { } element
-            ? $"{element}[{array.Count}]"
+    {
+        var allocation = Store.Blocks[block];
+
+        if (Store.GetArray(block) is { } array
+            && (Map?.GetVtableClassName(array.FirstElement, allocation.FromPosition, allocation.ToPosition)
+                ?? Map?.GetClassName(array.FirstElement, allocation.FromPosition, allocation.ToPosition)) is { } element)
+        {
+            return $"{element}[{array.Count}]";
+        }
+
+        return Store.GetPaddedArray(block) is { } padded
+               && Map?.GetObjectClassName(padded.FirstElement, allocation.FromPosition, allocation.ToPosition) is { } constructed
+            ? $"{constructed}[{padded.Count}]"
             : null;
+    }
 
     private string? GetBufferLabel(int block)
     {

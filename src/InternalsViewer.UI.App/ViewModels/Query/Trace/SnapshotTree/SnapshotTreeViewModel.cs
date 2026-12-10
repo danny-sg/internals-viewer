@@ -1198,7 +1198,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                              nodeSnapshots.Where(IsContainerRoot).ToDictionary(n => n.Key, n => n.IsContainerCollapsed));
 
         var summaries = GetSummaries(nodeSnapshots,
-                                     c => tree.IsSummary(c) && !request.Fields.Templates.IsExpanded(tree.GetRuleClasses(c)),
+                                     c => tree.IsSummary(c, request.Fields.Templates),
                                      state.ToggledSummaries);
 
         var items = new List<QueryTreeLayoutItem>();

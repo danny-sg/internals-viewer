@@ -21,6 +21,8 @@ using InternalsViewer.Query.FullTrace.Replay.Native;
 using InternalsViewer.Query.FullTrace.Symbols.Categories.Enums;
 using InternalsViewer.Query.FullTrace.Tests.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Timeline;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
+using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
@@ -4251,6 +4253,21 @@ public class TraceTreeTests
         Assert.Equal(isCollapsed, owner.IsCollapsed);
     }
 
+    [Theory]
+    [InlineData("", "TestFragment", TraceTreeNodeType.EmbeddedObject)]
+    [InlineData("No Embed|TestFrag*", "TestFragment", TraceTreeNodeType.LinkedObject)]
+    [InlineData("No Embed|TestPageHandle", "TestFragment", TraceTreeNodeType.EmbeddedObject)]
+    [InlineData("", "TestLockOwner", TraceTreeNodeType.EmbeddedObject)]
+    [InlineData("No Embed|TestLock*", "TestLockOwner", TraceTreeNodeType.LinkedObject)]
+    public void A_Template_No_Embed_Rule_Draws_Objects_Of_Matching_Classes_As_Boxes_Of_Their_Own(string rule,
+                                                                                                string name,
+                                                                                                TraceTreeNodeType expected)
+    {
+        var nodes = BuildLockOwner(true, "Embed|TestLockOwner").GetSnapshot(At(160), 2, GetTemplateFields(rule)).Nodes;
+
+        Assert.Equal([expected], nodes.Where(n => n.Name == name).Select(n => n.Type).Distinct());
+    }
+
     [Fact]
     public void A_Field_Turned_Off_On_One_Object_Stays_Off_When_A_Template_Turns_It_On_For_Its_Class()
     {
@@ -6350,6 +6367,96 @@ public class TraceTreeTests
     }
 
     [Theory]
+    [InlineData(163, "")]
+    [InlineData(165, "1:400:7")]
+    [InlineData(171, "")]
+    public void A_Probe_Row_After_The_Record_Holds_The_Record_A_Search_Last_Read_Until_It_Returns(ulong position, string probe)
+    {
+        var manager = BuildProbingBTreeManager().GetSnapshot(At(position), 2).Nodes.Single(n => n.Name == "TestBTreeManager");
+
+        Assert.Equal(("Record", "Probe", probe, false),
+                     (manager.Properties[0].Name, manager.Properties[1].Name, manager.Properties[1].Value, manager.Properties[1].IsData));
+    }
+
+    [Theory]
+    [InlineData(true, "Record,Probe")]
+    [InlineData(false, "Record")]
+    public void A_Box_Has_A_Probe_Row_Only_When_A_Search_Reads_A_Record_For_It_During_The_Run(bool hasRecords, string expected)
+    {
+        var nodes = BuildProbingBTreeManager(hasRecords: hasRecords).GetSnapshot(At(150), 2).Nodes;
+
+        var manager = nodes.Single(n => n.Name == "TestBTreeManager");
+
+        Assert.Equal(expected, string.Join(",", manager.Properties.Take(2).Select(p => p.Name)));
+    }
+
+    [Fact]
+    public void A_Probe_Row_Can_Take_A_Breakpoint_Before_Its_Object_Is_Reached()
+    {
+        var tree = BuildProbingBTreeManager(managerFrom: 175);
+
+        var nodes = tree.GetSnapshot(At(165), 2).Nodes;
+
+        var manager = nodes.Single(n => n.Name == "TestBTreeManager");
+
+        Assert.Equal(0UL, manager.Address);
+
+        Assert.Equal([At(164), At(167), At(170)], GetBreakpointHits(tree, nodes, manager, "Probe", At(160)));
+    }
+
+    [Fact]
+    public void A_Search_Inside_A_Call_On_An_Object_With_Its_Own_Probe_Row_Shows_Only_On_That_Object()
+    {
+        var fetch = new TraceTreeStackCall(DataSetSession,
+                                           "TestIndexSession",
+                                           "GetRowByKeyValue",
+                                           new TraceSpan(new TracePoint(At(155), 0), new TracePoint(At(190), 0), 4, 0, default));
+
+        var seek = GetStackCall(BTreeManager, "TestBTreeManager", "Seek", 5);
+
+        List<TracePageProbe> descent = [new(new TracePoint(At(164), 0), new RowIdentifier(1, 400, 7), SearchPageNode, 0),
+                                        new(new TracePoint(At(170), 0), null, SearchPageNode, 0)];
+
+        List<TracePageProbe> leaf = [new(new TracePoint(At(184), 0), new RowIdentifier(1, 418, 2), SearchPageNode, 1),
+                                     new(new TracePoint(At(186), 0), null, SearchPageNode, 1)];
+
+        List<TracePageProbe> GetProbes(TraceSpan span, Func<TraceSpan, bool> isClaimed)
+            => span == seek.Span ? descent
+               : span == fetch.Span ? [.. isClaimed(seek.Span) ? [] : descent, .. leaf]
+               : [];
+
+        var tree = BuildBTreeManager(calls: [],
+                                     rules: ["Probe|TestIndexSession|PageRef::SearchPage", "Probe|TestBTreeManager|PageRef::SearchPage"],
+                                     classCalls: isClass => [.. new[] { fetch, seek }.Where(c => isClass(c.ClassName))],
+                                     getProbes: (span, _, isClaimed) => GetProbes(span, isClaimed));
+
+        Assert.Equal([At(184), At(186)], tree.GetProbes(DataSetSession, "TestIndexSession").Select(p => p.Point.Position));
+
+        Assert.Equal([At(164), At(170)], tree.GetProbes(BTreeManager, "TestBTreeManager").Select(p => p.Point.Position));
+    }
+
+    [Fact]
+    public void Each_Probe_Change_Is_A_Step_On_The_Search_That_Read_It()
+    {
+        var steps = BuildProbingBTreeManager().GetProbeSteps([(BTreeManager, "TestBTreeManager")], At(150), At(200));
+
+        Assert.Equal([(At(164), SearchPageNode), (At(167), SearchPageNode), (At(170), SearchPageNode)],
+                     steps.Select(s => (s.Point.Position, s.ReplayNodeIndex)));
+    }
+
+    [Fact]
+    public void A_Breakpoint_On_A_Probe_Row_Stops_At_Each_Record_The_Search_Reads_And_At_Its_Return()
+    {
+        var tree = BuildProbingBTreeManager();
+
+        var nodes = tree.GetSnapshot(At(150), 2).Nodes;
+
+        var manager = nodes.Single(n => n.Name == "TestBTreeManager");
+
+        Assert.Equal([At(164), At(167), At(170)], GetBreakpointHits(tree, nodes, manager, "Probe", At(150)));
+    }
+
+    [Theory]
     [InlineData(161, 0UL, false, "")]
     [InlineData(165, SearchInfo, false, "Yes")]
     [InlineData(180, SearchInfo, true, "")]
@@ -6457,6 +6564,25 @@ public class TraceTreeTests
                       GetValue("Status")));
     }
 
+    [Theory]
+    [InlineData(163, SearchInfo + 0x15, "Not Found")]
+    [InlineData(165, SearchInfo + 0x15, "Found")]
+    [InlineData(165, 0x1F4_0009_0000UL, "0x1F400090000")]
+    public void A_Formatted_Pointer_Argument_Reads_The_Memory_It_Points_At_Or_Else_Shows_The_Address(ulong position,
+                                                                                                   ulong pointer,
+                                                                                                   string expected)
+    {
+        var call = GetHandleRoot(162, 172) with { Arguments = [new("1", "unsigned char &", pointer)] };
+
+        string[] rules = ["Call|TestBTreeManager|Root|TestBTreeManager::HandleRoot",
+                          "Parameter|TestBTreeManager::HandleRoot|1|Key Status|{0:byte:names[0=Not Found;1=Found]}",
+                          "Field|TestBTreeManager::HandleRoot|Key Status|Property"];
+
+        var nodes = BuildBTreeManager(calls: [call], rules: rules).GetSnapshot(At(position), 2).Nodes;
+
+        Assert.Equal(expected, nodes.Single(n => n.Field == "Root").Properties.Single(p => p.Name == "Key Status").Value);
+    }
+
     [Fact]
     public void A_Lock_Resource_Field_Reads_As_What_It_Locks()
     {
@@ -6497,6 +6623,40 @@ public class TraceTreeTests
         var scan = tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Name == "TestFetchScan");
 
         Assert.Equal("Lock Resource:True,Row Count:False", string.Join(",", scan.Properties.Select(p => $"{p.Name}:{p.IsDisplay}")));
+    }
+
+    [Theory]
+    [InlineData(160, "0:0x1F400A00000,1:0x1F400A01000")]
+    [InlineData(170, "0:0x1F400A01000")]
+    public void A_Linked_List_Field_Lists_Its_Objects_In_Link_Order_Until_A_Link_Comes_Back_To_The_Field(ulong position,
+                                                                                                         string expected)
+    {
+        const ulong First = 0x1F4_00A0_0000;
+
+        const ulong Second = 0x1F4_00A0_1000;
+
+        const int Head = 0x100;
+
+        const int Next = 0x08;
+
+        var store = MemoryHistoryStoreHelper.Build([Block(Iterator, 0x308, 140), Block(First, 0x40, 140), Block(Second, 0x40, 140)],
+                                                   [(150, Iterator + Head, BitConverter.GetBytes(First + Next)),
+                                                    (150, First + Next, BitConverter.GetBytes(Second + Next)),
+                                                    (150, Second + Next, BitConverter.GetBytes(Iterator + Head)),
+                                                    (165, Iterator + Head, BitConverter.GetBytes(Second + Next))])
+                                            .WithTestLayout($"TestFetchScan|Listed Owners|0x{Head:X}|8|*TestListedOwner(Next Owner)||",
+                                                            $"TestListedOwner|Next Owner|0x{Next:X}|8|Pointer||");
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   GetRunStages(),
+                                   [Construct(Iterator, "TestFetchScan", 140)],
+                                   (a, _) => a is First or Second ? "TestListedOwner" : null,
+                                   definition: Rules([.. RunStageRules, "Field|TestFetchScan|Listed Owners|On"]));
+
+        var owners = tree.GetSnapshot(At(position), 2).Nodes.Where(n => n.Field == "Listed Owners" && n.Address != 0).OrderBy(n => n.Index);
+
+        Assert.Equal(expected, string.Join(",", owners.Select(n => $"{n.Index}:0x{n.Address:X}")));
     }
 
     [Fact]
@@ -6831,6 +6991,23 @@ public class TraceTreeTests
     }
 
     [Fact]
+    public void A_Template_Summary_Rule_Starts_Boxes_Of_Matching_Classes_As_A_Summary_Unless_A_Template_Expands_Them()
+    {
+        var tree = BuildBTreeManager(calls: [], rules: ["Summary|TestRowset"]);
+
+        var summary = GetTemplateLayer("Summary|TestBTree*", "Expand|TestRowset");
+
+        var expanded = GetTemplateLayer("Summary|*", "Expand|TestDataSetSession");
+
+        Assert.Equal((false, true, false, true, false),
+                     (tree.IsSummary("TestBTreeManager", TraceTreeTemplateLayer.Empty),
+                      tree.IsSummary("TestBTreeManager", summary),
+                      tree.IsSummary("TestIndexSession", expanded),
+                      tree.IsSummary("TestRowset", TraceTreeTemplateLayer.Empty),
+                      tree.IsSummary("TestRowset", summary)));
+    }
+
+    [Fact]
     public void The_Call_Chains_Of_A_Class_Are_Its_Calls_With_The_Calls_That_Enclose_Them_On_The_Same_Object()
     {
         List<List<TraceTreeStackCall>> nested = [[GetStackCall(BTreeManager, "TestBTreeManager", "Find", 0)],
@@ -6919,7 +7096,9 @@ public class TraceTreeTests
                                                     TracePosition,
                                                     Func<string, bool>,
                                                     List<List<TraceTreeStackCall>>>? nested = null,
-                                               Func<Func<string, bool>, List<TraceTreeStackCall>>? classCalls = null)
+                                               Func<Func<string, bool>, List<TraceTreeStackCall>>? classCalls = null,
+                                               Func<TraceSpan, GlobPattern, Func<TraceSpan, bool>, List<TracePageProbe>>? getProbes = null,
+                                               ulong managerFrom = 150)
     {
         const int Slot = 111;
 
@@ -6932,7 +7111,7 @@ public class TraceTreeTests
                            Block(SecondSearchInfo, 0x50, 176, 186)],
                           [(150, Iterator + 0x300, BitConverter.GetBytes(Rowset + 0x70)),
                            (150, Rowset + 0xB0, BitConverter.GetBytes(DataSetSession)),
-                           (150, DataSetSession + 0x338, BitConverter.GetBytes(BTreeManager)),
+                           (managerFrom, DataSetSession + 0x338, BitConverter.GetBytes(BTreeManager)),
                            (150, DataSetSession + 0x1B8, BitConverter.GetBytes(BindingsHoBtId)),
                            (150, BTreeManager + 0x30, BitConverter.GetBytes(-1)),
                            (150, PageBuffer + 0x70, [.. BitConverter.GetBytes(400), .. BitConverter.GetBytes((ushort)1)]),
@@ -6962,7 +7141,27 @@ public class TraceTreeTests
                                getKeyType: getKeyType,
                                definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. LocalRules, .. rules ?? []]),
                                locals: locals,
-                               calls: calls is null ? null : GetCallMap(calls, stack, nested, classCalls));
+                               calls: calls is null ? null : GetCallMap(calls, stack, nested, classCalls),
+                               getProbes: getProbes);
+    }
+
+    private const int SearchPageNode = 9;
+
+    private static TraceTree BuildProbingBTreeManager(ulong managerFrom = 150, bool hasRecords = true)
+    {
+        var seek = GetStackCall(BTreeManager, "TestBTreeManager", "Seek", 5);
+
+        List<TracePageProbe> probes = hasRecords
+            ? [new(new TracePoint(At(164), 0), new RowIdentifier(1, 400, 7), SearchPageNode, 0),
+               new(new TracePoint(At(167), 0), new RowIdentifier(1, 400, 3), SearchPageNode, 0),
+               new(new TracePoint(At(170), 0), null, SearchPageNode, 0)]
+            : [new(new TracePoint(At(170), 0), null, SearchPageNode, 0)];
+
+        return BuildBTreeManager(calls: [],
+                                 rules: ["Probe|TestBTreeManager|PageRef::SearchPage"],
+                                 classCalls: _ => [seek],
+                                 getProbes: (span, probe, _) => span == seek.Span && probe.Matches("PageRef::SearchPage") ? probes : [],
+                                 managerFrom: managerFrom);
     }
 
     private static TraceTreeCallMap GetCallMap(List<TraceTreeCall> calls,

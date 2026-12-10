@@ -1,4 +1,5 @@
 using InternalsViewer.Query.Extensions;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
@@ -52,6 +53,13 @@ public sealed partial class TraceTree
                       .DistinctBy(w => w.Position)
                       .OrderBy(w => w.Position)
                       .Select(w => new TraceTreeChange(Store.GetPoint(w.Index), w.ReplayNodeIndex, w.CallIndex))];
+
+    public List<TraceTreeChange> GetProbeSteps(List<(ulong Owner, string ClassName)> probes, TracePosition after, TracePosition to)
+        => [.. probes.SelectMany(p => GetProbes(p.Owner, p.ClassName))
+                     .Where(p => after < p.Point.Position && p.Point.Position <= to)
+                     .DistinctBy(p => p.Point.Position)
+                     .OrderBy(p => p.Point.Position)
+                     .Select(p => new TraceTreeChange(p.Point, p.ReplayNodeIndex, p.CallIndex))];
 
     public TraceTreeWatchPath? GetWatchPath(TraceTreeWatchChain chain, TracePosition at)
     {
@@ -167,6 +175,22 @@ public sealed partial class TraceTree
             if (frame.Offset >= 0 && Locals.TryGetValue((owner, frame.Field), out var locals))
             {
                 AddLocalHits(locals, frame, after, to, hits);
+            }
+
+            if (frame.ProbeClass is { } probeClass)
+            {
+                AddProbeHits(GetProbes(owner, probeClass), after, to, hits);
+            }
+        }
+    }
+
+    private static void AddProbeHits(TracePageProbe[] probes, TracePosition after, TracePosition to, List<TraceTreeWatchHit> hits)
+    {
+        foreach (var probe in probes)
+        {
+            if (after <= probe.Point.Position && probe.Point.Position <= to)
+            {
+                hits.Add(new TraceTreeWatchHit(probe.Point, NoWrite));
             }
         }
     }

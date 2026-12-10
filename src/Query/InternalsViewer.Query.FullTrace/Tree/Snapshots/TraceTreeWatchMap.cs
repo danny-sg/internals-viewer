@@ -42,8 +42,16 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
     public List<TraceTreeWatch> GetWatches(TraceTreeSnapshotNode owner, string field, int index)
         => GetWatchChain(owner, field, index)?.Watches ?? [];
 
+    public static TraceTreeFrameWatch? GetPropertyFrame(TraceTreeSnapshotNode owner, string field, int index)
+        => index < 0 ? owner.Properties.Find(p => p.Name == field && p.FrameWatch is not null)?.FrameWatch : null;
+
     private TraceTreeWatchChain? GetWatchChain(TraceTreeSnapshotNode owner, string field, int index)
     {
+        if (GetPropertyFrame(owner, field, index) is { } probe)
+        {
+            return new TraceTreeWatchChain([], [], 0) { Frame = probe };
+        }
+
         if (owner.FrameWatch is { } frame && index < 0)
         {
             return GetFrameChain(owner, frame, field);

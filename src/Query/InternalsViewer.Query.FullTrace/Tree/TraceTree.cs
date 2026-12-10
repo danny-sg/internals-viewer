@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Internals.Metadata.Internals;
 using InternalsViewer.Query.FullTrace.Compilation;
+using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
@@ -8,6 +10,8 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Symbols.Categories;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.FullTrace.Tree.Templates;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
@@ -110,6 +114,11 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     internal Func<ulong, int, TracePosition, string?> GetBufferRecord { get; private init; } = (_, _, _) => null;
 
+    internal Func<TraceSpan, GlobPattern, Func<TraceSpan, bool>, List<TracePageProbe>> GetSpanProbes { get; private init; }
+        = (_, _, _) => [];
+
+    private ConcurrentDictionary<(ulong Owner, string ClassName), TracePageProbe[]> Probes { get; } = new();
+
     internal MemoryHistoryLabelResolver Labels => field ??= new MemoryHistoryLabelResolver(Store, null, 0);
 
     internal ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition> HashPartitions { get; } = new();
@@ -207,7 +216,8 @@ public sealed partial class TraceTree : IMemoryNameLookup
                                     TraceTreeDefinition? definition = null,
                                     Func<ulong, string?>? getVtableClass = null,
                                     List<TraceTreeLocal>? locals = null,
-                                    TraceTreeCallMap? calls = null)
+                                    TraceTreeCallMap? calls = null,
+                                    Func<TraceSpan, GlobPattern, Func<TraceSpan, bool>, List<TracePageProbe>>? getProbes = null)
     {
         var thread = compile.ThreadId;
 
@@ -282,6 +292,7 @@ public sealed partial class TraceTree : IMemoryNameLookup
         {
             GetRecord = getRecord ?? ((_, _) => null),
             GetBufferRecord = getBufferRecord ?? ((_, _, _) => null),
+            GetSpanProbes = getProbes ?? ((_, _, _) => []),
             Writers = writers ?? [],
             IteratorWrappers = iteratorWrappers ?? new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>(),
             GetHoBtName = getHoBtName ?? (_ => null),
@@ -583,6 +594,18 @@ public sealed partial class TraceTree : IMemoryNameLookup
         return Calls.GetStack(at).FindAll(c => address <= c.Instance && c.Instance < end && IsCallOn(c.ClassName, className, classes));
     }
 
+    internal RowIdentifier? GetProbe(ulong address, string className, TracePosition at)
+    {
+        var probes = GetProbes(address, className);
+
+        var next = SortedSearch.FirstAfter(probes, at, static p => p.Point.Position);
+
+        return next > 0 ? probes[next - 1].Row : null;
+    }
+
+    internal TracePageProbe[] GetProbes(ulong owner, string className)
+        => Probes.GetOrAdd((owner, className), k => ReadProbes(k.Owner, k.ClassName));
+
     public TraceTreeStackCall? GetNearestCall(ulong address, string className, TracePosition at)
     {
         if (address == 0)
@@ -623,6 +646,11 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     public bool IsSummary(string className) => Definition.IsSummary(GetRuleClasses(className));
 
+    public bool IsSummary(string className, TraceTreeTemplateLayer templates)
+        => GetRuleClasses(className) is var classes
+           && (Definition.IsSummary(classes) || templates.IsSummary(classes))
+           && !templates.IsExpanded(classes);
+
     public bool IsCopy(string className, string field) => Definition.IsCopy(GetRuleClasses(className), field);
 
     public List<List<string>> GetCallChains(string className, int root)
@@ -661,6 +689,54 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     private bool IsCallOn(string callClass, string className, IReadOnlyList<string> classes)
         => classes.Contains(callClass) || Store.Layout.IsClass(callClass, className);
+
+    private TracePageProbe[] ReadProbes(ulong owner, string className)
+    {
+        var classes = GetRuleClasses(className);
+
+        if (owner == 0 || Definition.GetProbe(classes) is not { } rule)
+        {
+            return [];
+        }
+
+        var probes = new List<TracePageProbe>();
+
+        var claims = GetProbeClaims(owner, rule.Function);
+
+        TracePosition? covered = null;
+
+        foreach (var call in Calls.GetClassCalls(className, c => IsCallOn(c, className, classes)))
+        {
+            if ((covered is { } end && call.Span.To.Position <= end) || !IsCallOnOwner(call, owner))
+            {
+                continue;
+            }
+
+            probes.AddRange(GetSpanProbes(call.Span, rule.Function, s => claims.Contains((s.ReplayNodeIndex, s.From.Position))));
+
+            covered = call.Span.To.Position;
+        }
+
+        return [.. probes.DistinctBy(p => p.Point.Position).OrderBy(p => p.Point.Position)];
+    }
+
+    private HashSet<(int ReplayNodeIndex, TracePosition From)> GetProbeClaims(ulong owner, GlobPattern function)
+        => [.. Definition.GetProbeClasses(function)
+                         .SelectMany(c => Calls.GetClassCalls(c, n => IsCallOn(n, c, GetRuleClasses(c))))
+                         .Where(c => !IsCallOnOwner(c, owner))
+                         .Select(c => (c.Span.ReplayNodeIndex, c.Span.From.Position))];
+
+    private bool IsCallOnOwner(TraceTreeStackCall call, ulong owner)
+    {
+        if (call.Instance == owner)
+        {
+            return true;
+        }
+
+        return call.Instance > owner
+               && Store.GetBlock(owner, call.Span.From.Position) is >= 0 and var block
+               && call.Instance < Store.Blocks[block].Address + (ulong)Store.Blocks[block].Size;
+    }
 
     private ulong GetCallOwner(TraceTreeStackCall call)
         => Store.GetBlock(call.Instance, call.Span.From.Position) is >= 0 and var block ? Store.Blocks[block].Address : call.Instance;

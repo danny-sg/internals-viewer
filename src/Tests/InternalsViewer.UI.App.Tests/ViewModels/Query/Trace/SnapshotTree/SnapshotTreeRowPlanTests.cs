@@ -202,7 +202,7 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
-    public void A_Nested_Object_Keeps_Its_Title_Row_Only_When_It_Has_No_Rows_Or_Starts_With_A_List()
+    public void A_Nested_Object_Keeps_Its_Title_Row_Only_When_It_Starts_With_A_List_And_With_No_Rows_Is_A_Row_Of_Its_Owner()
     {
         var plan = Build(Node(1, -1, Linked, "LockOwner") with { Properties = [new TraceTreeProperty("Owner Id", "7")] },
                          Node(2, 1, Embedded, "Lock", "Lock") with { IsNested = true },
@@ -216,10 +216,10 @@ public class SnapshotTreeRowPlanTests
                          },
                          Node(7, 6, Linked, "BUF", "Buffer"));
 
-        Assert.Equal(("|Owner Id|7|0; |Lock|Lock|1; |CQScanMergeJoinNew|CQScanMergeJoinNew|1; 0|CQScanTableScanNew||2; "
+        Assert.Equal(("|Owner Id|7|0; |Lock|Lock|0; |CQScanMergeJoinNew|CQScanMergeJoinNew|1; 0|CQScanTableScanNew||2; "
                       + "1|CQScanIndexScanNew||2; |Slot|3|1; |Buffer|BUF|1",
-                      ",Lock,Iterator,Inputs,,Page Context,",
-                      "False,True,True,False,False,False,False",
+                      ",,Iterator,Inputs,,Page Context,",
+                      "False,False,True,False,False,False,False",
                       (1, 2, 3, 4, 5, 6)),
                      (Describe(plan, 1),
                       string.Join(",", plan.Rows[1].Select(r => r.Label)),
@@ -359,9 +359,10 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Theory]
-    [InlineData(false, "IAM Page||1:2850|True")]
-    [InlineData(true, "IAM Page|Page|1:2850|False; |Latch State|Keep Count 1|False")]
-    public void A_Nested_Object_Showing_Only_Its_Display_Property_Gives_The_Value_Its_Own_Label(bool hasLatchState, string expected)
+    [InlineData(false, "|IAM Page|1:2850|False|0")]
+    [InlineData(true, "IAM Page|Page|1:2850|False|1; |Latch State|Keep Count 1|False|1")]
+    public void A_Nested_Object_Showing_Only_Its_Display_Property_Is_A_Row_Of_Its_Owner_Named_After_Its_Field(bool hasLatchState,
+                                                                                                           string expected)
     {
         List<TraceTreeProperty> properties = [new TraceTreeProperty("Page", "1:2850") { IsDisplay = true }];
 
@@ -373,7 +374,7 @@ public class SnapshotTreeRowPlanTests
         var plan = Build(Node(1, -1, Linked, "AllocationOrderPageScanner"),
                          Node(2, 1, Embedded, "BUF", "IAM Page") with { IsNested = true, Properties = properties });
 
-        Assert.Equal(expected, string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.Detail}|{r.IsValue}")));
+        Assert.Equal(expected, string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.Detail}|{r.IsValue}|{r.Depth}")));
     }
 
     [Fact]
@@ -844,7 +845,7 @@ public class SnapshotTreeRowPlanTests
                          Node(2, 1, Embedded, "Lock", "Lock") with { IsEmpty = true },
                          Node(3, 1, Embedded, "PageContext", "Page Context") with { IsNested = true, IsEmpty = true });
 
-        Assert.Equal("|Lock|Lock|0; |PageContext|PageContext|1", Describe(plan, 1));
+        Assert.Equal("|Lock|Lock|0; |Page Context||0", Describe(plan, 1));
     }
 
     [Fact]

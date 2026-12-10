@@ -14,6 +14,8 @@ public sealed partial class MemoryHistoryStore
 {
     private const int ArrayCountSize = sizeof(ulong);
 
+    private const int PaddedArrayCountSize = 2 * sizeof(ulong);
+
     internal const int WriteCacheSlots = 128;
 
     internal const int ReadCacheSlots = 32;
@@ -66,10 +68,9 @@ public sealed partial class MemoryHistoryStore
 
     private AddressOrder StackAddresses => field ??= GetAddressOrder(isStack: true);
 
-    public (ulong FirstElement, uint Count)? GetArray(int block)
-        => BlockArray[block].IsArray && ArrayCounts.Get(block) is > 0 and var count
-            ? (BlockArray[block].Address + ArrayCountSize, count)
-            : null;
+    public (ulong FirstElement, uint Count)? GetArray(int block) => GetArray(block, ArrayCountSize);
+
+    public (ulong FirstElement, uint Count)? GetPaddedArray(int block) => GetArray(block, PaddedArrayCountSize);
 
     public IReadOnlyList<MemoryHistoryWrite> GetWrites(int block)
         => block >= 0 && block < BlockArray.Length
@@ -464,17 +465,20 @@ public sealed partial class MemoryHistoryStore
                                                  [.. blocks.Select(b => BlockArray[b].Address + (ulong)BlockArray[b].Size)]));
     }
 
+    private (ulong FirstElement, uint Count)? GetArray(int block, int countSize)
+        => BlockArray[block].IsArray && ArrayCounts.Get(block) is > 0 and var count && IsFilled(block, countSize, count)
+            ? (BlockArray[block].Address + (ulong)countSize, count)
+            : null;
+
     private uint FindArrayCount(int block)
     {
-        var elementBytes = BlockArray[block].Size - ArrayCountSize;
-
         foreach (var write in GetWrites(block))
         {
             if (TryGetWrittenValue(write, 0, out var count)
                 && TryGetWrittenValue(write, sizeof(uint), out var high)
                 && high == 0
                 && count > 0
-                && elementBytes % count == 0)
+                && (IsFilled(block, ArrayCountSize, count) || IsFilled(block, PaddedArrayCountSize, count)))
             {
                 return count;
             }
@@ -482,6 +486,9 @@ public sealed partial class MemoryHistoryStore
 
         return 0;
     }
+
+    private bool IsFilled(int block, int countSize, uint count)
+        => BlockArray[block].Size - countSize is > 0 and var elementBytes && elementBytes % count == 0;
 
     private static void ReadBefore(in WriteRange writes, int end, int offset, byte[] value, bool[] known)
     {

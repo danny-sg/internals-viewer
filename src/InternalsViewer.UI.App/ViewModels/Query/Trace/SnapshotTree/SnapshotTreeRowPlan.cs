@@ -778,16 +778,38 @@ internal sealed class SnapshotTreeRowPlan
             row.FieldMenu ??= title.FieldMenu;
         }
 
-        if (index is null && nestedRows is [_, { CurrentCall: null } display] && snapshot.Properties is [{ IsDisplay: true, Index: < 0 }])
-        {
-            display.Name = string.Empty;
-
-            display.IsValue = true;
-        }
-
         var shift = 0;
 
-        if (index is null && nestedRows is [_, { Label.Length: 0, CurrentCall: null } first, ..] && first.Depth == depth)
+        if (index is null && nestedRows is [_, { CurrentCall: null } display] && snapshot.Properties is [{ IsDisplay: true, Index: < 0 }])
+        {
+            display.Name = title.Label;
+
+            display.Depth = depth - 1;
+
+            display.Offset ??= title.Offset;
+
+            display.IsCurrent |= title.IsCurrent;
+
+            display.ClearEmbed ??= title.ClearEmbed;
+
+            nestedRows.RemoveAt(0);
+
+            shift = -1;
+        }
+        else if (index is null && nestedRows is [_])
+        {
+            title.Name = title.Label;
+
+            title.Label = string.Empty;
+
+            title.Depth = depth - 1;
+
+            if (snapshot.IsEmpty && title.Detail != title.Name)
+            {
+                title.Detail = string.Empty;
+            }
+        }
+        else if (index is null && nestedRows is [_, { Label.Length: 0, CurrentCall: null } first, ..] && first.Depth == depth)
         {
             first.Label = title.Label;
 
