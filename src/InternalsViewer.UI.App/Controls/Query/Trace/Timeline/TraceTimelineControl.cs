@@ -873,6 +873,8 @@ public sealed partial class TraceTimelineControl : Grid, IPlayheadChart, IDispos
 
         _canvas.Invalidate();
 
+        ReportPlayhead();
+
         RulerChanged?.Invoke();
     }
 

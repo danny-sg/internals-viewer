@@ -131,6 +131,10 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public string? ValueType { get; init; }
 
+    public bool IsCall { get; init; }
+
+    public int CallReplayNodeIndex { get; init; } = -1;
+
     public bool IsData { get; init; }
 
     public bool IsHeld { get; init; }
@@ -154,6 +158,8 @@ public sealed record TraceTreeSnapshotNode(long Key,
     public string LayoutClass { get; init; } = string.Empty;
 
     public string ObjectPath { get; init; } = string.Empty;
+
+    public long PathRoot { get; init; }
 
     public string Title { get; init; } = string.Empty;
 

@@ -46,6 +46,7 @@ public sealed class TraceTreeRuleTable
         "Optional",
         "Object Link",
         "Copy",
+        "Display",
         "No Row",
         "No Fill Line",
         "Link",

@@ -17,3 +17,9 @@ HeapPageManager|Memory Object|0x08|8|Pointer||HeapDataSetSession::Init,HeapPageM
 HeapPageManager|User Information|0x10|8|Pointer||HeapDataSetSession::Init,HeapPageManager::Destroy
 HeapPageManager|Statistics|0x18|8|Pointer||HeapDataSetSession::Init,HeapPageManager::Destroy
 HeapPageManager|Page Scanner|0x30|8|*PageScanner||HeapPageManager::CreateScanner,HeapPageManager::Destroy
+Size|LockRes|0x10
+LockRes|Resource|0x00|4|Number|3|LockRes::*,BTreeRow::AcquireLock,GetHoBtLockInternal,MDL::GetLockResource,LockAndCheckState,lck_lockPartitionedAll
+LockRes|Database Id|0x0C|2|Number||LockRes::SetDatabaseResource,GetHoBtLockInternal,PageContext::SetUp
+LockRes|Resource Type|0x0E|1|{0:byte:names[1=Null;2=Database;3=File;5=Object;6=Page;7=Key;8=Extent;9=RID;10=Application;11=Metadata;12=HoBt;13=Allocation Unit;14=Online Index Build;15=Row Group;16=Transaction]}||LockRes::LockRes,LockRes::SetDatabaseResource,BTreeRow::AcquireLock
+BTreeRow|Lock Resource|0x10C|16|LockResource||BTreeRow::AcquireLock,BTreeRow::BTreeRow
+PageContext|Lock Resource|0x68|16|LockResource||PageContext::SetUp,PageContext::AcquireLock

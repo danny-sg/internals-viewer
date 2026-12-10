@@ -119,6 +119,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public BufferLayout Buffer { get; } = new(Get(structures, "BUF"));
 
+    public LockResourceLayout? LockResource { get; } = structures.TryGetValue("LockRes", out var lockResource) ? new(lockResource) : null;
+
     public BatchLayout Batch { get; } = new(Get(structures, "CBpBatch"), Get(structures, "BatchVector"));
 
     public DeepDataPageLayout DeepDataPage { get; } = new(Get(structures, "DeepDataPage"));
@@ -879,6 +881,17 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public int LatchSharedShift { get; } = structure.GetValue("Latch Shared Shift");
 
         public int LatchKeepShift { get; } = structure.GetValue("Latch Keep Shift");
+    }
+
+    public sealed class LockResourceLayout(MemoryStructure structure)
+    {
+        public string ClassName { get; } = structure.Name;
+
+        public IReadOnlyList<MemoryField> ResourceFields { get; } = structure.GetAll("Resource");
+
+        public MemoryField DatabaseIdField { get; } = structure.Get("Database Id");
+
+        public MemoryField ResourceTypeField { get; } = structure.Get("Resource Type");
     }
 
     public sealed class BatchLayout(MemoryStructure structure, MemoryStructure vector)

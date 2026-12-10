@@ -2,6 +2,7 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 
 namespace InternalsViewer.Query.FullTrace.Tree;
@@ -160,7 +161,7 @@ public sealed partial class TraceTree
         {
             if (frame.Function is { } function)
             {
-                AddCallHits(Calls.GetCalls(owner, function), after, to, hits);
+                AddCallHits(Calls.GetCalls(owner, function), frame.CallPoint, after, to, hits);
             }
 
             if (frame.Offset >= 0 && Locals.TryGetValue((owner, frame.Field), out var locals))
@@ -170,13 +171,21 @@ public sealed partial class TraceTree
         }
     }
 
-    private static void AddCallHits(TraceTreeCall[] calls, TracePosition after, TracePosition to, List<TraceTreeWatchHit> hits)
+    private static void AddCallHits(TraceTreeCall[] calls,
+                                    TraceTreeCallPoint callPoint,
+                                    TracePosition after,
+                                    TracePosition to,
+                                    List<TraceTreeWatchHit> hits)
     {
         foreach (var call in calls)
         {
             foreach (var point in (ReadOnlySpan<TracePoint>)[call.From, call.To])
             {
-                if (after <= point.Position && point.Position <= to)
+                var isReturn = point == call.To;
+
+                if (after <= point.Position
+                    && point.Position <= to
+                    && (callPoint == TraceTreeCallPoint.StartAndReturn || isReturn == (callPoint == TraceTreeCallPoint.Return)))
                 {
                     hits.Add(new TraceTreeWatchHit(point, NoWrite));
                 }

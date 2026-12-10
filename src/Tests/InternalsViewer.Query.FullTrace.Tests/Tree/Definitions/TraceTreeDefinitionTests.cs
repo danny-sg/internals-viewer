@@ -62,7 +62,7 @@ public class TraceTreeDefinitionTests
                 "Hide" or "Path" => IsKnownClass(names, columns[2]),
                 "Local" => IsKnownClass(names, columns[1]) && IsKnownClass(names, columns[3]),
                 "Call" => IsKnownClass(names, columns[1]),
-                "Parameter" => IsKnownMethod(names, columns[1]),
+                "Parameter" => IsKnownMethod(names, columns[1]) || definition.IsCallerCall(columns[1]),
                 var key when ClassKeys.Contains(key) => IsKnownClass(names, columns[1]),
                 _ => true
             };
@@ -74,6 +74,31 @@ public class TraceTreeDefinitionTests
         }
 
         Assert.Empty(unknown);
+    }
+
+    [Fact]
+    public void A_Parameter_Line_For_A_Function_Pattern_Names_The_Parameter_Of_Every_Function_It_Matches()
+    {
+        var definition = Rules("Parameter|CQScan*::GetRow|Return|Status|{0:int:names[0=Row;265926=End Of Rowset]}",
+                               "Parameter|CQScanTopNew::GetRow|Return|Top Status");
+
+        var sort = definition.GetParameter("CQScanSortNew::GetRow", "Return");
+
+        Assert.Equal(("Status", "End Of Rowset", "Top Status", true),
+                     (sort?.Name,
+                      sort?.Format?.GetText(EngineLayout.Latest, 265926),
+                      definition.GetParameter("CQScanTopNew::GetRow", "Return")?.Name,
+                      definition.GetParameter("RowsetNewSS::GetRow", "Return") is null));
+    }
+
+    [Fact]
+    public void The_Most_Specific_Function_Pattern_Names_A_Parameter()
+    {
+        var definition = Rules("Parameter|*::GetRow|Return|Any Status", "Parameter|CQScan*::GetRow|Return|Iterator Status");
+
+        Assert.Equal(("Iterator Status", "Any Status"),
+                     (definition.GetParameter("CQScanSortNew::GetRow", "Return")?.Name,
+                      definition.GetParameter("RowsetNewSS::GetRow", "Return")?.Name));
     }
 
     [Theory]
@@ -721,6 +746,20 @@ public class TraceTreeDefinitionTests
         "Named Value" => definition.IsNamedValue(classes),
         _ => throw new ArgumentOutOfRangeException(nameof(option), option, null)
     };
+
+    [Fact]
+    public void A_Caller_Call_Line_Names_The_Calls_Of_The_Functions_It_Matches()
+    {
+        var definition = Rules("Caller Call|lck_test*|Test Lock", "Caller Call|TestReference::Release|Test Release");
+
+        Assert.Equal((true, "Test Lock", true, "Test Release", false, null),
+                     (definition.IsCallerCall("lck_testInternal<0>"),
+                      definition.GetCallerCallField("lck_testInternal<0>"),
+                      definition.IsCallerCall("TestReference::Release"),
+                      definition.GetCallerCallField("TestReference::Release"),
+                      definition.IsCallerCall("TestObject::Lock"),
+                      definition.GetCallerCallField("TestObject::Lock")));
+    }
 
     private static bool HasStageOption(TraceTreeDefinition definition, string option, string? stage) => option switch
     {

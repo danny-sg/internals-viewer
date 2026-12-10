@@ -32,6 +32,15 @@ internal sealed class SnapshotTreeViewState
 
     public void Clear()
     {
+        ClearToggles();
+
+        DraggedWidths.Clear();
+
+        Start = null;
+    }
+
+    public void ClearToggles()
+    {
         CollapsedNodes.Clear();
 
         ToggledRows.Clear();
@@ -41,9 +50,18 @@ internal sealed class SnapshotTreeViewState
         ToggledContainers.Clear();
 
         ToggledSummaries.Clear();
+    }
 
-        DraggedWidths.Clear();
+    public void ClearToggles(long node, long parent)
+    {
+        CollapsedNodes.Remove(node);
 
-        Start = null;
+        ToggledRows.RemoveWhere(r => r.Node == node || r.Node == parent);
+
+        ToggledLists.RemoveWhere(l => l.Owner == node || l.Owner == parent);
+
+        ToggledContainers.Remove(node);
+
+        ToggledSummaries.Remove(node);
     }
 }

@@ -1,5 +1,4 @@
 ﻿using System.Buffers.Binary;
-using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Extensions;
 
@@ -106,46 +105,13 @@ internal class LockEventParser
         var resource1 = e.GetUlong("resource_1") ?? 0;
         var resource2 = e.GetUlong("resource_2") ?? 0;
 
-        var resourceKey = resource0
-                          ^ (resource1 * 0x9E3779B97F4A7C15UL)
-                          ^ (resource2 * 0xC2B2AE3D27D4EB4FUL)
-                          ^ ((ulong)(int)resourceType << 5);
-
         var objectId = e.GetLong("object_id") ?? 0;
         var associatedObjectId = e.GetLong("associated_object_id") ?? 0;
 
-        var lockResource = new LockResource
+        return LockResource.Create(resourceType, resource0, resource1, resource2) with
         {
-            ResourceType = resourceType,
-            Key = resourceKey,
             ObjectId = (int)objectId,
-            HobtId = associatedObjectId,
-        };
-
-        return resourceType switch
-        {
-            LockResourceType.Object =>
-                lockResource with
-                {
-                    LockPartition = (int)resource1
-                },
-            LockResourceType.Page =>
-                lockResource with
-                {
-                    PageAddress = new PageAddress((short)resource1, (int)resource0)
-                },
-            LockResourceType.Rid =>
-                lockResource with
-                {
-                    RowIdentifier = new RowIdentifier((short)resource0, (int)resource1, (ushort)resource2),
-                },
-            LockResourceType.Key =>
-                lockResource with
-                {
-                    KeyHash = BuildKeyHash(resource1, resource2)
-                },
-
-            _ => lockResource
+            HobtId = associatedObjectId
         };
     }
 

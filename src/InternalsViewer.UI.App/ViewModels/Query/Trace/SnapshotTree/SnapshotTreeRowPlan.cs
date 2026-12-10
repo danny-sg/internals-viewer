@@ -6,6 +6,7 @@ using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using Windows.UI;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
@@ -75,7 +76,8 @@ internal sealed class SnapshotTreeRowPlan
                                             Func<string, string, Action?>? getClearEmbed = null,
                                             Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?>? getWatch = null,
                                             Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?>? getCurrentCall = null,
-                                            Func<string, string, bool>? isCopy = null)
+                                            Func<string, string, bool>? isCopy = null,
+                                            Func<TraceTreeSnapshotNode, Color?>? getCallColour = null)
     {
         var context = new RowContext(createRow,
                                      getOperatorName ?? (_ => null),
@@ -88,7 +90,8 @@ internal sealed class SnapshotTreeRowPlan
                                      getClearEmbed ?? ((_, _) => null),
                                      getWatch ?? ((_, _, _) => null),
                                      getCurrentCall ?? (_ => null),
-                                     isCopy ?? ((_, _) => false));
+                                     isCopy ?? ((_, _) => false),
+                                     getCallColour ?? (_ => null));
 
         var plan = new SnapshotTreeRowPlan(snapshots, context);
 
@@ -242,6 +245,11 @@ internal sealed class SnapshotTreeRowPlan
             rows.Add(new QueryTreeRow { Name = string.Empty, Depth = depth, Node = snapshot.Key, CurrentCall = call });
         }
 
+        foreach (var child in Children[snapshot.Key].Where(c => c.IsCall))
+        {
+            AddCall(child, depth, rows);
+        }
+
         string? list = null;
 
         foreach (var property in snapshot.Properties)
@@ -280,7 +288,7 @@ internal sealed class SnapshotTreeRowPlan
 
     private void AddFields(TraceTreeSnapshotNode owner, List<QueryTreeRow> rows, int depth, int anchor)
     {
-        var children = Children[owner.Key].ToList();
+        var children = Children[owner.Key].Where(c => !c.IsCall).ToList();
 
         var fields = children.Select(c => c.Field)
                              .Concat(owner.Links.Select(t => owner.LinkFields.GetValueOrDefault(t)))
@@ -698,11 +706,15 @@ internal sealed class SnapshotTreeRowPlan
 
         var boxed = isTableItem && Children[snapshot.Key].Where(c => c.IsEmbedded).ToList() is [var single] ? single.Key : (long?)null;
 
-        foreach (var child in Children[snapshot.Key])
+        foreach (var child in Children[snapshot.Key].OrderBy(c => !c.IsCall))
         {
             if (child.Key == boxed)
             {
                 AddBoxed(child, row, depth + 1, rows);
+            }
+            else if (child.IsCall)
+            {
+                AddCall(child, depth + 1, rows);
             }
             else if (child.IsEmbedded)
             {
@@ -717,6 +729,25 @@ internal sealed class SnapshotTreeRowPlan
         foreach (var target in snapshot.Links)
         {
             LinkAnchors[(snapshot.Key, target)] = row;
+        }
+    }
+
+    private void AddCall(TraceTreeSnapshotNode call, int depth, List<QueryTreeRow> rows)
+    {
+        var first = rows.Count;
+
+        AddEmbedded(call, depth, null, call.Field, rows);
+
+        if (Context.GetCallColour(call) is not { } colour)
+        {
+            return;
+        }
+
+        foreach (var row in rows.Skip(first))
+        {
+            row.CallColour = colour;
+
+            row.CallDepth = depth;
         }
     }
 
@@ -745,6 +776,13 @@ internal sealed class SnapshotTreeRowPlan
         foreach (var row in nestedRows)
         {
             row.FieldMenu ??= title.FieldMenu;
+        }
+
+        if (index is null && nestedRows is [_, { CurrentCall: null } display] && snapshot.Properties is [{ IsDisplay: true, Index: < 0 }])
+        {
+            display.Name = string.Empty;
+
+            display.IsValue = true;
         }
 
         var shift = 0;
@@ -868,5 +906,6 @@ internal sealed class SnapshotTreeRowPlan
                                      Func<string, string, Action?> GetClearEmbed,
                                      Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?> GetWatch,
                                      Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?> GetCurrentCall,
-                                     Func<string, string, bool> IsCopy);
+                                     Func<string, string, bool> IsCopy,
+                                     Func<TraceTreeSnapshotNode, Color?> GetCallColour);
 }

@@ -218,9 +218,9 @@ public class XmlEventParserTests
             <event name="lock_acquired" timestamp="2026-06-30T12:00:00.000Z">
               <data name="resource_type"><value>9</value></data>
               <data name="mode"><value>5</value></data>
-              <data name="resource_0"><value>1</value></data>
-              <data name="resource_1"><value>200</value></data>
-              <data name="resource_2"><value>3</value></data>
+              <data name="resource_0"><value>200</value></data>
+              <data name="resource_1"><value>196609</value></data>
+              <data name="resource_2"><value>0</value></data>
             </event>
             """);
 

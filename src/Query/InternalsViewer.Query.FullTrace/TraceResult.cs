@@ -12,6 +12,7 @@ using InternalsViewer.Query.Export;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Compilation;
 using InternalsViewer.Query.FullTrace.Tree;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
@@ -343,7 +344,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var locals = TraceCallLocalReader.Read(Store, MemoryHistory);
 
-        var calls = TraceCallArgumentReader.Read(Store, GetArgumentLayout);
+        var calls = TraceCallArgumentReader.Read(Store, GetArgumentLayout, f => TraceTreeDefinition.Default.IsCallerCall(f));
 
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
                          .Select(s => TraceTree.Build(MemoryHistory,

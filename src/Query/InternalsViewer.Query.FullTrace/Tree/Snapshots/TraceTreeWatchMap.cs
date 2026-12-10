@@ -13,8 +13,8 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
     private ILookup<(long Parent, string? Field, int Index), TraceTreeSnapshotNode> Members
         => field ??= nodes.ToLookup(n => (n.Parent, n.Field, n.Index));
 
-    private ILookup<(string ObjectPath, int Index), TraceTreeSnapshotNode> Paths
-        => field ??= nodes.ToLookup(n => (n.ObjectPath, n.Index));
+    private ILookup<(long PathRoot, string ObjectPath, int Index), TraceTreeSnapshotNode> Paths
+        => field ??= nodes.ToLookup(n => (n.PathRoot, n.ObjectPath, n.Index));
 
     private ILookup<long, TraceTreeSnapshotNode> Children => field ??= nodes.ToLookup(n => n.Parent);
 
@@ -24,7 +24,7 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
 
     public List<TraceTreeWatchChain> GetWatchChains(TraceTreeBreakpoint breakpoint)
     {
-        var owners = Paths[(breakpoint.ObjectPath, breakpoint.ObjectIndex)].DistinctBy(n => n.Key);
+        var owners = Paths[(breakpoint.PathRoot, breakpoint.ObjectPath, breakpoint.ObjectIndex)].DistinctBy(n => n.Key);
 
         if (breakpoint.BreakpointType == TraceTreeBreakpointType.Object)
         {
@@ -90,8 +90,12 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
                           .Concat(node.EmptyFields.Select(f => (f, -1)))
                           .Distinct();
 
-    private TraceTreeWatchChain GetFrameChain(TraceTreeSnapshotNode owner, TraceTreeFrameWatch frame, string field)
+    private TraceTreeWatchChain GetFrameChain(TraceTreeSnapshotNode owner, TraceTreeFrameWatch called, string field)
     {
+        var frame = called.Function is null
+            ? called
+            : called with { CallPoint = field == called.ReturnField ? TraceTreeCallPoint.Return : TraceTreeCallPoint.Start };
+
         var watches = GetValueWatches(owner, field, -1);
 
         return owner.FieldOffsets.TryGetValue(field, out var offset) && owner.FieldLengths.TryGetValue(field, out var length)

@@ -140,6 +140,23 @@ public class SnapshotTreeViewModelTests
     }
 
     [Fact]
+    public void Calls_Turns_On_The_Current_Call_Of_Every_Class_That_Has_One_And_An_Object_Keeps_Its_Own_Choice()
+    {
+        Dictionary<string, bool> settings = new() { ["CQScanTopNew"] = true, ["CQScanSortNew"] = false };
+
+        bool IsVisible(string path, bool isCallsVisible, bool isClassOn)
+            => SnapshotTreeViewModel.IsObjectCurrentCallVisible(settings, path, isCallsVisible, isClassOn);
+
+        Assert.Equal((true, false, true, false, false, false),
+                     (IsVisible("CQScanTopNew", false, true),
+                      IsVisible("CQScanSortNew", true, true),
+                      IsVisible("CQScanProfileNew", true, true),
+                      IsVisible("CQScanProfileNew", false, true),
+                      IsVisible("CXStmtQuery", true, false),
+                      IsVisible("CQScanSortNew", false, true)));
+    }
+
+    [Fact]
     public void Only_A_Tab_Of_One_Embedded_Object_Closes_That_Object()
     {
         List<TraceTreeSnapshotNode> nodes =

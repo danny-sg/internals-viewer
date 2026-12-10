@@ -99,10 +99,23 @@
                                     BorderThickness="0">
                         <DropDownButton.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <ToggleMenuFlyoutItem Text="Output"
+                                                      IsChecked="{x:Bind ViewModel.IsOutputVisible, Mode=TwoWay}" />
+                                <ToggleMenuFlyoutItem Text="Calls"
+                                                      IsChecked="{x:Bind ViewModel.IsCurrentCallVisible, Mode=TwoWay, FallbackValue=False}" />
                                 <ToggleMenuFlyoutItem Text="Value Changes"
                                                       IsChecked="{x:Bind ViewModel.IsChangeVisible, Mode=TwoWay}" />
                                 <ToggleMenuFlyoutItem Text="Data Changes"
                                                       IsChecked="{x:Bind ViewModel.IsDataChangeVisible, Mode=TwoWay}" />
+                                <MenuFlyoutSeparator/>
+                                <ToggleMenuFlyoutItem Text="Activity Bar"
+                                                      IsChecked="{x:Bind ViewModel.IsActivityVisible, Mode=OneWay}"
+                                                      Click="OnActivityBarClick" />
+                                <ToggleMenuFlyoutItem Text="Offsets"
+                                                      IsChecked="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"
+                                                      Click="OnOffsetsClick" />
+                                <MenuFlyoutItem Text="Reset All"
+                                                Click="OnResetAllClick" />
                             </MenuFlyout>
                         </DropDownButton.Flyout>
                     </DropDownButton>
@@ -182,6 +195,14 @@
                     </SplitButton>
                 </AppBarElementContainer>
             </CommandBar>
+
+            <snapshotTree:SnapshotTreeTemplateButton Grid.Column="3"
+                                                     Content="Templates"
+                                                     Margin="0,0,8,0"
+                                                     VerticalAlignment="Center"
+                                                     FontSize="12"
+                                                     Background="Transparent"
+                                                     BorderThickness="0"/>
         </Grid>
 
         <queryTree:QueryTreeControl x:Name="TreeControl"

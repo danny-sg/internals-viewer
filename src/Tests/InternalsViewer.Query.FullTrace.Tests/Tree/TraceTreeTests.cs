@@ -7,6 +7,7 @@ using InternalsViewer.Query.FullTrace.Tree;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Templates;
 using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
@@ -156,6 +157,10 @@ public class TraceTreeTests
     private const ulong SearchInfo = 0x1F4_0006_6000;
 
     private const ulong SecondSearchInfo = SearchInfo + 0x100;
+
+    private const ulong LockResource = 0x1F4_0006_8000;
+
+    private const int LockResourceOffset = 0x200;
 
     private const ulong BTreeManager = 0x1F4_0003_E000;
 
@@ -2798,6 +2803,16 @@ public class TraceTreeTests
         Assert.Equal(("Handler,", 0, string.Empty), (string.Join(",", load.Headings), load.Cells.Count, load.Detail));
     }
 
+    [Fact]
+    public void A_Template_Turns_A_Table_Column_Off_For_Its_Class()
+    {
+        var fields = GetTemplateFields("Hide|CXCodeInst|Operand", "Hide|CXCodeInst|Stack");
+
+        var load = BuildInstructions().GetSnapshot(At(10), fields: fields).Nodes.Single(n => n.Address == Instructions);
+
+        Assert.Equal(("Handler,", 0, string.Empty), (string.Join(",", load.Headings), load.Cells.Count, load.Detail));
+    }
+
     private static TraceTree BuildInstructions()
     {
         var store = Build([Block(Compiled, 0x80, 1), Block(Instructions, 5 * InstructionSize, 1)],
@@ -4201,7 +4216,67 @@ public class TraceTreeTests
         Assert.Equal(isVisible, nodes.Exists(n => n.Name == "TestLockOwner"));
     }
 
-    private static TraceTree BuildLockOwner(bool isModeSet)
+    [Theory]
+    [InlineData("Show Class|TestLockOwner", true)]
+    [InlineData("Show Class|TestPageHandle", false)]
+    [InlineData("Show|TestFragment|Row Lock Owner", true)]
+    [InlineData("Show|TestHeapRow|Row Lock Owner", false)]
+    public void A_Template_Turns_On_The_Fields_Its_Rules_Match(string rule, bool isVisible)
+    {
+        var nodes = BuildLockOwner(isModeSet: false).GetSnapshot(At(160), 2, GetTemplateFields(rule)).Nodes;
+
+        Assert.Equal(isVisible, nodes.Exists(n => n.Name == "TestLockOwner"));
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("Show Class|TestLockOwner", true)]
+    public void A_Template_That_Shows_A_Class_Turns_On_An_Optional_Field_Leading_To_It(string rule, bool isVisible)
+    {
+        var nodes = BuildLockOwner(true, "Field|TestFragment|Row Lock Owner|Optional").GetSnapshot(At(160), 2, GetTemplateFields(rule))
+                                                                                     .Nodes;
+
+        Assert.Equal(isVisible, nodes.Exists(n => n.Name == "TestLockOwner"));
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("Expand|TestLockOwner", false)]
+    [InlineData("Expand|TestLock", true)]
+    public void A_Template_Expands_The_Rows_Leading_To_A_Class_It_Expands(string rule, bool isCollapsed)
+    {
+        var owner = BuildLockOwner(isModeSet: true).GetSnapshot(At(160), 2, GetTemplateFields(rule))
+                                                   .Nodes.Single(n => n.Name == "TestLockOwner");
+
+        Assert.Equal(isCollapsed, owner.IsCollapsed);
+    }
+
+    [Fact]
+    public void A_Field_Turned_Off_On_One_Object_Stays_Off_When_A_Template_Turns_It_On_For_Its_Class()
+    {
+        var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>(),
+                                         new Dictionary<string, IReadOnlySet<string>>(),
+                                         objectHidden: new Dictionary<string, IReadOnlySet<string>>
+                                         {
+                                             ["Off"] = new HashSet<string> { "Row Lock Owner" }
+                                         },
+                                         templates: GetTemplateLayer("Show Class|TestLockOwner")).Bind(BuildLockOwner(isModeSet: false));
+
+        Assert.Equal((false, true, true),
+                     (fields.IsShown("Off", "TestFragment", "Row Lock Owner"),
+                      fields.IsShown("On", "TestFragment", "Row Lock Owner"),
+                      fields.IsShown("On", "TestFragment", "Page Lock Owner")));
+    }
+
+    private static TraceTreeFields GetTemplateFields(params string[] rules)
+        => new(new Dictionary<string, IReadOnlySet<string>>(),
+               new Dictionary<string, IReadOnlySet<string>>(),
+               templates: GetTemplateLayer(rules));
+
+    private static TraceTreeTemplateLayer GetTemplateLayer(params string[] rules)
+        => new([.. rules.Where(r => r.Length > 0).Select(r => TraceTreeTemplateFile.ReadRule(r)!)]);
+
+    private static TraceTree BuildLockOwner(bool isModeSet, params string[] rules)
     {
         const ulong HeapRow = 0x1F4_0003_8000;
 
@@ -4227,7 +4302,7 @@ public class TraceTreeTests
                                GetRunStages(),
                                [Construct(Iterator, "TestFetchScan", 140)],
                                (a, _) => classes.GetValueOrDefault(a),
-                               definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
+                               definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules, .. rules]));
     }
 
     [Fact]
@@ -6334,6 +6409,22 @@ public class TraceTreeTests
         Assert.Equal([At(164), At(178)], GetBreakpointHits(tree, nodes, search, "Is Key Found", At(161)));
     }
 
+    [Fact]
+    public void A_Breakpoint_On_A_Stack_Object_Is_The_Same_Breakpoint_When_Its_Address_Changes()
+    {
+        var tree = BuildBTreeManager([new(BTreeManager, "Search", SearchInfo, At(162), At(172)),
+                                      new(BTreeManager, "Search", SecondSearchInfo, At(176), At(186))]);
+
+        var (first, second) = (GetSearch(165), GetSearch(180));
+
+        Assert.Equal((SearchInfo, SecondSearchInfo, true),
+                     (first.Address,
+                      second.Address,
+                      TraceTreeBreakpoint.Create(first, "Is Key Found", -1) == TraceTreeBreakpoint.Create(second, "Is Key Found", -1)));
+
+        TraceTreeSnapshotNode GetSearch(ulong at) => tree.GetSnapshot(At(at), 2).Nodes.Single(n => n.Field == "Search");
+    }
+
     private static TraceTreeFields ShowArgument { get; } =
         new(new Dictionary<string, IReadOnlySet<string>> { [HandleRoot] = new HashSet<string> { "Argument 2" } },
             new Dictionary<string, IReadOnlySet<string>>());
@@ -6367,7 +6458,153 @@ public class TraceTreeTests
     }
 
     [Fact]
-    public void A_Breakpoint_On_A_Call_Row_Stops_Where_Each_Call_Starts_And_Returns()
+    public void A_Lock_Resource_Field_Reads_As_What_It_Locks()
+    {
+        var store = MemoryHistoryStoreHelper.Build([Block(Iterator, 0x308, 140)],
+                                                   [(150, Iterator + LockResourceOffset, GetLockResourceBytes(6, 0x188, 0x1, 0x0))])
+                                            .WithTestLayout($"TestFetchScan|Lock Resource|0x{LockResourceOffset:X}|16|LockResource||");
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   GetRunStages(),
+                                   [Construct(Iterator, "TestFetchScan", 140)],
+                                   (_, _) => null,
+                                   definition: Rules([.. RunStageRules, "Field|TestFetchScan|Lock Resource|Property"]));
+
+        var scan = tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Name == "TestFetchScan");
+
+        Assert.Equal("Page (1:392)", scan.Properties.Single(p => p.Name == "Lock Resource").Value);
+    }
+
+    [Fact]
+    public void A_Display_Field_Marks_Its_Property_As_The_One_To_Display()
+    {
+        var store = MemoryHistoryStoreHelper.Build([Block(Iterator, 0x308, 140)],
+                                                   [(150, Iterator + LockResourceOffset, GetLockResourceBytes(6, 0x188, 0x1, 0x0)),
+                                                    (150, Iterator + 0x100, BitConverter.GetBytes(7L))])
+                                            .WithTestLayout($"TestFetchScan|Lock Resource|0x{LockResourceOffset:X}|16|LockResource||",
+                                                            "TestFetchScan|Row Count|0x100|8|Number||");
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   GetRunStages(),
+                                   [Construct(Iterator, "TestFetchScan", 140)],
+                                   (_, _) => null,
+                                   definition: Rules([.. RunStageRules,
+                                                      "Field|TestFetchScan|Lock Resource|Property,Display",
+                                                      "Field|TestFetchScan|Row Count|Property"]));
+
+        var scan = tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Name == "TestFetchScan");
+
+        Assert.Equal("Lock Resource:True,Row Count:False", string.Join(",", scan.Properties.Select(p => $"{p.Name}:{p.IsDisplay}")));
+    }
+
+    [Fact]
+    public void A_Call_Argument_That_Points_To_A_Lock_Resource_Reads_As_What_It_Locks()
+    {
+        const string Lock = "TestFetchScan::Lock";
+
+        var store = Build([Block(Iterator, 0x308, 140), Block(LockResource, 0x10, 140)],
+                          [(150, Iterator + 0x2F8, BitConverter.GetBytes(1)),
+                           (150, LockResource, GetLockResourceBytes(9, 0x4A21, 0x2B0001, 0x0))]);
+
+        var call = new TraceTreeCall(Iterator,
+                                     Lock,
+                                     new TracePoint(At(162), 0),
+                                     new TracePoint(At(172), 0),
+                                     [new("1", "LockRes const *", LockResource)],
+                                     null);
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   GetRunStages(),
+                                   [Construct(Iterator, "TestFetchScan", 140)],
+                                   (_, _) => null,
+                                   definition: Rules([.. RunStageRules,
+                                                      $"Call|TestFetchScan|Lock|{Lock}",
+                                                      $"Parameter|{Lock}|1|Resource",
+                                                      $"Field|{Lock}|Resource|Property"]),
+                                   calls: GetCallMap([call]));
+
+        var node = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Field == "Lock");
+
+        Assert.Equal("RID (1:18977:43)", node.Properties.Single(p => p.Name == "Resource").Value);
+    }
+
+    [Fact]
+    public void A_Call_Box_Is_Marked_As_A_Call_With_The_Call_Tree_Node_Of_Its_Call()
+    {
+        const string Lock = "TestFetchScan::Lock";
+
+        var store = Build([Block(Iterator, 0x308, 140), Block(LockResource, 0x10, 140)],
+                          [(150, Iterator + 0x2F8, BitConverter.GetBytes(1))]);
+
+        var call = new TraceTreeCall(Iterator,
+                                     Lock,
+                                     new TracePoint(At(162), 0),
+                                     new TracePoint(At(172), 0),
+                                     [new("1", "LockRes const *", LockResource)],
+                                     null)
+        {
+            ReplayNodeIndex = 7
+        };
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   GetRunStages(),
+                                   [Construct(Iterator, "TestFetchScan", 140)],
+                                   (_, _) => null,
+                                   definition: Rules([.. RunStageRules,
+                                                      $"Call|TestFetchScan|Lock|{Lock}",
+                                                      $"Parameter|{Lock}|1|Resource",
+                                                      $"Field|{Lock}|Resource|Property"]),
+                                   calls: GetCallMap([call]));
+
+        var nodes = tree.GetSnapshot(At(165), 2).Nodes;
+
+        var box = nodes.Single(n => n.Field == "Lock");
+
+        var owner = nodes.Single(n => n.Key == box.Parent);
+
+        Assert.Equal((true, 7, false, -1), (box.IsCall, box.CallReplayNodeIndex, owner.IsCall, owner.CallReplayNodeIndex));
+    }
+
+    [Fact]
+    public void A_Display_Field_Marks_A_Call_Argument_As_The_One_To_Display()
+    {
+        const string Lock = "TestFetchScan::Lock";
+
+        var store = Build([Block(Iterator, 0x308, 140), Block(LockResource, 0x10, 140)],
+                          [(150, Iterator + 0x2F8, BitConverter.GetBytes(1))]);
+
+        var call = new TraceTreeCall(Iterator,
+                                     Lock,
+                                     new TracePoint(At(162), 0),
+                                     new TracePoint(At(172), 0),
+                                     [new("1", "LockRes const *", LockResource)],
+                                     null);
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   GetRunStages(),
+                                   [Construct(Iterator, "TestFetchScan", 140)],
+                                   (_, _) => null,
+                                   definition: Rules([.. RunStageRules,
+                                                      $"Call|TestFetchScan|Lock|{Lock}",
+                                                      $"Parameter|{Lock}|1|Resource",
+                                                      $"Field|{Lock}|Resource|Property,Display"]),
+                                   calls: GetCallMap([call]));
+
+        var box = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Field == "Lock");
+
+        Assert.True(box.Properties.Single(p => p.Name == "Resource").IsDisplay);
+    }
+
+    [Theory]
+    [InlineData("Status", "172,186")]
+    [InlineData("Traversal Mode", "162,176")]
+    public void A_Breakpoint_On_A_Call_Row_Stops_Where_Each_Call_Returns_Its_Value_Or_Starts_With_Its_Argument(string field,
+                                                                                                             string expected)
     {
         var tree = BuildBTreeManager(calls: [GetHandleRoot(162, 172), GetHandleRoot(176, 186)], rules: CallRules);
 
@@ -6375,7 +6612,58 @@ public class TraceTreeTests
 
         var call = nodes.Single(n => n.Field == "Root");
 
-        Assert.Equal([At(162), At(172), At(176), At(186)], GetBreakpointHits(tree, nodes, call, "Status", At(161)));
+        Assert.Equal(expected, string.Join(",", GetBreakpointHits(tree, nodes, call, field, At(161)).Select(p => p.Sequence)));
+    }
+
+    [Fact]
+    public void A_Breakpoint_On_A_Call_Row_Stops_Only_At_Calls_On_The_Object_Its_Box_Belongs_To()
+    {
+        const string Lock = "TestFetchScan::Lock";
+
+        const ulong OtherIterator = 0x1F4_0007_0000;
+
+        var store = Build([Block(Iterator, 0x308, 140), Block(OtherIterator, 0x308, 140)],
+                          [(150, Iterator + 0x2F8, BitConverter.GetBytes(1)), (150, OtherIterator + 0x2F8, BitConverter.GetBytes(1))]);
+
+        List<TraceTreeCall> calls =
+        [
+            new(Iterator, Lock, new TracePoint(At(162), 0), new TracePoint(At(172), 0), [new("1", "int", 3)], null),
+            new(OtherIterator, Lock, new TracePoint(At(176), 0), new TracePoint(At(186), 0), [new("1", "int", 4)], null)
+        ];
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   GetRunStages(),
+                                   [Construct(Iterator, "TestFetchScan", 140), Construct(OtherIterator, "TestFetchScan", 140)],
+                                   (_, _) => null,
+                                   definition: Rules([.. RunStageRules,
+                                                      $"Call|TestFetchScan|Lock|{Lock}",
+                                                      $"Parameter|{Lock}|1|Mode",
+                                                      $"Field|{Lock}|Mode|Property"]),
+                                   calls: GetCallMap(calls));
+
+        var nodes = tree.GetSnapshot(At(161), 2).Nodes;
+
+        var (first, second) = (GetLock(Iterator), GetLock(OtherIterator));
+
+        Assert.Equal((false, "162"),
+                     (TraceTreeBreakpoint.Create(first, "Mode", -1) == TraceTreeBreakpoint.Create(second, "Mode", -1),
+                      string.Join(",", GetBreakpointHits(tree, nodes, first, "Mode", At(161)).Select(p => p.Sequence))));
+
+        TraceTreeSnapshotNode GetLock(ulong owner) => nodes.Single(n => n.Field == "Lock" && n.Parent == (long)owner);
+    }
+
+    [Fact]
+    public void A_Breakpoint_On_A_Call_Box_Stops_Where_Each_Call_Starts_And_Returns()
+    {
+        var tree = BuildBTreeManager(calls: [GetHandleRoot(162, 172), GetHandleRoot(176, 186)], rules: CallRules);
+
+        var nodes = tree.GetSnapshot(At(161), 2).Nodes;
+
+        var call = nodes.Single(n => n.Field == "Root");
+
+        Assert.Equal([At(162), At(172), At(176), At(186)],
+                     GetBreakpointHits(tree, nodes, TraceTreeBreakpoint.Create(call, TraceTreeBreakpointType.Object), At(161)));
     }
 
     [Theory]
@@ -6397,8 +6685,8 @@ public class TraceTreeTests
 
     [Theory]
     [InlineData(true, "Root")]
-    [InlineData(false, "Handle Root")]
-    public void A_Call_Is_Named_By_Its_Call_Line_Or_Else_By_The_Words_Of_Its_Method_Name(bool hasCallLine, string expected)
+    [InlineData(false, "HandleRoot")]
+    public void A_Call_Is_Named_By_Its_Call_Line_Or_Else_By_Its_Method_Name(bool hasCallLine, string expected)
     {
         var rules = CallRules.Where(r => hasCallLine || !r.StartsWith("Call|", StringComparison.Ordinal)).ToArray();
 
@@ -6407,6 +6695,22 @@ public class TraceTreeTests
         Assert.Equal((expected, expected),
                      (tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.LayoutClass == HandleRoot).Field,
                       tree.GetCallFields("TestBTreeManager").Single(c => c.Function == HandleRoot).Field));
+    }
+
+    [Fact]
+    public void A_Caller_Call_Is_Named_By_Its_Caller_Call_Line()
+    {
+        const string LockFunction = "TestBTreeManager::lck_testInternal";
+
+        var tree = BuildBTreeManager(calls: [new TraceTreeCall(BTreeManager,
+                                                               LockFunction,
+                                                               new TracePoint(At(162), 0),
+                                                               new TracePoint(At(172), 0),
+                                                               [],
+                                                               null)],
+                                     rules: ["Caller Call|*lck_test*|Test Lock"]);
+
+        Assert.Equal("Test Lock", tree.GetCallFields("TestBTreeManager").Single(c => c.Function == LockFunction).Field);
     }
 
     [Fact]
@@ -6575,8 +6879,14 @@ public class TraceTreeTests
                                                          TraceTreeSnapshotNode node,
                                                          string field,
                                                          TracePosition at)
+        => GetBreakpointHits(tree, nodes, TraceTreeBreakpoint.Create(node, field, -1), at);
+
+    private static List<TracePosition> GetBreakpointHits(TraceTree tree,
+                                                         List<TraceTreeSnapshotNode> nodes,
+                                                         TraceTreeBreakpoint breakpoint,
+                                                         TracePosition at)
     {
-        var paths = new TraceTreeWatchMap(nodes).GetWatchChains(TraceTreeBreakpoint.Create(node, field, -1))
+        var paths = new TraceTreeWatchMap(nodes).GetWatchChains(breakpoint)
                                                 .Select(c => tree.GetWatchPath(c, at))
                                                 .OfType<TraceTreeWatchPath>()
                                                 .ToList();
@@ -6591,6 +6901,14 @@ public class TraceTreeTests
                new TracePoint(At(to), 0),
                [new("1", "int", 0), new("2", "int", 5)],
                new("Return", "int", 2));
+
+    private static byte[] GetLockResourceBytes(byte resourceType, uint resource0, uint resource1, uint resource2)
+        => [.. BitConverter.GetBytes(resource0),
+            .. BitConverter.GetBytes(resource1),
+            .. BitConverter.GetBytes(resource2),
+            .. BitConverter.GetBytes((ushort)5),
+            resourceType,
+            0];
 
     private static TraceTree BuildBTreeManager(List<TraceTreeLocal>? locals = null,
                                                List<TraceTreeCall>? calls = null,

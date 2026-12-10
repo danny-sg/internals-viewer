@@ -23,6 +23,7 @@ using InternalsViewer.Query.FullTrace.Locators.Values;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Tree.Snapshots;
 
@@ -666,10 +667,10 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private bool IsFrameField(Item item, IReadOnlyList<string> ownerClasses, string field)
         => item.Call is not null || Definition.GetLocal(ownerClasses, field) is not null;
 
-    private List<TraceTreeProperty> GetCallProperties(Item item, TraceTreeCall call)
-        => [.. GetSelectedParameters(item.ObjectPath, call.Function).Select(p => GetCallProperty(item, call, p.Parameter, p.Name))];
+    private List<TraceTreeProperty> GetCallProperties(Item item, TraceTreeCall call, IReadOnlyList<string> classes)
+        => [.. GetSelectedParameters(item.ObjectPath, call.Function).Select(p => GetCallProperty(item, call, classes, p.Parameter, p.Name))];
 
-    private TraceTreeProperty GetCallProperty(Item item, TraceTreeCall call, string parameter, string name)
+    private TraceTreeProperty GetCallProperty(Item item, TraceTreeCall call, IReadOnlyList<string> classes, string parameter, string name)
     {
         var argument = GetArgument(call, parameter);
 
@@ -677,7 +678,10 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                      argument is { } value && IsArgumentVisible(item, call, value)
                                          ? GetArgumentText(call.Function, value)
                                          : string.Empty,
-                                     Address: argument is { } pointer && IsArgumentPointer(pointer) ? pointer.Value : null);
+                                     Address: argument is { } pointer && IsArgumentPointer(pointer) ? pointer.Value : null)
+        {
+            IsDisplay = Definition.IsDisplay(classes, name)
+        };
     }
 
     private IEnumerable<(string Parameter, string Name)> GetSelectedParameters(string objectPath, string function)
@@ -714,7 +718,25 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private string GetArgumentText(string function, TraceTreeArgument argument)
         => Definition.GetParameter(function, argument.Parameter)?.Format is { } format
             ? format.GetText(Layout, argument.Value)
-            : ArgumentValue.Decode(argument.Type, argument.Value) ?? ArgumentValue.Format(argument.Type, argument.Value);
+            : GetLockResourceArgumentText(argument)
+              ?? ArgumentValue.Decode(argument.Type, argument.Value)
+              ?? ArgumentValue.Format(argument.Type, argument.Value);
+
+    private string? GetLockResourceArgumentText(TraceTreeArgument argument)
+        => IsArgumentPointer(argument)
+           && Layout.LockResource is { } lockResource
+           && ArgumentValue.GetPointeeClass(argument.Type) == lockResource.ClassName
+            ? GetLockResourceText(argument.Value, GetKnownSize(lockResource.ClassName))
+            : null;
+
+    private string? GetLockResourceText(ulong address, int length)
+    {
+        var bytes = new byte[length];
+
+        var count = Memory.Read(address, bytes);
+
+        return LockResourceText.GetText(Layout, bytes.AsSpan(0, count), tree);
+    }
 
     private void LinkCallArguments()
     {
@@ -2488,7 +2510,13 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 FieldLengths = GetFieldLengths(item.LayoutClass),
                 Watch = item.Watch ?? GetWatch(item.Address, GetKnownSize(item.LayoutClass), Released.GetValueOrDefault(item.Key, SnapshotPosition)),
                 FrameWatch = field is not null && parent is not null && IsFrameField(item, parentClasses, field)
-                    ? new TraceTreeFrameWatch(field, GetFrameOwners(parent)) { Function = item.Call?.Function }
+                    ? new TraceTreeFrameWatch(field, GetFrameOwners(parent))
+                    {
+                        Function = item.Call?.Function,
+                        ReturnField = item.Call is { } call
+                            ? Tree.GetParameterName(call.Function, TraceCallArgumentReader.ReturnParameter)
+                            : null
+                    }
                     : null,
                 GroupId = item.GroupId,
                 ChildGroups = item.ChildGroups,
@@ -2504,6 +2532,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 ObjectClass = item.ObjectClass,
                 LayoutClass = item.LayoutClass,
                 ObjectPath = item.ObjectPath,
+                PathRoot = GetPathRoot(item),
+                IsCall = item.Call is not null,
+                CallReplayNodeIndex = item.Call?.ReplayNodeIndex ?? -1,
                 NamingAddress = item.NamingAddress,
                 Links = [.. item.Links.Distinct()],
                 Fills = [.. item.Fills.Distinct().Where(t => !IsFilledThroughSender(item, t))],
@@ -2543,8 +2574,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 IsOwned = field is not null && (Definition.IsOwned(parentClasses, field) || Definition.IsOwned(classes)) || IsSent(item),
                 IsInput = field is not null && Definition.IsInput(parentClasses, field),
                 IsRight = field is not null && Definition.IsRight(parentClasses, field),
-                IsCollapsed = field is not null && (Definition.IsCollapsed(parentClasses, field) || Definition.IsCollapsed(classes)),
-                IsContainerCollapsed = item.Edge is { Field: { } name } edge && CollapsedFields.Contains((edge.Parent, name)),
+                IsCollapsed = field is not null
+                              && (Definition.IsCollapsed(parentClasses, field) || Definition.IsCollapsed(classes))
+                              && !IsExpanded(classes, parentClasses),
+                IsContainerCollapsed = item.Edge is { Field: { } name } edge
+                                       && CollapsedFields.Contains((edge.Parent, name))
+                                       && !IsExpanded(classes, parentClasses),
                 IsFromHeader = field is not null && Definition.IsFromHeader(parentClasses, field),
                 IsObjectLink = field is not null && Definition.IsObjectLink(parentClasses, field),
                 IsBottomRight = field is not null && Definition.IsBottomRight(parentClasses, field),
@@ -2687,7 +2722,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     }
 
     private List<TraceTreeProperty> GetProperties(Item item, IReadOnlyList<string> classes)
-        => item.Call is { } call ? GetCallProperties(item, call)
+        => item.Call is { } call ? GetCallProperties(item, call, classes)
            : item.Type == TraceTreeNodeType.Stage || item is { Type: TraceTreeNodeType.EmbeddedObject, IsNested: false }
             ? []
             : [.. Definition.GetProperties(classes).Concat(fields.GetShown(item.ObjectPath, item.LayoutClass)
@@ -2706,9 +2741,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                                                || fields.IsShown(item.ObjectPath, item.LayoutClass, p.Name)
                                                                || ((item.Address != 0 || IsWalk)
                                                                    && FindField(item.LayoutClass, p.Name) is not null))
-                                                   .SelectMany(p => GetFieldProperties(item, p.Name, p.Value))];
+                                                   .SelectMany(p => GetFieldProperties(item, classes, p.Name, p.Value))];
 
-    private List<TraceTreeProperty> GetFieldProperties(Item item, string field, string? value)
+    private List<TraceTreeProperty> GetFieldProperties(Item item, IReadOnlyList<string> classes, string field, string? value)
         => GetPointerArrayProperties(item, field)
            ?? [new TraceTreeProperty(field,
                                      value ?? string.Empty,
@@ -2717,6 +2752,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                      Page: GetPage(item, field))
                {
                    IsMember = FindField(item.LayoutClass, field) is { Structure: not null },
+                   IsDisplay = Definition.IsDisplay(classes, field),
                    ValueType = IsPageField(item, field) ? TraceTreeValueType.Page : TraceTreeValueType.Text
                }];
 
@@ -3315,6 +3351,11 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             return WideTextReader.Read(Memory, ReadPointer(fieldAddress));
         }
 
+        if (field.Decoder == MemoryFieldDecoder.LockResource)
+        {
+            return GetLockResourceText(fieldAddress, field.Length);
+        }
+
         if (!field.IsNumber || !TryReadNumber(fieldAddress, field.Length, out var value))
         {
             return null;
@@ -3354,6 +3395,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     }
 
     private IReadOnlyList<string> GetRuleClasses(string className) => tree.GetRuleClasses(className);
+
+    private bool IsExpanded(IReadOnlyList<string> classes, IReadOnlyList<string> parentClasses)
+        => fields.Templates.IsExpanded(classes) || fields.Templates.IsExpanded(parentClasses);
 
     private MemoryField? FindField(string className, string name) => GetFields(className).Find(f => f.Name == name);
 
@@ -3409,6 +3453,18 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         => GetLinkKey(owner, field.Offset * MaximumElements + Math.Max(index, 0), 0);
 
     private string GetObjectPath(Item owner, string field) => tree.GetObjectPath(owner.ObjectPath, field);
+
+    private static long GetPathRoot(Item item)
+    {
+        var root = item;
+
+        while (root.Owner is { } owner)
+        {
+            root = owner;
+        }
+
+        return root.Key;
+    }
 
     private static long GetLinkKey(long owner, int offset, ulong address)
     {

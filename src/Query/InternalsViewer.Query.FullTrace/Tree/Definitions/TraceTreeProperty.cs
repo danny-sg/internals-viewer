@@ -20,5 +20,7 @@ public sealed record TraceTreeProperty(string Name,
 
     public bool IsMember { get; init; }
 
+    public bool IsDisplay { get; init; }
+
     public TraceTreeWatch? Watch { get; init; }
 }

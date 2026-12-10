@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Windows.UI;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -12,7 +13,7 @@ public sealed class QueryTreeRow
 
     public QueryTreeOuterLabel[] OuterLabels { get; set; } = [];
 
-    public required string Name { get; init; }
+    public required string Name { get; set; }
 
     public string Detail { get; set; } = string.Empty;
 
@@ -44,7 +45,7 @@ public sealed class QueryTreeRow
 
     public bool IsData { get; init; }
 
-    public bool IsValue { get; init; }
+    public bool IsValue { get; set; }
 
     public bool IsAddress { get; init; }
 
@@ -99,6 +100,10 @@ public sealed class QueryTreeRow
     public QueryTreeWatch? Watch { get; set; }
 
     public QueryTreeCurrentCall? CurrentCall { get; init; }
+
+    public Color? CallColour { get; set; }
+
+    public int CallDepth { get; set; }
 
     public string OffsetText => Offset is { } offset ? $"+0x{offset:X}" : string.Empty;
 

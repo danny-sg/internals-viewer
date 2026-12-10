@@ -40,7 +40,7 @@ TTD has no clock. A recording is a sequence of positions - a sequence number sha
 - With **Size to Fit** off, the Memory History lane keeps a scroll bar on its right, the **mouse wheel** over the lane scrolls through its blocks, and **Ctrl + mouse wheel** zooms there instead
 - **Drag** pans sideways, and a **middle-button drag** pans in both directions
 - **Shift + drag** draws a rectangle and zooms to it
-- **Shift + click** a bar to scope the chart to its function, or empty space to go back to the whole recording
+- **Shift + click** a bar to scope the chart to its function and trim the query to the call, or empty space to go back to the whole recording
 - **Double-click** a bar to zoom to it, or empty space to clear the selected call and operator
 - **Click a thread's name** in its header to expand that thread and collapse the others to their headers, and click it again to show them all. Clicking anywhere else along a header puts the [playhead](#playhead) there
 - **Mouse back and forward buttons**, anywhere in the Trace Timeline, go back and forward through the places the chart has jumped to, such as a clicked call, a followed link, **Zoom to** or a search match. Scrubbing the playhead and **Play** are not recorded
@@ -53,7 +53,7 @@ Right-clicking a bar gives:
 
 - **Zoom to** - only over a call. Zooms to the call under the pointer, as double-clicking it does, scrolls its thread into view and selects it
 - **Zoom to 100%** - wherever you right-click. Zooms back out to the whole recording
-- **Scope** - scopes the chart to the call's function, as **Shift + click** does - see [Scoping to a function](#scoping-to-a-function)
+- **Scope** - scopes the chart to the call's function and trims the query to the call, as **Shift + click** does - see [Scoping to a function](#scoping-to-a-function)
 - **Clear Scope** - only while the chart is scoped, wherever you right-click. Goes back to the whole recording
 - **Open Call Tree** - opens the [Call Tree](/docs/user-guide/query/CallStack) at the call's frame, with the call selected in the [Arguments](/docs/user-guide/query/CallStack#arguments) tab. Right-clicking empty space just opens the pane, and if it is already open its tab is selected
 
@@ -91,9 +91,11 @@ The Call Tree's [category filter](/docs/user-guide/query/CallStack#filtering-by-
 
 ## Scoping to a function
 
-**Shift + click** a bar, or right-click it and choose **Scope**, to scope the chart to its function. Only that function's calls and everything beneath them are drawn, zoomed to fit, so a function called from all over the query can be looked at on its own. Depths count from its outermost call, so a function that calls itself does not draw over itself. A thread that never ran the function - a parallel worker never runs beneath the coordinator's frames - shows what it was doing over the same trace positions instead.
+**Shift + click** a bar, or right-click it and choose **Scope**, to scope the chart to its function. Only that function's calls and everything beneath them are drawn, so a function called from all over the query can be looked at on its own. Depths count from its outermost call, so a function that calls itself does not draw over itself. A thread that never ran the function - a parallel worker never runs beneath the coordinator's frames - shows what it was doing over the same trace positions instead.
 
-**Shift + click** empty space, or choose **Clear Scope** from the right-click menu, to go back to the whole recording.
+Either way the query is also [trimmed](#trimming-the-query) to the call you clicked, from where it starts to where it returns, and the chart zooms to it.
+
+**Shift + click** empty space, or choose **Clear Scope** from the right-click menu, to go back to the whole recording. The trim stays until you remove it.
 
 ![The Trace Timeline scoped to CQScanTableScanNew::GetRow](/docs/user-guide/images/flame-chart-rooted-on-frame.png)
 

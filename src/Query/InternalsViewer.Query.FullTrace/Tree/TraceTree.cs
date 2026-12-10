@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using InternalsViewer.Internals.Helpers;
 using InternalsViewer.Internals.Metadata.Internals;
 using InternalsViewer.Query.FullTrace.Compilation;
 using InternalsViewer.Query.FullTrace.Memory.History;
@@ -10,6 +9,7 @@ using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
+using InternalsViewer.Query.FullTrace.Tree.Templates;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
@@ -165,6 +165,8 @@ public sealed partial class TraceTree : IMemoryNameLookup
     private ConcurrentDictionary<(int Block, int Offset), TracePosition> FirstWrites { get; } = new();
 
     private ConcurrentDictionary<string, List<(string Field, string Function)>> CallFields { get; } = new();
+
+    private ConcurrentDictionary<(string Signature, string ClassName), TraceTreeTemplateFields> TemplateFields { get; } = new();
 
     private ConcurrentDictionary<(string ClassName, string Field), string?> CallFunctions { get; } = new();
 
@@ -461,7 +463,7 @@ public sealed partial class TraceTree : IMemoryNameLookup
                                          MemoryHistoryLabelResolver? labels = null,
                                          TracePosition? flowsAfter = null)
     {
-        var shown = fields ?? TraceTreeFields.Default;
+        var shown = (fields ?? TraceTreeFields.Default).Bind(this);
 
         var snapshot = CreateBuilder(Clamp(position, root), root, shown, labels ?? Labels, flowsAfter, position).Build();
 
@@ -540,6 +542,13 @@ public sealed partial class TraceTree : IMemoryNameLookup
         => FirstWrites.TryGetValue((block, offset), out var position)
             ? position
             : FirstWrites.GetOrAdd((block, offset), FindFirstWrite(block, offset));
+
+    public TraceTreeTemplateFields GetTemplateFields(TraceTreeTemplateLayer templates, string className)
+        => templates.IsEmpty
+            ? TraceTreeTemplateFields.Empty
+            : TemplateFields.TryGetValue((templates.Signature, className), out var fields)
+                ? fields
+                : TemplateFields.GetOrAdd((templates.Signature, className), ReadTemplateFields(templates, className));
 
     public List<(string Field, string Function)> GetCallFields(string className)
         => CallFields.TryGetValue(className, out var fields)
@@ -738,6 +747,18 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     private bool IsRunTree(int root) => root != AllStages && Definition.GetStart(Stages[root].Name) is not null;
 
+    private TraceTreeTemplateFields ReadTemplateFields(TraceTreeTemplateLayer templates, string className)
+    {
+        var targets = Store.Layout.GetClassNames(className)
+                           .Select(Store.Layout.GetStructure)
+                           .SelectMany(s => s.Fields)
+                           .Where(f => (f.Target ?? f.Structure) is not null)
+                           .Select(f => (f.Name, GetRuleClasses(f.Target ?? f.Structure!)))
+                           .ToList();
+
+        return templates.GetFields(GetRuleClasses(className), targets);
+    }
+
     private List<string> ReadRuleClasses(string className)
         => [className, .. Store.Layout.GetClassNames(className).Where(n => n != className)];
 
@@ -777,7 +798,8 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
         return [.. classes.SelectMany(Calls.GetMethods)
                           .Distinct()
-                          .Select(f => (Field: Definition.GetCallField(classes, f) ?? GetMethodText(f), Function: f))
+                          .Select(f => (Field: Definition.GetCallField(classes, f) ?? Definition.GetCallerCallField(f) ?? GetMethodName(f),
+                                        Function: f))
                           .Where(c => names.Add(c.Field))];
     }
 
@@ -802,10 +824,10 @@ public sealed partial class TraceTree : IMemoryNameLookup
                         .Select(p => (p.Parameter, new TraceTreeFieldChoice(p.Name, properties.Contains(p.Name))))];
     }
 
-    private static string GetMethodText(string function)
+    private static string GetMethodName(string function)
         => SymbolHelper.FindClassMethodSeparator(function) is >= 0 and var separator
-            ? function[(separator + ScopeSeparator.Length)..].SplitCamelCase()
-            : function.SplitCamelCase();
+            ? function[(separator + ScopeSeparator.Length)..]
+            : function;
 
     private static TraceStage? GetExecution(TraceStage compile, IReadOnlyList<TraceStage> stages)
     {

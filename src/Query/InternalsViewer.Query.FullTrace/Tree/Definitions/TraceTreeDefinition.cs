@@ -160,11 +160,17 @@ internal sealed partial class TraceTreeDefinition
 
     private const int CallColumnCount = 4;
 
+    private const string CallerCallKey = "Caller Call";
+
+    private const int CallerCallColumnCount = 3;
+
     private const string ParameterKey = "Parameter";
 
     private const int ParameterColumnCount = 4;
 
     private const int FormattedParameterColumnCount = 5;
+
+    private const char WildcardCharacter = '*';
 
     private const string NameFromKey = "Name From";
 
@@ -314,6 +320,8 @@ internal sealed partial class TraceTreeDefinition
 
     public List<CallRule> Calls { get; } = [];
 
+    public List<CallerCallRule> CallerCalls { get; } = [];
+
     public List<PathRule> Paths { get; } = [];
 
     private static Lazy<TraceTreeDefinition> DefaultLazy { get; } = new(ReadDefault);
@@ -429,6 +437,8 @@ internal sealed partial class TraceTreeDefinition
     private Dictionary<string, RecordRule> Records { get; } = [];
 
     private Dictionary<(string Function, string Parameter), ParameterRule> Parameters { get; } = [];
+
+    private List<ParameterPatternRule> ParameterPatterns { get; } = [];
 
     private Dictionary<string, string> HashRows { get; } = [];
 
@@ -667,6 +677,8 @@ internal sealed partial class TraceTreeDefinition
 
     public bool IsCopy(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Copy);
 
+    public bool IsDisplay(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Display);
+
     public bool IsOrigin(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Origin);
 
     public bool IsBottomRight(IEnumerable<string> classNames, string field)
@@ -774,7 +786,12 @@ internal sealed partial class TraceTreeDefinition
     public string? GetCallField(IEnumerable<string> classNames, string function)
         => Calls.Find(c => c.Function == function && classNames.Contains(c.OwnerClass))?.Field;
 
-    public ParameterRule? GetParameter(string function, string parameter) => Parameters.GetValueOrDefault((function, parameter));
+    public bool IsCallerCall(string function) => CallerCalls.Exists(c => c.Function.Matches(function));
+
+    public string? GetCallerCallField(string function) => CallerCalls.Find(c => c.Function.Matches(function))?.Field;
+
+    public ParameterRule? GetParameter(string function, string parameter)
+        => Parameters.TryGetValue((function, parameter), out var rule) ? rule : FindParameter(function, parameter);
 
     public string? GetNamingField(TraceTreeNodeType type) => Nodes.Find(n => n.Type == type && n.NamingField is not null)?.NamingField;
 
@@ -1094,11 +1111,17 @@ internal sealed partial class TraceTreeDefinition
                 Calls.Add(new CallRule(columns[1], columns[2], columns[3]));
                 break;
 
+            case CallerCallKey when columns.Length == CallerCallColumnCount && columns[1].Length > 0 && columns[2].Length > 0:
+                CallerCalls.RemoveAll(c => c.Function.Text == columns[1]);
+
+                CallerCalls.Add(new CallerCallRule(GlobPattern.Parse(columns[1]), columns[2]));
+                break;
+
             case ParameterKey when columns.Length is ParameterColumnCount or FormattedParameterColumnCount:
-                Parameters[(columns[1], columns[2])] = new ParameterRule(columns[3],
-                                                                         columns.Length == FormattedParameterColumnCount
-                                                                             ? MemoryFieldFormat.Parse(columns[4])
-                                                                             : null);
+                AddParameter(columns[1],
+                             columns[2],
+                             new ParameterRule(columns[3],
+                                               columns.Length == FormattedParameterColumnCount ? MemoryFieldFormat.Parse(columns[4]) : null));
                 break;
 
             case NoFillKey when columns.Length == NoFillColumnCount:
@@ -1434,6 +1457,37 @@ internal sealed partial class TraceTreeDefinition
         return false;
     }
 
+    private void AddParameter(string function, string parameter, ParameterRule rule)
+    {
+        if (!function.Contains(WildcardCharacter))
+        {
+            Parameters[(function, parameter)] = rule;
+
+            return;
+        }
+
+        ParameterPatterns.RemoveAll(p => p.Function.Text == function && p.Parameter == parameter);
+
+        ParameterPatterns.Add(new ParameterPatternRule(GlobPattern.Parse(function), parameter, rule));
+    }
+
+    private ParameterRule? FindParameter(string function, string parameter)
+    {
+        ParameterPatternRule? found = null;
+
+        foreach (var pattern in ParameterPatterns)
+        {
+            if (pattern.Parameter == parameter
+                && pattern.Function.Matches(function)
+                && (found is null || pattern.Function.Score > found.Function.Score))
+            {
+                found = pattern;
+            }
+        }
+
+        return found?.Rule;
+    }
+
     private static T? Find<T>(Dictionary<string, T> rules, IEnumerable<string> classNames) where T : class
     {
         if (rules.Count == 0)
@@ -1649,6 +1703,8 @@ internal sealed partial class TraceTreeDefinition
 
     internal sealed record CallRule(string OwnerClass, string Field, string Function);
 
+    internal sealed record CallerCallRule(GlobPattern Function, string Field);
+
     internal sealed record ParameterRule(string Name, MemoryFieldFormat? Format);
 
     internal sealed record PathRule(string Name, string Class, string[] FieldPath, string Value);
@@ -1706,6 +1762,8 @@ internal sealed partial class TraceTreeDefinition
                                        string ThisField,
                                        string ReferenceClass,
                                        string Field);
+
+    private sealed record ParameterPatternRule(GlobPattern Function, string Parameter, ParameterRule Rule);
 
     private sealed record TemplateToken(string? Text, List<TemplateToken>? Optional, string? Absent, string[]? Keys);
 }

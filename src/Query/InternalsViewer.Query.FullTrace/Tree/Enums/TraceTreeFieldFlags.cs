@@ -16,5 +16,6 @@ internal enum TraceTreeFieldFlags
     Origin = 1 << 10,
     BottomRight = 1 << 11,
     Container = 1 << 12,
-    Copy = 1 << 13
+    Copy = 1 << 13,
+    Display = 1 << 14
 }

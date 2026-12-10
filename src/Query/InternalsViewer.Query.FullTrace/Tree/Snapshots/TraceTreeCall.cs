@@ -5,4 +5,7 @@ public sealed record TraceTreeCall(ulong Owner,
                                    TracePoint From,
                                    TracePoint To,
                                    List<TraceTreeArgument> Arguments,
-                                   TraceTreeArgument? Return);
+                                   TraceTreeArgument? Return)
+{
+    public int ReplayNodeIndex { get; init; } = -1;
+}

@@ -1173,6 +1173,14 @@ public sealed partial class QueryTreeControl
                 canvas.DrawRect(new SKRect(fillLeft, top, rect.Right, bottom), Paints.Fill);
             }
 
+            if (row.CallColour is { } callColour)
+            {
+                Paints.Fill.Color = new SKColor(callColour.R, callColour.G, callColour.B, callColour.A);
+
+                canvas.DrawRect(new SKRect(GetCellLeft(rect, columns, row.CallDepth), top, columns.GetLeftLine(row.CallDepth + 1), bottom),
+                                Paints.Fill);
+            }
+
             if (boxDepth >= 0)
             {
                 Paints.Fill.Color = Paints.Value;

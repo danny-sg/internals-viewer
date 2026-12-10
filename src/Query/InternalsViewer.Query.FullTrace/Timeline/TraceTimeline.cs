@@ -147,7 +147,7 @@ public sealed partial class TraceTimeline
         return null;
     }
 
-    public IReadOnlyList<TraceThreadStack> GetStack(TracePosition position)
+    public IReadOnlyList<TraceThreadStack> GetStack(TracePosition position, bool isReturnIncluded = false)
     {
         var stacks = new List<TraceThreadStack>();
 
@@ -158,6 +158,11 @@ public sealed partial class TraceTimeline
             foreach (var row in thread.Rows)
             {
                 var index = row.GetIndex(position);
+
+                if (index < 0 && isReturnIncluded)
+                {
+                    index = row.GetReturnIndex(position);
+                }
 
                 if (index >= 0)
                 {
@@ -247,20 +252,7 @@ public sealed partial class TraceTimeline
 
     public IEnumerable<(uint ThreadId, TraceSpan Span)> GetSpans(Func<CallTreeNode, bool> predicate)
     {
-        var isMatch = new bool[NodeCount];
-
-        var anyMatch = false;
-
-        for (var index = 0; index < isMatch.Length; index++)
-        {
-            if (GetNode(index) is { } node && predicate(node))
-            {
-                isMatch[index] = true;
-                anyMatch = true;
-            }
-        }
-
-        if (!anyMatch)
+        if (GetMatchingNodes(predicate) is not { } isMatch)
         {
             yield break;
         }
@@ -276,6 +268,36 @@ public sealed partial class TraceTimeline
                     if (replayNodeIndex >= 0 && replayNodeIndex < isMatch.Length && isMatch[replayNodeIndex])
                     {
                         yield return (thread.ThreadId, row.GetSpan(index));
+                    }
+                }
+            }
+        }
+    }
+
+    public IEnumerable<(uint ThreadId, TraceSpan Span, TraceSpan Caller)> GetCallerSpans(Func<CallTreeNode, bool> isCallee,
+                                                                                        Func<CallTreeNode, bool> isCaller)
+    {
+        if (GetMatchingNodes(isCallee) is not { } isMatch)
+        {
+            yield break;
+        }
+
+        foreach (var thread in Threads)
+        {
+            for (var depth = 1; depth < thread.Rows.Count; depth++)
+            {
+                var row = thread.Rows[depth];
+
+                for (var index = 0; index < row.Count; index++)
+                {
+                    var replayNodeIndex = row.GetReplayNodeIndex(index);
+
+                    if (replayNodeIndex >= 0
+                        && replayNodeIndex < isMatch.Length
+                        && isMatch[replayNodeIndex]
+                        && GetCaller(thread, depth, row.GetFromPosition(index), isCaller) is { } caller)
+                    {
+                        yield return (thread.ThreadId, row.GetSpan(index), caller);
                     }
                 }
             }
@@ -342,5 +364,38 @@ public sealed partial class TraceTimeline
         }
 
         return depth;
+    }
+
+    private bool[]? GetMatchingNodes(Func<CallTreeNode, bool> predicate)
+    {
+        var isMatch = new bool[NodeCount];
+
+        var anyMatch = false;
+
+        for (var index = 0; index < isMatch.Length; index++)
+        {
+            if (GetNode(index) is { } node && predicate(node))
+            {
+                isMatch[index] = true;
+                anyMatch = true;
+            }
+        }
+
+        return anyMatch ? isMatch : null;
+    }
+
+    private TraceSpan? GetCaller(TraceTimelineThread thread, int depth, TracePosition position, Func<CallTreeNode, bool> isCaller)
+    {
+        for (var outer = depth - 1; outer >= 0; outer--)
+        {
+            var row = thread.Rows[outer];
+
+            if (row.GetIndex(position) is >= 0 and var index && GetNode(row.GetReplayNodeIndex(index)) is { } node && isCaller(node))
+            {
+                return row.GetSpan(index);
+            }
+        }
+
+        return null;
     }
 }

@@ -24,6 +24,23 @@ public class TraceTreeWatchMapTests
     }
 
     [Fact]
+    public void The_Same_Field_On_The_Same_Path_From_Another_Root_Is_Another_Breakpoint()
+    {
+        var first = Node(1, 0x1000, 0, "Scanner", ("Page", 0x20, 4)) with { PathRoot = 0x1000 };
+
+        var second = Node(2, 0x2000, 1, "Scanner", ("Page", 0x20, 4)) with { PathRoot = 0x2000 };
+
+        var breakpoint = TraceTreeBreakpoint.Create(first, "Page", -1);
+
+        var chains = new TraceTreeWatchMap([first, second]).GetWatchChains(breakpoint);
+
+        Assert.Equal((false, true, false),
+                     (breakpoint == TraceTreeBreakpoint.Create(second, "Page", -1),
+                      chains.Exists(c => c.Watches.Contains(new TraceTreeWatch(0, 0x20, 4))),
+                      chains.Exists(c => c.Watches.Contains(new TraceTreeWatch(1, 0x20, 4)))));
+    }
+
+    [Fact]
     public void A_Value_Reached_Through_A_Pointer_Also_Watches_The_Pointer()
     {
         var scanner = Node(1, 0x1000, 0, "Scanner", ("Buffer", 0x10, 8));

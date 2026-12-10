@@ -93,6 +93,14 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
 
     private void OnTargetSelected(object? sender, QueryTreeSelection selection) => ViewModel?.SelectConfiguration(selection);
 
+    private void OnActivityBarClick(object sender, RoutedEventArgs e)
+        => ViewModel?.SetActivityVisible(((ToggleMenuFlyoutItem)sender).IsChecked);
+
+    private void OnOffsetsClick(object sender, RoutedEventArgs e)
+        => ViewModel?.SetOffsetVisible(((ToggleMenuFlyoutItem)sender).IsChecked);
+
+    private void OnResetAllClick(object sender, RoutedEventArgs e) => ViewModel?.ResetAll();
+
     private void OnRunInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
         => Invoke(ViewModel?.RunCommand, args);
 

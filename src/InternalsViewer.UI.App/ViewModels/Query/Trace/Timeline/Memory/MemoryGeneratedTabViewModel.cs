@@ -559,6 +559,21 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
         return bytes.ContainsAnyExcept((byte)0) ? $"0x{Convert.ToHexString(bytes[..Math.Min(length, MaximumBytesShown)])}" : string.Empty;
     }
 
+    private string? GetLockResourceCell(PlayheadMemoryViewModel owner, MemoryField field, ulong slot)
+    {
+        if (field.Decoder != MemoryFieldDecoder.LockResource
+            || owner.Data is not { } data
+            || slot < Address
+            || (int)(slot - Address) + field.Length > data.Length)
+        {
+            return null;
+        }
+
+        return LockResourceText.GetText(owner.History.Store.Layout,
+                                        data.AsSpan((int)(slot - Address), field.Length),
+                                        owner.History.Labels);
+    }
+
     private List<MemoryField> GetRowBufferFields(MemoryHistoryReader memory)
         => Scan is { } scan ? AccessorBindingLayout.GetRowBufferFields(AccessorBindingLayout.ReadScanColumns(memory, scan.Iterator)) : [];
 
@@ -597,7 +612,8 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                                      GetBytes,
                                                      owner.History.GetFunctionLabel,
                                                      GetTextCell,
-                                                     (field, _, value) => GetBitmapCell(owner, item, field, value),
+                                                     (field, slot, value) => GetBitmapCell(owner, item, field, value)
+                                                                             ?? GetLockResourceCell(owner, field, slot),
                                                      owner.History.Labels),
                                     item.Fields);
 

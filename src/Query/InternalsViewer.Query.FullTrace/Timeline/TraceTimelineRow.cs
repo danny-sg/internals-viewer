@@ -112,6 +112,13 @@ public sealed partial class TraceTimelineRow
         return index < Count && GetFromPosition(index) <= position ? index : -1;
     }
 
+    internal int GetReturnIndex(TracePosition position)
+    {
+        var index = GetLowerBound(Store.Tos, position, strict: false);
+
+        return index < Count && GetToPosition(index) == position ? index : -1;
+    }
+
     internal int GetIndex(TracePosition from, int replayNodeIndex, int callIndex)
     {
         var index = GetLowerBound(Store.Froms, from, strict: false);

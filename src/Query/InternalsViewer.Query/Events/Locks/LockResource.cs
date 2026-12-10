@@ -7,6 +7,14 @@ namespace InternalsViewer.Query.Events.Locks;
 /// </summary>
 public sealed record LockResource
 {
+    private const ulong ResourceMultiplier1 = 0x9E3779B97F4A7C15UL;
+
+    private const ulong ResourceMultiplier2 = 0xC2B2AE3D27D4EB4FUL;
+
+    private const int ResourceTypeShift = 5;
+
+    private const int SlotShift = 16;
+
     public LockResourceType ResourceType { get; init; }
 
     /// <summary>
@@ -47,4 +55,28 @@ public sealed record LockResource
     /// partition (the current scheduler's) - <see cref="Consolidation.LockPartitionCollapser"/>.
     /// </remarks>
     public int? LockPartition { get; init; }
+
+    public static LockResource Create(LockResourceType resourceType, ulong resource0, ulong resource1, ulong resource2)
+    {
+        var resource = new LockResource
+        {
+            ResourceType = resourceType,
+            Key = resource0
+                  ^ (resource1 * ResourceMultiplier1)
+                  ^ (resource2 * ResourceMultiplier2)
+                  ^ ((ulong)(int)resourceType << ResourceTypeShift)
+        };
+
+        return resourceType switch
+        {
+            LockResourceType.Object => resource with { ObjectId = (int)resource0, LockPartition = (int)resource2 },
+            LockResourceType.Page => resource with { PageAddress = new PageAddress((short)resource1, (int)resource0) },
+            LockResourceType.Rid => resource with
+            {
+                RowIdentifier = new RowIdentifier((short)resource1, (int)resource0, (ushort)(resource1 >> SlotShift))
+            },
+            LockResourceType.Key => resource with { KeyHash = LockEventParser.BuildKeyHash(resource1, resource2) },
+            _ => resource
+        };
+    }
 }

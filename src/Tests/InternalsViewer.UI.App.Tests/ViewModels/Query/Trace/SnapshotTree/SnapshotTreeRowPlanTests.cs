@@ -334,6 +334,84 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Call_Box_Comes_Straight_After_The_Current_Call_In_The_Colour_Of_Its_Call()
+    {
+        var plan = BuildCalls(Node(1, -1, Linked, "CQScanTopNew") with
+                              {
+                                  Properties = [new TraceTreeProperty("Top Count", "5")]
+                              },
+                              Node(2, 1, Embedded, "Lock", "Lock") with
+                              {
+                                  IsNested = true,
+                                  Properties = [new TraceTreeProperty("Resource Type", "RID")]
+                              },
+                              Node(3, 1, Embedded, "CQScanTopNew::GetRow", "Get Row") with
+                              {
+                                  IsNested = true,
+                                  IsCall = true,
+                                  Properties = [new TraceTreeProperty("Return Value", "Row")]
+                              });
+
+        var rows = plan.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.CurrentCall is not null}|{r.CallColour is not null}|{r.CallDepth}");
+
+        Assert.Equal("||True|False|0; Get Row|Return Value|False|True|0; |Top Count|False|False|0; Lock|Resource Type|False|False|0",
+                     string.Join("; ", rows));
+    }
+
+    [Theory]
+    [InlineData(false, "IAM Page||1:2850|True")]
+    [InlineData(true, "IAM Page|Page|1:2850|False; |Latch State|Keep Count 1|False")]
+    public void A_Nested_Object_Showing_Only_Its_Display_Property_Gives_The_Value_Its_Own_Label(bool hasLatchState, string expected)
+    {
+        List<TraceTreeProperty> properties = [new TraceTreeProperty("Page", "1:2850") { IsDisplay = true }];
+
+        if (hasLatchState)
+        {
+            properties.Add(new TraceTreeProperty("Latch State", "Keep Count 1"));
+        }
+
+        var plan = Build(Node(1, -1, Linked, "AllocationOrderPageScanner"),
+                         Node(2, 1, Embedded, "BUF", "IAM Page") with { IsNested = true, Properties = properties });
+
+        Assert.Equal(expected, string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.Detail}|{r.IsValue}")));
+    }
+
+    [Fact]
+    public void A_Nested_Object_Showing_Only_A_Property_That_Is_Not_Its_Display_One_Keeps_Its_Name()
+    {
+        var plan = Build(Node(1, -1, Linked, "AllocationOrderPageScanner"),
+                         Node(2, 1, Embedded, "BUF", "IAM Page") with
+                         {
+                             IsNested = true,
+                             Properties = [new TraceTreeProperty("Latch State", "Keep Count 1")]
+                         });
+
+        Assert.Equal("IAM Page|Latch State|Keep Count 1|False",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.Detail}|{r.IsValue}")));
+    }
+
+    [Fact]
+    public void A_Call_Box_Comes_First_Inside_An_Embedded_Object()
+    {
+        var plan = BuildCalls(Node(1, -1, Linked, "CQScanProfileNew"),
+                              Node(2, 1, Embedded, "Lock", "Lock"),
+                              Node(3, 2, Embedded, "LockRes", "Resource") with
+                              {
+                                  IsNested = true,
+                                  Properties = [new TraceTreeProperty("Type", "RID")]
+                              },
+                              Node(4, 2, Embedded, "Lock::Release", "Release") with
+                              {
+                                  IsNested = true,
+                                  IsCall = true,
+                                  Properties = [new TraceTreeProperty("Result", "0")]
+                              });
+
+        Assert.Equal("|Lock|False|0; Release|Result|True|1; Resource|Type|False|0",
+                     string.Join("; ", plan.Rows[1].Skip(1).Select(r => $"{r.Label}|{r.Name}|{r.CallColour is not null}|{r.CallDepth}")));
+    }
+
+    [Fact]
     public void A_Wrapped_Iterator_Lists_Its_Properties_Before_Its_Fields()
     {
         var plan = Build(Node(1, -1, Linked, "CQScanProfileNew"),
@@ -1055,6 +1133,17 @@ public class SnapshotTreeRowPlanTests
                                                Detail = name is null ? n.Detail : n.Value ?? n.Title,
                                                Depth = depth
                                            });
+
+    private static SnapshotTreeRowPlan BuildCalls(params TraceTreeSnapshotNode[] nodes)
+        => SnapshotTreeRowPlan.Build(nodes,
+                                     (n, depth, index, name) => new QueryTreeRow
+                                     {
+                                         Index = index ?? string.Empty,
+                                         Name = name ?? n.Title,
+                                         Depth = depth
+                                     },
+                                     getCurrentCall: n => n.Key == 1 ? new QueryTreeCurrentCall("GetRow", null) : null,
+                                     getCallColour: n => n.IsCall ? Windows.UI.Color.FromArgb(255, 200, 220, 240) : null);
 
     private static SnapshotTreeRowPlan BuildWatched(List<string> toggled, params TraceTreeSnapshotNode[] nodes)
         => SnapshotTreeRowPlan.Build(nodes,
