@@ -201,6 +201,7 @@
                                     </MenuFlyoutItem.KeyboardAccelerators>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutItem Text="Call Stack"
+                                                KeyboardAcceleratorTextOverride="Alt+6"
                                                 Command="{x:Bind ViewModel.ShowCallStackCommand}"
                                                 Visibility="{x:Bind ViewModel.Layout.IsTrace, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <MenuFlyoutItem.KeyboardAccelerators>

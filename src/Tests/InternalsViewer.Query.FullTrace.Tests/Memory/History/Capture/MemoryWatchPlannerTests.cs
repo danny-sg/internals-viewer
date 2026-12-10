@@ -1,6 +1,7 @@
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Helpers;
+using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture;
@@ -16,6 +17,8 @@ public class MemoryWatchPlannerTests
     private const ulong HandOut = 0x7FFD_51B0_14E0;
 
     private const ulong Allocator = 0x7FFD_4DC0_1000;
+
+    private const ulong InnerAllocator = 0x7FFD_4DC0_2000;
 
     private const ulong Owner = 0x2A7_3270_C7C0;
 
@@ -52,6 +55,34 @@ public class MemoryWatchPlannerTests
     }
 
     [Fact]
+    public void A_Pool_Block_Released_Before_It_Is_Handed_Out_Again_Ends_At_Its_Release()
+    {
+        var store = Build([Call(10, Owner)]);
+
+        List<MemoryBlock> pools = [new(Owner, OwnerSize, Thread, At(10), At(15)),
+                                   new(Owner, OwnerSize, Thread, At(30), TracePosition.Unknown)];
+
+        var allocations = MemoryWatchPlanner.GetAllocations(store, [], pools: pools);
+
+        Assert.Equal([(At(10), At(15)), (At(30), TracePosition.Unknown)],
+                     allocations.Select(a => (a.Block.FromPosition, a.Block.ToPosition)));
+    }
+
+    [Fact]
+    public void A_Released_Pool_Block_The_Trace_Allocated_Keeps_Its_Allocation()
+    {
+        var store = Build([Call(10, Owner)], [Call(4, Owner, node: 1, size: OwnerSize)]);
+
+        var function = new AllocationFunction(Allocator, AllocationOperation.AllocateArray, 0, -1, 1);
+
+        List<MemoryBlock> pools = [new(Owner, OwnerSize, Thread, At(10), At(15))];
+
+        var allocation = Assert.Single(MemoryWatchPlanner.GetAllocations(store, [function], pools: pools));
+
+        Assert.Equal((At(6), TracePosition.Unknown), (allocation.Block.FromPosition, allocation.Block.ToPosition));
+    }
+
+    [Fact]
     public void A_Pool_Block_The_Trace_Allocated_Keeps_Its_Allocation()
     {
         var store = Build([Call(10, Owner)], [Call(4, Owner, node: 1, size: OwnerSize)]);
@@ -61,6 +92,29 @@ public class MemoryWatchPlannerTests
         var allocation = Assert.Single(MemoryWatchPlanner.GetAllocations(store, [function], pools: GetPools(store)));
 
         Assert.Equal((Owner, At(6), true), (allocation.Block.Address, allocation.Block.FromPosition, allocation.IsArray));
+    }
+
+    [Fact]
+    public void A_Block_An_Inner_Allocator_Returned_First_Is_An_Array_When_Operator_New_Array_Returns_It()
+    {
+        var tree = new CallTree();
+
+        var outer = tree.AddCall(tree.Root, Resolved(Allocator, null, "operator new[]"), 1);
+
+        var inner = tree.AddCall(outer, Resolved(InnerAllocator, "CMemThread<CMemObj>", "Alloc"), 1);
+
+        var builder = new ReplayCallLog();
+
+        builder.AddChunk(Allocator, 0, TraceCallRowHelper.Chunk(Allocation(4, 8, node: 0)), 1);
+
+        builder.AddChunk(InnerAllocator, 0, TraceCallRowHelper.Chunk(Allocation(5, 7, node: 1)), 1);
+
+        AllocationFunction[] functions = [new(Allocator, AllocationOperation.AllocateArray, 0, -1, 1),
+                                          new(InnerAllocator, AllocationOperation.Allocate, 0, -1, 1)];
+
+        var allocation = Assert.Single(MemoryWatchPlanner.GetAllocations(builder.Build([outer, inner]), functions));
+
+        Assert.Equal((At(7), true), (allocation.Block.FromPosition, allocation.IsArray));
     }
 
     [Fact]
@@ -81,14 +135,26 @@ public class MemoryWatchPlannerTests
 
         var handout = Assert.Single(MemoryWatchPlanner.GetPoolHandouts(store, Functions(), _ => (int)OwnerSize).Handouts);
 
-        Assert.Equal((Owner, OwnerSize), (handout.Calls[0].ReturnedValue, handout.Size));
+        Assert.Equal((Owner, OwnerSize, Thread, At(10)), (handout.Address, handout.Size, handout.Thread, handout.FromPosition));
     }
 
-    private static List<PoolHandoutList> GetPools(TraceCallStore store)
+    [Fact]
+    public void A_Function_Handing_Out_Blocks_Into_A_Transaction_Lock_List_Is_Not_Read_From_Its_Return_Value()
+    {
+        var store = Build([Call(10, Owner)]);
+
+        var (handouts, _) = MemoryWatchPlanner.GetPoolHandouts(store,
+                                                               Functions(PoolAddressSource.TransactionLock),
+                                                               _ => (int)OwnerSize);
+
+        Assert.Empty(handouts);
+    }
+
+    private static List<MemoryBlock> GetPools(TraceCallStore store)
         => MemoryWatchPlanner.GetPoolHandouts(store, Functions(), _ => (int)OwnerSize).Handouts;
 
-    private static AddressTable<PoolFunction> Functions()
-        => new(new Dictionary<ulong, PoolFunction> { [HandOut] = new("LockManager::GetLockOwnerBlocks", LockOwner) });
+    private static AddressTable<PoolFunction> Functions(PoolAddressSource source = PoolAddressSource.Return)
+        => new(new Dictionary<ulong, PoolFunction> { [HandOut] = new("LockManager::GetLockOwnerBlocks", LockOwner, source) });
 
     private static TraceCallStore Build(ulong[][] handOuts, ulong[][]? allocations = null)
     {
@@ -117,6 +183,14 @@ public class MemoryWatchPlannerTests
                                   returnValue: returned,
                                   replayNodeIndex: node,
                                   endSequence: sequence + 2);
+
+    private static ulong[] Allocation(ulong sequence, ulong endSequence, int node)
+        => TraceCallRowHelper.Row(sequence,
+                                  flags: TraceCallColumnSet.ReturnedFlag | Thread,
+                                  rcx: OwnerSize,
+                                  returnValue: Owner,
+                                  replayNodeIndex: node,
+                                  endSequence: endSequence);
 
     private static CallTreeFrame Resolved(ulong address, string? className, string methodName)
         => new()

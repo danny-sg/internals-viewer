@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
@@ -8,7 +8,7 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
 internal static class ExecutionTraceFocus
 {
-    public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, long start)
+    public static List<TraceTreeSnapshotNode> Apply(List<TraceTreeSnapshotNode> snapshots, long start)
     {
         var byKey = snapshots.DistinctBy(n => n.Key).ToDictionary(n => n.Key);
 
@@ -83,9 +83,9 @@ internal static class ExecutionTraceFocus
         return [.. snapshots.Where(n => kept.Contains(n.Key)).Select(n => Focus(n, kept, byKey))];
     }
 
-    private static TraceCompileSnapshotNode Focus(TraceCompileSnapshotNode snapshot,
-                                                  HashSet<long> kept,
-                                                  Dictionary<long, TraceCompileSnapshotNode> byKey)
+    private static TraceTreeSnapshotNode Focus(TraceTreeSnapshotNode snapshot,
+                                               HashSet<long> kept,
+                                               Dictionary<long, TraceTreeSnapshotNode> byKey)
     {
         var focused = snapshot with
         {
@@ -94,7 +94,7 @@ internal static class ExecutionTraceFocus
             Fills = [.. snapshot.Fills.Where(kept.Contains)]
         };
 
-        if (snapshot.Parent == TraceCompileSnapshotNode.NoParent || kept.Contains(snapshot.Parent))
+        if (snapshot.Parent == TraceTreeSnapshotNode.NoParent || kept.Contains(snapshot.Parent))
         {
             return focused;
         }
@@ -102,9 +102,9 @@ internal static class ExecutionTraceFocus
         return SnapshotTreeStart.MoveTo(focused, GetKeptAncestor(snapshot, kept, byKey)) with { IsCollapsed = false };
     }
 
-    private static long GetKeptAncestor(TraceCompileSnapshotNode snapshot,
+    private static long GetKeptAncestor(TraceTreeSnapshotNode snapshot,
                                         HashSet<long> kept,
-                                        Dictionary<long, TraceCompileSnapshotNode> byKey)
+                                        Dictionary<long, TraceTreeSnapshotNode> byKey)
     {
         for (var parent = snapshot.Parent; byKey.TryGetValue(parent, out var found); parent = found.Parent)
         {
@@ -114,6 +114,6 @@ internal static class ExecutionTraceFocus
             }
         }
 
-        return TraceCompileSnapshotNode.NoParent;
+        return TraceTreeSnapshotNode.NoParent;
     }
 }

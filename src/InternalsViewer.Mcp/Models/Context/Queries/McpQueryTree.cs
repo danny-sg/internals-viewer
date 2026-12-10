@@ -1,6 +1,6 @@
 using InternalsViewer.Mcp.Models.Context.Queries.Enums;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Tree;
 
 namespace InternalsViewer.Mcp.Models.Context.Queries;
 
@@ -22,7 +22,7 @@ public sealed record McpQueryTree
 
     public TracePosition? Position { get; init; }
 
-    public TraceCompileTree? Tree { get; init; }
+    public TraceTree? Tree { get; init; }
 
     public List<McpQueryTreeNode> Nodes { get; init; } = [];
 

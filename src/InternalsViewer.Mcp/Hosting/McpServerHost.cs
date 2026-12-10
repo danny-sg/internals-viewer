@@ -4,6 +4,7 @@ using InternalsViewer.Internals.Interfaces.Services.Loaders.Pages;
 using InternalsViewer.Internals.Interfaces.Services.Records;
 using InternalsViewer.Mcp.Documents;
 using InternalsViewer.Mcp.Interfaces.Tabs;
+using InternalsViewer.Mcp.Interfaces.Definitions;
 using InternalsViewer.Mcp.Interfaces.Guides;
 using InternalsViewer.Mcp.Prompts;
 using InternalsViewer.Mcp.Prompts.Indexes;
@@ -109,6 +110,11 @@ public sealed class McpServerHost(IServiceProvider services, ILogger<McpServerHo
             builder.Services.AddSingleton(source);
         }
 
+        foreach (var source in Services.GetServices<IMcpDefinitionSource>())
+        {
+            builder.Services.AddSingleton(source);
+        }
+
         builder.Services
                .AddMcpServer(options =>
                {
@@ -145,6 +151,7 @@ public sealed class McpServerHost(IServiceProvider services, ILogger<McpServerHo
                .WithTools<ColumnstoreTools>()
                .WithTools<ColumnstoreCommandTools>()
                .WithTools<GuideTools>()
+               .WithTools<DefinitionTools>()
                .WithResources<DocumentResources>()
                .WithPrompts<ExplorePrompts>()
                .WithPrompts<IndexPrompts>();

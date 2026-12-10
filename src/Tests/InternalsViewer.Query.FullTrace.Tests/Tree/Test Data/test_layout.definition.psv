@@ -1,0 +1,275 @@
+Version|All
+Type|Name|Offset|Length|Field Type|Count|Writers
+Size|TestExpression|0xB0
+Size|TestProgram|0x80
+TestExpression|Operator|0x10|8|Pointer||
+TestExpression|Child Count|0x18|4|Number||
+TestExpression|Children|0x20|8|**TestExpression[Child Count]||
+TestGroupExpression|Operator|0x80|8|Pointer||
+TestPlanObject|Inputs|0x18|8|**TestPlanObject[]||
+TestPlanObject|Expression|0x88|8|*TestProgram||
+Size|TestValue|0x40
+TestTyped|Type|0x18|8|{0:ulong:typeinfo}||
+TestTyped|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
+Base|TestConstant|TestTyped
+TestConstant|Value|0x48|0x20|CXVariant||
+Base|TestIdentifier|TestTyped
+TestIdentifier|Column|0x48|8|*TestReference||
+TestReference|Name|0x10|8|*TestName||
+TestName|Name|0x08|8|Text||
+Base|TestTextReference|TestReference
+TestTextReference|Name|0x28|8|Text||
+TestTextReference|Other Reference|0x60|8|*TestReference||
+TestTextReference|Table|0x80|8|*TestTable||
+Base|TestOwnedReference|TestReference
+TestOwnedReference|Interface|0x28|8|Pointer||
+Base|TestBaseReference|TestReference
+TestBaseReference|Producer|0x50|8|*TestPlanObject||
+Base|TestDerivedReference|TestBaseReference
+TestDerivedReference|Producer|0x58|8|*TestPlanObject||
+Base|TestTableReference|TestReference
+TestTableReference|Table|0x28|8|*TestMetadata||
+TestTable|Name Binding|0xE0|8|*TestObjectName||
+TestTable|Name|0xF0|8|*TestObjectName||
+TestObjectName|Schema|0x18|8|Text||
+TestObjectName|Name|0x20|8|Text||
+TestMetadata|Index|0xA8|8|*TestIndex||
+TestMetadata|Name|0x270|8|*TestObjectName||
+TestIndex|Name|0x68|8|Text||
+TestGet|Table|0x28|8|*TestTable||
+TestAggregate|Output|0x18|8|*TestColumnList||
+TestAggregate|Group By|0x20|8|*TestColumnList||
+TestColumnList|Count|0x1C|4|Number||
+TestColumnList|Columns|0x28|8|**TestReference[Count]||
+TestProjection|Column|0x40|8|*TestReference||
+TestSwitch|Input|0x18|8|Pointer||
+TestConstantValue|Value|0x10|0x20|CXVariant||
+TestConstantValue|Type|0x30|8|{0:ulong:typeinfo}||
+TestConstantValue|Type Details|0x40|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
+TestValue|Reference|0x40|8|*TestReference||
+Base|TestOperand|CVal
+Base|TestConstantValue|CVal
+TestStatement|Statement|0x20|8|*TestSelect||
+TestStatement|Query Scan|0xC0|8|*TestQueryScan||
+TestStatement|Output Executor|0xD0|8|*CEsExec||
+TestQueryScan|Query Scan Context|0x58|8|*TestScanContext||
+TestQueryScan|Root Iterator|0xA0|8|*CQScanNew||
+TestScanContext|Direct Select|0x3A|1|{0:byte:names[0=No;1=Yes]}||
+Base|TestRuntimeValue|CVal
+TestRuntimeValue|Value|0x08|8|Pointer||
+Base|TestCompiledOperand|CVal
+Size|TestCompiledOperand|0x40
+Base|TestScan|CQScanRowsetNew
+Base|TestFastProgram|CEsComp
+TestFastProgram|Fast Evaluation|0x80|1|Number||
+TestFastProgram|Fast Column Count|0x90|4|Number||
+TestFastProgram|Fast Functions|0x98|8|*TestFastFunction[Fast Column Count]||
+When|TestFastProgram|Fast Functions|Fast Evaluation
+Size|TestFastFunction|0x18
+TestFastFunction|Function|0x00|8|Function||
+TestFastFunction|Match|0x08|4|{0:uint:names[4=Greater Than]}||
+Size|TestIterator|0xE8
+TestIterator|Inputs|0x08|8|**TestIterator[]||
+TestIterator|Plan Object|0x10|8|*TestPlanObject||
+Base|TestProfile|TestIterator
+TestPlanObject|Output Columns|0x30|8|*TestOutputs||
+TestOutputs|Count|0x08|4|Number||
+TestOutputs|Columns|0x10|8|**TestReference[Count]||
+Base|TestColumnReference|TestReference
+TestColumnReference|Producer|0x30|8|*TestPlanObject||
+TestComparison|Operation|0x40|4|{0:int:names[1=Less Than;2=Equal]}||
+TestSelect|Output Format|0x900|8|*TestFormat||
+TestFormat|Column Metadata|0x00|8|*TestColumnMetadata||
+TestColumnMetadata|Columns|0x08|8|*TestColumn[]||
+Size|TestColumn|0x40
+TestColumn|Type|0x00|8|{0:ulong:typeinfo}||
+TestColumn|Type Id|0x04|1|Number||
+TestColumn|Type Details|0x10|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
+TestColumn|Column|0x28|8|Text||
+Base|TestClientRow|CVal
+Size|TestClientRow|0x20
+Base|TestNull|CVal
+Size|TestOtherStatement|0x100
+Base|TestTop|TestIterator
+TestTop|Rows Remaining|0x48|8|Number||
+TestTop|Top Count|0x78|8|Number||
+TestTop|Top Count Expression|0x90|8|*CEsExec||
+Base|TestOtherPlanObject|TestPlanObject
+Base|TestInRowValue|CVal
+Size|TestInRowValue|0x90
+Base|TestKeyFetch|CVal
+Size|TestKeyFetch|0x90
+TestKeyFetch|Range Arguments|0x78|8|*TestRange||
+Size|TestRange|0x28
+TestRange|Start Key|0x00|8|*CXVariant||
+TestRange|End Key|0x08|8|*CXVariant||
+Base|TestParameterScan|TestIterator
+Size|TestParameterScan|0x200
+TestParameterScan|Parameter|0x1E0|8|*TestParameter||
+Base|TestResultScan|TestIterator
+Size|TestResultScan|0x200
+TestResultScan|Result|0x1E0|0x20|CXVariant||
+Base|TestParameter|CVal
+Size|TestParameter|0x18
+TestParameter|Parameter Table|0x08|8|*TestParameterTable||
+TestParameterTable|Parameters|0x18|8|**CXVariant[]||
+TestParameterTable|Parameter Types|0x20|8|*TestTypeInfo[]||
+Size|TestTypeInfo|0x10
+TestTypeInfo|Parameter|0x08|8|*TestParameterName||
+TestParameterName|Type|0x18|8|{0:ulong:typeinfo}||
+TestParameterName|Type Details|0x28|8|Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]||
+TestParameterName|Ordinal|0x3C|4|Number||
+TestParameterName|Name|0x40|8|Text||
+Size|TestRowset|0x160
+TestRowset|Row|0xB8|8|*TestRowObject||
+Size|TestRow|0x60
+TestRow|Record|0x50|8|Pointer||
+Base|TestSortScan|CQScanSortNew
+Base|TestSortRow|CVal
+Size|TestSortRow|0x50
+TestSortRow|Bindings|0x28|8|*AccBindings||
+Base|TestFetchScan|CQScanRowsetNew
+TestFetchScan|Source Rowset|0x300|8|*TestRowset||
+TestRowset|Predicate|0xE8|8|*CEsExec||
+Base|TestRowsetScan|TestIterator
+TestRowsetScan|Rowset|0x48|8|*TestRowset||
+Base|TestTablePlanObject|TestPlanObject
+Size|TestTablePlanObject|0x1E8
+TestTablePlanObject|Table Alias|0x170|8|*TestAlias||
+Size|TestAlias|0x90
+TestAlias|Table|0x68|8|Text||
+TestAlias|Index|0x70|8|Text||
+Base|TestSwitchScan|TestIterator
+Size|TestSwitchScan|0x200
+TestSwitchScan|Switch|0x1E0|8|*TestValueSwitch||
+Base|TestValueSwitch|CVal
+TestValueSwitch|Values|0x08|8|**CVal[]||
+TestValueSwitch|Selector|0x10|8|Pointer||
+Base|TestEmbedScan|TestIterator
+Size|TestEmbedScan|0x200
+TestEmbedScan|Test Owner|0x1E0|8|*TestEmbedOwner||
+TestEmbedOwner|Test Key|0x08|8|*TestEmbedObject||
+TestEmbedObject|Test Count|0x08|4|Number||
+Base|TestMemberScan|TestIterator
+Size|TestMemberScan|0x200
+TestMemberScan|Test Owner|0x1E0|8|*TestMemberOwner||
+TestMemberOwner|Test Member|0x08|0x10|TestMemberObject||
+TestMemberObject|Test Count|0x08|4|Number||
+Base|TestPathScan|TestIterator
+Size|TestPathScan|0x200
+TestPathScan|Test Owner|0x1E0|8|*TestPathOwner||
+TestPathOwner|First|0x08|8|*TestPathObject||
+TestPathOwner|Second|0x10|8|*TestPathObject||
+TestPathObject|Test Count|0x08|4|Number||
+TestPathObject|Test Target|0x10|8|*TestPathLeaf||
+TestPathLeaf|Leaf Count|0x08|4|Number||
+Size|TestFetchScan|0x308
+TestRowset|Data Set Session|0xB0|8|*TestDataSetSession||
+Base|TestRow|TestRowObject
+Base|TestHeapRow|TestRowObject
+Size|TestHeapRow|0x658
+TestHeapRow|Primary|0x30|0x290|TestFragment||
+TestHeapRow|Secondary|0x2C0|0x290|TestFragment||
+Size|TestFragment|0x290
+TestFragment|Page Handle|0x10|8|*TestPageHandle||
+TestFragment|Slot|0x20|4|Number||
+TestFragment|Buffer|0x28|8|Pointer||
+TestFragment|HoBt Id|0x40|8|{0:ulong:hobt}||
+TestFragment|Row Lock Owner|0x78|8|*TestLockOwner||
+TestFragment|Page Lock Owner|0xA8|8|*TestLockOwner||
+Size|TestPageHandle|0xC0
+TestPageHandle|Buffer|0x18|8|*TestBuffer||
+TestPageHandle|IAM Page|0x88|6|{0:ulong:page}||
+TestPageHandle|Page|0x90|6|{0:ulong:page}||
+Size|TestBuffer|0xC0
+TestBuffer|Page|0x70|6|{0:ulong:page}||
+TestBuffer|Latch State|0xA8|8|{0:ulong:latch}||
+Size|TestLockOwner|0x40
+TestLockOwner|Lock|0x18|8|*TestLock||
+TestLockOwner|Mode|0x36|1|{0:byte:names[0=NL;3=S;5=X]}||
+Size|TestLock|0x80
+TestLock|Granted Mode|0x5A|1|{0:byte:names[0=NL;3=S;5=X]}||
+TestLock|Database Id|0x74|2|Number||
+TestLock|Resource Type|0x76|1|{0:byte:names[6=Page;7=Key;9=RID]}||
+Base|TestHeapSession|TestDataSetSession
+Size|TestHeapSession|0xB90
+TestHeapSession|Row Scanner|0x330|0x38|TestHeapRowScanner||
+TestHeapSession|Heap Row|0x368|0x658|TestHeapRow||
+TestHeapSession|Active Row Scanner|0xA78|8|*TestHeapRowScanner||
+TestHeapSession|Current Row|0xA88|8|*TestHeapRow||
+TestHeapSession|Predicate Result|0xB28|0x20|CXVariant||
+Size|TestHeapRowScanner|0x38
+TestHeapRowScanner|Page Scanner|0x28|8|*TestPageScanner||
+Size|TestPageScanner|0x2A0
+TestPageScanner|IAM Page|0xE0|8|*TestBuffer||
+TestPageScanner|PFS Page|0x150|8|*TestBuffer||
+TestRowset|HoBt Id|0xC8|8|{0:ulong:hobt}||
+TestRowset|First Accessor|0x140|8|*TestAccessor||
+TestRowset|Filter|0x150|8|*TestFilterValue||
+TestDataSetSession|HoBt Id|0x1B8|8|{0:ulong:hobt}||
+TestHeapRow|Execution Context|0x28|8|Pointer||
+Base|TestIndexSession|TestDataSetSession
+Size|TestIndexSession|0x4C8
+TestIndexSession|B-Tree Manager|0x338|8|*TestBTreeManager||
+TestIndexSession|Row Scanner|0x340|8|*TestIndexRowScanner||
+TestIndexSession|Active Row Scanner|0x350|8|*TestIndexRowScanner||
+TestIndexSession|Current Row|0x360|8|*TestIndexRow||
+TestIndexSession|Lookup Row|0x3B8|8|*TestIndexRow||
+TestIndexSession|Key Range|0x3C8|8|*TestKeyRange||
+Size|TestIndexRowScanner|0xD78
+TestIndexRowScanner|Key Range|0x58|8|*TestKeyRange||
+TestIndexRowScanner|Row|0xB0|0xBD0|TestIndexRow||
+TestIndexRowScanner|Root Page|0xD20|6|{0:ulong:page}||
+Base|TestIndexRow|TestRowObject
+Size|TestIndexRow|0xBD0
+TestIndexRow|Page Context|0x18|8|*TestPageContext||
+TestIndexRow|Page|0x20|8|Pointer||
+TestIndexRow|Record|0x50|8|Pointer||
+TestIndexRow|Saved Page|0x100|6|{0:ulong:page}||
+Size|TestPageContext|0xA8
+TestPageContext|Page Handle|0x20|8|*TestPageHandle||
+TestPageContext|Buffer|0x30|8|*TestBuffer||
+Size|TestBTreeManager|0x178
+TestBTreeManager|Buffer|0x18|8|*TestBuffer||
+TestBTreeManager|Slot|0x30|4|{0:int:names[-1=None]}||
+Size|TestSearchInfo|0x50
+TestSearchInfo|Is Key Found|0x15|1|{0:byte:names[0=No;1=Yes]}||
+TestSearchInfo|Key|0x38|8|Hex||
+Size|TestKeyRange|0x20
+TestKeyRange|Start Key|0x08|8|*TestKeyBindings||
+TestKeyRange|End Key|0x10|8|*TestKeyBindings||
+TestKeyRange|Is Equality|0x18|1|{0:byte:names[0=No;1=Yes]}||
+Size|TestKeyBindings|0x28
+TestKeyBindings|Column Count|0x08|4|Number||
+TestKeyBindings|Key Value|0x18|8|Pointer||
+TestKeyBindings|Key Value Length|0x24|2|Number||
+Size|TestAccessor|0x30
+TestAccessor|Bindings|0x28|8|*AccBindings||
+Base|TestFilterValue|CVal
+Size|TestFilterValue|0x90
+TestFilterValue|Accessor|0x70|8|*TestAccessor||
+TestIndexSession|User Information|0x328|8|Pointer||
+TestIndexSession|Range Start Key|0x478|8|Pointer||
+TestIndexSession|Range End Key|0x480|8|Pointer||
+TestFetchScan|Current Range|0x2F8|4|Number||
+Base|TestRowsetPlanObject|TestPlanObject
+TestRowsetPlanObject|Rowset Columns|0x80|8|**TestColumnValue[]||
+Size|TestColumnValue|0x70
+TestColumnValue|Name|0x10|8|*TestName||
+TestColumnValue|Producer|0x30|8|*TestPlanObject||
+Base|TestProbeScan|TestIterator
+Size|TestProbeScan|0x220
+TestProbeScan|Probe Input Values|0xD0|8|**TestValue[]||
+Base|TestRangeScan|TestIterator
+Size|TestRangeScan|0x220
+TestRangeScan|Range Enumerator|0x1D0|8|*TestRangeList||
+TestRangeScan|Current Range|0x200|4|{0:int:names[-1=None]}||
+Size|TestRangeList|0x20
+TestRangeList|Range Count|0x08|4|{0:int:names[-2=Not Prepared]}||
+TestRangeList|Ranges|0x10|8|*TestRangeList::Element[Element Count]||
+TestRangeList|Element Count|0x18|4|Number||
+Size|TestRangeList::Element|0x10
+TestRangeList::Element|Range|0x00|8|*TestRangeSingle||
+TestRangeList::Element|Range Index|0x08|4|{0:int:names[-1=None]}||
+Size|TestRangeSingle|0x20
+TestRangeSingle|Range Count|0x08|4|Number||

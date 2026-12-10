@@ -5,12 +5,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using InternalsViewer.Query.Helpers;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Compilation.Tree;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
+using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
 using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
@@ -28,6 +29,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private const string NoExecution = "No Query Run in This Trace";
 
+    private const string BuildingExecution = "Building Execution Trace";
+
     private const string QueryPathName = "Query";
 
     private const string FieldSeparator = ", ";
@@ -36,7 +39,17 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private const string ChangeSettingKey = "ExecutionTraceChanges";
 
+    private const string DataChangeSettingKey = "ExecutionTraceDataChanges";
+
     private const int MaximumFixedLayouts = 8;
+
+    private const string PreviousChangeText = "Previous Change";
+
+    private const string NextChangeText = "Next Change";
+
+    private const string PreviousBreakpointText = "Previous Breakpoint";
+
+    private const string NextBreakpointText = "Next Breakpoint";
 
     [ObservableProperty]
     private string _pathName = QueryPathName;
@@ -58,9 +71,14 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     private bool _isChangeVisible = true;
 
     [ObservableProperty]
+    private bool _isDataChangeVisible = true;
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NextBreakpointCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousBreakpointCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearBreakpointsCommand))]
+    [NotifyPropertyChangedFor(nameof(PreviousToolTip))]
+    [NotifyPropertyChangedFor(nameof(NextToolTip))]
     private bool _hasBreakpoints;
 
     public ExecutionTraceViewModel(MemoryHistoryViewModel history,
@@ -89,17 +107,25 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     public event EventHandler? BreakpointsChanged;
 
+    public event EventHandler? StepsChanged;
+
     public override string Title => Scope is { } scope ? $"{TraceTitle}{TabNameSeparator}{scope.Name}" : TraceTitle;
 
     public TracePoint[] BreakpointPoints => Breakpoints.Points;
 
     public bool HasPath => PathStart is not null;
 
+    public string PreviousToolTip => HasBreakpoints ? PreviousBreakpointText : PreviousChangeText;
+
+    public string NextToolTip => HasBreakpoints ? NextBreakpointText : NextChangeText;
+
     public bool IsCommandBarVisible => Scope is null;
 
     internal ExecutionTraceBreakpointStore Breakpoints { get; private set; } = new();
 
     private protected override string NoTreeText => NoExecution;
+
+    private protected override string LoadingText => BuildingExecution;
 
     private protected override bool CanOpenTabs => true;
 
@@ -115,7 +141,31 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private ExecutionTraceFixedWidths? FixedWidths { get; set; }
 
+    private HashSet<TraceTreeWatch> StepWatches { get; set; } = [];
+
+    private HashSet<(ulong Owner, string ClassName)> StepProbes { get; set; } = [];
+
+    private TraceMemoryWrites? StepMarks { get; set; }
+
     public void SetPlaying(bool isPlaying) => IsPlaying = isPlaying;
+
+    public TraceMemoryWrites? GetStepMarks()
+    {
+        if (StepMarks is not null || Tree is not { } tree || GetRunStage(tree) is not (>= 0 and var run))
+        {
+            return StepMarks;
+        }
+
+        var from = tree.Stages[run].Span.From.Position;
+
+        var steps = tree.GetSteps([.. StepWatches], from, tree.GetEnd(run))
+                        .Concat(tree.GetProbeSteps([.. StepProbes], from, tree.GetEnd(run)))
+                        .OrderBy(s => s.Point.Position);
+
+        StepMarks = new TraceMemoryWrites([.. steps.Select(s => new TraceMemoryWrite(s.Point, 0, 0, s.ReplayNodeIndex))]);
+
+        return StepMarks;
+    }
 
     public void SelectPath(long? node)
     {
@@ -151,8 +201,19 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         Refresh();
     }
 
-    internal static (TraceCompileSnapshotNode? Previous, TraceCompileSnapshotNode? Next) GetNearestSteps(
-        IEnumerable<TraceCompileSnapshotNode> snapshots,
+    public override void ResetAll()
+    {
+        IsOutputVisible = true;
+
+        IsChangeVisible = true;
+
+        IsDataChangeVisible = true;
+
+        base.ResetAll();
+    }
+
+    internal static (TraceTreeSnapshotNode? Previous, TraceTreeSnapshotNode? Next) GetNearestSteps(
+        IEnumerable<TraceTreeSnapshotNode> snapshots,
         Func<TracePosition, bool> isAllowed)
     {
         var steppable = snapshots.Where(s => s.IsSteppable).ToList();
@@ -160,6 +221,29 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         return (steppable.Where(s => s.PreviousStep is { } point && isAllowed(point.Position)).MaxBy(s => s.PreviousStep!.Value.Position),
                 steppable.Where(s => s.NextStep is { } point && isAllowed(point.Position)).MinBy(s => s.NextStep!.Value.Position));
     }
+
+    internal static List<TraceTreeWatch> GetVisibleWatches(QueryTreeScene scene)
+        => [.. scene.Nodes.Where(n => n is not { IsContainerCollapsed: true, Operator: not null })
+                          .SelectMany(n => n.Rows)
+                          .SelectMany(r => r.Cells.Select(c => c.Watch).Prepend(r.Watch))
+                          .OfType<QueryTreeWatch>()
+                          .SelectMany(w => w.Watches)
+                          .Distinct()];
+
+    internal static List<(ulong Owner, string ClassName)> GetVisibleProbes(QueryTreeScene scene)
+        => [.. scene.Nodes.Where(n => n is not { IsContainerCollapsed: true, Operator: not null })
+                          .SelectMany(n => n.Rows)
+                          .Select(r => r.Watch?.Frame)
+                          .OfType<TraceTreeFrameWatch>()
+                          .SelectMany(f => f.ProbeClass is { } probeClass ? f.Owners.Select(o => (o, probeClass)) : [])
+                          .Distinct()];
+
+    internal static TracePoint? GetFirstStep(TracePoint? change, TracePoint? probe, bool isNext)
+        => (change, probe) switch
+        {
+            ({ } first, { } second) => isNext == (first.Position <= second.Position) ? first : second,
+            _ => change ?? probe
+        };
 
     internal static TracePoint? GetRow(IReadOnlyList<TracePoint> rows, TracePosition current, bool isNext)
     {
@@ -187,14 +271,14 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         return null;
     }
 
-    internal static TraceCompileWatchHit? GetFirstHit(TraceCompileWatchHit[] hits, TracePosition after, TracePosition to)
+    internal static TraceTreeWatchHit? GetFirstHit(TraceTreeWatchHit[] hits, TracePosition after, TracePosition to)
         => SortedSearch.FirstAfter(hits, after, static h => h.Point.Position) is var index
            && index < hits.Length
            && hits[index].Point.Position <= to
             ? hits[index]
             : null;
 
-    internal static TraceCompileWatchHit? GetAdjacentHit(TraceCompileWatchHit[] hits, TracePosition current, bool isNext)
+    internal static TraceTreeWatchHit? GetAdjacentHit(TraceTreeWatchHit[] hits, TracePosition current, bool isNext)
     {
         var index = isNext
             ? SortedSearch.FirstAfter(hits, current, static h => h.Point.Position)
@@ -205,6 +289,24 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     internal static TracePosition? GetFlowsAfter(bool isPlaying, TracePosition? shown, TracePosition at, TracePosition? shownFlowsAfter)
         => !isPlaying || shown is not { } previous || previous > at ? null : previous == at ? shownFlowsAfter : previous;
+
+    internal static (TracePosition After, TracePosition To)? GetChangeRange(bool isPlaying,
+                                                                            TracePosition? shown,
+                                                                            TracePosition at,
+                                                                            TracePosition? flowsAfter)
+    {
+        if (isPlaying)
+        {
+            return flowsAfter is { } after ? (after, at) : null;
+        }
+
+        if (shown is not { } previous || previous == at)
+        {
+            return null;
+        }
+
+        return previous < at ? (previous, at) : (at, previous);
+    }
 
     private protected override SnapshotTreeRequest CreateRequest()
         => new ExecutionTraceRequest(base.CreateRequest())
@@ -221,46 +323,41 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
             FixedWidths = FixedWidths
         };
 
-    private protected override (int Root, TracePosition Position)? GetRootPosition(TraceCompileTree tree,
+    private protected override (int Root, TracePosition Position)? GetRootPosition(TraceTree tree,
                                                                                    int run,
                                                                                    int selected,
                                                                                    TracePosition playhead)
-    {
-        if (run < 0)
-        {
-            return null;
-        }
+        => run < 0 ? null : (run, playhead);
 
-        var start = tree.Stages[run].Span.From.Position;
-
-        return (run, playhead < start ? tree.RunPoint?.Position ?? start : playhead);
-    }
+    private protected override TraceTree? GetTree(IReadOnlyList<TraceTree> trees, TracePosition? playhead)
+        => TraceTree.GetRunTree(trees, playhead);
 
     private protected override TracePosition? GetFlowsAfter(SnapshotTreeRequest request,
-                                                            TraceCompileTree tree,
+                                                            TraceTree tree,
                                                             int root,
                                                             TracePosition position,
                                                             TracePosition? previous)
         => GetFlowsAfter(((ExecutionTraceRequest)request).IsPlaying, previous, tree.Clamp(position, root), request.FlowsAfter);
 
-    private protected override Func<TraceCompileSnapshotNode, string, int, QueryTreeWatch?>? GetWatchFactory(
+    private protected override Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?>? GetWatchFactory(
         SnapshotTreeRequest request,
-        TraceCompileTree tree,
-        TraceCompileWatchMap watches,
+        TraceTree tree,
+        TraceTreeWatchMap watches,
         TracePosition at,
+        TracePosition? previous,
         TracePosition? flowsAfter)
     {
         var execution = (ExecutionTraceRequest)request;
 
-        var changedAfter = execution.IsChangeVisible ? flowsAfter : null;
+        var changes = execution.IsChangeVisible ? GetChangeRange(execution.IsPlaying, previous, at, flowsAfter) : null;
 
-        var watchable = new Dictionary<TraceCompileBreakpoint, bool>();
+        var watchable = new Dictionary<TraceTreeBreakpoint, bool>();
 
         return (owner, field, index) =>
         {
             var found = watches.GetWatches(owner, field, index);
 
-            var breakpoint = TraceCompileBreakpoint.Create(owner, field, index);
+            var breakpoint = TraceTreeBreakpoint.Create(owner, field, index);
 
             var isBreakpoint = execution.Breakpoints.Contains(breakpoint);
 
@@ -270,24 +367,31 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
             }
 
             return new QueryTreeWatch(isBreakpoint,
-                                      changedAfter is { } after && found.Exists(w => tree.IsChanged(w, after, at)),
-                                      () => ToggleBreakpoint(breakpoint, () => GetWatchPaths(tree, watches, breakpoint, at)));
+                                      changes is { } range && found.Exists(w => tree.IsChanged(w, range.After, range.To)),
+                                      () => ToggleBreakpoint(breakpoint, () => GetWatchPaths(tree, watches, breakpoint, at)))
+            {
+                Watches = found,
+                Frame = TraceTreeWatchMap.GetPropertyFrame(owner, field, index),
+                StepNext = () => StepNext(tree, GetWatchPaths(tree, watches, breakpoint, at)),
+                StepPrevious = () => StepPrevious(tree, GetWatchPaths(tree, watches, breakpoint, at)),
+                IsFlashed = !execution.IsPlaying
+            };
         };
     }
 
-    private protected override Func<TraceCompileSnapshotNode, TraceCompileBreakpointType, QueryTreeWatch?>? GetObjectWatchFactory(
+    private protected override Func<TraceTreeSnapshotNode, TraceTreeBreakpointType, QueryTreeWatch?>? GetObjectWatchFactory(
         SnapshotTreeRequest request,
-        TraceCompileTree tree,
-        TraceCompileWatchMap watches,
+        TraceTree tree,
+        TraceTreeWatchMap watches,
         TracePosition at)
     {
         var execution = (ExecutionTraceRequest)request;
 
-        var watchable = new Dictionary<TraceCompileBreakpoint, bool>();
+        var watchable = new Dictionary<TraceTreeBreakpoint, bool>();
 
         return (node, breakpointType) =>
         {
-            var breakpoint = TraceCompileBreakpoint.Create(node, breakpointType);
+            var breakpoint = TraceTreeBreakpoint.Create(node, breakpointType);
 
             var isBreakpoint = execution.Breakpoints.Contains(breakpoint);
 
@@ -326,7 +430,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         }
     }
 
-    private protected override List<TraceCompileSnapshotNode> Filter(List<TraceCompileSnapshotNode> snapshots, SnapshotTreeRequest request)
+    private protected override List<TraceTreeSnapshotNode> Filter(List<TraceTreeSnapshotNode> snapshots, SnapshotTreeRequest request)
     {
         var execution = (ExecutionTraceRequest)request;
 
@@ -335,7 +439,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         return ExecutionTraceOutput.Apply(focused, execution.IsOutputVisible);
     }
 
-    private protected override QueryTreeLineage GetLineage(List<TraceCompileSnapshotNode> snapshots)
+    private protected override QueryTreeLineage GetLineage(List<TraceTreeSnapshotNode> snapshots)
         => new(snapshots.Where(n => n.Sources.Count > 0).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Sources),
                snapshots.Where(n => n.Via.Count > 0).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Via))
         {
@@ -346,17 +450,10 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
             IdleNodes = [.. snapshots.Where(n => n.IdleRoot is not null).Select(n => n.Key)]
         };
 
-    private protected override (bool IsPinned, bool IsSteppable, Action? StepBack, Action? Step) GetNodeRun(
-        TraceCompileTree tree,
-        TraceCompileSnapshotNode snapshot,
-        QueryTreeFieldMenu? fieldMenu)
-        => (snapshot.IsDetached,
-            snapshot.IsSteppable,
-            GetStep(tree, snapshot, snapshot.PreviousStep, fieldMenu),
-            GetStep(tree, snapshot, snapshot.NextStep, fieldMenu));
+    private protected override bool IsNodePinned(TraceTreeSnapshotNode snapshot) => snapshot.IsDetached;
 
     private protected override SnapshotTreeLoad CreateLoad(SnapshotTreeRequest request,
-                                                           TraceCompileTree tree,
+                                                           TraceTree tree,
                                                            int root,
                                                            SnapshotTreeViewState state,
                                                            SnapshotTreeParts parts)
@@ -408,6 +505,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private protected override void OnLoaded(SnapshotTreeLoad load, bool isNewTree)
     {
+        UpdateStepWatches(isNewTree);
+
         if (!IsOpening || load.Tree is null)
         {
             return;
@@ -415,9 +514,9 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         IsOpening = false;
 
-        if (load.Tree.RunPoint is { } first && Playhead != first.Position)
+        if (GetRunStage(load.Tree) is >= 0 and var run && load.Tree.Stages[run].Span.From is var start && Playhead != start.Position)
         {
-            Navigator.MovePlayhead(first);
+            Navigator.MovePlayhead(start);
         }
     }
 
@@ -451,6 +550,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         Refresh();
     }
+
+    partial void OnIsDataChangeVisibleChanged(bool value) => SaveViewSetting(DataChangeSettingKey, value);
 
     [RelayCommand]
     private void Previous() => Move(false);
@@ -521,17 +622,19 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         }
 
         IsChangeVisible = await Settings.ReadSettingAsync<bool?>(ChangeSettingKey) ?? true;
+
+        IsDataChangeVisible = await Settings.ReadSettingAsync<bool?>(DataChangeSettingKey) ?? true;
     }
 
-    private static List<TraceCompileWatchPath> GetWatchPaths(TraceCompileTree tree,
-                                                             TraceCompileWatchMap watches,
-                                                             TraceCompileBreakpoint breakpoint,
-                                                             TracePosition at)
-        => [.. watches.GetWatchChains(breakpoint).Select(c => tree.GetWatchPath(c, at)).OfType<TraceCompileWatchPath>()];
+    private static List<TraceTreeWatchPath> GetWatchPaths(TraceTree tree,
+                                                          TraceTreeWatchMap watches,
+                                                          TraceTreeBreakpoint breakpoint,
+                                                          TracePosition at)
+        => [.. watches.GetWatchChains(breakpoint).Select(c => tree.GetWatchPath(c, at)).OfType<TraceTreeWatchPath>()];
 
-    private static bool IsWatchable(TraceCompileWatchMap watches,
-                                    TraceCompileBreakpoint breakpoint,
-                                    Dictionary<TraceCompileBreakpoint, bool> watchable)
+    private static bool IsWatchable(TraceTreeWatchMap watches,
+                                    TraceTreeBreakpoint breakpoint,
+                                    Dictionary<TraceTreeBreakpoint, bool> watchable)
     {
         if (!watchable.TryGetValue(breakpoint, out var isWatchable))
         {
@@ -543,7 +646,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         return isWatchable;
     }
 
-    private void ToggleBreakpoint(TraceCompileBreakpoint breakpoint, Func<List<TraceCompileWatchPath>> getPaths)
+    private void ToggleBreakpoint(TraceTreeBreakpoint breakpoint, Func<List<TraceTreeWatchPath>> getPaths)
         => Breakpoints.Toggle(breakpoint, getPaths, History.Store);
 
     private void OnBreakpointsChanged(object? sender, EventArgs e)
@@ -557,20 +660,35 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private void OnHitsChanged(object? sender, EventArgs e) => BreakpointsChanged?.Invoke(this, EventArgs.Empty);
 
+    private void UpdateStepWatches(bool isNewTree)
+    {
+        var watches = GetVisibleWatches(Scene).ToHashSet();
+
+        var probes = GetVisibleProbes(Scene).ToHashSet();
+
+        if (!isNewTree && watches.SetEquals(StepWatches) && probes.SetEquals(StepProbes))
+        {
+            return;
+        }
+
+        StepWatches = watches;
+
+        StepProbes = probes;
+
+        StepMarks = null;
+
+        StepsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void Move(bool isNext)
     {
         if (HasBreakpoints)
         {
             MoveBreakpoint(isNext);
-        }
-        else
-        {
-            MoveRow(isNext);
-        }
-    }
 
-    private void MoveBreakpoint(bool isNext)
-    {
+            return;
+        }
+
         if (Tree is not { } tree || Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
         {
             return;
@@ -578,13 +696,74 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         var start = tree.Stages[run].Span.From.Position;
 
-        if (GetAdjacentHit(Breakpoints.Hits, playhead < start ? start : playhead, isNext) is { } hit)
+        var current = playhead < start ? start : playhead;
+
+        var watches = GetVisibleWatches(Scene);
+
+        var change = isNext
+            ? tree.GetNextChange(watches, current, tree.GetEnd(run))
+            : tree.GetPreviousChange(watches, start, current);
+
+        var probes = isNext
+            ? tree.GetProbeSteps(GetVisibleProbes(Scene), current, tree.GetEnd(run))
+            : tree.GetProbeSteps(GetVisibleProbes(Scene), start, current).FindAll(s => s.Point.Position < current);
+
+        TracePoint? probe = probes.Count == 0 ? null : isNext ? probes[0].Point : probes[^1].Point;
+
+        if (GetFirstStep(change, probe, isNext) is { } point)
+        {
+            Navigator.MovePlayhead(point);
+        }
+    }
+
+    private void MoveBreakpoint(bool isNext)
+    {
+        if (Playhead is { } playhead && GetAdjacentHit(Breakpoints.Hits, playhead, isNext) is { } hit)
         {
             GoToHit(hit);
         }
     }
 
-    private void GoToHit(TraceCompileWatchHit hit)
+    private void StepNext(TraceTree tree, List<TraceTreeWatchPath> paths)
+    {
+        if (Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
+        {
+            return;
+        }
+
+        var start = tree.Stages[run].Span.From.Position;
+
+        var after = playhead < start ? start : playhead;
+
+        var end = tree.GetEnd(run);
+
+        if (GetFirstHit([.. tree.GetHits(paths, after, end)], after, end) is { } hit)
+        {
+            GoToHit(hit);
+        }
+    }
+
+    private void StepPrevious(TraceTree tree, List<TraceTreeWatchPath> paths)
+    {
+        if (Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
+        {
+            return;
+        }
+
+        var start = tree.Stages[run].Span.From.Position;
+
+        if (playhead <= start)
+        {
+            return;
+        }
+
+        if (GetAdjacentHit([.. tree.GetHits(paths, start, playhead)], playhead, false) is { } hit)
+        {
+            GoToHit(hit);
+        }
+    }
+
+    private void GoToHit(TraceTreeWatchHit hit)
     {
         Navigator.MovePlayhead(hit.Point);
 
@@ -593,14 +772,12 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private void MoveRow(bool isNext)
     {
-        if (Tree is not { } tree || Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
+        if (Tree is not { } tree || Playhead is not { } playhead || GetRunStage(tree) < 0)
         {
             return;
         }
 
-        var current = playhead < tree.Stages[run].Span.From.Position && tree.RunPoint is { } first ? first.Position : playhead;
-
-        if (GetRow(tree.RowPoints, current, isNext) is { } row)
+        if (GetRow(tree.RowPoints, playhead, isNext) is { } row)
         {
             Navigator.MovePlayhead(row);
         }
@@ -620,7 +797,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     }
 
     private ExecutionTraceLoad CreateFixedLoad(ExecutionTraceRequest request,
-                                               TraceCompileTree tree,
+                                               TraceTree tree,
                                                int root,
                                                SnapshotTreeViewState state,
                                                SnapshotTreeParts parts)
@@ -629,7 +806,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         var key = new ExecutionTraceLayoutKey(tree, root, request.FieldsVersion, request.Activity is not null, request.IsOffsetVisible);
 
-        var widths = new ExecutionTraceFixedWidths(key, state.ToggledLists, QueryTreeWidthMap.Empty);
+        var widths = new ExecutionTraceFixedWidths(key, state.ToggledLists, state.ToggledSummaries, QueryTreeWidthMap.Empty);
 
         var fixedWidths = request.FixedWidths is { } kept && kept.IsFor(widths) ? kept : widths;
 
@@ -675,9 +852,9 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     private static bool IsSameWidths(IReadOnlyDictionary<long, double> first, IReadOnlyDictionary<long, double> second)
         => first.Count == second.Count && first.All(w => second.TryGetValue(w.Key, out var width) && width == w.Value);
 
-    private (Action? Previous, Action? Next) GetInstructionSteps(TraceCompileTree tree,
+    private (Action? Previous, Action? Next) GetInstructionSteps(TraceTree tree,
                                                                  int root,
-                                                                 List<TraceCompileSnapshotNode> snapshots)
+                                                                 List<TraceTreeSnapshotNode> snapshots)
     {
         var (previous, next) = GetNearestSteps(snapshots, p => IsInRun(tree, p));
 
@@ -685,14 +862,14 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
                 next is null ? null : GetStep(tree, next, next.NextStep, GetFieldMenu(tree, root, next)));
     }
 
-    private static Dictionary<long, string> GetPathFields(List<TraceCompileSnapshotNode> snapshots)
+    private static Dictionary<long, string> GetPathFields(List<TraceTreeSnapshotNode> snapshots)
     {
         var detached = snapshots.Where(n => n.IsDetached).Select(n => n.Key).ToHashSet();
 
         return snapshots.Where(n => detached.Contains(n.Parent)).DistinctBy(n => n.Key).ToDictionary(n => n.Key, n => n.Title);
     }
 
-    private Action? GetStep(TraceCompileTree tree, TraceCompileSnapshotNode snapshot, TracePoint? point, QueryTreeFieldMenu? fieldMenu)
+    private Action? GetStep(TraceTree tree, TraceTreeSnapshotNode snapshot, TracePoint? point, QueryTreeFieldMenu? fieldMenu)
         => point is { } found && IsInRun(tree, found.Position)
             ? () => StepTo(found, snapshot.StepTurnsOn, fieldMenu)
             : null;
@@ -707,7 +884,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         Navigator.MovePlayhead(point);
     }
 
-    private static bool IsInRun(TraceCompileTree tree, TracePosition position)
+    private static bool IsInRun(TraceTree tree, TracePosition position)
         => GetRunStage(tree) is >= 0 and var run && position >= tree.Stages[run].Span.From.Position;
 
     private sealed record ExecutionTraceRequest : SnapshotTreeRequest
@@ -725,9 +902,9 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         public bool IsChangeVisible { get; init; }
 
-        public HashSet<TraceCompileBreakpoint> Breakpoints { get; init; } = [];
+        public HashSet<TraceTreeBreakpoint> Breakpoints { get; init; } = [];
 
-        public List<TraceCompileWatchPath> BreakpointPaths { get; init; } = [];
+        public List<TraceTreeWatchPath> BreakpointPaths { get; init; } = [];
 
         public int BreakpointVersion { get; init; }
 
@@ -755,12 +932,12 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         public Action? NextInstruction { get; init; }
 
-        public TraceCompileWatchHit[]? BreakpointHits { get; init; }
+        public TraceTreeWatchHit[]? BreakpointHits { get; init; }
 
         public int BreakpointVersion { get; init; }
     }
 
-    private readonly record struct ExecutionTraceLayoutKey(TraceCompileTree Tree,
+    private readonly record struct ExecutionTraceLayoutKey(TraceTree Tree,
                                                            int Root,
                                                            int FieldsVersion,
                                                            bool IsActivityVisible,
@@ -773,8 +950,10 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private sealed record ExecutionTraceFixedWidths(ExecutionTraceLayoutKey Key,
                                                     HashSet<(long Owner, string Field)> ToggledLists,
+                                                    HashSet<long> ToggledSummaries,
                                                     QueryTreeWidthMap Map)
     {
-        public bool IsFor(ExecutionTraceFixedWidths other) => Key == other.Key && ToggledLists.SetEquals(other.ToggledLists);
+        public bool IsFor(ExecutionTraceFixedWidths other)
+            => Key == other.Key && ToggledLists.SetEquals(other.ToggledLists) && ToggledSummaries.SetEquals(other.ToggledSummaries);
     }
 }

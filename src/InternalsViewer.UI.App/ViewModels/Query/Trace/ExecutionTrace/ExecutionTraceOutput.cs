@@ -1,13 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
 internal static class ExecutionTraceOutput
 {
-    public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, bool isVisible)
+    public static List<TraceTreeSnapshotNode> Apply(List<TraceTreeSnapshotNode> snapshots, bool isVisible)
     {
         var detached = snapshots.Where(n => n.IsDetached).Select(n => n.Key).ToHashSet();
 
@@ -21,11 +21,11 @@ internal static class ExecutionTraceOutput
         return isVisible ? Raise(snapshots, detached, subtree) : Remove(snapshots, subtree);
     }
 
-    private static List<TraceCompileSnapshotNode> Raise(List<TraceCompileSnapshotNode> snapshots,
-                                                        HashSet<long> detached,
-                                                        HashSet<long> subtree)
+    private static List<TraceTreeSnapshotNode> Raise(List<TraceTreeSnapshotNode> snapshots,
+                                                     HashSet<long> detached,
+                                                     HashSet<long> subtree)
     {
-        var senders = snapshots.Where(n => detached.Contains(n.Key) && n.Parent != TraceCompileSnapshotNode.NoParent)
+        var senders = snapshots.Where(n => detached.Contains(n.Key) && n.Parent != TraceTreeSnapshotNode.NoParent)
                                .ToLookup(n => n.Parent, n => n.Key);
 
         return [.. snapshots.Select(n => detached.Contains(n.Key) ? ToBand(n, subtree)
@@ -34,14 +34,14 @@ internal static class ExecutionTraceOutput
                                          : n)];
     }
 
-    private static TraceCompileSnapshotNode ToBand(TraceCompileSnapshotNode snapshot, HashSet<long> subtree)
-        => SnapshotTreeStart.MoveTo(ToInside(snapshot, subtree), TraceCompileSnapshotNode.NoParent) with
+    private static TraceTreeSnapshotNode ToBand(TraceTreeSnapshotNode snapshot, HashSet<long> subtree)
+        => SnapshotTreeStart.MoveTo(ToInside(snapshot, subtree), TraceTreeSnapshotNode.NoParent) with
         {
             IsFromHeader = false,
             IsObjectLink = false
         };
 
-    private static TraceCompileSnapshotNode ToInside(TraceCompileSnapshotNode snapshot, HashSet<long> subtree)
+    private static TraceTreeSnapshotNode ToInside(TraceTreeSnapshotNode snapshot, HashSet<long> subtree)
     {
         var isPanelInside = snapshot.PanelRoot is { } panel && subtree.Contains(panel);
 
@@ -53,7 +53,7 @@ internal static class ExecutionTraceOutput
         };
     }
 
-    private static List<TraceCompileSnapshotNode> Remove(List<TraceCompileSnapshotNode> snapshots, HashSet<long> subtree)
+    private static List<TraceTreeSnapshotNode> Remove(List<TraceTreeSnapshotNode> snapshots, HashSet<long> subtree)
         => [.. snapshots.Where(n => !subtree.Contains(n.Key))
                         .Select(n => n with
                         {

@@ -1,16 +1,16 @@
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.ExecutionTrace;
 
 public class ExecutionTraceFocusTests
 {
-    private const TraceCompileNodeType Linked = TraceCompileNodeType.LinkedObject;
+    private const TraceTreeNodeType Linked = TraceTreeNodeType.LinkedObject;
 
-    private const TraceCompileNodeType Row = TraceCompileNodeType.EmbeddedObject;
+    private const TraceTreeNodeType Row = TraceTreeNodeType.EmbeddedObject;
 
-    private static List<TraceCompileSnapshotNode> Nodes =>
+    private static List<TraceTreeSnapshotNode> Nodes =>
     [
         Node(1, -1, Linked, "Statement"),
         Node(2, 1, Linked, "Output Executor", "Output Executor"),
@@ -40,11 +40,11 @@ public class ExecutionTraceFocusTests
     public void Focus_On_A_Node_Not_In_The_Tree_Changes_Nothing()
         => Assert.Equal(Nodes.Count, ExecutionTraceFocus.Apply(Nodes, 99).Count);
 
-    private static TraceCompileSnapshotNode Node(long key,
-                                                 long parent,
-                                                 TraceCompileNodeType type,
-                                                 string title,
-                                                 string? field = null,
-                                                 int index = -1)
+    private static TraceTreeSnapshotNode Node(long key,
+                                              long parent,
+                                              TraceTreeNodeType type,
+                                              string title,
+                                              string? field = null,
+                                              int index = -1)
         => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
 }

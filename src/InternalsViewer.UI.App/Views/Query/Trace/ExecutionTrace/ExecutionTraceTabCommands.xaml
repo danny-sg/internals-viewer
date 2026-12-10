@@ -9,15 +9,26 @@
                 Margin="0,0,8,0"
                 Spacing="4">
         <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
-                      ToolTipService.ToolTip="Show Only the Selected Data Path"
+                      ToolTipService.ToolTip="Show Only the Selected Value Path"
                       IsChecked="{x:Bind ViewModel.IsFocused, Mode=TwoWay}"
                       IsEnabled="{x:Bind ViewModel.HasPath, Mode=OneWay}">
-            <TextBlock Text="Focus" VerticalAlignment="Center" />
+            <TextBlock Text="Focus Value" VerticalAlignment="Center" />
         </ToggleButton>
         <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
                       ToolTipService.ToolTip="Show the TDS Buffer Sent to the Client"
                       IsChecked="{x:Bind ViewModel.IsOutputVisible, Mode=TwoWay}">
             <TextBlock Text="Output" VerticalAlignment="Center" />
+        </ToggleButton>
+        <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
+                      ToolTipService.ToolTip="Show the Method Running on Each Object"
+                      IsChecked="{x:Bind ViewModel.IsCurrentCallVisible, Mode=TwoWay, FallbackValue=False}">
+            <TextBlock Text="Calls" VerticalAlignment="Center" />
+        </ToggleButton>
+        <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
+                      ToolTipService.ToolTip="Change the Definition Lines That Lay Out the Selected Node"
+                      IsChecked="{x:Bind ViewModel.Configuration.IsOpen, Mode=TwoWay, FallbackValue=False}"
+                      Visibility="{x:Bind ViewModel.Configuration.IsAvailable, Mode=OneWay, FallbackValue=Collapsed}">
+            <TextBlock Text="Configuration" VerticalAlignment="Center" />
         </ToggleButton>
     </StackPanel>
 </UserControl>

@@ -109,6 +109,22 @@ public class TraceTimelineTests
         => Assert.Empty(Build(Span(replayNodeIndex: 0, start: 0, end: 10)).GetStack(At(1, 15)));
 
     [Fact]
+    public void The_Stack_At_A_Return_Holds_The_Call_Returning_Only_When_Returns_Are_Included()
+    {
+        var timeline = Build(Span(replayNodeIndex: 0, start: 0, end: 40), Span(replayNodeIndex: 1, start: 5, end: 30));
+
+        string GetStack(ulong position, bool isReturnIncluded)
+            => string.Join(" ",
+                           timeline.GetStack(At(1, position), isReturnIncluded).SelectMany(s => s.Calls).Select(c => c.ReplayNodeIndex));
+
+        Assert.Equal(("0", "0 1", "", "0"),
+                     (GetStack(30, false),
+                      GetStack(30, true),
+                      GetStack(40, false),
+                      GetStack(40, true)));
+    }
+
+    [Fact]
     public void Each_Thread_Has_Its_Own_Lane_In_The_Order_It_Started()
     {
         var timeline = Build(Span(replayNodeIndex: 0, start: 0, end: 10, thread: 9, sequence: 5),
@@ -585,6 +601,25 @@ public class TraceTimelineTests
         Assert.NotNull(store.FindSpan(nodes[0], 0));
         Assert.Null(store.FindSpan(nodes[0], 1));
         Assert.Null(store.FindSpan(nodes[2], 0));
+    }
+
+    [Fact]
+    public void A_Call_Is_Paired_With_The_Nearest_Call_Below_It_That_Can_Be_Its_Caller()
+    {
+        var nodes = CreateNodes();
+
+        var timeline = Build(nodes,
+                             Span(replayNodeIndex: 0, start: 0, end: 40),
+                             Span(replayNodeIndex: 1, start: 5, end: 30),
+                             Span(replayNodeIndex: 2, start: 10, end: 20),
+                             Span(replayNodeIndex: 2, start: 22, end: 25, callIndex: 1),
+                             Span(replayNodeIndex: 0, start: 50, end: 60, callIndex: 1));
+
+        string GetPairs(CallTreeNode caller)
+            => string.Join(",", timeline.GetCallerSpans(n => n == nodes[2], n => n == caller)
+                                        .Select(p => $"{p.Span.From.Position.Steps}<{p.Caller.From.Position.Steps}"));
+
+        Assert.Equal(("10<0,22<0", "10<5,22<5", string.Empty), (GetPairs(nodes[0]), GetPairs(nodes[1]), GetPairs(nodes[2])));
     }
 
     private static CallTreeNode[] CreateNodes()

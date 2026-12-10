@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Windows.UI;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -12,7 +13,7 @@ public sealed class QueryTreeRow
 
     public QueryTreeOuterLabel[] OuterLabels { get; set; } = [];
 
-    public required string Name { get; init; }
+    public required string Name { get; set; }
 
     public string Detail { get; set; } = string.Empty;
 
@@ -20,11 +21,13 @@ public sealed class QueryTreeRow
 
     public int MaximumDetailLength { get; set; }
 
-    public string? ValueName { get; init; }
+    public double MinimumValueWidth { get; init; }
+
+    public string? ValueName { get; set; }
 
     public List<QueryTreeCell> Cells { get; set; } = [];
 
-    public int Depth { get; init; }
+    public int Depth { get; set; }
 
     public IReadOnlyList<string> Headings { get; init; } = Array.Empty<string>();
 
@@ -36,11 +39,13 @@ public sealed class QueryTreeRow
 
     public bool IsOutput { get; init; }
 
+    public bool IsCopy { get; init; }
+
     public bool IsExpression { get; init; }
 
     public bool IsData { get; init; }
 
-    public bool IsValue { get; init; }
+    public bool IsValue { get; set; }
 
     public bool IsAddress { get; init; }
 
@@ -52,7 +57,11 @@ public sealed class QueryTreeRow
 
     public bool IsHeader { get; set; }
 
+    public bool IsBoxTitle { get; set; }
+
     public long? Node { get; init; }
+
+    public QueryTreeRowField? Field { get; set; }
 
     public int? Offset { get; set; }
 
@@ -89,6 +98,12 @@ public sealed class QueryTreeRow
     public Action<bool>? Hover { get; init; }
 
     public QueryTreeWatch? Watch { get; set; }
+
+    public QueryTreeCurrentCall? CurrentCall { get; init; }
+
+    public Color? CallColour { get; set; }
+
+    public int CallDepth { get; set; }
 
     public string OffsetText => Offset is { } offset ? $"+0x{offset:X}" : string.Empty;
 

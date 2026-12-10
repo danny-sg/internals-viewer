@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InternalsViewer.UI.App.Controls.Query.Trace.Dialogs.SaveTemplateDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Save Template"
+    PrimaryButtonText="Save"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnSaveClick">
+
+    <StackPanel Spacing="12" MinWidth="440">
+        <TextBlock Text="Saves the applied templates, and the fields and calls changed on boxes, for every box of the same class"
+                   TextWrapping="Wrap"/>
+
+        <TextBox x:Name="NameBox" Header="Template Name"/>
+
+        <TextBlock x:Name="ErrorText"
+                   Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                   TextWrapping="Wrap"
+                   Visibility="Collapsed"/>
+
+        <TextBlock x:Name="PathText"
+                   FontSize="12"
+                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                   TextWrapping="Wrap"
+                   IsTextSelectionEnabled="True"/>
+    </StackPanel>
+</ContentDialog>

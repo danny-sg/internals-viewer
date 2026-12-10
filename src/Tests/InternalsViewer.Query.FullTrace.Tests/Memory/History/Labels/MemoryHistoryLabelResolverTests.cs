@@ -44,13 +44,45 @@ public class MemoryHistoryLabelResolverTests
         Assert.Equal("[CXVariantBase, CXVariantBase +0x20, CXVariantBase +0x40]", labels.GetPointerTarget(Pointers, At(3)));
     }
 
-    private static (MemoryHistoryLabelResolver Labels, MemoryHistoryStore Store) CreateLabels(params ulong[] objects)
+    [Theory]
+    [InlineData(0x60, "[CXVariantBase[0], CXVariantBase[1]]")]
+    [InlineData(0x50, "[CXVariantBase, CXVariantBase +0x20]")]
+    public void A_Block_Is_Only_An_Array_When_Its_Elements_Fill_It(ulong size, string expected)
     {
-        var store = Build([Block(Values, 0x60), Block(Pointers, 0x18)],
-                          [(2, Values, [1]),
-                           (2, Pointers, BitConverter.GetBytes(Values)),
-                           (2, Pointers + 0x08, BitConverter.GetBytes(Values + 0x20)),
-                           (2, Pointers + 0x10, BitConverter.GetBytes(Values + 0x40))]);
+        var (labels, _) = CreateLabels(size, [0x00, 0x20], [Values, Values + 0x20]);
+
+        Assert.Equal(expected, labels.GetPointerTarget(Pointers, At(3)));
+    }
+
+    [Fact]
+    public void An_Array_With_Its_Count_Padded_To_16_Bytes_Is_Named_By_The_Object_Constructed_After_The_Padding()
+    {
+        var store = Build([Block(Values, 0x210)], [(2, Values, BitConverter.GetBytes(1ul))], isArray: true);
+
+        var map = AddressMap.Build([new AddressEntry(Values + 0x10,
+                                                     0,
+                                                     0,
+                                                     0,
+                                                     At(3),
+                                                     TracePosition.Unknown,
+                                                     0,
+                                                     9,
+                                                     AddressMapOperation.Constructed,
+                                                     "HoBtColumnAttribute")],
+                                   _ => null);
+
+        var labels = new MemoryHistoryLabelResolver(store, CreateTrace(store, map), 0);
+
+        Assert.Equal("HoBtColumnAttribute[1]", labels.GetObjectLabel(0));
+    }
+
+    private static (MemoryHistoryLabelResolver Labels, MemoryHistoryStore Store) CreateLabels(params ulong[] objects)
+        => CreateLabels(0x60, objects, [Values, Values + 0x20, Values + 0x40]);
+
+    private static (MemoryHistoryLabelResolver Labels, MemoryHistoryStore Store) CreateLabels(ulong size, ulong[] objects, ulong[] pointers)
+    {
+        var store = Build([Block(Values, size), Block(Pointers, (ulong)pointers.Length * 8)],
+                          [(2, Values, [1]), .. pointers.Select((p, i) => (2UL, Pointers + (ulong)i * 8, BitConverter.GetBytes(p)))]);
 
         var map = AddressMap.Build([.. objects.Select(o => new AddressEntry(Values + o,
                                                                             0,
@@ -64,12 +96,13 @@ public class MemoryHistoryLabelResolverTests
                                                                             Variant))],
                                    _ => null);
 
-        var trace = new TraceResult(new CallTree(), new TraceStore(new ReplayCallLog().Build(), new ReplaySpans().Build([], [])))
+        return (new MemoryHistoryLabelResolver(store, CreateTrace(store, map), 0), store);
+    }
+
+    private static TraceResult CreateTrace(MemoryHistoryStore store, AddressMap map)
+        => new(new CallTree(), new TraceStore(new ReplayCallLog().Build(), new ReplaySpans().Build([], [])))
         {
             MemoryHistory = store,
             AddressMap = map
         };
-
-        return (new MemoryHistoryLabelResolver(store, trace, 0), store);
-    }
 }

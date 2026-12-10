@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Input;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
 using InternalsViewer.UI.App.Helpers;
@@ -61,10 +62,6 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private const string ResetAllWidthsText = "Reset All Widths";
 
-    private const string StepBackText = "Step Back";
-
-    private const string StepForwardText = "Step Forward";
-
     private const string ActivityBarText = "Activity Bar";
 
     private const string OffsetsText = "Offsets";
@@ -119,6 +116,54 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     {
         get => (bool)GetValue(IsOffsetVisibleProperty);
         set => SetValue(IsOffsetVisibleProperty, value);
+    }
+
+    public static readonly DependencyProperty IsDataChangeVisibleProperty =
+        DependencyProperty.Register(nameof(IsDataChangeVisible),
+                                    typeof(bool),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(true, OnIsDataChangeVisibleChanged));
+
+    public bool IsDataChangeVisible
+    {
+        get => (bool)GetValue(IsDataChangeVisibleProperty);
+        set => SetValue(IsDataChangeVisibleProperty, value);
+    }
+
+    public static readonly DependencyProperty ExpandAllCommandProperty =
+        DependencyProperty.Register(nameof(ExpandAllCommand),
+                                    typeof(ICommand),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(null));
+
+    public ICommand? ExpandAllCommand
+    {
+        get => (ICommand?)GetValue(ExpandAllCommandProperty);
+        set => SetValue(ExpandAllCommandProperty, value);
+    }
+
+    public static readonly DependencyProperty CollapseAllCommandProperty =
+        DependencyProperty.Register(nameof(CollapseAllCommand),
+                                    typeof(ICommand),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(null));
+
+    public ICommand? CollapseAllCommand
+    {
+        get => (ICommand?)GetValue(CollapseAllCommandProperty);
+        set => SetValue(CollapseAllCommandProperty, value);
+    }
+
+    public static readonly DependencyProperty ClearBreakpointsCommandProperty =
+        DependencyProperty.Register(nameof(ClearBreakpointsCommand),
+                                    typeof(ICommand),
+                                    typeof(QueryTreeControl),
+                                    new PropertyMetadata(null));
+
+    public ICommand? ClearBreakpointsCommand
+    {
+        get => (ICommand?)GetValue(ClearBreakpointsCommandProperty);
+        set => SetValue(ClearBreakpointsCommandProperty, value);
     }
 
     public QueryTreeControl()
@@ -197,7 +242,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeFlow Flow { get; set; } = QueryTreeFlow.Empty;
 
-    private Dictionary<(long Source, int Row, long Target, int TargetRow), (HighlightFade Fade, bool IsActual)> FlowFades { get; } = [];
+    private Dictionary<(long Source, int Row, long Target, int TargetRow),
+                       (HighlightFade Fade, bool IsActual, bool IsCopy)> FlowFades { get; } = [];
+
+    private HashSet<(long Source, int Row, long Target, int TargetRow)> FlowKeys { get; set; } = [];
 
     private bool IsFlowFrameAttached { get; set; }
 
@@ -208,6 +256,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     private int FocusNode { get; set; } = -1;
 
     private InputSystemCursorShape CursorShape { get; set; } = InputSystemCursorShape.Arrow;
+
+    private bool IsStepBack { get; set; }
+
+    private UIElement? KeyRoot { get; set; }
+
+    private KeyEventHandler ShiftHandler => field ??= OnShiftChanged;
 
     public void Dispose()
     {
@@ -225,6 +279,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         ActualThemeChanged -= OnActualThemeChanged;
 
         Loaded -= OnLoaded;
+
+        SetKeyRoot(null);
 
         SetHover(null, null);
 
@@ -302,6 +358,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         UpdateChanges(scene);
 
         UpdateFlows(scene);
+
+        ValueCells = GetValueCells(scene);
 
         UpdateRoute(scene);
 
@@ -401,6 +459,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         if (!IsPressed)
         {
+            SetKeyRoot(XamlRoot?.Content);
+
+            SetStepBack(e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift));
+
             UpdateHover(position);
 
             return;
@@ -457,6 +519,15 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 SetWidths(new Dictionary<long, double?> { [resized.Id] = ResizeWidth });
             }
         }
+        else if (!IsPanning
+                 && IsSelecting
+                 && PressNode is { } selected
+                 && ReferenceEquals(hit.Node, selected)
+                 && !(PressRow is { Toggle: not null } && IsOnChevron(selected, position))
+                 && !(PressRow is null && HitSummaryToggle(selected, position) is not null))
+        {
+            Select(selected, PressRow is { } pressed && ReferenceEquals(hit.Row, pressed) ? pressed : null);
+        }
         else if (!IsPanning && PressNode is { } node && ReferenceEquals(hit.Node, node))
         {
             if (PressRow is { } row && ReferenceEquals(hit.Row, row))
@@ -464,6 +535,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 if (HitBreakpoint(hit) is { } breakpoint)
                 {
                     breakpoint.ToggleBreakpoint();
+                }
+                else if (HitStepWatch(hit) is { } stepWatch)
+                {
+                    (e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift) ? stepWatch.StepPrevious : stepWatch.StepNext)?.Invoke();
                 }
                 else if (HitLabelCell(hit)?.Open is { } labelOpen)
                 {
@@ -490,9 +565,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             {
                 header.ToggleBreakpoint();
             }
-            else if (HitStep(node, position) is { } step)
+            else if (HitSummaryToggle(node, position) is { } toggleSummary)
             {
-                step.Step?.Invoke();
+                toggleSummary();
             }
             else if (IsOnValue(node, position))
             {
@@ -506,6 +581,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerAction(position), toggle))
         {
             toggle();
+        }
+        else if (!IsPanning && IsSelecting && PressNode is null && PressToggle is null && HitContainer(position) is { } container)
+        {
+            SelectContainer(container);
         }
         else if (!IsPanning && PressNode is null && PressToggle is null)
         {
@@ -557,6 +636,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
 
         HoverPoint = null;
+
+        SetKeyRoot(null);
 
         SetHover(null, null);
 
@@ -618,29 +699,31 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                          ?? HitBreakpoint(hit)
                          ?? (node is not null && row is null ? HitHeaderBreakpoint(node, position) : null);
 
-        var step = node is not null && row is null ? HitStep(node, position) : null;
+        var summary = node is not null && row is null ? HitSummaryToggle(node, position) : null;
 
-        var open = step is { } found
-            ? found.Step
-            : row is null ? node?.Open : cell is { Open: { } openCell } ? openCell : row.Open;
+        var stepWatch = HitStepWatch(hit);
+
+        var open = summary ?? (row is null ? node?.Open : cell is { Open: { } openCell } ? openCell : row.Open);
 
         var isValue = row is { IsData: true, Node: not null }
-                      || node is not null && row is null && step is null && IsOnValue(node, position)
+                      || node is not null && row is null && IsOnValue(node, position)
                       || label?.Open is not null;
 
         SetCursor(HitResizeEdge(position) is not null
                       ? InputSystemCursorShape.SizeWestEast
-                      : open is not null || isValue || breakpoint is not null || HoveredConnection is not null
+                      : open is not null || isValue || breakpoint is not null || stepWatch is not null || HoveredConnection is not null
                           ? InputSystemCursorShape.Hand
                           : InputSystemCursorShape.Arrow);
 
         var toolTip = breakpoint is { } hitBreakpoint
             ? hitBreakpoint.IsBreakpoint ? ClearBreakpointText : SetBreakpointText
-            : step?.ToolTip ?? row?.ToolTip ?? node?.ToolTip;
+            : stepWatch is not null ? IsStepBack ? StepPreviousText : StepNextText
+            : summary is not null ? node is { IsSummary: true } ? ShowDetailText : ShowSummaryText
+            : row?.ToolTip ?? node?.ToolTip;
 
         if (toolTip is { Length: > 0 })
         {
-            OpenToolTip(toolTip, position);
+            OpenToolTip(toolTip, position, breakpoint is { IsBreakpoint: false });
         }
         else
         {
@@ -732,7 +815,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                  && IsResizable(node)
                  && ToContent(position, node).Y >= node.Y + node.RowsTop
                  && !IsOnChevron(node, position)
-                 && HitBreakpoint(hit) is null)
+                 && HitBreakpoint(hit) is null
+                 && HitStepWatch(hit) is null)
         {
             var width = Math.Min(Paints.Measurer.GetFitWidth(node, hit.Row), GetFitLimit());
 
@@ -951,13 +1035,17 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
             shown.Add(key);
 
-            if (updated.IsOnRoute(connection) && !updated.IsObjectLink(connection))
+            var isCopyHit = updated.IsCopyHit(connection);
+
+            if (IsDataChangeVisible
+                && HadData(connection, key)
+                && (isCopyHit || (updated.IsOnRoute(connection) && !updated.IsObjectLink(connection))))
             {
                 var fade = FlowFades.TryGetValue(key, out var lit) ? lit.Fade : new HighlightFade();
 
                 fade.Light(now);
 
-                FlowFades[key] = (fade, updated.IsActual(connection));
+                FlowFades[key] = (fade, updated.IsActual(connection), isCopyHit);
             }
             else if (FlowFades.TryGetValue(key, out var faded))
             {
@@ -970,8 +1058,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             FlowFades.Remove(key);
         }
 
+        FlowKeys = shown;
+
         SetFlowFrameAttached(IsFading(now));
     }
+
+    private bool HadData(QueryTreeConnection connection, (long Source, int Row, long Target, int TargetRow) key)
+        => FlowKeys.Contains(key) && (connection.TargetRow < 0 || ValueCells.Contains((connection.Target, connection.TargetRow, -1)));
 
     private static (long Source, int Row, long Target, int TargetRow) GetFlowKey(QueryTreeConnection connection)
         => (connection.Source, connection.Row, connection.Target, connection.TargetRow);
@@ -1007,31 +1100,6 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         }
     }
 
-    private (Action? Step, string ToolTip)? HitStep(QueryTreeNode node, Point position)
-    {
-        if (!node.IsSteppable)
-        {
-            return null;
-        }
-
-        var point = ToContent(position, node);
-
-        var top = node.Y + node.TitleTop;
-
-        var back = node.X + TextPadding + QueryTreeNode.StepSize + QueryTreeNode.StepGap / 2;
-
-        var forward = back + QueryTreeNode.StepSize + QueryTreeNode.StepGap;
-
-        if (point.Y < top || point.Y >= top + QueryTreeNode.HeaderHeight || point.X < node.X || point.X >= forward)
-        {
-            return null;
-        }
-
-        return point.X < back ? (GetStep(node.StepBack), StepBackText) : (GetStep(node.Step), StepForwardText);
-    }
-
-    private Action? GetStep(Action? step) => Scene?.IsValueVisible == false ? null : step;
-
     private bool IsOnValue(QueryTreeNode node, Point position)
         => node is { IsData: true, Rows.Count: 0, Detail.Length: > 0 } && IsBelowTitle(node, position);
 
@@ -1044,7 +1112,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         for (var column = 0; column < row.Depth; column++)
         {
-            if (hit.X >= GetCellLeft(hit.Rect, hit.Columns, column) && hit.X < hit.Columns.GetLine(column))
+            if (hit.X >= GetCellLeft(hit.Rect, hit.Columns, column) && hit.X < hit.Columns.GetLeftLine(column + 1))
             {
                 return QueryTreeRowLabel.GetLabelIndex(node.Rows, index, column) is >= 0 and var label
                     ? new QueryTreeLabelCell(node.Rows[label], column)
@@ -1116,8 +1184,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return offset >= 0 && index < node.Rows.Count ? node.Rows[index] : null;
     }
 
-    private void OpenToolTip(string text, Point position)
+    private void OpenToolTip(string text, Point position, bool isSetBreakpoint)
     {
+        SetToolTipBackground(isSetBreakpoint);
+
         ToolTipText.Text = text;
 
         ToolTipPopup.IsOpen = true;
@@ -1179,6 +1249,51 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private static bool IsKeyDown(VirtualKey key)
         => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+
+    private void SetKeyRoot(UIElement? root)
+    {
+        if (ReferenceEquals(root, KeyRoot))
+        {
+            return;
+        }
+
+        KeyRoot?.RemoveHandler(KeyDownEvent, ShiftHandler);
+
+        KeyRoot?.RemoveHandler(KeyUpEvent, ShiftHandler);
+
+        KeyRoot = root;
+
+        KeyRoot?.AddHandler(KeyDownEvent, ShiftHandler, true);
+
+        KeyRoot?.AddHandler(KeyUpEvent, ShiftHandler, true);
+    }
+
+    private void OnShiftChanged(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is not (VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift))
+        {
+            return;
+        }
+
+        SetStepBack(!e.KeyStatus.IsKeyReleased);
+
+        if (HoverPoint is { } point && !IsPressed)
+        {
+            UpdateHover(point);
+        }
+    }
+
+    private void SetStepBack(bool isStepBack)
+    {
+        if (isStepBack == IsStepBack)
+        {
+            return;
+        }
+
+        IsStepBack = isStepBack;
+
+        TreeCanvas.Invalidate();
+    }
 
     private void OnRightTapped(object sender, RightTappedRoutedEventArgs e)
     {
@@ -1249,6 +1364,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         if (node is null && container is null)
         {
+            AddCollapseItems(menu, false, null, GetAction(ExpandAllCommand), GetAction(CollapseAllCommand));
+
             menu.Items.Add(MenuItems.Create("Zoom to 100%", () => ZoomTo(1)));
 
             menu.Items.Add(MenuItems.Create("Zoom to Fit", ZoomToFit));
@@ -1271,6 +1388,13 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 menu.Items.Add(new MenuFlyoutSeparator());
 
                 menu.Items.Add(MenuItems.Create(ResetAllWidthsText, () => SetWidths(dragged.ToDictionary(n => n, _ => (double?)null))));
+            }
+
+            if (GetAction(ClearBreakpointsCommand) is { } clearBreakpoints)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+
+                menu.Items.Add(MenuItems.Create(ClearAllBreakpointsText, clearBreakpoints));
             }
         }
 
@@ -1359,10 +1483,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
             if (row.Headings.Count > 0)
             {
-                var span = GetTableSpan(node, start);
+                var span = QueryTreeRowLabel.GetTableSpan(node.Rows, start);
 
                 if (index < start + span
-                    && (start == index || (x >= GetCellLeft(rect, columns, row.Depth) && x < columns.GetLine(row.Depth))))
+                    && (start == index || (x >= GetCellLeft(rect, columns, row.Depth) && x < columns.GetLeftLine(row.Depth + 1))))
                 {
                     return (start, span);
                 }
@@ -1379,7 +1503,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             {
                 var span = QueryTreeRowLabel.GetSpan(node.Rows, start, column);
 
-                if (index < start + span && x >= GetCellLeft(rect, columns, column) && x < columns.GetLine(column))
+                if (index < start + span && x >= GetCellLeft(rect, columns, column) && x < columns.GetLeftLine(column + 1))
                 {
                     return (start, span);
                 }
@@ -1391,6 +1515,8 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private static bool IsOnRowValue(in PointerHit hit, QueryTreeRow row)
         => row.IsValue || (!row.IsNameOnly && hit.X >= hit.Columns.GetLine(row.Depth));
+
+    private static Action? GetAction(ICommand? command) => command?.CanExecute(null) == true ? () => command.Execute(null) : null;
 
     private static void AddCollapseItems(MenuFlyout menu, bool isCollapsed, Action? toggle, Action? expandAll, Action? collapseAll)
     {
@@ -1474,7 +1600,12 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         foreach (var choice in choices)
         {
-            menu.Items.Add(MenuItems.Toggle(choice.Name, choice.IsShown, _ => fields.Toggle(choice.Name)));
+            if (choice.IsGroupStart && menu.Items.Count > 0 && menu.Items[^1] is not MenuFlyoutSeparator)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
+
+            menu.Items.Add(GetFieldItem(choice, fields.Toggle));
         }
 
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -1482,6 +1613,23 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         menu.Items.Add(MenuItems.Create(DefaultFieldsText, fields.Reset));
 
         menu.Items.Add(new MenuFlyoutSeparator());
+    }
+
+    private static MenuFlyoutItemBase GetFieldItem(QueryTreeFieldChoice choice, Action<string> toggle)
+        => choice.Choices.Count > 0
+            ? MenuItems.SubMenu(choice.Name, [.. choice.Choices.Select(c => GetFieldItem(c, toggle))])
+            : MenuItems.Toggle(choice.Name, choice.IsShown, _ => ToggleField(choice, toggle));
+
+    private static void ToggleField(QueryTreeFieldChoice choice, Action<string> toggle)
+    {
+        if (choice.Toggle is { } own)
+        {
+            own();
+        }
+        else
+        {
+            toggle(choice.Name);
+        }
     }
 
     private void ZoomTo(float zoom)
@@ -1563,6 +1711,18 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private static void OnProgressChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((QueryTreeControl)d).TreeCanvas.Invalidate();
+
+    private static void OnIsDataChangeVisibleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var control = (QueryTreeControl)d;
+
+        if (e.NewValue is false)
+        {
+            control.FlowFades.Clear();
+        }
+
+        control.TreeCanvas.Invalidate();
+    }
 
     private readonly record struct PointerHit(QueryTreeNode? Node, QueryTreeRow? Row)
     {

@@ -25,6 +25,8 @@ internal sealed class QueryTreeLinkLayout
 
     private const double LaneTurnWidth = 1;
 
+    private static readonly (int Exit, int Entry)[] LoopPorts = [(0, 0), (1, 0), (0, 1), (2, 0), (0, 2), (1, 1), (2, 2), (1, 2), (2, 1)];
+
     public QueryTreeLinkLayout(QueryTreeLayoutTree tree,
                                QueryTreeSceneBuilder scene,
                                QueryTreeFlow flow,
@@ -89,13 +91,13 @@ internal sealed class QueryTreeLinkLayout
 
     public IEnumerable<QueryTreeLine> Lines => Routes.SelectMany(r => r.Lines);
 
+    public List<QueryTreeLinkRoute> Loops { get; } = [];
+
     private QueryTreeLayoutTree Tree { get; }
 
     private QueryTreeSceneBuilder Scene { get; }
 
     private List<QueryTreeLink> LaneLinks { get; } = [];
-
-    private List<QueryTreeLinkRoute> Loops { get; } = [];
 
     public HashSet<QueryTreeConnection> GetConnections() => [.. Routes.Concat(Loops).Select(r => r.Connection)];
 
@@ -188,7 +190,8 @@ internal sealed class QueryTreeLinkLayout
                link.IsDotted,
                link.TargetRow,
                link.From,
-               link.To);
+               link.To,
+               source.Rows.ElementAtOrDefault(link.Row)?.IsCopy == true);
 
     private static List<QueryTreeLine> GetStyled(List<QueryTreeLine> lines, bool isDotted)
         => isDotted ? [.. lines.Select(l => l with { IsDotted = true })] : lines;
@@ -223,6 +226,10 @@ internal sealed class QueryTreeLinkLayout
 
     private static bool Shares(double a1, double a2, double b1, double b2)
         => Math.Min(Math.Max(a1, a2), Math.Max(b1, b2)) - Math.Max(Math.Min(a1, a2), Math.Min(b1, b2)) > 1;
+
+    private static bool IsShared(QueryTreeConnection connection, QueryTreeLink link)
+        => (connection.Source == link.Source && connection.Row == link.Row)
+           || (connection.Target == link.Target && connection.TargetRow == link.TargetRow);
 
     private static List<QueryTreeLine> GetRoute(double fromX, double fromY, double lane, double toX, double toY)
     {
@@ -274,12 +281,10 @@ internal sealed class QueryTreeLinkLayout
 
         var (fromY, toY) = (node.Y + GetRowMiddle(node, link.Row), node.Y + GetRowMiddle(node, link.TargetRow));
 
-        var lines = GetRoute(right, fromY, right + LinkGap, right, toY);
+        var shared = Scene.Connections.Where(c => IsShared(c, link)).SelectMany(c => c.Lines).ToHashSet();
 
-        for (var attempt = 1; attempt < MaximumRouteTries && lines.Exists(r => Scene.Lines.Any(l => IsCollinear(l, r))); attempt++)
-        {
-            lines = GetRoute(right, fromY, right + LinkGap + attempt * LaneGap, right, toY);
-        }
+        var lines = FindLoop(right, fromY, toY, shared)
+                    ?? GetRoute(right, fromY, right + MaximumRouteTries * LinkGap, right, toY);
 
         var styled = GetStyled(lines, link.IsDotted);
 
@@ -332,6 +337,29 @@ internal sealed class QueryTreeLinkLayout
 
         return first;
     }
+
+    private List<QueryTreeLine>? FindLoop(double right, double fromY, double toY, HashSet<QueryTreeLine> shared)
+    {
+        for (var attempt = 0; attempt < MaximumRouteTries; attempt++)
+        {
+            var lane = right + (attempt + 1) * LinkGap;
+
+            foreach (var (exit, entry) in LoopPorts)
+            {
+                var lines = GetRoute(right, fromY + QueryTreeRouter.GetPort(exit), lane, right, toY + QueryTreeRouter.GetPort(entry));
+
+                if (!IsTaken(lines, shared))
+                {
+                    return lines;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsTaken(List<QueryTreeLine> lines, HashSet<QueryTreeLine> shared)
+        => lines.Exists(r => Scene.Lines.Any(l => !shared.Contains(l) && IsCollinear(l, r)));
 
     private bool IsFree(QueryTreeLabel label, IReadOnlyList<QueryTreeLine> route)
     {

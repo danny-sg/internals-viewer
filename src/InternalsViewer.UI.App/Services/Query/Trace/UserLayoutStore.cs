@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.IO;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Templates;
 using InternalsViewer.UI.App.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,6 +22,8 @@ public sealed class UserLayoutStore(ILogger<UserLayoutStore> logger, IOptions<Se
     public string AllocationTypePath => Path.Combine(Folder, AllocationTypeTable.FileName);
 
     public string TreePath => UserTreeFile.GetPath(Folder);
+
+    public string TemplatePath => TraceTreeTemplateFile.GetPath(Folder);
 
     public bool HasEmbeds => UserTreeFile.HasEmbeds;
 
@@ -78,6 +82,57 @@ public sealed class UserLayoutStore(ILogger<UserLayoutStore> logger, IOptions<Se
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Logger.LogError(exception, "Could not clear the embedded fields in the user tree file {Path}", TreePath);
+
+            return false;
+        }
+    }
+
+    public List<TraceTreeTemplate> ReadTemplates()
+    {
+        var templates = TraceTreeTemplateFile.ReadShipped();
+
+        try
+        {
+            templates.AddRange(TraceTreeTemplateFile.ReadUser(Folder));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DefinitionFileException)
+        {
+            Logger.LogWarning(exception, "Skipped the user template file {Path}", TemplatePath);
+        }
+
+        return templates;
+    }
+
+    public TraceTreeTemplateLayer ReadAppliedTemplates(List<string> lines)
+    {
+        var rules = new List<TraceTreeTemplateRule>();
+
+        foreach (var line in lines)
+        {
+            if (TraceTreeTemplateFile.ReadRule(line) is { } rule)
+            {
+                rules.Add(rule);
+            }
+            else
+            {
+                Logger.LogWarning("Skipped an applied template rule it cannot read: {Line}", line);
+            }
+        }
+
+        return new TraceTreeTemplateLayer(rules);
+    }
+
+    public bool SaveTemplate(TraceTreeTemplate template)
+    {
+        try
+        {
+            TraceTreeTemplateFile.Save(Folder, template);
+
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DefinitionFileException)
+        {
+            Logger.LogError(exception, "Could not save the template {Name} to {Path}", template.Name, TemplatePath);
 
             return false;
         }

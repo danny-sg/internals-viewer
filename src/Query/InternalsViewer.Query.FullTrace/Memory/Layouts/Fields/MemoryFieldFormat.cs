@@ -80,9 +80,13 @@ public sealed class MemoryFieldFormat
         Text = text;
 
         Segments = segments;
+
+        Length = GetLength(segments);
     }
 
     public string Text { get; }
+
+    public int Length { get; }
 
     public bool IsId => Segments is [{ Placeholder.Converter: HoBtConverter or ObjectConverter }];
 
@@ -198,6 +202,16 @@ public sealed class MemoryFieldFormat
             }
         }
     }
+
+    private static int GetLength(List<Segment> segments)
+        => segments.Select(s => s switch
+                    {
+                        { Placeholder: { } placeholder } => placeholder.Offset + ReaderSizes[placeholder.Reader],
+                        { Optional: { } optional } => GetLength(optional),
+                        _ => 0
+                    })
+                   .DefaultIfEmpty()
+                   .Max();
 
     private static Placeholder ReadPlaceholder(string text, string placeholder)
     {

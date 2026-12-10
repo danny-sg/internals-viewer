@@ -49,10 +49,13 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public bool IsInPinnedBand(double y) => y < PinnedBandHeight;
 
-    public QueryTreeScene With(List<QueryTreeNode>? nodes = null, QueryTreeLineage? lineage = null, bool? isValueVisible = null)
+    public QueryTreeScene With(List<QueryTreeNode>? nodes = null,
+                               QueryTreeLineage? lineage = null,
+                               bool? isValueVisible = null,
+                               List<QueryTreeContainer>? containers = null)
         => new(nodes ?? Nodes, Lines, Connections, Hops, Width, Height, Focus)
         {
-            Containers = Containers,
+            Containers = containers ?? Containers,
             Labels = Labels,
             IsValueVisible = isValueVisible ?? IsValueVisible,
             Lineage = lineage ?? Lineage,

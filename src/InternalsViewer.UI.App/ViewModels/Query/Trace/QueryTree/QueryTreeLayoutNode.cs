@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.Enums;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGeometry;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
@@ -21,13 +22,16 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public bool IsRight { get; } = item.IsRight;
 
+    public QueryTreeBoxPosition BoxPosition { get; } = item.BoxPosition;
+
     public bool IsShared { get; set; }
 
     public bool IsRightRow { get; set; }
 
-    public bool IsLowered { get; set; }
-
     public bool IsOnRight => IsRight || IsRightRow || (IsShared && Row >= 0);
+
+    public bool HasOutsideRight
+        => Container is not null && GetSide().Exists(c => c is { BoxPosition: QueryTreeBoxPosition.Right, Container: null });
 
     public QueryTreePlacement Placement { get; set; }
 
@@ -245,7 +249,10 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
         => sets.Take(index + 1).SelectMany(s => s).Where(c => c != sets[index][^1] || c.Node.Operator is not null);
 
     private double GetPassedRight(List<List<QueryTreeLayoutNode>> sets, int index)
-        => GetPassed(sets, index).Select(c => GetOwnedLeft(c, c.IsOnRight) + c.Width).DefaultIfEmpty(0).Max();
+        => GetPassed(sets, index).Select(c => GetOwnedLeft(c, c.IsOnRight) + GetPassedWidth(c)).DefaultIfEmpty(0).Max();
+
+    private static double GetPassedWidth(QueryTreeLayoutNode child)
+        => child.HasOutsideRight ? child.Inset + child.ContainedWidth : child.Width;
 
     private void AddSubtree(HashSet<QueryTreeLayoutNode> subtree)
     {

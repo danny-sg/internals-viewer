@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Data;
-using System.Globalization;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
@@ -11,7 +10,8 @@ using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.Export;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Compilation;
-using InternalsViewer.Query.FullTrace.Compilation.Tree;
+using InternalsViewer.Query.FullTrace.Tree;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
@@ -25,13 +25,15 @@ using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Locators.Values;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Attribution;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Symbols.Search;
+using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
+using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
 using InternalsViewer.Query.FullTrace.Timeline.Tracks.Sources;
@@ -118,7 +120,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     private TraceCompilation? Compilation { get; set; }
 
-    private List<TraceCompileTree>? CompileTrees { get; set; }
+    private List<TraceTree>? CompileTrees { get; set; }
 
     private List<TraceExecutor>? Executors { get; set; }
 
@@ -132,6 +134,13 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     private PlanOutputResultReader StatementResults => field ??= new PlanOutputResultReader(this);
 
     private DeclaredTypeMap DeclaredTypes => field ??= DeclaredTypeMap.Build(MemoryHistory, GetMapClass, GetVtableClass);
+
+    private TracePageProbeReader ProbeReader
+        => field ??= new TracePageProbeReader(p => Store.Timeline.GetStack(p),
+                                              isProbe => Store.Timeline.GetSpans(n => isProbe(n.Symbol)),
+                                              PageReads,
+                                              r => GetFrameRow(r.Address, r.Position),
+                                              Store.Timeline.GetPoint);
 
     public void SetActivityWindow(TraceTimeline window)
     {
@@ -156,7 +165,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     public TraceCompilation GetCompilation() => Compilation ??= TraceCompilationReader.Read(Store, MemoryHistory, AddressMap);
 
-    public IReadOnlyList<TraceCompileTree> GetCompileTrees() => CompileTrees ??= ReadCompileTrees();
+    public IReadOnlyList<TraceTree> GetCompileTrees() => CompileTrees ??= ReadCompileTrees();
 
     public IReadOnlyList<TraceExecutor> GetExecutors() => Executors ??= ReadExecutors();
 
@@ -316,7 +325,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
         return -1;
     }
 
-    private List<TraceCompileTree> ReadCompileTrees()
+    private List<TraceTree> ReadCompileTrees()
     {
         var stages = TraceStage.Build(Store.Timeline, Store);
 
@@ -340,31 +349,38 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var writeEnds = TraceCallFillReader.ReadWriteEnds(Store);
 
+        var locals = TraceCallLocalReader.Read(Store, MemoryHistory);
+
+        var calls = TraceCallArgumentReader.Read(Store, GetArgumentLayout, f => TraceTreeDefinition.Default.IsCallerCall(f));
+
         return [.. stages.Where(s => s.Role == TraceStageRole.Compilation)
-                         .Select(s => TraceCompileTree.Build(MemoryHistory,
-                                                             s,
-                                                             stages,
-                                                             constructions,
-                                                             GetObjectClass,
-                                                             references,
-                                                             GetSymbolText,
-                                                             GetCompilation(),
-                                                             names,
-                                                             (thread, from, to) => GetRows(thread, from, to, writeEnds),
-                                                             fills,
-                                                             boundValues,
-                                                             GetRecordText,
-                                                             GetBufferRecordText,
-                                                             writers,
-                                                             wrappers,
-                                                             h => StorageIds.GetHoBt(h)?.Name,
-                                                             o => StorageIds.GetObjectName(o),
-                                                             (h, c) => StorageIds.GetColumnName(h, c),
-                                                             i => TraceSortTableReader.GetPages(MemoryHistory, AddressMap, i),
-                                                             GetStaticClass,
-                                                             (h, o) => StorageIds.GetKeyType(h, o),
-                                                             h => StorageIds.IsCompressed(h),
-                                                             getVtableClass: GetVtableClassName))];
+                         .Select(s => TraceTree.Build(MemoryHistory,
+                                                      s,
+                                                      stages,
+                                                      constructions,
+                                                      GetObjectClass,
+                                                      references,
+                                                      GetSymbolText,
+                                                      GetCompilation(),
+                                                      names,
+                                                      (thread, from, to) => GetRows(thread, from, to, writeEnds),
+                                                      fills,
+                                                      boundValues,
+                                                      GetRecordText,
+                                                      GetBufferRecordText,
+                                                      writers,
+                                                      wrappers,
+                                                      h => StorageIds.GetHoBt(h)?.Name,
+                                                      o => StorageIds.GetObjectName(o),
+                                                      (h, c) => StorageIds.GetColumnName(h, c),
+                                                      i => TraceSortTableReader.GetPages(MemoryHistory, AddressMap, i),
+                                                      GetStaticClass,
+                                                      (h, o) => StorageIds.GetKeyType(h, o),
+                                                      h => StorageIds.IsCompressed(h),
+                                                      getVtableClass: GetVtableClassName,
+                                                      locals: locals,
+                                                      calls: calls,
+                                                      getProbes: (owner, p, isClaimed) => ProbeReader.GetProbes(owner, p, isClaimed)))];
     }
 
     private Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> GetIteratorWrappers()
@@ -411,18 +427,21 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
     }
 
     private string? GetRecordText(ulong address, TracePosition position)
+        => GetFrameRecordText(address, position) ?? WorkfilePageReader.GetRecordText(MemoryHistory, address, position);
+
+    private string? GetFrameRecordText(ulong address, TracePosition position)
+        => GetFrameRow(address, position) is { } row ? RowIdentifierText.GetText(row) : null;
+
+    private RowIdentifier? GetFrameRow(ulong address, TracePosition position)
         => BufferPool.GetFrameReference(address, position) is { } reference
            && BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
-            ? GetRowText(reference.Page, slot)
-            : WorkfilePageReader.GetRecordText(MemoryHistory, address, position);
+            ? new RowIdentifier(reference.Page, (ushort)slot)
+            : null;
 
     private string? GetBufferRecordText(ulong buffer, int slot, TracePosition position)
         => slot >= 0 && BufferPool.GetReference(buffer, position) is { IsBuffer: true } reference
-            ? GetRowText(reference.Page, slot)
+            ? RowIdentifierText.GetText(reference.Page, slot)
             : null;
-
-    private static string GetRowText(PageAddress page, int slot)
-        => string.Create(CultureInfo.InvariantCulture, $"{page.FileId}:{page.PageId}:{slot}");
 
     private IReadOnlyList<TracePoint> GetRows(uint thread,
                                               TracePosition from,
@@ -491,6 +510,26 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
             ? AddressMap.GetVtableClassName(item.Address, item.FromPosition, item.ToPosition)
               ?? AddressMap.GetClassName(item.Address, item.FromPosition, item.ToPosition)
             : null;
+
+    private ArgumentLayout? GetArgumentLayout(ulong function)
+    {
+        if (ModuleSymbols.GetSignature(function) is not { } signature)
+        {
+            return null;
+        }
+
+        var parameters = new List<string>();
+
+        return FunctionSignature.TryParse(signature,
+                                          ModuleSymbols.GetDecoratedName(function),
+                                          null,
+                                          parameters,
+                                          out var functionType,
+                                          out var returnType,
+                                          out var hasReturnBuffer)
+            ? ArgumentLayout.GetLayout(new FunctionSignature(parameters, functionType, returnType, hasReturnBuffer))
+            : null;
+    }
 
     private string? GetSymbolText(ulong address)
         => ModuleSymbols.Find(address) is { } found

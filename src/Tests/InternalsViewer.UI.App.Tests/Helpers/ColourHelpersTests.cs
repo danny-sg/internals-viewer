@@ -14,6 +14,18 @@ public class ColourHelpersTests
         Assert.Equal(Windows.UI.Color.FromArgb(0xFF, 0x44, 0x72, 0xC4), ColourHelpers.FromHex("4472C4"));
     }
 
+    [Theory]
+    [InlineData(null, 255, 191, 191)]
+    [InlineData(0.85, 255, 216, 216)]
+    public void Lightening_Moves_A_Colour_Towards_White_By_The_Amount_Given(double? amount, int red, int green, int blue)
+    {
+        var colour = Color.FromArgb(255, 0, 0);
+
+        var lightened = amount is { } value ? ColourHelpers.Lighten(colour, value) : ColourHelpers.Lighten(colour);
+
+        Assert.Equal((red, green, blue), (lightened.R, lightened.G, lightened.B));
+    }
+
     [Fact]
     public void An_Eight_Digit_Hex_Colour_Is_Read_With_Its_Alpha_First()
     {

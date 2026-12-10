@@ -37,6 +37,10 @@ internal static class EngineLayoutReader
 
     internal const char ArrayEnd = ']';
 
+    internal const char ListStart = '(';
+
+    internal const char ListEnd = ')';
+
     internal const int FieldColumnCount = 7;
 
     private const string LayoutFileType = "Layout";
@@ -161,11 +165,30 @@ internal static class EngineLayoutReader
             {
                 throw new InvalidDataException($"{name} has no {SizeKey} line for {unsized.Target} on {structure.Name} {unsized.Name}");
             }
+
+            if (structure.Fields.FirstOrDefault(f => f.NextField is { } next && !HasField(structures, f.Target!, next)) is { } unlinked)
+            {
+                throw new InvalidDataException($"{name} has a list of {unlinked.Target} on {structure.Name} {unlinked.Name} whose next "
+                                               + $"field {unlinked.NextField} {unlinked.Target} does not declare");
+            }
         }
 
         return range is { } versions
             ? new EngineLayout(name, versions.Minimum, versions.Maximum, structures)
             : throw new InvalidDataException($"{name} has no {VersionKey} line");
+    }
+
+    private static bool HasField(Dictionary<string, MemoryStructure> structures, string type, string fieldName)
+    {
+        for (var current = type; current is not null && structures.TryGetValue(current, out var structure); current = structure.Base)
+        {
+            if (structure.Fields.Any(f => f.Name == fieldName))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static MemoryStructure GetStructure(Dictionary<string, MemoryStructure> structures, string type)
@@ -197,7 +220,9 @@ internal static class EngineLayoutReader
                 ? $"{ArrayPrefix}{target}{ArrayStart}{field.CountField}{ArrayEnd}"
                 : field.IsObjectArray
                     ? $"{TargetPrefix}{target}{ArrayStart}{field.CountField}{ArrayEnd}"
-                    : $"{TargetPrefix}{target}"
+                    : field.NextField is { } next
+                        ? $"{TargetPrefix}{target}{ListStart}{next}{ListEnd}"
+                        : $"{TargetPrefix}{target}"
             : field.Format is { } format
                 ? format.Text
                 : field.Decoder is MemoryFieldDecoder.Bitmap
@@ -217,6 +242,15 @@ internal static class EngineLayoutReader
                         : field.IsNumber
                             ? NumberFieldType
                             : field.Structure ?? PointerFieldType;
+
+    private static (string Target, string NextField)? ReadList(string fieldType)
+    {
+        var start = fieldType.IndexOf(ListStart);
+
+        return fieldType.Length > 1 && fieldType[0] == TargetPrefix && start > 1 && fieldType[^1] == ListEnd && start < fieldType.Length - 2
+            ? (fieldType[1..start], fieldType[(start + 1)..^1])
+            : null;
+    }
 
     private static (string Target, string? CountField, bool IsPointers)? ReadArray(string name, string fieldType)
     {
@@ -261,14 +295,17 @@ internal static class EngineLayoutReader
 
         var array = ReadArray(name, fieldType);
 
+        var list = ReadList(fieldType);
+
         var format = MemoryFieldFormat.IsFormat(fieldType) ? MemoryFieldFormat.Parse(fieldType) : null;
 
-        var target = array?.Target ?? (fieldType.Length > 1 && fieldType[0] == TargetPrefix ? fieldType[1..] : null);
+        var target = array?.Target ?? list?.Target ?? (fieldType.Length > 1 && fieldType[0] == TargetPrefix ? fieldType[1..] : null);
 
         var field = new MemoryField(columns[1], ReadNumber(columns[2]), ReadNumber(columns[3]), fieldType == HexFieldType)
         {
             IsArray = array is { IsPointers: true },
             IsObjectArray = array is { IsPointers: false },
+            NextField = list?.NextField,
             IsPointerArray = fieldType == PointerArrayFieldType,
             CountField = array?.CountField ?? bitmapCount,
             Writers = columns[6].Length == 0 ? [] : columns[6].Split(WriterSeparator),

@@ -48,6 +48,23 @@ public static class SqlTypeHelpers
 
     public static bool TryGetSqlType(byte type, out SqlDbType sqlType) => Types.TryGetValue((SqlType)type, out sqlType);
 
+    public static bool TryGetTypeId(SqlDbType sqlType, out byte type)
+    {
+        foreach (var (key, value) in Types)
+        {
+            if (value == sqlType)
+            {
+                type = (byte)key;
+
+                return true;
+            }
+        }
+
+        type = 0;
+
+        return false;
+    }
+
     public static int? GetMaximumFixedSize(SqlDbType type) => type switch
     {
         SqlDbType.TinyInt or SqlDbType.Bit => 1,

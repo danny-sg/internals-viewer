@@ -8,6 +8,8 @@ namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
 internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 {
+    private const int MaximumHopRun = 1;
+
     public List<QueryTreeNode> Nodes { get; } = nodes;
 
     public List<QueryTreeLine> Lines { get; } = [];
@@ -161,10 +163,77 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
             }
         }
 
-        return [.. crossings.OrderBy(c => c.Y)
-                            .ThenBy(c => c.X)
-                            .Select(c => new QueryTreeHop(c.X - QueryTreeHop.Radius,
-                                                          c.X + QueryTreeHop.Radius,
-                                                          c.Y))];
+        var ends = Connections.SelectMany(c => c.Lines)
+                              .SelectMany(l => new[] { (X: l.X1, Y: l.Y1), (X: l.X2, Y: l.Y2) })
+                              .ToLookup(e => GetPoint(e.X, e.Y).Y, e => e.X);
+
+        return GetRuns([.. crossings.OrderBy(c => c.Y).ThenBy(c => c.X)], ends);
+    }
+
+    private static QueryTreeHop[] GetRuns(List<(double X, double Y)> crossings, ILookup<long, double> ends)
+    {
+        var hops = new List<QueryTreeHop>();
+
+        var start = 0;
+
+        while (start < crossings.Count)
+        {
+            var end = start + 1;
+
+            while (end < crossings.Count && IsInRun(crossings[end - 1], crossings[end], ends))
+            {
+                end++;
+            }
+
+            if (end - start > MaximumHopRun)
+            {
+                hops.Add(GetStep(crossings[start], crossings[end - 1], end - start, ends));
+            }
+            else
+            {
+                for (var index = start; index < end; index++)
+                {
+                    var (x, y) = crossings[index];
+
+                    hops.Add(new QueryTreeHop(x - QueryTreeHop.Radius, x + QueryTreeHop.Radius, y));
+                }
+            }
+
+            start = end;
+        }
+
+        return [.. hops];
+    }
+
+    private static QueryTreeHop GetStep((double X, double Y) first,
+                                        (double X, double Y) last,
+                                        int crossingCount,
+                                        ILookup<long, double> ends)
+    {
+        var (left, right) = (first.X - QueryTreeHop.Lead, last.X + QueryTreeHop.Lead);
+
+        foreach (var x in ends[GetPoint(first.X, first.Y).Y])
+        {
+            if (x < first.X)
+            {
+                left = Math.Max(left, x);
+            }
+            else if (x > last.X)
+            {
+                right = Math.Min(right, x);
+            }
+        }
+
+        return new QueryTreeHop(left, right, first.Y, crossingCount);
+    }
+
+    private static bool IsInRun((double X, double Y) previous, (double X, double Y) next, ILookup<long, double> ends)
+    {
+        if (Math.Abs(previous.Y - next.Y) >= Tolerance || next.X - previous.X > LinkGap + Tolerance)
+        {
+            return false;
+        }
+
+        return !ends[GetPoint(previous.X, previous.Y).Y].Any(x => x > previous.X && x < next.X);
     }
 }

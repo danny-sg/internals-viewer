@@ -38,7 +38,7 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 {
     private const string PreparingRecordingStep = "Preparing Full Trace recording";
 
-    private const string RestartingDatabaseStep = "Taking the database offline and online";
+    private const string RestartingDatabaseStep = "Restarting database";
 
     private const string StartingTraceStep = "Starting trace";
 

@@ -1,7 +1,7 @@
 using InternalsViewer.Internals.Engine.Address;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Definitions;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
@@ -9,14 +9,14 @@ namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 
 public class SnapshotTreeRowPlanTests
 {
-    private const TraceCompileNodeType Linked = TraceCompileNodeType.LinkedObject;
+    private const TraceTreeNodeType Linked = TraceTreeNodeType.LinkedObject;
 
-    private const TraceCompileNodeType Embedded = TraceCompileNodeType.EmbeddedObject;
+    private const TraceTreeNodeType Embedded = TraceTreeNodeType.EmbeddedObject;
 
     [Fact]
     public void Properties_Come_Before_The_Fields_And_A_Field_Leads_From_Its_Row()
     {
-        var plan = Build(Node(1, -1, Linked, "CXteTop") with { Properties = [new TraceCompileProperty("Node Id", "0")] },
+        var plan = Build(Node(1, -1, Linked, "CXteTop") with { Properties = [new TraceTreeProperty("Node Id", "0")] },
                          Node(2, 1, Linked, "CBndOutputs", "Output Columns"));
 
         Assert.Equal(("|Node Id|0|0; |Output Columns|CBndOutputs|0", 1), (Describe(plan, 1), plan.Anchors[2]));
@@ -37,7 +37,7 @@ public class SnapshotTreeRowPlanTests
     public void A_Field_With_No_Row_Hangs_The_Program_From_The_Header()
     {
         var plan = Build(Node(1, -1, Linked, "CEsExec"),
-                         Node(2, 1, TraceCompileNodeType.CompiledExpression, "CEsCompFull", "Program") with
+                         Node(2, 1, TraceTreeNodeType.CompiledExpression, "CEsCompFull", "Program") with
                          {
                              IsFromHeader = true,
                              IsOwned = true
@@ -62,6 +62,28 @@ public class SnapshotTreeRowPlanTests
                       string.Join(",", plan.Rows[1].Select(r => r.Label)),
                       plan.LinkAnchors[(1, 5)],
                       plan.LinkAnchors[(1, 6)]));
+    }
+
+    [Fact]
+    public void A_Box_Has_An_Embedded_Expression_When_One_Is_Embedded_At_Any_Depth()
+    {
+        var plan = Build(Node(1, -1, Linked, "CRangeEnumeratorSingle"),
+                         Node(2, 1, Embedded, "CEsExec", "Executor"),
+                         Node(3, 2, Embedded, "CEsComp", "Program") with { IsExpression = true },
+                         Node(4, -1, Linked, "CEsExec"),
+                         Node(5, 4, Linked, "CEsComp", "Program") with { IsExpression = true });
+
+        Assert.Equal((true, false), (plan.HasEmbeddedExpression(1), plan.HasEmbeddedExpression(4)));
+    }
+
+    [Fact]
+    public void A_Row_Leading_To_An_Executor_Runs_An_Expression_When_Its_Program_Is_Embedded()
+    {
+        var plan = Build(Node(1, -1, Linked, "CQScanRangeNew"),
+                         Node(2, 1, Linked, "CEsExec", "Predicate"),
+                         Node(3, 2, Embedded, "CEsComp", "Program") with { IsOwned = true, IsExpression = true });
+
+        Assert.True(plan.Rows[1].Single(r => r.Name == "Predicate").IsExpression);
     }
 
     [Fact]
@@ -171,7 +193,7 @@ public class SnapshotTreeRowPlanTests
                          Node(2, 1, Embedded, "Lock", "Lock") with
                          {
                              IsNested = true,
-                             Properties = [new TraceCompileProperty("Resource Type", "RID")]
+                             Properties = [new TraceTreeProperty("Resource Type", "RID")]
                          });
 
         var first = plan.Rows[1][0];
@@ -180,9 +202,9 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
-    public void A_Nested_Object_Keeps_Its_Title_Row_Only_When_It_Has_No_Rows_Or_Starts_With_A_List()
+    public void A_Nested_Object_Keeps_Its_Title_Row_Only_When_It_Starts_With_A_List_And_With_No_Rows_Is_A_Row_Of_Its_Owner()
     {
-        var plan = Build(Node(1, -1, Linked, "LockOwner") with { Properties = [new TraceCompileProperty("Owner Id", "7")] },
+        var plan = Build(Node(1, -1, Linked, "LockOwner") with { Properties = [new TraceTreeProperty("Owner Id", "7")] },
                          Node(2, 1, Embedded, "Lock", "Lock") with { IsNested = true },
                          Node(3, 1, Embedded, "CQScanMergeJoinNew", "Iterator") with { IsNested = true },
                          Node(4, 3, Linked, "CQScanTableScanNew", "Inputs", 0),
@@ -190,14 +212,14 @@ public class SnapshotTreeRowPlanTests
                          Node(6, 1, Embedded, "PageContext", "Page Context") with
                          {
                              IsNested = true,
-                             Properties = [new TraceCompileProperty("Slot", "3")]
+                             Properties = [new TraceTreeProperty("Slot", "3")]
                          },
                          Node(7, 6, Linked, "BUF", "Buffer"));
 
-        Assert.Equal(("|Owner Id|7|0; |Lock|Lock|1; |CQScanMergeJoinNew|CQScanMergeJoinNew|1; 0|CQScanTableScanNew||2; "
+        Assert.Equal(("|Owner Id|7|0; |Lock|Lock|0; |CQScanMergeJoinNew|CQScanMergeJoinNew|1; 0|CQScanTableScanNew||2; "
                       + "1|CQScanIndexScanNew||2; |Slot|3|1; |Buffer|BUF|1",
-                      ",Lock,Iterator,Inputs,,Page Context,",
-                      "False,True,True,False,False,False,False",
+                      ",,Iterator,Inputs,,Page Context,",
+                      "False,False,True,False,False,False,False",
                       (1, 2, 3, 4, 5, 6)),
                      (Describe(plan, 1),
                       string.Join(",", plan.Rows[1].Select(r => r.Label)),
@@ -219,10 +241,10 @@ public class SnapshotTreeRowPlanTests
                          Declared(4, 3, "PageHandle", "Page Handle"),
                          Declared(5, 4, "BUF", "Buffer") with
                          {
-                             Properties = [new TraceCompileProperty("Page", "1:18976"), new TraceCompileProperty("Latch State", "Shared")]
+                             Properties = [new TraceTreeProperty("Page", "1:18976"), new TraceTreeProperty("Latch State", "Shared")]
                          },
                          Declared(6, 1, "HeapRowObject", "Heap Row") with { Value = "Row 3" },
-                         Declared(7, 6, "HeapFragment", "Primary") with { Properties = [new TraceCompileProperty("Slot", "3")] });
+                         Declared(7, 6, "HeapFragment", "Primary") with { Properties = [new TraceTreeProperty("Slot", "3")] });
 
         Assert.Equal(("Row Scanner/Page Scanner|AllocationOrderPageScanner|2|True; Page Handle/Buffer|Page|4|False; "
                       + "|Latch State|4|False; Heap Row|HeapRowObject|1|True; Primary|Slot|2|False",
@@ -237,13 +259,13 @@ public class SnapshotTreeRowPlanTests
 
         var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
                                               {
-                                                  Properties = [new TraceCompileProperty("Owner Id", "7")]
+                                                  Properties = [new TraceTreeProperty("Owner Id", "7")]
                                               },
                                               Node(2, 1, Embedded, "Lock", "Lock") with
                                               {
                                                   IsNested = true,
-                                                  Properties = [new TraceCompileProperty("Resource Type", "RID"),
-                                                                new TraceCompileProperty("Mode", "X")]
+                                                  Properties = [new TraceTreeProperty("Resource Type", "RID"),
+                                                                new TraceTreeProperty("Mode", "X")]
                                               }],
                                              (n, depth, index, name) => new QueryTreeRow
                                              {
@@ -267,7 +289,7 @@ public class SnapshotTreeRowPlanTests
                                               Declared(2, 1, "BTreeMgr", "B-Tree Manager"),
                                               Declared(3, 2, "BUF", "Buffer") with
                                               {
-                                                  Properties = [new TraceCompileProperty("Page", "1:400")]
+                                                  Properties = [new TraceTreeProperty("Page", "1:400")]
                                               }],
                                              (n, depth, index, name) => new QueryTreeRow
                                              {
@@ -292,12 +314,12 @@ public class SnapshotTreeRowPlanTests
 
         var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
                                               {
-                                                  Properties = [new TraceCompileProperty("Owner Id", "7")]
+                                                  Properties = [new TraceTreeProperty("Owner Id", "7")]
                                               },
                                               Node(2, 1, Embedded, "Lock", "Lock") with
                                               {
                                                   IsNested = true,
-                                                  Properties = [new TraceCompileProperty("Resource Type", "RID")]
+                                                  Properties = [new TraceTreeProperty("Resource Type", "RID")]
                                               }],
                                              (n, depth, index, name) => new QueryTreeRow
                                              {
@@ -312,13 +334,92 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Call_Box_Comes_Straight_After_The_Current_Call_In_The_Colour_Of_Its_Call()
+    {
+        var plan = BuildCalls(Node(1, -1, Linked, "CQScanTopNew") with
+                              {
+                                  Properties = [new TraceTreeProperty("Top Count", "5")]
+                              },
+                              Node(2, 1, Embedded, "Lock", "Lock") with
+                              {
+                                  IsNested = true,
+                                  Properties = [new TraceTreeProperty("Resource Type", "RID")]
+                              },
+                              Node(3, 1, Embedded, "CQScanTopNew::GetRow", "Get Row") with
+                              {
+                                  IsNested = true,
+                                  IsCall = true,
+                                  Properties = [new TraceTreeProperty("Return Value", "Row")]
+                              });
+
+        var rows = plan.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.CurrentCall is not null}|{r.CallColour is not null}|{r.CallDepth}");
+
+        Assert.Equal("||True|False|0; Get Row|Return Value|False|True|0; |Top Count|False|False|0; Lock|Resource Type|False|False|0",
+                     string.Join("; ", rows));
+    }
+
+    [Theory]
+    [InlineData(false, "|IAM Page|1:2850|False|0")]
+    [InlineData(true, "IAM Page|Page|1:2850|False|1; |Latch State|Keep Count 1|False|1")]
+    public void A_Nested_Object_Showing_Only_Its_Display_Property_Is_A_Row_Of_Its_Owner_Named_After_Its_Field(bool hasLatchState,
+                                                                                                           string expected)
+    {
+        List<TraceTreeProperty> properties = [new TraceTreeProperty("Page", "1:2850") { IsDisplay = true }];
+
+        if (hasLatchState)
+        {
+            properties.Add(new TraceTreeProperty("Latch State", "Keep Count 1"));
+        }
+
+        var plan = Build(Node(1, -1, Linked, "AllocationOrderPageScanner"),
+                         Node(2, 1, Embedded, "BUF", "IAM Page") with { IsNested = true, Properties = properties });
+
+        Assert.Equal(expected, string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.Detail}|{r.IsValue}|{r.Depth}")));
+    }
+
+    [Fact]
+    public void A_Nested_Object_Showing_Only_A_Property_That_Is_Not_Its_Display_One_Keeps_Its_Name()
+    {
+        var plan = Build(Node(1, -1, Linked, "AllocationOrderPageScanner"),
+                         Node(2, 1, Embedded, "BUF", "IAM Page") with
+                         {
+                             IsNested = true,
+                             Properties = [new TraceTreeProperty("Latch State", "Keep Count 1")]
+                         });
+
+        Assert.Equal("IAM Page|Latch State|Keep Count 1|False",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.Label}|{r.Name}|{r.Detail}|{r.IsValue}")));
+    }
+
+    [Fact]
+    public void A_Call_Box_Comes_First_Inside_An_Embedded_Object()
+    {
+        var plan = BuildCalls(Node(1, -1, Linked, "CQScanProfileNew"),
+                              Node(2, 1, Embedded, "Lock", "Lock"),
+                              Node(3, 2, Embedded, "LockRes", "Resource") with
+                              {
+                                  IsNested = true,
+                                  Properties = [new TraceTreeProperty("Type", "RID")]
+                              },
+                              Node(4, 2, Embedded, "Lock::Release", "Release") with
+                              {
+                                  IsNested = true,
+                                  IsCall = true,
+                                  Properties = [new TraceTreeProperty("Result", "0")]
+                              });
+
+        Assert.Equal("|Lock|False|0; Release|Result|True|1; Resource|Type|False|0",
+                     string.Join("; ", plan.Rows[1].Skip(1).Select(r => $"{r.Label}|{r.Name}|{r.CallColour is not null}|{r.CallDepth}")));
+    }
+
+    [Fact]
     public void A_Wrapped_Iterator_Lists_Its_Properties_Before_Its_Fields()
     {
         var plan = Build(Node(1, -1, Linked, "CQScanProfileNew"),
                          Node(2, 1, Embedded, "CQScanTopNew", "Iterator") with
                          {
                              IsNested = true,
-                             Properties = [new TraceCompileProperty("Top Count", "100")]
+                             Properties = [new TraceTreeProperty("Top Count", "100")]
                          },
                          Node(3, 2, Linked, "CQScanProfileNew", "Inputs", 0));
 
@@ -334,6 +435,91 @@ public class SnapshotTreeRowPlanTests
 
         Assert.Equal(("|Instructions||0; 0|GetDataFromXvar||1; 1|End||1", "Handler,Operand"),
                      (Describe(plan, 1), string.Join(",", plan.Rows[1][0].Headings)));
+    }
+
+    [Fact]
+    public void A_Table_Row_Offers_To_Embed_The_Box_It_Leads_To_And_Leaves_The_Columns_To_Its_Heading()
+    {
+        var instructionMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
+
+        var embedded = new List<string>();
+
+        string[] headings = ["Handler", "Operand"];
+
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "CEsComp"),
+                                              Node(2, 1, Embedded, "EsGetData8", "Instructions", 0) with
+                                              {
+                                                  Headings = headings,
+                                                  LayoutClass = "CXCodeInst"
+                                              },
+                                              Node(3, 1, Embedded, "ManipData", "Instructions", 1) with
+                                              {
+                                                  Headings = headings,
+                                                  LayoutClass = "CXCodeInst"
+                                              },
+                                              Node(4, 3, Linked, "CValSetRange", "Operand Object")],
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Depth = depth,
+                                                 FieldMenu = n.Key is 2 or 3 ? instructionMenu : null
+                                             },
+                                             getEmbed: (c, f) => () => embedded.Add($"{c}|{f}"));
+
+        var rows = plan.Rows[1];
+
+        rows.ForEach(r => r.Embed?.Invoke());
+
+        Assert.Equal((true, "False,False", "CXCodeInst|Operand Object"),
+                     (ReferenceEquals(rows[0].FieldMenu, instructionMenu),
+                      string.Join(",", rows.Skip(1).Select(r => r.FieldMenu is not null)),
+                      string.Join(";", embedded)));
+    }
+
+    [Fact]
+    public void An_Object_Embedded_In_A_Table_Row_Is_Boxed_In_Its_Value_Cell_With_Its_Fields_Below()
+    {
+        string[] headings = ["Handler", "Operand"];
+
+        var plan = Build(Node(1, -1, Linked, "CEsComp"),
+                         Node(2, 1, Embedded, "EsGetData8", "Instructions", 0) with { Headings = headings },
+                         Node(3, 1, Embedded, "ManipData", "Instructions", 1) with { Headings = headings, Detail = "Operand 0" },
+                         Node(4, 3, Embedded, "CValSetRange", "Operands", 0) with
+                         {
+                             Links = [5],
+                             LinkFields = new Dictionary<long, string> { [5] = "Rowset" }
+                         },
+                         Node(5, -1, Linked, "RowsetNewSS"),
+                         Node(6, 1, Embedded, "End", "Instructions", 2) with { Headings = headings });
+
+        var rows = plan.Rows[1];
+
+        Assert.Equal(("|Instructions||0; 0|EsGetData8||1; 1|ManipData|CValSetRange|1; |Rowset|RowsetNewSS|2; 2|End||1",
+                      "False,False,True,False,False",
+                      2,
+                      3),
+                     (Describe(plan, 1),
+                      string.Join(",", rows.Select(r => r.IsBoxTitle)),
+                      plan.EmbeddedRows[4],
+                      plan.LinkAnchors[(4, 5)]));
+    }
+
+    [Fact]
+    public void A_Field_That_Hands_Its_Value_On_Marks_Its_Row_As_A_Copy()
+    {
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "CValSetRange") with
+                                              {
+                                                  LayoutClass = "CValSetRange",
+                                                  Links = [2],
+                                                  LinkFields = new Dictionary<long, string> { [2] = "Rowset" }
+                                              },
+                                              Node(2, -1, Linked, "RowsetNewSS"),
+                                              Node(3, 1, Linked, "CEsComp", "Expression")],
+                                             CreateTableRow,
+                                             isCopy: (c, f) => c == "CValSetRange" && f == "Rowset");
+
+        Assert.Equal("Expression False, Rowset True", string.Join(", ", plan.Rows[1].Select(r => $"{r.Name} {r.IsCopy}")));
     }
 
     [Fact]
@@ -368,11 +554,11 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void A_List_Of_Iterators_Names_Each_Operator_And_Marks_Data_Values()
     {
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "CQScanHash"),
-            Node(2, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 0),
-            Node(3, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 1),
+            Node(2, 1, TraceTreeNodeType.Iterator, "CQScanProfileNew", "Inputs", 0),
+            Node(3, 1, TraceTreeNodeType.Iterator, "CQScanProfileNew", "Inputs", 1),
             Node(4, 1, Linked, "CValConstXVar", "Build Input Values", 0) with { Detail = "18", Value = "18", IsData = true },
             Node(5, 1, Linked, "CValSSTable", "Build Input Values", 1) with { Detail = "Operand 1" }
         ];
@@ -388,11 +574,11 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void Several_Inputs_Are_Each_Named_By_Their_Operator_Rather_Than_By_The_Field()
     {
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
-            Node(1, -1, TraceCompileNodeType.Iterator, "CQScanNLJoinNew"),
-            Node(2, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 0) with { Detail = "Inputs" },
-            Node(3, 1, TraceCompileNodeType.Iterator, "CQScanProfileNew", "Inputs", 1) with { Detail = "Inputs" }
+            Node(1, -1, TraceTreeNodeType.Iterator, "CQScanNLJoinNew"),
+            Node(2, 1, TraceTreeNodeType.Iterator, "CQScanProfileNew", "Inputs", 0) with { Detail = "Inputs" },
+            Node(3, 1, TraceTreeNodeType.Iterator, "CQScanProfileNew", "Inputs", 1) with { Detail = "Inputs" }
         ];
 
         var plan = SnapshotTreeRowPlan.Build(nodes,
@@ -406,7 +592,7 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void Each_Row_Knows_The_Node_It_Shows()
     {
-        var plan = Build(Node(1, -1, Linked, "CQScanHash") with { Properties = [new TraceCompileProperty("Value", "40", true)] },
+        var plan = Build(Node(1, -1, Linked, "CQScanHash") with { Properties = [new TraceTreeProperty("Value", "40", true)] },
                          Node(2, 1, Linked, "CValConstXVar", "Build Input Values", 0),
                          Node(3, 1, Linked, "CValSSTable", "Build Input Values", 1));
 
@@ -426,7 +612,7 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void A_Data_Property_Is_A_Data_Row()
     {
-        var plan = Build(Node(1, -1, Linked, "CValHashSwitch") with { Properties = [new TraceCompileProperty("Value", "40", true)] });
+        var plan = Build(Node(1, -1, Linked, "CValHashSwitch") with { Properties = [new TraceTreeProperty("Value", "40", true)] });
 
         Assert.Equal(("Value", "40", true), (plan.Rows[1][0].Name, plan.Rows[1][0].Detail, plan.Rows[1][0].IsData));
     }
@@ -436,10 +622,10 @@ public class SnapshotTreeRowPlanTests
     {
         var plan = Build(Node(1, -1, Linked, "CEsExec") with
                          {
-                             Properties = [new TraceCompileProperty("Evaluator", "CEsExec::GeneralEval4"),
-                                           new TraceCompileProperty("Direct Values", "0x10 Prefetch Buffer", Address: 0x10, Index: 0),
-                                           new TraceCompileProperty("Direct Values", "0x20 CValEsConstXVar", Address: 0x20, Index: 2),
-                                           new TraceCompileProperty("Current Instruction", "7")]
+                             Properties = [new TraceTreeProperty("Evaluator", "CEsExec::GeneralEval4"),
+                                           new TraceTreeProperty("Direct Values", "0x10 Prefetch Buffer", Address: 0x10, Index: 0),
+                                           new TraceTreeProperty("Direct Values", "0x20 CValEsConstXVar", Address: 0x20, Index: 2),
+                                           new TraceTreeProperty("Current Instruction", "7")]
                          });
 
         Assert.Equal("||Evaluator|CEsExec::GeneralEval4|0|False; "
@@ -451,14 +637,14 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void A_Held_Value_Is_Marked_Apart_From_A_Value_That_Refers_To_It()
     {
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "CQScanHash"),
             Node(2, 1, Linked, "CValConstXVar", "Build Input Values", 0) with { Detail = "18", Value = "18", IsData = true, IsHeld = true },
             Node(3, 1, Linked, "CValSSTable", "Build Input Values", 1) with { Detail = "20", Value = "20", IsData = true },
             Node(4, -1, Linked, "CValHashCachedSwitch") with
             {
-                Properties = [new TraceCompileProperty("Value", "40", true, true), new TraceCompileProperty("Read", "40", true)]
+                Properties = [new TraceTreeProperty("Value", "40", true, true), new TraceTreeProperty("Read", "40", true)]
             }
         ];
 
@@ -500,7 +686,7 @@ public class SnapshotTreeRowPlanTests
     {
         (long Owner, string Field)? toggled = null;
 
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "CHashWorkfilePartitionInstance"),
             Node(2, 1, Embedded, "0x1000", "Bitmap Pages", 0) with { IsCollapsed = true },
@@ -533,7 +719,7 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void A_Toggled_List_Opens_Against_Its_Default()
     {
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "CHashWorkfilePartitionInstance"),
             Node(2, 1, Embedded, "0x1000", "Bitmap Pages", 0) with { IsCollapsed = true },
@@ -552,11 +738,11 @@ public class SnapshotTreeRowPlanTests
     {
         ulong opened = 0;
 
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "HeapRowObject") with
             {
-                Properties = [new TraceCompileProperty("Page Handle", "0x000001F400026000", Address: 0x1F400026000)]
+                Properties = [new TraceTreeProperty("Page Handle", "0x000001F400026000", Address: 0x1F400026000)]
             }
         ];
 
@@ -574,11 +760,11 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void An_Id_Row_Is_Drawn_As_An_Id_And_Opens_Nothing()
     {
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "RowsetNewSS") with
             {
-                Properties = [new TraceCompileProperty("HoBt Id", "72057594047430656 dbo.ClusteredTable", IsId: true)]
+                Properties = [new TraceTreeProperty("HoBt Id", "72057594047430656 dbo.ClusteredTable", IsId: true)]
             }
         ];
 
@@ -596,11 +782,11 @@ public class SnapshotTreeRowPlanTests
     {
         PageAddress? opened = null;
 
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "PageHandle") with
             {
-                Properties = [new TraceCompileProperty("Page", "1:18980", Page: new PageAddress(1, 18980))]
+                Properties = [new TraceTreeProperty("Page", "1:18980", Page: new PageAddress(1, 18980))]
             }
         ];
 
@@ -623,7 +809,7 @@ public class SnapshotTreeRowPlanTests
         var heapRow = Node(1, -1, Linked, "HeapRowObject") with
         {
             FieldOffsets = offsets,
-            Properties = [new TraceCompileProperty("HoBt Id", "5")]
+            Properties = [new TraceTreeProperty("HoBt Id", "5")]
         };
 
         var empty = Build(heapRow with { EmptyFields = ["Page Lock Owner", "Row Lock Owner"] },
@@ -659,7 +845,7 @@ public class SnapshotTreeRowPlanTests
                          Node(2, 1, Embedded, "Lock", "Lock") with { IsEmpty = true },
                          Node(3, 1, Embedded, "PageContext", "Page Context") with { IsNested = true, IsEmpty = true });
 
-        Assert.Equal("|Lock||0; |PageContext||1", Describe(plan, 1));
+        Assert.Equal("|Lock|Lock|0; |Page Context||0", Describe(plan, 1));
     }
 
     [Fact]
@@ -714,7 +900,7 @@ public class SnapshotTreeRowPlanTests
     {
         (long Owner, string Field)? toggled = null;
 
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "CXteRange"),
             Listed(2, "CValRefSS", "Rowset Columns", 0, "Id", ("Producer", "CXteRange")),
@@ -736,11 +922,11 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void Offsets_Show_Where_The_Layout_Places_Each_Field_Only_When_Turned_On()
     {
-        TraceCompileSnapshotNode[] nodes =
+        TraceTreeSnapshotNode[] nodes =
         [
             Node(1, -1, Linked, "CXteTop") with
             {
-                Properties = [new TraceCompileProperty("Node Id", "0"), new TraceCompileProperty("Rows", "3")],
+                Properties = [new TraceTreeProperty("Node Id", "0"), new TraceTreeProperty("Rows", "3")],
                 FieldOffsets = new Dictionary<string, int> { ["Node Id"] = 0x0C, ["Output Columns"] = 0x20 }
             },
             Node(2, 1, Linked, "CBndOutputs", "Output Columns")
@@ -782,7 +968,7 @@ public class SnapshotTreeRowPlanTests
                                               Node(2, 1, Embedded, "CRangeInterval", "Range Interval") with
                                               {
                                                   IsNested = true,
-                                                  Properties = [new TraceCompileProperty("Low", "1")],
+                                                  Properties = [new TraceTreeProperty("Low", "1")],
                                                   FieldOffsets = new Dictionary<string, int> { ["Low"] = 0x08 }
                                               },
                                               Node(3, 1, Embedded, "CSeekKey", "Seek Key") with { IsNested = true }],
@@ -822,8 +1008,8 @@ public class SnapshotTreeRowPlanTests
         var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "HeapDataSetSession") with
                                               {
                                                   LayoutClass = "HeapDataSetSession",
-                                                  Properties = [new TraceCompileProperty("Row Scanner", string.Empty) { IsMember = true },
-                                                                new TraceCompileProperty("Scan Flags", "0x0")]
+                                                  Properties = [new TraceTreeProperty("Row Scanner", string.Empty) { IsMember = true },
+                                                                new TraceTreeProperty("Scan Flags", "0x0")]
                                               }],
                                              CreateTableRow,
                                              getEmbed: (c, f) => () => requested.Add($"Embed {c} {f}"));
@@ -845,7 +1031,7 @@ public class SnapshotTreeRowPlanTests
                                               Node(2, 1, Embedded, "SEBindings", "Start Key") with
                                               {
                                                   IsNested = true,
-                                                  Properties = [new TraceCompileProperty("Column Count", "2")]
+                                                  Properties = [new TraceTreeProperty("Column Count", "2")]
                                               }],
                                              CreateTableRow,
                                              getClearEmbed: (c, f) => () => requested.Add($"Clear Embed {c} {f}"));
@@ -868,8 +1054,8 @@ public class SnapshotTreeRowPlanTests
                                 {
                                     Properties =
                                     [
-                                        new TraceCompileProperty("Node Id", "0"),
-                                        new TraceCompileProperty("Values", "3", Index: 2)
+                                        new TraceTreeProperty("Node Id", "0"),
+                                        new TraceTreeProperty("Values", "3", Index: 2)
                                     ]
                                 });
 
@@ -899,18 +1085,47 @@ public class SnapshotTreeRowPlanTests
         Assert.Equal(["1.Lock[-1]", "1.Page Context[-1]"], toggled);
     }
 
-    private static TraceCompileSnapshotNode Node(long key,
-                                                 long parent,
-                                                 TraceCompileNodeType type,
-                                                 string title,
-                                                 string? field = null,
-                                                 int index = -1)
+    [Fact]
+    public void The_Current_Call_Sits_Under_The_Header_Of_A_Box_And_Keeps_The_Title_Row_Of_A_Nested_Object()
+    {
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
+                                              {
+                                                  Properties = [new TraceTreeProperty("Owner Id", "7")]
+                                              },
+                                              Node(2, 1, Embedded, "Lock", "Lock") with
+                                              {
+                                                  IsNested = true,
+                                                  Properties = [new TraceTreeProperty("Resource Type", "RID")]
+                                              },
+                                              Node(3, 1, Embedded, "PageContext", "Page Context") with
+                                              {
+                                                  IsNested = true,
+                                                  Properties = [new TraceTreeProperty("Slot", "3")]
+                                              }],
+                                             CreateTableRow,
+                                             getCurrentCall: n => n.Key switch
+                                             {
+                                                 1 => new QueryTreeCurrentCall("GetRow", null),
+                                                 2 => new QueryTreeCurrentCall(string.Empty, null),
+                                                 _ => null
+                                             });
+
+        Assert.Equal("GetRow||False|0; -||False|0; -|Lock|True|1; ||False|1; -||False|1; -|Page Context|False|1",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.CurrentCall?.Name ?? "-"}|{r.Label}|{r.IsHeader}|{r.Depth}")));
+    }
+
+    private static TraceTreeSnapshotNode Node(long key,
+                                              long parent,
+                                              TraceTreeNodeType type,
+                                              string title,
+                                              string? field = null,
+                                              int index = -1)
         => new(key, parent, type, title, 0, default) { Title = title, Field = field, Index = index };
 
-    private static TraceCompileSnapshotNode Declared(long key, long parent, string title, string field)
+    private static TraceTreeSnapshotNode Declared(long key, long parent, string title, string field)
         => Node(key, parent, Embedded, title, field) with { IsNested = true, IsDeclaredClass = true, ObjectClass = title };
 
-    private static SnapshotTreeRowPlan Build(params TraceCompileSnapshotNode[] nodes)
+    private static SnapshotTreeRowPlan Build(params TraceTreeSnapshotNode[] nodes)
         => SnapshotTreeRowPlan.Build(nodes,
                                      (n, depth, index, name) => new QueryTreeRow
                                      {
@@ -920,28 +1135,39 @@ public class SnapshotTreeRowPlanTests
                                                Depth = depth
                                            });
 
-    private static SnapshotTreeRowPlan BuildWatched(List<string> toggled, params TraceCompileSnapshotNode[] nodes)
+    private static SnapshotTreeRowPlan BuildCalls(params TraceTreeSnapshotNode[] nodes)
+        => SnapshotTreeRowPlan.Build(nodes,
+                                     (n, depth, index, name) => new QueryTreeRow
+                                     {
+                                         Index = index ?? string.Empty,
+                                         Name = name ?? n.Title,
+                                         Depth = depth
+                                     },
+                                     getCurrentCall: n => n.Key == 1 ? new QueryTreeCurrentCall("GetRow", null) : null,
+                                     getCallColour: n => n.IsCall ? Windows.UI.Color.FromArgb(255, 200, 220, 240) : null);
+
+    private static SnapshotTreeRowPlan BuildWatched(List<string> toggled, params TraceTreeSnapshotNode[] nodes)
         => SnapshotTreeRowPlan.Build(nodes,
                                      CreateTableRow,
                                      getWatch: (o, f, i) => new QueryTreeWatch(false, false, () => toggled.Add($"{o.Key}.{f}[{i}]")));
 
-    private static TraceCompileSnapshotNode Listed(long key,
-                                                   string title,
-                                                   string field,
-                                                   int index,
-                                                   string value,
-                                                   params (string Name, string Value)[] cells)
+    private static TraceTreeSnapshotNode Listed(long key,
+                                                string title,
+                                                string field,
+                                                int index,
+                                                string value,
+                                                params (string Name, string Value)[] cells)
         => Node(key, 1, Embedded, title, field, index) with
         {
             Value = value,
             Detail = value,
-            Cells = [.. cells.Select(c => new TraceCompileProperty(c.Name, c.Value))]
+            Cells = [.. cells.Select(c => new TraceTreeProperty(c.Name, c.Value))]
         };
 
-    private static SnapshotTreeRowPlan BuildTable(params TraceCompileSnapshotNode[] nodes)
+    private static SnapshotTreeRowPlan BuildTable(params TraceTreeSnapshotNode[] nodes)
         => SnapshotTreeRowPlan.Build(nodes, CreateTableRow);
 
-    private static QueryTreeRow CreateTableRow(TraceCompileSnapshotNode node, int depth, string? index, string? name)
+    private static QueryTreeRow CreateTableRow(TraceTreeSnapshotNode node, int depth, string? index, string? name)
         => new()
         {
             Index = index ?? string.Empty,

@@ -16,6 +16,8 @@ public static class DefinitionFile
 
     public const string PreviewExtension = ".preview" + Extension;
 
+    public const string LocalExtension = ".local" + Extension;
+
     private const char ScopeSeparator = '_';
 
     private const string FolderName = "definitions";
@@ -28,6 +30,8 @@ public static class DefinitionFile
         => $"{GetPrefix(fileType)}{scope.ToLowerInvariant()}{Extension}";
 
     public static string GetPreviewFileName(string name) => $"{name}{PreviewExtension}";
+
+    public static string GetLocalFileName(string name) => $"{name}{LocalExtension}";
 
     public static string GetVersionLine(string scope) => $"{VersionKey}{Separator}{scope}";
 

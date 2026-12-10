@@ -18,7 +18,8 @@ public class QueryTreeExpanderTests
     private static readonly QueryTreeExpander Expander =
         new(QueryTreeCollapse.Build(Items, new HashSet<long>()),
             Rows.ToLookup(r => r.Node, r => r.Row),
-            new HashSet<(long Node, int Row)> { (1, 0) });
+            new HashSet<(long Node, int Row)> { (1, 0) },
+            new Dictionary<long, bool> { [1] = true, [2] = false });
 
     [Fact]
     public void Expand_All_On_An_Object_Opens_It_And_Everything_Below_It()
@@ -42,6 +43,30 @@ public class QueryTreeExpanderTests
         Expander.SetNode(1, false, collapsed, toggled);
 
         Assert.Equal(("1, 2", "(3, 2)"), (Show(collapsed), Show(toggled)));
+    }
+
+    [Fact]
+    public void Expand_All_On_The_Tree_Opens_Every_Object_Row_And_Container_And_Keeps_Containers_Of_Other_Positions()
+    {
+        var collapsed = new HashSet<long> { 0, 1, 2 };
+
+        var toggled = new HashSet<(long Node, int Row)> { (0, 1) };
+
+        var containers = new HashSet<long> { 2, 5 };
+
+        Expander.ExpandAll(collapsed, toggled, containers);
+
+        Assert.Equal((string.Empty, "(1, 0)", "1, 5"), (Show(collapsed), Show(toggled), Show(containers)));
+    }
+
+    [Fact]
+    public void Collapse_All_On_The_Tree_Closes_Every_Container_And_Keeps_Containers_Of_Other_Positions()
+    {
+        var containers = new HashSet<long> { 1, 5 };
+
+        Expander.CollapseContainers(containers);
+
+        Assert.Equal("2, 5", Show(containers));
     }
 
     [Fact]

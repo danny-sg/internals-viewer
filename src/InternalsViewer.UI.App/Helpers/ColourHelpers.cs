@@ -17,6 +17,8 @@ internal static class ColourHelpers
 
     private const double FullCircle = 360;
 
+    private const double DefaultLightening = 0.75;
+
     public static SKColor ToSkColor(this Color color)
     {
         return new SKColor(color.R, color.G, color.B, color.A);
@@ -261,12 +263,12 @@ internal static class ColourHelpers
         return Distance(colour, background) < MinimumContrastDistance ? HighContrast(background) : colour;
     }
 
-    public static Color Lighten(Color colour)
+    public static Color Lighten(Color colour, double amount = DefaultLightening)
     {
         return Color.FromArgb(255,
-                              colour.R + (255 - colour.R) * 3 / 4,
-                              colour.G + (255 - colour.G) * 3 / 4,
-                              colour.B + (255 - colour.B) * 3 / 4);
+                              colour.R + (int)((255 - colour.R) * amount),
+                              colour.G + (int)((255 - colour.G) * amount),
+                              colour.B + (int)((255 - colour.B) * amount));
     }
 
     /// <summary>

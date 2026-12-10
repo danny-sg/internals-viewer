@@ -1,0 +1,81 @@
+Version|All
+#
+# PURPOSE
+# Templates for the Execution Trace, listed in its Templates menu. Applying a template puts its rules on top of the
+# tree's settings. A later rule for the same class and field replaces an earlier one, whether from the same template or
+# one applied before it, and the fields and calls changed on boxes the template covers go back to the template's choice.
+# Default clears every applied template. Save Template writes the user's own templates to a file of the same name in the
+# Layouts folder, read after this one.
+#
+# FORMAT
+# Template|<Name>
+#     starts a template. The lines after it, up to the next Template line, are its rules.
+# Show|<Class Pattern>|<Field>
+# Hide|<Class Pattern>|<Field>
+#     turns Field on or off in the box of an object whose class matches Class Pattern, or a class derived from one. The
+#     class of a call box is its function, such as CQScanTopNew::GetRow, so these lines also turn its rows on and off,
+#     named as in the Calls menu. Patterns: Name is exact, Name* starts with, *Name ends with, and * can stand anywhere.
+# Show Class|<Class Pattern>
+#     turns on every field that leads to an object whose class matches Class Pattern, or a class derived from one.
+# Current Call|<Class Pattern>
+# Hide Current Call|<Class Pattern>
+#     shows or hides the Current Call bar of a box whose class matches Class Pattern, whether Calls is on or off.
+# Expand|<Class Pattern>
+#     a box whose class matches Class Pattern shows its detail rather than starting as a summary, and the rows leading to
+#     it or hanging from it start expanded. It overrides Summary and Collapse lines and the Collapse field option.
+# Summary|<Class Pattern>
+#     a box whose class matches Class Pattern starts as a summary, as a Summary line in the tree's settings makes it.
+#     Expand lines override it.
+# No Embed|<Class Pattern>
+#     an object whose class matches Class Pattern is drawn as a box of its own rather than inside the box it hangs from.
+#     It overrides Embed lines and the Embed field option.
+
+Template|Expressions
+Show Class|CEsExec
+Show Class|CEsComp
+Expand|CEsExec
+Expand|CEsComp
+
+Template|Locks
+Show|RowsetNewSS|Transaction
+Show Class|LockOwner
+Show Class|LockReference
+Hide|LockOwner|Next Free Owner
+Hide|Lock|Granted Owner
+Expand|LockOwner
+Expand|LockReference
+Show|lck_lockInternal<0>|Resource
+Show|lck_lockInternal<0>|Result
+Show|GetDataLock|Resource
+Show|GetDataLock|Mode
+Show|GetDataLock|Result
+Show|GetHoBtLockInternal|Mode
+Show|GetHoBtLockInternal|Result
+
+Template|Iterator Get Row
+Current Call|CQScan*
+Hide Current Call|CQScan*ProfileNew
+Show|CQScan*::GetRow|Return Value
+Hide|CQScan*ProfileNew::GetRow|Return Value
+
+Template|Latching
+Show|BUF|Latch State
+Show|BUF|Latch Owner
+Show|BUF::AcquireLatch|Latch Type
+
+Template|Seeks
+Show|BTreeMgr::Seek|Seek Option
+Show|BTreeMgr::Seek|Traversal Mode
+Show|BTreeMgr::Seek|Result
+Show|BTreeMgr|Slot
+
+Template|Values
+Summary|*
+Show Class|CVal*
+Expand|CVal*
+No Embed|CVal*
+
+Template|Hash Join
+Expand|CValHashCachedSwitch
+Expand|CHashWorkfilePartitionGroup
+Expand|CHashWorkfilePartitionInstance

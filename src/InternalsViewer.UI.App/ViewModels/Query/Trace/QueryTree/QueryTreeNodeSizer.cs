@@ -21,9 +21,9 @@ internal static class QueryTreeNodeSizer
 
         foreach (var item in items)
         {
-            SetVertical(item.Node);
+            SetVertical(item.Node, measurer);
 
-            item.Node.Width = item.Node is { IsContainerCollapsed: true, Operator: { } name } ? measurer.GetOperatorWidth(name)
+            item.Node.Width = item.Node is { IsContainerCollapsed: true, Operator: not null } ? measurer.GetFoldedWidth(item.Node)
                 : item.Node.DraggedWidth is { } dragged ? Math.Max(NodeWidth, dragged)
                 : item.Node.FixedWidth ?? GetWidth(item.Node, measurer);
 
@@ -31,23 +31,19 @@ internal static class QueryTreeNodeSizer
         }
     }
 
-    private static void SetVertical(QueryTreeNode node)
+    private static void SetVertical(QueryTreeNode node, QueryTreeTextMeasurer measurer)
     {
         for (var index = 0; index < node.Rows.Count; index++)
         {
             var row = node.Rows[index];
 
-            var span = 1;
-
-            while (index + span < node.Rows.Count && node.Rows[index + span].Depth > row.Depth)
-            {
-                span++;
-            }
+            var span = QueryTreeRowLabel.GetTableSpan(node.Rows, index);
 
             row.IsVertical = row.Headings.Count > 0
                              && row.Name.Length > 0
                              && span > 1
-                             && row.Name.Length * QueryTreeNode.RowNameCharacterWidth <= span * QueryTreeNode.RowHeight;
+                             && measurer.NameFont.MeasureText(row.Name) + QueryTreeTextMeasurer.RowColumnGap
+                                <= span * QueryTreeNode.RowHeight;
         }
     }
 

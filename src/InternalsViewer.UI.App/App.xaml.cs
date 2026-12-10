@@ -1,5 +1,6 @@
 using InternalsViewer.Mcp.Interfaces.Tabs;
 using InternalsViewer.Mcp.Interfaces.Guides;
+using InternalsViewer.Mcp.Interfaces.Definitions;
 using CommunityToolkit.Mvvm.Messaging;
 using InternalsViewer.Connection.BackupFile.Connection;
 using InternalsViewer.Internals;
@@ -78,6 +79,7 @@ public partial class App
             services.AddSingleton<IMcpWorkspace, McpWorkspace>();
 
             services.AddSingleton<IMcpGuideSource, InstructionsGuideSource>();
+            services.AddSingleton<IMcpDefinitionSource, McpDefinitionSource>();
 
             services.AddTransient<IConnectionTypeFactory, BackupConnectionFactory>();
 
@@ -102,6 +104,9 @@ public partial class App
             services.AddSingleton<TraceTickTrackStore>();
 
             services.AddSingleton<UserLayoutStore>();
+
+            services.AddSingleton(provider => new TreeDefinitionStore(provider.GetRequiredService<UserLayoutStore>().Folder,
+                                                                      provider.GetService<ILogger<TreeDefinitionStore>>()));
 
             services.AddTransient<MainViewModel>();
 
@@ -136,6 +141,8 @@ public partial class App
         await Host.Services.GetRequiredService<SettingsViewModel>().LoadAsync();
 
         Host.Services.GetRequiredService<UserLayoutStore>().Load();
+
+        Host.Services.GetRequiredService<TreeDefinitionStore>().Load();
 
         await MainWindow.InitializeAsync();
     }

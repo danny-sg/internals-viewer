@@ -66,6 +66,9 @@ public sealed partial class AddressMap
     public string? GetVtableClassName(ulong address, TracePosition from, TracePosition to)
         => GetLabelValue(address, from, to, static l => l.VtableClassName);
 
+    public string? GetObjectClassName(ulong address, TracePosition from, TracePosition to)
+        => GetLabelValue(address, from, to, static l => IsObject(l) ? l.VtableClassName ?? l.ClassName : null);
+
     public string? GetSite(ulong address, TracePosition from, TracePosition to)
         => GetLabelValue(address, from, to, static l => l.Site);
 

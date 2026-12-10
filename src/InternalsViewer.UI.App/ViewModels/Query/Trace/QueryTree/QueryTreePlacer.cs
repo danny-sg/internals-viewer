@@ -169,11 +169,6 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                     }
                 }
 
-                if (child.IsLowered)
-                {
-                    continue;
-                }
-
                 var target = child.Node;
 
                 if (target.Operator is not null)
@@ -235,7 +230,7 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                 bottom = aboveY;
             }
 
-            if (!isStraight && !members.TrueForAll(c => c.IsLowered))
+            if (!isStraight)
             {
                 Scene.Lines.Add(new QueryTreeLine(lane, fromY, lane, bottom));
             }
@@ -436,5 +431,6 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                                                          row,
                                                          target.Id,
                                                          lines.Where(l => l.X1 != l.X2 || l.Y1 != l.Y2).ToList(),
-                                                         source.Rows.ElementAtOrDefault(row)?.IsOutput == true));
+                                                         source.Rows.ElementAtOrDefault(row)?.IsOutput == true,
+                                                         IsCopy: source.Rows.ElementAtOrDefault(row)?.IsCopy == true));
 }

@@ -129,8 +129,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
     private int TabCount { get; set; }
 
-    private (TraceResult Trace, TraceMemoryWrites Marks)? RowReturnMarks { get; set; }
-
     private DocumentViewModel? LastActivatedMemory { get; set; }
 
     private DocumentViewModel? ShownMemory { get; set; }
@@ -344,7 +342,11 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     public void OpenExecutionTree() => ShowExecutionTrace(true);
 
     public CompilationTreeViewModel ShowCompilationTree(bool isActivating)
-        => ShowTree(CompilationTreeKey, isActivating, CreateCompilationTree, static () => new CompilationTreeView());
+        => ShowTree(CompilationTreeKey,
+                    isActivating,
+                    CreateCompilationTree,
+                    static () => new CompilationTreeView(),
+                    static () => new CompilationTreeTabCommands());
 
     public ExecutionTraceViewModel ShowExecutionTrace(bool isActivating)
         => ShowTree(ExecutionTreeKey,
@@ -354,6 +356,14 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
                     static () => new ExecutionTraceTabCommands());
 
     public List<SnapshotTreeViewModel> GetTrees() => [.. TreeDocuments.Values.Select(d => (SnapshotTreeViewModel)d.Content)];
+
+    public void SetTraceLoading(bool isLoading, string? status)
+    {
+        foreach (var tree in GetTrees())
+        {
+            tree.SetTraceLoading(isLoading, status);
+        }
+    }
 
     public void OpenHashTable(ulong group, TraceHashPart? part)
     {
@@ -1076,6 +1086,10 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         tree.ChangesChanged += OnCompilationChangesChanged;
 
+        tree.SetConfiguration(CreateConfiguration());
+
+        tree.SetTraceLoading(Query.IsTraceLoading, Query.TraceStatus);
+
         return tree;
     }
 
@@ -1093,10 +1107,19 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
 
         tree.BreakpointsChanged += OnCompilationChangesChanged;
 
+        tree.StepsChanged += OnCompilationChangesChanged;
+
         tree.TabRequested += OnTabRequested;
+
+        tree.SetConfiguration(CreateConfiguration());
+
+        tree.SetTraceLoading(Query.IsTraceLoading, Query.TraceStatus);
 
         return tree;
     }
+
+    private static SnapshotTreeConfigurationViewModel CreateConfiguration()
+        => new(App.GetService<TreeDefinitionStore>(), App.GetService<SettingsViewModel>());
 
     private void ShowCompilationChanges()
     {
@@ -1126,9 +1149,9 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
             return;
         }
 
-        if (execution is not null && GetRowReturnMarks() is { } returns)
+        if (execution?.GetStepMarks() is { Count: > 0 } steps)
         {
-            Chart?.ShowMemoryUpdates(returns, execution.Title);
+            Chart?.ShowMemoryUpdates(steps, execution.Title);
 
             return;
         }
@@ -1144,30 +1167,6 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
     private bool IsSelected(DocumentViewModel document)
         => ReferenceEquals(Query.Layout.Dock.FindGroup(document)?.SelectedDocument, document);
 
-    private TraceMemoryWrites? GetRowReturnMarks()
-    {
-        if (Trace is not { } trace)
-        {
-            return null;
-        }
-
-        if (RowReturnMarks is { } cached && ReferenceEquals(cached.Trace, trace))
-        {
-            return cached.Marks;
-        }
-
-        var marks = trace.SourceTracks.RowReturns.Ticks.GetTicks(static _ => true)
-                         .Select(t => new TraceMemoryWrite(t.Span.To, 0, 0, t.Span.ReplayNodeIndex))
-                         .OrderBy(w => w.Point.Position)
-                         .ToArray();
-
-        var writes = new TraceMemoryWrites(marks);
-
-        RowReturnMarks = (trace, writes);
-
-        return writes;
-    }
-
     private void ReleaseCompilation(SnapshotTreeViewModel tree)
     {
         if (tree is CompilationTreeViewModel compilation)
@@ -1178,6 +1177,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         if (tree is ExecutionTraceViewModel execution)
         {
             execution.BreakpointsChanged -= OnCompilationChangesChanged;
+
+            execution.StepsChanged -= OnCompilationChangesChanged;
 
             execution.TabRequested -= OnTabRequested;
         }

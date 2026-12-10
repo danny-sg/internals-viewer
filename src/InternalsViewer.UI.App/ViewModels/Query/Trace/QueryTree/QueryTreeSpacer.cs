@@ -14,11 +14,11 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
     private QueryTreeSceneBuilder Scene { get; } = scene;
 
-    public bool AddSpace(IEnumerable<QueryTreeLine> linkLines)
+    public bool AddSpace(IEnumerable<QueryTreeLine> linkLines, List<QueryTreeLinkRoute> loops)
     {
-        var rows = new Dictionary<(QueryTreeLayoutNode Upper, QueryTreeLayoutNode Lower), (int Count, double Gap)>();
+        var rows = new Dictionary<(QueryTreeLayoutNode Upper, QueryTreeLayoutNode Lower), (int Count, double Gap, double Depth)>();
 
-        var columns = new Dictionary<(QueryTreeLayoutNode Left, QueryTreeLayoutNode Right), (int Count, double Gap)>();
+        var columns = new Dictionary<(QueryTreeLayoutNode Left, QueryTreeLayoutNode Right), (int Count, double Gap, double Depth)>();
 
         foreach (var line in linkLines)
         {
@@ -33,12 +33,28 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
             var key = (channel.First, channel.Second);
 
-            channels[key] = (channels.GetValueOrDefault(key).Count + 1, channel.Gap);
+            var current = channels.GetValueOrDefault(key);
+
+            channels[key] = (current.Count + 1, channel.High - channel.Low, current.Depth);
+        }
+
+        foreach (var (edge, reach) in loops.SelectMany(GetLanes))
+        {
+            if (GetChannel(edge, false) is not { } channel)
+            {
+                continue;
+            }
+
+            var key = (channel.First, channel.Second);
+
+            var current = columns.GetValueOrDefault(key);
+
+            columns[key] = (current.Count, channel.High - channel.Low, Math.Max(current.Depth, reach - channel.Low));
         }
 
         var isChanged = false;
 
-        foreach (var ((_, lower), (count, gap)) in rows)
+        foreach (var ((_, lower), (count, gap, _)) in rows)
         {
             var missing = GetNeed(count) - gap;
 
@@ -50,15 +66,17 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             }
         }
 
-        foreach (var ((left, right), (count, gap)) in columns)
+        foreach (var ((left, right), (count, gap, depth)) in columns)
         {
-            var missing = GetNeed(count) - gap;
+            var need = GetNeed(count) + depth;
+
+            var missing = need - gap;
 
             if (missing > 1)
             {
                 if (GetFitting(left, right) is { } fitting)
                 {
-                    fitting.OutsideGap = Math.Max(fitting.OutsideGap + missing, GetNeed(count) - QueryTreeMeasurer.OutsideClearance);
+                    fitting.OutsideGap = Math.Max(fitting.OutsideGap + missing, need - QueryTreeMeasurer.OutsideClearance);
                 }
                 else
                 {
@@ -96,7 +114,8 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
     private static double GetNeed(int count) => (count + 1) * LinkGap + 2 * QueryTreeRouter.Clearance;
 
-    private (QueryTreeLayoutNode First, QueryTreeLayoutNode Second, double Gap)? GetChannel(QueryTreeLine line, bool isHorizontal)
+    private (QueryTreeLayoutNode First, QueryTreeLayoutNode Second, double Low, double High)? GetChannel(QueryTreeLine line,
+                                                                                                         bool isHorizontal)
     {
         var (low, high) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
 
@@ -128,7 +147,30 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             }
         }
 
-        return first is { } top && second is { } bottom ? (top.Node, bottom.Node, bottom.Start - top.End) : null;
+        return first is { } top && second is { } bottom ? (top.Node, bottom.Node, top.End, bottom.Start) : null;
+    }
+
+    private IEnumerable<(QueryTreeLine Edge, double Reach)> GetLanes(QueryTreeLinkRoute loop)
+    {
+        var source = Tree.ById[loop.Link.Source];
+
+        var right = source.Node.X + source.Node.Width;
+
+        var outline = source.Container is { } id && Scene.Containers.TryGetValue(id, out var container)
+            ? container
+            : (QueryTreeContainer?)null;
+
+        foreach (var line in loop.Lines.Where(l => !IsHorizontal(l)))
+        {
+            yield return (new QueryTreeLine(right, line.Y1, right, line.Y2), line.X1);
+
+            if (outline is { } box && line.X1 + PanelPadding > box.X + box.Width)
+            {
+                var edge = box.X + box.Width;
+
+                yield return (new QueryTreeLine(edge, box.Y, edge, box.Y + box.Height), line.X1 + PanelPadding);
+            }
+        }
     }
 
     private QueryTreeLayoutNode? GetFitting(QueryTreeLayoutNode left, QueryTreeLayoutNode right)

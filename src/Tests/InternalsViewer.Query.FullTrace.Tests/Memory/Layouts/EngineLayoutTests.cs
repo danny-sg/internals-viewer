@@ -199,6 +199,16 @@ public class EngineLayoutTests
         Assert.Equal(expected, layout.GetStructure("BTreeMgr").Get("Slot").Format?.GetText(layout, value));
     }
 
+    [Theory]
+    [InlineData("layout_16_0_0_0")]
+    [InlineData("layout_17_0_0_0")]
+    public void A_Merge_Join_Key_Comparison_Reads_As_A_Signed_Number(string name)
+    {
+        var layout = EngineLayout.All.Single(l => l.Name == name);
+
+        Assert.Equal("-1", layout.GetStructure("CQScanMergeJoinNew").Get("Key Comparison").Format?.GetText(layout, 0xFFFFFFFFUL));
+    }
+
     [Fact]
     public void A_Field_Whose_Type_Is_Not_A_Structure_Is_Refused()
     {
@@ -255,6 +265,29 @@ public class EngineLayoutTests
                       instructions.Target,
                       instructions.CountField,
                       EngineLayoutReader.GetFieldType(bindings)));
+    }
+
+    [Fact]
+    public void A_Linked_List_Reads_Its_Target_And_The_Field_That_Leads_Each_Object_To_The_Next()
+    {
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
+
+        var layout = EngineLayoutReader.Read("Test", new StringReader(text + "BUF|Extra|0xB8|8|*LockOwner(Next Transaction Lock)||\n"));
+
+        var field = layout.GetStructure("BUF").Get("Extra");
+
+        Assert.Equal(("LockOwner", "Next Transaction Lock", false, false, "*LockOwner(Next Transaction Lock)"),
+                     (field.Target, field.NextField, field.IsArray, field.IsObjectArray, EngineLayoutReader.GetFieldType(field)));
+    }
+
+    [Fact]
+    public void A_Linked_List_Whose_Next_Field_Its_Class_Does_Not_Declare_Is_Refused()
+    {
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
+
+        var reader = new StringReader(text + "BUF|Extra|0xB8|8|*LockOwner(Missing)||\n");
+
+        Assert.Throws<InvalidDataException>(() => EngineLayoutReader.Read("Test", reader));
     }
 
     [Fact]

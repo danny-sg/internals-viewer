@@ -26,9 +26,11 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
 
     public const int AddressColumn = 3;
 
-    public const int LengthColumn = 4;
+    public const int OffsetColumn = 4;
 
-    public const int ValueColumn = 5;
+    public const int LengthColumn = 5;
+
+    public const int ValueColumn = 6;
 
     private const int PositionWidth = 110;
 
@@ -266,6 +268,7 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
                 {
                     Label = fieldLabel
                 },
+                $"{HexPrefix}{write.Offset:X}",
                 (int)write.Length,
                 valueCell
             ])
@@ -282,7 +285,7 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
 
         IEnumerable<(int Index, ulong Start, string Value, ResultRow<long> Row)> ordered = SortColumn switch
         {
-            AddressColumn => entries.OrderBy(e => e.Start).ThenBy(e => e.Index),
+            AddressColumn or OffsetColumn => entries.OrderBy(e => e.Start).ThenBy(e => e.Index),
             ValueColumn => entries.OrderBy(e => e.Value, StringComparer.Ordinal).ThenBy(e => e.Index),
             _ => entries.OrderBy(e => e.Index)
         };
@@ -301,6 +304,7 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
         new(FunctionColumn, "Function", typeof(string), false) { Width = FunctionWidth },
         new(CallColumn, "Call", typeof(long), false) { Width = CallWidth, Alignment = ResultAlignment.Right },
         SortableColumn(AddressColumn, "Address", isLabelled ? AddressWidth + AddressLabelWidth : AddressWidth),
+        SortableColumn(OffsetColumn, "Offset", MemoryFieldTableBuilder.OffsetWidth) with { Alignment = ResultAlignment.Right },
         new(LengthColumn, "Length", typeof(int), false) { Width = LengthWidth, Alignment = ResultAlignment.Right },
         SortableColumn(ValueColumn, "Value", ValueWidth) with { IsStar = true }
     ];

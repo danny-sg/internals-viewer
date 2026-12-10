@@ -26,6 +26,8 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor Current { get; } = new(0xFF, 0xF2, 0xE3);
 
+    public SKColor CallOutOfScope { get; } = SKColors.WhiteSmoke;
+
     public SKColor Output { get; } = new(0x1E, 0x6B, 0x2E);
 
     public SKColor OutputRow { get; } = new(0xEA, 0xF6, 0xEA);
@@ -49,6 +51,8 @@ internal sealed class QueryTreePaints : IDisposable
     public SKColor RouteSourceLine { get; } = new(0xF0, 0x9B, 0x59);
 
     public SKColor DataLine { get; } = new(0xB8, 0xAA, 0x6A);
+
+    public SKColor CopyLine { get; } = new(0x7B, 0x3F, 0xC4);
 
     public SKColor HoverFill { get; set; } = new(0x00, 0x00, 0x00, 0x09);
 

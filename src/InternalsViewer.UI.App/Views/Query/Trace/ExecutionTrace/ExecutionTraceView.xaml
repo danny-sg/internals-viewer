@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:queryTree="using:InternalsViewer.UI.App.Controls.Query.Trace.QueryTree"
     xmlns:local="using:InternalsViewer.UI.App.Views.Query.Trace.ExecutionTrace"
+    xmlns:snapshotTree="using:InternalsViewer.UI.App.Views.Query.Trace.SnapshotTree"
     KeyboardAcceleratorPlacementMode="Hidden">
 
     <UserControl.KeyboardAccelerators>
@@ -21,8 +22,13 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
 
         <Grid Grid.Row="0"
+              Grid.ColumnSpan="2"
               Height="40"
               Visibility="{x:Bind ViewModel.IsCommandBarVisible, Mode=OneWay}"
               ColumnSpacing="12"
@@ -51,7 +57,7 @@
                               ToolTipService.ToolTip="{x:Bind local:ExecutionTraceView.GetPlayToolTip(ViewModel.IsPlaying), Mode=OneWay}"
                               Command="{x:Bind ViewModel.TogglePlayCommand, Mode=OneWay}">
                     <AppBarButton.Icon>
-                        <FontIcon Glyph="{x:Bind local:ExecutionTraceView.GetPlayGlyph(ViewModel.IsPlaying), Mode=OneWay}"/>
+                        <FontIcon FontSize="12"  Glyph="{x:Bind local:ExecutionTraceView.GetPlayGlyph(ViewModel.IsPlaying), Mode=OneWay}"/>
                     </AppBarButton.Icon>
                 </AppBarButton>
 
@@ -77,11 +83,39 @@
                                                 KeyboardAcceleratorTextOverride="Ctrl+Shift+F9"
                                                 Command="{x:Bind ViewModel.ClearBreakpointsCommand, Mode=OneWay}" />
                                 <MenuFlyoutSeparator/>
-                                <ToggleMenuFlyoutItem Text="Show Changes"
-                                                      IsChecked="{x:Bind ViewModel.IsChangeVisible, Mode=TwoWay}" />
-                                <MenuFlyoutSeparator/>
                                 <MenuFlyoutItem Text="Call Stack"
+                                                KeyboardAcceleratorTextOverride="Alt+6"
                                                 Command="{x:Bind ViewModel.ShowCallStackCommand, Mode=OneWay}" />
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </AppBarElementContainer>
+
+                <AppBarElementContainer VerticalContentAlignment="Center">
+                    <DropDownButton Content="View"
+                                    Margin="4,0,0,0"
+                                    FontSize="12"
+                                    Background="Transparent"
+                                    BorderThickness="0">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <ToggleMenuFlyoutItem Text="Output"
+                                                      IsChecked="{x:Bind ViewModel.IsOutputVisible, Mode=TwoWay}" />
+                                <ToggleMenuFlyoutItem Text="Calls"
+                                                      IsChecked="{x:Bind ViewModel.IsCurrentCallVisible, Mode=TwoWay, FallbackValue=False}" />
+                                <ToggleMenuFlyoutItem Text="Value Changes"
+                                                      IsChecked="{x:Bind ViewModel.IsChangeVisible, Mode=TwoWay}" />
+                                <ToggleMenuFlyoutItem Text="Data Changes"
+                                                      IsChecked="{x:Bind ViewModel.IsDataChangeVisible, Mode=TwoWay}" />
+                                <MenuFlyoutSeparator/>
+                                <ToggleMenuFlyoutItem Text="Activity Bar"
+                                                      IsChecked="{x:Bind ViewModel.IsActivityVisible, Mode=OneWay}"
+                                                      Click="OnActivityBarClick" />
+                                <ToggleMenuFlyoutItem Text="Offsets"
+                                                      IsChecked="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"
+                                                      Click="OnOffsetsClick" />
+                                <MenuFlyoutItem Text="Reset All"
+                                                Click="OnResetAllClick" />
                             </MenuFlyout>
                         </DropDownButton.Flyout>
                     </DropDownButton>
@@ -94,10 +128,10 @@
                                  Margin="4,0,0,0"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 ToolTipService.ToolTip="{x:Bind local:ExecutionTraceView.GetPreviousLabel(ViewModel.HasBreakpoints), Mode=OneWay}">
+                                 ToolTipService.ToolTip="{x:Bind ViewModel.PreviousToolTip, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE892;" FontSize="14"/>
-                            <TextBlock Text="{x:Bind local:ExecutionTraceView.GetPreviousLabel(ViewModel.HasBreakpoints), Mode=OneWay}"/>
+                            <FontIcon Glyph="&#xE892;" FontSize="12"/>
+                            <TextBlock Text="Previous"/>
                         </StackPanel>
                         <SplitButton.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -105,19 +139,19 @@
                                                 Command="{x:Bind ViewModel.PreviousBreakpointCommand, Mode=OneWay}"
                                                 Visibility="{x:Bind ViewModel.HasBreakpoints, Mode=OneWay}">
                                     <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE7C8;"/>
+                                        <FontIcon FontSize="12" Glyph="&#xE7C8;"/>
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutItem Text="Previous Row"
                                                 Command="{x:Bind ViewModel.PreviousRowCommand, Mode=OneWay}">
                                     <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE892;"/>
+                                        <FontIcon FontSize="12" Glyph="&#xE892;"/>
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                                 <MenuFlyoutItem Text="Previous Instruction"
                                                 Command="{x:Bind ViewModel.PreviousInstructionCommand, Mode=OneWay}">
                                     <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE76B;"/>
+                                        <FontIcon FontSize="12" Glyph="&#xE76B;"/>
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
                             </MenuFlyout>
@@ -130,10 +164,10 @@
                                  Margin="4,0,0,0"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 ToolTipService.ToolTip="{x:Bind local:ExecutionTraceView.GetNextLabel(ViewModel.HasBreakpoints), Mode=OneWay}">
+                                 ToolTipService.ToolTip="{x:Bind ViewModel.NextToolTip, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE893;" FontSize="13"/>
-                            <TextBlock Text="{x:Bind local:ExecutionTraceView.GetNextLabel(ViewModel.HasBreakpoints), Mode=OneWay}"/>
+                            <TextBlock Text="Next"/>
                         </StackPanel>
                         <SplitButton.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -162,12 +196,13 @@
                 </AppBarElementContainer>
             </CommandBar>
 
-            <ProgressRing Grid.Column="1"
-                          Width="16"
-                          Height="16"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Center"
-                          IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"/>
+            <snapshotTree:SnapshotTreeTemplateButton Grid.Column="3"
+                                                     Content="Templates"
+                                                     Margin="0,0,8,0"
+                                                     VerticalAlignment="Center"
+                                                     FontSize="12"
+                                                     Background="Transparent"
+                                                     BorderThickness="0"/>
         </Grid>
 
         <queryTree:QueryTreeControl x:Name="TreeControl"
@@ -175,7 +210,12 @@
                                             Scene="{x:Bind ViewModel.Scene, Mode=OneWay}"
                                             Progress="{x:Bind ViewModel.ActivityProgress, Mode=OneWay}"
                                             IsActivityVisible="{x:Bind ViewModel.IsActivityVisible, Mode=OneWay}"
-                                            IsOffsetVisible="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"/>
+                                            IsOffsetVisible="{x:Bind ViewModel.IsOffsetVisible, Mode=OneWay}"
+                                            IsDataChangeVisible="{x:Bind ViewModel.IsDataChangeVisible, Mode=OneWay}"
+                                            ExpandAllCommand="{x:Bind ViewModel.ExpandAllCommand, Mode=OneWay}"
+                                            CollapseAllCommand="{x:Bind ViewModel.CollapseAllCommand, Mode=OneWay}"
+                                            ClearBreakpointsCommand="{x:Bind ViewModel.ClearBreakpointsCommand, Mode=OneWay}"
+                                            IsSelecting="{x:Bind ViewModel.Configuration.IsVisible, Mode=OneWay, FallbackValue=False}"/>
 
         <TextBlock Grid.Row="1"
                    Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"
@@ -184,5 +224,27 @@
                    FontSize="12"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                    IsHitTestVisible="False"/>
+
+        <Grid Grid.Row="1"
+              Background="White"
+              RequestedTheme="Light"
+              Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}">
+            <StackPanel Orientation="Vertical"
+                        Spacing="8"
+                        MaxWidth="360"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                              HorizontalAlignment="Center"/>
+                <TextBlock Text="{x:Bind ViewModel.BusyText, Mode=OneWay}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+        </Grid>
+        <snapshotTree:SnapshotTreeConfigurationPanel Grid.Row="1"
+                                                     Grid.Column="1"
+                                                     DataContext="{x:Bind ViewModel.Configuration, Mode=OneWay}"
+                                                     Visibility="{x:Bind ViewModel.Configuration.IsVisible, Mode=OneWay, FallbackValue=Collapsed}"/>
     </Grid>
 </UserControl>

@@ -1,4 +1,5 @@
 using InternalsViewer.Query.FullTrace.Definitions;
+using InternalsViewer.Query.FullTrace.Memory.Allocation.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Allocation;
 
@@ -10,34 +11,33 @@ public sealed class PoolBlockTable
 
     private const char Separator = '|';
 
-    private const int ColumnCount = 2;
+    private const int ColumnCount = 3;
 
-    private PoolBlockTable(Dictionary<string, string> types)
+    private PoolBlockTable(Dictionary<string, PoolFunction> functions)
     {
-        Types = types;
+        Functions = functions;
 
-        TypeLookup = types.GetAlternateLookup<ReadOnlySpan<char>>();
+        FunctionLookup = functions.GetAlternateLookup<ReadOnlySpan<char>>();
     }
 
     public static PoolBlockTable Default => DefaultLazy.Value;
 
     private static Lazy<PoolBlockTable> DefaultLazy { get; } = new(ReadResource);
 
-    private Dictionary<string, string> Types { get; }
+    private Dictionary<string, PoolFunction> Functions { get; }
 
-    private Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> TypeLookup { get; }
+    private Dictionary<string, PoolFunction>.AlternateLookup<ReadOnlySpan<char>> FunctionLookup { get; }
 
-    public string? GetBlockType(string function) => Types.GetValueOrDefault(function);
+    public string? GetBlockType(string function) => Functions.TryGetValue(function, out var pool) ? pool.BlockType : null;
 
-    internal PoolFunction? GetFunction(ReadOnlySpan<char> symbol)
-        => TypeLookup.TryGetValue(symbol, out var name, out var type) ? new PoolFunction(name, type) : null;
+    internal PoolFunction? GetFunction(ReadOnlySpan<char> symbol) => FunctionLookup.TryGetValue(symbol, out var pool) ? pool : null;
 
     internal List<string> GetMissingFunctions(IEnumerable<PoolFunction> found)
-        => [.. Types.Keys.Except(found.Select(f => f.Name))];
+        => [.. Functions.Keys.Except(found.Select(f => f.Name))];
 
     internal static PoolBlockTable Read(TextReader reader)
     {
-        var types = new Dictionary<string, string>(StringComparer.Ordinal);
+        var functions = new Dictionary<string, PoolFunction>(StringComparer.Ordinal);
 
         while (reader.ReadLine() is { } line)
         {
@@ -50,20 +50,34 @@ public sealed class PoolBlockTable
 
             if (columns.Length != ColumnCount || columns[0].Length == 0 || columns[1].Length == 0)
             {
-                throw new InvalidDataException($"A line is not Function|Type: {line}");
+                throw new InvalidDataException($"A line is not Function|Type|Address: {line}");
             }
 
-            if (columns[0] != HeaderKey)
+            if (columns[0] == HeaderKey)
             {
-                types[columns[0]] = columns[1];
+                continue;
             }
+
+            if (!TryReadSource(columns[2], out var source))
+            {
+                throw new InvalidDataException($"A line has an Address that is not Return, Transaction Lock or Lock Release: {line}");
+            }
+
+            functions[columns[0]] = new PoolFunction(columns[0], columns[1], source);
         }
 
-        return new PoolBlockTable(types);
+        return new PoolBlockTable(functions);
     }
 
     internal static PoolBlockTable Create(Dictionary<string, string> types)
-        => new(new Dictionary<string, string>(types, StringComparer.Ordinal));
+        => new(types.ToDictionary(t => t.Key, t => new PoolFunction(t.Key, t.Value), StringComparer.Ordinal));
 
     private static PoolBlockTable ReadResource() => DefinitionFile.Read(PoolBlocksFileType, Read);
+
+    private static bool TryReadSource(string text, out PoolAddressSource source)
+    {
+        var name = text.Replace(" ", string.Empty);
+
+        return Enum.TryParse(name, out source) && Enum.GetName(source) == name;
+    }
 }

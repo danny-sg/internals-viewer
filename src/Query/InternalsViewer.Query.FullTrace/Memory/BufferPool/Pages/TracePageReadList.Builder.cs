@@ -99,7 +99,7 @@ public sealed partial class TracePageReadList
         private readonly record struct Run(uint Thread, ulong Frame, TracePosition First, TracePosition Last, ulong Start, ulong End)
         {
             public bool IsContinuedBy(ulong frame, ulong start, ulong end, TracePosition position)
-                => frame == Frame && position >= Last && start <= End && end >= Start;
+                => frame == Frame && position >= Last && start <= End && end > End;
 
             public Run Extend(ulong start, ulong end, TracePosition position)
                 => this with { Last = position, Start = Math.Min(start, Start), End = Math.Max(end, End) };

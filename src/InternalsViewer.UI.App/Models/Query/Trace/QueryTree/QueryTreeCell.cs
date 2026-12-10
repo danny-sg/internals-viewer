@@ -4,5 +4,7 @@ public sealed record QueryTreeCell(string Text, bool IsAddress = false, Action? 
 {
     public int MaximumLength { get; init; }
 
+    public double MinimumWidth { get; init; }
+
     public QueryTreeWatch? Watch { get; init; }
 }

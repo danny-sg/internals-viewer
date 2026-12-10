@@ -156,7 +156,7 @@ A "Test host process crashed" abort after every test has reported is common in `
 counts printed before it are valid.
 
 Run `InternalsViewer.Query.FullTrace.Tests` in Debug. The preview layouts are only copied to the output in Debug builds, so a
-Release run fails the tests that depend on preview lines, mostly in `EngineLayoutTests` and `TraceCompileTreeTests`. On
+Release run fails the tests that depend on preview lines, mostly in `EngineLayoutTests` and `TraceTreeTests`. On
 2026-12-08 the previews were promoted and none did. While Visual Studio is open, build
 into separate folders (`'-p:OutDir=bin\verify-debug\' '-p:IntermediateOutputPath=obj\verify-debug\'`) so the two
 builds do not write the same `obj` files.

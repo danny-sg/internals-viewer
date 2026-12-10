@@ -31,7 +31,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Compilation\Tree\Test Data\*.psv" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Tree\Test Data\*.psv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

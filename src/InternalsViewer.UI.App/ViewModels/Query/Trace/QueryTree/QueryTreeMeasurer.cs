@@ -101,6 +101,11 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
         node.BottomContainer = node.OwnedTop + node.OwnedHeight < height && lowest is not null
             ? lowest.BottomContainer
             : GetBottomContainer(node, lowest, height > mainHeight);
+
+        if (IsRaisedInto(node))
+        {
+            node.Height = Math.Min(node.Height, Placer.PlaceTrial(node, () => GetSubtreeBottom(node)));
+        }
     }
 
     private static void KeepInsideSidesOutside(QueryTreeLayoutNode node,
@@ -119,7 +124,7 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
                 var shift = right - (node.GetInsideLeft(child) + child.Inset + child.MainWidth + child.SideShift);
 
-                if (shift > 0 && (isRaised || !node.IsPassedByLane(sets, child)))
+                if (shift > 0 && (isRaised || child.HasOutsideRight || !node.IsPassedByLane(sets, child)))
                 {
                     child.SideShift += shift;
 
@@ -440,6 +445,14 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
                           .GroupBy(n => n.Container!.Value)
                           .Select(g => Scene.GetBounds([.. g.Select(n => n.Node)]))];
     }
+
+    private bool IsRaisedInto(QueryTreeLayoutNode node)
+        => Tree.IsLeftRight
+           && node.Container == node.Node.Id
+           && GetSubtree([node]).Any(n => n.GetSide() is [var first, ..] && n.GetRaisedContainer(first) == node);
+
+    private static double GetSubtreeBottom(QueryTreeLayoutNode node)
+        => GetSubtree([node]).Max(n => n.Node.Y + n.Node.Height) - node.Node.Y;
 
     private long? GetBottomContainer(QueryTreeLayoutNode node, QueryTreeLayoutNode? lowest, bool isSideLower)
     {

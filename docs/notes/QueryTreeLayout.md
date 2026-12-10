@@ -110,7 +110,7 @@ The Execution Trace surveys the whole run before it draws a step. For each node 
 - Whether its detail is ever a value. A node whose detail only ever names its field has no detail, so it is drawn as its title only.
 
 Lengths are counted with trailing spaces trimmed. The Compilation Tree has no run survey, so its longest value is the current one. These
-tests are in `InternalsViewer.Query.FullTrace.Tests` (`TraceCompileRunMapTests`):
+tests are in `InternalsViewer.Query.FullTrace.Tests` (`TraceTreeRunMapTests`):
 
 - `A_Cell_Missing_At_A_Position_Is_Kept_Empty_With_The_Longest_Value_The_Run_Gave_It`
 - `Trailing_Spaces_Do_Not_Count_Towards_The_Longest_Value`
@@ -138,11 +138,13 @@ tests are in `InternalsViewer.Query.FullTrace.Tests` (`TraceCompileRunMapTests`)
 - A table heading is written upright when its row has headings, the heading has a name, it spans more than one row, and the name fits
   the span at 6.7 px a character against 20 px a row (`A_Table_Heading_With_Room_Is_Written_Upright_In_A_Narrow_Column`,
   `A_Table_Heading_With_No_Name_Is_Never_Written_Upright`).
+- A table spans its own rows only. It ends at a row labelled in its column or further left, such as the first row of an embedded box
+  (`A_Table_Heading_Spans_Only_Its_Own_Rows_When_An_Embedded_Box_Follows_It`).
 
 ### Widths
 
 - **Size to Fit.** A box is as wide as Size to Fit makes it, from one measure (`A_Node_Is_As_Wide_As_Size_To_Fit_Makes_It`). The
-  measure is the widest of the title line (step buttons, name, badges), the operator header, each row and the detail, plus 6 px padding
+  measure is the widest of the title line (name, badges, summary chevron), the operator header, each row and the detail, plus 6 px padding
   each side and 2 px slack.
 - **Limits.** At least 190. A node with no rows is at most 360. A node with rows is at most 360, or 520 for a table. Cells and value
   names may take it past its limit (`A_Node_With_A_Data_Value_Grows_Past_The_Usual_Width_To_Fit_It`,
@@ -151,8 +153,8 @@ tests are in `InternalsViewer.Query.FullTrace.Tests` (`TraceCompileRunMapTests`)
   (`A_Dragged_Width_Sets_The_Width_Of_Its_Box_And_The_Box_Beside_It_Keeps_Its_Gap`,
   `A_Box_Dragged_Narrower_Than_Its_Text_Stops_At_The_Smallest_Box_Width`).
 - **A collapsed container** is its operator header's width (`A_Collapsed_Container_Is_Only_As_Wide_As_Its_Title`).
-- **Step buttons** take 30 px before the title of a node that can be stepped
-  (`A_Steppable_Node_Makes_Room_For_Its_Step_Buttons_Before_Its_Title`).
+- **A summary chevron** takes 12 px at the right of the title of a box with more than its header and Current Call bar
+  (`A_Box_With_A_Summary_Chevron_Makes_Room_For_It_In_Its_Header`).
 
 ### Values and cells
 
@@ -173,6 +175,9 @@ tests are in `InternalsViewer.Query.FullTrace.Tests` (`TraceCompileRunMapTests`)
 - A row that repeats its name needs no value column (`A_Row_That_Repeats_Its_Name_Needs_No_Value_Column`). A value shown with its name
   makes room for the name (`A_Value_Shown_With_Its_Name_Makes_Room_For_The_Name`). A list name widens the column before its items
   like a field name (`A_List_Name_Widens_The_Column_Before_Its_Items_Like_A_Field_Name`).
+- Labels and plain row names in the same column are sized apart, so a short label does not take the width of a long name beside it
+  (`A_Label_Column_Is_Sized_Apart_From_The_Names_Of_Plain_Rows_Beside_It`). When a table or boxed row heads deeper rows in that column,
+  its labels and names share one width (`A_Label_Column_Shares_Its_Width_With_The_Names_Beside_It_When_A_Table_Is_In_The_Column`).
 - Offsets add their own column (`Offsets_Widen_A_Node_By_Their_Column`).
 
 ## Placement
@@ -499,8 +504,10 @@ Two lines share a route only when they go into the same box **and** the same row
 
 ### Hops
 
-- A crossing gets a hop: an arc of radius 4 on the horizontal line, where the vertical line passes. One hop per crossing, never merged
-  (`Each_Crossing_Has_A_Hop_Of_Its_Own`).
+- A crossing gets a hop: an arc of radius 4 on the horizontal line, where the vertical line passes. One hop per crossing, unless
+  two or more crossings in a row are a lane or less apart. The line then steps over them together. It rises like the first half of a
+  hop, runs flat over the run and falls like the second half, level a radius before the first crossing and after the last
+  (`Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run`). A step stops at a junction or the end of its line.
 - Lines that share a route do not hop each other.
 - A hop never marks a junction. Routing keeps crossings 8 px from line ends, junctions and bends
   (`Hops_Mark_Crossings_But_Never_A_Junction`).
@@ -568,7 +575,7 @@ These must be zero in every scene:
 
 - `Lines_Never_Pass_Through_A_Node_They_Do_Not_Connect`
 - `Hops_Mark_Crossings_But_Never_A_Junction`
-- `Each_Crossing_Has_A_Hop_Of_Its_Own`
+- `Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run`
 - `A_Link_Never_Stops_Short_Of_Another_Link_Closer_Than_A_Lane`
 
 These are budgets, summed over all the scenes:
@@ -596,6 +603,7 @@ Places where the code and the tests do not quite agree, found while writing this
 - Hops are left out between lines into the same row whatever their source. The router only treats a tree line as sharing a route when its
   source matches too. So a link that crosses a tree line into the same row is charged as a crossing but drawn without a hop.
 - Lines into a box have no fallback when every entry port is taken, unlike lines out of one. No test covers it.
-- There are two lane gaps: 6 px in `QueryTreeLayout.LaneGap` and 12 px in the router. Self loops and the fallback route step by 6.
+- There are two lane gaps: 6 px in `QueryTreeLayout.LaneGap` and 12 px in the router. The fallback route steps by 6. Self loops step by
+  12, so hops across them keep their gap.
 - The gaps are grown before the owned sets are ordered, and are not checked again after.
 - Left Right stacks separate roots with the column gap.

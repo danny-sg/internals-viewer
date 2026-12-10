@@ -51,7 +51,7 @@ public static class TraceHashTableReader
 
         memory.TryRead(group + (ulong)memory.Layout.HashGroup.ActivePartitionField.Offset, out ulong active);
 
-        var partitions = ReadPartitions(store, group, position);
+        var partitions = ReadPartitions(store, memory, group);
 
         memory.TryRead(iterator + (ulong)store.Layout.HashIterator.PartitionMaskField.Offset, out uint partitionMask);
 
@@ -67,11 +67,11 @@ public static class TraceHashTableReader
     }
 
     public static List<TraceHashPartition> ReadPartitions(MemoryHistoryStore store,
+                                                          MemoryHistoryReader memory,
                                                           ulong group,
-                                                          TracePosition position,
                                                           ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition>? cache = null)
     {
-        var memory = new MemoryHistoryReader(store, position);
+        var position = memory.Position;
 
         var partitions = new List<TraceHashPartition>();
 

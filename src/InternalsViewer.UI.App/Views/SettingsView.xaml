@@ -195,6 +195,11 @@
             </controls:SettingsExpander.Items>
         </controls:SettingsExpander>
 
+        <controls:SettingsCard Header="Developer Options"
+                               Description="Add a Configuration panel to the Compilation Tree and Execution Trace for changing how the tree is laid out">
+            <ToggleSwitch IsOn="{x:Bind ViewModel.IsDeveloperOptionsEnabled, Mode=TwoWay}"/>
+        </controls:SettingsCard>
+
         <controls:SettingsCard Header="Logging"
                                Description="Application diagnostic logs">
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">

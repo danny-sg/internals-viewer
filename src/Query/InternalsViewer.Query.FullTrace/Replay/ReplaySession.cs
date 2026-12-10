@@ -200,6 +200,8 @@ internal sealed class ReplaySession : IDisposable
 
         var bufferPoolHook = new BufferPoolHook(functions.BufferPoolFunctions);
 
+        var transactionLockHook = new TransactionLockHook(functions.PoolFunctions, Layout.GetKnownSize);
+
         var stackSnapshotHook = isStackCaptured ? new StackSnapshotHook(operations, Layout.GetKnownSize) : null;
 
         var hooks = new TraceHookDispatcher([
@@ -208,6 +210,7 @@ internal sealed class ReplaySession : IDisposable
                                                 new StackArgumentHook(functions.StackArguments, calls),
                                                 addressMapHook,
                                                 bufferPoolHook,
+                                                transactionLockHook,
                                                 .. stackSnapshotHook is null ? Array.Empty<ITraceHook>() : [stackSnapshotHook]
                                             ], Layout);
 
@@ -282,6 +285,8 @@ internal sealed class ReplaySession : IDisposable
                                          planNodeHook.GetPlanNodes())
                 {
                     BufferBlocks = bufferPoolHook.GetBufferBlocks(),
+                    TransactionLockBlocks = transactionLockHook.GetOwners(),
+                    LockBlocks = transactionLockHook.GetLocks(),
                     BufferSnapshots = bufferPoolHook.GetBufferSnapshots(),
                     StackSnapshots = stackSnapshotHook?.Build() ?? StackSnapshotResult.Empty
                 };

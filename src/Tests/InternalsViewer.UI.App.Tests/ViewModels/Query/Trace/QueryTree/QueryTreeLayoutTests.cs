@@ -2,6 +2,7 @@ using InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using SkiaSharp;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeNodeSizer;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
 
@@ -1055,6 +1056,47 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void An_Operator_Below_One_Whose_Storage_Container_Is_Raised_Keeps_The_Usual_Gap_From_It()
+    {
+        static QueryTreeNode Member(int id, long? container, params string[] rows) => new()
+        {
+            Id = id,
+            Name = $"Node {id}",
+            Detail = string.Empty,
+            Container = container,
+            Rows = [.. rows.Select(r => new QueryTreeRow { Name = r })]
+        };
+
+        static double GetGap(bool hasStorage)
+        {
+            List<QueryTreeLayoutItem> items =
+            [
+                new(Member(1, null, "Input 0", "Input 1"), -1),
+                new(Member(10, 10), 1, 0),
+                new(Member(11, 10, "Current Range", "Range Is Set", "Rowset"), 10, IsOwned: true),
+                new(Member(20, 20), 1, 1),
+                new(Member(21, 20, "Rowset"), 20, IsOwned: true)
+            ];
+
+            if (hasStorage)
+            {
+                items.AddRange([new(Member(12, 12, "Data Set Session"), 11, 2),
+                                new(Member(13, 12, "Row Scanner"), 12, 0, IsOwned: true),
+                                new(Member(14, 12, "Row"), 12, 0, IsOwned: true),
+                                new(Member(15, 12, "Page"), 12, 0, IsOwned: true)]);
+            }
+
+            var scene = Build(items, direction: QueryTreeDirection.LeftRight);
+
+            var above = scene.Nodes.Where(n => n.Container is 10 or 12).Max(n => n.Y + n.Height);
+
+            return scene.Nodes.Single(n => n.Id == 20).Y - above;
+        }
+
+        Assert.Equal(GetGap(false), GetGap(true), 3);
+    }
+
+    [Fact]
     public void A_Plan_Object_Hangs_Below_Its_Iterator_And_Keeps_Its_Container_Clear_Of_The_Inputs()
     {
         var profile = new QueryTreeNode { Id = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
@@ -1101,6 +1143,45 @@ public class QueryTreeLayoutTests
                      (scene.Nodes.Exists(n => n.Container != 1 && Overlaps(n.X, n.Y, n.Width, n.Height, container)),
                       scene.Containers.Exists(c => c != container && Overlaps(c.X, c.Y, c.Width, c.Height, container)),
                       plan.Y > top.Y + top.Height));
+    }
+
+    [Fact]
+    public void Loops_Out_Of_A_Box_Keep_Its_Container_Clear_Of_The_Container_Beside_It()
+    {
+        var profile = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Inputs" }]
+        };
+
+        var hash = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "CQScanHash",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [.. Enumerable.Range(0, 40).Select(i => new QueryTreeRow { Name = $"Entry {i}" })]
+        };
+
+        var input = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 3,
+            Rows = [new QueryTreeRow { Name = "Inputs" }]
+        };
+
+        var scene = Build([new(profile, -1), new(hash, 1, IsOwned: true), new(input, 1, 0)],
+                          links: [.. Enumerable.Range(0, 20).Select(i => new QueryTreeLink(2, i, 2, TargetRow: 39 - i))],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var (own, beside) = (scene.Containers.Single(c => c.Node == 1), scene.Containers.Single(c => c.Node == 3));
+
+        Assert.False(Overlaps(own.X, own.Y, own.Width, own.Height, beside));
     }
 
     [Fact]
@@ -1508,6 +1589,30 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Placed_Scene_Takes_The_Container_Breakpoint_Of_The_New_Nodes()
+    {
+        QueryTreeNode Rowset(bool isBreakpoint) => new()
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Operator = "Rowset",
+            Container = 1,
+            ContainerWatch = new QueryTreeWatch(isBreakpoint, false, () => { }),
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        QueryTreeNode Session() => new() { Id = 2, Name = "IndexDataSetSession", Detail = string.Empty, Container = 1 };
+
+        var laidOut = Build([new(Rowset(true), -1), new(Session(), 1, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+
+        var placed = Place(laidOut, [Rowset(false), Session()]);
+
+        Assert.Equal((true, false),
+                     (laidOut.Containers.Single().Watch?.IsBreakpoint == true, placed.Containers.Single().Watch?.IsBreakpoint == true));
+    }
+
+    [Fact]
     public void A_Container_Takes_The_Title_Icon_And_Colour_Of_The_Object_That_Starts_It()
     {
         var colour = Windows.UI.Color.FromArgb(0xFF, 0xFC, 0xF0, 0xF0);
@@ -1788,6 +1893,43 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Collapsed_Container_Leaves_Its_Title_Room_Beside_Its_Badge_And_Chevron()
+    {
+        const string Title = "Clustered Index Seek (Node 2)";
+
+        var root = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Operator = Title,
+            Container = 0,
+            IsContainerCollapsed = true,
+            ContainerBadge = new QueryTreeBadge("Operator", default)
+        };
+
+        var container = Build([new(root, -1)]).Containers.Single();
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        measurer.OperatorFont.Size = QueryTreeTextMeasurer.NameSize;
+
+        measurer.BadgeFont.Size = QueryTreeTextMeasurer.BadgeSize;
+
+        var badge = QueryTreeTextMeasurer.BadgeGap + measurer.BadgeFont.MeasureText("Operator") + 2 * QueryTreeTextMeasurer.BadgePadding;
+
+        var room = container.Width
+                   - 2 * QueryTreeTextMeasurer.TextPadding
+                   - QueryTreeNode.IconSize
+                   - QueryTreeNode.IconGap
+                   - badge
+                   - QueryTreeNode.ChevronSpace
+                   - QueryTreeControl.ContainerChevronMargin;
+
+        Assert.True(room >= measurer.OperatorFont.MeasureText(Title));
+    }
+
+    [Fact]
     public void A_Container_Takes_Its_Tab_From_The_Object_That_Starts_It()
     {
         var opened = new QueryTreeNode
@@ -2019,6 +2161,60 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Blank_Page_Takes_The_Room_Of_A_Page()
+    {
+        QueryTreeNode Buffer(string page) => new()
+        {
+            Id = 0,
+            Name = "BUF",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow
+                    {
+                        Name = "Page",
+                        Detail = page,
+                        MaximumDetailLength = page.Length,
+                        MinimumValueWidth = QueryTreeNode.PageValueWidth
+                    }]
+        };
+
+        var (blank, read) = (Buffer(string.Empty), Buffer("1:1048"));
+
+        Build([new(blank, -1)]);
+
+        Build([new(read, -1)]);
+
+        Assert.Equal(read.Width, blank.Width);
+    }
+
+    [Fact]
+    public void A_Blank_Record_Cell_Takes_The_Room_Of_A_Record()
+    {
+        QueryTreeNode Rows(string record) => new()
+        {
+            Id = 0,
+            Name = "CValRow",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "I", Headings = ["Value", "Operand", "Record"] },
+                    new QueryTreeRow
+                    {
+                        Index = "0",
+                        Name = "G",
+                        Detail = "1",
+                        Depth = 1,
+                        Cells = [new(record, IsId: true) { MaximumLength = record.Length, MinimumWidth = QueryTreeNode.RecordValueWidth }]
+                    }]
+        };
+
+        var (blank, read) = (Rows(string.Empty), Rows("(1:100:3)"));
+
+        Build([new(blank, -1)]);
+
+        Build([new(read, -1)]);
+
+        Assert.Equal(read.Width, blank.Width);
+    }
+
+    [Fact]
     public void A_Third_Column_Widens_For_Its_Longest_Text()
     {
         QueryTreeNode Program(string extra) => new()
@@ -2197,6 +2393,60 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Value_That_Can_Step_To_Its_Next_Change_Makes_Room_For_The_Step_Next_Button_Beside_Its_Breakpoint()
+    {
+        QueryTreeNode Handler(Action? stepNext) => new()
+        {
+            Id = 0,
+            Name = "CEsCompFull",
+            Detail = string.Empty,
+            Rows =
+            [
+                new QueryTreeRow
+                {
+                    Name = "Handler",
+                    Detail = "TCValSSInRowExprFilter<VarBinary,0,0>",
+                    Watch = new QueryTreeWatch(false, false, () => { }) { StepNext = stepNext }
+                }
+            ]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        Assert.Equal(QueryTreeTextMeasurer.BreakpointSpace,
+                     measurer.GetFitWidth(Handler(() => { })) - measurer.GetFitWidth(Handler(null)),
+                     3);
+    }
+
+    [Fact]
+    public void A_Call_Row_Makes_Room_For_The_Longest_Chain_Of_Calls_It_Could_Show()
+    {
+        const string Chain = "Seek › HandleRoot › GetFirstLeafPage";
+
+        QueryTreeNode Box(QueryTreeRow row) => new() { Id = 0, Name = "BTreeMgr", Detail = string.Empty, Rows = [row] };
+
+        var call = new QueryTreeCurrentCall(string.Empty, null) { Chains = ["Seek", Chain] };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        Assert.Equal(measurer.GetFitWidth(Box(new QueryTreeRow { Name = Chain, Detail = Chain })),
+                     measurer.GetFitWidth(Box(new QueryTreeRow { Name = string.Empty, CurrentCall = call })));
+    }
+
+    [Fact]
+    public void A_Box_With_An_Embedded_Expression_Makes_Room_For_The_Icon_Before_Its_Title()
+    {
+        QueryTreeNode Box(bool hasExpression)
+            => new() { Id = 0, Name = "CRangeEnumeratorSingle", Detail = string.Empty, HasExpression = hasExpression };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        Assert.InRange(measurer.GetFitWidth(Box(true)) - measurer.GetFitWidth(Box(false)),
+                       QueryTreeNode.ExpressionIconSize + QueryTreeNode.IconGap - 1,
+                       QueryTreeNode.ExpressionIconSize + QueryTreeNode.IconGap + 1);
+    }
+
+    [Fact]
     public void Trailing_Spaces_In_A_Value_Do_Not_Widen_A_Node()
     {
         QueryTreeNode Column(string value) => new()
@@ -2334,23 +2584,23 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void A_Steppable_Node_Makes_Room_For_Its_Step_Buttons_Before_Its_Title()
+    public void A_Box_With_A_Summary_Chevron_Makes_Room_For_It_In_Its_Header()
     {
-        QueryTreeNode Executor(bool isSteppable) => new()
+        QueryTreeNode Scan(bool hasDetail) => new()
         {
             Id = 0,
             Name = "Build Hash Expression Executor For The Probe Input",
             Detail = string.Empty,
-            IsSteppable = isSteppable
+            ToggleSummary = hasDetail ? () => { } : null
         };
 
-        var (steppable, plain) = (Executor(true), Executor(false));
+        var (toggled, plain) = (Scan(true), Scan(false));
 
-        Build([new(steppable, -1)]);
+        Build([new(toggled, -1)]);
 
         Build([new(plain, -1)]);
 
-        Assert.Equal(QueryTreeNode.StepButtonsWidth, steppable.Width - plain.Width, 6);
+        Assert.Equal(QueryTreeNode.ChevronSpace, toggled.Width - plain.Width, 6);
     }
 
     [Fact]
@@ -2764,6 +3014,7 @@ public class QueryTreeLayoutTests
 
     [Theory]
     [InlineData(4, true)]
+    [InlineData(3, true)]
     [InlineData(1, false)]
     public void A_Table_Heading_With_Room_Is_Written_Upright_In_A_Narrow_Column(int count, bool expected)
     {
@@ -2779,6 +3030,117 @@ public class QueryTreeLayoutTests
         Build([new(node, -1)]);
 
         Assert.Equal(expected, node.Rows[0].IsVertical);
+    }
+
+    [Fact]
+    public void A_Table_Heading_Spans_Only_Its_Own_Rows_When_An_Embedded_Box_Follows_It()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CEsExec",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Evaluation Stack", Headings = ["Status", "Type", "Value"] },
+                    .. Enumerable.Range(0, 2).Select(i => new QueryTreeRow { Index = $"{i}", Name = "Push", Depth = 1 }),
+                    new QueryTreeRow { Name = "Instructions", Label = "Program", Depth = 1, Headings = ["Handler", "Stack", "Operand"] },
+                    .. Enumerable.Range(0, 6).Select(i => new QueryTreeRow { Index = $"{i}", Name = "GetData", Depth = 2 })]
+        };
+
+        Build([new(node, -1)]);
+
+        Assert.Equal((false, true), (node.Rows[0].IsVertical, node.Rows[3].IsVertical));
+    }
+
+    [Fact]
+    public void A_Label_Column_Is_Sized_Apart_From_The_Names_Of_Plain_Rows_Beside_It()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "HeapDataSetSession",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Predicate Result", Detail = "0" },
+                    new QueryTreeRow { Name = "Heap Parameters", Detail = "0" },
+                    new QueryTreeRow { Name = "Shared HoBt", Label = "HoBt", Depth = 1, Detail = "0" }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
+
+        Assert.Equal((true, true),
+                     (columns.Lefts[1] < columns.Values[0],
+                      columns.Values[0] - columns.Starts[0] >= measurer.NameFont.MeasureText("Heap Parameters")));
+    }
+
+    [Fact]
+    public void Columns_Snap_To_A_Five_Pixel_Grid_From_The_Box_Edge_So_Columns_Of_Close_Widths_Line_Up()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "BTreeMgr",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Record", Detail = "0" },
+                    new QueryTreeRow { Name = "Seek Option", Label = "Seek", Depth = 1, Detail = "0" }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(3, 0, 1003, 0), 2);
+
+        Assert.All([columns.Values[0], columns.Lefts[1], columns.Values[1]],
+                   x => Assert.Equal(Math.Round((x - 3) / 10.0), (x - 3) / 10.0, 3));
+    }
+
+    [Theory]
+    [InlineData("Seek")]
+    [InlineData("Seek Option")]
+    [InlineData("Traversal Mode")]
+    [InlineData("Record")]
+    [InlineData("Probe")]
+    [InlineData("Buffer")]
+    [InlineData("Result")]
+    public void Snapping_A_Column_Never_Moves_It_Into_The_Names_Or_Labels_Before_It(string name)
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "BTreeMgr",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = name, Detail = "0" },
+                    new QueryTreeRow { Name = "Slot", Label = name, Depth = 1, Detail = "0" }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
+
+        var width = measurer.NameFont.MeasureText(name) + QueryTreeTextMeasurer.RowColumnGap;
+
+        Assert.True(columns.Values[0] - columns.Starts[0] >= width, $"Name column {columns.Values[0] - columns.Starts[0]} < {width}");
+
+        Assert.True(columns.Lefts[1] - columns.Starts[0] >= width, $"Label column {columns.Lefts[1] - columns.Starts[0]} < {width}");
+    }
+
+    [Fact]
+    public void A_Label_Column_Shares_Its_Width_With_The_Names_Beside_It_When_A_Table_Is_In_The_Column()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CEsExec",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Evaluation Stack", Headings = ["Status", "Type", "Value"] },
+                    new QueryTreeRow { Index = "0", Name = "Push", Depth = 1 },
+                    new QueryTreeRow { Name = "Instructions", Label = "Program", Depth = 1, Detail = "0" }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
+
+        Assert.Equal(columns.Values[0], columns.Lefts[1]);
     }
 
     [Fact]
@@ -2942,7 +3304,7 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void A_Box_Outside_Its_Owners_Container_Sits_Below_The_Container_And_Is_Linked_From_Its_Owner_Row()
+    public void A_Box_On_The_Right_Outside_Its_Owners_Container_Sits_Beyond_A_Lane_That_Passes_Its_Owner()
     {
         var rowset = new QueryTreeNode
         {
@@ -2980,21 +3342,68 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "Record" }]
         };
 
-        var buffer = new QueryTreeNode { Id = 5, Name = "BUF", Detail = string.Empty, IsOutsideContainer = true };
+        var buffer = new QueryTreeNode { Id = 5, Name = "BUF", Detail = string.Empty };
 
         var scene = Build([new(rowset, -1),
                            new(session, 1, 0, IsOwned: true, IsRight: true),
                            new(manager, 2, 0, IsOwned: true, IsRight: true),
                            new(scanner, 2, 1, IsOwned: true, IsRight: true),
-                           new(buffer, 3, 1, IsOwned: true, IsRight: true)],
+                           new(buffer, 3, 1, BoxPosition: QueryTreeBoxPosition.Right)],
                           direction: QueryTreeDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
-        Assert.Equal((true, true, false),
-                     (buffer.Y > container.Y + container.Height,
-                      scene.Connections.Exists(c => c is { Source: 3, Row: 1, Target: 5 }),
-                      scene.Connections.Exists(c => c is { Source: 1, Target: 5 })));
+        var lane = scene.Connections.Single(c => c.Target == manager.Id).Lines.Max(l => Math.Max(l.X1, l.X2));
+
+        Assert.Equal((true, true, true),
+                     (manager.Y > scanner.Y,
+                      lane > scanner.X + scanner.Width && lane < buffer.X,
+                      buffer.X >= container.X + container.Width));
+    }
+
+    [Fact]
+    public void A_Box_On_The_Right_Outside_Its_Owners_Container_Sits_Right_Of_The_Container_And_Is_Linked_From_Its_Owner_Row()
+    {
+        var rowset = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Row Scanner" }]
+        };
+
+        var scanner = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "IndexRowScanner",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Root Page" }, new QueryTreeRow { Name = "Buffer" }]
+        };
+
+        var buffer = new QueryTreeNode { Id = 5, Name = "BUF", Detail = string.Empty };
+
+        var scene = Build([new(rowset, -1),
+                           new(session, 1, 0, IsOwned: true, IsRight: true),
+                           new(scanner, 2, 0, IsOwned: true, IsRight: true),
+                           new(buffer, 3, 1, BoxPosition: QueryTreeBoxPosition.Right)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var container = scene.Containers.Single();
+
+        Assert.Equal((true, true),
+                     (buffer.X >= container.X + container.Width,
+                      scene.Connections.Exists(c => c is { Source: 3, Row: 1, Target: 5 })));
     }
 
     [Fact]
@@ -3149,6 +3558,24 @@ public class QueryTreeLayoutTests
         var scene = Build([new(owner, -1), new(Node(1), 0, 0), new(Node(2), 0, 1)]);
 
         Assert.Equal([false, true], scene.Connections.OrderBy(c => c.Row).Select(c => c.IsOutput));
+    }
+
+    [Fact]
+    public void The_Line_From_A_Copy_Row_Is_A_Copy_Whether_It_Leads_To_A_Child_Or_Through_A_Link()
+    {
+        var owner = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CValSetRange",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Expression" },
+                    new QueryTreeRow { Name = "Rowset", Detail = "RowsetNewSS", IsCopy = true }]
+        };
+
+        var scene = Build([new(owner, -1), new(Node(1), 0, 0), new(Node(2), 0, 1), new(Node(3), -1)], links: [new(0, 1, 3)]);
+
+        Assert.Equal([(1L, false), (2L, true), (3L, true)],
+                     scene.Connections.Where(c => c.Source == 0).Select(c => (c.Target, c.IsCopy)).OrderBy(c => c.Target));
     }
 
     [Fact]

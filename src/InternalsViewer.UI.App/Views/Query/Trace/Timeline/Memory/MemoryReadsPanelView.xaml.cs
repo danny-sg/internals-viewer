@@ -42,7 +42,7 @@ public sealed partial class MemoryReadsPanelView : UserControl
 
         if (e.Ordinal == MemoryReadsViewModel.PositionColumn)
         {
-            e.Menu.Items.Add(MenuItems.Create("Call Stack", () => viewModel.ShowReadCallStack(index)));
+            e.Menu.Items.Add(MenuItems.Create("Call Stack", () => viewModel.ShowReadCallStack(index), "Alt+6"));
         }
 
         MenuItems.AddCopy(e.Menu, e.Cell);

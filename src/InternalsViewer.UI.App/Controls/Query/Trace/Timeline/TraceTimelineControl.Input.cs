@@ -769,9 +769,9 @@ public sealed partial class TraceTimelineControl
 
         flyout.Items.Add(MenuItems.Create("Zoom to 100%", ZoomToFit));
 
-        if (node is not null)
+        if (node is not null && span is { } call)
         {
-            flyout.Items.Add(MenuItems.Create("Scope", () => SetRoot(node)));
+            flyout.Items.Add(MenuItems.Create("Scope", () => ScopeToCall(node, call)));
 
             flyout.Items.Add(MenuItems.Create("Add to Operators", () => TickTrackAddRequested?.Invoke(node)));
 
@@ -856,7 +856,8 @@ public sealed partial class TraceTimelineControl
 
     private int VisiblePaneCount => (ShowsOperators ? 1 : 0) + (ShowsMemory ? 1 : 0) + (ShowsFlameChart ? 1 : 0);
 
-    private MenuFlyoutItem CallStackItem(TracePoint? point) => MenuItems.Create("Call Stack", () => CallStackRequested?.Invoke(point));
+    private MenuFlyoutItem CallStackItem(TracePoint? point)
+        => MenuItems.Create("Call Stack", () => CallStackRequested?.Invoke(point), "Alt+6");
 
     private void Select(FlameHit? hit)
     {
@@ -1030,7 +1031,23 @@ public sealed partial class TraceTimelineControl
     }
 
     private void RootAt(FlameHit? hit)
-        => SetRoot(hit is { } at && SpanOf(at) is { } span ? _visible?.GetNode(span.ReplayNodeIndex) : null);
+    {
+        if (hit is { } at && SpanOf(at) is { } span && _visible?.GetNode(span.ReplayNodeIndex) is { } node)
+        {
+            ScopeToCall(node, span);
+
+            return;
+        }
+
+        SetRoot(null);
+    }
+
+    private void ScopeToCall(CallTreeNode node, TraceSpan span)
+    {
+        SetRoot(node);
+
+        SetTrim(span.From.Position, span.To.Position);
+    }
 
     private void Click(FlameHit? hit)
     {

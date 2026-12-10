@@ -39,12 +39,21 @@ public class MemoryHistoryArrayTests
         Assert.Null(GetStore(count: 8, isArray: false).GetArray(0));
     }
 
-    private static MemoryHistoryStore GetStore(ulong count, bool isArray)
+    [Fact]
+    public void An_Array_With_Its_Count_Padded_To_16_Bytes_Has_Its_First_Element_After_The_Padding()
+    {
+        var store = GetStore(count: 3, isArray: true, countSize: 2 * sizeof(ulong), elementCount: 3);
+
+        Assert.Null(store.GetArray(0));
+        Assert.Equal((Address + 2 * sizeof(ulong), 3u), store.GetPaddedArray(0));
+    }
+
+    private static MemoryHistoryStore GetStore(ulong count, bool isArray, int countSize = sizeof(ulong), int elementCount = 8)
     {
         var header = new byte[sizeof(ulong)];
 
         BinaryPrimitives.WriteUInt64LittleEndian(header, count);
 
-        return Build([Block(Address, sizeof(ulong) + 8 * ElementBytes)], [(2, Address, header)], isArray: isArray);
+        return Build([Block(Address, (ulong)(countSize + elementCount * ElementBytes))], [(2, Address, header)], isArray: isArray);
     }
 }

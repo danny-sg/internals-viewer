@@ -1,14 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Enums;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
 internal static class SnapshotTreeStart
 {
-    public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, long start)
+    public static List<TraceTreeSnapshotNode> Apply(List<TraceTreeSnapshotNode> snapshots, long start)
     {
         if (snapshots.TrueForAll(n => n.Key != start))
         {
@@ -20,7 +20,7 @@ internal static class SnapshotTreeStart
         return [.. snapshots.Where(n => kept.Contains(n.Key)).Select(n => Keep(n, [start], kept))];
     }
 
-    public static List<TraceCompileSnapshotNode> Apply(List<TraceCompileSnapshotNode> snapshots, SnapshotTreeTab tab)
+    public static List<TraceTreeSnapshotNode> Apply(List<TraceTreeSnapshotNode> snapshots, SnapshotTreeTab tab)
     {
         var roots = snapshots.Select(n => n.Key).Where(tab.Roots.Contains).ToHashSet();
 
@@ -29,7 +29,7 @@ internal static class SnapshotTreeStart
         return [.. snapshots.Where(n => kept.Contains(n.Key)).Select(n => Keep(n, roots, kept) with { IsCollapsed = false })];
     }
 
-    public static List<TraceCompileSnapshotNode> Close(List<TraceCompileSnapshotNode> snapshots, HashSet<long> roots)
+    public static List<TraceTreeSnapshotNode> Close(List<TraceTreeSnapshotNode> snapshots, HashSet<long> roots)
     {
         var moved = GetSubtree(snapshots, roots);
 
@@ -40,7 +40,7 @@ internal static class SnapshotTreeStart
         return [.. snapshots.Where(n => kept.Contains(n.Key)).Select(n => roots.Contains(n.Key) ? Empty(Trim(n, kept)) : Trim(n, kept))];
     }
 
-    public static HashSet<long> GetSubtree(List<TraceCompileSnapshotNode> snapshots, HashSet<long> starts, bool isContainer = false)
+    public static HashSet<long> GetSubtree(List<TraceTreeSnapshotNode> snapshots, HashSet<long> starts, bool isContainer = false)
     {
         var children = snapshots.ToLookup(n => n.Parent);
 
@@ -62,7 +62,7 @@ internal static class SnapshotTreeStart
         return kept;
     }
 
-    public static TraceCompileSnapshotNode MoveTo(TraceCompileSnapshotNode snapshot, long parent)
+    public static TraceTreeSnapshotNode MoveTo(TraceTreeSnapshotNode snapshot, long parent)
         => snapshot with
         {
             Parent = parent,
@@ -74,7 +74,7 @@ internal static class SnapshotTreeStart
             IsRight = false
         };
 
-    private static TraceCompileSnapshotNode Keep(TraceCompileSnapshotNode snapshot, HashSet<long> starts, HashSet<long> kept)
+    private static TraceTreeSnapshotNode Keep(TraceTreeSnapshotNode snapshot, HashSet<long> starts, HashSet<long> kept)
     {
         var trimmed = Trim(snapshot, kept);
 
@@ -83,9 +83,9 @@ internal static class SnapshotTreeStart
             return trimmed;
         }
 
-        return MoveTo(trimmed, TraceCompileSnapshotNode.NoParent) with
+        return MoveTo(trimmed, TraceTreeSnapshotNode.NoParent) with
         {
-            Type = snapshot.IsEmbedded ? TraceCompileNodeType.LinkedObject : snapshot.Type,
+            Type = snapshot.IsEmbedded ? TraceTreeNodeType.LinkedObject : snapshot.Type,
             IsNested = false,
             IsCollapsed = false,
             IsFromHeader = false,
@@ -93,7 +93,7 @@ internal static class SnapshotTreeStart
         };
     }
 
-    private static TraceCompileSnapshotNode Trim(TraceCompileSnapshotNode snapshot, HashSet<long> kept)
+    private static TraceTreeSnapshotNode Trim(TraceTreeSnapshotNode snapshot, HashSet<long> kept)
     {
         var isPanelKept = snapshot.PanelRoot is not { } panel || kept.Contains(panel);
 
@@ -107,6 +107,6 @@ internal static class SnapshotTreeStart
         };
     }
 
-    private static TraceCompileSnapshotNode Empty(TraceCompileSnapshotNode snapshot)
+    private static TraceTreeSnapshotNode Empty(TraceTreeSnapshotNode snapshot)
         => snapshot with { Properties = [], Links = [], EmptyFields = [] };
 }

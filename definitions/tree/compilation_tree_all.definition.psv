@@ -51,6 +51,15 @@ Version|All
 # Hide Badge|<Badge>
 #     boxes do not show the badge named Badge from the ObjectCategories file, such as the storage engine's, which its
 #     container shows once instead. The memory view still shows it.
+# Current Call|<Class Pattern>
+#     while Calls is on, a box for an object of a class matching Class Pattern, or of a class derived from one, has a bar
+#     under its header naming the methods running on the object, such as a scan's GetRow. A method still shows at the
+#     point it returns. The field menu of a box turns the bar on or off for that box. Patterns are written as for Node
+#     lines.
+# Summary|<Class Pattern>
+#     a box for an object of a class matching Class Pattern, or of a class derived from one, starts as a summary: its
+#     header and its Current Call bar only. What hangs from its rows hangs from its header instead. The chevron in its
+#     header shows the detail. Patterns are written as for Node lines.
 # Role|<Operator Class>|<Child Index>|<Label>
 #     the child of an expression whose operator is Operator Class, at Child Index of its children, plays the part Label. Use
 #     it where an operator keeps a part, such as its TOP, in a fixed child slot. The {Role} key shows it.
@@ -116,6 +125,9 @@ Version|All
 #     the line to what Field leads to only shows that the Class object holds it, and a data path never runs along it,
 #     such as a scan's prefetch buffer and the client row the scan sends a direct select through. The values reach them
 #     along fill lines instead.
+#   Copy
+#     the Class object hands a value to what Field leads to, which copies it into a value of its own, such as the seek
+#     range a CValSetRange gives its rowset. The line is purple, with an arrow at what takes the value.
 #   Origin
 #     Field is where the pointer to an object is first set, and other fields copy it from there, such as the current row
 #     of a heap data set session, which its rowset copies to its own row. When several fields lead to the object, it
@@ -139,11 +151,20 @@ Version|All
 #     Replaces is optional: it names a field whose result Field holds, such as an iterator's count worked out from an
 #     expression. Once Field is written after Replaces was last set, Field is listed in its place: that field is not
 #     followed, and what it leads to is not shown on its own. Until then the field is followed and Field is not listed.
-#   Current, Current:<List Field>
+#   Display
+#     Field is the value that stands for a Class object, such as a buffer's page. When the object is drawn inside the box
+#     it hangs from and Field is its only row, the row drops its own name and shows its value beside the object's label,
+#     such as IAM Page and its page. Once another row is turned on, each row is named again. A call's argument or return
+#     value can be the Display row of its call box.
+#   Current, Current:<List Field>, Current:<List Field>:<Start Field>
 #     Field of a Class object points at the list element it is working on, such as the instruction an executor is running.
 #     That element's row is highlighted, and the object lists Field with the element's index. With List Field, Field
 #     points at a number instead, the index of the element of List Field in use, such as the value a switch returns. A
 #     Value line on List Field then takes only the value of that element.
+#     Field can hold the number rather than point at it. List Field can be a path through the objects Class reaches, such
+#     as Range Enumerator.Ranges, and the list's element is marked in the object that holds the list. With Start Field,
+#     each element covers the numbers from its own Start Field up to the next element's, and the element in use is the
+#     last whose Start Field is at most the number, such as the element whose ranges hold the range a range scan is on.
 #   Step, Step:<Turned On>
 #     a box for a Class object has step buttons before its title that move the playhead to the previous or the next time
 #     Field changes, such as an executor moving between its instructions. A button is greyed out when Field does not
@@ -259,6 +280,35 @@ Version|All
 # No Fill|<Function Pattern>|<Return Value>
 #     a call to Function that returns Return Value, in hex, writes nothing, so it is not a Fill, such as the fetch that
 #     finds a rowset has no more rows. The fill before it stays the latest.
+# Local|<Owner Class>|<Field>|<Class>
+#     a Class object on the stack shows as Field of an Owner Class object, such as the search a b-tree manager's seek
+#     fills in. The object is found from the call log, as the object a method of Class is called on while a method of the
+#     Owner Class object runs. Field holds it until the call it lives in returns. Its values then clear, so its short
+#     lived values show only while stepping through that call or stopped at a breakpoint. It is shown inside the box of
+#     the Owner Class object, as an Embed field is, and starts on.
+# Call|<Class>|<Field>|<Function>
+#     names the box a call of Function made on a Class object shows as. Without the line the box takes the method's
+#     name as it is, such as GetRow. Every method of the class seen in the run is listed under Calls in the object's
+#     menu, with its arguments and return value. The box shows only when one of its rows is on, and holds only the rows
+#     that are on. It sits at the top of the object's box, under its Current Call bar, with its name in a pale version
+#     of the call's colour. The rows fill in when the call starts, and the return value when it returns. Once the call
+#     has returned its values clear, so they show only while stepping through that call or stopped at a breakpoint. A
+#     later call on the same object takes its place. A breakpoint on the box or a row stops where each such call starts
+#     and returns, on every object the field's path held in the run. A row starts off unless a
+#     Field|<Function>|<Name>|Property line names it.
+# Parameter|<Function>|<Number>|<Name>
+# Parameter|<Function>|<Number>|<Name>|<Format>
+#     names the row for parameter Number of Function in the Calls menu and the call box, counted from 1 without this,
+#     or Return for its return value, and reads the value with Format, written as a layout field's format such as
+#     {0:int:names[0=No;1=Yes]}. For a pointer or reference parameter Format reads the memory it points at, so a
+#     value the function hands back through it shows once it is written. A row with no Parameter line is named
+#     Argument and its number, or Return Value.
+# Caller Call|<Function Pattern>|<Field>
+#     a call of a function matching Function Pattern counts as a call on the object of the nearest method of a class
+#     below it on the stack, not on an object of its own, such as a lock a row takes through a function with no class.
+#     It is listed under Calls in that object's menu as Field, with its arguments and return value as for a Call line,
+#     and shows in the object's Current Call bar. A call made from a constructor is not shown. Patterns are written as
+#     for Node lines.
 # Fill Values|<Element Class>|<Type Field>|<Stride>|<Details Field>
 #     a list of Element Class objects that a Fill writes into takes its values from the memory in the fill's object slot,
 #     read at the latest such call. Element n reads the value at that address plus n times Stride, with the SQL type in
@@ -283,6 +333,11 @@ Version|All
 #     place of an operator's icon, such as the storage engine's Database cylinder. Badge is drawn at the right of the
 #     container's heading, such as Operator or Storage Engine. Stage is an ObjectStage enum name, as in the ObjectCategories
 #     file, and gives the badge the colour it has there, or its stage's colour when that file does not name it.
+# Container Fields|<Class>
+#     what an object of Class, or of a class derived from it, leads to joins the container the object is in, as if each
+#     of its fields had the Container option, such as an iterator's expressions and range enumerator. An object that
+#     other boxes link to as well stays outside, because it is not the object's alone, unless its field has the Container
+#     option. An object that starts a container of its own still starts it.
 # Detach|<Class>
 #     a box of Class hangs directly from the stage rather than from the object that leads to it, which links to it
 #     instead, such as the row sent to the client. When the stage writes into it, as a Fill Writer line finds, it hangs
@@ -292,8 +347,11 @@ Version|All
 #     label, such as the Direct Select line from a scan.
 # Shared|<Class>
 #     an object of Class, or of a class derived from it, that objects in more than one container lead to is drawn once
-#     outside them, as a box of its own that each links to, such as a page buffer or a HoBt that two seeks read. Led to
-#     from one container only, it is drawn as the field that leads to it says, embedded or in the container.
+#     outside them, as a box of its own that each links to, such as a page buffer or a HoBt that two seeks read. It sits
+#     on the right of the object it hangs from, as Position:Right puts a box, unless a Position option puts it on the
+#     left. Led to from one container only, it is drawn as the field that leads to it says, embedded or in the container.
+#     A pointer that has let go of it keeps its own empty copy, which is never shared, because it no longer leads to the
+#     object.
 # Holds|<Class>
 #     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
 #     path counts it as where the value is held, such as the table value a hash join probe reads.
@@ -357,7 +415,10 @@ Version|All
 # Key Value|<Class>|<Value Field>|<Length Field>|<Count Field>|<Owner Class>|<HoBt Id Field>
 #     a Class object inside an Owner Class object lists the value its Value Field points to, Length Field bytes long,
 #     as the type of the first key column of the HoBt the owner's HoBt Id Field holds, when the database's metadata knows
-#     it. The field lists no value while Count Field is zero.
+#     it. The field lists no value while Count Field is zero. The Class object's box shows the column's type.
+# Key Value|<Class>|<Value Field>|<Owner Class>|<HoBt Id Field>
+#     a Class object inside an Owner Class object lists the value Value Field holds itself, as the type of the first key
+#     column of the HoBt the owner's HoBt Id Field holds, when that type has a fixed length that fits in the field.
 # Object Name|<Class>|<Field>
 #     a Class object is named schema.table after the object whose id Field holds, when the database's metadata knows it
 #     and no HoBt Name line names it. The name replaces any other value.
@@ -395,6 +456,13 @@ Version|All
 #     record is read where it last did, so it is the record those values came from.
 #     The holder's pointer to the row is read there too, so a rowset that lets its row go once its scan ends still leads
 #     to the row its last values came from.
+# Probe|<Class>|<Function Pattern>
+#     while a call of a function matching Function Pattern runs inside a call on a Class object, the box shows the record
+#     that call last read on a buffer pool page as a Probe row after its Record row, as page and slot, such as each row a
+#     b-tree search compares its key with on its way to the row it wants. The row clears once the call returns. A box
+#     whose calls read no record during the run, such as when the run captured no page reads, has no Probe row. A call
+#     inside a call on another object whose class has a Probe line for the same function shows on that object only, such
+#     as the descent a b-tree manager makes for its index session. Patterns are written as for Node lines.
 # Hash Row|<Class>|<Field>
 #     Field of a Class object points at the field of a hash table that holds the partition it reads, such as a column of
 #     the hash table reading the matched row. Its value comes from the row that partition is on, and the workfile page
@@ -538,17 +606,16 @@ Field|AccBindings|Column Bindings|On
 Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|AllocationOrderPageScanner|IAM Page|Embed
 Field|AllocationOrderPageScanner|PFS Page|Embed
-Field|BTreeMgr|Buffer|Embed
-Field|BTreeRow|Lock Owner|Own,Container
+Field|BTreeMgr|Buffer Descriptor|Embed,Optional
+Field|BTreeRow|Lock Owner|Own,Container,Optional
 Field|BTreeRow|Page Context|Nest:Page Context
-Field|BUF|Page|Property
-Field|BUF|Latch State|Property
+Field|BUF|Page|Property,Display
 Field|BaseSharedHoBt|First Page|Property
 Field|BaseSharedHoBt|Root Page|Property
 Field|BaseSharedHoBt|First IAM Page|Property
 Field|CColMetaDataCached|Columns|On
 Field|CEsExec|Evaluator|Property
-Field|CEsExec|Program|Own,No Row,Container
+Field|CEsExec|Program|Own,No Row,Container,Embed
 Field|CEsExec|Operand Values|Container,Collapse
 Field|CEsComp|Instructions|Container
 Field|CEsExec|Current Instruction|Current,Step:Evaluation Stack
@@ -590,12 +657,13 @@ Field|CQScanLightProfileNew|Inputs|Container
 Field|CQScanMergeJoinNew|Outer Status|Property
 Field|CQScanMergeJoinNew|Inner Status|Property
 Field|CQScanMergeJoinNew|Key Comparison|Property
+Field|CQScanMergeJoinNew|Work Table Rowset|On
 Field|CQScanNLJoinNew|Outer Status|Property
 Field|CQScanNLJoinNew|Inner Status|Property
 Field|CQScanNew|Plan Object|Optional,Container
 Field|CQScanNew|Inputs|On
 Field|CQScanProfileNew|Inputs|Container
-Field|CQScanRangeNew|Current Range|Property
+Field|CQScanRangeNew|Current Range|Property,Current:Range Enumerator.Ranges:Range Index
 Field|CQScanRangeNew|Range Is Set|Property
 Field|CQScanRangeNew|Range Enumerator|Own,Collapse,Container
 Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link,Bottom Right
@@ -621,14 +689,14 @@ Field|CRangeArgs|End Key|Link,Property
 Field|CRangeEnumeratorMult|Ranges|Own,Container
 Field|CRangeEnumeratorMult::CRangeElem|Range|Own,Container
 Field|CRangeEnumeratorMult::CRangeElem|Range Index|Property
-Field|CRangeEnumeratorSingle|Executor|Own,Container
+Field|CRangeEnumeratorSingle|Executor|Own,Container,Embed
 Field|CRangeEnumeratorSingle|Range Interval|Container,Skip:Execution Setup,Skip:Query Run
 Field|CScaOp_Const|Value|Variant
 Field|CStmtSelect|Output Format|Optional
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Query Output:Operands
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
-Field|CValFetchByKey|Fetch Rowset|Link
+Field|CValFetchByKey|Fetch Rowset|Link,Copy
 Field|CValFetchByKey|Range Arguments|Own,Embed
 Field|CValHash|Accessor|Own,Collapse,Container
 Field|CValHashCachedSwitch|Reference|Skip:Query Run
@@ -641,14 +709,14 @@ Field|CValRefPrefetch|Storage Reference|Name From
 Field|CValRow|Bindings|Own,Container
 Field|CValRowHash|Bindings|Own,Container
 Field|CValSetRange|Range Interval|Container,Skip:Execution Setup,Skip:Query Run
-Field|CValSetRange|Rowset|Link
+Field|CValSetRange|Rowset|Link,Copy
 Field|CValSSInRow|Rowset|Link
 Field|CValSSInRow|Accessor|Own,Collapse
 Field|CValSSTable|Rowset|Link
 Field|CValSwitch|Values|On,Embed
 Field|CValSwitch|Selector|Current:Values
 Field|CXCodeInst|Stack Change|Stack
-Field|CXCodeInst|Operands|Container
+Field|CXCodeInst|Operands|Embed,Container
 Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
 Field|CXStmtQuery|Output Executor|Own,Collapse Unused:Query Run
 Field|CXStmtQuery|Query Scan|On,Own,Right
@@ -665,11 +733,11 @@ Field|HeapDataSetSession|Predicate Result|Property
 Field|HeapRowObject|Execution Context|Optional
 Field|HeapRowObject|Primary|Embed
 Field|HeapRowObject|Secondary|Embed
-Field|HeapFragment|Row Lock Owner|Own,Container
-Field|HeapFragment|Page Lock Owner|Own,Container
+Field|HeapFragment|Row Lock Owner|Own,Container,Optional
+Field|HeapFragment|Page Lock Owner|Own,Container,Optional
 Field|HeapFragment|Page Handle|Nest:Page Handle
 Field|HeapRowScanner|Page Scanner|Own,Container,Embed
-Field|HoBtAccess|Shared HoBt|Position:Right,Container
+Field|HoBtAccess|Shared HoBt|Collapse,Position:Right,Container
 Field|IndexDataSetSession|Row Scanner|Own,Right,Container
 Field|IndexDataSetSession|Current Row|Origin,Optional
 Field|IndexDataSetSession|Predicate Result|Property
@@ -679,27 +747,27 @@ Field|IndexDataSetSession|Key Range|Own,Right,Container,Origin
 Field|IndexDataSetSession|B-Tree Manager|Own,Right,Container
 Field|IndexRowScanner|Row|Embed,Container
 Field|IndexRowScanner|Key Range|Own,Right,Container
-Field|IndexRowScanner|Root Page|Property
 Field|KeyRangeObject|Is Equality|Property
 Field|KeyRangeObject|Start Key|Embed
 Field|KeyRangeObject|End Key|Embed
 Field|Lock|Resource Type|Property
 Field|Lock|Database Id|Property
-Field|Lock|Resource 0|Property
-Field|Lock|Resource 1|Property
-Field|Lock|Resource 2|Property
+Field|Lock|Resource|Property
 Field|Lock|Granted Mode|Property
 Field|LockOwner|Lock|Nest:Lock
 Field|LockOwner|Mode|Property
+Field|XDES|Lock Info|Embed
+Field|XactLockInfo|Lock Owners|On
 Field|OperatorEstimate|Estimated IO Cost|Property
 Field|OperatorEstimate|Estimated CPU Cost|Property
 Field|OperatorEstimate|Row Goal|Property
 Field|OperatorEstimate|Estimated Subtree Cost|Property
 Field|OperatorEstimate|Table Cardinality|Property
 Field|OperatorEstimate|Estimated Rows Read|Property
-Field|PageContext|Buffer|Own,Right,Container,Embed
+Field|PageContext|Buffer Descriptor|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
-Field|PageHandle|Buffer|Own,Right,Container,Origin,Embed
+Field|PageHandle|Buffer Descriptor|Own,Right,Container,Origin,Embed
+Field|PageRef|Buffer Descriptor|Embed
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container
@@ -710,6 +778,9 @@ Field|RowsetSorted|Sort Descriptor|Own
 Field|RowsetTopN|Top N Descriptor|Own
 Field|SEBindings|Column Bindings|Skip
 Field|SEBindings|Key Value|Property
+Field|SearchInfo|Key Bindings|Embed
+Field|SearchInfo|Is Key Found|Property
+Field|SearchInfo|Last Compared Key|Property
 Field|SingleColAccessor|Bindings|Own
 Field|TOPNDES|Sort Descriptor|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
@@ -744,10 +815,22 @@ Holds|CValSSTable
 Sends To|CValOdsRow
 Shared|BUF
 Shared|BaseSharedHoBt
+Shared|XDES
 Container|CQScanProfileNew||||Operator|Execution
 Container|CQScanLightProfileNew||||Operator|Execution
 Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
+Container Fields|CQScanNew
 Hide Badge|Storage Engine
+Current Call|CXStmtSelect
+Current Call|CQ*
+Current Call|Rowset*
+Current Call|IndexDataSetSession
+Current Call|HeapDataSetSession
+Current Call|IndexRowScanner
+Current Call|HeapRowScanner
+Summary|CQueryScan
+Summary|CQScanProfileNew
+Summary|CQScanLightProfileNew
 List|Prefetch Buffer
 Value|CTableMetadata|Name
 Value|CIndex|Name
@@ -773,6 +856,39 @@ Path|Direct Select|CXStmtQuery|Query Scan.Query Scan Context.Direct Select|Yes
 Fill Inside|memcpy|0|IndexDataSetSession::FetchRowByKeyValueInternal|3
 Fill Inside|memcpy|0|HeapDataSetSession::FetchRowByKeyValueInternal|3
 Fill Values|COneColMD|Type Id|0x20|Type Details
+Parameter|CQScan*::GetRow|Return|Return Value|{0:int:names[0=Row;265926=End Of Rowset]}
+Parameter|CQScan*::GetRowWithPrefetch|Return|Return Value|{0:int:names[0=Row;265926=End Of Rowset]}
+Local|BTreeMgr|Page Reference|PageRef
+Call|BTreeMgr|Seek|BTreeMgr::Seek
+Parameter|BTreeMgr::Seek|1|Bindings
+Parameter|BTreeMgr::Seek|2|Seek Option
+Parameter|BTreeMgr::Seek|3|Traversal Mode
+Parameter|BTreeMgr::Seek|6|Search Info
+Parameter|BTreeMgr::Seek|7|Prefetch
+Parameter|BTreeMgr::Seek|Return|Result
+Parameter|BUF::AcquireLatch|1|Latch Type
+Caller Call|lck_lockInternal<0>|Lock
+Parameter|lck_lockInternal<0>|1|Request
+Parameter|lck_lockInternal<0>|2|Resource
+Parameter|lck_lockInternal<0>|3|Lock Info
+Parameter|lck_lockInternal<0>|4|Lock Owner
+Parameter|lck_lockInternal<0>|Return|Result
+Caller Call|GetDataLock|Data Lock
+Parameter|GetDataLock|1|Transaction
+Parameter|GetDataLock|2|Resource
+Parameter|GetDataLock|3|Mode
+Parameter|GetDataLock|11|Lock Class
+Parameter|GetDataLock|12|HoBt Id
+Parameter|GetDataLock|13|Lock Info
+Parameter|GetDataLock|14|Lock Reference
+Parameter|GetDataLock|Return|Result
+Caller Call|GetHoBtLockInternal|HoBt Lock
+Parameter|GetHoBtLockInternal|1|Transaction
+Parameter|GetHoBtLockInternal|3|HoBt Access
+Parameter|GetHoBtLockInternal|4|Mode|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}
+Parameter|GetHoBtLockInternal|10|Wait Option
+Parameter|GetHoBtLockInternal|Return|Result
+Caller Call|LockReference::Release|Release Lock
 Role|CRelOp_QuerySpec|3|Top
 Text|Expression|{Name}|{Role},{Operation?Value?Value Type}
 Text|Memo|Memo|
@@ -822,13 +938,18 @@ Read|CValSSInRow|Record
 Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
 Record|HeapFragment|Buffer|Slot
-Record|BTreeMgr|Buffer|Slot
+Record|BTreeMgr|Buffer Descriptor|Slot
+Probe|BTreeMgr|PageRef::SearchPage
+Probe|IndexDataSetSession|PageRef::SearchPage
 Record|RowsetSorted|Row
 Record|RowsetTopN|Row
 Hash Row|CValHash|Partition
 HoBt Name|CTableAlias|HoBt Id
+HoBt Name|RowsetNewSS|HoBt Id
 Column Name|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Key Value|SEBindings|Key Value|Key Value Length|Column Count|IndexDataSetSession|HoBt Id
+Key Value|SearchInfo|Key|IndexDataSetSession|HoBt Id
+Key Value|SearchInfo|Last Compared Key|IndexDataSetSession|HoBt Id
 Same Column|ColumnBinding|Ordinal|AccBindings|HoBt Id
 Hash Table|CHashWorkfilePartitionGroup
 Sort Table|SORTDES

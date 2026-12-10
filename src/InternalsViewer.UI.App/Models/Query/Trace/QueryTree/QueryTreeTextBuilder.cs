@@ -115,18 +115,6 @@ public sealed class QueryTreeTextBuilder
 
     private static string GetNumberText(int number) => "[" + number.ToString(CultureInfo.InvariantCulture) + "]";
 
-    private static int GetTableSpan(IReadOnlyList<QueryTreeRow> rows, int index)
-    {
-        var span = 1;
-
-        while (index + span < rows.Count && rows[index + span].Depth > rows[index].Depth)
-        {
-            span++;
-        }
-
-        return span;
-    }
-
     private static void Add(RowEntry entry, List<RowEntry> roots, List<RowEntry> stack)
     {
         while (stack.Count > 0 && stack[^1].Level >= entry.Level)
@@ -438,7 +426,7 @@ public sealed class QueryTreeTextBuilder
                 }
                 else
                 {
-                    tableEnds.Add(index + GetTableSpan(node.Rows, index));
+                    tableEnds.Add(index + QueryTreeRowLabel.GetTableSpan(node.Rows, index));
 
                     Add(new RowEntry(index, level, offset, string.Empty, row.Headings[0], heading, cells, nodes), roots, stack);
                 }

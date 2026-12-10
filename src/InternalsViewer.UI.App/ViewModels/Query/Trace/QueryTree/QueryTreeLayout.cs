@@ -36,8 +36,7 @@ internal sealed class QueryTreeLayout
                             QueryTreeDirection direction,
                             QueryTreeLineage lineage,
                             HashSet<long> outputs,
-                            HashSet<long> corners,
-                            HashSet<long> lowered)
+                            HashSet<long> corners)
     {
         Links = links;
 
@@ -45,7 +44,7 @@ internal sealed class QueryTreeLayout
 
         Flow = new QueryTreeFlow([.. items.Select(i => i.Node)], lineage);
 
-        Tree = new QueryTreeLayoutTree(items, direction == QueryTreeDirection.LeftRight, outputs, corners, lowered, Flow.HasData);
+        Tree = new QueryTreeLayoutTree(items, direction == QueryTreeDirection.LeftRight, outputs, corners, Flow.HasData);
 
         Scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]);
 
@@ -106,19 +105,12 @@ internal sealed class QueryTreeLayout
 
         (items, links) = MoveUnder(items, links, corners, false);
 
-        var lowered = direction == QueryTreeDirection.LeftRight ? FindLowered(items) : [];
-
-        (items, links) = MoveUnder(items, links, lowered, false);
-
-        items = [.. items.Select(i => lowered.ContainsKey(i.Node.Id) ? i with { IsRight = false } : i)];
-
         var layout = new QueryTreeLayout(items,
                                          links,
                                          direction,
                                          lineage ?? QueryTreeLineage.Empty,
                                          [.. outputs.Keys],
-                                         [.. corners.Keys],
-                                         [.. lowered.Keys]);
+                                         [.. corners.Keys]);
 
         return layout.BuildScene(focus, branches, nodeLinks);
     }
@@ -134,8 +126,15 @@ internal sealed class QueryTreeLayout
             current.TryAdd(node.Id, node);
         }
 
-        return laidOut.With([.. laidOut.Nodes.Select(n => MoveTo(current[n.Id], n))], lineage);
+        return laidOut.With([.. laidOut.Nodes.Select(n => MoveTo(current[n.Id], n))],
+                            lineage,
+                            containers: [.. laidOut.Containers.Select(c => GetContainer(c, current))]);
     }
+
+    private static QueryTreeContainer GetContainer(QueryTreeContainer container, Dictionary<long, QueryTreeNode> current)
+        => !container.IsPanel && current.TryGetValue(container.Node, out var root)
+            ? container with { Watch = root.ContainerWatch }
+            : container;
 
     private static QueryTreeNode MoveTo(QueryTreeNode node, QueryTreeNode laidOut)
     {
@@ -212,19 +211,6 @@ internal sealed class QueryTreeLayout
                     .ToDictionary(i => i.Node.Id, i => i.Node.Container!.Value);
     }
 
-    private static Dictionary<long, long> FindLowered(IReadOnlyList<QueryTreeLayoutItem> items)
-    {
-        var nodes = items.DistinctBy(i => i.Node.Id).ToDictionary(i => i.Node.Id, i => i.Node);
-
-        return items.DistinctBy(i => i.Node.Id)
-                    .Where(i => i is { IsOwned: true, BoxPosition: QueryTreeBoxPosition.Bottom, Node.IsOutsideContainer: true }
-                                && nodes.TryGetValue(i.Parent, out var parent)
-                                && parent.Container is { } container
-                                && container != parent.Id
-                                && nodes.ContainsKey(container))
-                    .ToDictionary(i => i.Node.Id, i => nodes[i.Parent].Container!.Value);
-    }
-
     private static bool IsUnder(Dictionary<long, long> parents, long node, long ancestor)
     {
         for (var depth = 0; depth < parents.Count && parents.TryGetValue(node, out var parent); depth++)
@@ -250,7 +236,9 @@ internal sealed class QueryTreeLayout
 
         var spacer = new QueryTreeSpacer(Tree, Scene);
 
-        if (spacer.AddSpace(new QueryTreeLinkLayout(Tree, Scene, Flow, Links, false).Lines))
+        var trial = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, false);
+
+        if (spacer.AddSpace(trial.Lines, trial.Loops))
         {
             ArrangeNodes();
         }

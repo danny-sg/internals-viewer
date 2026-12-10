@@ -16,7 +16,7 @@ internal static class MemoryWatchPlanner
                                                            IEnumerable<AllocationFunction> functions,
                                                            MemoryBlock[]? buffers = null,
                                                            MemoryBlock[]? pages = null,
-                                                           List<PoolHandoutList>? pools = null)
+                                                           List<MemoryBlock>? pools = null)
     {
         var events =
             new List<(TracePosition Position, ulong Pointer, ulong Bytes, uint Thread, bool IsClerkPage, bool IsArray, bool IsPool)>();
@@ -59,14 +59,13 @@ internal static class MemoryWatchPlanner
             }
         }
 
-        foreach (var (list, size) in pools ?? [])
+        foreach (var block in pools ?? [])
         {
-            for (var index = 0; index < list.Count; index++)
+            events.Add((block.FromPosition, block.Address, block.Size, block.Thread, false, false, true));
+
+            if (block.ToPosition.IsKnown)
             {
-                if (list[index].ReturnedValue is >= TraceAddress.MinimumAddress and var pointer)
-                {
-                    events.Add((list.GetFromPosition(index), pointer, size, list.GetThreadId(index), false, false, true));
-                }
+                events.Add((block.ToPosition, block.Address, 0, block.Thread, false, false, true));
             }
         }
 
@@ -79,7 +78,21 @@ internal static class MemoryWatchPlanner
         {
             if (bytes == 0)
             {
-                if (live.Remove(pointer, out var released))
+                if (isPool)
+                {
+                    if (live.TryGetValue(pointer, out var pooled) && pooled.FindIndex(o => o.IsPool) is >= 0 and var ended)
+                    {
+                        var release = pooled[ended];
+
+                        allocations.Add(new MemoryHistoryAllocation(
+                                            new MemoryBlock(pointer, release.Bytes, release.Thread, release.Start, position),
+                                            release.IsClerkPage,
+                                            IsArray: release.IsArray));
+
+                        pooled.RemoveAt(ended);
+                    }
+                }
+                else if (live.Remove(pointer, out var released))
                 {
                     allocations.AddRange(released.Select(r => new MemoryHistoryAllocation(
                                                              new MemoryBlock(pointer, r.Bytes, r.Thread, r.Start, position),
@@ -105,7 +118,18 @@ internal static class MemoryWatchPlanner
                 open.RemoveAt(handedOut);
             }
 
-            if (!open.Exists(o => o.Bytes == bytes))
+            if (open.FindIndex(o => o.Bytes == bytes) is >= 0 and var same)
+            {
+                if (isArray)
+                {
+                    var block = open[same];
+
+                    block.IsArray = true;
+
+                    open[same] = block;
+                }
+            }
+            else
             {
                 open.Add((bytes, thread, position, isClerkPage, isArray, isPool));
             }
@@ -130,11 +154,11 @@ internal static class MemoryWatchPlanner
         return [.. allocations.OrderBy(a => a.Block.FromPosition).ThenBy(a => a.Block.Address)];
     }
 
-    public static (List<PoolHandoutList> Handouts, List<string> TypesWithoutSize) GetPoolHandouts(TraceCallStore calls,
-                                                                                                   AddressTable<PoolFunction> functions,
-                                                                                                   Func<string, int> getSize)
+    public static (List<MemoryBlock> Handouts, List<string> TypesWithoutSize) GetPoolHandouts(TraceCallStore calls,
+                                                                                               AddressTable<PoolFunction> functions,
+                                                                                               Func<string, int> getSize)
     {
-        var handouts = new List<PoolHandoutList>();
+        var handouts = new List<MemoryBlock>();
 
         var typesWithoutSize = new List<string>();
 
@@ -145,13 +169,33 @@ internal static class MemoryWatchPlanner
                 continue;
             }
 
-            if (getSize(function.BlockType) is > 0 and var size)
+            var size = getSize(function.BlockType);
+
+            if (size <= 0)
             {
-                handouts.Add(new PoolHandoutList(list, (ulong)size));
+                if (!typesWithoutSize.Contains(function.BlockType))
+                {
+                    typesWithoutSize.Add(function.BlockType);
+                }
+
+                continue;
             }
-            else if (!typesWithoutSize.Contains(function.BlockType))
+
+            if (function.Source != PoolAddressSource.Return)
             {
-                typesWithoutSize.Add(function.BlockType);
+                continue;
+            }
+
+            for (var index = 0; index < list.Count; index++)
+            {
+                if (list[index].ReturnedValue is >= TraceAddress.MinimumAddress and var pointer)
+                {
+                    handouts.Add(new MemoryBlock(pointer,
+                                                 (ulong)size,
+                                                 list.GetThreadId(index),
+                                                 list.GetFromPosition(index),
+                                                 TracePosition.Unknown));
+                }
             }
         }
 

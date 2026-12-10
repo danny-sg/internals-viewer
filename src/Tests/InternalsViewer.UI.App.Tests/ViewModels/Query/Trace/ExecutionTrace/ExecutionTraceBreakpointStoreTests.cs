@@ -1,14 +1,14 @@
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.ExecutionTrace;
 
 public class ExecutionTraceBreakpointStoreTests
 {
-    private static readonly TraceCompileBreakpoint Slot = new("HeapRowObject", 0, "Slot", -1);
+    private static readonly TraceTreeBreakpoint Slot = new("HeapRowObject", 0, "Slot", -1);
 
-    private static readonly TraceCompileBreakpoint Record = new("HeapRowObject", 0, "Record", -1);
+    private static readonly TraceTreeBreakpoint Record = new("HeapRowObject", 0, "Record", -1);
 
     [Fact]
     public void Hits_Found_Before_The_Breakpoints_Changed_Are_Not_Shown()
@@ -60,5 +60,5 @@ public class ExecutionTraceBreakpointStoreTests
         Assert.Equal((0, 0), (breakpoints.Count, breakpoints.Points.Length));
     }
 
-    private static TraceCompileWatchHit Hit(ulong sequence) => new(new TracePoint(new TracePosition(sequence, 0), sequence), (int)sequence);
+    private static TraceTreeWatchHit Hit(ulong sequence) => new(new TracePoint(new TracePosition(sequence, 0), sequence), (int)sequence);
 }

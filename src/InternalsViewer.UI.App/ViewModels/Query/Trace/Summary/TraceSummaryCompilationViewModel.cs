@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Compilation;
-using InternalsViewer.Query.FullTrace.Compilation.Tree;
-using InternalsViewer.Query.FullTrace.Compilation.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
+using InternalsViewer.Query.FullTrace.Tree;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.Summary;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
@@ -118,7 +118,7 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
             Position = token.Position
         };
 
-    private static List<TraceSummaryNode> CreateStages(MemoryHistoryViewModel history, TraceCompileTree tree, string key)
+    private static List<TraceSummaryNode> CreateStages(MemoryHistoryViewModel history, TraceTree tree, string key)
     {
         var shown = Enumerable.Range(0, tree.Stages.Count).Where(i => tree.Stages[i].Role != TraceStageRole.Compilation).ToHashSet();
 
@@ -160,7 +160,7 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
     }
 
     private static List<TraceSummaryNode> CreateSnapshot(MemoryHistoryViewModel history,
-                                                         TraceCompileSnapshot snapshot,
+                                                         TraceTreeSnapshot snapshot,
                                                          TracePosition position,
                                                          string key)
     {
@@ -172,7 +172,7 @@ public sealed class TraceSummaryCompilationViewModel : TraceSummaryPaneViewModel
 
         return [.. snapshot.Nodes.Where(n => !n.IsStage && (stages.Contains(n.Parent) || !keys.Contains(n.Parent))).Select(Create)];
 
-        TraceSummaryNode Create(TraceCompileSnapshotNode node)
+        TraceSummaryNode Create(TraceTreeSnapshotNode node)
         {
             var nodes = children[node.Key].Select(Create).ToList();
 
