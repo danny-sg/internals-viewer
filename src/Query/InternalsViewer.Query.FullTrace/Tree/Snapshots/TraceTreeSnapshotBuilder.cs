@@ -183,7 +183,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private HashSet<(long Owner, string Field)> CollapsedFields { get; } = [];
 
-    private List<(Item Item, string Field, ulong Pointer)> PointerLinks { get; } = [];
+    private List<(Item Item, string Field, ulong Pointer, int Index)> PointerLinks { get; } = [];
+
+    private List<(Item Item, string Field, ulong Address, string? ValueClass)> RowValueLinks { get; } = [];
 
     private Dictionary<ulong, (long Buffer, long Key, string? Value)> Slots { get; } = [];
 
@@ -494,7 +496,21 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         if (Definition.IsLinkOnly(classes, field.Name))
         {
-            PointerLinks.Add((item, field.Name, ReadLink(address, field)));
+            if (field.IsRepeated)
+            {
+                foreach (var (index, pointer) in ReadRepeated(address, field))
+                {
+                    PointerLinks.Add((item, field.Name, pointer, index));
+
+                    AddWriterRole(item, classes, field, address + (ulong)(field.Offset + index * field.Length), index);
+                }
+            }
+            else
+            {
+                PointerLinks.Add((item, field.Name, ReadLink(address, field), -1));
+
+                AddWriterRole(item, classes, field, address + (ulong)field.Offset, -1);
+            }
 
             return;
         }
@@ -539,6 +555,10 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         else if (field is { Target: not null, NextField: not null })
         {
             AddElements(item, field, [.. ReadList(address, field)], depth, order);
+        }
+        else if (field is { Target: not null, IsRepeated: true })
+        {
+            AddElements(item, field, [.. ReadRepeated(address, field)], depth, order);
         }
         else if (field.Target is not null && ReadFieldPointer(address, field) is > 0 and var target)
         {
@@ -1008,6 +1028,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                               .DistinctBy(v => v.Item.Key)
                               .ToList();
 
+            LinkRowValues(values);
+
             var directValues = rule.DirectField is { } field && FindField(executor.LayoutClass, field) is { } found
                 ? ReadPointer(executor.Address + (ulong)found.Offset)
                 : 0;
@@ -1086,9 +1108,65 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
             RemoveTree(value);
 
-            PointerLinks.Add((executor, field, pointer));
+            PointerLinks.Add((executor, field, pointer, -1));
         }
     }
+
+    private void LinkRowValues(List<(Item Item, Edge Edge)> values)
+    {
+        if (GetStartItem() is not { } start)
+        {
+            return;
+        }
+
+        foreach (var (value, _) in values)
+        {
+            if (Definition.GetRowValue(GetRuleClasses(value.LayoutClass)) is { } rule
+                && ReadRowValue(start, value, rule) is > 0 and var address)
+            {
+                RowValueLinks.Add((value, rule.Label, address, rule.IndexField is null ? null : rule.ValueClass));
+            }
+        }
+    }
+
+    private Item? GetStartItem()
+        => Definition.GetStart(RootStage) is { } type && Items.Values.Where(i => i.Type == type).ToList() is [var start] ? start : null;
+
+    private ulong ReadRowValue(Item start, Item value, TraceTreeDefinition.RowValueRule rule)
+    {
+        if (FindField(start.LayoutClass, rule.RowsField) is not { } rowsField
+            || ReadNumber(value, rule.SlotField) is not { } slot
+            || ReadPointer(start.Address + (ulong)rowsField.Offset) is not (> 0 and var rows)
+            || !IsSameBlock(rows + slot * PointerSize, rows)
+            || ReadPointer(rows + slot * PointerSize) is not (> 0 and var row)
+            || (rule.IndexField is { } indexField ? ReadNumber(value, indexField) : 0UL) is not { } index
+            || GetKnownSize(rule.ValueClass) is not (> 0 and var size))
+        {
+            return 0;
+        }
+
+        var address = row + index * (ulong)size;
+
+        return IsSameBlock(address, row) && IsSameBlock(address + (ulong)size - 1, row) ? address : 0;
+    }
+
+    private Item? FindRowValueTarget(Item value, ulong address, string? valueClass)
+    {
+        if (valueClass is not null && Items.Values.FirstOrDefault(i => i.Address == address && i.LayoutClass == valueClass) is { } element)
+        {
+            return element;
+        }
+
+        return Items.Values.FirstOrDefault(i => i.Address == address && i != value) is { } target
+            ? target.Type == TraceTreeNodeType.EmbeddedObject ? GetOwnerNode(target) : target
+            : null;
+    }
+
+    private ulong? ReadNumber(Item item, string fieldName)
+        => FindField(item.LayoutClass, fieldName) is { } field
+           && TryReadNumber(item.Address + (ulong)field.Offset, field.Length, out var number)
+            ? number
+            : null;
 
     private bool IsOwnStorage(Item item, ulong pointer)
         => item.Address != 0
@@ -1105,13 +1183,25 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     {
         LinkCallArguments();
 
-        foreach (var (item, field, pointer) in PointerLinks)
+        var embedded = Items.Values.Where(i => i.Type == TraceTreeNodeType.EmbeddedObject)
+                            .GroupBy(i => i.Address)
+                            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var (item, field, pointer, index) in PointerLinks)
         {
             if (pointer != 0 && Items.ContainsKey(item.Key) && (FindNode(pointer, item) ?? FindBoundNode(pointer, item)) is { } node)
             {
-                AddLink(item, node.Key, field);
+                AddLink(item, node.Key, field, index);
 
-                AddLinkMember(item, node.Key, pointer);
+                AddLinkMember(item, node, pointer, embedded);
+            }
+        }
+
+        foreach (var (item, field, address, valueClass) in RowValueLinks)
+        {
+            if (Items.ContainsKey(item.Key) && FindRowValueTarget(item, address, valueClass) is { } node && node != item)
+            {
+                AddLink(item, node.Key, field);
             }
         }
 
@@ -1224,8 +1314,11 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     }
 
     private TracePosition GetLastWrite(int block, int offset, int length)
+        => FindLastWrite(block, offset, length) is { } write ? write.Position : TracePosition.Unknown;
+
+    private MemoryHistoryWrite? FindLastWrite(int block, int offset, int length)
     {
-        var last = TracePosition.Unknown;
+        MemoryHistoryWrite? last = null;
 
         foreach (var write in tree.Store.GetWrites(block))
         {
@@ -1233,13 +1326,27 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 && write.Position <= SnapshotPosition
                 && write.Offset < offset + length
                 && offset < write.Offset + write.Length
-                && (!last.IsKnown || write.Position > last))
+                && (last is not { } found || write.Position > found.Position))
             {
-                last = write.Position;
+                last = write;
             }
         }
 
         return last;
+    }
+
+    private void AddWriterRole(Item item, IEnumerable<string> classes, MemoryField field, ulong element, int index)
+    {
+        if (Definition.GetWriterRoles(classes, field.Name) is not { Count: > 0 } rules
+            || GetBlock(element) is not (>= 0 and var block)
+            || FindLastWrite(block, (int)(element - tree.Store.Blocks[block].Address), field.Length) is not { } write
+            || tree.Store.GetWriterSymbol(write) is not { Length: > 0 } writer
+            || rules.Find(r => r.Writer.Matches(writer)) is not { } rule)
+        {
+            return;
+        }
+
+        item.LinkRoles[(field.Name, index)] = rule.Label;
     }
 
     private void AddElements(Item item, MemoryField field, List<(int Index, ulong Element)> elements, int depth, int order)
@@ -1298,7 +1405,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         var className = (GetObjectClass(address) ?? staticClass) is { } objectClass
                         && (!field.IsObjectArray || Layout.IsClass(objectClass, field.Target!))
-            ? objectClass
+            ? field.Target is { } fieldTarget && IsLeadingMember(objectClass, fieldTarget) ? fieldTarget : objectClass
             : field.IsObjectArray || IsWalk ? field.Target : null;
 
         var targetClasses = GetRuleClasses(className ?? field.Target!);
@@ -1335,7 +1442,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             return;
         }
 
-        if (GetOwners(owner).FirstOrDefault(o => o.Address == address) is { } ancestor)
+        if (field.Structure is null && GetOwners(owner).FirstOrDefault(o => o.Address == address) is { } ancestor)
         {
             if (ancestor.Type != TraceTreeNodeType.EmbeddedObject && ancestor != GetOwnerNode(owner))
             {
@@ -1445,6 +1552,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         if (field.Target is null
             || field.IsArray
             || field.IsObjectArray
+            || field.IsRepeated
             || field.NextField is not null
             || Known.ContainsKey(address)
             || GetBlock(address) is not (>= 0 and var block))
@@ -1508,11 +1616,18 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         var isCounted = countField is not null;
 
-        var count = countField is not null ? Math.Clamp(ReadCount(owner, countField), 0, MaximumElements) : GetCapacity(array);
+        var capacity = GetCapacity(array);
+
+        var count = countField is not null ? Math.Clamp(ReadCount(owner, countField), 0, MaximumElements) : capacity ?? MaximumElements;
 
         for (var index = 0; index < count; index++)
         {
             var element = ReadPointer(array + (ulong)(index * PointerSize));
+
+            if (element == 0 && capacity is not null)
+            {
+                continue;
+            }
 
             if (element == 0 || (!isCounted && !IsElement(element, field.Target!)))
             {
@@ -1580,17 +1695,48 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         }
     }
 
-    private int GetCapacity(ulong array)
+    private IEnumerable<(int Index, ulong Element)> ReadRepeated(ulong owner, MemoryField field)
+    {
+        if (GetBlock(owner) is not (>= 0 and var block) || field.Length <= 0)
+        {
+            yield break;
+        }
+
+        var end = tree.Store.Blocks[block].Address + (ulong)tree.Store.Blocks[block].Size;
+
+        var first = owner + (ulong)field.Offset;
+
+        for (var index = 0; index < MaximumElements && first + (ulong)((index + 1) * field.Length) <= end; index++)
+        {
+            var element = first + (ulong)(index * field.Length);
+
+            if (field.Structure is null && ReadPointer(element) is > 0 and var pointer)
+            {
+                yield return (index, pointer);
+            }
+            else if (field.Structure is not null && GetWritten(element).IsKnown)
+            {
+                yield return (index, element);
+            }
+        }
+    }
+
+    private int? GetCapacity(ulong array)
         => GetBlock(array) is >= 0 and var block
            && tree.Store.Blocks[block] is { IsStack: false } found
            && found.Address == array
             ? Math.Min(found.Size / PointerSize, MaximumElements)
-            : MaximumElements;
+            : null;
 
     private bool IsElement(ulong address, string target)
         => (GetObjectClass(address) ?? GetStaticClass(address, target)) is { } className
            && (Layout.IsClass(className, target)
+               || IsLeadingMember(className, target)
                || Definition.GetNodeType(className) is { } type && type == Definition.GetNodeType(target));
+
+    private bool IsLeadingMember(string className, string target)
+        => !Layout.IsClass(className, target)
+           && GetFields(target).Exists(f => f is { Offset: 0, Structure: { } member } && Layout.IsClass(className, member));
 
     private List<MemoryField> GetLinkFields(string className)
         => LinkFieldsByClass.TryGetValue(className, out var fields)
@@ -2134,13 +2280,14 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private protected void EmbedNodes()
     {
-        foreach (var item in Items.Values.Where(i => i.Type is not (TraceTreeNodeType.LinkedObject
-                                                                 or TraceTreeNodeType.EmbeddedObject
-                                                                 or TraceTreeNodeType.BoundValue)
+        foreach (var item in Items.Values.Where(i => (i.Type is not (TraceTreeNodeType.LinkedObject
+                                                                  or TraceTreeNodeType.EmbeddedObject
+                                                                  or TraceTreeNodeType.BoundValue)
+                                                      || IsEmbeddedValue(i))
                                                     && i.Edge?.Field is not null
                                                     && Items.ContainsKey(i.Parent)))
         {
-            if (IsEmbedded(Items[item.Parent].LayoutClass, item.Edge!.Field!, item.LayoutClass))
+            if (IsEmbeddedValue(item) || IsEmbedded(Items[item.Parent].LayoutClass, item.Edge!.Field!, item.LayoutClass))
             {
                 item.Type = TraceTreeNodeType.EmbeddedObject;
 
@@ -2207,7 +2354,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                     RemoveTree(element);
                 }
 
-                PointerLinks.Add((item, rule.Field, pointer));
+                PointerLinks.Add((item, rule.Field, pointer, -1));
             }
             else if (element is not null)
             {
@@ -2258,7 +2405,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private void ShareDuplicates()
     {
-        while (Items.Values.Where(i => IsLinked(i) && i.Address != 0 && i.Copies is null && !i.IsToken && !Released.ContainsKey(i.Key))
+        while (Items.Values.Where(i => IsLinked(i)
+                                      && i.Address != 0
+                                      && i.Copies is null
+                                      && !i.IsToken
+                                      && !Released.ContainsKey(i.Key)
+                                      && i.Owner?.Address != i.Address)
                            .GroupBy(i => i.Address)
                            .Where(g => g.Count() > 1)
                            .OrderBy(g => g.Min(GetDepth))
@@ -2588,6 +2740,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 LinkFields = item.LinkFields,
                 LinkIndexes = item.LinkIndexes,
                 LinkMembers = item.LinkMembers,
+                LinkRoles = item.LinkRoles,
+                LinkRoleLengths = Definition.GetWriterRoleLengths(classes),
                 LinkValues = item.LinkValues,
                 Properties = RunMap.GetProperties(item.Key,
                         [.. new[] { item.ValueProperty, item.ProbeProperty }.OfType<TraceTreeProperty>(),
@@ -2627,7 +2781,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                        && !IsExpanded(classes, parentClasses),
                 IsFromHeader = field is not null && Definition.IsFromHeader(parentClasses, field),
                 IsObjectLink = field is not null && Definition.IsObjectLink(parentClasses, field),
-                IsBottomRight = field is not null && Definition.IsBottomRight(parentClasses, field),
+                IsBottomRight = field is not null
+                                && (Definition.IsBottomRight(parentClasses, field) || Definition.IsBottomRight(classes)),
                 NodePosition = GetNodePosition(item, parentClasses),
                 IsOutput = item.IsOutput,
                 IsExpression = item.IsExpression,
@@ -2746,25 +2901,34 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         }
     }
 
-    private void AddLinkMember(Item item, long target, ulong pointer)
+    private void AddLinkMember(Item item, Item target, ulong pointer, Dictionary<ulong, List<Item>> embedded)
     {
-        if (!Slots.TryGetValue(pointer, out var slot) || slot.Buffer != target)
+        var member = Slots.TryGetValue(pointer, out var slot) && slot.Buffer == target.Key
+            ? slot.Key
+            : GetEmbeddedMember(target, pointer, embedded);
+
+        if (member is not { } key)
         {
             return;
         }
 
-        if (!item.LinkMembers.TryGetValue(target, out var members))
+        if (!item.LinkMembers.TryGetValue(target.Key, out var members))
         {
             members = [];
 
-            item.LinkMembers[target] = members;
+            item.LinkMembers[target.Key] = members;
         }
 
-        if (!members.Contains(slot.Key))
+        if (!members.Contains(key))
         {
-            members.Add(slot.Key);
+            members.Add(key);
         }
     }
+
+    private long? GetEmbeddedMember(Item target, ulong pointer, Dictionary<ulong, List<Item>> embedded)
+        => pointer != target.Address && embedded.TryGetValue(pointer, out var members)
+            ? members.Where(m => GetOwnerNode(m) == target).MinBy(GetDepth)?.Key
+            : null;
 
     private List<TraceTreeProperty> GetProperties(Item item, IReadOnlyList<string> classes)
         => item.Call is { } call ? GetCallProperties(item, call, classes)
@@ -3345,6 +3509,11 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private Item? FindOwner(Item item, string ownerClass)
         => GetParentChain(item.Parent).Take(MaximumOwnerSteps).FirstOrDefault(o => Layout.IsClass(o.LayoutClass, ownerClass));
 
+    private string? GetElementName(Item item)
+        => item.Edge is { Index: >= 0, Field: { } field } edge && Items.TryGetValue(edge.Parent, out var owner)
+            ? Definition.GetElementName(GetRuleClasses(owner.LayoutClass), field)
+            : null;
+
     private bool IsListed(Item item, IReadOnlyList<string> classes, string field)
         => Definition.GetReplaced(classes, field) is not { } replaced
            || FindField(item.LayoutClass, replaced) is not { } source
@@ -3356,7 +3525,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         GroupIdKey => item.GroupId >= 0 ? $"{item.GroupId}" : null,
         ChildGroupsKey => item.ChildGroups.Count > 0 ? string.Join(ListSeparator, item.ChildGroups) : null,
         IndexKey => item.Edge is { Index: >= 0 } edge ? $"{edge.Index}" : null,
-        FieldKey => item.Edge?.Field,
+        FieldKey => GetElementName(item) ?? item.Edge?.Field,
         OffsetKey => item.Edge is { Offset: >= 0 } edge ? $"+0x{edge.Offset:X}" : null,
         SlotKey => item.Edge is { Offset: >= 0 } edge
             ? (edge.Field ?? $"+0x{edge.Offset:X}") + (edge.Index >= 0 ? $"[{edge.Index}]" : string.Empty)
@@ -3449,6 +3618,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private bool IsEmbedded(string ownerClass, string field, string className)
         => Definition.IsEmbedded(GetRuleClasses(ownerClass), field) && !fields.Templates.IsNotEmbedded(GetRuleClasses(className));
+
+    private bool IsEmbeddedValue(Item item) => item.Type == TraceTreeNodeType.BoundValue && IsEmbedded(item.LayoutClass);
 
     private MemoryField? FindField(string className, string name) => GetFields(className).Find(f => f.Name == name);
 
@@ -3712,6 +3883,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         public Dictionary<long, List<int>> LinkIndexes { get; } = [];
 
         public Dictionary<long, List<long>> LinkMembers { get; } = [];
+
+        public Dictionary<(string Field, int Index), string> LinkRoles { get; } = [];
 
         public List<string> EmptyFields { get; } = [];
 

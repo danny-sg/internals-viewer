@@ -128,9 +128,9 @@ internal sealed class QueryTreeLinkLayout
 
         var lines = GetStyled(route?.Lines ?? GetFallbackRoute(source.Node, link.Row, target.Node, link.TargetRow), link.IsDotted);
 
-        var label = link.Label is { } text ? PlaceLabel(text, lines) : null;
-
         var path = route is null ? lines : GetStyled(route.Path, link.IsDotted);
+
+        var label = link.Label is { } text ? PlaceLabel(text, lines.Count > 0 ? lines : path) : null;
 
         return new QueryTreeLinkRoute(link, lines, CreateConnection(link, source.Node, path), label, route?.Start ?? 0);
     }

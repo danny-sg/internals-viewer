@@ -662,7 +662,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private void ReadSlotValues()
         {
-            foreach (var (item, field, pointer) in PointerLinks)
+            foreach (var (item, field, pointer, _) in PointerLinks)
             {
                 if (Slots.TryGetValue(pointer, out var slot) && slot.Value is { } value)
                 {

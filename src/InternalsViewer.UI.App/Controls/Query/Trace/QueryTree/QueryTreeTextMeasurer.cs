@@ -180,6 +180,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
         var indexRights = new float[depths];
 
+        var cells = new float[depths][];
+
         lefts[0] = left;
 
         for (var depth = 0; depth < depths; depth++)
@@ -235,16 +237,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
             values[depth] = Snap(rect.Left, starts[depth] + Math.Min(widest, room) + gap, unit);
 
-            if (depth + 1 < depths)
-            {
-                lefts[depth + 1] = isParent ? values[depth] : Snap(rect.Left, starts[depth] + Math.Min(labelWidest, room) + gap, unit);
-            }
-        }
+            var nameRight = values[depth];
 
-        var cells = new float[depths][];
-
-        for (var depth = 0; depth < depths; depth++)
-        {
             cells[depth] = new float[GetCellCount(node, depth)];
 
             for (var cell = 0; cell < cells[depth].Length; cell++)
@@ -252,6 +246,13 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
                 cells[depth][cell] = values[depth];
 
                 values[depth] += GetCellWidth(node, depth, cell, unit);
+            }
+
+            if (depth + 1 < depths)
+            {
+                lefts[depth + 1] = IsBoxDepth(node, depth + 1) ? values[depth]
+                    : isParent ? nameRight
+                    : Snap(rect.Left, starts[depth] + Math.Min(labelWidest, room) + gap, unit);
             }
         }
 
@@ -408,6 +409,32 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
         }
 
         return false;
+    }
+
+    private static bool IsBoxDepth(QueryTreeNode node, int depth)
+    {
+        QueryTreeRow? owner = null;
+
+        var isFound = false;
+
+        foreach (var row in node.Rows)
+        {
+            if (row.Depth < depth)
+            {
+                owner = row;
+            }
+            else if (row.Depth == depth)
+            {
+                if (owner is not { IsBoxTitle: true } || owner.Depth != depth - 1)
+                {
+                    return false;
+                }
+
+                isFound = true;
+            }
+        }
+
+        return isFound;
     }
 
     private float GetValueSpace(QueryTreeNode node, int depth, float unit)

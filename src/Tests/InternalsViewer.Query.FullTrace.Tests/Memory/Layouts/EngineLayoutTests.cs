@@ -31,7 +31,7 @@ public class EngineLayoutTests
     [InlineData("CValHashCachedSwitch", "Virtual Table,Value,Cached Status,Cached Type,Cached Value,Cached Length,Reference")]
     [InlineData("CEsExec",
                 "Evaluator,Program,Evaluation Stack,Current Instruction,Operand Values,Direct Values,Temporary Buffers,Execution Context,"
-                + "Query Execution Context")]
+                + "Query Execution Context,Row Context")]
     [InlineData("CEsComp",
                 "Instruction Count,Maximum Stack Depth,Instructions,Operands,Operand Count,Direct Operand Count,Direct Operand Bitmap,"
                 + "Evaluation Type")]
@@ -278,6 +278,23 @@ public class EngineLayoutTests
 
         Assert.Equal(("LockOwner", "Next Transaction Lock", false, false, "*LockOwner(Next Transaction Lock)"),
                      (field.Target, field.NextField, field.IsArray, field.IsObjectArray, EngineLayoutReader.GetFieldType(field)));
+    }
+
+    [Fact]
+    public void A_Field_Whose_Count_Is_Empty_Brackets_Is_One_Field_Repeated_To_The_End_Of_Its_Block()
+    {
+        var text = ReadResources().Single(r => r.Name.StartsWith(Latest, StringComparison.Ordinal)).Text;
+
+        var layout = EngineLayoutReader.Read("Test", new StringReader(text + "BUF|Extra|0xB8|8|Pointer|[]|\nBUF|Pair|0xC0|4|Number|2|\n"));
+
+        var structure = layout.GetStructure("BUF");
+
+        Assert.Equal((true, 0xB8, 1, false, 2),
+                     (structure.Get("Extra").IsRepeated,
+                      structure.Get("Extra").Offset,
+                      structure.GetAll("Extra").Count,
+                      structure.GetAll("Pair")[0].IsRepeated,
+                      structure.GetAll("Pair").Count));
     }
 
     [Fact]

@@ -231,6 +231,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
             Sources = node.Sources,
             Via = node.Via,
             LinkValues = node.LinkValues,
+            LinkRoles = node.LinkRoles,
             Properties = Fill(structure.Properties, node.Properties),
             Cells = Fill([.. structure.Cells], [.. node.Cells]),
             IsEmpty = node.IsEmpty,

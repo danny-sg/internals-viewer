@@ -403,6 +403,71 @@ public class QueryTreeRouterTests
         Assert.Equal(expected, isClear);
     }
 
+    [Theory]
+    [InlineData(387, true)]
+    [InlineData(383, false)]
+    public void A_Line_Crossing_A_Lead_Into_A_Node_Costs_More_Until_Its_Hop_Clears_An_Arrowhead(double x, bool isNear)
+        => Assert.Equal(isNear, GetCrossingCost(x, false) > GetCrossingCost(250, false));
+
+    [Theory]
+    [InlineData(387, true)]
+    [InlineData(383, false)]
+    public void A_Lead_Into_A_Node_Crossing_A_Line_Costs_More_Until_Its_Hop_Clears_An_Arrowhead(double x, bool isNear)
+        => Assert.Equal(isNear, GetCrossingCost(x, true) > GetCrossingCost(250, true));
+
+    [Fact]
+    public void A_Link_From_The_Same_Row_Branches_Off_The_First_Where_It_Crosses_A_Link_Into_The_Same_Target()
+    {
+        var (source, target, other) = (Node(1, 0, 0, 120), Node(2, 20, 200), Node(3, 20, 320));
+
+        var router = new QueryTreeRouter([source, target, other], new Dictionary<long, QueryTreeContainer>());
+
+        var (upper, lower) = (source.Y + QueryTreeGeometry.GetRowMiddle(source, 2), source.Y + QueryTreeGeometry.GetRowMiddle(source, 3));
+
+        var targetY = target.Y + QueryTreeGeometry.GetRowMiddle(target, -1);
+
+        var otherY = other.Y + QueryTreeGeometry.GetRowMiddle(other, -1);
+
+        router.Add(new QueryTreeConnection(1,
+                                           3,
+                                           3,
+                                           [
+                                               new QueryTreeLine(100, lower, 180, lower),
+                                               new QueryTreeLine(180, lower, 180, otherY),
+                                               new QueryTreeLine(180, otherY, 120, otherY)
+                                           ]),
+                   true);
+
+        router.Add(new QueryTreeConnection(1,
+                                           2,
+                                           2,
+                                           [
+                                               new QueryTreeLine(100, upper, 150, upper),
+                                               new QueryTreeLine(150, upper, 150, targetY),
+                                               new QueryTreeLine(150, targetY, 120, targetY)
+                                           ]),
+                   true);
+
+        var route = router.Route(Link(source, 3, target), source, target, isRightExitOnly: true, isRightEntryOnly: true)!;
+
+        Assert.Equal((0, 150d, lower), (route.Lines.Count, route.Path[0].X2, route.Path[0].Y2));
+    }
+
+    private static double GetCrossingCost(double x, bool isLeadRouted)
+    {
+        List<QueryTreeNode> nodes = [Node(1, 0, 0), Node(2, 400, 0), Node(3, 0, 400), Node(4, 600, 400)];
+
+        var router = new QueryTreeRouter(nodes, new Dictionary<long, QueryTreeContainer>());
+
+        var (lead, across) = (new QueryTreeLine(100, 11, 400, 11), new QueryTreeLine(x, -60, x, 80));
+
+        var (leadLink, acrossLink) = (new QueryTreeConnection(1, -1, 2, [lead]), new QueryTreeConnection(3, -1, 4, [across]));
+
+        router.Add(isLeadRouted ? acrossLink : leadLink, true);
+
+        return isLeadRouted ? router.GetCost(leadLink, [lead]).Cost : router.GetCost(acrossLink, [across]).Cost;
+    }
+
     private static QueryTreeFlow Flow(List<QueryTreeNode> nodes, long from, long to)
         => new(nodes, new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [to] = [from] },
                                            new Dictionary<long, IReadOnlyList<long>>()));

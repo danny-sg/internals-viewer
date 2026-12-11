@@ -53,6 +53,8 @@ public sealed class QueryTreeRow
 
     public bool IsHeld { get; init; }
 
+    public bool IsRole { get; init; }
+
     public bool IsRight { get; init; }
 
     public bool IsHeader { get; set; }

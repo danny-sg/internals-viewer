@@ -1270,6 +1270,16 @@ public sealed partial class QueryTreeControl
                 DrawColumnLine(canvas, columns.GetLeftLine(depth), top, bottom, thickness);
             }
 
+            if (boxDepth >= 0 && row.Depth > boxDepth)
+            {
+                if (columns.IsTable(boxDepth))
+                {
+                    DrawColumnLine(canvas, columns.GetIndexLine(boxDepth), top, bottom, thickness);
+                }
+
+                DrawCellLines(canvas, columns, boxDepth, top, bottom, thickness);
+            }
+
             if (!row.IsNameOnly && !row.IsValue)
             {
                 DrawColumnLine(canvas, columns.GetLine(row.Depth), top, bottom, thickness);
@@ -1475,6 +1485,19 @@ public sealed partial class QueryTreeControl
                                 SKTextAlign.Left,
                                 Paints.NameFont,
                                 Paints.TextPaint);
+            }
+            else if (row is { IsRole: true, Detail.Length: > 0 } && detailLeft < textRight)
+            {
+                Paints.TextPaint.Color = Paints.Role;
+
+                canvas.DrawText(Trim(row.Detail, Paints.DetailFont, textRight - detailLeft),
+                                detailLeft,
+                                baseline,
+                                SKTextAlign.Left,
+                                Paints.DetailFont,
+                                Paints.TextPaint);
+
+                Paints.TextPaint.Color = Paints.Text;
             }
             else if (row.Detail.Length > 0 && !row.IsNameOnly && detailLeft < textRight && (hasValues || !row.IsData))
             {

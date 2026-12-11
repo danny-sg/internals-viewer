@@ -44,7 +44,8 @@ internal sealed partial class TraceTreeDefinition
             StagesKey or LinkDepthKey or BindingKey => SingleKeyColumnCount,
             FieldKey or RoleKey or LocalKey or CallKey or ParameterKey or KeyValueKey => FieldKeyColumnCount,
             ShowKey or RootKey or UsedKey or HideKey or ValueKey or ReferenceKey or JumpKey or MatchKey or NoResultKey or FillKey
-                or FillWriterKey or InsideFillKey or NoFillKey or NameKey or ArgumentsKey or SectionKey or PathKey => columns.Length,
+                or FillWriterKey or InsideFillKey or NoFillKey or NameKey or ArgumentsKey or SectionKey or PathKey
+                or WriterRoleKey => columns.Length,
             _ => KeyColumnCount
         };
 

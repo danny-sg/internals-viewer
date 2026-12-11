@@ -1148,7 +1148,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                              getWatch,
                                              n => GetCurrentCall(request, tree, root, n, at),
                                              tree.IsCopy,
-                                             GetCallColour);
+                                             GetCallColour,
+                                             tree.IsRight);
 
         var anchored = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
                                     .ToLookup(n => (Node: owners[n.Key], Row: plan.Anchors[n.Key]), n => n.Key);

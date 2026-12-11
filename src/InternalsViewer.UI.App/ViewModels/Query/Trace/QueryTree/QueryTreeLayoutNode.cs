@@ -157,6 +157,8 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
             if (isRight)
             {
                 offset = Math.Max(offset, GetPassedRight(sets, i) - Node.Width + OwnedLaneGap);
+
+                offset = Math.Max(offset, sets[i][0].Row < Node.Rows.Count - 1 ? QueryTreeRouter.ArrowLead : 0);
             }
         }
 

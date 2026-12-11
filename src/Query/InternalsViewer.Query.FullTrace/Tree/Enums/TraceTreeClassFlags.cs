@@ -16,5 +16,6 @@ internal enum TraceTreeClassFlags
     SortInsert = 1 << 10,
     NamedValue = 1 << 11,
     Shared = 1 << 12,
-    ContainerFields = 1 << 13
+    ContainerFields = 1 << 13,
+    BottomRight = 1 << 14
 }

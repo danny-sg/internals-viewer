@@ -911,11 +911,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
     }
 
     private static QueryTreeConnection? FindConnection(QueryTreeScene? scene, QueryTreeConnection? connection)
-        => connection is null
-            ? null
-            : scene?.Connections.FirstOrDefault(c => c.Source == connection.Source
-                                                     && c.Row == connection.Row
-                                                     && c.Target == connection.Target);
+        => connection is null ? null : scene?.GetConnection(connection);
 
     private static double GetDistance(double x, double y, QueryTreeLine line)
     {

@@ -61,6 +61,7 @@ public sealed class TraceTreeRuleTable
         "Embed",
         "Detach",
         "Collapse",
+        "Bottom Right",
         "List",
         "Own"
     ];

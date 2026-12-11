@@ -64,6 +64,12 @@ public sealed class LocalTreeFileTests : IDisposable
                         GetRuleLines(Merge("Value|Second|Title")).Where(l => l.StartsWith("Value")));
 
     [Fact]
+    public void A_Writer_Role_Line_Is_Added_Beside_The_Writer_Roles_Of_Its_Class()
+        => Assert.Equal(["Writer Role|Second|Slot|Second::Fetch|Fetched Row", "Writer Role|Second|Slot|Second::Sort|Sort Output"],
+                        GetRuleLines(LocalTreeFile.Merge("Version|All\r\nWriter Role|Second|Slot|Second::Fetch|Fetched Row\r\n",
+                                                         "Version|All\r\nWriter Role|Second|Slot|Second::Sort|Sort Output")));
+
+    [Fact]
     public void A_Remove_Line_Takes_The_Line_It_Names_Out()
         => Assert.Equal(["Field|First|Alpha|Own",
                          "Field|Second|Gamma|Own,Container",

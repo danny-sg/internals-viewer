@@ -49,6 +49,9 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public bool IsInPinnedBand(double y) => y < PinnedBandHeight;
 
+    public QueryTreeConnection? GetConnection(QueryTreeConnection connection)
+        => Connections.FirstOrDefault(c => c.Source == connection.Source && c.Row == connection.Row && c.IsSameTarget(connection));
+
     public QueryTreeScene With(List<QueryTreeNode>? nodes = null,
                                QueryTreeLineage? lineage = null,
                                bool? isValueVisible = null,

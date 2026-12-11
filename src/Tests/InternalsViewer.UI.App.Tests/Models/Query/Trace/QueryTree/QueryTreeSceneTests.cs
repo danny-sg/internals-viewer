@@ -17,6 +17,18 @@ public class QueryTreeSceneTests
         => Assert.Equal(0, Scene.GetHops(new QueryTreeLine(20, 0, 20, 40)).Length);
 
     [Fact]
+    public void A_Connection_Is_Found_By_Its_Target_Row_When_One_Row_Links_Twice_Into_One_Node()
+    {
+        var row = new QueryTreeConnection(1, 0, 2, [new QueryTreeLine(0, 0, 10, 0)], TargetRow: 0);
+
+        var box = new QueryTreeConnection(1, 0, 2, [new QueryTreeLine(0, 0, 0, 10)]);
+
+        var scene = new QueryTreeScene([], [], [row, box], [], 0, 0, -1);
+
+        Assert.Same(box, scene.GetConnection(box with { Lines = [] }));
+    }
+
+    [Fact]
     public void A_Line_Is_Idle_Only_When_No_Line_Still_In_Use_Shares_It()
     {
         var shared = new QueryTreeLine(0, 0, 10, 0);

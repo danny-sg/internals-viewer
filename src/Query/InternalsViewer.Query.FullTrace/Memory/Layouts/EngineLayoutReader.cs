@@ -41,6 +41,8 @@ internal static class EngineLayoutReader
 
     internal const char ListEnd = ')';
 
+    internal const string RepeatedCount = "[]";
+
     internal const int FieldColumnCount = 7;
 
     private const string LayoutFileType = "Layout";
@@ -316,6 +318,7 @@ internal static class EngineLayoutReader
             IsFunction = fieldType == FunctionFieldType,
             IsText = fieldType == TextFieldType,
             IsLiteral = fieldType == LiteralFieldType,
+            IsRepeated = columns[5] == RepeatedCount,
             Structure = fieldType is PointerFieldType or PointerArrayFieldType or FunctionFieldType or NumberFieldType or HexFieldType
                                   or TextFieldType or LiteralFieldType
                         || decoder is not null
@@ -325,7 +328,7 @@ internal static class EngineLayoutReader
                 : fieldType
         };
 
-        return (field, columns[5].Length == 0 ? 1 : ReadNumber(columns[5]));
+        return (field, columns[5].Length == 0 || field.IsRepeated ? 1 : ReadNumber(columns[5]));
     }
 
     private static string? ReadBitmapCount(string fieldType)

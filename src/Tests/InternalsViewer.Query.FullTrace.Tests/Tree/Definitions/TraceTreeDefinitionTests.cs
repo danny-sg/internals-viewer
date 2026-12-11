@@ -20,7 +20,8 @@ public class TraceTreeDefinitionTests
         "Reference Value", "Loaded Value", "Read", "Written By", "Hash Table", "Sort Table", "Sort Insert", "Headings", "Record",
         "Hash Row", "Value", "Cached Value", "Type", "HoBt Name", "Object Name", "Jump", "Match", "No Result", "Run Values",
         "Evaluation Stack", "Column Name", "Same Column", "Key Value", "Owner Name", "Value From", "Reference", "Fill Values",
-        "Interface", "Shared", "Container Fields"
+        "Interface", "Shared", "Container Fields", "Bottom Right", "Current Call", "Summary", "Role", "Row Value", "Writer Role",
+        "Probe"
     ];
 
     private static HashSet<string> TreeOnlyClasses { get; } =
@@ -58,6 +59,7 @@ public class TraceTreeDefinitionTests
                 "Field" => IsKnownField(names, columns[1], columns[2])
                            || definition.GetLocal([columns[1]], columns[2]) is not null
                            || definition.Calls.Exists(c => c.OwnerClass == columns[1] && c.Field == columns[2])
+                           || definition.GetRowValue([columns[1]])?.Label == columns[2]
                            || IsKnownParameter(names, definition, columns[1], columns[2]),
                 "Hide" or "Path" => IsKnownClass(names, columns[2]),
                 "Local" => IsKnownClass(names, columns[1]) && IsKnownClass(names, columns[3]),
@@ -74,6 +76,20 @@ public class TraceTreeDefinitionTests
         }
 
         Assert.Empty(unknown);
+    }
+
+    [Fact]
+    public void Every_Shipped_Rule_Line_Has_A_Merge_Key_Of_Its_Own()
+    {
+        var text = DefinitionFile.ReadText(TraceTreeDefinition.FileName);
+
+        var shared = text.Split(["\r\n", "\n"], StringSplitOptions.None)
+                         .Where(LocalTreeFile.IsRule)
+                         .GroupBy(l => TraceTreeDefinition.GetKey(l))
+                         .Where(g => g.Count() > 1)
+                         .Select(g => g.Key);
+
+        Assert.Empty(shared);
     }
 
     [Fact]

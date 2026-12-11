@@ -77,7 +77,8 @@ internal sealed class SnapshotTreeRowPlan
                                             Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?>? getWatch = null,
                                             Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?>? getCurrentCall = null,
                                             Func<string, string, bool>? isCopy = null,
-                                            Func<TraceTreeSnapshotNode, Color?>? getCallColour = null)
+                                            Func<TraceTreeSnapshotNode, Color?>? getCallColour = null,
+                                            Func<string, string, bool>? isRight = null)
     {
         var context = new RowContext(createRow,
                                      getOperatorName ?? (_ => null),
@@ -91,7 +92,8 @@ internal sealed class SnapshotTreeRowPlan
                                      getWatch ?? ((_, _, _) => null),
                                      getCurrentCall ?? (_ => null),
                                      isCopy ?? ((_, _) => false),
-                                     getCallColour ?? (_ => null));
+                                     getCallColour ?? (_ => null),
+                                     isRight ?? ((_, _) => false));
 
         var plan = new SnapshotTreeRowPlan(snapshots, context);
 
@@ -501,6 +503,9 @@ internal sealed class SnapshotTreeRowPlan
         rows[first].ToggleList = Context.ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
     }
 
+    private bool IsRightField(TraceTreeSnapshotNode owner, string field, List<TraceTreeSnapshotNode> members)
+        => members.Count > 0 ? members.Exists(m => m.IsRight) : Context.IsRight(owner.LayoutClass, field);
+
     private void AddTargets(TraceTreeSnapshotNode owner,
                             string field,
                             List<TraceTreeSnapshotNode> members,
@@ -545,7 +550,7 @@ internal sealed class SnapshotTreeRowPlan
             Depth = depth,
             IsExpression = members.Exists(m => Expressions.Contains(m.Key)) || targets.Exists(Expressions.Contains),
             IsData = linkValue is not null && detail == linkValue,
-            IsRight = members.Exists(m => m.IsRight),
+            IsRight = IsRightField(owner, field, members),
             Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null),
             Field = new QueryTreeRowField(owner.Key, field),
             Offset = GetFieldOffset(owner, field),
@@ -577,7 +582,7 @@ internal sealed class SnapshotTreeRowPlan
                              .OrderBy(e => e.Index < 0 ? int.MaxValue : e.Index)
                              .ToList();
 
-        var isRight = members.Exists(m => m.IsRight);
+        var isRight = IsRightField(owner, field, members);
 
         for (var position = 0; position < entries.Count; position++)
         {
@@ -612,7 +617,11 @@ internal sealed class SnapshotTreeRowPlan
                 Anchors[entry.Key] = rows.Count;
             }
 
-            var detail = node is null ? string.Empty : Context.GetOperatorName(node) ?? GetListDetail(node);
+            var roleLength = entry.IsLink ? owner.LinkRoleLengths.GetValueOrDefault(field) : 0;
+
+            var detail = roleLength > 0 ? owner.LinkRoles.GetValueOrDefault((field, entry.Index), string.Empty)
+                         : node is null ? string.Empty
+                         : Context.GetOperatorName(node) ?? GetListDetail(node);
 
             rows.Add(new QueryTreeRow
             {
@@ -621,7 +630,10 @@ internal sealed class SnapshotTreeRowPlan
                 Name = node?.Title ?? string.Empty,
                 Detail = detail,
                 MaximumNameLength = node?.MaximumTitleLength ?? 0,
-                MaximumDetailLength = node is not null && detail == node.Detail ? node.MaximumDetailLength : 0,
+                MaximumDetailLength = roleLength > 0 ? roleLength
+                                      : node is not null && detail == node.Detail ? node.MaximumDetailLength
+                                      : 0,
+                IsRole = roleLength > 0,
                 Depth = depth + 1,
                 IsExpression = Expressions.Contains(entry.Key),
                 IsData = node is not null && IsData(node),
@@ -929,5 +941,6 @@ internal sealed class SnapshotTreeRowPlan
                                      Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?> GetWatch,
                                      Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?> GetCurrentCall,
                                      Func<string, string, bool> IsCopy,
-                                     Func<TraceTreeSnapshotNode, Color?> GetCallColour);
+                                     Func<TraceTreeSnapshotNode, Color?> GetCallColour,
+                                     Func<string, string, bool> IsRight);
 }

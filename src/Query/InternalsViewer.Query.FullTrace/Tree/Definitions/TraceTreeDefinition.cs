@@ -40,6 +40,10 @@ internal sealed partial class TraceTreeDefinition
 
     private const string RunValuesKey = "Run Values";
 
+    private const string RowValueKey = "Row Value";
+
+    private const string WriterRoleKey = "Writer Role";
+
     private const string HeadingsKey = "Headings";
 
     private const string CurrentKey = "Current";
@@ -133,6 +137,8 @@ internal sealed partial class TraceTreeDefinition
     private const int ColourDigitCount = 6;
 
     private const string NestKey = "Nest";
+
+    private const string ElementKey = "Element";
 
     private const string PositionKey = "Position";
 
@@ -239,6 +245,10 @@ internal sealed partial class TraceTreeDefinition
     private const int RunValuesColumnCount = 5;
 
     private const int DirectRunValuesColumnCount = 6;
+
+    private const int RowValueColumnCount = 7;
+
+    private const int WriterRoleColumnCount = 5;
 
     private const int ReferenceColumnCount = 7;
 
@@ -356,6 +366,10 @@ internal sealed partial class TraceTreeDefinition
 
     private Dictionary<string, RunValuesRule> RunValues { get; } = [];
 
+    private Dictionary<string, RowValueRule> RowValues { get; } = [];
+
+    private Dictionary<string, List<WriterRoleRule>> WriterRoles { get; } = [];
+
     private Dictionary<string, HeadingRule> Headings { get; } = [];
 
     private Dictionary<string, CurrentRule> Currents { get; } = [];
@@ -405,6 +419,8 @@ internal sealed partial class TraceTreeDefinition
     private Dictionary<string, ContainerRule> Containers { get; } = [];
 
     private Dictionary<(string Class, string Field), string> Nests { get; } = [];
+
+    private Dictionary<(string Class, string Field), string> ElementNames { get; } = [];
 
     private Dictionary<(string Class, string Field), TraceTreeNodePosition> NodePositions { get; } = [];
 
@@ -527,6 +543,9 @@ internal sealed partial class TraceTreeDefinition
     public string? GetNest(IEnumerable<string> classNames, string field)
         => classNames.Select(c => Nests.GetValueOrDefault((c, field))).FirstOrDefault(l => l is not null);
 
+    public string? GetElementName(IEnumerable<string> classNames, string field)
+        => classNames.Select(c => ElementNames.GetValueOrDefault((c, field))).FirstOrDefault(n => n is not null);
+
     public TraceTreeDirection GetDirection(string? stage)
         => stage is not null && Directions.TryGetValue(stage, out var direction) ? direction : TraceTreeDirection.TopDown;
 
@@ -550,6 +569,14 @@ internal sealed partial class TraceTreeDefinition
     public IEnumerable<InterfaceRule> GetInterfaceRules() => Interfaces.Values;
 
     public RunValuesRule? GetRunValues(IEnumerable<string> classNames) => Find(RunValues, classNames);
+
+    public RowValueRule? GetRowValue(IEnumerable<string> classNames) => Find(RowValues, classNames);
+
+    public List<WriterRoleRule> GetWriterRoles(IEnumerable<string> classNames, string field)
+        => [.. (Find(WriterRoles, classNames) ?? []).Where(r => r.Field == field)];
+
+    public Dictionary<string, int> GetWriterRoleLengths(IEnumerable<string> classNames)
+        => (Find(WriterRoles, classNames) ?? []).GroupBy(r => r.Field).ToDictionary(g => g.Key, g => g.Max(r => r.Label.Length));
 
     public bool IsLinkOnly(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Link);
 
@@ -692,6 +719,8 @@ internal sealed partial class TraceTreeDefinition
 
     public bool IsBottomRight(IEnumerable<string> classNames, string field)
         => Has(classNames, field, TraceTreeFieldFlags.BottomRight);
+
+    public bool IsBottomRight(IEnumerable<string> classNames) => Has(classNames, TraceTreeClassFlags.BottomRight);
 
     public TraceTreeNodePosition GetNodePosition(IEnumerable<string> classNames, string field)
     {
@@ -972,6 +1001,14 @@ internal sealed partial class TraceTreeDefinition
                 NamedFields.Add((columns[1], columns[3]));
                 break;
 
+            case RowValueKey when columns.Length == RowValueColumnCount:
+                RowValues[columns[1]] = new RowValueRule(columns[2],
+                                                         columns[3].Length == 0 ? null : columns[3],
+                                                         columns[4],
+                                                         columns[5],
+                                                         columns[6]);
+                break;
+
             case ListedFieldsKey when columns.Length == KeyColumnCount:
                 ListedStages.Add(columns[1]);
                 break;
@@ -1238,6 +1275,12 @@ internal sealed partial class TraceTreeDefinition
                 Writers[columns[1]] = columns[2];
                 break;
 
+            case WriterRoleKey when columns.Length == WriterRoleColumnCount:
+                WriterRoles.TryAdd(columns[1], []);
+
+                WriterRoles[columns[1]].Add(new WriterRoleRule(columns[2], GlobPattern.Parse(columns[3]), columns[4]));
+                break;
+
             case JumpKey when columns.Length == JumpColumnCount:
                 Jumps.TryAdd(columns[1], []);
 
@@ -1343,6 +1386,10 @@ internal sealed partial class TraceTreeDefinition
 
             case [NestKey, var label]:
                 Nests[(className, field)] = label;
+                break;
+
+            case [ElementKey, var name]:
+                ElementNames[(className, field)] = name;
                 break;
 
             case [OutputKey, var pattern]:
@@ -1701,6 +1748,10 @@ internal sealed partial class TraceTreeDefinition
     internal sealed record InterfaceRule(string OwnerClass, string OffsetClass, string OffsetField, string Label);
 
     internal sealed record RunValuesRule(string ProgramField, string ValuesField, string OperandsField, string? DirectField);
+
+    internal sealed record RowValueRule(string SlotField, string? IndexField, string RowsField, string ValueClass, string Label);
+
+    internal sealed record WriterRoleRule(string Field, GlobPattern Writer, string Label);
 
     internal sealed record NameRule(GlobPattern Function, int ObjectSlot, int NameSlot);
 

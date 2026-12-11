@@ -180,6 +180,8 @@ public class TraceTreeTests
 
     private const ulong JumpHandler = 0x7FF8_0000_6000;
 
+    private const ulong VariableSize = 0x20;
+
     private static readonly Dictionary<ulong, string> Classes = new()
     {
         [Operator] = "TestOperator",
@@ -2719,6 +2721,202 @@ public class TraceTreeTests
         var value = snapshot.Nodes.Single(n => n.Name == "TestRuntimeValue");
 
         Assert.Equal((executor.Key, "Operand Values", "50"), (value.Parent, value.Field, value.Value));
+    }
+
+    [Theory]
+    [InlineData(0, "7")]
+    [InlineData(1, "42")]
+    public void A_Slot_Value_Draws_A_Line_To_The_Variable_Its_Slot_Picks_From_The_Rows_Its_Statement_Holds(int index,
+                                                                                                            string expected)
+    {
+        var snapshot = BuildRowValueExecution(index).GetSnapshot(At(160), 2);
+
+        var value = snapshot.Nodes.Single(n => n.Name == "TestSlotValue");
+
+        var variable = snapshot.Nodes.Single(n => n.Address == Range + (ulong)index * VariableSize);
+
+        Assert.Equal(("Variable", "Test Variable Table", expected),
+                     (value.LinkFields.GetValueOrDefault(variable.Key), variable.Field, variable.Value));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void A_Slot_Value_With_An_Index_Draws_Its_Line_To_That_Variable_Inside_The_Row_Box(int index)
+    {
+        var snapshot = BuildRowValueExecution(index, isRowObject: true).GetSnapshot(At(160), 2);
+
+        var value = snapshot.Nodes.Single(n => n.Name == "TestSlotValue");
+
+        var row = snapshot.Nodes.Single(n => n.LayoutClass == "TestTableRow");
+
+        var variable = snapshot.Nodes.Single(n => n.Parent == row.Key && n.Index == index);
+
+        Assert.Equal(("Variable", null), (value.LinkFields.GetValueOrDefault(variable.Key), value.LinkFields.GetValueOrDefault(row.Key)));
+    }
+
+    [Fact]
+    public void A_Bound_Value_Whose_Class_Is_Embedded_Sits_In_Its_Operand_And_Draws_Its_Line_From_There()
+    {
+        var snapshot = BuildRowValueExecution(1, isRowObject: true, isValueEmbedded: true).GetSnapshot(At(160), 2);
+
+        var nodes = snapshot.Nodes.ToDictionary(n => n.Key);
+
+        var value = snapshot.Nodes.Single(n => n.Name == "TestSlotValue");
+
+        var variable = snapshot.Nodes.Single(n => n.LayoutClass == "TestVariable" && n.Index == 1);
+
+        Assert.Equal((TraceTreeNodeType.EmbeddedObject, "CXCodeInst", "Operands", "Variable"),
+                     (value.Type, nodes[value.Parent].LayoutClass, value.Field, value.LinkFields.GetValueOrDefault(variable.Key)));
+    }
+
+    [Fact]
+    public void A_Slot_Value_Adds_No_Box_Of_Its_Own_Before_Its_Statement_Holds_The_Rows()
+    {
+        var snapshot = BuildRowValueExecution(1).GetSnapshot(At(150), 2);
+
+        var variable = snapshot.Nodes.Single(n => n.Address == Range + VariableSize);
+
+        Assert.Equal((false, false, "42"), (snapshot.Nodes.Any(n => n.Field == "Variable"), variable.IsEmpty, variable.Value));
+    }
+
+    [Fact]
+    public void Each_Slot_Of_A_Repeated_Link_Field_Draws_An_Indexed_Line_To_The_Box_It_Points_Into()
+    {
+        var snapshot = BuildRowContextExecution().GetSnapshot(At(160), 2);
+
+        var rows = snapshot.Nodes.Single(n => n.LayoutClass == "TestRows");
+
+        var row = snapshot.Nodes.Single(n => n.LayoutClass == "TestTableRow");
+
+        Assert.Equal((row.Key, "Slot", "0, 2"),
+                     (rows.Links.Single(),
+                      rows.LinkFields.GetValueOrDefault(row.Key),
+                      string.Join(", ", rows.LinkIndexes.GetValueOrDefault(row.Key) ?? [])));
+    }
+
+    [Fact]
+    public void A_Link_Into_An_Embedded_Field_Names_That_Field_As_The_Member_It_Points_At()
+    {
+        const ulong Holder = 0x1F4_000A_0000;
+
+        const ulong Reader = 0x1F4_000A_1000;
+
+        var store = MemoryHistoryStoreHelper.Build([Block(Holder, 0x40, 1), Block(Reader, 0x10, 1)],
+                                                   [(5, Holder + 0x28, BitConverter.GetBytes(7)),
+                                                    (5, Reader + 0x08, BitConverter.GetBytes(Holder + 0x20)),
+                                                    (20, Holder, [1]),
+                                                    (20, Reader, [1])])
+                                            .WithTestLayout("TestHolder|Counter|0x20|0x10|TestCounter||",
+                                                            "Size|TestCounter|0x10",
+                                                            "TestCounter|Count|0x08|4|Number||",
+                                                            "TestReader|Counter|0x08|8|Pointer||");
+
+        Dictionary<ulong, string> classes = new() { [Holder] = "TestHolder", [Reader] = "TestReader" };
+
+        var snapshot = TraceTree.Build(store,
+                                       Compile,
+                                       [Compile],
+                                       [Construct(Holder, "TestHolder", 3), Construct(Reader, "TestReader", 3)],
+                                       (a, _) => classes.GetValueOrDefault(a),
+                                       definition: Rules("Node|TestHolder|Plan Object|",
+                                                         "Node|TestReader|Plan Object|",
+                                                         "Field|TestHolder|Counter|On,Embed",
+                                                         "Field|TestReader|Counter|Link"))
+                                .GetSnapshot(At(10));
+
+        var holder = snapshot.Nodes.Single(n => n.LayoutClass == "TestHolder");
+
+        var counter = snapshot.Nodes.Single(n => n.LayoutClass == "TestCounter");
+
+        var reader = snapshot.Nodes.Single(n => n.LayoutClass == "TestReader");
+
+        Assert.Equal((holder.Key, counter.Key),
+                     (reader.Links.Single(), reader.LinkMembers.GetValueOrDefault(holder.Key) is [var member] ? member : 0));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_Object_Whose_Class_Has_A_Bottom_Right_Line_Is_Marked_For_The_Bottom_Right_Of_Its_Container(bool isCorner)
+    {
+        const ulong Holder = 0x1F4_000A_0000;
+
+        const ulong Target = 0x1F4_000A_1000;
+
+        var store = MemoryHistoryStoreHelper.Build([Block(Holder, 0x20, 1), Block(Target, 0x10, 1)],
+                                                   [(5, Holder + 0x08, BitConverter.GetBytes(Target)),
+                                                    (5, Target + 0x08, BitConverter.GetBytes(7)),
+                                                    (20, Holder, [1]),
+                                                    (20, Target, [1])])
+                                            .WithTestLayout("TestHolder|Target|0x08|8|*TestTarget||",
+                                                            "TestTarget|Count|0x08|4|Number||");
+
+        Dictionary<ulong, string> classes = new() { [Holder] = "TestHolder", [Target] = "TestTarget" };
+
+        string[] corner = isCorner ? ["Bottom Right|TestTarget"] : [];
+
+        var snapshot = TraceTree.Build(store,
+                                       Compile,
+                                       [Compile],
+                                       [Construct(Holder, "TestHolder", 3)],
+                                       (a, _) => classes.GetValueOrDefault(a),
+                                       definition: Rules(["Node|TestHolder|Plan Object|", "Field|TestHolder|Target|On", .. corner]))
+                                .GetSnapshot(At(10));
+
+        var (holder, target) = (snapshot.Nodes.Single(n => n.LayoutClass == "TestHolder"),
+                                snapshot.Nodes.Single(n => n.LayoutClass == "TestTarget"));
+
+        Assert.Equal((false, isCorner), (holder.IsBottomRight, target.IsBottomRight));
+    }
+
+    [Fact]
+    public void A_Repeated_Embedded_Field_Lists_Every_Object_Of_Its_Block_In_Index_Order()
+    {
+        var snapshot = BuildRowContextExecution().GetSnapshot(At(160), 2);
+
+        var row = snapshot.Nodes.Single(n => n.LayoutClass == "TestTableRow");
+
+        var variables = snapshot.Nodes.Where(n => n.Parent == row.Key && n.Field == "Variable").OrderBy(n => n.Index).ToList();
+
+        Assert.Equal([(0, Range, "7"), (1, Range + VariableSize, "42")],
+                     variables.Select(v => (v.Index, v.Address, v.Value)).ToList());
+    }
+
+    [Fact]
+    public void A_Pointer_To_A_Class_That_Starts_With_An_Embedded_Object_Accepts_An_Address_Of_That_Object_Class()
+    {
+        var snapshot = BuildRowContextExecution().GetSnapshot(At(160), 2);
+
+        var row = snapshot.Nodes.Single(n => n.Address == Range && n.Field == "Test Variable Table");
+
+        Assert.Equal(("TestTableRow", 1), (row.LayoutClass, row.Index));
+    }
+
+    [Theory]
+    [InlineData(160, "Fetched Row")]
+    [InlineData(185, "Sort Output")]
+    public void Each_Slot_Plays_The_Role_Of_The_Function_That_Last_Changed_It(ulong position, string role)
+    {
+        var snapshot = BuildRowContextExecution().GetSnapshot(At(position), 2);
+
+        var rows = snapshot.Nodes.Single(n => n.LayoutClass == "TestRows");
+
+        Assert.Equal((role, "Group Row", null, "Fetched Row".Length),
+                     (rows.LinkRoles.GetValueOrDefault(("Slot", 0)),
+                      rows.LinkRoles.GetValueOrDefault(("Slot", 2)),
+                      rows.LinkRoles.GetValueOrDefault(("Slot", 1)),
+                      rows.LinkRoleLengths.GetValueOrDefault("Slot")));
+    }
+
+    [Fact]
+    public void An_Element_Option_Names_Each_Object_A_List_Leads_To()
+    {
+        var snapshot = BuildRowContextExecution().GetSnapshot(At(160), 2);
+
+        var row = snapshot.Nodes.Single(n => n.LayoutClass == "TestTableRow");
+
+        Assert.Equal("Test Table Row", row.Title);
     }
 
     [Fact]
@@ -7845,6 +8043,194 @@ public class TraceTreeTests
                                                   .. embedsProgram ? ["Field|CEsExec|Program|Embed"] : Array.Empty<string>(),
                                                   "Reference Value|TestInRowValue",
                                                   "Read|TestInRowValue|Record"]));
+    }
+
+    private static TraceTree BuildRowValueExecution(int index, bool isRowObject = false, bool isValueEmbedded = false)
+    {
+        const ulong Statement = Top;
+
+        const ulong Rows = Children;
+
+        const ulong Row = Range;
+
+        const ulong RowsOffset = 0x78;
+
+        const ulong Table = 0x1F4_0009_0000;
+
+        const ulong TableOffset = 0xE0;
+
+        MemoryBlock[] blocks =
+        [
+            Block(Statement, 0x100, 1),
+            Block(Executor, 0x88, 1),
+            Block(Compiled, 0x80, 1),
+            Block(Instructions, 2 * InstructionSize, 1),
+            Block(CompiledOperands, 0x10, 1),
+            Block(CompiledOperand, 0x40, 1),
+            Block(InputValues, 0x10, 140),
+            Block(RuntimeValue, 0x30, 140),
+            Block(Rows, 2 * sizeof(ulong), 140),
+            Block(Row, 2 * VariableSize, 140),
+            Block(Table, 3 * sizeof(ulong), 140)
+        ];
+
+        (ulong, ulong, byte[])[] writes =
+        [
+            (50, Compiled + GetOffset("CEsComp", "Instructions"), BitConverter.GetBytes(Instructions)),
+            (50, GetInstruction(0), GetCode(LoadHandler, -1)),
+            (50, GetInstruction(1), GetCode(0)),
+            (50, Compiled + GetOffset("Expression", "Operands"), BitConverter.GetBytes(CompiledOperands)),
+            (50, Compiled + GetOffset("Expression", "Operand Count"), BitConverter.GetBytes(1)),
+            (50, CompiledOperands, BitConverter.GetBytes(CompiledOperand)),
+            (50, CompiledOperand + 0x08, [1]),
+            (130, Executor + GetOffset("CEsExec", "Program"), BitConverter.GetBytes(Compiled)),
+            (130, Executor + GetOffset("CEsExec", "Operand Values"), BitConverter.GetBytes(InputValues)),
+            (130, Statement + 0xD0, BitConverter.GetBytes(Executor)),
+            (145, InputValues, BitConverter.GetBytes(RuntimeValue)),
+            (145, RuntimeValue + 0x08, BitConverter.GetBytes(1)),
+            (145, RuntimeValue + 0x0C, BitConverter.GetBytes(index)),
+            (145, Row, GetVariant(0x38, 7)),
+            (145, Row + VariableSize, GetVariant(0x38, 42)),
+            (145, Table, BitConverter.GetBytes(0L)),
+            (145, Table + sizeof(ulong), BitConverter.GetBytes(Row)),
+            (145, Table + 2 * sizeof(ulong), BitConverter.GetBytes(isRowObject ? 0 : Row + VariableSize)),
+            (145, Statement + TableOffset, BitConverter.GetBytes(Table)),
+            (150, Rows, BitConverter.GetBytes(0L)),
+            (150, Rows + sizeof(ulong), BitConverter.GetBytes(Row)),
+            (155, Statement + RowsOffset, BitConverter.GetBytes(Rows)),
+            (160, Statement + 0x0C, [1]),
+            (160, Compiled + 0x20, [2]),
+            (160, CompiledOperand + 0x08, [2])
+        ];
+
+        var store = MemoryHistoryStoreHelper.BuildWithReads(blocks,
+                                                            writes,
+                                                            [(170, Executor + GetOffset("CEsExec", "Program"), 8)],
+                                                            Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)))
+                                            .WithTestLayout("Base|TestSlotValue|CVal",
+                                                            "TestSlotValue|Slot|0x08|4|Number||",
+                                                            "TestSlotValue|Index|0x0C|4|Number||",
+                                                            $"TestStatement|Test Rows|0x{RowsOffset:X}|8|Pointer||",
+                                                            $"TestStatement|Test Variable Table|0x{TableOffset:X}|8|"
+                                                            + (isRowObject ? "**TestTableRow[]||" : "**TestVariable[]||"),
+                                                            $"TestTableRow|Variable|0x00|0x{VariableSize:X}|TestVariable|[]|",
+                                                            $"Size|TestVariable|0x{VariableSize:X}",
+                                                            "TestVariable|Variant|0x00|1|Number||");
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Statement] = "TestStatement",
+            [Executor] = "CEsExec",
+            [CompiledOperand] = "TestCompiledOperand",
+            [RuntimeValue] = "TestSlotValue",
+            [Row] = "TestVariable",
+            [Row + VariableSize] = "TestVariable"
+        };
+
+        return TraceTree.Build(store,
+                               Compile,
+                               GetRunStages(150),
+                               [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
+                               (a, _) => classes.GetValueOrDefault(a),
+                               definition: Rules([.. ExecutionRules,
+                                                  "Field|TestStatement|Test Variable Table|On,Origin",
+                                                  "Field|TestTableRow|Variable|On,Embed",
+                                                  "Row Value|TestSlotValue|Slot|Index|Test Rows|TestVariable|Variable",
+                                                  "Cached Value|TestVariable|Variant||",
+                                                  .. isValueEmbedded
+                                                      ? ["Node|TestSlotValue|Bound Value|", "Embed|TestSlotValue"]
+                                                      : Array.Empty<string>()]));
+    }
+
+    private static TraceTree BuildRowContextExecution()
+    {
+        const ulong Statement = Top;
+
+        const ulong Rows = Children;
+
+        const ulong Row = Range;
+
+        const ulong RowsOffset = 0x78;
+
+        const ulong Table = 0x1F4_0009_0000;
+
+        const ulong TableOffset = 0xE0;
+
+        var calls = new CallTree();
+
+        var query = calls.AddCall(calls.Root, Function("TestQuery", "Execute", 0x10), 1);
+
+        var fetch = calls.AddCall(query, Function("TestRowset", "FetchNextRow", 0x20), 1);
+
+        var group = calls.AddCall(query, Function("TestAggregate", "GetRowHelper", 0x30), 1);
+
+        var sort = calls.AddCall(query, Function("TestSort", "GetNextRows", 0x40), 1);
+
+        var spans = new ReplaySpans();
+
+        spans.Add([new CallSpan(1, 0, 300, 0, 1, 300, 0, Thread, 0, 1),
+                   new CallSpan(150, 0, 150, 5, 150, 151, 1, Thread, 0, 1),
+                   new CallSpan(151, 0, 151, 5, 151, 152, 2, Thread, 0, 1),
+                   new CallSpan(180, 0, 180, 5, 180, 181, 3, Thread, 0, 1)]);
+
+        var timeline = spans.Build([new CallNode(-1, 0x10, 0, 1),
+                                    new CallNode(0, 0x20, 0, 1),
+                                    new CallNode(0, 0x30, 0, 1),
+                                    new CallNode(0, 0x40, 0, 1)],
+                                   [query, fetch, group, sort]);
+
+        MemoryBlock[] blocks =
+        [
+            Block(Statement, 0x100, 1),
+            Block(Rows, 3 * sizeof(ulong), 140),
+            Block(Row, 2 * VariableSize, 140),
+            Block(Table, 2 * sizeof(ulong), 140)
+        ];
+
+        (ulong, ulong, byte[])[] writes =
+        [
+            (145, Row, GetVariant(0x38, 7)),
+            (145, Row + VariableSize, GetVariant(0x38, 42)),
+            (145, Table, BitConverter.GetBytes(0L)),
+            (145, Table + sizeof(ulong), BitConverter.GetBytes(Row)),
+            (145, Statement + TableOffset, BitConverter.GetBytes(Table)),
+            (145, Rows + sizeof(ulong), BitConverter.GetBytes(0L)),
+            (150, Rows, BitConverter.GetBytes(Row)),
+            (151, Rows + 2 * sizeof(ulong), BitConverter.GetBytes(Row)),
+            (155, Statement + RowsOffset, BitConverter.GetBytes(Rows)),
+            (180, Rows, BitConverter.GetBytes(Row + VariableSize))
+        ];
+
+        var store = MemoryHistoryStoreHelper.BuildWithReads(blocks, writes, [], timeline)
+                                            .WithTestLayout($"TestStatement|Test Rows|0x{RowsOffset:X}|8|*TestRows||",
+                                                            "TestRows|Slot|0x00|8|Pointer|[]|",
+                                                            $"TestStatement|Test Variable Table|0x{TableOffset:X}|8|**TestTableRow[]||",
+                                                            $"TestTableRow|Variable|0x00|0x{VariableSize:X}|TestVariable|[]|",
+                                                            $"Size|TestVariable|0x{VariableSize:X}",
+                                                            "TestVariable|Variant|0x00|1|Number||");
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Statement] = "TestStatement",
+            [Row] = "TestVariable",
+            [Row + VariableSize] = "TestVariable"
+        };
+
+        return TraceTree.Build(store,
+                               Compile,
+                               GetRunStages(150),
+                               [Construct(Statement, "TestStatement", 110)],
+                               (a, _) => classes.GetValueOrDefault(a),
+                               definition: Rules([.. ExecutionRules,
+                                                  "Field|TestStatement|Test Rows|On,Own,Origin",
+                                                  "Field|TestRows|Slot|Link",
+                                                  "Writer Role|TestRows|Slot|TestRowset::FetchNextRow|Fetched Row",
+                                                  "Writer Role|TestRows|Slot|TestAggregate::GetRow*|Group Row",
+                                                  "Writer Role|TestRows|Slot|TestSort::GetNextRows|Sort Output",
+                                                  "Field|TestStatement|Test Variable Table|On,Origin,Element:Test Table Row",
+                                                  "Field|TestTableRow|Variable|On,Embed",
+                                                  "Class Text|TestTableRow|{Field?Name}|",
+                                                  "Cached Value|TestVariable|Variant||"]));
     }
 
     private static TraceTreeFields ShowTestRanges { get; } =

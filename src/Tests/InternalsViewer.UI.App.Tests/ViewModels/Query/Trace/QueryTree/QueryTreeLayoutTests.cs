@@ -462,6 +462,79 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Lane_From_A_Right_Row_Passing_Rows_Below_Leaves_Room_For_A_Hop_Clear_Of_An_Arrowhead()
+    {
+        var owner = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CQScanSortNew",
+            Detail = string.Empty,
+            Rows =
+            [
+                new QueryTreeRow { Name = "Rowset", Detail = "RowsetSorted", IsRight = true },
+                new QueryTreeRow { Name = "Push Row Executor", Detail = "Push Row Executor Of The Sort Iterator", IsRight = true }
+            ]
+        };
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "RowsetSorted",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Record" }]
+        };
+
+        var scene = Build([new(owner, -1), new(rowset, 0, 0, IsOwned: true, IsRight: true)], direction: QueryTreeDirection.LeftRight);
+
+        var stub = scene.Connections.Single(c => c.Target == 1).Lines[0];
+
+        Assert.True(stub.X2 - stub.X1 >= QueryTreeRouter.ArrowLead);
+    }
+
+    [Fact]
+    public void Links_From_Right_Rows_Into_An_Owned_Box_In_The_Same_Container_Join_The_Line_From_Its_Owner_Row()
+    {
+        static QueryTreeRow Row(string name, bool isRight = false) => new() { Name = name, IsRight = isRight };
+
+        var profile = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 0,
+            Operator = "Sort",
+            Rows = [Row("Inputs")]
+        };
+
+        var sort = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQScanSortNew",
+            Detail = string.Empty,
+            Container = 0,
+            Rows = [Row("Inputs"), Row("Rowset", true), Row("Push Row Executor", true), Row("First Row Executor", true)]
+        };
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "RowsetSorted",
+            Detail = string.Empty,
+            Container = 0,
+            Rows = [new QueryTreeRow { Name = "Record", Detail = "0x228C3C0212B (Sort Page Slot 9)" }]
+        };
+
+        var scene = Build([new(profile, -1), new(sort, 0, 0, IsOwned: true), new(rowset, 1, 1, IsOwned: true, IsRight: true)],
+                          links: [new(1, 2, 2), new(1, 3, 2)],
+                          direction: QueryTreeDirection.LeftRight,
+                          lineage: Flowing(2, 1));
+
+        var ends = scene.Connections.Where(c => c.Target == 2).Select(c => (c.Lines[^1].X2, c.Lines[^1].Y2)).Distinct();
+
+        Assert.Single(ends);
+    }
+
+    [Fact]
     public void A_Link_Goes_Round_A_Branch_Rather_Than_Cross_Its_Line()
     {
         List<QueryTreeLayoutItem> items = [Item(0, -1), Item(1, 0), Item(2, 0), Item(3, 0), Item(4, 1), Item(5, 2), Item(6, 5)];
@@ -3141,6 +3214,35 @@ public class QueryTreeLayoutTests
         var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
 
         Assert.Equal(columns.Values[0], columns.Lefts[1]);
+    }
+
+    [Fact]
+    public void The_Fields_Of_An_Object_Boxed_In_A_Table_Row_Start_In_Its_Value_Cell_After_The_Other_Cells()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CEsExec",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Instructions", Headings = ["Handler", "Operand", "Stack"] },
+                    new QueryTreeRow
+                    {
+                        Index = "0",
+                        Name = "CValSSTable::EsGetData",
+                        Detail = "CValSSTable",
+                        Depth = 1,
+                        IsBoxTitle = true,
+                        Cells = [new QueryTreeCell("Push 1")]
+                    },
+                    new QueryTreeRow { Name = "Rowset", Detail = "RowsetWorkTableSSOptimized", Depth = 2 },
+                    new QueryTreeRow { Index = "1", Name = "End", Depth = 1 }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
+
+        Assert.Equal((true, columns.Values[1]), (columns.Cells[1][0] < columns.Values[1], columns.Lefts[2]));
     }
 
     [Fact]

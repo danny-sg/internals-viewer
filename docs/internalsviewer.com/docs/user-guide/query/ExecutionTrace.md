@@ -19,6 +19,7 @@ The tree covers the query's run, from the moment it starts to its last row. Its 
 - **Embedded objects** - an object that reads as a property of its owner, such as a buffer and its page, or the key a search is looking for, is drawn inside its owner's box rather than as a box of its own.
 - **Shared objects** - an object that two operators both use, such as the buffer for a page two seeks read, is drawn once outside their containers, and each links to it.
 - **Lines** - a line runs from a field to the box it points to. A dotted line shows one object filling another's memory, such as a scan asking its rowset for the next row. A purple line, with an arrow at the far end, shows a value handed over and copied.
+- **Roles** - a list the query fills as it runs, such as the rows the statement's row context holds, names the part each entry plays beside it in teal, such as **Group Row** for the row a stream aggregate keeps its current group in, or **Sort Output** for the row a sort returns.
 - **Output** - the row sent to the client sits in the Output band across the top, linked from the object that sent it. **Output** in the tab strip, or **View > Output**, hides it.
 
 Click a value that holds data, such as a column of a row, to trace where it came from. Its path lights up through the boxes. Red lines lead straight to where the value is held, and orange lines show the paths that fed it. **Focus Value** in the tab strip then shows only the boxes on that path. Click an empty part of the tree to clear it.

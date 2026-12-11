@@ -25,9 +25,13 @@ Version|16.0.0.0-16.*.*.*
 #     Literal                               a pointer to text in a module's image, such as a built-in function's
 #                                           name, read from the module file
 #     *Class                                a pointer to an object of Class, which must be a class in this file. A
-#                                           pointer into a Class object, such as to an interface part, leads to it
+#                                           pointer into a Class object, such as to an interface part, leads to it.
+#                                           When the first field of Class is an embedded object, an address whose
+#                                           class is that object's class is taken as Class, such as a row of variants
 #     **Class[Count Field]                  a pointer to an array of pointers to Class, its length read from Count Field
-#     **Class[]                             a pointer to an array of pointers, read until an element is not a Class
+#     **Class[]                             a pointer to an array of pointers, read until an element is not a Class.
+#                                           In an array that is a memory block of its own, an empty element keeps
+#                                           its place and the array is read to the end of the block
 #     *Class[Count Field]                   a pointer to Class objects one after another, each the Size of Class
 #     *Class[]                              the same, read to the end of the memory block. An element that starts
 #                                           with 0 is kept once written, so the elements keep their positions
@@ -45,6 +49,8 @@ Version|16.0.0.0-16.*.*.*
 #       [...] marks an optional part, left out when every value inside it reads 0
 #       for example: Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]
 #   Count repeats the field that many times one after another, named Field 0, Field 1 and so on. Empty means once.
+#   [] repeats it to the end of the memory block that holds it, as one field listed by index, such as the slots of a
+#   row context or the variables of a row.
 #   Writers lists the functions expected to write the field, comma separated. A trailing * matches by prefix.
 #
 # HOW TO UPDATE

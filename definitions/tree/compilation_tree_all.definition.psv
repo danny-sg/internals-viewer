@@ -28,6 +28,9 @@ Version|All
 # Collapse|<Class>
 #     a row that leads to an object of Class, or of a class derived from it, starts collapsed wherever it is, such as the
 #     lock owner of a row or a page.
+# Bottom Right|<Class>
+#     an object of Class, or of a class derived from it, sits in the bottom right corner of its container wherever it
+#     hangs from, as the Bottom Right field option puts it, such as a value that reads a row kept there too.
 # Named Value|<Class>
 #     an embedded object of Class that gives the row it hangs from its value is shown in that row's value column as its
 #     name beside its value, rather than as the value alone, such as the constant an instruction loads.
@@ -186,6 +189,9 @@ Version|All
 #     the object a <Class> object reaches through Field is drawn as a row labelled Label inside the <Class> box, and what
 #     it leads to is connected from that row. Use it for a wrapper, such as a profiling iterator around the operator's
 #     own iterator.
+#   Element:<Name>
+#     each object of the list Field leads to is called Name where its text uses the Field key, such as each Compare
+#     Executor of a stream aggregate's Compare Executors.
 #   Output:<Pattern>
 #     a Class object whose Field matches Pattern writes its result to what it leads to, such as the instruction that sets
 #     the row sent to the client. Its row and the line from it are drawn as an output, and when what it writes to has no
@@ -228,6 +234,19 @@ Version|All
 #     points at, such as a slot of a scan's prefetch buffer or a constant. A program with no instructions compares the
 #     values itself, so they stay on the Class object, and a value Direct Field holds is read in place of its element.
 #     An element that holds that value itself stays and shows it, such as the constant a rowset predicate compares with.
+# Row Value|<Class>|<Slot Field>|<Index Field>|<Rows Field>|<Value Class>|<Label>
+#     a Class value that a Run Values object runs reads a Value Class object from a row of the statement, such as the
+#     running MIN of a stream aggregate that its output program reads. Rows Field of the object the tree starts at,
+#     such as the Row Context of the statement that runs the plan, points to its list of rows. Slot Field of the value
+#     picks the row and Index Field the Value Class object in that row. A line labelled Label leads from the value to
+#     the object, such as a variant of the row a stream aggregate's Variable Table holds. The value draws no box of its
+#     own, so there is no line while no box shows the object. Index Field is optional: without it the line leads to the
+#     box of the row, for a value that reads the whole row. A Field line for Class and Label gives the line's row its
+#     rules, such as Right, which keeps the line on the right of both boxes when they share a container.
+# Writer Role|<Class>|<Field>|<Function Pattern>|<Label>
+#     an element of Field of a Class object plays the part Label while the function that last changed it matches
+#     Function Pattern, such as the group row a stream aggregate puts in a slot of the statement's Row Context. The
+#     label is drawn beside the element in the role colour.
 # Owner Name|<Class>|<Field Path>
 #     an object of Class with no value of its own takes the value of the object reached from the object that holds it
 #     through Field Path, fields separated by dots, such as a rowset named by the table alias of its scan's plan object.
@@ -531,9 +550,11 @@ Embed|CFmtTds
 Embed|COneColMD
 Embed|CRangeEnumeratorMult::CRangeElem
 Embed|CValEsConstXVar
+Embed|CValXVarTable
 Named Value|CVal
 Own|CValOdsRow
 Collapse|LockOwner
+Bottom Right|CValXVarTableRow
 Execution|Iterator
 Execution|Bound Value
 Section|Tokenization|Parse
@@ -658,6 +679,10 @@ Field|CQScanMergeJoinNew|Outer Status|Property
 Field|CQScanMergeJoinNew|Inner Status|Property
 Field|CQScanMergeJoinNew|Key Comparison|Property
 Field|CQScanMergeJoinNew|Work Table Rowset|On
+Field|CQScanMergeJoinNew|Key Compare Executor|Own,Right,Collapse,Container
+Field|CQScanMergeJoinNew|Residual Executor|On,Own,Right,Collapse,Container
+Field|CQScanMergeJoinNew|Work Table Insert Executor|On,Own,Right,Collapse,Container
+Field|CQScanMergeJoinNew|Work Table Key Compare Executor|On,Own,Right,Collapse,Container
 Field|CQScanNLJoinNew|Outer Status|Property
 Field|CQScanNLJoinNew|Inner Status|Property
 Field|CQScanNew|Plan Object|Optional,Container
@@ -673,6 +698,12 @@ Field|CQScanRowsetNew|Rowset|On
 Field|CQScanSortNew|Rowset|Own,Right,Container
 Field|CQScanSortNew|Push Row Executor|Own,Right,Collapse,Container
 Field|CQScanSortNew|First Row Executor|Own,Right,Collapse,Container
+Field|CQScanStreamAggregateNew|First Row Executor|On,Own,Right,Container
+Field|CQScanStreamAggregateNew|Aggregate Executor|On,Own,Right,Container
+Field|CQScanStreamAggregateNew|Count|On,Embed
+Field|CQScanStreamAggregateNew|Compare Executors|On,Own,Right,Container,Element:Compare Executor
+Field|CQScanStreamAggregateNew|Move Executors|On,Own,Right,Container,Element:Move Executor
+Field|CQScanStreamAggregateNew|Variable Table|On,Own,Origin,Container,Bottom Right
 Field|CQScanTopNew|Top Count|Property:Top Count Expression
 Field|CQScanTopNew|Rows Remaining|Property
 Field|CQScanTopNew|Top Count Expression|Own,Collapse,Skip:Query Run
@@ -707,6 +738,7 @@ Field|CValParamNth|Parameter Table|On
 Field|CValRefPrefetch|Producer|Skip
 Field|CValRefPrefetch|Storage Reference|Name From
 Field|CValRow|Bindings|Own,Container
+Field|CValRow|Rowset|Link,Copy
 Field|CValRowHash|Bindings|Own,Container
 Field|CValSetRange|Range Interval|Container,Skip:Execution Setup,Skip:Query Run
 Field|CValSetRange|Rowset|Link,Copy
@@ -715,11 +747,13 @@ Field|CValSSInRow|Accessor|Own,Collapse
 Field|CValSSTable|Rowset|Link
 Field|CValSwitch|Values|On,Embed
 Field|CValSwitch|Selector|Current:Values
+Field|CValXVarTableRow|Variable|Right
 Field|CXCodeInst|Stack Change|Stack
 Field|CXCodeInst|Operands|Embed,Container
 Field|CXCodeInst|Handler|Output:SetMultData,Output:ManipData
 Field|CXStmtQuery|Output Executor|Own,Collapse Unused:Query Run
 Field|CXStmtQuery|Query Scan|On,Own,Right
+Field|CXStmtQuery|Row Context|Own,Right,Origin,Optional
 Field|CXStmtSelect|Output Executor|Panel:Query Output:Operands,Idle:Direct Select
 Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
@@ -756,6 +790,7 @@ Field|Lock|Resource|Property
 Field|Lock|Granted Mode|Property
 Field|LockOwner|Lock|Nest:Lock
 Field|LockOwner|Mode|Property
+Field|VariableRow|Variable|On,Embed
 Field|XDES|Lock Info|Embed
 Field|XactLockInfo|Lock Owners|On
 Field|OperatorEstimate|Estimated IO Cost|Property
@@ -768,6 +803,7 @@ Field|PageContext|Buffer Descriptor|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
 Field|PageHandle|Buffer Descriptor|Own,Right,Container,Origin,Embed
 Field|PageRef|Buffer Descriptor|Embed
+Field|RowContext|Slot|Link
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container
@@ -776,14 +812,21 @@ Field|RowsetNewSS|First Accessor|Optional
 Field|RowsetNewSS|Last Accessor|Optional
 Field|RowsetSorted|Sort Descriptor|Own
 Field|RowsetTopN|Top N Descriptor|Own
+Field|RowsetWorkTableSSOptimized|Row Cache|On,Own,Container
 Field|SEBindings|Column Bindings|Skip
 Field|SEBindings|Key Value|Property
 Field|SearchInfo|Key Bindings|Embed
 Field|SearchInfo|Is Key Found|Property
 Field|SearchInfo|Last Compared Key|Property
+Field|SROCache|Row Length|Property
 Field|SingleColAccessor|Bindings|Own
 Field|TOPNDES|Sort Descriptor|Own
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
+Row Value|CValXVarTable|Slot|Index|Row Context|CXVariant|Variable
+Row Value|CValXVarTableRow|Slot||Row Context|CXVariant|Variable
+Writer Role|RowContext|Slot|RowsetNewSS::FetchNextRow|Fetched Row
+Writer Role|RowContext|Slot|RowsetSorted::GetNextRows|Sort Output
+Writer Role|RowContext|Slot|CQScanStreamAggregateNew::GetRow*|Group Row
 Evaluation Stack|CEsExec|Evaluation Stack|Program|Maximum Stack Depth
 Owner Name|RowsetNewSS|Plan Object.Table Alias
 Value From|CRangeEnumeratorMult::CRangeElem|Range.Executor.Program.Instructions
@@ -852,6 +895,7 @@ Fill Writer|CColMetaData::CCols|0|CQScanRowsetNew::SendRowDirectSelect|0.Client 
 Fill Writer|CColMetaData::PtiVirtual|0|SetMultData|0
 Fill Inside|CColMetaData::CCols|0|CValOdsRow::SetDataX|2|Direct Select
 Fill Inside|CColMetaData::CCols|0|CQScanRowsetNew::SendRowDirectSelect|0.Prefetch Buffer|Direct Select
+Fill Inside|CColMetaData::PtiVirtual|0|SetMultData|0.Evaluation Stack
 Path|Direct Select|CXStmtQuery|Query Scan.Query Scan Context.Direct Select|Yes
 Fill Inside|memcpy|0|IndexDataSetSession::FetchRowByKeyValueInternal|3
 Fill Inside|memcpy|0|HeapDataSetSession::FetchRowByKeyValueInternal|3
@@ -932,6 +976,8 @@ Match|CXCodeInst|Parameter 2|Handler|StrChangeCaseStr|{0:int:names[0=Upper;1=Low
 Reference Value|CValSSInRow
 Loaded Value|CValHashSwitch
 Loaded Value|CValParamNth
+Loaded Value|CValXVarTable
+Loaded Value|CValXVarTableRow
 Cached Value|CValHashCachedSwitch|Cached Status|Reference|Value
 Cached Value|CXVariant|Status||
 Read|CValSSInRow|Record

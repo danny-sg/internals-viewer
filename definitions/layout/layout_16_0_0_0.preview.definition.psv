@@ -1,2 +1,31 @@
 Version|16.0.0.0-16.*.*.*
 Type|Name|Offset|Length|Field Type|Count|Writers
+Base|CacheOnlyHoBt|BaseSharedHoBt
+CQScanMergeJoinNew|Work Table HoBt Id|0x1E0|8|{0:ulong:hobt}||SECreateRowset
+CQScanMergeJoinNew|Residual Executor|0x1F8|8|*CEsExec||CEsRuntime::Startup
+CQScanMergeJoinNew|Work Table Insert Executor|0x208|8|*CEsExec||CEsRuntime::Startup
+CQScanMergeJoinNew|Work Table Key Compare Executor|0x210|8|*CEsExec||CEsRuntime::Startup
+CQScanMergeJoinNew|Work Table Column Info|0x238|8|*CColumnInfo||CQPWorkTable::CreateWorkTable
+RowsetWorkTableSSOptimized|HoBt Access|0x428|0x40|HoBtAccess||RowsetWorkTableSSOptimized::RowsetWorkTableSSOptimized
+RowsetWorkTableSSOptimized|Row Cache|0x468|8|*SROCache||RowsetWorkTableSSOptimized::WakeUp
+SROCache|Row Length|0x0C|2|Number||RowsetWorkTableSSOptimized::InsertRow,Record::SetColumn
+SROCache|Row|0x10|8|Pointer||FixedVarRecord::EmptyNewRec
+CValSSTable|Rowset|0x08|8|*RowsetNewSS||CValSSTable::CValSSTable,CValRefWork::PvalInvokeSpecific
+CValSSTable|Accessor|0x18|8|*AccBindings||CreateAccessorCommon
+CValRow|Rowset|0x10|8|*RowsetNewSS||CValRow::CValRow
+Base|CValXVarTable|CVal
+Base|CValXVarTableRow|CVal
+Size|CXVariant|0x20
+CQScanStreamAggregateNew|First Row Executor|0x98|8|*CEsExec||CEsRuntime::Startup
+CQScanStreamAggregateNew|Aggregate Executor|0xA0|8|*CEsExec||
+CQScanStreamAggregateNew|Count|0xC0|0x20|CXVariant||CXVariant::SetZero,CQScanStreamAggregateNew::GetRow
+CQScanStreamAggregateNew|Variable Table|0x108|8|**VariableRow[]||CQScanStreamAggregateNew::InitXVarTable
+CEsExec|Row Context|0x68|8|*RowContext||CEsExec::GeneralEval4,CRangeEnumeratorSingle::ExecSetRange
+CValXVarTable|Slot|0x08|4|Number||CValXVarTable::CValXVarTable
+CValXVarTable|Index|0x0C|4|Number||CValXVarTable::CValXVarTable
+CValXVarTableRow|Slot|0x08|4|Number||CValXVarTableRow::CValXVarTableRow
+CQScanStreamAggregateNew|Compare Executors|0xE0|8|**CEsExec[]||
+CQScanStreamAggregateNew|Move Executors|0xE8|8|**CEsExec[]||
+VariableRow|Variable|0x00|0x20|CXVariant|[]|
+CXStmtQuery|Row Context|0xD8|8|*RowContext||CXStmtQuery::AllocateMembers
+RowContext|Slot|0x00|8|Pointer|[]|RowsetNewSS::FetchNextRow,CHashWorkfilePartitionGroup::*

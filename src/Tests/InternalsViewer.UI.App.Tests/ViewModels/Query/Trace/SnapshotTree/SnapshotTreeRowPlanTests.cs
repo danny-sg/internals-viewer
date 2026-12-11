@@ -153,6 +153,25 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_List_Of_Links_Whose_Field_Has_Roles_Shows_The_Role_Each_Element_Plays()
+    {
+        var plan = Build(Node(1, -1, Linked, "RowContext") with
+                         {
+                             Links = [2, 3],
+                             LinkFields = new Dictionary<long, string> { [2] = "Slot", [3] = "Slot" },
+                             LinkIndexes = new Dictionary<long, List<int>> { [2] = [0], [3] = [1, 2] },
+                             LinkRoles = new Dictionary<(string Field, int Index), string> { [("Slot", 0)] = "Fetched Row",
+                                                                                            [("Slot", 2)] = "Group Row" },
+                             LinkRoleLengths = new Dictionary<string, int> { ["Slot"] = 11 }
+                         },
+                         Node(2, -1, Linked, "RowsetNewSS") with { Detail = "dbo.HeapTable" },
+                         Node(3, -1, Linked, "VariableRow"));
+
+        Assert.Equal("0|RowsetNewSS|Fetched Row|True|11; 1|VariableRow||True|11; 2|VariableRow|Group Row|True|11",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.Index}|{r.Name}|{r.Detail}|{r.IsRole}|{r.MaximumDetailLength}")));
+    }
+
+    [Fact]
     public void A_List_Shows_An_Embedded_Item_In_Place_Among_Its_Other_Items()
     {
         var plan = Build(Node(1, -1, Linked, "CValSwitch") with
@@ -520,6 +539,24 @@ public class SnapshotTreeRowPlanTests
                                              isCopy: (c, f) => c == "CValSetRange" && f == "Rowset");
 
         Assert.Equal("Expression False, Rowset True", string.Join(", ", plan.Rows[1].Select(r => $"{r.Name} {r.IsCopy}")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Row_That_Only_Carries_A_Line_Is_On_The_Right_When_Its_Field_Is(bool isRight)
+    {
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "CValXVarTableRow") with
+                                              {
+                                                  LayoutClass = "CValXVarTableRow",
+                                                  Links = [2],
+                                                  LinkFields = new Dictionary<long, string> { [2] = "Variable" }
+                                              },
+                                              Node(2, -1, Linked, "VariableRow")],
+                                             CreateTableRow,
+                                             isRight: (c, f) => isRight && c == "CValXVarTableRow" && f == "Variable");
+
+        Assert.Equal($"Variable {isRight}", string.Join(", ", plan.Rows[1].Select(r => $"{r.Name} {r.IsRight}")));
     }
 
     [Fact]

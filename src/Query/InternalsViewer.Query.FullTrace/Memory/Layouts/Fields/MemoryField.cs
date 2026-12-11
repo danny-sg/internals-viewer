@@ -34,6 +34,8 @@ public sealed record MemoryField(string Name, int Offset, int Length, bool IsHex
 
     public bool IsLiteral { get; init; }
 
+    public bool IsRepeated { get; init; }
+
     public MemoryFieldDecoder? Decoder { get; init; }
 
     public MemoryFieldFormat? Format { get; init; }
