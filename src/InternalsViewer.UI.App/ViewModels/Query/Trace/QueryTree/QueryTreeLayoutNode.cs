@@ -236,14 +236,17 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public double GetSideWidth(List<QueryTreeLayoutNode> side) => GetSideColumn(side) + side.Max(c => c.Width);
 
-    public double GetSplitColumn() => GetSplitLeft() + 2 * PanelPadding;
+    public double GetSplitColumn(List<QueryTreeLayoutNode> split)
+        => GetSplitLeft() + 2 * PanelPadding + (IsRaised(split) ? GetFirstLane() : 0);
+
+    public static bool IsRaised(List<QueryTreeLayoutNode> split) => !IsFolded(split[0].Node);
 
     public double GetRightWidth()
         => GetSide() is { Count: > 0 } side ? GetSideWidth(side) : GetSplitRight();
 
     private double GetSplitLeft() => Container == Node.Id ? ContainedWidth : MainWidth;
 
-    private double GetSplitRight() => GetSplit() is { Count: > 0 } split ? GetSplitColumn() + split.Max(c => c.Width) : MainWidth;
+    private double GetSplitRight() => GetSplit() is { Count: > 0 } split ? GetSplitColumn(split) + split.Max(c => c.Width) : MainWidth;
 
     public double GetNearColumn(List<QueryTreeLayoutNode> near)
         => NodeOffset + Node.Width + GetLaneSpace(GetOwnedSets(), true) + GetSideGap(near) + near.Max(c => c.Before);

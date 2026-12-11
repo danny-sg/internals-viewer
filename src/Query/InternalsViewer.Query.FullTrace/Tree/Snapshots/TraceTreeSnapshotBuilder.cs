@@ -195,6 +195,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private Dictionary<ulong, long> RecordPages { get; } = [];
 
+    private HashSet<ulong> UntrackedRecordPages { get; } = [];
+
     private Dictionary<ulong, (long Descriptor, List<long> Pages)> SortRecordPages { get; } = [];
 
     private Dictionary<ulong, long> ComparePages { get; } = [];
@@ -878,12 +880,18 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             }
         }
 
+        var comparePages = GetPages(TraceSortPartType.ComparePage).ToList();
+
+        var untrackedPages = TraceSortTableReader.GetUntrackedRecordPages(Memory, comparePages);
+
+        UntrackedRecordPages.UnionWith(untrackedPages);
+
         var recordPages = new List<long>();
 
         foreach (var (page, key) in AddPages(descriptor,
                                              RecordPagesField,
                                              SortTableOffset,
-                                             GetPages(TraceSortPartType.RecordPage),
+                                             GetPages(TraceSortPartType.RecordPage).Concat(untrackedPages),
                                              order,
                                              SortTablePageName))
         {
@@ -899,7 +907,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         foreach (var (page, key) in AddPages(descriptor,
                                              ComparePagesField,
                                              SortTableOffset + 1,
-                                             GetPages(TraceSortPartType.ComparePage),
+                                             comparePages,
                                              order,
                                              SortTablePageName))
         {
@@ -970,6 +978,20 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         => GetBlock(pointer) is >= 0 and var block && ComparePages.TryGetValue(tree.Store.Blocks[block].Address, out var key)
             ? (tree.Store.Blocks[block].Address, key)
             : null;
+
+    private bool TryGetRecordPage(ulong pointer, out long key)
+    {
+        if (GetBlock(pointer) is >= 0 and var block)
+        {
+            return RecordPages.TryGetValue(tree.Store.Blocks[block].Address, out key);
+        }
+
+        var page = TraceSortTableReader.GetPage(pointer);
+
+        key = 0;
+
+        return UntrackedRecordPages.Contains(page) && RecordPages.TryGetValue(page, out key);
+    }
 
     private List<(ulong Page, long Key)> AddPages(Item owner,
                                                   string field,

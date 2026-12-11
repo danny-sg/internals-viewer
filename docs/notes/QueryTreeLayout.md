@@ -193,7 +193,8 @@ tests are in `InternalsViewer.Query.FullTrace.Tests` (`TraceTreeRunMapTests`):
 5. Line up the aligned columns, and arrange again if anything moved.
 6. Order the owned sets, then arrange a final time.
 7. Route the links with spacing enforced, refine the routes, then route the lines into the output band.
-8. Grow the container outlines to take in the routed lines.
+8. Grow the container outlines to take in the routed lines. A final container or panel border stays at least 4 px from each bend, fork or
+   merge. Only the outline grows. A straight line may cross the border, and an ordinary crossing is not a junction.
 
 ### Placement types
 
@@ -452,6 +453,9 @@ bundled, shifted or straightened (`A_Labelled_Link_Puts_Its_Label_Beside_Its_Lin
 
 Two lines share a route only when they go into the same box **and** the same row. "The same box" is not enough.
 
+A link may join an existing tree line into that row even when it comes from another box. When both data arrows point back toward
+the same source row, it is their destination in data flow: the shared arrival is not limited to a short outgoing stalk.
+
 - Lines into one row join before they reach it, just outside the box (`Links_Into_One_Node_Join_Before_They_Reach_It`,
   `A_Link_From_Another_Row_Into_The_Same_Row_Joins_The_First_Just_Outside_The_Node`,
   `A_Link_Into_A_Child_From_Another_Row_Of_Its_Parent_Joins_The_Line_To_The_Child`).
@@ -526,6 +530,9 @@ Two lines share a route only when they go into the same box **and** the same row
 
 ### Routing
 
+Operator headers are obstacles, including a link's own container header. A link can attach to its collapsed operator from the side.
+If the final container fit moves a header across a vertical link, the links are routed again against those final outlines.
+
 Each link is searched for on a grid made from the obstacle edges, each offset by up to 5 lanes. The search tries, in order:
 
 | Attempt | Search area | Crossing cost | Spacing |
@@ -536,9 +543,12 @@ Each link is searched for on a grid made from the obstacle edges, each offset by
 | 4 | 240 px | 16 | Charged only |
 | 5 | Whole scene | 16 | Charged only |
 
-The first route found is kept. If all fail, a simple fallback route is drawn. The routes are then refined in turn:
+Each attempt counts only current search states against its expansion limit. A proposal does not reserve ports until the connection is
+added. An occupied row entry can be reused when no free entry remains, but the path must still pass the obstacle search. If no path is
+found for an ordinary link, its endpoints are reported in the diagnostic trace and no line or label is drawn for it.
 
-1. **Straighten jogs** under 24 px by sliding a bend, where the result is clear.
+1. **Straighten jogs** under 24 px by sliding a bend. Remove bends only if the moved segments are clear and the complete path, including
+   shared runs, has no more crossings than before. Siblings may share the same track but otherwise need a lane between them when spacing is enforced.
 2. **Reroute** groups of routes that share a target or a source row, those with most crossings first. A group's new routes are kept
    only if every route in it was rerouted, the result is better (fewer crossings, or as many at lower cost), and no crossing is near a
    junction.
@@ -546,6 +556,19 @@ The first route found is kept. If all fail, a simple fallback route is drawn. Th
 4. **Shift** inner stretches 6 px at a time, keeping arms of at least 12 px. Only a strictly better result is kept.
 5. **Straighten** steps, keeping arms of at least 12 px, or an end lead at the ends of the route. Routes in one window move together.
 6. **Extend leads** (data only). A short arrowhead lead is pushed out, if no new crossing comes of it.
+7. **Assign lanes.** Use the same channels between boxes that were used to reserve space. Tracks start one lane beyond the low wall's
+   clearance and repeat every 12 px. Place movable stretches next to earlier parallel stretches, preferring a common source or target
+   value, then an endpoint node, then an enclosing container. When value IDs are absent, matching property rows stand in for them.
+   A move must preserve clearance, not add crossings, and not increase the existing route cost. Labelled stretches and shared junctions stay put.
+
+During path search, a previously routed link with a matching `From` or `To` value also supplies tracks one lane either side of each run.
+Following such a track avoids a surcharge of half a unit per pixel of common run. An unrelated value does not supply these tracks.
+Attraction alone never creates a junction or permits two distinct routes to overlap.
+
+When several producers feed different rows on the same side of one node, the final pass tries routing those inputs as a group. The
+producers turn onto adjacent horizontal lanes near their end, travel together, then fan out in destination-row order. The group is kept
+only if every path is clear, the common run grows and crossings do not increase. The destination follows data flow, even for a link
+stored in the opposite direction.
 
 The lines into the output band are routed last.
 
@@ -600,10 +623,6 @@ Places where the code and the tests do not quite agree, found while writing this
 - `A_Link_Keeps_Two_Lanes_Clear_Of_A_Data_Link_Beside_It` reads as a hard rule. The router only charges for it, and only in data trees.
 - The container tests assert 5 to 7.5 px where the router keeps 8 px.
 - `A_Node_Below_A_Container_Keeps_Eight_Pixels_From_It` measures to the turn. The node itself is 14 px below.
-- Hops are left out between lines into the same row whatever their source. The router only treats a tree line as sharing a route when its
-  source matches too. So a link that crosses a tree line into the same row is charged as a crossing but drawn without a hop.
-- Lines into a box have no fallback when every entry port is taken, unlike lines out of one. No test covers it.
-- There are two lane gaps: 6 px in `QueryTreeLayout.LaneGap` and 12 px in the router. The fallback route steps by 6. Self loops step by
-  12, so hops across them keep their gap.
+- Links to a box title rather than a property row still need a matching source to join an existing tree line into that title.
 - The gaps are grown before the owned sets are ordered, and are not checked again after.
 - Left Right stacks separate roots with the column gap.

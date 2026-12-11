@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.Enums;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGeometry;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayoutNode;
@@ -54,7 +55,7 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
         if (node.GetSplit() is { Count: > 0 } split)
         {
-            PlaceSide(node, split, left + node.GetSplitColumn() + node.SideShift, false);
+            PlaceSide(node, split, left + node.GetSplitColumn(split) + node.SideShift, IsRaised(split));
         }
 
         var side = node.GetSide();
@@ -424,7 +425,16 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
         var box = root.Node;
 
-        var raised = box.Y + ContainerStagger + child.Above;
+        var stagger = child.Placement != QueryTreePlacement.Split ? ContainerStagger
+            : box.Operator is null ? 0
+            : QueryTreeNode.OperatorHeight;
+
+        var raised = box.Y + stagger + child.Above;
+
+        if (child.Placement == QueryTreePlacement.Split)
+        {
+            raised = Math.Max(raised, GetSplitFloor(node, root, child));
+        }
 
         if (column < box.X + box.Width + ColumnGap && column + child.Width > box.X - ColumnGap)
         {
@@ -432,6 +442,20 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
         }
 
         return Math.Min(top, raised);
+    }
+
+    private static double GetSplitFloor(QueryTreeLayoutNode node, QueryTreeLayoutNode root, QueryTreeLayoutNode child)
+    {
+        var lines = node.GetSide().Where(s => s.Row < child.Row).Select(s => node.Node.Y + GetRowMiddle(node.Node, s.Row));
+
+        if (root != node)
+        {
+            lines = lines.Concat(root.GetSide().Select(s => root.Node.Y + GetRowMiddle(root.Node, s.Row)));
+        }
+
+        var reserved = child.Node.Operator is null ? 0 : QueryTreeNode.OperatorHeight;
+
+        return lines.Select(y => y + RowGap / 2 - reserved).DefaultIfEmpty(double.MinValue).Max();
     }
 
     private void AddConnection(QueryTreeNode source, int row, QueryTreeNode target, params QueryTreeLine[] lines)

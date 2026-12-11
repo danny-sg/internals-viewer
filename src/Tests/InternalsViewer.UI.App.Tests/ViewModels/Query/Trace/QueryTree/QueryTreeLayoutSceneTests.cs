@@ -34,6 +34,10 @@ public class QueryTreeLayoutSceneTests
     {
         var scene = Build(name, direction);
 
+        var connections = scene.Connections.Select(c => (c.Source, c.Row, c.Target)).ToHashSet();
+
+        Assert.Empty(ReadLinks(name).Except(connections));
+
         var through = scene.Connections
                            .SelectMany(c => c.Lines.Where(l => scene.Nodes.Any(n => n.Id != c.Source
                                                                                     && n.Id != c.Target

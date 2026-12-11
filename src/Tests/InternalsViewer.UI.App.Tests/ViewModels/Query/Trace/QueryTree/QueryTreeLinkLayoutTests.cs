@@ -77,6 +77,51 @@ public class QueryTreeLinkLayoutTests
         Assert.Equal(QueryTreeLayout.LinkGap, lanes[1] - lanes[0], 0.5);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Row_Links_Avoid_An_Obstacle_And_Only_Draw_Reachable_Connections(bool isBlocked)
+    {
+        var nodes = new List<QueryTreeNode>
+        {
+            Box(1, 100, 100), Box(2, 550, 100), Box(3, isBlocked ? 90 : 280, 80), Box(4, 550, 320)
+        };
+
+        nodes[2].Width = 140;
+        nodes[2].Height = 120;
+
+        var items = nodes.Select(n => new QueryTreeLayoutItem(n, -1)).ToList();
+
+        var scene = new QueryTreeSceneBuilder(nodes);
+
+        var flow = new QueryTreeFlow(nodes, new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [2] = [1] },
+                                                                 new Dictionary<long, IReadOnlyList<long>>()));
+
+        List<QueryTreeLink> links = [new(1, 0, 2, Label: "Data", TargetRow: 1), new(1, 0, 4, IsDotted: true, TargetRow: 0), new(2, 0, 4)];
+
+        var layout = new QueryTreeLinkLayout(new QueryTreeLayoutTree(items, false, [], [], true), scene, flow, links, true);
+
+        if (isBlocked)
+        {
+            Assert.Equal(2, Assert.Single(layout.GetConnections()).Source);
+            Assert.Empty(scene.Labels);
+        }
+        else
+        {
+            Assert.Equal(links.Count, layout.GetConnections().Count);
+            Assert.Equal("Data", Assert.Single(scene.Labels).Text);
+            Assert.All(scene.Connections.Single(c => c.IsDotted).Lines, l => Assert.True(l.IsDotted));
+        }
+
+        Assert.DoesNotContain(scene.Lines, l => QueryTreeGeometry.GetBounds(nodes[2]).Intersects(QueryTreeGeometry.GetBounds(l)));
+
+        static QueryTreeNode Box(long id, double x, double y) => new()
+        {
+            Id = id, Name = $"Node {id}", Detail = string.Empty, X = x, Y = y, Width = 100, Height = 80,
+            Rows = [new() { Name = "First" }, new() { Name = "Second" }]
+        };
+    }
+
     private static (QueryTreeNode Node, List<QueryTreeConnection> Connections) RouteLoops(params QueryTreeLink[] links)
     {
         var node = new QueryTreeNode

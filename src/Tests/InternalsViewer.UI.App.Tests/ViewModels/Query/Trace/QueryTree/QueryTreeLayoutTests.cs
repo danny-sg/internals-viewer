@@ -2039,9 +2039,9 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void A_Split_Box_Is_Level_With_The_Row_That_Leads_To_It()
+    public void A_Split_Box_Starts_At_The_Top_Of_Its_Half_Below_The_Headers()
     {
-        var (profile, scan, rowset, session) = GetSplitRowset();
+        var (profile, scan, rowset, session) = GetSplitOperator();
 
         var scene = Build([new(profile, -1),
                            new(scan, 1, IsOwned: true),
@@ -2051,10 +2051,27 @@ public class QueryTreeLayoutTests
 
         var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 3).Lines;
 
-        var container = scene.Containers.Single(c => c.Node == 1);
+        var right = scene.Containers.Single(c => c.Node == 3);
 
-        Assert.Equal((1, lines[0].Y1, true),
-                     (lines.Count, lines[0].Y2, rowset.X > container.X + container.Width));
+        var boxTop = rowset.Y + QueryTreeNode.OperatorHeight;
+
+        Assert.Equal((profile.Y + QueryTreeNode.OperatorHeight, true, rowset.X, rowset.Y + QueryTreeGeometry.GetTitleMiddle(rowset)),
+                     (rowset.Y, boxTop >= right.HeaderTop + QueryTreeNode.OperatorHeight, lines[^1].X2, lines[^1].Y2));
+    }
+
+    [Fact]
+    public void A_Folded_Split_Stays_Level_With_The_Row_That_Leads_To_It()
+    {
+        var (profile, scan, rowset, _) = GetSplitOperator(true);
+
+        var scene = Build([new(profile, -1),
+                           new(scan, 1, IsOwned: true),
+                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 3).Lines;
+
+        Assert.Equal((1, lines[0].Y1), (lines.Count, lines[0].Y2));
     }
 
     [Fact]
@@ -2074,6 +2091,27 @@ public class QueryTreeLayoutTests
         var split = scene.Containers.Single(c => c.Node == 3);
 
         Assert.True(scene.Containers.Single(c => c.Node == 5).X > split.X + split.Width);
+    }
+
+    [Fact]
+    public void A_Split_Box_Rises_No_Higher_Than_A_Row_Line_That_Crosses_Its_Column()
+    {
+        var (profile, sort, rowset, session) = GetSplitRowset("Inputs", "Rowset");
+
+        var input = new QueryTreeNode { Id = 5, Name = "CQScanProfileNew", Detail = string.Empty, Container = 5 };
+
+        var scene = Build([new(profile, -1),
+                           new(sort, 1, IsOwned: true),
+                           new(rowset, 2, 1, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(session, 3, 0, IsOwned: true),
+                           new(input, 2, 0)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 5).Lines;
+
+        var inputs = sort.Y + QueryTreeGeometry.GetRowMiddle(sort, 0);
+
+        Assert.Equal((true, false), (rowset.Y > inputs, lines.Any(l => IsThrough(l, rowset))));
     }
 
     [Fact]

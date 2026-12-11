@@ -289,7 +289,9 @@ public sealed partial class QueryTreeControl
                     nameRect.Right = DrawContainerBadge(canvas, badge, right, rect.Width * BadgeShare, rect.MidY, unit);
                 }
 
-                DrawOperator(canvas, container.OperatorIcon, name, nameRect, unit);
+                var font = container.IsSubHeader ? Paints.SubHeaderFont : Paints.OperatorFont;
+
+                DrawOperator(canvas, container.OperatorIcon, name, nameRect, font, unit);
             }
 
             if (container.IsInTab)
@@ -360,7 +362,7 @@ public sealed partial class QueryTreeControl
             header.Right = DrawContainerBadge(canvas, badge, header.Right - TextPadding * unit, header.Width * BadgeShare, header.MidY, unit);
         }
 
-        DrawOperator(canvas, null, name, header, unit);
+        DrawOperator(canvas, null, name, header, Paints.SubHeaderFont, unit);
     }
 
     private void DrawContainerChevron(SKCanvas canvas, QueryTreeContainer container, float right, float middle, double space, float unit)
@@ -1122,7 +1124,7 @@ public sealed partial class QueryTreeControl
         canvas.DrawPath(path, Paints.Shape);
     }
 
-    private void DrawOperator(SKCanvas canvas, string? icon, string name, SKRect rect, float unit)
+    private void DrawOperator(SKCanvas canvas, string? icon, string name, SKRect rect, SKFont font, float unit)
     {
         var size = (float)QueryTreeNode.IconSize * unit;
 
@@ -1139,15 +1141,15 @@ public sealed partial class QueryTreeControl
 
         var textLeft = icon is null ? left : left + size + (float)QueryTreeNode.IconGap * unit;
 
-        Paints.OperatorFont.Size = NameSize * unit;
+        font.Size = NameSize * unit;
 
         Paints.TextPaint.Color = Paints.Text;
 
-        canvas.DrawText(Trim(name, Paints.OperatorFont, right - textLeft),
+        canvas.DrawText(Trim(name, font, right - textLeft),
                         textLeft,
                         MathF.Round(middle + NameSize * unit * StageBaselineShift),
                         SKTextAlign.Left,
-                        Paints.OperatorFont,
+                        font,
                         Paints.TextPaint);
     }
 

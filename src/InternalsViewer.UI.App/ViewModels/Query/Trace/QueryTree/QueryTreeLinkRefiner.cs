@@ -7,7 +7,7 @@ using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLa
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
-internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeFlow flow, double endLead)
+internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeFlow flow, double endLead)
 {
     private const double RerouteWorkShare = 3;
 
@@ -46,6 +46,10 @@ internal sealed class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeF
         Straighten();
 
         ExtendLeads();
+
+        AssignLanes();
+
+        GroupInputs();
     }
 
     private static bool IsTouching(QueryTreeLine first, QueryTreeLine second) => GetBounds(first).IsTouching(GetBounds(second));

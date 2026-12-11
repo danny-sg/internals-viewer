@@ -10,6 +10,8 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 {
     private const int MaximumHopRun = 1;
 
+    private const double JunctionClearance = 4;
+
     public List<QueryTreeNode> Nodes { get; } = nodes;
 
     public List<QueryTreeLine> Lines { get; } = [];
@@ -31,7 +33,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         Connections.Clear();
     }
 
-    public void SetContainers()
+    public void SetContainers(bool isFinal = false)
     {
         Containers.Clear();
 
@@ -48,6 +50,11 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         foreach (var (left, right) in Splits)
         {
             JoinSplit(left, right);
+        }
+
+        if (isFinal && Containers.Count > 0)
+        {
+            ClearJunctions();
         }
     }
 
@@ -79,6 +86,12 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                          .Max() + Margin;
 
         var bottom = Lines.Select(l => Math.Max(l.Y1, l.Y2)).DefaultIfEmpty(0).Max() + Margin;
+
+        foreach (var container in Containers.Values)
+        {
+            right = Math.Max(right, container.X + container.Width + Margin);
+            bottom = Math.Max(bottom, container.Y + container.Height + Margin);
+        }
 
         return new QueryTreeScene(Nodes,
                                   Lines,
@@ -151,6 +164,73 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
             Height = bottom - top,
             IsSubHeader = first.Operator is not null
         };
+    }
+
+    private void ClearJunctions()
+    {
+        var horizontal = Lines.Where(l => IsHorizontal(l) && GetLength(l) > Tolerance).ToLookup(l => l.Y1);
+
+        var vertical = Lines.Where(l => !IsHorizontal(l) && GetLength(l) > Tolerance).ToLookup(l => l.X1);
+
+        var zones = new HashSet<QueryTreeArea>();
+
+        foreach (var line in Lines.Where(l => GetLength(l) > Tolerance))
+        {
+            AddJunction(line.X1, line.Y1, IsHorizontal(line));
+            AddJunction(line.X2, line.Y2, IsHorizontal(line));
+        }
+
+        var keys = Containers.Keys.ToArray();
+
+        bool changed;
+
+        do
+        {
+            changed = false;
+
+            foreach (var key in keys)
+            {
+                var container = Containers[key];
+
+                var bounds = QueryTreeGeometry.GetBounds(container);
+
+                var area = bounds;
+
+                foreach (var zone in zones)
+                {
+                    if (area.Intersects(zone))
+                    {
+                        area = new(Math.Min(area.Left, zone.Left), Math.Min(area.Top, zone.Top),
+                                   Math.Max(area.Right, zone.Right), Math.Max(area.Bottom, zone.Bottom));
+                    }
+                }
+
+                if (area != bounds)
+                {
+                    Containers[key] = container with { X = area.Left, Y = area.Top, Width = area.Right - area.Left, Height = area.Bottom - area.Top };
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                foreach (var (left, right) in Splits)
+                {
+                    JoinSplit(left, right);
+                }
+            }
+        } while (changed);
+
+        void AddJunction(double x, double y, bool isHorizontal)
+        {
+            var touches = isHorizontal ? vertical[x].Any(l => y >= Math.Min(l.Y1, l.Y2) && y <= Math.Max(l.Y1, l.Y2))
+                                       : horizontal[y].Any(l => x >= Math.Min(l.X1, l.X2) && x <= Math.Max(l.X1, l.X2));
+
+            if (touches)
+            {
+                zones.Add(new(x - JunctionClearance, y - JunctionClearance, x + JunctionClearance, y + JunctionClearance));
+            }
+        }
     }
 
     private static (long X, long Y) GetPoint(double x, double y) => ((long)Math.Round(x * 2), (long)Math.Round(y * 2));

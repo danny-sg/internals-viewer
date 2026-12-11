@@ -49,6 +49,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
     public SKFont OperatorFont { get; } = CreateFont(OperatorTypeface);
 
+    public SKFont SubHeaderFont { get; } = CreateFont(BadgeTypeface);
+
     private static SKTypeface TextTypeface { get; } = SKTypeface.FromFamilyName("Segoe UI Variable Text") ?? SKTypeface.Default;
 
     private static SKTypeface AddressTypeface { get; } = SKTypeface.FromFamilyName("Consolas") ?? SKTypeface.Default;
@@ -291,6 +293,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
         BadgeFont.Dispose();
 
         OperatorFont.Dispose();
+
+        SubHeaderFont.Dispose();
     }
 
     private static float Snap(float origin, float position, float unit)

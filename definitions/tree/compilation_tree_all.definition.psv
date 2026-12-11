@@ -866,9 +866,9 @@ Shared|BaseSharedHoBt
 Shared|XDES
 Container|CQScanProfileNew||||Operator|Execution
 Container|CQScanLightProfileNew||||Operator|Execution
-Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
-Container|RowsetSorted|Sort Table|#FCF0F0|Database|Storage Engine|Storage
-Container|RowsetTopN|Sort Table|#FCF0F0|Database|Storage Engine|Storage
+Container|RowsetNewSS|{Value?'Rowset'}|#EFF5FC|Database|Storage Engine|Storage
+Container|RowsetSorted|Sort Table|#EFF5FC|Database|Storage Engine|Storage
+Container|RowsetTopN|Sort Table|#EFF5FC|Database|Storage Engine|Storage
 Container Fields|CQScanNew
 Hide Badge|Storage Engine
 Current Call|CXStmtSelect

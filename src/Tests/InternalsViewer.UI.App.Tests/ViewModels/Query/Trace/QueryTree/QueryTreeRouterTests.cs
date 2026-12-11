@@ -8,6 +8,27 @@ public class QueryTreeRouterTests
     private const long PanelId = 7;
 
     [Fact]
+    public void A_Connection_Goes_Around_The_Hash_Match_Header_To_Its_Row()
+    {
+        var source = Node(1, 200, 80);
+
+        var target = Node(2, 200, 220);
+
+        var container = Panel(100, 150, 320, 200) with { Operator = "Hash Match" };
+
+        var router = new QueryTreeRouter([source, target], new Dictionary<long, QueryTreeContainer> { [PanelId] = container });
+
+        var route = router.Route(Link(source, 0, target, 0), source, target);
+
+        Assert.NotNull(route);
+
+        var header = QueryTreeArea.FromSize(100, 150, 320, QueryTreeNode.OperatorHeight);
+
+        Assert.DoesNotContain(route.Path, l => header.Intersects(QueryTreeGeometry.GetBounds(l)));
+        Assert.Equal(target.Y + QueryTreeGeometry.GetRowMiddle(target, 0), route.Path[^1].Y2);
+    }
+
+    [Fact]
     public void A_Line_In_A_Container_Passes_Straight_Over_A_Node_Nine_Pixels_Below_It()
     {
         var source = Node(1, 0, 0);
@@ -452,6 +473,75 @@ public class QueryTreeRouterTests
         var route = router.Route(Link(source, 3, target), source, target, isRightExitOnly: true, isRightEntryOnly: true)!;
 
         Assert.Equal((0, 150d, lower), (route.Lines.Count, route.Path[0].X2, route.Path[0].Y2));
+    }
+
+    // Router test helpers
+    [Fact]
+    public void Discarding_A_Route_Does_Not_Reserve_Its_Ports()
+    {
+        var (source, target) = (Node(1, 50, 50), Node(2, 400, 50));
+
+        var router = new QueryTreeRouter([source, target], new Dictionary<long, QueryTreeContainer>());
+
+        var link = Link(source, 0, target, 0);
+
+        var first = router.Route(link, source, target)!;
+
+        Assert.Equal(first.Path.ToArray(), router.Route(link, source, target)!.Path.ToArray());
+    }
+
+    [Theory]
+    [InlineData(700, true)]
+    [InlineData(701, false)]
+    public void A_Shared_Input_Draws_The_Route_Onto_A_Parallel_Track(long value, bool follows)
+    {
+        var (source, target) = (Node(1, 50, 100), Node(2, 500, 300));
+
+        var router = new QueryTreeRouter([source, target], new Dictionary<long, QueryTreeContainer>());
+
+        router.Add(new QueryTreeConnection(3, 0, 4, [new QueryTreeLine(267, 155, 267, 305)], From: 700), true);
+
+        var link = Link(source, 0, target, 0) with { From = value };
+
+        var route = router.Route(link, source, target, isRightExitOnly: true)!;
+
+        Assert.Equal(follows, route.Lines.Any(l => IsVertical(l) && Math.Abs(l.X1 - 267) == QueryTreeLayout.LinkGap
+                                                               && Math.Min(l.Y1, l.Y2) <= 155 && Math.Max(l.Y1, l.Y2) >= 305));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_Arrival_Uses_The_Existing_Trunk_Into_The_Same_Row(bool reversed)
+    {
+        var (receiver, first, second) = (Node(1, 50, 100), Node(2, 650, 100), Node(3, 500, 300));
+
+        List<QueryTreeNode> nodes = [receiver, first, second];
+
+        var flow = new QueryTreeFlow(nodes, new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [1] = [2, 3] },
+                                                                 new Dictionary<long, IReadOnlyList<long>>()));
+
+        var router = new QueryTreeRouter(nodes, new Dictionary<long, QueryTreeContainer>(), flow);
+
+        var trunk = reversed ? new QueryTreeLine(150, 132, 650, 132) : new QueryTreeLine(650, 132, 150, 132);
+
+        router.Add(new QueryTreeConnection(reversed ? 1 : 2, 0, reversed ? 2 : 1, [trunk], TargetRow: 0), isLink: false);
+
+        var source = reversed ? receiver : second;
+
+        var target = reversed ? second : receiver;
+
+        var route = router.Route(Link(source, 0, target, 0), source, target);
+
+        Assert.NotNull(route);
+
+        var shared = reversed ? route.Path[0] : route.Path[^1];
+
+        Assert.Equal(132, shared.Y1);
+        Assert.Equal(132, shared.Y2);
+        Assert.Equal(150, Math.Min(shared.X1, shared.X2));
+        Assert.True(Math.Max(shared.X1, shared.X2) >= second.X - QueryTreeLayout.LinkGap);
+        Assert.DoesNotContain(shared, route.Lines);
     }
 
     private static double GetCrossingCost(double x, bool isLeadRouted)

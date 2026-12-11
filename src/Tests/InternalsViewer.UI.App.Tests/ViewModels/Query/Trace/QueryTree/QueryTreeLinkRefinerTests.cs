@@ -162,6 +162,110 @@ public class QueryTreeLinkRefinerTests
         }
     }
 
+    [Theory]
+    [InlineData(true, true, 290)]
+    [InlineData(false, true, 242)]
+    [InlineData(false, false, 254)]
+    public void A_Channel_Assigns_Neighbouring_Tracks_By_Value_Then_Node_Then_Container(bool sameValue, bool sameNode, double expected)
+    {
+        List<QueryTreeNode> nodes = [.. Enumerable.Range(1, 6).Select(i => Node(i, i is 1 or 5 ? ContainerId : null, false, "Value"))];
+
+        foreach (var node in nodes)
+        {
+            (node.X, node.Y, node.Width, node.Height) = (100, 700, 100, 80);
+        }
+
+        nodes[0].Y = 50;
+        (nodes[1].X, nodes[1].Y) = (350, 250);
+
+        var tree = new QueryTreeLayoutTree([.. nodes.Select(n => new QueryTreeLayoutItem(n, -1))], false, [], [], false);
+
+        var layout = new QueryTreeLinkLayout(tree, new QueryTreeSceneBuilder(nodes), QueryTreeFlow.Empty, [], true);
+
+        Add(new(3, 0, 4, From: sameValue ? 100 : 101), [new(302, 102, 302, 262)]);
+        Add(new(sameNode ? 1 : 3, 0, 4, From: 102), [new(230, 102, 230, 262)]);
+        Add(new(5, 0, 6, From: 103), [new(266, 102, 266, 262)]);
+        Add(new(1, 0, 2, TargetRow: 0, From: 100), [new(200, 82, 258, 82), new(258, 82, 258, 282), new(258, 282, 350, 282)]);
+
+        new QueryTreeLinkRefiner(layout, QueryTreeFlow.Empty, tree.EndLead).AssignLanes();
+
+        Assert.Equal(new QueryTreeLine(expected, 82, expected, 282), layout.Routes[^1].Lines[1]);
+
+        void Add(QueryTreeLink link, List<QueryTreeLine> lines)
+        {
+            var connection = new QueryTreeConnection(link.Source, link.Row, link.Target, lines, TargetRow: link.TargetRow, From: link.From);
+
+            var route = new QueryTreeLinkRoute(link, lines, connection, null);
+
+            layout.AddRoute(route);
+            layout.Routes.Add(route);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_Lookup_Rises_Beside_The_Seek_And_Their_Three_Values_Travel_Together_To_Query_Output(bool reversed)
+    {
+        var output = Node(10, 100, true, "Instruction 0", "Instruction 1", "Instruction 2");
+        var seek = Node(1, 200, false, "Column 1", "Column 2");
+        var lookup = Node(3, 300, false, "Column 3");
+        var join = Node(4, 400, false, "Nested loops");
+
+        (output.X, output.Y, output.Width, output.Height) = (100, 160, 200, 100);
+        (seek.X, seek.Y, seek.Width, seek.Height) = (880, 290, 200, 80);
+        (lookup.X, lookup.Y, lookup.Width, lookup.Height) = (900, 920, 200, 60);
+        (join.X, join.Y, join.Width, join.Height) = (410, 110, 340, 110);
+
+        List<QueryTreeNode> nodes = [output, seek, lookup, join];
+
+        var flow = new QueryTreeFlow(nodes, new QueryTreeLineage(new Dictionary<long, IReadOnlyList<long>> { [10] = [1, 3] },
+                                                                 new Dictionary<long, IReadOnlyList<long>>()));
+
+        var scene = new QueryTreeSceneBuilder(nodes);
+        scene.SetContainers();
+
+        var existing = new QueryTreeLine(861, 470, 861, 720);
+
+        scene.Lines.Add(existing);
+        scene.Connections.Add(new QueryTreeConnection(join.Id, -1, lookup.Id, [existing]));
+
+        var tree = new QueryTreeLayoutTree([.. nodes.Select(n => new QueryTreeLayoutItem(n, -1))], true, [], [], true);
+
+        var inputs = Enumerable.Range(0, 3).Select(i =>
+        {
+            var producer = i == 2 ? lookup.Id : seek.Id;
+            var row = i == 2 ? 0 : i;
+
+            return reversed ? new QueryTreeLink(10, i, producer, TargetRow: row, From: 20 + i, To: 30 + i)
+                            : new QueryTreeLink(producer, row, 10, TargetRow: i, From: 30 + i, To: 20 + i);
+        }).ToList();
+
+        var layout = new QueryTreeLinkLayout(tree, scene, flow, inputs, true);
+
+        new QueryTreeLinkRefiner(layout, flow, tree.EndLead).Refine();
+
+        var levels = new List<double>();
+
+        foreach (var input in inputs)
+        {
+            var path = layout.Routes.Single(r => r.Link == input).Connection.Lines;
+
+            var run = Assert.Single(path.Where(l => QueryTreeGeometry.IsHorizontal(l)
+                                                    && Math.Min(l.X1, l.X2) <= 375 && Math.Max(l.X1, l.X2) >= 800));
+
+            levels.Add(run.Y1);
+
+            var port = reversed ? path[0].Y1 : path[^1].Y2;
+
+            Assert.Equal(output.Y + QueryTreeGeometry.GetRowMiddle(output, reversed ? input.Row : input.TargetRow), port);
+        }
+
+        Assert.Equal(new[] { QueryTreeLayout.LinkGap, QueryTreeLayout.LinkGap }, levels.Zip(levels.Skip(1), (a, b) => b - a));
+        Assert.InRange(levels[2], output.Y, seek.Y + seek.Height + QueryTreeLayout.LinkGap);
+        Assert.Empty(scene.Build(1200, 1100, -1, QueryTreeLineage.Empty, layout.GetConnections(), [], []).Hops);
+    }
+
     private static bool IsOn(QueryTreeLine line, double x, double y)
         => x >= Math.Min(line.X1, line.X2) - 0.5
            && x <= Math.Max(line.X1, line.X2) + 0.5

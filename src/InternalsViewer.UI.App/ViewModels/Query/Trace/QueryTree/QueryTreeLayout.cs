@@ -252,15 +252,32 @@ internal sealed class QueryTreeLayout
 
         var size = ArrangeNodes();
 
-        var linkLayout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, true);
+        var linkLayout = RouteLinks();
 
-        new QueryTreeLinkRefiner(linkLayout, Flow, Tree.EndLead).Refine();
+        Scene.SetContainers(isFinal: true);
 
-        linkLayout.RouteLaneLinks();
+        if (linkLayout.CrossesHeader())
+        {
+            foreach (var route in linkLayout.Routes.Concat(linkLayout.Loops))
+            {
+                linkLayout.RemoveRoute(route);
+            }
 
-        Scene.SetContainers();
+            linkLayout = RouteLinks();
+        }
 
         return Scene.Build(size.Width, size.Height, focus, Lineage, linkLayout.GetConnections(), branches, nodeLinks, BandHeight);
+    }
+
+    private QueryTreeLinkLayout RouteLinks()
+    {
+        var layout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, true);
+
+        new QueryTreeLinkRefiner(layout, Flow, Tree.EndLead).Refine();
+
+        layout.RouteLaneLinks();
+
+        return layout;
     }
 
     private (double Width, double Height) ArrangeNodes()

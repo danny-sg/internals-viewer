@@ -114,7 +114,7 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
 
     private static double GetNeed(int count) => (count + 1) * LinkGap + 2 * QueryTreeRouter.Clearance;
 
-    private (QueryTreeLayoutNode First, QueryTreeLayoutNode Second, double Low, double High)? GetChannel(QueryTreeLine line,
+    internal (QueryTreeLayoutNode First, QueryTreeLayoutNode Second, double Low, double High)? GetChannel(QueryTreeLine line,
                                                                                                          bool isHorizontal)
     {
         var (low, high) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);

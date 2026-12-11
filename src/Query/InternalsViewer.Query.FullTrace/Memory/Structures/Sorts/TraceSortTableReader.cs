@@ -32,6 +32,8 @@ public static class TraceSortTableReader
     public static ulong GetEntryAddress(EngineLayout layout, ulong page, int offset)
         => page + (ulong)(offset / layout.SortEntry.Size * layout.SortEntry.Size);
 
+    public static ulong GetPage(ulong address) => address - address % PageData.Size;
+
     public static ulong? GetIterator(MemoryHistoryStore store, AddressMap addressMap, IEnumerable<TraceOperatorLifetime> lifetimes)
     {
         foreach (var lifetime in lifetimes)
@@ -78,6 +80,9 @@ public static class TraceSortTableReader
 
         return pages;
     }
+
+    public static List<ulong> GetUntrackedRecordPages(MemoryHistoryReader memory, List<ulong> comparePages)
+        => GetUntrackedRecordPages(memory, ReadEntries(memory, comparePages));
 
     public static List<TraceMemoryUsage> GetMemory(MemoryHistoryStore store, AddressMap addressMap, ulong iterator)
     {
@@ -131,6 +136,8 @@ public static class TraceSortTableReader
         List<ulong> comparePages = [.. live.Where(p => p.Type == TraceSortPartType.ComparePage).Select(p => store.Blocks[p.Block].Address)];
 
         var entries = ReadEntries(memory, comparePages);
+
+        recordPages.AddRange(GetUntrackedRecordPages(memory, entries));
 
         var runs = ReadRuns(memory, descriptor, entries);
 
@@ -208,6 +215,9 @@ public static class TraceSortTableReader
 
         return entries;
     }
+
+    private static List<ulong> GetUntrackedRecordPages(MemoryHistoryReader memory, List<TraceSortEntry> entries)
+        => [.. entries.Where(e => memory.GetBlock(e.Record) < 0).Select(e => GetPage(e.Record)).Distinct()];
 
     private static List<TraceSortRun> ReadRuns(ITraceMemoryReader memory, ulong descriptor, List<TraceSortEntry> entries)
     {

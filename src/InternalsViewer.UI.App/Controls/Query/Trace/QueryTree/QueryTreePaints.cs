@@ -32,9 +32,9 @@ internal sealed class QueryTreePaints : IDisposable
 
     public SKColor OutputRow { get; } = new(0xEA, 0xF6, 0xEA);
 
-    public SKColor Panel { get; } = new(0xF3, 0xFA, 0xF3);
+    public SKColor Panel { get; } = SKColors.WhiteSmoke;
 
-    public SKColor Container { get; } = new(0xEF, 0xF5, 0xFC);
+    public SKColor Container { get; } = new(0xF3, 0xFA, 0xF3);
 
     public SKColor ContainerHeader { get; } = new(0x00, 0x00, 0x00, 0x0F);
 
@@ -109,6 +109,8 @@ internal sealed class QueryTreePaints : IDisposable
     public SKFont BadgeFont => Measurer.BadgeFont;
 
     public SKFont OperatorFont => Measurer.OperatorFont;
+
+    public SKFont SubHeaderFont => Measurer.SubHeaderFont;
 
     private Dictionary<string, SKPicture?> Icons { get; } = [];
 
