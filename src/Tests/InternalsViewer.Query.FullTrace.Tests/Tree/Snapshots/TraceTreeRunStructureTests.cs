@@ -63,6 +63,20 @@ public class TraceTreeRunStructureTests
     }
 
     [Fact]
+    public void A_Detail_That_Only_Names_Its_Field_Does_Not_Widen_The_Node()
+    {
+        var structure = new TraceTreeRunStructure(TraceTreeFields.Default);
+
+        structure.Add([Node(1), Child(2, 1, "Variable") with { Detail = "80", MaximumDetailLength = 2 }]);
+
+        structure.Measure([Node(1), Child(2, 1, "Variable") with { Detail = "Variable" }]);
+
+        var variant = structure.Apply([Node(1), Child(2, 1, "Variable") with { Detail = "Variable" }]).Single(n => n.Key == 2);
+
+        Assert.Equal(2, variant.MaximumDetailLength);
+    }
+
+    [Fact]
     public void A_Node_Or_Row_Never_Seen_While_Mapping_Is_Left_Out()
     {
         var structure = new TraceTreeRunStructure(TraceTreeFields.Default);

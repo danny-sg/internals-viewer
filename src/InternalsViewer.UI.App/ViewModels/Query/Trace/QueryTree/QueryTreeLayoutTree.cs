@@ -47,12 +47,25 @@ internal sealed class QueryTreeLayoutTree
 
                 var isBelow = node.IsOwned || node.IsShared || (!isLeftRight && node.Row < 0);
 
+                var isSplit = !isOutput && isLeftRight && IsSplit(items[index], parent);
+
                 node.Placement = isOutput ? QueryTreePlacement.Output
                     : corners.Contains(node.Node.Id) ? QueryTreePlacement.Corner
+                    : isSplit ? QueryTreePlacement.Split
                     : items[index].BoxPosition == QueryTreeBoxPosition.Left ? QueryTreePlacement.Left
                     : items[index].BoxPosition == QueryTreeBoxPosition.Right ? QueryTreePlacement.Side
                     : isBelow ? QueryTreePlacement.Below
                     : QueryTreePlacement.Side;
+
+                if (isSplit)
+                {
+                    Splits.Add((parent.Node.Container!.Value, node.Node.Id));
+
+                    if (QueryTreeGeometry.IsFolded(node.Node))
+                    {
+                        node.Node.Width = QueryTreeGeometry.FoldedHeight;
+                    }
+                }
             }
             else
             {
@@ -75,10 +88,18 @@ internal sealed class QueryTreeLayoutTree
 
     public Dictionary<string, double> AlignLefts { get; } = [];
 
+    public List<(long Left, long Right)> Splits { get; } = [];
+
     public bool IsLaneLink(QueryTreeLink link)
         => link.Label is null
            && ById.TryGetValue(link.Target, out var target)
            && target.Node.IsPinned
            && ById.TryGetValue(link.Source, out var source)
            && !source.Node.IsPinned;
+
+    private static bool IsSplit(QueryTreeLayoutItem item, QueryTreeLayoutNode parent)
+        => item is { BoxPosition: QueryTreeBoxPosition.Split, IsOwned: false, Row: >= 0 }
+           && item.Node.Container == item.Node.Id
+           && parent.Node.Container is { } container
+           && container != item.Node.Id;
 }

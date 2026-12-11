@@ -119,6 +119,9 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
 
     public List<QueryTreeLayoutNode> GetCorners() => [.. Children.Where(c => c.Placement == QueryTreePlacement.Corner)];
 
+    public List<QueryTreeLayoutNode> GetSplit()
+        => [.. Children.Where(c => c.Placement == QueryTreePlacement.Split).OrderBy(c => c.Row)];
+
     public List<List<QueryTreeLayoutNode>> GetOwnedSets()
     {
         var sets = GetBelow().GroupBy(c => c.Row).OrderByDescending(g => g.Key).Select(g => g.ToList()).ToList();
@@ -229,9 +232,18 @@ internal sealed class QueryTreeLayoutNode(QueryTreeLayoutTree tree, QueryTreeLay
         return ColumnGap + laneSpace + containerGap;
     }
 
-    public double GetSideColumn(List<QueryTreeLayoutNode> side) => MainWidth + GetSideGap(side) + side.Max(c => c.Before);
+    public double GetSideColumn(List<QueryTreeLayoutNode> side) => GetSplitRight() + GetSideGap(side) + side.Max(c => c.Before);
 
     public double GetSideWidth(List<QueryTreeLayoutNode> side) => GetSideColumn(side) + side.Max(c => c.Width);
+
+    public double GetSplitColumn() => GetSplitLeft() + 2 * PanelPadding;
+
+    public double GetRightWidth()
+        => GetSide() is { Count: > 0 } side ? GetSideWidth(side) : GetSplitRight();
+
+    private double GetSplitLeft() => Container == Node.Id ? ContainedWidth : MainWidth;
+
+    private double GetSplitRight() => GetSplit() is { Count: > 0 } split ? GetSplitColumn() + split.Max(c => c.Width) : MainWidth;
 
     public double GetNearColumn(List<QueryTreeLayoutNode> near)
         => NodeOffset + Node.Width + GetLaneSpace(GetOwnedSets(), true) + GetSideGap(near) + near.Max(c => c.Before);

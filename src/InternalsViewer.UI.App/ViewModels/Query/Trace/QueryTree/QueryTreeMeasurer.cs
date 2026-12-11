@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.Enums;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGeometry;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayoutNode;
@@ -52,13 +53,31 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
         var lowest = side.Count > 0 ? side[^1] : null;
 
+        if (node.GetSplit() is { Count: > 0 } split)
+        {
+            var tops = node.GetSideTops(split);
+
+            width = node.GetRightWidth();
+
+            height = Math.Max(height, tops[^1] + split[^1].Height);
+
+            lowest = split[^1];
+        }
+
         if (side.Count > 0)
         {
             var tops = node.GetSideTops(side);
 
             width = node.GetSideWidth(side);
 
-            height = Math.Max(mainHeight, tops[^1] + side[^1].Height);
+            var bottom = tops[^1] + side[^1].Height;
+
+            if (bottom >= height)
+            {
+                lowest = side[^1];
+            }
+
+            height = Math.Max(height, bottom);
         }
 
         if (node.GetLeftSide() is { Count: > 0 } leftSide)
@@ -116,19 +135,23 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
         foreach (var child in inside)
         {
-            if (child.GetSide() is { Count: > 0 } childSide && !childSide.TrueForAll(c => c.Container == node.Container))
-            {
-                var isRaised = child.GetRaisedContainer(childSide[0]) is not null;
+            var childSide = child.GetSide();
 
-                var right = isRaised ? aboveRight : node.ContainedWidth;
+            var isSplit = child.GetSplit().Count > 0;
+
+            if (isSplit || (childSide.Count > 0 && !childSide.TrueForAll(c => c.Container == node.Container)))
+            {
+                var isRaised = childSide.Count > 0 && child.GetRaisedContainer(childSide[0]) is not null;
+
+                var right = isRaised && !isSplit ? aboveRight : node.ContainedWidth;
 
                 var shift = right - (node.GetInsideLeft(child) + child.Inset + child.MainWidth + child.SideShift);
 
-                if (shift > 0 && (isRaised || child.HasOutsideRight || !node.IsPassedByLane(sets, child)))
+                if (shift > 0 && (isSplit || isRaised || child.HasOutsideRight || !node.IsPassedByLane(sets, child)))
                 {
                     child.SideShift += shift;
 
-                    child.Width = Math.Max(child.Width, child.GetSideWidth(childSide) + child.SideShift + child.Inset);
+                    child.Width = Math.Max(child.Width, child.GetRightWidth() + child.SideShift + child.Inset);
                 }
             }
 
@@ -471,7 +494,9 @@ internal sealed class QueryTreeMeasurer(QueryTreeLayoutTree tree,
 
     private double GetContainerInset(QueryTreeLayoutNode node)
     {
-        if (!Tree.IsLeftRight || node.Container != node.Node.Id)
+        if (!Tree.IsLeftRight
+            || node.Container != node.Node.Id
+            || (node.Placement == QueryTreePlacement.Split && IsFolded(node.Node)))
         {
             return 0;
         }

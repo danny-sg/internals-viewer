@@ -366,7 +366,9 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
 
             TitleLength = Math.Max(TitleLength, Math.Max(measured.MaximumTitleLength, GetLength(measured.Title)));
 
-            DetailLength = Math.Max(DetailLength, Math.Max(measured.MaximumDetailLength, GetLength(measured.Detail)));
+            var detail = measured.Detail == measured.Field ? 0 : GetLength(measured.Detail);
+
+            DetailLength = Math.Max(DetailLength, Math.Max(measured.MaximumDetailLength, detail));
         }
 
         public bool IsLinkedThrough(string field, long except) => LinkFields.Any(l => l.Value == field && l.Key != except);

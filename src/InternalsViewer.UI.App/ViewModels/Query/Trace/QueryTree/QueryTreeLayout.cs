@@ -46,7 +46,7 @@ internal sealed class QueryTreeLayout
 
         Tree = new QueryTreeLayoutTree(items, direction == QueryTreeDirection.LeftRight, outputs, corners, Flow.HasData);
 
-        Scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]);
+        Scene = new QueryTreeSceneBuilder([.. items.Select(i => i.Node)]) { Splits = Tree.Splits };
 
         Placer = new QueryTreePlacer(Tree, Scene);
 

@@ -119,6 +119,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private const string SortTablePageName = "Sort Table Page";
 
+    private const string SortTableEntryName = "Sort Table Entry";
+
     private const int SortTableOffset = 0x1000;
 
     private const string SameColumnField = "Column";
@@ -194,6 +196,10 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private Dictionary<ulong, long> RecordPages { get; } = [];
 
     private Dictionary<ulong, (long Descriptor, List<long> Pages)> SortRecordPages { get; } = [];
+
+    private Dictionary<ulong, long> ComparePages { get; } = [];
+
+    private Dictionary<long, (MemoryField Field, ulong Entry)> SortEntries { get; } = [];
 
     private List<(ulong Writer, ulong Target, TracePosition Position)> StageWrites => field ??= GetStageWrites();
 
@@ -897,8 +903,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                              order,
                                              SortTablePageName))
         {
+            ComparePages[page] = key;
+
             KeepFreed(page, key);
         }
+
+        AddSortEntries(descriptor, address, order);
 
         return;
 
@@ -915,6 +925,51 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             }
         }
     }
+
+    private void AddSortEntries(Item descriptor, ulong address, int order)
+    {
+        foreach (var field in Layout.SortDescriptor.RunHeadFields)
+        {
+            descriptor.ObjectFields.Add(field.Name);
+
+            if (!IsSelected(descriptor, descriptor.LayoutClass, field.Name))
+            {
+                continue;
+            }
+
+            var entry = ReadPointer(address + (ulong)field.Offset);
+
+            if (GetComparePage(entry) is not { } page)
+            {
+                descriptor.EmptyFields.Add(field.Name);
+
+                continue;
+            }
+
+            var key = GetLinkKey(descriptor.Key, field.Offset * MaximumElements, 0);
+
+            Edges.Add(new Edge(descriptor.Key, key, order + field.Offset * MaximumElements) { Field = field.Name, Offset = field.Offset });
+
+            Items[key] = new Item(key,
+                                  TraceTreeNodeType.EmbeddedObject,
+                                  $"0x{entry:X}",
+                                  SortTableEntryName,
+                                  0,
+                                  GetAllocated(page.Address),
+                                  null)
+            {
+                Level = descriptor.Level,
+                Owner = descriptor
+            };
+
+            SortEntries[key] = (field, entry);
+        }
+    }
+
+    private (ulong Address, long Key)? GetComparePage(ulong pointer)
+        => GetBlock(pointer) is >= 0 and var block && ComparePages.TryGetValue(tree.Store.Blocks[block].Address, out var key)
+            ? (tree.Store.Blocks[block].Address, key)
+            : null;
 
     private List<(ulong Page, long Key)> AddPages(Item owner,
                                                   string field,
@@ -2792,7 +2847,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 Title = title,
                 Detail = detail,
                 MaximumTitleLength = RunMap.GetTitleLength(item.Key, title),
-                MaximumDetailLength = RunMap.GetDetailLength(item.Key, detail),
+                MaximumDetailLength = RunMap.GetDetailLength(item.Key, detail, field),
                 Panel = panel?.Rule.Name,
                 Align = Definition.GetAlign(classes),
                 Stack = stack,
@@ -3396,7 +3451,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     {
         var position = item.Edge?.Field is { } field ? Definition.GetNodePosition(parentClasses, field) : TraceTreeNodePosition.Bottom;
 
-        return position == TraceTreeNodePosition.Bottom && Uncontained.Contains(item.Key) ? TraceTreeNodePosition.Right : position;
+        return position is TraceTreeNodePosition.Bottom or TraceTreeNodePosition.Split && Uncontained.Contains(item.Key)
+            ? TraceTreeNodePosition.Right
+            : position;
     }
 
     private long? GetContainer(Item item)

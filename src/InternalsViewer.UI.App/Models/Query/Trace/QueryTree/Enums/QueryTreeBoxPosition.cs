@@ -6,5 +6,7 @@ public enum QueryTreeBoxPosition
 
     Left,
 
-    Right
+    Right,
+
+    Split
 }

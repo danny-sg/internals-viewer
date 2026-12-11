@@ -25,7 +25,7 @@ public class TraceTreeDefinitionTests
     ];
 
     private static HashSet<string> TreeOnlyClasses { get; } =
-        ["Prefetch Buffer", "Prefetch Buffer Slot", "Evaluation Stack Slot", "Hash Table Page", "Sort Table Page"];
+        ["Prefetch Buffer", "Prefetch Buffer Slot", "Evaluation Stack Slot", "Hash Table Page", "Sort Table Page", "Sort Table Entry"];
 
     private static HashSet<(string Class, string Field)> TreeOnlyFields { get; } =
         [("CHashWorkfilePartitionGroup", "Partitions"), ("CXCodeInst", "Operands")];
@@ -167,6 +167,7 @@ public class TraceTreeDefinitionTests
     [Theory]
     [InlineData("Position:Left", TraceTreeNodePosition.Left)]
     [InlineData("Position:Right", TraceTreeNodePosition.Right)]
+    [InlineData("Position:Split", TraceTreeNodePosition.Split)]
     [InlineData("Position:Bottom", TraceTreeNodePosition.Bottom)]
     [InlineData("Own,Collapse", TraceTreeNodePosition.Bottom)]
     public void A_Position_Rule_Puts_What_Its_Field_Leads_To_On_That_Side_For_Its_Class_And_Derived_Classes(

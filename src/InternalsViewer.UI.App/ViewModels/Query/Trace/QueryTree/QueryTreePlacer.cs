@@ -52,6 +52,11 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
             Place(corner, left + corner.CornerLeft, top + corner.CornerTop);
         }
 
+        if (node.GetSplit() is { Count: > 0 } split)
+        {
+            PlaceSide(node, split, left + node.GetSplitColumn() + node.SideShift, false);
+        }
+
         var side = node.GetSide();
 
         if (side.Count > 0)
@@ -279,13 +284,16 @@ internal sealed class QueryTreePlacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
         Scene.Lines.Add(new QueryTreeLine(ends.Min(), bus, ends.Max(), bus));
     }
 
-    private void PlaceSide(QueryTreeLayoutNode node, List<QueryTreeLayoutNode> side, double column)
+    private void PlaceSide(QueryTreeLayoutNode node, List<QueryTreeLayoutNode> side, double column, bool isRaised = true)
     {
         var parent = node.Node;
 
         var tops = node.GetSideTops(side);
 
-        tops[0] = GetRaisedTop(node, side[0], column, parent.Y + tops[0]) - parent.Y;
+        if (isRaised)
+        {
+            tops[0] = GetRaisedTop(node, side[0], column, parent.Y + tops[0]) - parent.Y;
+        }
 
         for (var index = 0; index < side.Count; index++)
         {

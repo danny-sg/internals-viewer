@@ -51,7 +51,7 @@ public sealed partial class QueryTreeControl
     private static QueryTreeContainer? GetContainerHeader(QueryTreeScene scene, SKPoint point)
     {
         var index = scene.Containers.FindLastIndex(c => c.Operator is not null
-                                                        && Contains(point, c.X, c.Y, c.Width, QueryTreeNode.OperatorHeight));
+                                                        && Contains(point, c.X, c.HeaderTop, c.HeaderRight - c.X, c.HeaderHeight));
 
         return index >= 0 ? scene.Containers[index] : null;
     }
@@ -152,12 +152,12 @@ public sealed partial class QueryTreeControl
     {
         if (NameSize * Viewport.Zoom < MinimumTextSize
             || GetHitScene(position) is not ({ } scene, var point)
-            || GetContainerHeader(scene, point) is not { Watch: { } watch } container)
+            || GetContainerHeader(scene, point) is not { Watch: { } watch, IsHeaderVertical: false } container)
         {
             return null;
         }
 
-        return IsOnBreakpoint(point.X, (float)(container.X + container.Width - GetContainerHeaderInset(container)), 1) ? watch : null;
+        return IsOnBreakpoint(point.X, (float)(container.HeaderRight - GetContainerHeaderInset(container)), 1) ? watch : null;
     }
 
     private Action? HitContainerAction(Point position)

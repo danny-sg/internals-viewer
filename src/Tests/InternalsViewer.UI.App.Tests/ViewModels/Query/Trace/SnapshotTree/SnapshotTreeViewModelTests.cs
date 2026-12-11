@@ -197,6 +197,72 @@ public class SnapshotTreeViewModelTests
     }
 
     [Fact]
+    public void A_Split_Object_Joins_The_Container_Of_The_Box_Whose_Row_Leads_To_It()
+    {
+        List<TraceTreeSnapshotNode> nodes =
+        [
+            Node(1, -1, TraceTreeNodeType.LinkedObject, "CQScanProfileNew") with { Container = 1 },
+            Node(2, 1, TraceTreeNodeType.LinkedObject, "CQScanSortNew", "Child") with { Container = 1, IsOwned = true },
+            Node(3, 2, TraceTreeNodeType.LinkedObject, "RowsetSorted", "Rowset") with
+            {
+                Container = 3,
+                NodePosition = TraceTreeNodePosition.Split
+            },
+            Node(4, 2, TraceTreeNodeType.LinkedObject, "RowsetSorted", "Rowset") with
+            {
+                Container = 4,
+                NodePosition = TraceTreeNodePosition.Bottom
+            },
+            Node(5, 2, TraceTreeNodeType.LinkedObject, "RowsetSorted", "Rowset") with
+            {
+                Container = 5,
+                NodePosition = TraceTreeNodePosition.Split,
+                IsOwned = true
+            },
+            Node(6, 2, TraceTreeNodeType.LinkedObject, "RowsetSorted", "Rowset") with { NodePosition = TraceTreeNodePosition.Split }
+        ];
+
+        var owners = nodes.ToDictionary(n => n.Key, n => n.Parent);
+
+        var anchors = new Dictionary<long, int> { [3] = 0, [4] = 0, [5] = 0, [6] = 0 };
+
+        var splits = SnapshotTreeViewModel.GetSplitContainers(nodes, owners, anchors, []);
+
+        var summarised = SnapshotTreeViewModel.GetSplitContainers(nodes, owners, anchors, [2]);
+
+        Assert.Equal(("3:1", 0), (string.Join(",", splits.Select(s => $"{s.Key}:{s.Value}")), summarised.Count));
+    }
+
+    [Fact]
+    public void Collapsing_An_Operator_Hides_The_Storage_Half_Joined_To_It()
+    {
+        List<TraceTreeSnapshotNode> nodes =
+        [
+            Node(1, -1, TraceTreeNodeType.LinkedObject, "CQScanProfileNew") with { Container = 1 },
+            Node(2, 1, TraceTreeNodeType.LinkedObject, "CQScanSortNew", "Child") with { Container = 1, IsOwned = true },
+            Node(3, 2, TraceTreeNodeType.LinkedObject, "RowsetSorted", "Rowset") with
+            {
+                Container = 3,
+                NodePosition = TraceTreeNodePosition.Split
+            },
+            Node(4, 3, TraceTreeNodeType.LinkedObject, "SORTDES", "Sort Descriptor") with { Container = 3, IsOwned = true }
+        ];
+
+        var owners = nodes.ToDictionary(n => n.Key, n => n.Parent);
+
+        var splits = SnapshotTreeViewModel.GetSplitContainers(nodes, owners, new Dictionary<long, int> { [3] = 0 }, []);
+
+        string GetHidden(HashSet<long> collapsed)
+        {
+            var containerNodes = SnapshotTreeViewModel.GetContainerNodes(nodes, owners, splits, collapsed);
+
+            return string.Join(",", QueryTreeCollapse.GetContainerCollapse(containerNodes, collapsed).Inside.Order());
+        }
+
+        Assert.Equal(("2,3,4", "4"), (GetHidden([1]), GetHidden([3])));
+    }
+
+    [Fact]
     public void A_Box_Is_A_Summary_When_Its_Class_Starts_As_One_Unless_The_User_Toggled_It()
     {
         List<TraceTreeSnapshotNode> nodes =

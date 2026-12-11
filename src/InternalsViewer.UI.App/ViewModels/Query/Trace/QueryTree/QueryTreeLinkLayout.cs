@@ -37,7 +37,7 @@ internal sealed class QueryTreeLinkLayout
 
         Scene = scene;
 
-        Router = new QueryTreeRouter(scene.Nodes, scene.Containers, flow, isSpacingEnforced);
+        Router = new QueryTreeRouter(scene.Nodes, scene.Containers, flow, isSpacingEnforced, scene.Splits);
 
         foreach (var connection in scene.Connections)
         {

@@ -974,12 +974,14 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return null;
         }
 
-        return scene.Containers.FindLast(c => c.Toggle is not null
-                                              && point.Y >= c.Y
-                                              && point.Y < c.Y + QueryTreeNode.OperatorHeight
-                                              && IsOnChevron(point.X, c.X + c.Width)
-                                              && point.X < c.X + c.Width).Toggle;
+        return scene.Containers.FindLast(c => c.Toggle is not null && IsOnContainerToggle(c, point)).Toggle;
     }
+
+    private static bool IsOnContainerToggle(QueryTreeContainer container, SKPoint point)
+        => point.Y >= container.HeaderTop
+           && point.Y < container.HeaderTop + QueryTreeNode.OperatorHeight
+           && point.X < container.HeaderRight
+           && (container.IsHeaderVertical ? point.X >= container.X : IsOnChevron(point.X, container.HeaderRight));
 
     private void KeepPress(QueryTreeScene? scene)
     {

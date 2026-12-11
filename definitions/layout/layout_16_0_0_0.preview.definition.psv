@@ -29,3 +29,4 @@ CQScanStreamAggregateNew|Move Executors|0xE8|8|**CEsExec[]||
 VariableRow|Variable|0x00|0x20|CXVariant|[]|
 CXStmtQuery|Row Context|0xD8|8|*RowContext||CXStmtQuery::AllocateMembers
 RowContext|Slot|0x00|8|Pointer|[]|RowsetNewSS::FetchNextRow,CHashWorkfilePartitionGroup::*
+CQScanSortNew|First Row Staging Executor|0x238|8|*CEsExec||CQScanSortNew::CQScanSortNew,CEsRuntime::Startup

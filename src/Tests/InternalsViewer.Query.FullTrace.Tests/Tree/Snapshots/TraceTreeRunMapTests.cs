@@ -38,7 +38,7 @@ public class TraceTreeRunMapTests
 
         Assert.Equal((4, 6, 6, 12),
                      (map.GetTitleLength(1, "Scan"),
-                      map.GetDetailLength(1, "%Blah%"),
+                      map.GetDetailLength(1, "%Blah%", null),
                       map.GetProperties(1, [property], []).Single().MaximumLength,
                       map.GetCells(1, [new TraceTreeProperty("Type", "int NOT NULL")]).Single().MaximumLength));
     }
@@ -53,7 +53,9 @@ public class TraceTreeRunMapTests
         map.Add([Node(1) with { Title = "Scan  ", Detail = "Table   ", Cells = [cell] }]);
 
         Assert.Equal((4, 5, 3),
-                     (map.GetTitleLength(1, "Scan  "), map.GetDetailLength(1, "Table   "), map.GetCells(1, [cell]).Single().MaximumLength));
+                     (map.GetTitleLength(1, "Scan  "),
+                      map.GetDetailLength(1, "Table   ", null),
+                      map.GetCells(1, [cell]).Single().MaximumLength));
     }
 
     [Fact]
@@ -69,9 +71,22 @@ public class TraceTreeRunMapTests
 
         Assert.Equal((string.Empty, 0, "Column", "Rowset"),
                      (map.GetDetail(1, "Range Enumerator", "Range Enumerator"),
-                      map.GetDetailLength(1, string.Empty),
+                      map.GetDetailLength(1, string.Empty, "Range Enumerator"),
                       map.GetDetail(2, "Column", "Column"),
                       map.GetDetail(3, "Rowset", "Rowset")));
+    }
+
+    [Fact]
+    public void A_Detail_That_Names_Its_Field_Until_A_Value_Is_Written_Has_The_Length_Of_The_Values()
+    {
+        var map = new TraceTreeRunMap();
+
+        map.Add([Node(1) with { Field = "Variable", Detail = "Variable" }]);
+
+        map.Add([Node(1) with { Field = "Variable", Detail = "80" }]);
+
+        Assert.Equal((2, 0),
+                     (map.GetDetailLength(1, "Variable", "Variable"), TraceTreeRunMap.Empty.GetDetailLength(2, "Variable", "Variable")));
     }
 
     private static TraceTreeSnapshotNode Node(long key)

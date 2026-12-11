@@ -419,6 +419,45 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         return collapsed;
     }
 
+    internal static List<(long Node, long Parent, bool IsRoot)> GetContainerNodes(List<TraceTreeSnapshotNode> snapshots,
+                                                                                Dictionary<long, long> owners,
+                                                                                Dictionary<long, long> splits,
+                                                                                HashSet<long> collapsedContainers)
+        => [.. snapshots.Select(n => (n.Key,
+                                      owners[n.Key],
+                                      IsContainerRoot(n) && !(splits.TryGetValue(n.Key, out var owner) && collapsedContainers.Contains(owner))))];
+
+    internal static Dictionary<long, long> GetSplitContainers(List<TraceTreeSnapshotNode> snapshots,
+                                                             Dictionary<long, long> owners,
+                                                             Dictionary<long, int> anchors,
+                                                             HashSet<long> summaries)
+    {
+        var containers = new Dictionary<long, long?>();
+
+        foreach (var snapshot in snapshots)
+        {
+            containers.TryAdd(snapshot.Key, snapshot.Container);
+        }
+
+        var splits = new Dictionary<long, long>();
+
+        foreach (var snapshot in snapshots)
+        {
+            if (snapshot is { NodePosition: TraceTreeNodePosition.Split, IsOwned: false }
+                && snapshot.Container == snapshot.Key
+                && anchors.GetValueOrDefault(snapshot.Key, -1) >= 0
+                && owners.TryGetValue(snapshot.Key, out var owner)
+                && !summaries.Contains(owner)
+                && containers.GetValueOrDefault(owner) is { } container
+                && container != snapshot.Key)
+            {
+                splits.TryAdd(snapshot.Key, container);
+            }
+        }
+
+        return splits;
+    }
+
     internal static Dictionary<(long Node, int Row), SnapshotTreeTab> GetTabRows(List<SnapshotTreeTab> tabs,
                                                                                 Dictionary<long, int> anchors,
                                                                                 Dictionary<long, long> owners)
@@ -1170,11 +1209,19 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                   .Select(n => n.Key)
                                   .ToHashSet();
 
-        var containerNodes = nodeSnapshots.Select(n => (n.Key, owners[n.Key], IsContainerRoot(n))).ToList();
-
         var tabContainers = request.Tabs.Where(t => t.IsContainer).ToDictionary(t => t.Roots[0]);
 
         var collapsedContainers = GetCollapsedContainers(nodeSnapshots, state.ToggledContainers, tabContainers.Keys);
+
+        var summaries = GetSummaries(nodeSnapshots,
+                                     c => tree.IsSummary(c, request.Fields.Templates),
+                                     state.ToggledSummaries);
+
+        var splits = GetDirection(tree, root) == QueryTreeDirection.LeftRight
+            ? GetSplitContainers(nodeSnapshots, owners, plan.Anchors, summaries)
+            : [];
+
+        var containerNodes = GetContainerNodes(nodeSnapshots, owners, splits, collapsedContainers);
 
         var (inside, moved) = QueryTreeCollapse.GetContainerCollapse(containerNodes, collapsedContainers);
 
@@ -1197,10 +1244,6 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                              linkedRows.ToLookup(r => r.Node, r => r.Row),
                                              collapsedByDefault,
                                              nodeSnapshots.Where(IsContainerRoot).ToDictionary(n => n.Key, n => n.IsContainerCollapsed));
-
-        var summaries = GetSummaries(nodeSnapshots,
-                                     c => tree.IsSummary(c, request.Fields.Templates),
-                                     state.ToggledSummaries);
 
         var items = new List<QueryTreeLayoutItem>();
 
@@ -1399,6 +1442,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         {
             TraceTreeNodePosition.Left => QueryTreeBoxPosition.Left,
             TraceTreeNodePosition.Right => QueryTreeBoxPosition.Right,
+            TraceTreeNodePosition.Split => QueryTreeBoxPosition.Split,
             _ => QueryTreeBoxPosition.Bottom
         };
 

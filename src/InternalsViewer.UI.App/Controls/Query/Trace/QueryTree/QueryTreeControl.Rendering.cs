@@ -224,6 +224,14 @@ public sealed partial class QueryTreeControl
                                        MathF.Round(view.ToY(container.Y + container.Height))),
                             Paints.Fill);
         }
+
+        foreach (var container in scene.Containers)
+        {
+            if (container.IsHeaderVertical)
+            {
+                DrawVerticalHeader(canvas, container, view);
+            }
+        }
     }
 
     private SKColor GetContainerFill(QueryTreeContainer container)
@@ -239,15 +247,15 @@ public sealed partial class QueryTreeControl
 
         foreach (var container in scene.Containers)
         {
-            if (container.Operator is not { } name)
+            if (container.Operator is not { } name || container.IsHeaderVertical)
             {
                 continue;
             }
 
             var rect = new SKRect(MathF.Round(view.ToX(container.X)),
-                                  MathF.Round(view.ToY(container.Y)),
-                                  MathF.Round(view.ToX(container.X + container.Width)),
-                                  MathF.Round(view.ToY(container.Y + QueryTreeNode.OperatorHeight)));
+                                  MathF.Round(view.ToY(container.HeaderTop)),
+                                  MathF.Round(view.ToX(container.HeaderRight)),
+                                  MathF.Round(view.ToY(container.HeaderTop + QueryTreeNode.OperatorHeight)));
 
             Paints.Fill.Color = GetContainerFill(container);
 
@@ -290,8 +298,80 @@ public sealed partial class QueryTreeControl
             }
             else if (container.Toggle is not null)
             {
-                DrawChevron(canvas, rect.Right, rect.MidY, space, 0, container.IsCollapsed ? -1 : 1, unit);
+                DrawContainerChevron(canvas, container, rect.Right, rect.MidY, space, unit);
             }
+        }
+    }
+
+    private void DrawVerticalHeader(SKCanvas canvas, QueryTreeContainer container, SceneView view)
+    {
+        var unit = view.Zoom * view.Scale;
+
+        var rect = new SKRect(MathF.Round(view.ToX(container.X)),
+                              MathF.Round(view.ToY(container.HeaderTop)),
+                              MathF.Round(view.ToX(container.X + container.Width)),
+                              MathF.Round(view.ToY(container.HeaderTop + container.HeaderHeight)));
+
+        Paints.Fill.Color = Paints.ContainerHeader;
+
+        canvas.DrawRect(rect, Paints.Fill);
+
+        var space = QueryTreeNode.ChevronSpace + ChevronMargin;
+
+        var cell = (float)QueryTreeNode.OperatorHeight * unit;
+
+        var right = rect.MidX + (float)space * unit / 2;
+
+        if (container.IsInTab)
+        {
+            DrawTabIcon(canvas, right, rect.Top + cell / 2, space, unit);
+        }
+        else if (container.Toggle is not null)
+        {
+            DrawContainerChevron(canvas, container, right, rect.Top + cell / 2, space, unit);
+        }
+
+        if (container.Operator is not { } name || NameSize * unit < MinimumTextSize * view.Scale)
+        {
+            return;
+        }
+
+        var top = rect.Top + cell;
+
+        if (container.OperatorIcon is { } icon)
+        {
+            var size = (float)QueryTreeNode.IconSize * unit;
+
+            DrawIcon(canvas, icon, rect.MidX - size / 2, top + size / 2, size);
+
+            top += size;
+        }
+
+        using var restore = new SKAutoCanvasRestore(canvas);
+
+        canvas.Translate(rect.Right, rect.Top);
+
+        canvas.RotateDegrees(90);
+
+        var header = new SKRect(top - rect.Top, 0, rect.Height, rect.Width);
+
+        if (container.Badge is { } badge)
+        {
+            header.Right = DrawContainerBadge(canvas, badge, header.Right - TextPadding * unit, header.Width * BadgeShare, header.MidY, unit);
+        }
+
+        DrawOperator(canvas, null, name, header, unit);
+    }
+
+    private void DrawContainerChevron(SKCanvas canvas, QueryTreeContainer container, float right, float middle, double space, float unit)
+    {
+        if (container.IsSubHeader)
+        {
+            DrawChevron(canvas, right, middle, space, container.IsCollapsed ? 1 : -1, 0, unit);
+        }
+        else
+        {
+            DrawChevron(canvas, right, middle, space, 0, container.IsCollapsed ? -1 : 1, unit);
         }
     }
 
@@ -1052,17 +1132,9 @@ public sealed partial class QueryTreeControl
 
         var middle = rect.MidY;
 
-        if (icon is not null && Paints.GetIcon(icon) is { CullRect: { Width: > 0, Height: > 0 } bounds } picture)
+        if (icon is not null)
         {
-            var scale = size / Math.Max(bounds.Width, bounds.Height);
-
-            var x = left + (size - bounds.Width * scale) / 2 - bounds.Left * scale;
-
-            var y = middle - size / 2 + (size - bounds.Height * scale) / 2 - bounds.Top * scale;
-
-            var matrix = SKMatrix.CreateScaleTranslation(scale, scale, x, y);
-
-            canvas.DrawPicture(picture, in matrix);
+            DrawIcon(canvas, icon, left, middle, size);
         }
 
         var textLeft = icon is null ? left : left + size + (float)QueryTreeNode.IconGap * unit;
@@ -1077,6 +1149,24 @@ public sealed partial class QueryTreeControl
                         SKTextAlign.Left,
                         Paints.OperatorFont,
                         Paints.TextPaint);
+    }
+
+    private void DrawIcon(SKCanvas canvas, string icon, float left, float middle, float size)
+    {
+        if (Paints.GetIcon(icon) is not { CullRect: { Width: > 0, Height: > 0 } bounds } picture)
+        {
+            return;
+        }
+
+        var scale = size / Math.Max(bounds.Width, bounds.Height);
+
+        var x = left + (size - bounds.Width * scale) / 2 - bounds.Left * scale;
+
+        var y = middle - size / 2 + (size - bounds.Height * scale) / 2 - bounds.Top * scale;
+
+        var matrix = SKMatrix.CreateScaleTranslation(scale, scale, x, y);
+
+        canvas.DrawPicture(picture, in matrix);
     }
 
     private float GetValueLine(QueryTreeRow row, RowColumns columns, float unit)

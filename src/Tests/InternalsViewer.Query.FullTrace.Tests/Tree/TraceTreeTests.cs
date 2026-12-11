@@ -362,7 +362,8 @@ public class TraceTreeTests
         "Record|RowsetSorted|Row",
         "Record|RowsetTopN|Row",
         "Sort Table|SORTDES",
-        "Class Text|Sort Table Page|{Name}|{Name}"
+        "Class Text|Sort Table Page|{Name}|{Name}",
+        "Class Text|Sort Table Entry|{Name}|{Name}"
     ];
 
     private static readonly string[] SwitchRules =
@@ -1275,6 +1276,39 @@ public class TraceTreeTests
         var optimizer = snapshot.Nodes.Single(n => n.Address == Table);
 
         Assert.Equal(("Column", calculation.Key, "Expr1002"), (calculation.Detail, optimizer.Parent, optimizer.Detail));
+    }
+
+    [Fact]
+    public void A_Detail_That_Only_Names_Its_Field_Has_No_Value_Length()
+    {
+        var store = Build([Block(Expression, 0xB0, 2), Block(Operator, 0x60, 1), Block(Column, 0xC8, 1), Block(Table, 0x70, 1),
+                           Block(QualifiedName, 0x20, 1), Block(Name, 0x20, 1)],
+                          [(2, Operator + 0x40, BitConverter.GetBytes(Column)),
+                           (2, Column + 0x60, BitConverter.GetBytes(Table)),
+                           (2, Table + 0x10, BitConverter.GetBytes(QualifiedName)),
+                           (2, QualifiedName + 0x08, BitConverter.GetBytes(Name)),
+                           (2, Name, [.. System.Text.Encoding.Unicode.GetBytes("Expr1002"), 0, 0]),
+                           (5, Expression + 0x10, BitConverter.GetBytes(Operator)),
+                           (20, Expression + 0x40, [1])]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Operator] = "TestProjection",
+            [Column] = "TestTextReference",
+            [Table] = "TestReference",
+            [QualifiedName] = "TestName"
+        };
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   [Compile],
+                                   [Construct(Expression, "TestExpression", 3)],
+                                   (a, _) => classes.GetValueOrDefault(a),
+                                   definition: Rules(ReferenceRules));
+
+        var column = tree.GetSnapshot(At(10)).Nodes.Single(n => n.Address == Column);
+
+        Assert.Equal(("Column", 0), (column.Detail, column.MaximumDetailLength));
     }
 
     [Fact]
@@ -3500,6 +3534,87 @@ public class TraceTreeTests
         Assert.Equal(GetKey(165), GetKey(180));
     }
 
+    private static TraceTreeFields ShowSortHeads { get; } =
+        new(new Dictionary<string, IReadOnlySet<string>> { ["SORTDES"] = new HashSet<string> { "Cursor", "Run 0" } },
+            new Dictionary<string, IReadOnlySet<string>>());
+
+    [Fact]
+    public void A_Sort_Cursor_Links_To_The_Compare_Page_Its_Entry_Is_On_And_Marks_The_Page_Current()
+    {
+        var nodes = BuildTopNSort(isRun: true, heads: [(156, "Cursor", ComparePage)]).GetSnapshot(At(160), 2, ShowSortHeads).Nodes;
+
+        var descriptor = nodes.Single(n => n.Address == SortDescriptor);
+
+        var cursor = nodes.Single(n => n.Field == "Cursor");
+
+        var compare = nodes.Single(n => n.Field == "Compare Pages");
+
+        Assert.Equal((descriptor.Key, $"0x{ComparePage:X}", "Cursor", true, true),
+                     (cursor.Parent,
+                      cursor.Name,
+                      cursor.LinkFields.GetValueOrDefault(descriptor.Key),
+                      cursor.Sources.Contains(compare.Key),
+                      compare.IsCurrent));
+    }
+
+    [Fact]
+    public void A_Compare_Page_Holding_The_Sort_Cursor_Links_To_The_Record_Page_Of_Its_Entry()
+    {
+        var nodes = BuildTopNSort(isRun: true, heads: [(156, "Cursor", ComparePage)]).GetSnapshot(At(160), 2, ShowSortHeads).Nodes;
+
+        var descriptor = nodes.Single(n => n.Address == SortDescriptor);
+
+        var compare = nodes.Single(n => n.Field == "Compare Pages");
+
+        var record = nodes.Single(n => n.Field == "Record Pages");
+
+        Assert.Equal(("Record", true), (compare.LinkFields.GetValueOrDefault(descriptor.Key), compare.Sources.Contains(record.Key)));
+    }
+
+    [Fact]
+    public void A_Sort_Run_Links_To_The_Compare_Page_Its_Head_Is_On_Without_Marking_The_Page_Current()
+    {
+        var nodes = BuildTopNSort(isRun: true, heads: [(156, "Run", ComparePage + 0x28)]).GetSnapshot(At(160), 2, ShowSortHeads).Nodes;
+
+        var descriptor = nodes.Single(n => n.Address == SortDescriptor);
+
+        var run = nodes.Single(n => n.Field == "Run 0");
+
+        var compare = nodes.Single(n => n.Field == "Compare Pages");
+
+        Assert.Equal(("Run 0", true, false, 0),
+                     (run.LinkFields.GetValueOrDefault(descriptor.Key),
+                      run.Sources.Contains(compare.Key),
+                      compare.IsCurrent,
+                      compare.Links.Count));
+    }
+
+    [Fact]
+    public void A_Sort_Cursor_Shows_No_Address_Row_Beside_Its_Link_And_Starts_Off()
+    {
+        var tree = BuildTopNSort(isRun: true, heads: [(156, "Cursor", ComparePage)]);
+
+        var descriptor = tree.GetSnapshot(At(160), 2, ShowSortHeads).Nodes.Single(n => n.Address == SortDescriptor);
+
+        var unselected = tree.GetSnapshot(At(160), 2).Nodes;
+
+        Assert.Equal((false, false), (descriptor.Properties.Any(p => p.Name == "Cursor"), unselected.Any(n => n.Field == "Cursor")));
+    }
+
+    [Fact]
+    public void A_Sort_Cursor_Keeps_Its_Row_With_No_Line_Once_It_Leaves_The_Compare_Pages()
+    {
+        var nodes = BuildTopNSort(isRun: true, heads: [(156, "Cursor", ComparePage), (175, "Cursor", 0)])
+                    .GetSnapshot(At(180), 2, ShowSortHeads)
+                    .Nodes;
+
+        var cursor = nodes.Single(n => n.Field == "Cursor");
+
+        var compare = nodes.Single(n => n.Field == "Compare Pages");
+
+        Assert.Equal((true, 0, false, 0), (cursor.IsEmpty, cursor.Sources.Count, compare.IsCurrent, compare.Sources.Count));
+    }
+
     [Fact]
     public void A_Sort_Insert_Feeds_The_Record_Pages_Of_Its_Sort_From_The_Column_The_Store_Writes()
     {
@@ -3712,7 +3827,10 @@ public class TraceTreeTests
                                definition: Rules([.. RunStageRules, .. ScanRules, .. SortRules]));
     }
 
-    private static TraceTree BuildTopNSort(ulong? pagesFreedAt = null, bool isRun = false, ulong? lowerPageAt = null)
+    private static TraceTree BuildTopNSort(ulong? pagesFreedAt = null,
+                                           bool isRun = false,
+                                           ulong? lowerPageAt = null,
+                                           (ulong At, string Field, ulong Entry)[]? heads = null)
     {
         const ulong LowerPage = SortPage - 0x1000;
 
@@ -3730,7 +3848,10 @@ public class TraceTreeTests
                            (151, RecordAddress, [0x10]),
                            (152, ComparePage + GetOffset("SortEntry", "Record"), BitConverter.GetBytes(RecordAddress)),
                            (154, Rowset + GetOffset("RowsetTopN", "Row"), BitConverter.GetBytes(RecordAddress)),
-                           .. lowerPageAt is { } written ? [(written + 1, LowerPage, [0x10])] : Array.Empty<(ulong, ulong, byte[])>()],
+                           .. lowerPageAt is { } written ? [(written + 1, LowerPage, [0x10])] : Array.Empty<(ulong, ulong, byte[])>(),
+                           .. (heads ?? []).Select(h => (h.At,
+                                                         SortDescriptor + GetOffset("SORTDES", h.Field),
+                                                         BitConverter.GetBytes(h.Entry)))],
                           owners: [0, 0, Iterator, Iterator, Iterator, Iterator, .. lowerPageAt is null ? [] : new[] { Iterator }]);
 
         Dictionary<ulong, string> classes = new()
@@ -6540,6 +6661,7 @@ public class TraceTreeTests
     [Theory]
     [InlineData("Position:Right", TraceTreeNodePosition.Right)]
     [InlineData("Position:Left", TraceTreeNodePosition.Left)]
+    [InlineData("Position:Split", TraceTreeNodePosition.Split)]
     [InlineData("On", TraceTreeNodePosition.Bottom)]
     public void An_Object_Takes_The_Position_The_Field_That_Leads_To_It_Names(string rule, TraceTreeNodePosition expected)
     {

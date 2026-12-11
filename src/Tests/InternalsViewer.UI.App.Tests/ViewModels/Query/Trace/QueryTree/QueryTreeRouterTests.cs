@@ -348,7 +348,7 @@ public class QueryTreeRouterTests
     }
 
     [Fact]
-    public void A_Link_From_The_Same_Row_Into_Another_Node_Branches_Off_The_First_Just_Outside_It()
+    public void A_Link_From_The_Same_Row_Into_Another_Node_Forks_Off_The_First_Within_A_Stalk_Of_The_Row()
     {
         var (source, first, second) = (Node(1, 0, 0, 60), Node(2, 400, 200), Node(3, 400, 320));
 
@@ -360,9 +360,10 @@ public class QueryTreeRouterTests
 
         var branch = router.Route(Link(source, 0, second), source, second)!;
 
-        Assert.Equal((trunk.Path[0].X1, trunk.Path[0].Y1), (branch.Path[0].X1, branch.Path[0].Y1));
+        var fork = branch.Lines[0];
 
-        Assert.All(branch.Lines, l => Assert.InRange(Math.Min(l.X1, l.X2), second.X - 24, second.X));
+        Assert.Equal(((trunk.Path[0].X1, trunk.Path[0].Y1), true),
+                     ((branch.Path[0].X1, branch.Path[0].Y1), fork.X1 - (source.X + source.Width) <= QueryTreeRouter.StalkLength));
     }
 
     [Theory]

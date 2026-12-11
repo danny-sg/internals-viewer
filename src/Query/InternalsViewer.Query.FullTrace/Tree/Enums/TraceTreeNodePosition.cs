@@ -4,5 +4,6 @@ public enum TraceTreeNodePosition
 {
     Bottom,
     Left,
-    Right
+    Right,
+    Split
 }

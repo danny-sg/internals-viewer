@@ -146,6 +146,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             LinkSortInserts();
 
+            LinkSortEntries();
+
             ValueFromPaths();
 
             MarkHolders();
@@ -1860,6 +1862,43 @@ internal abstract partial class TraceTreeSnapshotBuilder
                     page.Sources.AddRange(columns);
 
                     page.IsFed = true;
+                }
+            }
+        }
+
+        private void LinkSortEntries()
+        {
+            foreach (var (key, (field, entry)) in SortEntries)
+            {
+                if (!Items.TryGetValue(key, out var head)
+                    || !Items.TryGetValue(head.Parent, out var descriptor)
+                    || GetComparePage(entry) is not { } page
+                    || !Items.TryGetValue(page.Key, out var comparePage))
+                {
+                    continue;
+                }
+
+                head.Sources.Add(comparePage.Key);
+
+                AddLink(head, descriptor.Key, field.Name);
+
+                if (field != Layout.SortDescriptor.CursorField)
+                {
+                    continue;
+                }
+
+                comparePage.IsCurrent = true;
+
+                var recordField = Layout.SortEntry.RecordField;
+
+                if (Memory.TryRead(entry + (ulong)recordField.Offset, out ulong record)
+                    && GetBlock(record) is >= 0 and var block
+                    && RecordPages.TryGetValue(Tree.Store.Blocks[block].Address, out var recordPage)
+                    && Items.ContainsKey(recordPage))
+                {
+                    comparePage.Sources.Add(recordPage);
+
+                    AddLink(comparePage, descriptor.Key, recordField.Name);
                 }
             }
         }

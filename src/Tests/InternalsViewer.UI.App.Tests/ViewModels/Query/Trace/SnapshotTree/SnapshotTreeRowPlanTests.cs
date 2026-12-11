@@ -172,6 +172,33 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void An_Item_That_Only_Names_Its_Field_Until_It_Holds_A_Value_Keeps_The_Length_Of_Its_Values()
+    {
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "VariableRow"),
+                                              Node(2, 1, Embedded, "CXVariant", "Variable", 0) with
+                                              {
+                                                  Detail = "Variable",
+                                                  MaximumDetailLength = 4
+                                              },
+                                              Node(3, 1, Embedded, "CXVariant", "Variable", 1) with
+                                              {
+                                                  Detail = "Variable",
+                                                  MaximumDetailLength = 11
+                                              }],
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Detail = n.Detail,
+                                                 MaximumDetailLength = n.MaximumDetailLength,
+                                                 Depth = depth
+                                             });
+
+        Assert.Equal("0|CXVariant||4; 1|CXVariant||11",
+                     string.Join("; ", plan.Rows[1].Select(r => $"{r.Index}|{r.Name}|{r.Detail}|{r.MaximumDetailLength}")));
+    }
+
+    [Fact]
     public void A_List_Shows_An_Embedded_Item_In_Place_Among_Its_Other_Items()
     {
         var plan = Build(Node(1, -1, Linked, "CValSwitch") with

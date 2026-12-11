@@ -14,7 +14,7 @@ The tree covers the query's run, from the moment it starts to its last row. Its 
 
 ## Reading the tree
 
-- **Containers** - the objects of one plan operator sit together in a shaded container, headed with the operator's icon and name and marked **Operator**. The rowset an operator reads through has a container of its own, marked **Storage Engine**, holding the storage engine objects it uses.
+- **Containers** - the objects of one plan operator sit together in a shaded container, headed with the operator's icon and name and marked **Operator**. The rowset an operator reads through takes the right half of the operator's container, under a header of its own marked **Storage Engine**, and holds the storage engine objects it uses. The chevron on that header folds the half to a narrow strip with its name running down it. The chevron on the operator's header collapses the whole operator, its rowset included.
 - **Boxes** - one for each engine object, headed with its class or what it is. Each row is a field and its value. A page reads as its file and page, such as `1:400`, and a record as its page and slot.
 - **Embedded objects** - an object that reads as a property of its owner, such as a buffer and its page, or the key a search is looking for, is drawn inside its owner's box rather than as a box of its own.
 - **Shared objects** - an object that two operators both use, such as the buffer for a page two seeks read, is drawn once outside their containers, and each links to it.

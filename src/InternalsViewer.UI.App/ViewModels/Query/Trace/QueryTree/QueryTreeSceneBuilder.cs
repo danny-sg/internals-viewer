@@ -20,6 +20,8 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
 
     public Dictionary<long, QueryTreeContainer> Containers { get; } = [];
 
+    public List<(long Left, long Right)> Splits { get; init; } = [];
+
     public void Clear()
     {
         Lines.Clear();
@@ -41,6 +43,11 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         foreach (var members in Nodes.Where(n => n.Panel is not null).GroupBy(n => n.Panel!.Value))
         {
             Containers.TryAdd(members.Key, CreateContainer(members, true));
+        }
+
+        foreach (var (left, right) in Splits)
+        {
+            JoinSplit(left, right);
         }
     }
 
@@ -115,6 +122,35 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
                                       root?.IsContainerInTab == true,
                                       isPanel ? null : root?.ContainerBadge,
                                       isPanel ? null : root?.ContainerWatch);
+    }
+
+    private void JoinSplit(long left, long right)
+    {
+        if (!Containers.TryGetValue(left, out var first) || !Containers.TryGetValue(right, out var second))
+        {
+            return;
+        }
+
+        var top = Math.Min(first.Y, second.Y);
+
+        var bottom = Math.Max(first.Y + first.Height, second.Y + second.Height);
+
+        var seam = first.X + first.Width;
+
+        var start = Math.Min(second.X, seam);
+
+        var end = second.X + second.Width;
+
+        Containers[left] = first with { Y = top, Height = bottom - top, HeaderWidth = end - first.X };
+
+        Containers[right] = second with
+        {
+            X = start,
+            Y = top,
+            Width = end - start,
+            Height = bottom - top,
+            IsSubHeader = first.Operator is not null
+        };
     }
 
     private static (long X, long Y) GetPoint(double x, double y) => ((long)Math.Round(x * 2), (long)Math.Round(y * 2));

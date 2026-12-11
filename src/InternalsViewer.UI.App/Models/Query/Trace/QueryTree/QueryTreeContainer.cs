@@ -18,4 +18,15 @@ public readonly record struct QueryTreeContainer(long Node,
                                                  Action? OpenTab = null,
                                                  bool IsInTab = false,
                                                  QueryTreeBadge? Badge = null,
-                                                 QueryTreeWatch? Watch = null);
+                                                 QueryTreeWatch? Watch = null,
+                                                 double? HeaderWidth = null,
+                                                 bool IsSubHeader = false)
+{
+    public double HeaderTop => IsSubHeader ? Y + QueryTreeNode.OperatorHeight : Y;
+
+    public double HeaderHeight => IsHeaderVertical ? Height - QueryTreeNode.OperatorHeight : QueryTreeNode.OperatorHeight;
+
+    public double HeaderRight => X + (HeaderWidth ?? Width);
+
+    public bool IsHeaderVertical => IsSubHeader && IsCollapsed;
+}

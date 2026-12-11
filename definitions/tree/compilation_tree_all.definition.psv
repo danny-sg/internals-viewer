@@ -146,6 +146,11 @@ Version|All
 #     the object Field leads to sits on Side of its owner. Bottom, the default, hangs it below. Left and Right put it in
 #     a column beside the owner and everything below it, level with the row for Field, such as the HoBt a data set
 #     session reads. With Container it stays in the owner's container, which widens to hold the column.
+#     In a Left Right layout, Split puts an object that starts a container against the right edge of the container its
+#     owner is in, level with the row for Field, and gives the two containers one top and one bottom, so they read as one
+#     box split in two, such as an operator and the rowset it reads. The owner's header runs across both, with the
+#     object's container title below it on the right. That title folds its half to a strip, and collapsing the owner's
+#     container hides both. Anything else beside the owner moves out past it. Anywhere else Split is the same as Bottom.
 #   Property, Property:<Replaces>
 #     a box for an object of Class, or of a class derived from it, lists Field and its value as a row, above the rows for
 #     the fields it links from. Use it for a value worth reading on the box itself, such as a plan object's Node Id.
@@ -694,10 +699,10 @@ Field|CQScanRangeNew|Range Enumerator|Own,Collapse,Container
 Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link,Bottom Right
 Field|CQScanRowsetNew|Row Bindings|Own,Collapse,Optional
 Field|CQScanRowsetNew|Client Row|Own,Skip:Query Run,Object Link
-Field|CQScanRowsetNew|Rowset|On
-Field|CQScanSortNew|Rowset|Own,Right,Container
+Field|CQScanRowsetNew|Rowset|On,Position:Split
 Field|CQScanSortNew|Push Row Executor|Own,Right,Collapse,Container
 Field|CQScanSortNew|First Row Executor|Own,Right,Collapse,Container
+Field|CQScanSortNew|First Row Staging Executor|Own,Right,Collapse,Container
 Field|CQScanStreamAggregateNew|First Row Executor|On,Own,Right,Container
 Field|CQScanStreamAggregateNew|Aggregate Executor|On,Own,Right,Container
 Field|CQScanStreamAggregateNew|Count|On,Embed
@@ -810,8 +815,8 @@ Field|RowsetNewSS|Predicate|Collapse,Container
 Field|RowsetNewSS|Row|Own,Container
 Field|RowsetNewSS|First Accessor|Optional
 Field|RowsetNewSS|Last Accessor|Optional
-Field|RowsetSorted|Sort Descriptor|Own
-Field|RowsetTopN|Top N Descriptor|Own
+Field|RowsetSorted|Sort Descriptor|Own,Container
+Field|RowsetTopN|Top N Descriptor|Own,Container
 Field|RowsetWorkTableSSOptimized|Row Cache|On,Own,Container
 Field|SEBindings|Column Bindings|Skip
 Field|SEBindings|Key Value|Property
@@ -820,7 +825,7 @@ Field|SearchInfo|Is Key Found|Property
 Field|SearchInfo|Last Compared Key|Property
 Field|SROCache|Row Length|Property
 Field|SingleColAccessor|Bindings|Own
-Field|TOPNDES|Sort Descriptor|Own
+Field|TOPNDES|Sort Descriptor|Own,Container
 Run Values|CEsExec|Program|Operand Values|Operands|Direct Values
 Row Value|CValXVarTable|Slot|Index|Row Context|CXVariant|Variable
 Row Value|CValXVarTableRow|Slot||Row Context|CXVariant|Variable
@@ -862,6 +867,8 @@ Shared|XDES
 Container|CQScanProfileNew||||Operator|Execution
 Container|CQScanLightProfileNew||||Operator|Execution
 Container|RowsetNewSS|{Value?'Rowset'}|#FCF0F0|Database|Storage Engine|Storage
+Container|RowsetSorted|Sort Table|#FCF0F0|Database|Storage Engine|Storage
+Container|RowsetTopN|Sort Table|#FCF0F0|Database|Storage Engine|Storage
 Container Fields|CQScanNew
 Hide Badge|Storage Engine
 Current Call|CXStmtSelect
@@ -954,6 +961,7 @@ Class Text|Prefetch Buffer Slot|{Name}|{Value}
 Class Text|Evaluation Stack Slot|{Name}|{Value}
 Class Text|Hash Table Page|{Name}|{Name}
 Class Text|Sort Table Page|{Name}|{Name}
+Class Text|Sort Table Entry|{Name}|{Name}
 Class Text|CHashWorkfilePartitionInstance|Partition {Index}|
 Class Text|ColumnBinding|{Value?Ordinal}|{Type}
 Headings|CXCodeInst|Handler|Operand|Stack
@@ -1005,5 +1013,4 @@ Arguments|BlContainsStrStr|String,Pattern,Escape
 Arguments|StrLikeRangeStartStr|Pattern,Escape
 Arguments|StrLikeRangeEndStr|Pattern,Escape
 Arguments|I4LikeRangeInfoStr|Pattern,Escape
-Align|RowsetNewSS|Storage Engine
 Headings|ColumnBinding|Column|Type|Offset|{Record Offset}

@@ -80,6 +80,12 @@ public class QueryTreeLayoutSceneTests
         => Assert.InRange(GetNames().Sum(n => CountSteps(Build(n, direction), ReadLinks(n))), 0, budget);
 
     [Theory]
+    [InlineData(QueryTreeDirection.TopDown, 49_500)]
+    [InlineData(QueryTreeDirection.LeftRight, 87_600)]
+    public void Detours_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(QueryTreeDirection direction, int budget)
+        => Assert.InRange(GetNames().Sum(n => GetDetour(Build(n, direction), ReadLinks(n))), 0, budget);
+
+    [Theory]
     [InlineData(QueryTreeDirection.TopDown, 1)]
     [InlineData(QueryTreeDirection.LeftRight, 0)]
     public void Different_Routes_Rarely_Run_Closer_Together_Than_A_Lane(QueryTreeDirection direction, int budget)
@@ -211,6 +217,16 @@ public class QueryTreeLayoutSceneTests
                && IsHorizontal(lines[index + 1]) != isHorizontal
                && IsHorizontal(lines[index + 3]) != isHorizontal
                && Math.Sign(GetDelta(lines[index])) == Math.Sign(GetDelta(lines[index + 2]));
+    }
+
+    private static double GetDetour(QueryTreeScene scene, HashSet<(long Source, int Row, long Target)> links)
+        => scene.Connections.Where(c => links.Contains((c.Source, c.Row, c.Target))).Sum(GetDetour);
+
+    private static double GetDetour(QueryTreeConnection connection)
+    {
+        var (start, end) = (connection.Lines[0], connection.Lines[^1]);
+
+        return connection.Lines.Sum(GetLength) - Math.Abs(end.X2 - start.X1) - Math.Abs(end.Y2 - start.Y1);
     }
 
     private static double GetDelta(QueryTreeLine line) => IsHorizontal(line) ? line.X2 - line.X1 : line.Y2 - line.Y1;

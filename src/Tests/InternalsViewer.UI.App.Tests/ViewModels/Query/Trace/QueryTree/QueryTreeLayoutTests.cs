@@ -535,6 +535,69 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void Links_From_A_Row_Share_No_More_Than_A_Stalk_Of_Its_Line_To_Another_Node_And_Never_Turn_Back_Up()
+    {
+        static QueryTreeRow Row(string name, bool isRight = false) => new() { Name = name, IsRight = isRight };
+
+        static QueryTreeNode Executor(long id)
+            => new() { Id = id, Name = "CEsExec", Detail = string.Empty, Container = 1, Rows = [Row("Program")] };
+
+        var profile = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "CQScanProfileNew",
+            Detail = string.Empty,
+            Container = 1,
+            Operator = "Stream Aggregate",
+            Rows = [Row("Inputs")]
+        };
+
+        var aggregate = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "CQScanStreamAggregateNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows =
+            [
+                Row("Inputs"),
+                Row("First Row Executor", true),
+                Row("Aggregate Executor", true),
+                Row("Count"),
+                Row("Variable Table", true)
+            ]
+        };
+
+        var variables = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "VariableRow",
+            Detail = string.Empty,
+            Container = 1,
+            IsBottomRight = true,
+            Rows = [new QueryTreeRow { Name = "Variable", Detail = "0 CXVariant Row Id: 100 Value: 0x0000000000000000 Type" }]
+        };
+
+        var scene = Build([new(profile, -1),
+                           new(aggregate, 1, 0, IsOwned: true),
+                           new(variables, 2, 4, IsOwned: true),
+                           new(Executor(4), 2, 2, IsOwned: true),
+                           new(Executor(5), 2, 1, IsOwned: true)],
+                          links: [new(2, 1, 3), new(2, 2, 3), new(2, 2, 3, TargetRow: 0)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var executors = scene.Connections.Where(c => c.Target is 4 or 5).SelectMany(c => c.Lines).ToList();
+
+        var links = scene.Connections.Where(c => c.Target == 3 && c.Row is 1 or 2).ToList();
+
+        var shared = links.Max(c => c.Lines.Sum(l => executors.Where(e => RunAlong(l, e)).Sum(e => GetOverlap(l, e))));
+
+        var rising = links.Sum(c => c.Lines.Count(l => l.Y2 < l.Y1 - 0.5));
+
+        Assert.Equal((true, 0), (shared <= QueryTreeRouter.StalkLength, rising));
+    }
+
+    [Fact]
     public void A_Link_Goes_Round_A_Branch_Rather_Than_Cross_Its_Line()
     {
         List<QueryTreeLayoutItem> items = [Item(0, -1), Item(1, 0), Item(2, 0), Item(3, 0), Item(4, 1), Item(5, 2), Item(6, 5)];
@@ -932,6 +995,19 @@ public class QueryTreeLayoutTests
             : Math.Abs(first.X1 - second.X1) < 1 && Shares(first.Y1, first.Y2, second.Y1, second.Y2);
     }
 
+    private static double GetOverlap(QueryTreeLine first, QueryTreeLine second)
+    {
+        var isHorizontal = Math.Abs(first.Y1 - first.Y2) < 0.5;
+
+        var (start, end) = isHorizontal ? GetSpan(first.X1, first.X2) : GetSpan(first.Y1, first.Y2);
+
+        var (otherStart, otherEnd) = isHorizontal ? GetSpan(second.X1, second.X2) : GetSpan(second.Y1, second.Y2);
+
+        return Math.Max(0, Math.Min(end, otherEnd) - Math.Max(start, otherStart));
+    }
+
+    private static (double Low, double High) GetSpan(double first, double second) => (Math.Min(first, second), Math.Max(first, second));
+
     private static bool IsOnEdge(double x, double y, QueryTreeNode node)
     {
         var (right, bottom) = (node.X + node.Width, node.Y + node.Height);
@@ -949,6 +1025,78 @@ public class QueryTreeLayoutTests
 
     private static bool Overlaps(double x, double y, double width, double height, QueryTreeContainer container)
         => x < container.X + container.Width && container.X < x + width && y < container.Y + container.Height && container.Y < y + height;
+
+    private static (QueryTreeNode Profile, QueryTreeNode Scan, QueryTreeNode Rowset, QueryTreeNode Session) GetSplitRowset(
+        params string[] rows)
+    {
+        var profile = new QueryTreeNode { Id = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
+
+        var scan = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "CQScanRangeNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [.. (rows.Length > 0 ? rows : ["Rowset", "Range Enumerator"]).Select(r => new QueryTreeRow { Name = r })]
+        };
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Container = 3,
+            Rows = [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode
+        {
+            Id = 4,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Container = 3,
+            Rows = [new QueryTreeRow { Name = "Row Scanner" }, new QueryTreeRow { Name = "Key Range" }]
+        };
+
+        return (profile, scan, rowset, session);
+    }
+
+    private static (QueryTreeNode Profile, QueryTreeNode Scan, QueryTreeNode Rowset, QueryTreeNode Session) GetSplitOperator(
+        bool isFolded = false)
+    {
+        var profile = new QueryTreeNode { Id = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1, Operator = "Index Seek" };
+
+        var scan = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "CQScanRangeNew",
+            Detail = string.Empty,
+            Container = 1,
+            Rows = [new QueryTreeRow { Name = "Rowset" }, new QueryTreeRow { Name = "Range Enumerator" }]
+        };
+
+        var rowset = new QueryTreeNode
+        {
+            Id = 3,
+            Name = "RowsetNewSS",
+            Detail = string.Empty,
+            Container = 3,
+            Operator = "Heap Table",
+            IsContainerCollapsed = isFolded,
+            Rows = isFolded ? [] : [new QueryTreeRow { Name = "Data Set Session" }]
+        };
+
+        var session = new QueryTreeNode
+        {
+            Id = 4,
+            Name = "IndexDataSetSession",
+            Detail = string.Empty,
+            Container = 3,
+            Rows = [new QueryTreeRow { Name = "Row Scanner" }]
+        };
+
+        return (profile, scan, rowset, session);
+    }
 
     private static (QueryTreeNode Profile, QueryTreeNode Scan, QueryTreeNode Enumerator, QueryTreeNode Buffer) GetPrefetchContainer(
         string slotName)
@@ -1870,6 +2018,150 @@ public class QueryTreeLayoutTests
         var others = scene.Nodes.Where(n => n != rowset).ToList();
 
         Assert.True(others.All(n => rowset.X >= n.X + n.Width + QueryTreeLayout.ColumnGap));
+    }
+
+    [Fact]
+    public void A_Split_Container_Meets_The_Container_Of_Its_Owner_With_One_Top_And_Bottom()
+    {
+        var (profile, scan, rowset, session) = GetSplitRowset();
+
+        var scene = Build([new(profile, -1),
+                           new(scan, 1, IsOwned: true),
+                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(session, 3, 0, IsOwned: true)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var left = scene.Containers.Single(c => c.Node == 1);
+
+        var right = scene.Containers.Single(c => c.Node == 3);
+
+        Assert.Equal((left.X + left.Width, left.Y, left.Height), (right.X, right.Y, right.Height));
+    }
+
+    [Fact]
+    public void A_Split_Box_Is_Level_With_The_Row_That_Leads_To_It()
+    {
+        var (profile, scan, rowset, session) = GetSplitRowset();
+
+        var scene = Build([new(profile, -1),
+                           new(scan, 1, IsOwned: true),
+                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(session, 3, 0, IsOwned: true)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 3).Lines;
+
+        var container = scene.Containers.Single(c => c.Node == 1);
+
+        Assert.Equal((1, lines[0].Y1, true),
+                     (lines.Count, lines[0].Y2, rowset.X > container.X + container.Width));
+    }
+
+    [Fact]
+    public void Boxes_Beside_The_Owner_Of_A_Split_Start_Past_The_Split_Container()
+    {
+        var (profile, sort, rowset, session) = GetSplitRowset("Rowset", "Inputs");
+
+        var input = new QueryTreeNode { Id = 5, Name = "CQScanProfileNew", Detail = string.Empty, Container = 5 };
+
+        var scene = Build([new(profile, -1),
+                           new(sort, 1, IsOwned: true),
+                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(session, 3, 0, IsOwned: true),
+                           new(input, 2, 1)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var split = scene.Containers.Single(c => c.Node == 3);
+
+        Assert.True(scene.Containers.Single(c => c.Node == 5).X > split.X + split.Width);
+    }
+
+    [Fact]
+    public void A_Link_From_Below_The_Split_Row_Goes_Around_The_Split_Boxes()
+    {
+        var (profile, sort, rowset, session) = GetSplitRowset("Rowset", "Push Row Executor", "Inputs");
+
+        var input = new QueryTreeNode { Id = 5, Name = "CQScanProfileNew", Detail = string.Empty, Container = 5 };
+
+        var buffer = new QueryTreeNode
+        {
+            Id = 6,
+            Name = "Prefetch Buffer",
+            Detail = string.Empty,
+            Container = 5,
+            Rows = [new QueryTreeRow { Name = "Column 1" }, new QueryTreeRow { Name = "Column 2" }]
+        };
+
+        var scene = Build([new(profile, -1),
+                           new(sort, 1, IsOwned: true),
+                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(session, 3, 0, IsOwned: true),
+                           new(input, 2, 2),
+                           new(buffer, 5, IsOwned: true)],
+                          links: [new(2, 1, 6, TargetRow: 0)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 6).Lines;
+
+        Assert.DoesNotContain(lines, l => IsThrough(l, rowset) || IsThrough(l, session));
+    }
+
+    [Fact]
+    public void The_Operator_Header_Spans_A_Split_And_The_Storage_Header_Sits_Below_It()
+    {
+        var (profile, scan, rowset, session) = GetSplitOperator();
+
+        var scene = Build([new(profile, -1),
+                           new(scan, 1, IsOwned: true),
+                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(session, 3, 0, IsOwned: true)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var left = scene.Containers.Single(c => c.Node == 1);
+
+        var right = scene.Containers.Single(c => c.Node == 3);
+
+        Assert.Equal((right.X + right.Width, true, left.Y + QueryTreeNode.OperatorHeight),
+                     (left.HeaderRight, right.IsSubHeader, right.HeaderTop));
+    }
+
+    [Fact]
+    public void A_Folded_Split_Is_A_Strip_As_Wide_As_A_Header_And_As_Tall_As_Its_Operator()
+    {
+        var (profile, scan, rowset, _) = GetSplitOperator(true);
+
+        var scene = Build([new(profile, -1),
+                           new(scan, 1, IsOwned: true),
+                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var left = scene.Containers.Single(c => c.Node == 1);
+
+        var right = scene.Containers.Single(c => c.Node == 3);
+
+        Assert.Equal((left.X + left.Width, QueryTreeNode.OperatorHeight, left.Height, true, true),
+                     (right.X,
+                      right.Width,
+                      right.Height,
+                      right.IsHeaderVertical,
+                      rowset.X >= right.X && rowset.X + rowset.Width <= right.X + right.Width));
+    }
+
+    [Fact]
+    public void A_Split_Box_Outside_A_Container_Is_Placed_Beside_Its_Owner()
+    {
+        var (_, scan, rowset, session) = GetSplitRowset();
+
+        scan.Container = null;
+
+        var scene = Build([new(scan, -1),
+                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(session, 3, 0, IsOwned: true)],
+                          direction: QueryTreeDirection.LeftRight);
+
+        var right = scene.Containers.Single(c => c.Node == 3);
+
+        Assert.True(right.X >= scan.X + scan.Width + QueryTreeLayout.ColumnGap);
     }
 
     [Fact]

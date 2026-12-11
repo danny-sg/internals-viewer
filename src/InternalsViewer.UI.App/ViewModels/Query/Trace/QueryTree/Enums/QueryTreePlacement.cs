@@ -7,5 +7,6 @@ internal enum QueryTreePlacement
     Below,
     Near,
     Output,
-    Corner
+    Corner,
+    Split
 }

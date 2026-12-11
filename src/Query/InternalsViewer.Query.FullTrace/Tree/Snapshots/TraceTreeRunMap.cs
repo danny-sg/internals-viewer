@@ -45,7 +45,8 @@ internal sealed class TraceTreeRunMap(bool isRun = true)
 
             var (title, detail) = TextLengths.GetValueOrDefault(node.Key);
 
-            TextLengths[node.Key] = (Math.Max(title, GetLength(node.Title)), Math.Max(detail, GetLength(node.Detail)));
+            TextLengths[node.Key] = (Math.Max(title, GetLength(node.Title)),
+                                     Math.Max(detail, GetLength(GetValueDetail(node.Detail, node.Field))));
 
             if (node.Detail.Length > 0 && node.Detail != node.Field)
             {
@@ -66,10 +67,14 @@ internal sealed class TraceTreeRunMap(bool isRun = true)
     public string GetDetail(long key, string detail, string? field)
         => detail == field && TextLengths.ContainsKey(key) && !ValueDetails.Contains(key) ? string.Empty : detail;
 
-    public int GetDetailLength(long key, string detail)
-        => TextLengths.TryGetValue(key, out var lengths)
-            ? Math.Max(GetLength(detail), ValueDetails.Contains(key) ? lengths.Detail : 0)
-            : GetUnsurveyedLength(detail);
+    public int GetDetailLength(long key, string detail, string? field)
+    {
+        var value = GetValueDetail(detail, field);
+
+        return TextLengths.TryGetValue(key, out var lengths)
+            ? Math.Max(GetLength(value), ValueDetails.Contains(key) ? lengths.Detail : 0)
+            : GetUnsurveyedLength(value);
+    }
 
     private List<TraceTreeProperty> Pad(Dictionary<long, List<TraceTreeProperty>> templateMap,
                                         Dictionary<(long Key, string Name, int Index), int> lengths,
@@ -150,6 +155,8 @@ internal sealed class TraceTreeRunMap(bool isRun = true)
         };
 
     private int GetUnsurveyedLength(string text) => IsRun ? 0 : GetLength(text);
+
+    private static string GetValueDetail(string detail, string? field) => detail == field ? string.Empty : detail;
 
     private static int GetLength(string text) => text.AsSpan().TrimEnd().Length;
 }

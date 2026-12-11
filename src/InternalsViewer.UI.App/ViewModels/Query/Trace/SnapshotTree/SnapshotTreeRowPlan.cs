@@ -206,8 +206,6 @@ internal sealed class SnapshotTreeRowPlan
             if (rows[index].Depth == rows[first].Depth && rows[index].Detail == field)
             {
                 rows[index].Detail = string.Empty;
-
-                rows[index].MaximumDetailLength = 0;
             }
         }
     }
