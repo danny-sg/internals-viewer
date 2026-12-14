@@ -100,6 +100,19 @@ internal static class TimelineRulerLayout
         return false;
     }
 
+    public static (double From, double To)? GetZoomRange(TimelineRulerState state,
+                                                         TimelineRulerArea area,
+                                                         double fromX,
+                                                         double toX,
+                                                         double minimumWidth)
+    {
+        var left = Math.Clamp(Math.Min(fromX, toX), area.Left, area.Right);
+
+        var right = Math.Clamp(Math.Max(fromX, toX), area.Left, area.Right);
+
+        return right - left < minimumWidth ? null : (GetValue(state, area, left), GetValue(state, area, right));
+    }
+
     public static (float Left, float Right) GetMarkPixels(float start, float end)
     {
         var left = MathF.Floor(start);

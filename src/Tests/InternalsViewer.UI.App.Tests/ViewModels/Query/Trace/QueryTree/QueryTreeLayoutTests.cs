@@ -3576,6 +3576,27 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void The_Rows_Of_An_Object_Nested_In_A_List_Start_Beside_Its_Index_So_The_Index_Runs_Down_Beside_Them()
+    {
+        var node = new QueryTreeNode
+        {
+            Id = 0,
+            Name = "CEsExec",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Index = "0", Label = "Operand Values", Name = "CValOdsRow", Detail = "Row", Depth = 1 },
+                    new QueryTreeRow { Index = "1", Name = "CValSwitch", Detail = "CValSwitch", Depth = 1, IsElementTitle = true },
+                    new QueryTreeRow { Name = "Selector", Detail = "0", Depth = 2 },
+                    new QueryTreeRow { Index = "0", Label = "Values", Name = "CValConstXVar", Detail = "260", Depth = 3 }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var columns = measurer.GetRowColumns(node, new SKRect(0, 0, 1000, 0), 1);
+
+        Assert.Equal((columns.Starts[1], columns.GetIndexLine(1)), (columns.Lefts[2], columns.GetLeftLine(2)));
+    }
+
+    [Fact]
     public void A_Table_Heading_With_No_Name_Is_Never_Written_Upright()
     {
         var node = new QueryTreeNode

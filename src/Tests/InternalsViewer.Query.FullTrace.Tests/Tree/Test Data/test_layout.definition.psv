@@ -142,6 +142,7 @@ TestAlias|Index|0x70|8|Text||
 Base|TestSwitchScan|TestIterator
 Size|TestSwitchScan|0x200
 TestSwitchScan|Switch|0x1E0|8|*TestValueSwitch||
+TestSwitchScan|Current Input|0x138|4|Number||
 Base|TestValueSwitch|CVal
 TestValueSwitch|Values|0x08|8|**CVal[]||
 TestValueSwitch|Selector|0x10|8|Pointer||

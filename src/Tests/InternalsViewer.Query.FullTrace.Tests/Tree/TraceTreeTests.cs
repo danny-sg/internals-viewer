@@ -3616,6 +3616,46 @@ public class TraceTreeTests
     }
 
     [Fact]
+    public void A_Page_A_Compare_Entry_Points_Into_Is_A_Record_Page_Of_The_Sort_When_The_Trace_Tracked_No_Page_There()
+    {
+        var nodes = BuildTopNSort(isRun: true, isRecordPageTracked: false).GetSnapshot(At(160), 2).Nodes;
+
+        var descriptor = nodes.Single(n => n.Address == SortDescriptor);
+
+        var record = nodes.Single(n => n.Field == "Record Pages");
+
+        Assert.Equal((descriptor.Key, SortPage), (record.Parent, record.Address));
+    }
+
+    [Fact]
+    public void A_Sort_Row_Marks_The_Untracked_Record_Page_It_Is_On_When_Its_Record_Cannot_Be_Read()
+    {
+        var nodes = BuildTopNSort(isRun: true, isRecordPageTracked: false).GetSnapshot(At(160), 2).Nodes;
+
+        var record = nodes.Single(n => n.Field == "Record Pages");
+
+        var rowset = nodes.Single(n => n.Address == Rowset);
+
+        Assert.Equal((null, true, true), (rowset.Value, record.IsCurrent, rowset.Sources.Contains(record.Key)));
+    }
+
+    [Fact]
+    public void A_Compare_Page_Holding_The_Sort_Cursor_Links_To_An_Untracked_Record_Page_Of_Its_Entry()
+    {
+        var nodes = BuildTopNSort(isRun: true, heads: [(156, "Cursor", ComparePage)], isRecordPageTracked: false)
+                    .GetSnapshot(At(160), 2, ShowSortHeads)
+                    .Nodes;
+
+        var descriptor = nodes.Single(n => n.Address == SortDescriptor);
+
+        var compare = nodes.Single(n => n.Field == "Compare Pages");
+
+        var record = nodes.Single(n => n.Field == "Record Pages");
+
+        Assert.Equal(("Record", true), (compare.LinkFields.GetValueOrDefault(descriptor.Key), compare.Sources.Contains(record.Key)));
+    }
+
+    [Fact]
     public void A_Sort_Insert_Feeds_The_Record_Pages_Of_Its_Sort_From_The_Column_The_Store_Writes()
     {
         var snapshot = BuildSortInsert(isRun: true).GetSnapshot(At(160), 2);
@@ -3830,7 +3870,8 @@ public class TraceTreeTests
     private static TraceTree BuildTopNSort(ulong? pagesFreedAt = null,
                                            bool isRun = false,
                                            ulong? lowerPageAt = null,
-                                           (ulong At, string Field, ulong Entry)[]? heads = null)
+                                           (ulong At, string Field, ulong Entry)[]? heads = null,
+                                           bool isRecordPageTracked = true)
     {
         const ulong LowerPage = SortPage - 0x1000;
 
@@ -3838,7 +3879,7 @@ public class TraceTreeTests
                            Block(Rowset, 0x100, 140),
                            Block(TopNDescriptor, 0x50, 140),
                            Block(SortDescriptor, 0x260, 140),
-                           Block(SortPage, 0x1000, 140, pagesFreedAt),
+                           .. isRecordPageTracked ? [Block(SortPage, 0x1000, 140, pagesFreedAt)] : Array.Empty<MemoryBlock>(),
                            Block(ComparePage, 0x1000, 140, pagesFreedAt),
                            .. lowerPageAt is { } joined ? [Block(LowerPage, 0x1000, joined)] : Array.Empty<MemoryBlock>()],
                           [(150, Iterator + GetOffset("CQScanSortNew", "Rowset"), BitConverter.GetBytes(Rowset)),
@@ -3852,7 +3893,13 @@ public class TraceTreeTests
                            .. (heads ?? []).Select(h => (h.At,
                                                          SortDescriptor + GetOffset("SORTDES", h.Field),
                                                          BitConverter.GetBytes(h.Entry)))],
-                          owners: [0, 0, Iterator, Iterator, Iterator, Iterator, .. lowerPageAt is null ? [] : new[] { Iterator }]);
+                          owners: [0,
+                                   0,
+                                   Iterator,
+                                   Iterator,
+                                   .. isRecordPageTracked ? new[] { Iterator } : [],
+                                   Iterator,
+                                   .. lowerPageAt is null ? [] : new[] { Iterator }]);
 
         Dictionary<ulong, string> classes = new()
         {
@@ -3863,7 +3910,7 @@ public class TraceTreeTests
 
         List<(int Block, TraceSortPartType Type)> pages =
         [
-            (GetBlock(store, SortPage), TraceSortPartType.RecordPage),
+            .. isRecordPageTracked ? new[] { (GetBlock(store, SortPage), TraceSortPartType.RecordPage) } : [],
             (GetBlock(store, ComparePage), TraceSortPartType.ComparePage),
             .. lowerPageAt is null ? [] : new[] { (GetBlock(store, LowerPage), TraceSortPartType.RecordPage) }
         ];
@@ -3873,7 +3920,7 @@ public class TraceTreeTests
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                [Construct(Iterator, "TestSortScan", 140)],
                                (a, _) => classes.GetValueOrDefault(a),
-                               getRecord: (a, _) => a == RecordAddress ? SortRecord : null,
+                               getRecord: (a, _) => a == RecordAddress && isRecordPageTracked ? SortRecord : null,
                                getSortPages: i => i == Iterator ? pages : [],
                                definition: Rules([.. RunStageRules, .. SortRules]));
     }
@@ -4201,6 +4248,29 @@ public class TraceTreeTests
                      (owner.CurrentList, owner.CurrentIndex, owner.Properties.Single(p => p.Name == "Selector").Value));
     }
 
+    [Fact]
+    public void A_Switch_Selector_Is_Watched_At_The_Number_It_Points_To_So_It_Steps_When_The_Selection_Changes()
+    {
+        var snapshot = BuildSwitch(1, isRun: true).GetSnapshot(At(160), 2, ShowTestSwitch);
+
+        var watch = snapshot.Nodes.Single(n => n.Name == "TestValueSwitch").Properties.Single(p => p.Name == "Selector").Watch ?? default;
+
+        Assert.Equal((0x138, sizeof(int)), (watch.Offset, watch.Length));
+    }
+
+    [Fact]
+    public void A_Switch_Links_Its_Selector_To_The_Field_Of_The_Object_It_Points_Into()
+    {
+        var snapshot = BuildSwitch(1, isRun: true).GetSnapshot(At(160), 2, ShowTestSwitch);
+
+        var owner = snapshot.Nodes.Single(n => n.Name == "TestValueSwitch");
+
+        var iterator = snapshot.Nodes.Single(n => n.Address == Iterator).Key;
+
+        Assert.Equal(("Selector", "Current Input"),
+                     (owner.LinkFields.GetValueOrDefault(iterator), owner.LinkTargetFields.GetValueOrDefault(iterator)));
+    }
+
     [Theory]
     [InlineData(0, null)]
     [InlineData(1, "NULL")]
@@ -4236,6 +4306,32 @@ public class TraceTreeTests
         var values = snapshot.Nodes.Where(n => n.Parent == owner.Key && n.Field == "Values").OrderBy(n => n.Index).ToList();
 
         Assert.Equal([TraceTreeNodeType.EmbeddedObject, TraceTreeNodeType.LinkedObject], values.Select(v => v.Type));
+    }
+
+    [Theory]
+    [InlineData(true, true, TraceTreeNodeType.EmbeddedObject, TraceTreeNodeType.EmbeddedObject)]
+    [InlineData(false, true, TraceTreeNodeType.EmbeddedObject, TraceTreeNodeType.LinkedObject)]
+    [InlineData(true, false, TraceTreeNodeType.BoundValue, TraceTreeNodeType.EmbeddedObject)]
+    public void A_Value_Is_Shown_Inside_Its_Array_With_Its_Index_And_Rows_Beside_The_Other_Elements_When_Its_Class_Has_A_Nest_Line(
+        bool isEmbed,
+        bool isNest,
+        TraceTreeNodeType innerType,
+        TraceTreeNodeType otherType)
+    {
+        var snapshot = BuildInnerSwitch(isEmbed, isNest).GetSnapshot(At(160), 2, ShowTestSwitch);
+
+        var inner = snapshot.Nodes.Single(n => n.Address == Executor);
+
+        var other = snapshot.Nodes.Single(n => n.Address == Rowset);
+
+        Assert.Equal((innerType, isNest, "Values", 1, "1", otherType, false),
+                     (inner.Type,
+                      inner.IsNested,
+                      inner.Field,
+                      inner.Index,
+                      inner.Properties.SingleOrDefault(p => p.Name == "Selector")?.Value,
+                      other.Type,
+                      other.IsNested));
     }
 
     private const ulong StaticValue = 0x7FF8_0000_7000;
@@ -4286,6 +4382,51 @@ public class TraceTreeTests
                                (a, _) => classes.GetValueOrDefault(a),
                                getStaticClass: a => a == StaticValue ? "TestNull" : null,
                                definition: Rules([.. RunStageRules, .. SwitchRules]));
+    }
+
+    private static TraceTree BuildInnerSwitch(bool isEmbed, bool isNest)
+    {
+        const ulong Switch = Value;
+
+        const ulong Values = Inputs;
+
+        const ulong First = Rowset;
+
+        const ulong Inner = Executor;
+
+        var store = Build([Block(Iterator, 0x200, 140),
+                           Block(Switch, 0x20, 140),
+                           Block(Values, 0x10, 140),
+                           Block(First, 0x20, 140),
+                           Block(Inner, 0x20, 140)],
+                          [(150, Iterator + 0x1E0, BitConverter.GetBytes(Switch)),
+                           (150, Switch + 0x08, BitConverter.GetBytes(Values)),
+                           (150, Switch + 0x10, BitConverter.GetBytes(Iterator + 0x138)),
+                           (150, Values, BitConverter.GetBytes(First)),
+                           (150, Values + 0x08, BitConverter.GetBytes(Inner)),
+                           (150, First, BitConverter.GetBytes(PrimaryVtable)),
+                           (150, Inner + 0x10, BitConverter.GetBytes(Iterator + 0x138)),
+                           (155, Iterator + 0x138, BitConverter.GetBytes(1))]);
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Switch] = "TestValueSwitch",
+            [First] = "TestOperand",
+            [Inner] = "TestValueSwitch"
+        };
+
+        string[] rules = [.. SwitchRules.Select(r => isEmbed ? r : r.Replace("|On,Embed", "|On", StringComparison.Ordinal)),
+                          .. isNest ? ["Nest|TestValueSwitch"] : Array.Empty<string>()];
+
+        return TraceTree.Build(store,
+                               Compile,
+                               GetRunStages(),
+                               [Construct(Iterator, "TestSwitchScan", 140),
+                                Construct(Switch, "TestValueSwitch", 142),
+                                Construct(First, "TestOperand", 143),
+                                Construct(Inner, "TestValueSwitch", 144)],
+                               (a, _) => classes.GetValueOrDefault(a),
+                               definition: Rules([.. RunStageRules, .. rules]));
     }
 
     [Fact]

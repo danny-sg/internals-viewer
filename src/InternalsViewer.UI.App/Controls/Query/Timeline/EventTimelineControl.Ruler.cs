@@ -85,6 +85,48 @@ public sealed partial class EventTimelineControl : ITimelineRulerSource
         RulerChanged?.Invoke();
     }
 
+    public void ZoomRulerView(double from, double to)
+    {
+        if (_definition.Events.Count == 0 || DrawWidth <= 0 || to <= from)
+        {
+            return;
+        }
+
+        _zoom = Math.Clamp(_timeRange / (to - from), MinZoom, MaxZoom);
+
+        _scrollX = ((from + to) / 2 - _minTime) / _timeRange * ContentWidth - DrawWidth / 2;
+
+        ClampScroll();
+
+        UpdateScrollBar();
+
+        HideTooltip();
+
+        _skCanvas.Invalidate();
+
+        RulerChanged?.Invoke();
+    }
+
+    public void ResetRulerZoom()
+    {
+        if (_definition.Events.Count == 0)
+        {
+            return;
+        }
+
+        _zoom = MinZoom;
+
+        _scrollX = 0;
+
+        UpdateScrollBar();
+
+        HideTooltip();
+
+        _skCanvas.Invalidate();
+
+        RulerChanged?.Invoke();
+    }
+
     private static string FormatMilliseconds(double milliseconds)
     {
         Span<char> text = stackalloc char[TimeTextLength];

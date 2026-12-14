@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
@@ -83,6 +84,12 @@ public class TraceSortTableReaderTests
         Assert.Null(table.FindPart(0x90000, 0x100));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_Record_Pages_Include_The_Page_An_Entry_Record_Is_On_Once_Whether_Or_Not_The_Trace_Tracked_It(bool isTracked)
+        => Assert.Equal([RecordPage], Read(isRecordPageTracked: isTracked).RecordPages);
+
     [Fact]
     public void A_Top_N_Rowset_Reaches_Its_Sort_Descriptor_Through_Its_Top_N_Descriptor()
     {
@@ -110,12 +117,14 @@ public class TraceSortTableReaderTests
                      offsets.Select(o => TraceSortTableReader.GetEntryAddress(EngineLayout.Latest, ComparePage, o)));
     }
 
-    private static TraceSortTable Read(ulong currentList = Second, ulong cursor = 0, bool isTopN = false)
+    private static TraceSortTable Read(ulong currentList = Second, ulong cursor = 0, bool isTopN = false, bool isRecordPageTracked = true)
     {
         var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(Iterator, 0x238),
                                                     MemoryHistoryStoreHelper.Block(Rowset, 0x470),
                                                     MemoryHistoryStoreHelper.Block(Descriptor, 0x260),
-                                                    MemoryHistoryStoreHelper.Block(RecordPage, 0x2000),
+                                                    .. isRecordPageTracked
+                                                        ? [MemoryHistoryStoreHelper.Block(RecordPage, 0x2000)]
+                                                        : Array.Empty<MemoryBlock>(),
                                                     MemoryHistoryStoreHelper.Block(ComparePage, 0x2000),
                                                     MemoryHistoryStoreHelper.Block(TopNDescriptor, 0x50)],
                                                    [(1, Iterator + 0x48, Pointer(Rowset)),
@@ -133,7 +142,9 @@ public class TraceSortTableReaderTests
 
         List<(int Block, TraceSortPartType Type)> pages =
         [
-            (MemoryHistoryStoreHelper.GetBlock(store, RecordPage), TraceSortPartType.RecordPage),
+            .. isRecordPageTracked
+                ? [(MemoryHistoryStoreHelper.GetBlock(store, RecordPage), TraceSortPartType.RecordPage)]
+                : Array.Empty<(int, TraceSortPartType)>(),
             (MemoryHistoryStoreHelper.GetBlock(store, ComparePage), TraceSortPartType.ComparePage)
         ];
 

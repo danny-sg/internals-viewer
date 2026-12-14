@@ -27,4 +27,8 @@ public interface ITimelineRulerSource : ITimelineTransport
     void EndRulerCrop();
 
     void ResetRulerCrop();
+
+    void ZoomRulerView(double from, double to);
+
+    void ResetRulerZoom();
 }

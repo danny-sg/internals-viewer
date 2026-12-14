@@ -31,7 +31,7 @@ The playback controls on the Timeline's tab strip replay the query like a record
 
 ## Zoom and selection
 
-The timeline can be zoomed with the **mouse wheel**, centred on the cursor, from the whole query down to individual events - with a scrollbar to move through the trace while zoomed in.
+The timeline can be zoomed with the **mouse wheel**, centred on the cursor, from the whole query down to individual events - with a scrollbar to move through the trace while zoomed in. **Shift + drag** along the ruler to mark a stretch of time and zoom straight to it, and **Shift + double-click** the ruler to zoom back out to the whole query.
 
 Dragging the triangular handles on the ruler selects a time range, and the playhead stays within it. The selection scopes what is highlighted in the [Events](/docs/user-guide/query/Events) pane, making it easy to answer "what happened in this window". **Double-click** the playhead to clear the selection.
 

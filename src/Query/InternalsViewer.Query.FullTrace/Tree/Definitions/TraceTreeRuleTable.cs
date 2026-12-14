@@ -59,6 +59,7 @@ public sealed class TraceTreeRuleTable
         "Container Fields",
         "Shared",
         "Embed",
+        "Nest",
         "Detach",
         "Collapse",
         "Bottom Right",

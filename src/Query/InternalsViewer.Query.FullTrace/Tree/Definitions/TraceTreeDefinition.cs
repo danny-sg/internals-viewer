@@ -722,6 +722,8 @@ internal sealed partial class TraceTreeDefinition
 
     public bool IsBottomRight(IEnumerable<string> classNames) => Has(classNames, TraceTreeClassFlags.BottomRight);
 
+    public bool IsNested(IEnumerable<string> classNames) => Has(classNames, TraceTreeClassFlags.Nest);
+
     public TraceTreeNodePosition GetNodePosition(IEnumerable<string> classNames, string field)
     {
         foreach (var className in classNames)

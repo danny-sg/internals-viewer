@@ -129,6 +129,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
                 Container = node.Container is { } container ? Map(container, aliases) : null,
                 PanelRoot = node.PanelRoot is { } panel ? Map(panel, aliases) : null,
                 LinkFields = Map(node.LinkFields, v => v, aliases),
+                LinkTargetFields = Map(node.LinkTargetFields, v => v, aliases),
                 LinkIndexes = Map(node.LinkIndexes, v => v, aliases),
                 LinkMembers = Map(node.LinkMembers, v => [.. v.Select(m => Map(m, aliases))], aliases),
                 FillLabels = Map(node.FillLabels, v => v, aliases)
@@ -289,6 +290,8 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
 
         private Dictionary<long, string> LinkFields { get; } = [];
 
+        private Dictionary<long, string> LinkTargetFields { get; } = [];
+
         private Dictionary<long, List<int>> LinkIndexes { get; } = [];
 
         private Dictionary<long, List<long>> LinkMembers { get; } = [];
@@ -338,6 +341,11 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
             foreach (var (target, name) in added.LinkFields)
             {
                 LinkFields.TryAdd(target, name);
+            }
+
+            foreach (var (target, name) in added.LinkTargetFields)
+            {
+                LinkTargetFields.TryAdd(target, name);
             }
 
             foreach (var (target, indexes) in added.LinkIndexes)
@@ -397,6 +405,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
                 Links = Links,
                 Fills = Fills,
                 LinkFields = LinkFields,
+                LinkTargetFields = LinkTargetFields,
                 LinkIndexes = LinkIndexes,
                 LinkMembers = LinkMembers,
                 FillLabels = FillLabels,

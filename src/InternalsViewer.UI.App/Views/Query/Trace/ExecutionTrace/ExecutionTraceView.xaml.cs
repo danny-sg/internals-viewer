@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Windows.Input;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
+using InternalsViewer.UI.App.Views.Query.Trace.SnapshotTree;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 
@@ -43,6 +44,8 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
         TreeControl.OffsetVisibleChanged += OnOffsetVisibleChanged;
 
         TreeControl.TargetSelected += OnTargetSelected;
+
+        TreeControl.DeveloperMenu = GetDeveloperMenu;
     }
 
     public ExecutionTraceViewModel? ViewModel => DataContext as ExecutionTraceViewModel;
@@ -92,6 +95,11 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
     private void OnOffsetVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetOffsetVisible(isVisible);
 
     private void OnTargetSelected(object? sender, QueryTreeSelection selection) => ViewModel?.SelectConfiguration(selection);
+
+    private MenuFlyout? GetDeveloperMenu(QueryTreeSelection? selection)
+        => ViewModel?.Configuration is { } configuration
+            ? SnapshotTreeConfigurationMenu.Create(configuration, selection is not null, XamlRoot)
+            : null;
 
     private void OnActivityBarClick(object sender, RoutedEventArgs e)
         => ViewModel?.SetActivityVisible(((ToggleMenuFlyoutItem)sender).IsChecked);

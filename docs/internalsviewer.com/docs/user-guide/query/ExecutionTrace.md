@@ -116,12 +116,12 @@ A template applies on top of what is already applied, so two can be combined. Wh
 - **Offsets** - each field's offset in its object, in a column beside its name
 - **Reset All** - clears the field choices, the embeds you added and the templates applied
 
-## Configuration panel
+## Configuration menu
 
-With **Developer Options** turned on in [Settings](/docs/user-guide/settings), a **Configuration** toggle joins the tab strip of the Execution Trace and the Compilation Tree. It opens a panel at the right for changing how the tree is laid out. While the panel is open, clicking a box, a row or a container selects it for the panel instead of opening it.
+With **Developer Options** turned on in [Settings](/docs/user-guide/settings), a **Configuration** toggle joins the tab strip of the Execution Trace and the Compilation Tree. While it is on, right-clicking a box, a row or a container selects it and opens the Configuration menu in place of the usual one, for changing how the tree is laid out. Clicking works as usual, so values can still be stepped.
 
-- **Field** - for a selected row, the field's name, the **Class** its rules belong to and its **Position** beside or below its owner. Tick boxes turn its options on and off, such as **Own**, **Embed** and **Collapse**, and **Rules** shows them as text to edit, with **Apply**.
-- **Class Rules** - for a selected box, the **Class** and tick boxes for the rules that class takes, such as **Container**, **Shared** and **Embed**.
-- **Local Definition File** - every change is saved as a line in a local file, read over the layout the app comes with. The panel shows where the file is and lists its lines, each with a button to remove it. **Reload** reads the file again after it has been edited outside the app, and **Clear** removes every line.
+- **Field Rules** - for a row, the field's name, the **Class** its rules belong to and its **Position** beside or below its owner, then its options to turn on and off, such as **Own**, **Embed** and **Collapse**. **Edit Rules** shows them as text to edit, with **Apply**.
+- **Class Rules** - for a box, the **Class** and the rules that class takes, such as **Container**, **Shared** and **Embed**.
+- **Local Definition File** - every change is saved as a line in a local file, read over the layout the app comes with. It lists the file's lines, each with **Remove the Line**. **Copy Path** copies where the file is, **Reload** reads it again after it has been edited outside the app, and **Clear** removes every line.
 
 Each option shows **Local** beside it when it comes from the local file.

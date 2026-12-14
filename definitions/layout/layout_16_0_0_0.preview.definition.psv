@@ -30,3 +30,6 @@ VariableRow|Variable|0x00|0x20|CXVariant|[]|
 CXStmtQuery|Row Context|0xD8|8|*RowContext||CXStmtQuery::AllocateMembers
 RowContext|Slot|0x00|8|Pointer|[]|RowsetNewSS::FetchNextRow,CHashWorkfilePartitionGroup::*
 CQScanSortNew|First Row Staging Executor|0x238|8|*CEsExec||CQScanSortNew::CQScanSortNew,CEsRuntime::Startup
+Base|CQScanConcatNew|CQScanNew
+Base|CXteConcat|CXte
+CQScanConcatNew|Current Input|0x78|4|{0:int:names[-1=None]}||CQScanConcatNew::CQScanConcatNew,CQScanConcatNew::Open,CQScanConcatNew::GotoInput

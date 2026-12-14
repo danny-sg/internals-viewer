@@ -1,6 +1,8 @@
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using Microsoft.UI.Xaml.Controls;
 using SkiaSharp;
+using Windows.Foundation;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 
@@ -22,11 +24,47 @@ public sealed partial class QueryTreeControl
 
     public event EventHandler<QueryTreeSelection>? TargetSelected;
 
+    public Func<QueryTreeSelection?, MenuFlyout?>? DeveloperMenu { get; set; }
+
     private QueryTreeSelection? Selection { get; set; }
 
     private long SelectionBox { get; set; }
 
     private bool IsRowSelected { get; set; }
+
+    private bool ShowDeveloperMenu(Point point, in PointerHit hit)
+    {
+        if (!IsSelecting || DeveloperMenu is not { } getMenu)
+        {
+            return false;
+        }
+
+        if (hit.Node is { } node)
+        {
+            Select(node, hit.Row);
+        }
+        else if (HitContainer(point) is { } container)
+        {
+            SelectContainer(container);
+        }
+        else
+        {
+            Selection = null;
+
+            TreeCanvas.Invalidate();
+        }
+
+        if (getMenu(Selection) is not { Items.Count: > 0 } menu)
+        {
+            return false;
+        }
+
+        HideToolTip();
+
+        menu.ShowAt(TreeCanvas, point);
+
+        return true;
+    }
 
     private void Select(QueryTreeNode node, QueryTreeRow? row)
     {

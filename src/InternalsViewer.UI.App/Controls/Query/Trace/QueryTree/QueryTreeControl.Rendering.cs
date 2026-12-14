@@ -357,11 +357,6 @@ public sealed partial class QueryTreeControl
 
         var header = new SKRect(top - rect.Top, 0, rect.Height, rect.Width);
 
-        if (container.Badge is { } badge)
-        {
-            header.Right = DrawContainerBadge(canvas, badge, header.Right - TextPadding * unit, header.Width * BadgeShare, header.MidY, unit);
-        }
-
         DrawOperator(canvas, null, name, header, Paints.SubHeaderFont, unit);
     }
 

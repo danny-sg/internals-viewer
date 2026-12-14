@@ -22,13 +22,8 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
 
         <Grid Grid.Row="0"
-              Grid.ColumnSpan="2"
               Height="40"
               Visibility="{x:Bind ViewModel.IsCommandBarVisible, Mode=OneWay}"
               ColumnSpacing="12"
@@ -242,9 +237,5 @@
                            TextWrapping="Wrap"/>
             </StackPanel>
         </Grid>
-        <snapshotTree:SnapshotTreeConfigurationPanel Grid.Row="1"
-                                                     Grid.Column="1"
-                                                     DataContext="{x:Bind ViewModel.Configuration, Mode=OneWay}"
-                                                     Visibility="{x:Bind ViewModel.Configuration.IsVisible, Mode=OneWay, FallbackValue=Collapsed}"/>
     </Grid>
 </UserControl>

@@ -16,6 +16,7 @@ using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
+using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
@@ -186,6 +187,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private HashSet<(long Owner, string Field)> CollapsedFields { get; } = [];
 
     private List<(Item Item, string Field, ulong Pointer, int Index)> PointerLinks { get; } = [];
+
+    private List<(Item Item, string Field, ulong Address)> FieldLinks { get; } = [];
 
     private List<(Item Item, string Field, ulong Address, string? ValueClass)> RowValueLinks { get; } = [];
 
@@ -1274,6 +1277,16 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             }
         }
 
+        foreach (var (item, field, address) in FieldLinks.Where(f => Items.ContainsKey(f.Item.Key)))
+        {
+            if (FindFieldTarget(address, item) is { } found)
+            {
+                AddLink(item, found.Target.Key, field);
+
+                item.LinkTargetFields[found.Target.Key] = found.Field;
+            }
+        }
+
         foreach (var (item, field, address, valueClass) in RowValueLinks)
         {
             if (Items.ContainsKey(item.Key) && FindRowValueTarget(item, address, valueClass) is { } node && node != item)
@@ -1294,6 +1307,18 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             }
         }
     }
+
+    private (Item Target, string Field)? FindFieldTarget(ulong address, Item except)
+        => Items.Values.Where(i => i.Address != 0 && i != except && i.Address <= address)
+                       .Where(i => address - i.Address < (ulong)GetKnownSize(i.LayoutClass))
+                       .Select(i => (Target: i, Field: GetFieldName(i.LayoutClass, (int)(address - i.Address))))
+                       .Where(t => t.Field is not null)
+                       .OrderBy(t => address - t.Target.Address)
+                       .Select(t => ((Item Target, string Field)?)(t.Target, t.Field!))
+                       .FirstOrDefault();
+
+    private string? GetFieldName(string className, int offset)
+        => GetFieldOffsets(className).Where(f => f.Value == offset).Select(f => f.Key).FirstOrDefault();
 
     private bool IsSent(Item item) => item.Edge is { Field: null } && Detached.Contains(item.Key);
 
@@ -1556,7 +1581,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         var isFieldEmbedded = IsEmbedded(owner.LayoutClass, field.Name, layoutClass);
 
-        var isEmbedded = IsEmbedded(layoutClass) || isFieldEmbedded;
+        var isNested = IsNested(layoutClass);
+
+        var isEmbedded = IsEmbedded(layoutClass) || isFieldEmbedded || isNested;
 
         var linkedType = isEmbedded && !isHiddenType
             ? TraceTreeNodeType.EmbeddedObject
@@ -1568,7 +1595,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             Owner = owner,
             LayoutClass = layoutClass,
             Copies = nodeType is null || isHiddenType ? null : (long)address,
-            IsNested = linkedType == TraceTreeNodeType.EmbeddedObject && isFieldEmbedded && index < 0,
+            IsNested = linkedType == TraceTreeNodeType.EmbeddedObject && ((isFieldEmbedded && index < 0) || isNested),
             ObjectPath = GetObjectPath(owner, field.Name)
         };
 
@@ -2360,15 +2387,18 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         foreach (var item in Items.Values.Where(i => (i.Type is not (TraceTreeNodeType.LinkedObject
                                                                   or TraceTreeNodeType.EmbeddedObject
                                                                   or TraceTreeNodeType.BoundValue)
-                                                      || IsEmbeddedValue(i))
+                                                      || IsEmbeddedValue(i)
+                                                      || IsNestedValue(i))
                                                     && i.Edge?.Field is not null
                                                     && Items.ContainsKey(i.Parent)))
         {
-            if (IsEmbeddedValue(item) || IsEmbedded(Items[item.Parent].LayoutClass, item.Edge!.Field!, item.LayoutClass))
+            var isNested = IsNested(item.LayoutClass);
+
+            if (IsEmbeddedValue(item) || isNested || IsEmbedded(Items[item.Parent].LayoutClass, item.Edge!.Field!, item.LayoutClass))
             {
                 item.Type = TraceTreeNodeType.EmbeddedObject;
 
-                item.IsNested = item.Edge.Index < 0;
+                item.IsNested = item.Edge!.Index < 0 || isNested;
             }
         }
     }
@@ -2815,6 +2845,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 Sources = GetSources(item),
                 Via = [.. item.Via.Where(v => v != item.Key && Items.ContainsKey(v) && !IdleNodes.ContainsKey(v)).Distinct()],
                 LinkFields = item.LinkFields,
+                LinkTargetFields = item.LinkTargetFields,
                 LinkIndexes = item.LinkIndexes,
                 LinkMembers = item.LinkMembers,
                 LinkRoles = item.LinkRoles,
@@ -3700,6 +3731,11 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private bool IsEmbeddedValue(Item item) => item.Type == TraceTreeNodeType.BoundValue && IsEmbedded(item.LayoutClass);
 
+    private bool IsNested(string className)
+        => GetRuleClasses(className) is var classes && Definition.IsNested(classes) && !fields.Templates.IsNotEmbedded(classes);
+
+    private bool IsNestedValue(Item item) => item.Type == TraceTreeNodeType.BoundValue && IsNested(item.LayoutClass);
+
     private MemoryField? FindField(string className, string name) => GetFields(className).Find(f => f.Name == name);
 
     private List<MemoryField> GetFields(string className)
@@ -3958,6 +3994,8 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         public TracePosition? ReadAt { get; set; }
 
         public Dictionary<long, string> LinkFields { get; } = [];
+
+        public Dictionary<long, string> LinkTargetFields { get; } = [];
 
         public Dictionary<long, List<int>> LinkIndexes { get; } = [];
 

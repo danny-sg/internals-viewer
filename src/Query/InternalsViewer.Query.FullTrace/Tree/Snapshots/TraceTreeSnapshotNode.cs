@@ -49,6 +49,8 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public IReadOnlyDictionary<long, string> LinkFields { get; init; } = new Dictionary<long, string>();
 
+    public IReadOnlyDictionary<long, string> LinkTargetFields { get; init; } = new Dictionary<long, string>();
+
     public IReadOnlyDictionary<long, List<int>> LinkIndexes { get; init; } = new Dictionary<long, List<int>>();
 
     public IReadOnlyDictionary<long, List<long>> LinkMembers { get; init; } = new Dictionary<long, List<long>>();

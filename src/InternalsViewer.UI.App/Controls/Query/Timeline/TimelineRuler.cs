@@ -22,6 +22,8 @@ public sealed class TimelineRuler : UserControl, IDisposable
 
     private const string UnpinText = "Unpin";
 
+    private const string ZoomToFitText = "Zoom to 100%";
+
     private const float RulerHeight = 18f;
 
     private const float StripHeight = 16f;
@@ -59,6 +61,8 @@ public sealed class TimelineRuler : UserControl, IDisposable
     private const double MarkHalfPixel = 0.5;
 
     private const int MaximumStackedMarks = 6;
+
+    private const double MinimumZoomWidth = 4;
 
     private static readonly SKColor HandleColour = new(128, 128, 128);
 
@@ -162,6 +166,10 @@ public sealed class TimelineRuler : UserControl, IDisposable
     private long LastPressTicks { get; set; }
 
     private double LastPressX { get; set; }
+
+    private double ZoomFromX { get; set; }
+
+    private double ZoomToX { get; set; }
 
     private string? HoverText { get; set; }
 
@@ -289,6 +297,26 @@ public sealed class TimelineRuler : UserControl, IDisposable
         LastPressX = position.X;
 
         e.Handled = true;
+
+        if (e.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Shift))
+        {
+            if (isDoubleClick)
+            {
+                source.ResetRulerZoom();
+
+                return;
+            }
+
+            Drag = RulerDrag.Zoom;
+
+            ZoomFromX = Math.Clamp(position.X, area.Left, area.Right);
+
+            ZoomToX = ZoomFromX;
+
+            CapturePointer(e.Pointer);
+
+            return;
+        }
 
         if (isDoubleClick
             && state.Playhead is { } playhead
@@ -429,6 +457,13 @@ public sealed class TimelineRuler : UserControl, IDisposable
                 source.MoveRulerCrop(TimelineRulerHandle.End, value);
 
                 break;
+
+            case RulerDrag.Zoom:
+                ZoomToX = Math.Clamp(x, area.Left, area.Right);
+
+                Canvas.Invalidate();
+
+                break;
         }
 
         e.Handled = true;
@@ -441,11 +476,31 @@ public sealed class TimelineRuler : UserControl, IDisposable
             return;
         }
 
+        if (Drag == RulerDrag.Zoom)
+        {
+            ZoomToBox(e.GetCurrentPoint(this).Position.X);
+        }
+
         EndDrag();
 
         ReleasePointerCapture(e.Pointer);
 
         e.Handled = true;
+    }
+
+    private void ZoomToBox(double x)
+    {
+        if (Source is not { } source || source.GetRulerState() is not { } state)
+        {
+            return;
+        }
+
+        var area = GetArea(source, state);
+
+        if (TimelineRulerLayout.GetZoomRange(state, area, ZoomFromX, x, MinimumZoomWidth) is { } range)
+        {
+            source.ZoomRulerView(range.From, range.To);
+        }
     }
 
     private void OnPointerCaptureLost(object sender, PointerRoutedEventArgs e) => EndDrag();
@@ -457,6 +512,11 @@ public sealed class TimelineRuler : UserControl, IDisposable
         if (Drag is RulerDrag.Start or RulerDrag.End)
         {
             Source?.EndRulerCrop();
+        }
+
+        if (Drag == RulerDrag.Zoom)
+        {
+            Canvas.Invalidate();
         }
 
         Drag = RulerDrag.None;
@@ -510,6 +570,13 @@ public sealed class TimelineRuler : UserControl, IDisposable
     private void OnContextRequested(UIElement sender, ContextRequestedEventArgs e)
     {
         var flyout = new MenuFlyout();
+
+        if (Source is { } source && source.GetRulerState() is not null)
+        {
+            flyout.Items.Add(MenuItems.Create(ZoomToFitText, source.ResetRulerZoom));
+
+            flyout.Items.Add(new MenuFlyoutSeparator());
+        }
 
         flyout.Items.Add(MenuItems.Create(GetPinText(IsPinned), () => IsPinned = !IsPinned));
 
@@ -569,6 +636,20 @@ public sealed class TimelineRuler : UserControl, IDisposable
         {
             DrawPlayhead(canvas, source, (float)TimelineRulerLayout.GetX(state, area, playhead), playhead, width);
         }
+
+        if (Drag == RulerDrag.Zoom)
+        {
+            DrawZoomBox(canvas);
+        }
+    }
+
+    private void DrawZoomBox(SKCanvas canvas)
+    {
+        var rect = new SKRect((float)Math.Min(ZoomFromX, ZoomToX), 0, (float)Math.Max(ZoomFromX, ZoomToX), RulerHeight + StripHeight);
+
+        canvas.DrawRect(rect, Paints.DragFill);
+
+        canvas.DrawRect(rect, Paints.DragStroke);
     }
 
     private void DrawEmpty(SKCanvas canvas, float width)
@@ -830,6 +911,7 @@ public sealed class TimelineRuler : UserControl, IDisposable
         None,
         Playhead,
         Start,
-        End
+        End,
+        Zoom
     }
 }

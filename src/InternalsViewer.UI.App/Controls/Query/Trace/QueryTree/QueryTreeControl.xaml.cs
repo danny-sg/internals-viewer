@@ -519,15 +519,6 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
                 SetWidths(new Dictionary<long, double?> { [resized.Id] = ResizeWidth });
             }
         }
-        else if (!IsPanning
-                 && IsSelecting
-                 && PressNode is { } selected
-                 && ReferenceEquals(hit.Node, selected)
-                 && !(PressRow is { Toggle: not null } && IsOnChevron(selected, position))
-                 && !(PressRow is null && HitSummaryToggle(selected, position) is not null))
-        {
-            Select(selected, PressRow is { } pressed && ReferenceEquals(hit.Row, pressed) ? pressed : null);
-        }
         else if (!IsPanning && PressNode is { } node && ReferenceEquals(hit.Node, node))
         {
             if (PressRow is { } row && ReferenceEquals(hit.Row, row))
@@ -581,10 +572,6 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         else if (!IsPanning && PressToggle is { } toggle && ReferenceEquals(HitContainerAction(position), toggle))
         {
             toggle();
-        }
-        else if (!IsPanning && IsSelecting && PressNode is null && PressToggle is null && HitContainer(position) is { } container)
-        {
-            SelectContainer(container);
         }
         else if (!IsPanning && PressNode is null && PressToggle is null)
         {
@@ -1304,9 +1291,16 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             return;
         }
 
-        var menu = new MenuFlyout();
-
         var hit = GetHit(point);
+
+        if (ShowDeveloperMenu(point, hit))
+        {
+            e.Handled = true;
+
+            return;
+        }
+
+        var menu = new MenuFlyout();
 
         var (node, row) = (hit.Node, hit.Row);
 

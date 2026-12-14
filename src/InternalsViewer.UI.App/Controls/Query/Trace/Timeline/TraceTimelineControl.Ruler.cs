@@ -137,6 +137,34 @@ public sealed partial class TraceTimelineControl : ITimelineRulerSource
         RulerChanged?.Invoke();
     }
 
+    public void ZoomRulerView(double from, double to)
+    {
+        if (_visible is null)
+        {
+            return;
+        }
+
+        SetView(from, to);
+
+        HideToolTip();
+
+        RulerChanged?.Invoke();
+    }
+
+    public void ResetRulerZoom()
+    {
+        if (_visible is null)
+        {
+            return;
+        }
+
+        ZoomToFit();
+
+        HideToolTip();
+
+        RulerChanged?.Invoke();
+    }
+
     private void KeepInView(double value)
     {
         var range = _viewEnd - _viewStart;

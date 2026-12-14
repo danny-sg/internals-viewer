@@ -39,7 +39,7 @@ TTD has no clock. A recording is a sequence of positions - a sequence number sha
 - **Ctrl + mouse wheel** scrolls through the threads
 - With **Size to Fit** off, the Memory History lane keeps a scroll bar on its right, the **mouse wheel** over the lane scrolls through its blocks, and **Ctrl + mouse wheel** zooms there instead
 - **Drag** pans sideways, and a **middle-button drag** pans in both directions
-- **Shift + drag** draws a rectangle and zooms to it
+- **Shift + drag** draws a rectangle and zooms to it. On the ruler it marks a stretch of the recording and zooms to that, and **Shift + double-click** on the ruler zooms back out to the whole recording
 - **Shift + click** a bar to scope the chart to its function and trim the query to the call, or empty space to go back to the whole recording
 - **Double-click** a bar to zoom to it, or empty space to clear the selected call and operator
 - **Click a thread's name** in its header to expand that thread and collapse the others to their headers, and click it again to show them all. Clicking anywhere else along a header puts the [playhead](#playhead) there

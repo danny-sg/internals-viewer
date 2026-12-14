@@ -21,7 +21,7 @@ public class TraceTreeDefinitionTests
         "Hash Row", "Value", "Cached Value", "Type", "HoBt Name", "Object Name", "Jump", "Match", "No Result", "Run Values",
         "Evaluation Stack", "Column Name", "Same Column", "Key Value", "Owner Name", "Value From", "Reference", "Fill Values",
         "Interface", "Shared", "Container Fields", "Bottom Right", "Current Call", "Summary", "Role", "Row Value", "Writer Role",
-        "Probe"
+        "Probe", "Nest"
     ];
 
     private static HashSet<string> TreeOnlyClasses { get; } =
@@ -195,6 +195,7 @@ public class TraceTreeDefinitionTests
     [InlineData("Sort Table")]
     [InlineData("Sort Insert")]
     [InlineData("Named Value")]
+    [InlineData("Nest")]
     public void A_Class_Option_Applies_To_Its_Class_And_The_Classes_Derived_From_It(string option)
     {
         var definition = Rules($"{option}|TestObject");
@@ -761,6 +762,7 @@ public class TraceTreeDefinitionTests
         "Sort Table" => definition.IsSortTable(classes),
         "Sort Insert" => definition.IsSortInsert(classes),
         "Named Value" => definition.IsNamedValue(classes),
+        "Nest" => definition.IsNested(classes),
         _ => throw new ArgumentOutOfRangeException(nameof(option), option, null)
     };
 

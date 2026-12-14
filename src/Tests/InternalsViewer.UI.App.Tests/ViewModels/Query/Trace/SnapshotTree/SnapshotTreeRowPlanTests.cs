@@ -248,6 +248,30 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Nested_Element_Of_A_List_Has_A_Title_Of_Its_Type_With_Its_Rows_Beside_Its_Index_Under_The_Label_Of_The_List()
+    {
+        var plan = Build(Node(1, -1, Linked, "CEsExec"),
+                         Node(2, 1, Linked, "CValOdsRow", "Operand Values", 0),
+                         Node(3, 1, Embedded, "CValSwitch", "Operand Values", 1) with
+                         {
+                             IsNested = true,
+                             Value = "260",
+                             Properties = [new TraceTreeProperty("Selector", "1")]
+                         },
+                         Node(4, 3, Embedded, "CValConstXVar", "Values", 0),
+                         Node(5, 3, Embedded, "CValConstXVar", "Values", 1));
+
+        Assert.Equal(("0|CValOdsRow||1; 1|CValSwitch|CValSwitch|1; |Selector|1|2; 0|CValConstXVar||3; 1|CValConstXVar||3",
+                      "Operand Values,,,Values,",
+                      "False,True,False,False,False",
+                      "False,True,False,False,False"),
+                     (Describe(plan, 1),
+                      string.Join(",", plan.Rows[1].Select(r => r.Label)),
+                      string.Join(",", plan.Rows[1].Select(r => r.IsHeader)),
+                      string.Join(",", plan.Rows[1].Select(r => r.IsElementTitle))));
+    }
+
+    [Fact]
     public void A_Nested_Object_Keeps_Its_Title_Row_Only_When_It_Starts_With_A_List_And_With_No_Rows_Is_A_Row_Of_Its_Owner()
     {
         var plan = Build(Node(1, -1, Linked, "LockOwner") with { Properties = [new TraceTreeProperty("Owner Id", "7")] },

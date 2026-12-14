@@ -52,6 +52,8 @@ internal sealed class SnapshotTreeRowPlan
 
     public Dictionary<long, int> EmbeddedRows { get; } = [];
 
+    public Dictionary<(long Node, string Field), int> FieldRows { get; } = [];
+
     public Dictionary<long, QueryTreeOuterLabel> OuterLabels { get; }
 
     private RowContext Context { get; }
@@ -260,6 +262,11 @@ internal sealed class SnapshotTreeRowPlan
 
             list = isElement ? property.Name : null;
 
+            if (!isElement)
+            {
+                AddPropertyAnchors(snapshot, property.Name, rows.Count);
+            }
+
             rows.Add(new QueryTreeRow
             {
                 Index = isElement ? property.Index.ToString(CultureInfo.InvariantCulture) : string.Empty,
@@ -286,12 +293,27 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
+    private void AddPropertyAnchors(TraceTreeSnapshotNode snapshot, string field, int row)
+    {
+        FieldRows.TryAdd((snapshot.Key, field), row);
+
+        foreach (var target in snapshot.Links.Where(t => snapshot.LinkFields.GetValueOrDefault(t) == field && IsPropertyLink(snapshot, t)))
+        {
+            LinkAnchors[(snapshot.Key, target)] = row;
+        }
+    }
+
+    private static bool IsPropertyLink(TraceTreeSnapshotNode owner, long target)
+        => owner.LinkTargetFields.ContainsKey(target)
+           && owner.LinkFields.GetValueOrDefault(target) is { } field
+           && owner.Properties.Exists(p => p.Name == field && p.Index < 0);
+
     private void AddFields(TraceTreeSnapshotNode owner, List<QueryTreeRow> rows, int depth, int anchor)
     {
         var children = Children[owner.Key].Where(c => !c.IsCall).ToList();
 
         var fields = children.Select(c => c.Field)
-                             .Concat(owner.Links.Select(t => owner.LinkFields.GetValueOrDefault(t)))
+                             .Concat(owner.Links.Where(t => !IsPropertyLink(owner, t)).Select(t => owner.LinkFields.GetValueOrDefault(t)))
                              .Distinct()
                              .OrderBy(f => IsBottomRightField(owner, children, f) ? 2 : IsContainerField(owner, children, f) ? 1 : 0)
                              .ToList();
@@ -309,7 +331,7 @@ internal sealed class SnapshotTreeRowPlan
         {
             var members = children.Where(c => c.Field == field).ToList();
 
-            var targets = owner.Links.Where(t => owner.LinkFields.GetValueOrDefault(t) == field).ToList();
+            var targets = owner.Links.Where(t => owner.LinkFields.GetValueOrDefault(t) == field && !IsPropertyLink(owner, t)).ToList();
 
             if (field is null)
             {
@@ -693,7 +715,7 @@ internal sealed class SnapshotTreeRowPlan
     {
         if (snapshot.IsNested)
         {
-            AddNested(snapshot, depth + 1, index, name, rows);
+            AddNested(snapshot, index is null ? depth + 1 : depth, index, name, rows);
 
             return;
         }
@@ -765,7 +787,7 @@ internal sealed class SnapshotTreeRowPlan
     {
         var title = CreateObjectRow(snapshot, depth, index, snapshot.Title);
 
-        title.Label = name ?? snapshot.Field ?? string.Empty;
+        title.Label = name ?? (index is null ? snapshot.Field : null) ?? string.Empty;
 
         title.Offset = snapshot.Index < 0 ? GetMemberFieldOffset(snapshot, snapshot.Field) : null;
 
@@ -775,13 +797,24 @@ internal sealed class SnapshotTreeRowPlan
 
         title.Watch = GetMemberWatch(snapshot);
 
+        if (index is not null)
+        {
+            title.Detail = title.Name;
+
+            title.ValueName = null;
+
+            title.IsElementTitle = true;
+        }
+
+        var inner = index is null ? depth : depth + 1;
+
         var nested = new SnapshotTreeRowPlan(this);
 
         var nestedRows = new List<QueryTreeRow> { title };
 
-        nested.AddProperties(snapshot, nestedRows, depth);
+        nested.AddProperties(snapshot, nestedRows, inner);
 
-        nested.AddFields(snapshot, nestedRows, depth, 0);
+        nested.AddFields(snapshot, nestedRows, inner, 0);
 
         foreach (var row in nestedRows)
         {
@@ -873,6 +906,8 @@ internal sealed class SnapshotTreeRowPlan
         AddAnchors(LinkAnchors, nested.LinkAnchors, start, shift);
 
         AddAnchors(EmbeddedRows, nested.EmbeddedRows, start, shift);
+
+        AddAnchors(FieldRows, nested.FieldRows, start, shift);
     }
 
     private void AddBoxed(TraceTreeSnapshotNode snapshot, int title, int depth, List<QueryTreeRow> rows)
@@ -911,6 +946,8 @@ internal sealed class SnapshotTreeRowPlan
         AddAnchors(LinkAnchors, nested.LinkAnchors, title, 0);
 
         AddAnchors(EmbeddedRows, nested.EmbeddedRows, title, 0);
+
+        AddAnchors(FieldRows, nested.FieldRows, title, 0);
     }
 
     private static bool IsDeclaredClassTitle(TraceTreeSnapshotNode snapshot)

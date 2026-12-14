@@ -1,6 +1,6 @@
 ---
 name: tree-definitions
-description: Working with the tree definition file that lays out the Compilation Tree and the Execution Trace (definitions/tree/compilation_tree_all.definition.psv) and the local definition file the Configuration panel writes over it. Use when the user asks to import, apply, merge or promote settings or lines from the local definition file, says "import settings from local", asks what the Configuration panel changed, or wants a tree layout change (field options such as Own, Embed or Position, class rules such as Shared, Detach or Container) moved into the shipped definition file.
+description: Working with the tree definition file that lays out the Compilation Tree and the Execution Trace (definitions/tree/compilation_tree_all.definition.psv) and the local definition file the Configuration menu writes over it. Use when the user asks to import, apply, merge or promote settings or lines from the local definition file, says "import settings from local", asks what the Configuration menu changed, or wants a tree layout change (field options such as Own, Embed or Position, class rules such as Shared, Detach or Container) moved into the shipped definition file.
 ---
 
 # Tree definitions
@@ -10,9 +10,9 @@ Its header documents every line type and every rule. Read the header before chan
 
 ## The local definition file
 
-With Developer Options on in Settings, both trees have a Configuration toggle in their tab commands. It opens a panel,
-and while it is open a click on a box, a row or a container selects it in the panel rather than opening its memory. The
-panel shows the field options and class rules that place the selection, and saves each change as a line in the local
+With Developer Options on in Settings, both trees have a Configuration toggle in their tab commands. While it is on, a
+right click on a box, a row or a container selects it and opens the Configuration menu in place of the usual one. The
+menu shows the field options and class rules that place the selection, and saves each change as a line in the local
 definition file, `compilation_tree_all.local.definition.psv`, in the app's Layouts folder. The tree redraws with it.
 
 When definitions load, the local file is merged over the shipped file line by line:
@@ -63,8 +63,8 @@ Moves the lines of the local file into the shipped definition file, then empties
 
    The tree tests build their own scenarios, so a failure here means the file no longer reads. Fix the line, never the
    test.
-6. Empty the local file. Ask the user to press Clear in the Configuration panel, which writes a file holding only
-   `Version|All` and redraws the trees. Without the app, write `Version|All` and a line break to the path from step 1.
+6. Empty the local file. Ask the user to choose Local Definition File, then Clear, on the Configuration menu. It writes
+   a file holding only `Version|All` and redraws the trees. Without the app, write `Version|All` and a line break to the path from step 1.
    Never put a local file under `definitions/`, because everything there ships with the app.
 7. Tell the user which lines moved and where they went. A running app reads the copy of the definition file made when
    it was built, so until the app is rebuilt its trees lose the imported lines once the local file is empty. Say so.

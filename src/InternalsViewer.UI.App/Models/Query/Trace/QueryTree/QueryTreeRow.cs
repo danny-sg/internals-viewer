@@ -61,6 +61,8 @@ public sealed class QueryTreeRow
 
     public bool IsBoxTitle { get; set; }
 
+    public bool IsElementTitle { get; set; }
+
     public long? Node { get; init; }
 
     public QueryTreeRowField? Field { get; set; }

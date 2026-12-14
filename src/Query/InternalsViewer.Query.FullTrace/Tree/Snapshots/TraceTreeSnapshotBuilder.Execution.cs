@@ -323,7 +323,9 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             var isFieldEmbedded = IsEmbedded(owner.LayoutClass, field.Name, className);
 
-            var isEmbedded = IsEmbedded(className) || isFieldEmbedded;
+            var isNested = IsNested(className);
+
+            var isEmbedded = IsEmbedded(className) || isFieldEmbedded || isNested;
 
             var type = nodeType ?? (isEmbedded ? TraceTreeNodeType.EmbeddedObject : TraceTreeNodeType.LinkedObject);
 
@@ -332,7 +334,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 Level = nodeType is { } level ? Definition.GetLevel(level) : owner.Level,
                 Owner = owner,
                 LayoutClass = className,
-                IsNested = isFieldEmbedded && nodeType is null,
+                IsNested = (isFieldEmbedded || isNested) && nodeType is null,
                 ObjectPath = GetObjectPath(owner, field.Name),
                 RunAddresses = addresses,
                 IsEmpty = true
@@ -1561,7 +1563,17 @@ internal abstract partial class TraceTreeSnapshotBuilder
                     ? GetCoveringIndex(children[owner.Key].Where(c => c.Edge!.Field == list), startField, number)
                     : number;
 
-                item.CurrentProperty = isProperty ? null : new TraceTreeProperty(rule.Field, number.ToString(CultureInfo.InvariantCulture));
+                item.CurrentProperty = isProperty
+                    ? null
+                    : new TraceTreeProperty(rule.Field, number.ToString(CultureInfo.InvariantCulture))
+                    {
+                        Watch = GetWatch(address, sizeof(int))
+                    };
+
+                if (field.IsPointer)
+                {
+                    FieldLinks.Add((item, rule.Field, address));
+                }
             }
         }
 
@@ -1705,9 +1717,15 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 var memory = readAt == SnapshotPosition ? Memory : GetMemory(readAt);
 
                 if (!memory.TryRead(item.Address + (ulong)field.Offset, out ulong pointer)
-                    || pointer is < MinimumAddress or > MaximumAddress
-                    || ReadRecord(item, rule, pointer, memory, readAt) is not { } record)
+                    || pointer is < MinimumAddress or > MaximumAddress)
                 {
+                    continue;
+                }
+
+                if (ReadRecord(item, rule, pointer, memory, readAt) is not { } record)
+                {
+                    MarkRecordPage(item, pointer);
+
                     continue;
                 }
 
@@ -1737,17 +1755,22 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                 AddCopySources(item);
 
-                if (GetBlock(pointer) is >= 0 and var block
-                    && RecordPages.TryGetValue(Tree.Store.Blocks[block].Address, out var pageKey)
-                    && Items.TryGetValue(pageKey, out var page))
-                {
-                    item.Sources.Add(pageKey);
-
-                    page.IsCurrent = true;
-
-                    page.IsHeld = true;
-                }
+                MarkRecordPage(item, pointer);
             }
+        }
+
+        private void MarkRecordPage(Item item, ulong pointer)
+        {
+            if (!TryGetRecordPage(pointer, out var pageKey) || !Items.TryGetValue(pageKey, out var page))
+            {
+                return;
+            }
+
+            item.Sources.Add(pageKey);
+
+            page.IsCurrent = true;
+
+            page.IsHeld = true;
         }
 
         private void ReadProbes()
@@ -1892,8 +1915,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 var recordField = Layout.SortEntry.RecordField;
 
                 if (Memory.TryRead(entry + (ulong)recordField.Offset, out ulong record)
-                    && GetBlock(record) is >= 0 and var block
-                    && RecordPages.TryGetValue(Tree.Store.Blocks[block].Address, out var recordPage)
+                    && TryGetRecordPage(record, out var recordPage)
                     && Items.ContainsKey(recordPage))
                 {
                     comparePage.Sources.Add(recordPage);

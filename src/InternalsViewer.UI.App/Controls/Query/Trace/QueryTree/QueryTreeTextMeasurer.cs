@@ -252,7 +252,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
             if (depth + 1 < depths)
             {
-                lefts[depth + 1] = IsBoxDepth(node, depth + 1) ? values[depth]
+                lefts[depth + 1] = IsElementDepth(node, depth + 1) ? starts[depth]
+                    : IsBoxDepth(node, depth + 1) ? values[depth]
                     : isParent ? nameRight
                     : Snap(rect.Left, starts[depth] + Math.Min(labelWidest, room) + gap, unit);
             }
@@ -430,6 +431,32 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
             else if (row.Depth == depth)
             {
                 if (owner is not { IsBoxTitle: true } || owner.Depth != depth - 1)
+                {
+                    return false;
+                }
+
+                isFound = true;
+            }
+        }
+
+        return isFound;
+    }
+
+    private static bool IsElementDepth(QueryTreeNode node, int depth)
+    {
+        QueryTreeRow? owner = null;
+
+        var isFound = false;
+
+        foreach (var row in node.Rows)
+        {
+            if (row.Depth < depth)
+            {
+                owner = row;
+            }
+            else
+            {
+                if (owner is not { IsElementTitle: true } || owner.Depth != depth - 1)
                 {
                     return false;
                 }

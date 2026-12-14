@@ -105,6 +105,20 @@ public class TimelineRulerLayoutTests
                          TimelineRulerLayout.GetMarkPixels(10.7f, 10.9f),
                          TimelineRulerLayout.GetMarkPixels(10.3f, 50.6f)));
 
+    [Fact]
+    public void A_Zoom_Box_Maps_To_The_Range_Under_It_Whichever_Way_It_Is_Drawn()
+        => Assert.Equal(((150d, 200d), (150d, 200d)),
+                        (TimelineRulerLayout.GetZoomRange(State(100, 300), Area, 150, 250, 4),
+                         TimelineRulerLayout.GetZoomRange(State(100, 300), Area, 250, 150, 4)));
+
+    [Fact]
+    public void A_Zoom_Box_Is_Cut_To_The_Area()
+        => Assert.Equal((100d, 125d), TimelineRulerLayout.GetZoomRange(State(100, 300), Area, -100, 100, 4));
+
+    [Fact]
+    public void A_Zoom_Box_Narrower_Than_The_Minimum_Does_Not_Zoom()
+        => Assert.Null(TimelineRulerLayout.GetZoomRange(State(100, 300), Area, 150, 153, 4));
+
     private static TimelineRulerMarks Marks(double[] starts, double[] ends)
         => new(TimelineRulerMarkType.SearchResult, "Search Results", starts, ends, SKColors.Red, 1);
 

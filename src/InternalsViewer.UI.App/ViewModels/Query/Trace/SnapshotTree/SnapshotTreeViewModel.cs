@@ -385,6 +385,11 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         var from = GetRowNode(plan, node, row) ?? snapshot.Key;
 
+        if (snapshot.LinkTargetFields.TryGetValue(target, out var field) && plan.FieldRows.TryGetValue((target, field), out var fieldRow))
+        {
+            return new(node, row, plan.Rows.ContainsKey(target) ? target : owners[target], TargetRow: fieldRow, From: from, To: target);
+        }
+
         if (plan.EmbeddedRows.TryGetValue(target, out var embeddedRow) && owners.TryGetValue(target, out var owner))
         {
             return new(node, row, owner, TargetRow: embeddedRow, From: from, To: target);

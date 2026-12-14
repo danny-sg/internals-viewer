@@ -5,6 +5,7 @@ using InternalsViewer.UI.App.Controls.Query.Timeline;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.CompilationTree;
+using InternalsViewer.UI.App.Views.Query.Trace.SnapshotTree;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -28,6 +29,8 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
         TreeControl.OffsetVisibleChanged += OnOffsetVisibleChanged;
 
         TreeControl.TargetSelected += OnTargetSelected;
+
+        TreeControl.DeveloperMenu = GetDeveloperMenu;
     }
 
     public CompilationTreeViewModel? ViewModel => DataContext as CompilationTreeViewModel;
@@ -132,6 +135,11 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
     private void OnOffsetVisibleChanged(object? sender, bool isVisible) => ViewModel?.SetOffsetVisible(isVisible);
 
     private void OnTargetSelected(object? sender, QueryTreeSelection selection) => ViewModel?.SelectConfiguration(selection);
+
+    private MenuFlyout? GetDeveloperMenu(QueryTreeSelection? selection)
+        => ViewModel?.Configuration is { } configuration
+            ? SnapshotTreeConfigurationMenu.Create(configuration, selection is not null, XamlRoot)
+            : null;
 
     private void ShowChange()
     {

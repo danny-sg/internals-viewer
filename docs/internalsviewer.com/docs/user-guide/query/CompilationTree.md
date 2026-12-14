@@ -27,6 +27,6 @@ The boxes work as they do in the Execution Trace:
 - the field menu on a box's right-click menu, with [Calls and Current Call](/docs/user-guide/query/ExecutionTrace#calls) and **Calls** in the tab strip
 - [Summary and Detail](/docs/user-guide/query/ExecutionTrace#summary-and-detail) on a box
 - **Expand**, **Collapse**, **Open in New Tab**, **Set Start**, **Embed** and **Copy** on the right-click menu
-- the [Configuration panel](/docs/user-guide/query/ExecutionTrace#configuration-panel) with **Developer Options** on
+- the [Configuration menu](/docs/user-guide/query/ExecutionTrace#configuration-menu) with **Developer Options** on
 
 It has no **Templates** menu, no Output band, no value tracing, and no stepping or breakpoints on a value. Move the playhead on the Trace Timeline to watch the tree change.

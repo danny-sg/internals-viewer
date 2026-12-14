@@ -93,6 +93,41 @@ public class SnapshotTreeViewModelTests
     }
 
     [Fact]
+    public void A_Link_From_A_Property_That_Points_Into_A_Field_Runs_From_The_Property_Row_To_The_Row_Of_The_Field()
+    {
+        var concat = Node(1, 0, TraceTreeNodeType.LinkedObject, "CQScanConcatNew") with
+        {
+            Properties = [new TraceTreeProperty("Opened", "True"), new TraceTreeProperty("Current Input", "1")]
+        };
+
+        var selector = Node(3, 2, TraceTreeNodeType.EmbeddedObject, "CValSwitch", "Operand Values", 0) with
+        {
+            IsNested = true,
+            Properties = [new TraceTreeProperty("Selector", "1")],
+            Links = [1],
+            LinkFields = new Dictionary<long, string> { [1] = "Selector" },
+            LinkTargetFields = new Dictionary<long, string> { [1] = "Current Input" }
+        };
+
+        TraceTreeSnapshotNode[] nodes = [concat, Node(2, 0, TraceTreeNodeType.LinkedObject, "CEsExec"), selector];
+
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Depth = depth
+                                             });
+
+        Dictionary<long, long> owners = new() { [1] = 0, [2] = 0, [3] = 2 };
+
+        var link = SnapshotTreeViewModel.GetLink(selector, 1, owners, plan);
+
+        Assert.Equal(("CValSwitch,Selector", 2L, 1, 1L, 1),
+                     (string.Join(",", plan.Rows[2].Select(r => r.Name)), link.Source, link.Row, link.Target, link.TargetRow));
+    }
+
+    [Fact]
     public void A_Row_Tab_Is_Held_On_The_Row_Its_Roots_Hang_From_And_A_Container_Tab_Is_Not()
     {
         var row = new SnapshotTreeTab([20, 21], false, "Row Scanner");
