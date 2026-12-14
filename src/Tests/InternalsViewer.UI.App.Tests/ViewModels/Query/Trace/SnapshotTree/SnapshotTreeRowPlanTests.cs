@@ -23,6 +23,40 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void A_Field_With_An_Ordinal_Comes_Before_The_Properties_And_The_Other_Fields_Under_The_Current_Call()
+    {
+        var plan = BuildOrdered((c, f) => c == "IndexDataSetSession" && f == "HoBt Access" ? 1 : null,
+                                Node(1, -1, Linked, "IndexDataSetSession") with
+                                {
+                                    LayoutClass = "IndexDataSetSession",
+                                    Properties = [new TraceTreeProperty("Predicate Result", "NULL")]
+                                },
+                                Node(2, 1, Linked, "BTreeMgr", "B-Tree Manager"),
+                                Node(3, 1, Embedded, "HoBtAccess", "HoBt Access"));
+
+        Assert.Equal(("GetRow|; -|HoBt Access; -|Predicate Result; -|B-Tree Manager", 3),
+                     (DescribeOrder(plan, 1), plan.Anchors[2]));
+    }
+
+    [Fact]
+    public void Fields_With_An_Ordinal_Come_Lowest_Number_First_Whether_Property_Or_Field()
+    {
+        var plan = BuildOrdered((_, f) => f switch { "Predicate Result" => 2, "B-Tree Manager" => 1, _ => null },
+                                Node(1, -1, Linked, "IndexDataSetSession") with
+                                {
+                                    Properties =
+                                    [
+                                        new TraceTreeProperty("Scan Flags", "0x0"),
+                                        new TraceTreeProperty("Predicate Result", "NULL")
+                                    ]
+                                },
+                                Node(2, 1, Linked, "IndexRowScanner", "Row Scanner"),
+                                Node(3, 1, Linked, "BTreeMgr", "B-Tree Manager"));
+
+        Assert.Equal("GetRow|; -|B-Tree Manager; -|Predicate Result; -|Scan Flags; -|Row Scanner", DescribeOrder(plan, 1));
+    }
+
+    [Fact]
     public void A_Field_With_Several_Nodes_Lists_Them_As_Indexed_Rows_Each_Leading_To_Its_Node()
     {
         var plan = Build(Node(1, -1, Linked, "CXteTop"),
@@ -325,7 +359,7 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void The_Rows_Of_A_Nested_Object_Open_Its_Own_Field_Menu()
     {
-        var lockMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
+        var lockMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { }, () => { });
 
         var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "LockOwner") with
                                               {
@@ -351,9 +385,9 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void The_Outer_Label_Of_A_Nested_Object_Of_Its_Declared_Class_Opens_Its_Own_Field_Menu()
     {
-        var managerMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
+        var managerMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { }, () => { });
 
-        var bufferMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
+        var bufferMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { }, () => { });
 
         var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "IndexDataSetSession"),
                                               Declared(2, 1, "BTreeMgr", "B-Tree Manager"),
@@ -510,7 +544,7 @@ public class SnapshotTreeRowPlanTests
     [Fact]
     public void A_Table_Row_Offers_To_Embed_The_Box_It_Leads_To_And_Leaves_The_Columns_To_Its_Heading()
     {
-        var instructionMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { });
+        var instructionMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { }, () => { });
 
         var embedded = new List<string>();
 
@@ -1234,6 +1268,17 @@ public class SnapshotTreeRowPlanTests
                                      getCurrentCall: n => n.Key == 1 ? new QueryTreeCurrentCall("GetRow", null) : null,
                                      getCallColour: n => n.IsCall ? Windows.UI.Color.FromArgb(255, 200, 220, 240) : null);
 
+    private static SnapshotTreeRowPlan BuildOrdered(Func<string, string, int?> getOrdinal, params TraceTreeSnapshotNode[] nodes)
+        => SnapshotTreeRowPlan.Build(nodes,
+                                     (n, depth, index, name) => new QueryTreeRow
+                                     {
+                                         Index = index ?? string.Empty,
+                                         Name = name ?? n.Title,
+                                         Depth = depth
+                                     },
+                                     getCurrentCall: n => n.Key == 1 ? new QueryTreeCurrentCall("GetRow", null) : null,
+                                     getOrdinal: getOrdinal);
+
     private static SnapshotTreeRowPlan BuildWatched(List<string> toggled, params TraceTreeSnapshotNode[] nodes)
         => SnapshotTreeRowPlan.Build(nodes,
                                      CreateTableRow,
@@ -1276,6 +1321,9 @@ public class SnapshotTreeRowPlanTests
 
     private static string Describe(SnapshotTreeRowPlan plan, long node)
         => string.Join("; ", plan.Rows[node].Select(r => $"{r.Index}|{r.Name}|{r.Detail}|{r.Depth}"));
+
+    private static string DescribeOrder(SnapshotTreeRowPlan plan, long node)
+        => string.Join("; ", plan.Rows[node].Select(r => $"{r.CurrentCall?.Name ?? "-"}|{r.Name}"));
 
     private static string DescribeLabels(SnapshotTreeRowPlan plan, long node)
         => string.Join("; ", plan.Rows[node].Select(r => $"{GetLabels(r)}|{r.Name}|{r.Depth}|{r.IsHeader}"));

@@ -90,7 +90,7 @@ internal sealed class QueryTreeLayout
 
         var branches = GetBranches(items);
 
-        var nodeLinks = links.Select(l => new QueryTreeEdge(l.Source, l.Row, l.Target, l.Label)).ToList();
+        var nodeLinks = links.Select(l => new QueryTreeEdge(l.Source, l.Row, l.Target, l.Label, l.TargetRow, l.IsDotted)).ToList();
 
         var outputs = direction == QueryTreeDirection.LeftRight ? FindOutputs(items, links) : [];
 
@@ -252,7 +252,18 @@ internal sealed class QueryTreeLayout
 
         var size = ArrangeNodes();
 
-        var linkLayout = RouteLinks();
+        var linkLayout = RouteLinks(false);
+
+        var isStalkProtected = spacer.IsSqueezed(linkLayout.GetConnections());
+
+        if (isStalkProtected)
+        {
+            spacer.AddSideSpace(linkLayout.GetConnections());
+
+            size = ArrangeNodes();
+
+            linkLayout = RouteLinks(true);
+        }
 
         Scene.SetContainers(isFinal: true);
 
@@ -263,15 +274,15 @@ internal sealed class QueryTreeLayout
                 linkLayout.RemoveRoute(route);
             }
 
-            linkLayout = RouteLinks();
+            linkLayout = RouteLinks(isStalkProtected);
         }
 
         return Scene.Build(size.Width, size.Height, focus, Lineage, linkLayout.GetConnections(), branches, nodeLinks, BandHeight);
     }
 
-    private QueryTreeLinkLayout RouteLinks()
+    private QueryTreeLinkLayout RouteLinks(bool isStalkProtected)
     {
-        var layout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, true);
+        var layout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, true, isStalkProtected);
 
         new QueryTreeLinkRefiner(layout, Flow, Tree.EndLead).Refine();
 

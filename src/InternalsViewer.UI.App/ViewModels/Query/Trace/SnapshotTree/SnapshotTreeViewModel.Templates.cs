@@ -57,6 +57,8 @@ public abstract partial class SnapshotTreeViewModel
 
         IsCurrentCallVisible = false;
 
+        SessionFields.Clear();
+
         FieldSettings.Clear();
 
         SaveFieldSettings();
@@ -69,7 +71,10 @@ public abstract partial class SnapshotTreeViewModel
             return;
         }
 
-        var rules = GetTemplateRules(AppliedTemplates, FieldSettings, CurrentCallSettings, GetObjectClasses(tree, Snapshots));
+        var rules = GetTemplateRules(AppliedTemplates,
+                                     SessionFields.GetSettings(FieldSettings),
+                                     SessionFields.GetCurrentCalls(CurrentCallSettings),
+                                     GetObjectClasses(tree, Snapshots));
 
         store.SaveTemplate(new TraceTreeTemplate(name, rules) { IsUser = true });
     }

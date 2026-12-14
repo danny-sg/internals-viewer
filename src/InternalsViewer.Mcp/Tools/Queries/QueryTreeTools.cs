@@ -16,11 +16,11 @@ namespace InternalsViewer.Mcp.Tools.Queries;
 [McpServerToolType]
 public sealed class QueryTreeTools(McpDocumentResolver documents)
 {
-    private const string TabDescription = "Query tab id from list_tabs; the active Query tab when omitted";
+    internal const string TabDescription = "Query tab id from list_tabs; the active Query tab when omitted";
 
-    private const string TreeDescription = "execution for the Execution Trace or compilation for the Compilation Tree";
+    internal const string TreeDescription = "execution for the Execution Trace or compilation for the Compilation Tree";
 
-    private const string ExecutionTree = "execution";
+    internal const string ExecutionTree = "execution";
 
     private const string PlayheadNone = "none";
 
@@ -39,6 +39,8 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
     private const int MaximumWalkthroughSteps = 20;
 
     private const int MaximumListedNodes = 8;
+
+    private const string CurrentCallName = "Current Call";
 
     private const string PlayheadDescription = "Where the playhead goes while this is shown: none to leave it, row N for the Nth " +
                                                "result row of the Execution Trace, stage Name for the end of a stage in the " +
@@ -126,7 +128,7 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
     {
         var mode = ParseMode(tree);
 
-        var (scope, shown) = await OpenTreeAsync(tab, mode, cancellationToken);
+        var (scope, shown) = await OpenTreeAsync(Documents, tab, mode, cancellationToken);
 
         var (step, described) = ResolveStep(scope.RequireTrace(), shown, targets, comment, next, playhead);
 
@@ -165,7 +167,7 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
 
         var mode = ParseMode(tree);
 
-        var (scope, shown) = await OpenTreeAsync(tab, mode, cancellationToken);
+        var (scope, shown) = await OpenTreeAsync(Documents, tab, mode, cancellationToken);
 
         var trace = scope.RequireTrace();
 
@@ -235,11 +237,12 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
         return isCleared ? "Cleared the indicator." : "No indicator was open.";
     }
 
-    private async Task<(McpDocumentScope Scope, McpQueryTree Tree)> OpenTreeAsync(string? tab,
-                                                                                  McpQueryTreeMode mode,
-                                                                                  CancellationToken cancellationToken)
+    internal static async Task<(McpDocumentScope Scope, McpQueryTree Tree)> OpenTreeAsync(McpDocumentResolver documents,
+                                                                                          string? tab,
+                                                                                          McpQueryTreeMode mode,
+                                                                                          CancellationToken cancellationToken)
     {
-        var scope = await Documents.ResolveAsync(tab, cancellationToken);
+        var scope = await documents.ResolveAsync(tab, cancellationToken);
 
         scope.RequireTrace();
 
@@ -260,12 +263,12 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
         return (scope, shown);
     }
 
-    private static McpQueryTree GetTree(QueryContext context, McpQueryTreeMode mode)
+    internal static McpQueryTree GetTree(QueryContext context, McpQueryTreeMode mode)
         => context.Trees.FirstOrDefault(t => t.Mode == mode)
            ?? throw new McpException($"The {(mode == McpQueryTreeMode.Execution ? "Execution Trace" : "Compilation Tree")} " +
                                      "did not open.");
 
-    private static McpQueryTreeMode ParseMode(string tree)
+    internal static McpQueryTreeMode ParseMode(string tree)
         => tree.Trim().ToLowerInvariant() switch
         {
             ExecutionTree => McpQueryTreeMode.Execution,
@@ -273,6 +276,86 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
             _ => throw new McpException($"'{tree}' is not a tree. Use execution for the Execution Trace or compilation for the " +
                                         "Compilation Tree.")
         };
+
+    internal static string? GetRowText(McpQueryTree tree)
+    {
+        if (tree is not { Mode: McpQueryTreeMode.Execution, Tree.RowPoints: { Count: > 0 } points, Position: { } at })
+        {
+            return null;
+        }
+
+        var row = points.Count(p => p.Position <= at);
+
+        return row == 0 ? "before the first row" : $"row {row} of {points.Count}";
+    }
+
+    internal static McpQueryTreeNode ResolveNode(McpQueryTree tree, TreeTarget target)
+    {
+        var text = target.Node.Trim();
+
+        if (text.StartsWith(NodePrefix, StringComparison.Ordinal))
+        {
+            if (!long.TryParse(text[NodePrefix.Length..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id))
+            {
+                throw new McpException($"'{text}' is not a node id. Node ids look like #1A2B3C in query_tree.");
+            }
+
+            return tree.Nodes.FirstOrDefault(n => n.Id == id)
+                   ?? throw new McpException($"No node {text} in the {tree.Title} at the playhead. {ListNodes(tree)}");
+        }
+
+        var matches = FindNodes(tree, text);
+
+        if (matches.Count == 0)
+        {
+            throw new McpException($"No node in the {tree.Title} matches '{text}'. {ListNodes(tree)}");
+        }
+
+        var nth = Math.Max(target.N ?? 1, 1);
+
+        return nth <= matches.Count
+            ? matches[nth - 1]
+            : throw new McpException($"Only {matches.Count} nodes match '{text}', so there is no node {nth}.");
+    }
+
+    internal static int ResolveRow(McpQueryTree tree, McpQueryTreeNode node, string? row)
+    {
+        if (string.IsNullOrWhiteSpace(row))
+        {
+            return -1;
+        }
+
+        var text = row.Trim();
+
+        var number = text.StartsWith(RowPrefix, StringComparison.OrdinalIgnoreCase) ? text[RowPrefix.Length..] : text;
+
+        if (int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
+        {
+            return index < node.Rows.Count
+                ? index
+                : throw new McpException($"{node.Name} in the {tree.Title} has {node.Rows.Count} rows, so there is no row {text}.");
+        }
+
+        var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        var found = node.Rows.FindIndex(r => parts.All(p => GetRowName(r).Contains(p, StringComparison.OrdinalIgnoreCase)));
+
+        if (found >= 0)
+        {
+            return found;
+        }
+
+        var names = string.Join(", ", node.Rows.Select(GetRowName).Where(n => n.Length > 0).Distinct().Take(MaximumListedNodes));
+
+        throw new McpException($"No row of {node.Name} matches '{text}'. Its rows include {names}.");
+    }
+
+    internal static string GetRowName(McpQueryTreeRow row)
+        => string.Join(' ',
+                       row.OuterLabels.AsEnumerable()
+                          .Reverse()
+                          .Concat([row.Label, row.Index, row.Name, row.CurrentCall is null ? string.Empty : CurrentCallName])
+                          .Where(p => p.Length > 0));
 
     private static void WriteHeading(StringBuilder builder, McpQueryTree tree, string tabId)
     {
@@ -318,18 +401,6 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
         }
 
         builder.AppendLine();
-    }
-
-    private static string? GetRowText(McpQueryTree tree)
-    {
-        if (tree is not { Mode: McpQueryTreeMode.Execution, Tree.RowPoints: { Count: > 0 } points, Position: { } at })
-        {
-            return null;
-        }
-
-        var row = points.Count(p => p.Position <= at);
-
-        return row == 0 ? "before the first row" : $"row {row} of {points.Count}";
     }
 
     private static List<string> GetStageNames(McpQueryTree tree)
@@ -405,70 +476,6 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
 
         return (new McpQueryTreeIndicatorStep(resolved, comment, hasNext, point), string.Join(", ", described) + moved);
     }
-
-    private static McpQueryTreeNode ResolveNode(McpQueryTree tree, TreeTarget target)
-    {
-        var text = target.Node.Trim();
-
-        if (text.StartsWith(NodePrefix, StringComparison.Ordinal))
-        {
-            if (!long.TryParse(text[NodePrefix.Length..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id))
-            {
-                throw new McpException($"'{text}' is not a node id. Node ids look like #1A2B3C in query_tree.");
-            }
-
-            return tree.Nodes.FirstOrDefault(n => n.Id == id)
-                   ?? throw new McpException($"No node {text} in the {tree.Title} at the playhead. {ListNodes(tree)}");
-        }
-
-        var matches = FindNodes(tree, text);
-
-        if (matches.Count == 0)
-        {
-            throw new McpException($"No node in the {tree.Title} matches '{text}'. {ListNodes(tree)}");
-        }
-
-        var nth = Math.Max(target.N ?? 1, 1);
-
-        return nth <= matches.Count
-            ? matches[nth - 1]
-            : throw new McpException($"Only {matches.Count} nodes match '{text}', so there is no node {nth}.");
-    }
-
-    private static int ResolveRow(McpQueryTree tree, McpQueryTreeNode node, string? row)
-    {
-        if (string.IsNullOrWhiteSpace(row))
-        {
-            return -1;
-        }
-
-        var text = row.Trim();
-
-        var number = text.StartsWith(RowPrefix, StringComparison.OrdinalIgnoreCase) ? text[RowPrefix.Length..] : text;
-
-        if (int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
-        {
-            return index < node.Rows.Count
-                ? index
-                : throw new McpException($"{node.Name} in the {tree.Title} has {node.Rows.Count} rows, so there is no row {text}.");
-        }
-
-        var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        var found = node.Rows.FindIndex(r => parts.All(p => GetRowName(r).Contains(p, StringComparison.OrdinalIgnoreCase)));
-
-        if (found >= 0)
-        {
-            return found;
-        }
-
-        var names = string.Join(", ", node.Rows.Select(GetRowName).Where(n => n.Length > 0).Distinct().Take(MaximumListedNodes));
-
-        throw new McpException($"No row of {node.Name} matches '{text}'. Its rows include {names}.");
-    }
-
-    private static string GetRowName(McpQueryTreeRow row)
-        => string.Join(' ', row.OuterLabels.AsEnumerable().Reverse().Concat([row.Label, row.Index, row.Name]).Where(p => p.Length > 0));
 
     private static TracePoint? GetPlayhead(TraceResult trace, McpQueryTree tree, string playhead)
     {
@@ -600,6 +607,10 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
 
         private const string Separator = " | ";
 
+        private const string IdleCall = "(idle)";
+
+        private const string FillText = " [fills]";
+
         public TreeWriter(McpQueryTree tree, bool hasRows)
         {
             Tree = tree;
@@ -726,9 +737,24 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
                 builder.Append(Separator).Append(node.Detail);
             }
 
+            if (node.Badges.Count > 0)
+            {
+                builder.Append(" {").Append(string.Join(", ", node.Badges)).Append('}');
+            }
+
             if (node.IsStage)
             {
                 builder.Append(" [stage]");
+            }
+
+            if (node.IsAbsent)
+            {
+                builder.Append(" [not present]");
+            }
+
+            if (node.IsSummary)
+            {
+                builder.Append(" [summary]");
             }
 
             if (node.IsNew)
@@ -736,9 +762,19 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
                 builder.Append(" [changed]");
             }
 
+            if (node.IsBreakpoint)
+            {
+                builder.Append(" [breakpoint]");
+            }
+
             if (node.IsCollapsed)
             {
                 builder.Append(" [collapsed]");
+            }
+
+            if (node.IsContainerCollapsed)
+            {
+                builder.Append(" [container collapsed]");
             }
 
             return builder.ToString();
@@ -761,6 +797,10 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
             if (row.Headings.Count > 0)
             {
                 builder.Append(name).Append(Separator).Append(string.Join(Separator, row.Headings));
+            }
+            else if (row.CurrentCall is { } call)
+            {
+                builder.Append(name).Append(" = ").Append(call.Length > 0 ? call : IdleCall);
             }
             else if (row.IsValue)
             {
@@ -801,7 +841,12 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
                 builder.Append(" [output]");
             }
 
-            if (row.IsCollapsed)
+            if (row.IsBreakpoint)
+            {
+                builder.Append(" [breakpoint]");
+            }
+
+            if (row.IsCollapsed || row.IsListCollapsed)
             {
                 builder.Append(" [collapsed]");
             }
@@ -822,9 +867,19 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
             {
                 builder.Append(' ').Append(Arrow).Append(GetReference(Nodes[link.Target]));
 
+                if (link.TargetRow >= 0)
+                {
+                    builder.Append(' ').Append(RowPrefix).Append(link.TargetRow.ToString(CultureInfo.InvariantCulture));
+                }
+
                 if (link.Label is { Length: > 0 } label)
                 {
                     builder.Append(" (").Append(label).Append(')');
+                }
+
+                if (link.IsFill)
+                {
+                    builder.Append(FillText);
                 }
             }
 

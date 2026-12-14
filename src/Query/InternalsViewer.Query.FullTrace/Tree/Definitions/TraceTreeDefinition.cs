@@ -142,6 +142,8 @@ internal sealed partial class TraceTreeDefinition
 
     private const string PositionKey = "Position";
 
+    private const string OrdinalKey = "Ordinal";
+
     private const int RoleColumnCount = 4;
 
     private const string NameKey = "Name";
@@ -423,6 +425,8 @@ internal sealed partial class TraceTreeDefinition
     private Dictionary<(string Class, string Field), string> ElementNames { get; } = [];
 
     private Dictionary<(string Class, string Field), TraceTreeNodePosition> NodePositions { get; } = [];
+
+    private Dictionary<(string Class, string Field), int> Ordinals { get; } = [];
 
     private Dictionary<string, (string Type, string Details)> Types { get; } = [];
 
@@ -735,6 +739,19 @@ internal sealed partial class TraceTreeDefinition
         }
 
         return TraceTreeNodePosition.Bottom;
+    }
+
+    public int? GetOrdinal(IEnumerable<string> classNames, string field)
+    {
+        foreach (var className in classNames)
+        {
+            if (Ordinals.TryGetValue((className, field), out var ordinal))
+            {
+                return ordinal;
+            }
+        }
+
+        return null;
     }
 
     public bool IsSender(IEnumerable<string> classNames)
@@ -1406,6 +1423,10 @@ internal sealed partial class TraceTreeDefinition
 
             case [PositionKey, var side] when TryReadFlag(side, out TraceTreeNodePosition position):
                 NodePositions[(className, field)] = position;
+                break;
+
+            case [OrdinalKey, var number] when int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var ordinal):
+                Ordinals[(className, field)] = ordinal;
                 break;
 
             case [var key] when TryReadFlag(key, out TraceTreeFieldFlags flag):

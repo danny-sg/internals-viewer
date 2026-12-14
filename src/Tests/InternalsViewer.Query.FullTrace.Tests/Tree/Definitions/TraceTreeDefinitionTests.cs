@@ -182,6 +182,17 @@ public class TraceTreeDefinitionTests
                       definition.GetNodePosition(["TestObject"], "Other Field")));
     }
 
+    [Fact]
+    public void An_Ordinal_Rule_Gives_The_Row_Of_Its_Field_Its_Number_For_Its_Class_And_Derived_Classes()
+    {
+        var definition = Rules("Field|TestObject|Test Field|Embed,Ordinal:2");
+
+        Assert.Equal(((int?)2, (int?)2, (int?)null),
+                     (definition.GetOrdinal(["TestObject"], "Test Field"),
+                      definition.GetOrdinal(["TestDerived", "TestObject"], "Test Field"),
+                      definition.GetOrdinal(["TestObject"], "Other Field")));
+    }
+
     [Theory]
     [InlineData("Embed")]
     [InlineData("Own")]
@@ -705,6 +716,9 @@ public class TraceTreeDefinitionTests
     [InlineData("Field|TestObject|Test Field|Used")]
     [InlineData("Field|TestObject|Test Field|Position")]
     [InlineData("Field|TestObject|Test Field|Position:Top")]
+    [InlineData("Field|TestObject|Test Field|Ordinal")]
+    [InlineData("Field|TestObject|Test Field|Ordinal:First")]
+    [InlineData("Field|TestObject|Test Field|Ordinal:-1")]
     [InlineData("Field|TestObject|Test Field")]
     [InlineData("Own|TestObject|Test Field")]
     public void A_Field_Rule_It_Cannot_Read_Is_Refused(string line)

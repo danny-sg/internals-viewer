@@ -370,6 +370,10 @@ boxes or container walls on either side.
 - A crowded horizontal channel moves the box below it down. A crowded vertical channel moves the box to its right along. Between a side
   column and a fitted block, the side column moves right.
 - It runs once.
+- After the final routing, a second pass looks for links that pass a box they do not connect inside the side clearance, or cross a line
+  at a box side inside that clearance. A gap holding such a link grows to the side clearance each side plus a lane for every other line
+  beside it. Lines with their low wall at the same edge count together, tree lines included. Each box moves once, by the most any of its
+  gaps needs. The links are then routed again with the side rules on (see Routing).
 - `Crowded_Gaps_Grow_So_Links_Keep_Clear_Of_Nodes_And_Each_Other`
 - `Links_Through_The_Gap_Beside_A_Raised_Panel_Get_A_Lane_Each`
 - `Links_Between_A_Risen_Panel_And_The_Container_Beside_It_Keep_A_Lane_Apart`
@@ -482,7 +486,8 @@ the same source row, it is their destination in data flow: the shared arrival is
 - **Crossing over crowding.** A link crosses another route rather than run closer than a lane beside it, but a link hemmed in on every
   side still gets a route (`A_Link_Crosses_Another_Route_Rather_Than_Run_Closer_Than_A_Lane_Beside_It`,
   `A_Link_Hemmed_In_Closer_Than_A_Lane_On_Every_Side_Still_Gets_A_Route`).
-- **No stopping short.** A line never ends within a lane of another line on the same line, before or after it.
+- **No stopping short.** A line never ends within a lane of another line on the same line, before or after it. Routing refuses it when
+  spacing is enforced.
   - `A_Line_Is_Not_Clear_When_Another_Route_Ends_Just_Before_It_On_The_Same_Line`
   - `A_Line_Is_Not_Clear_When_It_Stops_Short_Of_Another_Route_Closer_Than_A_Lane`
   - `A_Link_That_Stops_Short_Of_Another_Link_Closer_Than_A_Lane_Costs_More_Than_One_A_Lane_Away`
@@ -493,6 +498,11 @@ the same source row, it is their destination in data flow: the shared arrival is
   (`Lines_Never_Pass_Through_A_Node_They_Do_Not_Connect`, `A_Link_Goes_Around_The_Nodes_In_Its_Way`).
 - **Box clearance.** A line keeps 6 px from a free box and 8 px from a box in a container or panel. It may pass a box 9 px away
   (`A_Line_In_A_Container_Passes_Straight_Over_A_Node_Nine_Pixels_Below_It`).
+- **Side clearance.** With the side rules on, a link keeps the end lead plus a step's rise from the left and right sides of a box it does
+  not connect: 14 px, or 20 px in a tree with data. The lines that leave that side then run straight before they hop. The fallback
+  attempts without enforced spacing keep only the box clearance.
+  - `A_Line_Is_Only_Clear_Beside_A_Node_It_Does_Not_Connect_Outside_The_Side_Clearance`
+  - `Links_Rarely_Pass_A_Node_They_Do_Not_Connect_Within_The_Side_Clearance`
 - **Container clearance.** A line from outside a container or panel keeps 8 px from it, and so does a line once it has left one.
   - `A_Link_From_Outside_A_Container_Keeps_Clear_Of_It`, `A_Link_From_Outside_A_Panel_Keeps_Clear_Of_It`
   - `A_Link_Leaving_A_Container_Keeps_Eight_Pixels_Clear_Of_It_Once_Outside`
@@ -512,10 +522,20 @@ the same source row, it is their destination in data flow: the shared arrival is
   two or more crossings in a row are a lane or less apart. The line then steps over them together. It rises like the first half of a
   hop, runs flat over the run and falls like the second half, level a radius before the first crossing and after the last
   (`Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run`). A step stops at a junction or the end of its line.
+- A crossing whose hop would start within a radius of the end of a step joins the step
+  (`A_Crossing_Whose_Hop_Would_Come_Within_A_Radius_Of_A_Step_Joins_The_Step`).
 - Lines that share a route do not hop each other.
 - A hop never marks a junction. Routing keeps crossings 8 px from line ends, junctions and bends
   (`Hops_Mark_Crossings_But_Never_A_Junction`).
+- A line at the side of a box runs its end lead straight before any hop or step. With the side rules on, routing refuses a crossing
+  closer to that end than the side clearance, so a step's rise starts no nearer than the end lead
+  (`A_Hop_Never_Starts_Within_The_End_Lead_Of_A_Line_At_The_Side_Of_A_Node`).
 - Hops on one line rarely come closer than a radius (`Hops_On_One_Line_Rarely_Come_Closer_Than_A_Radius`).
+- A hop rises, so a line just above it gets in its way. Routing charges for a crossing whose hop would rise within a radius of a line
+  above it, and for a line laid just above another line's hop. The charge applies in every attempt, fallbacks included, so of two
+  lines leaving one row side by side, the one that hops takes the upper port where it can.
+  - `A_Line_Whose_Hop_Would_Rise_Into_The_Line_Above_It_Costs_More_Than_One_Above_That_Line`
+  - `A_Line_Just_Above_The_Hop_Of_Another_Line_Costs_More_Than_One_Clear_Of_It`
 
 ### Arrowheads
 
@@ -572,6 +592,11 @@ stored in the opposite direction.
 
 The lines into the output band are routed last.
 
+The links are routed and refined once without the side rules. If any link then passes a box it does not connect inside the side
+clearance, or crosses a line at a box side inside it, the crowded gaps grow (see Growing crowded gaps) and the links are routed and
+refined again with the side rules on. The side rules apply to the enforced attempts and the reroute: the boxes a link does not connect
+take the side clearance as well as the box clearance, and a crossing inside the side clearance of a line end at a box side is refused.
+
 ### Costs
 
 | Item | Cost |
@@ -581,10 +606,12 @@ The lines into the output band are routed last.
 | Leaving or entering by the top or bottom, or turning at the end | 90 |
 | Crossing | 16 (400 in the first attempt, the reroute and the refiner's measure) |
 | Crossing within 8 px of a line end, junction or bend | 400 more |
+| Crossing on a line with another line less than 8 px above it, or a line less than 8 px above a hop | 400 more |
 | Overlapping another route, per pixel | 100 |
 | Within a lane of another route, per pixel | 30 |
 | Within two lanes of a link of the other type (data or plain), per pixel, data trees only | 20 |
-| Stopping within a lane of another line | 400 |
+| Stopping within a lane of another line | 400, refused when spacing is enforced |
+| Crossing a line inside the side clearance of its end at a box side | Refused with the side rules on |
 | Leaving a container | 180 |
 
 A line costs nothing alongside a line into the same row when it has merged with it or is a lane away. Routes are compared on crossings
@@ -600,15 +627,17 @@ These must be zero in every scene:
 - `Hops_Mark_Crossings_But_Never_A_Junction`
 - `Each_Crossing_Has_A_Hop_Of_Its_Own_Unless_It_Is_In_A_Run`
 - `A_Link_Never_Stops_Short_Of_Another_Link_Closer_Than_A_Lane`
+- `A_Hop_Never_Starts_Within_The_End_Lead_Of_A_Line_At_The_Side_Of_A_Node`
 
 These are budgets, summed over all the scenes:
 
 | Test | Top Down | Left Right |
 |---|---|---|
-| `Crossings_Across_The_Recorded_Scenes_Stay_Within_Their_Budget` | 385 | 445 |
-| `Steps_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget` | 373 | 410 |
+| `Crossings_Across_The_Recorded_Scenes_Stay_Within_Their_Budget` | 365 | 445 |
+| `Steps_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget` | 373 | 205 |
 | `Different_Routes_Rarely_Run_Closer_Together_Than_A_Lane` | 1 | 0 |
 | `Hops_On_One_Line_Rarely_Come_Closer_Than_A_Radius` | 2 | 3 |
+| `Links_Rarely_Pass_A_Node_They_Do_Not_Connect_Within_The_Side_Clearance` | 2 | 3 |
 
 To judge a change, run this class before and after and compare the totals. Lower a budget when a change improves on it. Never raise one
 to make a change pass.

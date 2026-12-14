@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace;
 using InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
@@ -2798,7 +2799,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void A_Value_That_Can_Step_To_Its_Next_Change_Makes_Room_For_The_Step_Next_Button_Beside_Its_Breakpoint()
     {
-        QueryTreeNode Handler(Action? stepNext) => new()
+        QueryTreeNode Handler(Func<TracePoint?>? stepNext) => new()
         {
             Id = 0,
             Name = "CEsCompFull",
@@ -2817,7 +2818,7 @@ public class QueryTreeLayoutTests
         using var measurer = new QueryTreeTextMeasurer();
 
         Assert.Equal(QueryTreeTextMeasurer.BreakpointSpace,
-                     measurer.GetFitWidth(Handler(() => { })) - measurer.GetFitWidth(Handler(null)),
+                     measurer.GetFitWidth(Handler(() => null)) - measurer.GetFitWidth(Handler(null)),
                      3);
     }
 
@@ -3004,6 +3005,35 @@ public class QueryTreeLayoutTests
         Build([new(plain, -1)]);
 
         Assert.Equal(QueryTreeNode.ChevronSpace, toggled.Width - plain.Width, 6);
+    }
+
+    [Fact]
+    public void A_Box_With_Badges_Leaves_A_Gap_Before_Its_Summary_Chevron_When_It_Has_No_Breakpoint()
+    {
+        QueryTreeNode Scan(bool hasDetail, bool hasWatch) => new()
+        {
+            Id = 0,
+            Name = "Build Hash Expression Executor For The Probe Input",
+            Detail = string.Empty,
+            Badges = [new QueryTreeBadge("Iterator", default)],
+            ToggleSummary = hasDetail ? () => { } : null,
+            Watch = hasWatch ? new QueryTreeWatch(false, false, () => { }) : null
+        };
+
+        var (toggled, plain) = (Scan(true, false), Scan(false, false));
+
+        var (watchedToggled, watched) = (Scan(true, true), Scan(false, true));
+
+        Build([new(toggled, -1)]);
+
+        Build([new(plain, -1)]);
+
+        Build([new(watchedToggled, -1)]);
+
+        Build([new(watched, -1)]);
+
+        Assert.Equal((QueryTreeNode.ChevronSpace + QueryTreeTextMeasurer.HeaderChevronGap, QueryTreeNode.ChevronSpace),
+                     (Math.Round(toggled.Width - plain.Width, 4), Math.Round(watchedToggled.Width - watched.Width, 4)));
     }
 
     [Fact]

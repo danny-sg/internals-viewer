@@ -655,6 +655,8 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     public bool IsRight(string className, string field) => Definition.IsRight(GetRuleClasses(className), field);
 
+    public int? GetOrdinal(string className, string field) => Definition.GetOrdinal(GetRuleClasses(className), field);
+
     public List<List<string>> GetCallChains(string className, int root)
         => CallChains.TryGetValue((className, root), out var chains)
             ? chains

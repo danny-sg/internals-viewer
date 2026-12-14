@@ -326,7 +326,7 @@ public sealed class MemoryFieldFormat
         return BufferDescriptor.HasWaiters(layout, state) ? $"{mode}, Waiters" : mode;
     }
 
-    private static string GetCountText(string mode, int count) => $"{mode} Count {count}";
+    private static string GetCountText(string mode, int count) => $"{mode} ({count})";
 
     private static InvalidDataException Refuse(string text) => new($"The field format is not valid: {text}");
 

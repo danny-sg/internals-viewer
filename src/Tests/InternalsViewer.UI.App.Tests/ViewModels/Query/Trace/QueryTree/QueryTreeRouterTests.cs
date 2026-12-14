@@ -250,6 +250,23 @@ public class QueryTreeRouterTests
     }
 
     [Theory]
+    [InlineData(110, null, true)]
+    [InlineData(110, 14d, false)]
+    [InlineData(114, 14d, true)]
+    public void A_Line_Is_Only_Clear_Beside_A_Node_It_Does_Not_Connect_Outside_The_Side_Clearance(double x,
+                                                                                                   double? sideClearance,
+                                                                                                   bool expected)
+    {
+        var (source, target, other) = (Node(1, 0, 400), Node(2, 600, 400), Node(3, 0, 100));
+
+        var router = new QueryTreeRouter([source, target, other], new Dictionary<long, QueryTreeContainer>(), sideClearance: sideClearance);
+
+        var isClear = router.IsClear(new QueryTreeConnection(1, -1, 2, []), [new QueryTreeLine(x, 60, x, 180)]);
+
+        Assert.Equal(expected, isClear);
+    }
+
+    [Theory]
     [InlineData(306, false)]
     [InlineData(320, true)]
     public void A_Line_Is_Not_Clear_When_It_Stops_Short_Of_Another_Route_Closer_Than_A_Lane(double start, bool expected)
@@ -280,6 +297,36 @@ public class QueryTreeRouterTests
                             router.GetCost(link, [new QueryTreeLine(320, 105, 420, 105)]));
 
         Assert.True(near.Cost > away.Cost);
+    }
+
+    [Fact]
+    public void A_Line_Whose_Hop_Would_Rise_Into_The_Line_Above_It_Costs_More_Than_One_Above_That_Line()
+    {
+        var (router, y) = GetHopRouter();
+
+        router.Add(new QueryTreeConnection(1, 0, 2, [new QueryTreeLine(100, y, 140, y)]), true);
+
+        var link = new QueryTreeConnection(1, 0, 3, []);
+
+        var (below, above) = (router.GetCost(link, [new QueryTreeLine(100, y + 5, 200, y + 5)]),
+                              router.GetCost(link, [new QueryTreeLine(100, y - 5, 200, y - 5)]));
+
+        Assert.True(below.Cost > above.Cost);
+    }
+
+    [Fact]
+    public void A_Line_Just_Above_The_Hop_Of_Another_Line_Costs_More_Than_One_Clear_Of_It()
+    {
+        var (router, y) = GetHopRouter();
+
+        router.Add(new QueryTreeConnection(1, 0, 3, [new QueryTreeLine(100, y + 5, 200, y + 5)]), true);
+
+        var link = new QueryTreeConnection(1, 0, 2, []);
+
+        var (near, clear) = (router.GetCost(link, [new QueryTreeLine(100, y, 140, y)]),
+                             router.GetCost(link, [new QueryTreeLine(100, y - 5, 140, y - 5)]));
+
+        Assert.True(near.Cost > clear.Cost);
     }
 
     [Fact]
@@ -557,6 +604,19 @@ public class QueryTreeRouterTests
         router.Add(isLeadRouted ? acrossLink : leadLink, true);
 
         return isLeadRouted ? router.GetCost(leadLink, [lead]).Cost : router.GetCost(acrossLink, [across]).Cost;
+    }
+
+    private static (QueryTreeRouter Router, double Y) GetHopRouter()
+    {
+        var source = Node(1, 0, 0, 60);
+
+        List<QueryTreeNode> nodes = [source, Node(2, 300, 300), Node(3, 300, 400), Node(4, 0, -300)];
+
+        var router = new QueryTreeRouter(nodes, new Dictionary<long, QueryTreeContainer>());
+
+        router.Add(new QueryTreeConnection(4, -1, 2, [new QueryTreeLine(112, -200, 112, 250)]), true);
+
+        return (router, source.Y + QueryTreeGeometry.GetRowMiddle(source, 0));
     }
 
     private static QueryTreeFlow Flow(List<QueryTreeNode> nodes, long from, long to)

@@ -1,5 +1,4 @@
 using InternalsViewer.Mcp.Documents;
-using InternalsViewer.Mcp.Interfaces.Commands;
 using InternalsViewer.Mcp.Models.Context.Queries;
 using InternalsViewer.Mcp.Models.Context.Queries.Enums;
 using InternalsViewer.Mcp.Tests.Documents;
@@ -54,6 +53,42 @@ public class QueryTreeToolsTests
 
         Assert.Contains("#C3 CQScanTableScanNew", text);
         Assert.DoesNotContain("CXStmtSelect", text);
+    }
+
+    [Fact]
+    public async Task Query_Tree_Prints_What_The_User_Sees_Of_Each_Box_And_Row()
+    {
+        var tree = ExecutionTree();
+
+        tree.Nodes[1] = tree.Nodes[1] with
+        {
+            IsSummary = true,
+            IsAbsent = true,
+            Badges = ["Iterator"],
+            Rows = [new McpQueryTreeRow(string.Empty, string.Empty) { CurrentCall = "GetRow" }]
+        };
+
+        tree.Nodes[2] = tree.Nodes[2] with
+        {
+            IsContainerCollapsed = true,
+            Rows =
+            [
+                new McpQueryTreeRow("Rowset", "dbo.Orders") { IsListCollapsed = true },
+                new McpQueryTreeRow("Id", "42") { IsBreakpoint = true },
+                new McpQueryTreeRow(string.Empty, string.Empty) { CurrentCall = string.Empty }
+            ]
+        };
+
+        tree = tree with { Links = [new McpQueryTreeEdge(Scan, 0, Statement, "Owner") { TargetRow = 0, IsFill = true }] };
+
+        var text = await Create(new RecordingTree(), tree).Tree();
+
+        Assert.Contains("#B2 CQueryScan {Iterator} [not present] [summary]", text);
+        Assert.Contains("r0 Current Call = GetRow", text);
+        Assert.Contains("[container collapsed]", text);
+        Assert.Contains("r0 Rowset = dbo.Orders [collapsed] → #A1 r0 (Owner) [fills]", text);
+        Assert.Contains("r1 Id = 42 [breakpoint]", text);
+        Assert.Contains("r2 Current Call = (idle)", text);
     }
 
     [Fact]
@@ -240,41 +275,5 @@ public class QueryTreeToolsTests
         var document = new TestDocument { Run = TestRuns.Create(), TreeCommands = commands, Trees = [tree] };
 
         return new QueryTreeTools(new McpDocumentResolver(new TestDocumentSource(document)));
-    }
-
-    private sealed class RecordingTree : IQueryTreeCommands
-    {
-        public (McpQueryTreeMode Mode, bool IsActivating)? Opened { get; private set; }
-
-        public (McpQueryTreeMode Mode, McpQueryTreeIndicatorRequest Request)? Indicated { get; private set; }
-
-        public McpIndicatorResult? Close { get; init; }
-
-        public bool HasIndicator { get; init; }
-
-        public (Guid Id, TimeSpan Timeout)? Waited { get; private set; }
-
-        public Task OpenTreeAsync(McpQueryTreeMode mode, bool isActivating)
-        {
-            Opened = (mode, isActivating);
-
-            return Task.CompletedTask;
-        }
-
-        public Task<Guid> ShowTreeIndicatorAsync(McpQueryTreeMode mode, McpQueryTreeIndicatorRequest request)
-        {
-            Indicated = (mode, request);
-
-            return Task.FromResult(Guid.NewGuid());
-        }
-
-        public Task<McpIndicatorResult?> WaitForTreeIndicatorAsync(Guid id, TimeSpan timeout)
-        {
-            Waited = (id, timeout);
-
-            return Task.FromResult(Close);
-        }
-
-        public Task<bool> ClearTreeIndicatorAsync() => Task.FromResult(HasIndicator);
     }
 }

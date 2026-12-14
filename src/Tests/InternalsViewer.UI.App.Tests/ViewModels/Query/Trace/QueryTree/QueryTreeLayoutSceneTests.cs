@@ -11,6 +11,10 @@ public class QueryTreeLayoutSceneTests
 
     private const double Tolerance = 0.5;
 
+    private const double EndLead = QueryTreeLayout.RowGap / 2;
+
+    private const double SideClearance = EndLead + QueryTreeHop.Lead;
+
     public static TheoryData<string, QueryTreeDirection> Scenes
     {
         get
@@ -66,26 +70,46 @@ public class QueryTreeLayoutSceneTests
                       h => Assert.True(h.IsStep || Math.Abs(h.Right - h.Left - 2 * QueryTreeHop.Radius) < Tolerance));
 
     [Theory]
+    [MemberData(nameof(Scenes))]
+    public void A_Hop_Never_Starts_Within_The_End_Lead_Of_A_Line_At_The_Side_Of_A_Node(string name, QueryTreeDirection direction)
+    {
+        var scene = Build(name, direction);
+
+        var ends = scene.Connections.SelectMany(c => GetSideEnds(scene, c)).Distinct().ToList();
+
+        Assert.DoesNotContain(scene.Hops,
+                              h => ends.Exists(e => Math.Abs(e.Y - h.Y) < Tolerance
+                                                    && (e.Direction > 0 ? h.Left - e.X : e.X - h.Right) is > -Tolerance
+                                                                                                         and < EndLead - Tolerance));
+    }
+
+    [Theory]
+    [InlineData(QueryTreeDirection.TopDown, 2)]
+    [InlineData(QueryTreeDirection.LeftRight, 3)]
+    public void Links_Rarely_Pass_A_Node_They_Do_Not_Connect_Within_The_Side_Clearance(QueryTreeDirection direction, int budget)
+        => Assert.InRange(GetNames().Sum(n => CountBeside(Build(n, direction), ReadLinks(n))), 0, budget);
+
+    [Theory]
     [InlineData(QueryTreeDirection.TopDown, 2)]
     [InlineData(QueryTreeDirection.LeftRight, 3)]
     public void Hops_On_One_Line_Rarely_Come_Closer_Than_A_Radius(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => CountTight(Build(n, direction).Hops)), 0, budget);
 
     [Theory]
-    [InlineData(QueryTreeDirection.TopDown, 385)]
+    [InlineData(QueryTreeDirection.TopDown, 365)]
     [InlineData(QueryTreeDirection.LeftRight, 445)]
     public void Crossings_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => Build(n, direction).Hops.Sum(h => h.CrossingCount)), 0, budget);
 
     [Theory]
     [InlineData(QueryTreeDirection.TopDown, 373)]
-    [InlineData(QueryTreeDirection.LeftRight, 480)]
+    [InlineData(QueryTreeDirection.LeftRight, 205)]
     public void Steps_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => CountSteps(Build(n, direction), ReadLinks(n))), 0, budget);
 
     [Theory]
     [InlineData(QueryTreeDirection.TopDown, 49_500)]
-    [InlineData(QueryTreeDirection.LeftRight, 87_600)]
+    [InlineData(QueryTreeDirection.LeftRight, 55_000)]
     public void Detours_In_Links_Across_The_Recorded_Scenes_Stay_Within_Their_Budget(QueryTreeDirection direction, int budget)
         => Assert.InRange(GetNames().Sum(n => GetDetour(Build(n, direction), ReadLinks(n))), 0, budget);
 
@@ -292,6 +316,60 @@ public class QueryTreeLayoutSceneTests
 
     private static bool Shares(double first, double second, double low, double high)
         => Math.Min(Math.Max(first, second), high) - Math.Max(Math.Min(first, second), low) > 0;
+
+    private static IEnumerable<(double X, double Y, int Direction)> GetSideEnds(QueryTreeScene scene, QueryTreeConnection connection)
+    {
+        if (connection.Lines.Count == 0)
+        {
+            yield break;
+        }
+
+        var (first, last) = (connection.Lines[0], connection.Lines[^1]);
+
+        if (IsHorizontal(first) && IsOnSide(scene, first.X1, first.Y1))
+        {
+            yield return (first.X1, first.Y1, Math.Sign(first.X2 - first.X1));
+        }
+
+        if (IsHorizontal(last) && IsOnSide(scene, last.X2, last.Y2))
+        {
+            yield return (last.X2, last.Y2, Math.Sign(last.X1 - last.X2));
+        }
+    }
+
+    private static bool IsOnSide(QueryTreeScene scene, double x, double y)
+        => scene.Nodes.Any(n => y > n.Y
+                                && y < n.Y + n.Height
+                                && (Math.Abs(x - n.X) < Tolerance || Math.Abs(x - n.X - n.Width) < Tolerance));
+
+    private static int CountBeside(QueryTreeScene scene, HashSet<(long Source, int Row, long Target)> links)
+    {
+        bool IsOwnedBy(QueryTreeLine line, QueryTreeNode node)
+            => scene.Connections.Any(c => (c.Source == node.Id || c.Target == node.Id) && IsDrawnBy(line, c));
+
+        return scene.Connections
+                    .Where(c => links.Contains((c.Source, c.Row, c.Target)))
+                    .SelectMany(c => c.Lines.Where(l => !IsHorizontal(l)
+                                                        && scene.Nodes.Any(n => n.Id != c.Source
+                                                                                && n.Id != c.Target
+                                                                                && IsBeside(l, n)
+                                                                                && !IsOwnedBy(l, n))))
+                    .Count();
+    }
+
+    private static bool IsBeside(QueryTreeLine line, QueryTreeNode node)
+    {
+        var (top, bottom) = GetSpan(line.Y1, line.Y2);
+
+        if (top >= node.Y + node.Height + QueryTreeRouter.Clearance || bottom <= node.Y - QueryTreeRouter.Clearance)
+        {
+            return false;
+        }
+
+        var distance = Math.Max(line.X1 - node.X - node.Width, node.X - line.X1);
+
+        return distance > -Tolerance && distance < SideClearance - Tolerance;
+    }
 
     private sealed record RecordedScene(int Focus, List<RecordedItem> Items, List<RecordedLink> Links);
 

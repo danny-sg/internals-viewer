@@ -296,7 +296,7 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         {
             var end = start + 1;
 
-            while (end < crossings.Count && IsInRun(crossings[end - 1], crossings[end], ends))
+            while (end < crossings.Count && IsInRun(crossings[end - 1], crossings[end], end - start > MaximumHopRun, ends))
             {
                 end++;
             }
@@ -343,9 +343,11 @@ internal sealed class QueryTreeSceneBuilder(List<QueryTreeNode> nodes)
         return new QueryTreeHop(left, right, first.Y, crossingCount);
     }
 
-    private static bool IsInRun((double X, double Y) previous, (double X, double Y) next, ILookup<long, double> ends)
+    private static bool IsInRun((double X, double Y) previous, (double X, double Y) next, bool isStep, ILookup<long, double> ends)
     {
-        if (Math.Abs(previous.Y - next.Y) >= Tolerance || next.X - previous.X > LinkGap + Tolerance)
+        var reach = isStep ? QueryTreeHop.Lead + 2 * QueryTreeHop.Radius : LinkGap;
+
+        if (Math.Abs(previous.Y - next.Y) >= Tolerance || next.X - previous.X > reach + Tolerance)
         {
             return false;
         }

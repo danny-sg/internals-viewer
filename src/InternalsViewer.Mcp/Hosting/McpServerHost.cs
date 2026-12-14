@@ -152,6 +152,8 @@ public sealed class McpServerHost(IServiceProvider services, ILogger<McpServerHo
                .WithTools<ColumnstoreCommandTools>()
                .WithTools<GuideTools>()
                .WithTools<DefinitionTools>()
+               .WithTools<QueryTreeTools>()
+               .WithTools<QueryTreeCommandTools>()
                .WithResources<DocumentResources>()
                .WithPrompts<ExplorePrompts>()
                .WithPrompts<IndexPrompts>();

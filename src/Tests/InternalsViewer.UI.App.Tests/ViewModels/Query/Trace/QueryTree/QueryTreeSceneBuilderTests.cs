@@ -70,6 +70,10 @@ public class QueryTreeSceneBuilderTests
         => Assert.Equal([new QueryTreeHop(42, 70, LineY, 2)], GetHops([50, 62], []));
 
     [Fact]
+    public void A_Crossing_Whose_Hop_Would_Come_Within_A_Radius_Of_A_Step_Joins_The_Step()
+        => Assert.Equal([new QueryTreeHop(42, 83, LineY, 3)], GetHops([50, 62, 75], []));
+
+    [Fact]
     public void A_Crossing_On_Its_Own_Keeps_Its_Hop()
         => Assert.Equal([new QueryTreeHop(46, 54, LineY)], GetHops([50], []));
 

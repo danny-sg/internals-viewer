@@ -31,7 +31,8 @@ internal sealed class QueryTreeLinkLayout
                                QueryTreeSceneBuilder scene,
                                QueryTreeFlow flow,
                                IReadOnlyList<QueryTreeLink> links,
-                               bool isSpacingEnforced)
+                               bool isSpacingEnforced,
+                               bool isStalkProtected = false)
     {
         Tree = tree;
 
@@ -39,7 +40,12 @@ internal sealed class QueryTreeLinkLayout
 
         Scene = scene;
 
-        Router = new QueryTreeRouter(scene.Nodes, scene.Containers, flow, isSpacingEnforced, scene.Splits);
+        Router = new QueryTreeRouter(scene.Nodes,
+                                     scene.Containers,
+                                     flow,
+                                     isSpacingEnforced,
+                                     scene.Splits,
+                                     isStalkProtected ? tree.SideClearance : null);
 
         foreach (var connection in scene.Connections)
         {

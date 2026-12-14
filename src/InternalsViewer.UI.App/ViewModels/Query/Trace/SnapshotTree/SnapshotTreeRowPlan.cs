@@ -80,7 +80,8 @@ internal sealed class SnapshotTreeRowPlan
                                             Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?>? getCurrentCall = null,
                                             Func<string, string, bool>? isCopy = null,
                                             Func<TraceTreeSnapshotNode, Color?>? getCallColour = null,
-                                            Func<string, string, bool>? isRight = null)
+                                            Func<string, string, bool>? isRight = null,
+                                            Func<string, string, int?>? getOrdinal = null)
     {
         var context = new RowContext(createRow,
                                      getOperatorName ?? (_ => null),
@@ -95,7 +96,8 @@ internal sealed class SnapshotTreeRowPlan
                                      getCurrentCall ?? (_ => null),
                                      isCopy ?? ((_, _) => false),
                                      getCallColour ?? (_ => null),
-                                     isRight ?? ((_, _) => false));
+                                     isRight ?? ((_, _) => false),
+                                     getOrdinal ?? ((_, _) => null));
 
         var plan = new SnapshotTreeRowPlan(snapshots, context);
 
@@ -105,9 +107,7 @@ internal sealed class SnapshotTreeRowPlan
 
             plan.Rows[snapshot.Key] = rows;
 
-            plan.AddProperties(snapshot, rows, 0);
-
-            plan.AddFields(snapshot, rows, 0, HeaderRow);
+            plan.AddRows(snapshot, rows, 0, HeaderRow);
         }
 
         return plan;
@@ -240,7 +240,44 @@ internal sealed class SnapshotTreeRowPlan
         }
     }
 
-    private void AddProperties(TraceTreeSnapshotNode snapshot, List<QueryTreeRow> rows, int depth)
+    private void AddRows(TraceTreeSnapshotNode snapshot, List<QueryTreeRow> rows, int depth, int anchor)
+    {
+        AddCalls(snapshot, rows, depth);
+
+        var children = Children[snapshot.Key].Where(c => !c.IsCall).ToList();
+
+        var fields = GetFields(snapshot, children);
+
+        var ordered = GetOrdinalFields(snapshot, fields);
+
+        foreach (var field in ordered)
+        {
+            AddProperties(snapshot, [.. snapshot.Properties.Where(p => p.Name == field)], rows, depth);
+
+            if (fields.Contains(field))
+            {
+                AddField(snapshot, field, children, rows, depth, anchor);
+            }
+        }
+
+        AddProperties(snapshot, [.. snapshot.Properties.Where(p => !ordered.Contains(p.Name))], rows, depth);
+
+        foreach (var field in fields.Where(f => f is null || !ordered.Contains(f)))
+        {
+            AddField(snapshot, field, children, rows, depth, anchor);
+        }
+    }
+
+    private List<string> GetOrdinalFields(TraceTreeSnapshotNode owner, List<string?> fields)
+        => [.. owner.Properties.Select(p => p.Name)
+                    .Concat(fields.OfType<string>())
+                    .Distinct()
+                    .Select(f => (Field: f, Ordinal: Context.GetOrdinal(owner.LayoutClass, f)))
+                    .Where(f => f.Ordinal is not null)
+                    .OrderBy(f => f.Ordinal)
+                    .Select(f => f.Field)];
+
+    private void AddCalls(TraceTreeSnapshotNode snapshot, List<QueryTreeRow> rows, int depth)
     {
         if (Context.GetCurrentCall(snapshot) is { } call)
         {
@@ -251,10 +288,13 @@ internal sealed class SnapshotTreeRowPlan
         {
             AddCall(child, depth, rows);
         }
+    }
 
+    private void AddProperties(TraceTreeSnapshotNode snapshot, List<TraceTreeProperty> properties, List<QueryTreeRow> rows, int depth)
+    {
         string? list = null;
 
-        foreach (var property in snapshot.Properties)
+        foreach (var property in properties)
         {
             var isElement = property.Index >= 0;
 
@@ -308,10 +348,8 @@ internal sealed class SnapshotTreeRowPlan
            && owner.LinkFields.GetValueOrDefault(target) is { } field
            && owner.Properties.Exists(p => p.Name == field && p.Index < 0);
 
-    private void AddFields(TraceTreeSnapshotNode owner, List<QueryTreeRow> rows, int depth, int anchor)
+    private List<string?> GetFields(TraceTreeSnapshotNode owner, List<TraceTreeSnapshotNode> children)
     {
-        var children = Children[owner.Key].Where(c => !c.IsCall).ToList();
-
         var fields = children.Select(c => c.Field)
                              .Concat(owner.Links.Where(t => !IsPropertyLink(owner, t)).Select(t => owner.LinkFields.GetValueOrDefault(t)))
                              .Distinct()
@@ -327,60 +365,67 @@ internal sealed class SnapshotTreeRowPlan
             fields.Insert(after < 0 ? fields.Count : after, empty);
         }
 
-        foreach (var field in fields)
+        return fields;
+    }
+
+    private void AddField(TraceTreeSnapshotNode owner,
+                          string? field,
+                          List<TraceTreeSnapshotNode> children,
+                          List<QueryTreeRow> rows,
+                          int depth,
+                          int anchor)
+    {
+        var members = children.Where(c => c.Field == field).ToList();
+
+        var targets = owner.Links.Where(t => owner.LinkFields.GetValueOrDefault(t) == field && !IsPropertyLink(owner, t)).ToList();
+
+        if (field is null)
         {
-            var members = children.Where(c => c.Field == field).ToList();
-
-            var targets = owner.Links.Where(t => owner.LinkFields.GetValueOrDefault(t) == field && !IsPropertyLink(owner, t)).ToList();
-
-            if (field is null)
+            AddUnnamed(owner, members, targets, rows, depth, anchor);
+        }
+        else if (members.Count == 0 && targets.Count == 0)
+        {
+            AddEmpty(owner, field, rows, depth);
+        }
+        else if (owner.IsList && members.Count > 0 && members.TrueForAll(m => m.Index >= 0))
+        {
+            if (members.TrueForAll(m => m.IsEmbedded) && GetHeadings(members) is { Count: > 0 } headings)
             {
-                AddUnnamed(owner, members, targets, rows, depth, anchor);
-            }
-            else if (members.Count == 0 && targets.Count == 0)
-            {
-                AddEmpty(owner, field, rows, depth);
-            }
-            else if (owner.IsList && members.Count > 0 && members.TrueForAll(m => m.Index >= 0))
-            {
-                if (members.TrueForAll(m => m.IsEmbedded) && GetHeadings(members) is { Count: > 0 } headings)
-                {
-                    AddTable(string.Empty, members, headings, depth, rows);
-                }
-                else
-                {
-                    AddItems(members.OrderBy(m => m.Index), depth, rows);
-                }
-
-                AddTargets(owner, field, [], targets, rows, depth);
-            }
-            else if (IsMixedList(owner, members, targets))
-            {
-                AddTargets(owner, field, members, targets, rows, depth);
+                AddTable(string.Empty, members, headings, depth, rows);
             }
             else
             {
-                var embedded = members.Where(m => m.IsEmbedded).ToList();
-
-                if (embedded is [{ Index: < 0 } single])
-                {
-                    AddEmbedded(single, depth, null, field, rows);
-                }
-                else if (embedded.Count > 0 && !IsListCollapsed(owner, field, embedded) && GetHeadings(embedded) is { Count: > 0 } headings)
-                {
-                    var first = rows.Count + 1;
-
-                    AddTable(field, embedded, headings, depth, rows);
-
-                    rows[first].ToggleList = Context.ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
-                }
-                else if (embedded.Count > 0)
-                {
-                    AddLabelledItems(owner, field, embedded, depth, rows);
-                }
-
-                AddTargets(owner, field, [.. members.Where(m => !m.IsEmbedded)], targets, rows, depth);
+                AddItems(members.OrderBy(m => m.Index), depth, rows);
             }
+
+            AddTargets(owner, field, [], targets, rows, depth);
+        }
+        else if (IsMixedList(owner, members, targets))
+        {
+            AddTargets(owner, field, members, targets, rows, depth);
+        }
+        else
+        {
+            var embedded = members.Where(m => m.IsEmbedded).ToList();
+
+            if (embedded is [{ Index: < 0 } single])
+            {
+                AddEmbedded(single, depth, null, field, rows);
+            }
+            else if (embedded.Count > 0 && !IsListCollapsed(owner, field, embedded) && GetHeadings(embedded) is { Count: > 0 } headings)
+            {
+                var first = rows.Count + 1;
+
+                AddTable(field, embedded, headings, depth, rows);
+
+                rows[first].ToggleList = Context.ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
+            }
+            else if (embedded.Count > 0)
+            {
+                AddLabelledItems(owner, field, embedded, depth, rows);
+            }
+
+            AddTargets(owner, field, [.. members.Where(m => !m.IsEmbedded)], targets, rows, depth);
         }
     }
 
@@ -812,9 +857,7 @@ internal sealed class SnapshotTreeRowPlan
 
         var nestedRows = new List<QueryTreeRow> { title };
 
-        nested.AddProperties(snapshot, nestedRows, inner);
-
-        nested.AddFields(snapshot, nestedRows, inner, 0);
+        nested.AddRows(snapshot, nestedRows, inner, 0);
 
         foreach (var row in nestedRows)
         {
@@ -926,9 +969,7 @@ internal sealed class SnapshotTreeRowPlan
 
         var boxRows = new List<QueryTreeRow> { titleRow };
 
-        nested.AddProperties(snapshot, boxRows, depth);
-
-        nested.AddFields(snapshot, boxRows, depth, 0);
+        nested.AddRows(snapshot, boxRows, depth, 0);
 
         var fieldMenu = Context.CreateRow(snapshot, depth, null, null).FieldMenu;
 
@@ -977,5 +1018,6 @@ internal sealed class SnapshotTreeRowPlan
                                      Func<TraceTreeSnapshotNode, QueryTreeCurrentCall?> GetCurrentCall,
                                      Func<string, string, bool> IsCopy,
                                      Func<TraceTreeSnapshotNode, Color?> GetCallColour,
-                                     Func<string, string, bool> IsRight);
+                                     Func<string, string, bool> IsRight,
+                                     Func<string, string, int?> GetOrdinal);
 }

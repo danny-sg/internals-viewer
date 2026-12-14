@@ -16,6 +16,8 @@ public sealed record McpQueryTreeRow(string Name, string Detail)
 
     public int? Offset { get; init; }
 
+    public string? CurrentCall { get; init; }
+
     public bool IsData { get; init; }
 
     public bool IsValue { get; init; }
@@ -29,4 +31,16 @@ public sealed record McpQueryTreeRow(string Name, string Detail)
     public bool IsOutput { get; init; }
 
     public bool IsCollapsed { get; init; }
+
+    public bool IsListCollapsed { get; init; }
+
+    public bool IsBreakpoint { get; init; }
+
+    public bool CanCollapse { get; init; }
+
+    public bool CanCollapseList { get; init; }
+
+    public bool CanStep { get; init; }
+
+    public bool HasFields { get; init; }
 }

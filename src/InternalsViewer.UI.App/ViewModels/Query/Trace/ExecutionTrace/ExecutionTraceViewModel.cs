@@ -680,18 +680,16 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         StepsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void Move(bool isNext)
+    internal TracePoint? Move(bool isNext)
     {
         if (HasBreakpoints)
         {
-            MoveBreakpoint(isNext);
-
-            return;
+            return MoveBreakpoint(isNext);
         }
 
         if (Tree is not { } tree || Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
         {
-            return;
+            return null;
         }
 
         var start = tree.Stages[run].Span.From.Position;
@@ -710,25 +708,24 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         TracePoint? probe = probes.Count == 0 ? null : isNext ? probes[0].Point : probes[^1].Point;
 
-        if (GetFirstStep(change, probe, isNext) is { } point)
+        if (GetFirstStep(change, probe, isNext) is not { } point)
         {
-            Navigator.MovePlayhead(point);
+            return null;
         }
+
+        Navigator.MovePlayhead(point);
+
+        return point;
     }
 
-    private void MoveBreakpoint(bool isNext)
-    {
-        if (Playhead is { } playhead && GetAdjacentHit(Breakpoints.Hits, playhead, isNext) is { } hit)
-        {
-            GoToHit(hit);
-        }
-    }
+    internal TracePoint? MoveBreakpoint(bool isNext)
+        => Playhead is { } playhead && GetAdjacentHit(Breakpoints.Hits, playhead, isNext) is { } hit ? GoToHit(hit) : null;
 
-    private void StepNext(TraceTree tree, List<TraceTreeWatchPath> paths)
+    private TracePoint? StepNext(TraceTree tree, List<TraceTreeWatchPath> paths)
     {
         if (Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
         {
-            return;
+            return null;
         }
 
         var start = tree.Stages[run].Span.From.Position;
@@ -737,50 +734,50 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         var end = tree.GetEnd(run);
 
-        if (GetFirstHit([.. tree.GetHits(paths, after, end)], after, end) is { } hit)
-        {
-            GoToHit(hit);
-        }
+        return GetFirstHit([.. tree.GetHits(paths, after, end)], after, end) is { } hit ? GoToHit(hit) : null;
     }
 
-    private void StepPrevious(TraceTree tree, List<TraceTreeWatchPath> paths)
+    private TracePoint? StepPrevious(TraceTree tree, List<TraceTreeWatchPath> paths)
     {
         if (Playhead is not { } playhead || GetRunStage(tree) is not (>= 0 and var run))
         {
-            return;
+            return null;
         }
 
         var start = tree.Stages[run].Span.From.Position;
 
         if (playhead <= start)
         {
-            return;
+            return null;
         }
 
-        if (GetAdjacentHit([.. tree.GetHits(paths, start, playhead)], playhead, false) is { } hit)
-        {
-            GoToHit(hit);
-        }
+        return GetAdjacentHit([.. tree.GetHits(paths, start, playhead)], playhead, false) is { } hit ? GoToHit(hit) : null;
     }
 
-    private void GoToHit(TraceTreeWatchHit hit)
+    private TracePoint GoToHit(TraceTreeWatchHit hit)
     {
         Navigator.MovePlayhead(hit.Point);
 
         Navigator.SelectMemoryWrite(hit.Write);
+
+        return hit.Point;
     }
 
-    private void MoveRow(bool isNext)
+    internal TracePoint? MoveRow(bool isNext)
     {
         if (Tree is not { } tree || Playhead is not { } playhead || GetRunStage(tree) < 0)
         {
-            return;
+            return null;
         }
 
-        if (GetRow(tree.RowPoints, playhead, isNext) is { } row)
+        if (GetRow(tree.RowPoints, playhead, isNext) is not { } row)
         {
-            Navigator.MovePlayhead(row);
+            return null;
         }
+
+        Navigator.MovePlayhead(row);
+
+        return row;
     }
 
     private string GetPathName(long start)

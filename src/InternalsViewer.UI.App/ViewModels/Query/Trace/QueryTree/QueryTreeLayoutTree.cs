@@ -78,6 +78,8 @@ internal sealed class QueryTreeLayoutTree
 
     public double EndLead { get; }
 
+    public double SideClearance => EndLead + QueryTreeHop.Lead;
+
     public List<QueryTreeLayoutNode> Nodes { get; }
 
     public List<QueryTreeLayoutNode> Roots { get; } = [];

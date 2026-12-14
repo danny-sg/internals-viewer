@@ -107,7 +107,8 @@ Base|CValRefOptCalculated|CValRef
 Base|CValRefOptCalculatedTransient|CValRefOptCalculated
 Base|CValRefVirtual|CValRef
 Base|CValRefComp|CValRef
-Base|CValRefSS|CValRef
+Base|CValRefExecTable|CValRef
+Base|CValRefSS|CValRefExecTable
 Base|CValRefRow|CValRef
 Base|CValRefWork|CValRefSS
 Base|CScaOp_Intrinsic|CScaOpArg
@@ -987,6 +988,7 @@ OperatorEstimate|Estimated Rows Read|0x60|8|{0:double}||CXte::CXte
 BaseSharedHoBt|First Page|0x44C|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
 BaseSharedHoBt|Root Page|0x454|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
 BaseSharedHoBt|First IAM Page|0x45C|6|{0:ulong:page}||HoBtPageInfo::GenerateFromMetadata
+VisibleHoBt|Data Compression|0x130|4|{0:int:names[0=None;1=Row;2=Page;3=Columnstore;4=Columnstore Archive]}||
 CMEDAllocUnit|First Page|0x22|6|{0:ulong:page}||CMEDScan::FindColumn
 CMEDAllocUnit|Root Page|0x28|6|{0:ulong:page}||CMEDScan::FindColumn
 CMEDAllocUnit|First IAM Page|0x2E|6|{0:ulong:page}||CMEDScan::FindColumn

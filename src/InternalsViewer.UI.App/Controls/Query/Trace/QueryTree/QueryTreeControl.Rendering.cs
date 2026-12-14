@@ -1055,7 +1055,9 @@ public sealed partial class QueryTreeControl
             titleRight -= HeaderBreakpointSpace * unit;
         }
 
-        var nameRight = isDetailed ? DrawBadges(canvas, node, titleRight, (right - left) * BadgeShare, titleTop, unit) : titleRight;
+        var badgesRight = titleRight - GetHeaderChevronGap(node) * unit;
+
+        var nameRight = isDetailed ? DrawBadges(canvas, node, badgesRight, (right - left) * BadgeShare, titleTop, unit) : titleRight;
 
         var nameLeft = left;
 

@@ -11,7 +11,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                                       IReadOnlyDictionary<long, QueryTreeContainer> containers,
                                       QueryTreeFlow? flow = null,
                                       bool isSpacingEnforced = true,
-                                      List<(long Left, long Right)>? splits = null)
+                                      List<(long Left, long Right)>? splits = null,
+                                      double? sideClearance = null)
 {
     public const double Clearance = 6;
 
@@ -150,6 +151,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private bool IsSpacingEnforced { get; } = isSpacingEnforced;
 
+    private double? SideClearance { get; } = sideClearance;
+
     public void Add(QueryTreeConnection connection, bool isLink)
     {
         if (connection.Lines.Count == 0)
@@ -232,6 +235,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
         var ends = lines.SelectMany(l => new[] { (X: l.X1, Y: l.Y1), (X: l.X2, Y: l.Y2) }).ToList();
 
+        var lead = Math.Max(ArrowLead, SideClearance ?? 0);
+
         foreach (var line in lines)
         {
             var isHorizontal = IsHorizontal(line);
@@ -268,8 +273,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         bool IsNear(double x, double y)
             => (junctions.TryGetValue(GetKey(y), out var xs) && xs.Exists(e => Math.Abs(e - x) < Lead))
                || ends.Exists(e => Math.Abs(e.Y - y) < Tolerance && Math.Abs(e.X - x) < Lead)
-               || IsNearTerminal(CollectionsMarshal.AsSpan(terminals), x, y)
-               || IsNearTerminal(own, x, y);
+               || IsNearTerminal(CollectionsMarshal.AsSpan(terminals), x, y, lead)
+               || IsNearTerminal(own, x, y, lead);
     }
 
     public QueryTreeRoute? Route(QueryTreeLink link,
@@ -476,11 +481,11 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         };
     }
 
-    private static bool IsNearTerminal(ReadOnlySpan<(double X, double Y)> terminals, double x, double y)
+    private static bool IsNearTerminal(ReadOnlySpan<(double X, double Y)> terminals, double x, double y, double lead)
     {
         foreach (var (terminalX, terminalY) in terminals)
         {
-            var isOnHorizontalLead = Math.Abs(terminalY - y) < Tolerance && Math.Abs(terminalX - x) < ArrowLead;
+            var isOnHorizontalLead = Math.Abs(terminalY - y) < Tolerance && Math.Abs(terminalX - x) < lead;
 
             var isBelowTerminal = y > terminalY && y - terminalY < ArrowLead;
 
@@ -768,6 +773,19 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private static QueryTreeArea Inflate(QueryTreeNode node)
         => GetInflated(GetBounds(node), (node.Container ?? node.Panel) is null ? Clearance : ContainedClearance);
+
+    private QueryTreeArea GetPassingArea(QueryTreeNode node)
+    {
+        var area = Inflate(node);
+
+        return SideClearance is { } clearance
+            ? area with
+            {
+                Left = Math.Min(area.Left, RoundDown(node.X - clearance)),
+                Right = Math.Max(area.Right, RoundUp(node.X + node.Width + clearance))
+            }
+            : area;
+    }
 
     private static QueryTreeArea GetInflated(QueryTreeArea area, double margin)
         => new(RoundDown(area.Left - margin), RoundDown(area.Top - margin), RoundUp(area.Right + margin), RoundUp(area.Bottom + margin));
@@ -1278,7 +1296,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         var span = GetBounds(from.X, from.Y, to.X, to.Y);
 
         bool IsInside(QueryTreeNode node)
-            => (ReferenceEquals(node, source) || ReferenceEquals(node, target) ? GetBounds(node) : Inflate(node)).Intersects(span);
+            => (ReferenceEquals(node, source) || ReferenceEquals(node, target) ? GetBounds(node) : GetPassingArea(node)).Intersects(span);
 
         if (Nodes.Any(IsInside) || areas.Exists(a => a.Intersects(span)))
         {
@@ -1408,12 +1426,22 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
             var isEndClose = distance <= 1 || (routed.IsLink && !isOwn && distance < LaneGap);
 
+            if (isHorizontal && position - at is > Tolerance and < Lead - Tolerance && HasCrossing(routed, low - Lead, high + Lead))
+            {
+                penalty += NearCrossingCost;
+            }
+
             if (shared > 0)
             {
                 penalty += shared * cost;
             }
             else if (isEndClose && shared > -CollinearGap)
             {
+                if (isEnforced && routed.IsLink && !isOwn && distance > Tolerance)
+                {
+                    return double.PositiveInfinity;
+                }
+
                 penalty += CollinearCost;
             }
         }
@@ -1445,21 +1473,63 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                 continue;
             }
 
+            var isInside = at > start + Tolerance && at < end - Tolerance;
+
+            if (isEnforced && isInside && SideClearance is { } clearance
+                && (isHorizontal ? IsInOwnStalk(terminals, position, at, clearance) : IsInStalk(routed, at, clearance)))
+            {
+                return double.PositiveInfinity;
+            }
+
             var (startLead, endLead) = GetEndLeads(routed);
 
             var isClear = at > start + startLead
                           && at < end - endLead
                           && !(isTurning && Math.Abs(position - from) < Lead)
                           && !HasJunctionNear(parallel, at, position, isHorizontal)
-                          && !(isHorizontal ? IsNearTerminal(terminals, position, at) : IsNearTerminal(terminals, at, position));
+                          && !(isHorizontal
+                                   ? IsNearTerminal(terminals, position, at, ArrowLead)
+                                   : IsNearTerminal(terminals, at, position, ArrowLead));
 
-            penalty += isClear ? crossingCost : crossingCost + NearCrossingCost;
+            var isUnderLine = isHorizontal ? HasLineAbove(parallel, at, position) : HasLineAbove(across, position, at);
+
+            penalty += (isClear ? crossingCost : crossingCost + NearCrossingCost) + (isUnderLine ? NearCrossingCost : 0);
 
             crossings++;
         }
 
         return penalty;
     }
+
+    private bool IsInStalk(in RoutedLine routed, double x, double clearance)
+    {
+        var (line, connection) = (routed.Line, routed.Connection);
+
+        if (routed.Index == 0 && Math.Abs(x - line.X1) < clearance && IsOnSide(connection.Source, line.X1, line.Y1))
+        {
+            return true;
+        }
+
+        return routed.Index == connection.Lines.Count - 1
+               && Math.Abs(x - line.X2) < clearance
+               && IsOnSide(connection.Target, line.X2, line.Y2);
+    }
+
+    private static bool IsInOwnStalk(ReadOnlySpan<(double X, double Y)> terminals, double x, double y, double clearance)
+    {
+        foreach (var (terminalX, terminalY) in terminals)
+        {
+            if (Math.Abs(terminalY - y) < Tolerance && Math.Abs(terminalX - x) < clearance)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsOnSide(long id, double x, double y)
+        => NodesById.TryGetValue(id, out var node) && GetSide(node, x, y) is Side.Left or Side.Right;
 
     private static bool HasJunctionNear(ReadOnlySpan<RoutedLine> lines, double at, double position, bool isByY)
     {
@@ -1475,6 +1545,56 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             var (first, second) = isByY ? (line.X1, line.X2) : (line.Y1, line.Y2);
 
             if (Math.Abs(first - position) <= Tolerance || Math.Abs(second - position) <= Tolerance)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasLineAbove(ReadOnlySpan<RoutedLine> horizontals, double y, double x)
+    {
+        for (var index = FindFirst(horizontals, y - Lead + Tolerance, true); index < horizontals.Length; index++)
+        {
+            var line = horizontals[index].Line;
+
+            if (line.Y1 >= y - Tolerance)
+            {
+                break;
+            }
+
+            var (left, right) = GetSpan(line.X1, line.X2);
+
+            if (Math.Min(right, x + Lead) - Math.Max(left, x - Lead) > Tolerance)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool HasCrossing(in RoutedLine routed, double low, double high)
+    {
+        var line = routed.Line;
+
+        var (start, end) = GetSpan(line.X1, line.X2);
+
+        var verticals = CollectionsMarshal.AsSpan(VerticalLines);
+
+        for (var index = FindFirst(verticals, Math.Max(low, start + QueryTreeHop.Radius), false); index < verticals.Length; index++)
+        {
+            ref readonly var vertical = ref verticals[index];
+
+            if (vertical.Line.X1 >= Math.Min(high, end - QueryTreeHop.Radius))
+            {
+                break;
+            }
+
+            var (top, bottom) = GetSpan(vertical.Line.Y1, vertical.Line.Y2);
+
+            if (!vertical.Connection.IsSameTarget(routed.Connection) && line.Y1 > top + Tolerance && line.Y1 < bottom - Tolerance)
             {
                 return true;
             }
@@ -1573,7 +1693,14 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
             Merges = merges;
 
-            Obstacles = [.. router.Nodes.Select(Inflate).Concat(panels).Where(region.Intersects)];
+            Obstacles =
+            [
+                .. router.Nodes.Select(n => attempt.IsEnforced && n.Id != link.Source && n.Id != link.Target
+                                                ? router.GetPassingArea(n)
+                                                : Inflate(n))
+                               .Concat(panels)
+                               .Where(region.Intersects)
+            ];
 
             var xs = new List<double> { region.Left, region.Right };
 

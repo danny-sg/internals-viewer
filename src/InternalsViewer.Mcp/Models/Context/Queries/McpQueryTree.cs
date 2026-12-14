@@ -20,6 +20,8 @@ public sealed record McpQueryTree
 
     public bool IsLoading { get; init; }
 
+    public bool HasBreakpoints { get; init; }
+
     public TracePosition? Position { get; init; }
 
     public TraceTree? Tree { get; init; }

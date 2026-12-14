@@ -127,8 +127,8 @@ Version|All
 #     values a switch chooses between. An object reached from more than one place is shown once as a box of its own, and
 #     the other elements of the array stay inside, listed with it in index order.
 #   No Fill Line
-#     a Fill into what Field leads to draws no line, such as a scan's prefetch buffer, which the scan's rowset fills.
-#     Both hang from the scan, so the line adds nothing.
+#     a Fill into what Field leads to draws no line, for memory filled by an object that hangs from the same owner, where
+#     the line adds nothing.
 #   Object Link
 #     the line to what Field leads to only shows that the Class object holds it, and a data path never runs along it,
 #     such as a scan's prefetch buffer and the client row the scan sends a direct select through. The values reach them
@@ -156,6 +156,9 @@ Version|All
 #     box split in two, such as an operator and the rowset it reads. The owner's header runs across both, with the
 #     object's container title below it on the right. That title folds its half to a strip, and collapsing the owner's
 #     container hides both. Anything else beside the owner moves out past it. Anywhere else Split is the same as Bottom.
+#   Ordinal:<Number>
+#     the row for Field comes before the rows of the fields without an Ordinal, Property rows included, lowest Number
+#     first, such as the HoBt Access of a data set session. The Current Call bar and the call boxes stay above it.
 #   Property, Property:<Replaces>
 #     a box for an object of Class, or of a class derived from it, lists Field and its value as a row, above the rows for
 #     the fields it links from. Use it for a value worth reading on the box itself, such as a plan object's Node Id.
@@ -289,8 +292,8 @@ Version|All
 #     show that box, the value moves under a box that points at it. A reference also leads to the object its call returns
 #     once that object exists, even before the call, so an output column leads to the value it will read.
 # Fill|<Function Pattern>|<Object Slot>|<Target Slot>|<Label>
-#     a call to Function asks the object in Object Slot to write into the memory in Target Slot, such as a scan asking
-#     its rowset to fetch the next row into the scan's prefetch buffer. Slots count the call's arguments from 0. Once the
+#     a call to Function asks the object in Object Slot to write into the memory in Target Slot, such as a sort asking
+#     its sorted rowset to copy the next row into the scan's prefetch buffer. Slots count the call's arguments from 0. Once the
 #     first such call has run, a dotted line leads from the right of the object's box to the box for that memory.
 #     Label is optional: it is written beside the line, and other lines keep clear of it. No line leads to a row that
 #     hangs from the object it was sent by when the same object fills that sender too, such as the ODS Row a direct
@@ -703,7 +706,7 @@ Field|CQScanProfileNew|Inputs|Container
 Field|CQScanRangeNew|Current Range|Property,Current:Range Enumerator.Ranges:Range Index
 Field|CQScanRangeNew|Range Is Set|Property
 Field|CQScanRangeNew|Range Enumerator|Own,Collapse,Container
-Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link,Bottom Right
+Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,Object Link,Bottom Right
 Field|CQScanRowsetNew|Row Bindings|Own,Collapse,Optional
 Field|CQScanRowsetNew|Client Row|Own,Skip:Query Run,Object Link
 Field|CQScanRowsetNew|Rowset|On,Position:Split
@@ -739,6 +742,7 @@ Field|CStmtSelect|Output Format|Optional
 Field|CStmtSelect|Output Program|Skip:Execution Setup,Skip:Query Run,Panel:Query Output:Operands
 Field|CValConstXVar|Value|Link
 Field|CValEsConstXVar|Value|Variant
+Field|CValExec|Entry|Link
 Field|CValFetchByKey|Fetch Rowset|Link,Copy
 Field|CValFetchByKey|Range Arguments|Own,Embed
 Field|CValHash|Accessor|Own,Collapse,Container
@@ -771,7 +775,7 @@ Field|CXStmtSelect|Statement|On
 Field|CXte|Node Id|Property
 Field|CXte|Estimate|Optional
 Field|DatasetSession|Execution Context|Embed,Optional
-Field|DatasetSession|HoBt Access|Embed,Container
+Field|DatasetSession|HoBt Access|Embed,Container,Ordinal:1
 Field|HeapDataSetSession|Row Scanner|Embed
 Field|HeapDataSetSession|Heap Row|Embed,Container
 Field|HeapDataSetSession|Current Row|Origin,Optional
@@ -899,8 +903,8 @@ Value|CValQPNull|{'NULL'}
 Value|CObjName|{Schema}.{Name}
 Value|CObjName|{Name}
 Binding|*::PvalInvokeSpecific|0|CValRefComp|Interface|CValRef|Bound Value
-Fill|RowsetNewSS::FetchNextRow|0|5
-No Fill|RowsetNewSS::FetchNextRow|0x40EC6
+Fill Inside|memcpy|0|HeapDataSetSession::GetNextRowValuesInternal|0.Current Row
+Fill Inside|memcpy|0|IndexDataSetSession::GetNextRowValuesInternal|0.Current Row
 Fill|RowsetSorted::GetData|0|3
 Fill|RowsetTopN::GetData|0|3
 Fill|CColMetaData::CCols|1|0
@@ -914,7 +918,9 @@ Path|Direct Select|CXStmtQuery|Query Scan.Query Scan Context.Direct Select|Yes
 Fill Inside|memcpy|0|IndexDataSetSession::FetchRowByKeyValueInternal|3
 Fill Inside|memcpy|0|HeapDataSetSession::FetchRowByKeyValueInternal|3
 Fill Values|COneColMD|Type Id|0x20|Type Details
+Parameter|CQScan*::GetRow|1|Row Handle
 Parameter|CQScan*::GetRow|Return|Return Value|{0:int:names[0=Row;265926=End Of Rowset]}
+Parameter|CQScan*::GetRowWithPrefetch|2|Row Handle
 Parameter|CQScan*::GetRowWithPrefetch|Return|Return Value|{0:int:names[0=Row;265926=End Of Rowset]}
 Local|BTreeMgr|Page Reference|PageRef
 Call|BTreeMgr|Seek|BTreeMgr::Seek

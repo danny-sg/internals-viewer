@@ -29,6 +29,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
     public const float HeaderBreakpointSpace = 15;
 
+    public const float HeaderChevronGap = 2;
+
     private const float RowNameShare = 0.55f;
 
     private const float TableNameShare = 0.4f;
@@ -283,6 +285,9 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
     public static float GetWatchSpace(QueryTreeWatch? watch)
         => watch is null ? 0 : watch.StepNext is null ? BreakpointSpace : 2 * BreakpointSpace;
 
+    public static float GetHeaderChevronGap(QueryTreeNode node)
+        => node is { ToggleSummary: not null, Watch: null, Badges.Count: > 0 } ? HeaderChevronGap : 0;
+
     public void Dispose()
     {
         NameFont.Dispose();
@@ -316,7 +321,8 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
                     + GetGrowth(node.Name.Length, node.MaximumNameLength, QueryTreeNode.RowNameCharacterWidth, 1)
                     + (badges > 0 ? BadgeGap + badges : 0)
                     + (node.Watch is null ? 0 : HeaderBreakpointSpace)
-                    + (node.ToggleSummary is null ? 0 : (float)QueryTreeNode.ChevronSpace);
+                    + (node.ToggleSummary is null ? 0 : (float)QueryTreeNode.ChevronSpace)
+                    + GetHeaderChevronGap(node);
 
         return TextPadding + Math.Max(title, badges / BadgeShare) + TextPadding;
     }

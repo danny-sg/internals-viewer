@@ -41,6 +41,10 @@ public class McpServerHostTests
 
             Assert.Contains(tools, t => t.Name == "list_tabs");
             Assert.Contains(tools, t => t.Name == "show_call");
+            Assert.Contains(tools, t => t.Name == "query_tree");
+            Assert.Contains(tools, t => t.Name == "query_tree_expand");
+            Assert.Contains(tools, t => t.Name == "query_tree_fields");
+            Assert.Contains(tools, t => t.Name == "query_tree_step");
 
             var result = await client.CallToolAsync("list_tabs");
 
