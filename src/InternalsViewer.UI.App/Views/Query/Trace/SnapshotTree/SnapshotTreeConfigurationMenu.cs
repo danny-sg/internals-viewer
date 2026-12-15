@@ -32,6 +32,8 @@ public static class SnapshotTreeConfigurationMenu
 
     private const string ClearText = "Clear";
 
+    private const string CopyLayoutText = "Copy Layout";
+
     private const string FieldClassGroup = "Configuration Field Class";
 
     private const string PositionGroup = "Configuration Position";
@@ -42,7 +44,7 @@ public static class SnapshotTreeConfigurationMenu
 
     private const string MonospaceFontKey = "MonospaceFontFamily";
 
-    public static MenuFlyout Create(SnapshotTreeConfigurationViewModel configuration, bool isTarget, XamlRoot root)
+    public static MenuFlyout Create(SnapshotTreeConfigurationViewModel configuration, bool isTarget, XamlRoot root, Action copyLayout)
     {
         var menu = new MenuFlyout();
 
@@ -66,6 +68,10 @@ public static class SnapshotTreeConfigurationMenu
         }
 
         menu.Items.Add(CreateFileMenu(configuration));
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+
+        menu.Items.Add(MenuItems.Create(CopyLayoutText, copyLayout));
 
         return menu;
     }

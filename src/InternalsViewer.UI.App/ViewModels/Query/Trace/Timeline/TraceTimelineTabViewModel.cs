@@ -17,6 +17,7 @@ using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Docking;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.CompilationTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 using InternalsViewer.UI.App.Views.Query.Trace.CompilationTree;
@@ -25,6 +26,7 @@ using InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory;
 using InternalsViewer.UI.Plugins.Documents;
 using InternalsViewer.UI.Plugins.FullTrace;
 using InternalsViewer.UI.Plugins.FullTrace.Menus;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
@@ -1082,7 +1084,10 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
                                                 this,
                                                 OpenCompilationMemory,
                                                 Query.Settings,
-                                                App.GetService<UserLayoutStore>());
+                                                App.GetService<UserLayoutStore>())
+        {
+            LayoutLogger = CreateLayoutLogger()
+        };
 
         tree.ChangesChanged += OnCompilationChangesChanged;
 
@@ -1093,6 +1098,8 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         return tree;
     }
 
+    private static ILogger CreateLayoutLogger() => App.GetService<ILoggerFactory>().CreateLogger<QueryTreeLayout>();
+
     private ExecutionTraceViewModel CreateExecutionTrace(SnapshotTreeTab? scope, ExecutionTraceBreakpointStore? breakpoints)
     {
         var tree = new ExecutionTraceViewModel(Query.MemoryHistory,
@@ -1101,7 +1108,10 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
                                                Query.Settings,
                                                App.GetService<UserLayoutStore>(),
                                                scope,
-                                               breakpoints);
+                                               breakpoints)
+        {
+            LayoutLogger = CreateLayoutLogger()
+        };
 
         tree.SetPlaying(IsPlaying);
 

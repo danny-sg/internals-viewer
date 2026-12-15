@@ -6,13 +6,15 @@ namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
 public sealed class QueryTreeFlow
 {
-    public QueryTreeFlow(List<QueryTreeNode> nodes, QueryTreeLineage lineage)
+    public QueryTreeFlow(List<QueryTreeNode> nodes, QueryTreeLineage lineage, bool hasData = false)
     {
         Lineage = lineage;
 
         var flows = lineage.GetNodeFlows(nodes);
 
         Pairs = [.. flows, .. flows.Select(f => (f.To, f.From))];
+
+        HasData = hasData || Pairs.Count > 0;
 
         foreach (var (from, to) in flows)
         {
@@ -36,7 +38,7 @@ public sealed class QueryTreeFlow
 
     public static QueryTreeFlow Empty { get; } = new([], QueryTreeLineage.Empty);
 
-    public bool HasData => Pairs.Count > 0;
+    public bool HasData { get; }
 
     private QueryTreeLineage Lineage { get; }
 

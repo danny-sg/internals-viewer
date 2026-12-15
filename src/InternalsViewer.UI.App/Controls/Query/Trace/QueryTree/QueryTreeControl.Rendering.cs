@@ -418,37 +418,39 @@ public sealed partial class QueryTreeControl
         {
             if (!IsData(connection))
             {
-                DrawArrows(canvas, connection, view, view.Thickness, Dim(Paints.Line, scene.Lineage.IsIdle(connection)));
+                DrawArrows(canvas, scene, connection, view, view.Thickness, Dim(Paints.Line, scene.Lineage.IsIdle(connection)));
             }
         }
     }
 
     private void DrawArrows(SKCanvas canvas,
+                            QueryTreeScene scene,
                             QueryTreeConnection connection,
                             SceneView view,
                             float thickness,
                             SKColor colour,
                             bool isRoute = false)
     {
-        if (connection.Lines.Count == 0 || (!isRoute && !IsData(connection)))
+        if (!isRoute && !IsData(connection))
+        {
+            return;
+        }
+
+        var arrow = Flow.GetArrow(connection.Source, connection.Target, connection.From, connection.To, isRoute);
+
+        DrawArrow(canvas, scene.GetArrowLine(connection, arrow), view, thickness, colour);
+    }
+
+    private void DrawArrow(SKCanvas canvas, QueryTreeLine? line, SceneView view, float thickness, SKColor colour)
+    {
+        if (line is not { } lead || !view.IsVisible(lead))
         {
             return;
         }
 
         Paints.Shape.Color = colour;
 
-        var (first, last) = (connection.Lines[0], connection.Lines[^1]);
-
-        var arrow = Flow.GetArrow(connection.Source, connection.Target, connection.From, connection.To, isRoute);
-
-        if (arrow == QueryTreeArrow.Target && view.IsVisible(last))
-        {
-            DrawArrow(canvas, last.X1, last.Y1, last.X2, last.Y2, view, thickness);
-        }
-        else if (arrow == QueryTreeArrow.Source && view.IsVisible(first))
-        {
-            DrawArrow(canvas, first.X2, first.Y2, first.X1, first.Y1, view, thickness);
-        }
+        DrawArrow(canvas, lead.X1, lead.Y1, lead.X2, lead.Y2, view, thickness);
     }
 
     private void DrawArrow(SKCanvas canvas, double fromX, double fromY, double toX, double toY, SceneView view, float thickness)
@@ -521,23 +523,9 @@ public sealed partial class QueryTreeControl
 
             if (connection.IsCopy)
             {
-                DrawCopyArrow(canvas, connection, view, thickness, colour);
+                DrawArrow(canvas, scene.GetArrowLine(connection, QueryTreeArrow.Target), view, thickness, colour);
             }
         }
-    }
-
-    private void DrawCopyArrow(SKCanvas canvas, QueryTreeConnection connection, SceneView view, float thickness, SKColor colour)
-    {
-        if (connection.Lines.Count == 0 || !view.IsVisible(connection.Lines[^1]))
-        {
-            return;
-        }
-
-        var last = connection.Lines[^1];
-
-        Paints.Shape.Color = colour;
-
-        DrawArrow(canvas, last.X1, last.Y1, last.X2, last.Y2, view, thickness);
     }
 
     private void DrawVisibleLines(SKCanvas canvas,
@@ -656,7 +644,7 @@ public sealed partial class QueryTreeControl
 
             DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.Stroke, Paints.DottedStroke);
 
-            DrawArrows(canvas, connection, view, thickness, colour);
+            DrawArrows(canvas, scene, connection, view, thickness, colour);
         }
     }
 
@@ -753,7 +741,7 @@ public sealed partial class QueryTreeControl
             {
                 DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.HighlightStroke);
 
-                DrawCopyArrow(canvas, connection, view, thickness, Paints.HighlightStroke.Color);
+                DrawArrow(canvas, scene.GetArrowLine(connection, QueryTreeArrow.Target), view, thickness, Paints.HighlightStroke.Color);
             }
             else
             {
@@ -818,7 +806,7 @@ public sealed partial class QueryTreeControl
     {
         DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.HighlightStroke);
 
-        DrawArrows(canvas, connection, view, thickness, Paints.HighlightStroke.Color, isRoute);
+        DrawArrows(canvas, scene, connection, view, thickness, Paints.HighlightStroke.Color, isRoute);
     }
 
     private static int GetRowIndex(QueryTreeNode node, QueryTreeRow row)

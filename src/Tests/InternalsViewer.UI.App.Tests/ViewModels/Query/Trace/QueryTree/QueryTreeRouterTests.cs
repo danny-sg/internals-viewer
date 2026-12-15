@@ -199,6 +199,19 @@ public class QueryTreeRouterTests
     }
 
     [Fact]
+    public void A_Fill_Into_A_Box_Enters_The_Right_Of_Its_Header()
+    {
+        var (target, source) = (Node(1, 300, 100, 60), Node(2, 100, 400));
+
+        var route = new QueryTreeRouter([target, source], new Dictionary<long, QueryTreeContainer>())
+            .Route(new QueryTreeLink(2, -1, 1, IsDotted: true), source, target);
+
+        var end = route!.Lines[^1];
+
+        Assert.Equal((target.X + target.Width, true), (end.X2, end.Y2 > target.Y && end.Y2 < target.Y + QueryTreeNode.HeaderHeight));
+    }
+
+    [Fact]
     public void A_Row_With_Every_Right_Port_Taken_Still_Gets_A_Route()
     {
         var source = Node(1, 0, 0);
@@ -452,6 +465,24 @@ public class QueryTreeRouterTests
         var lead = isIntoSource ? route.Lines[0] : route.Lines[^1];
 
         Assert.True(Math.Abs(lead.X2 - lead.X1) + Math.Abs(lead.Y2 - lead.Y1) >= 12);
+    }
+
+    [Fact]
+    public void In_A_Tree_With_Data_Both_Ends_Of_A_Link_Have_A_Lead_Long_Enough_For_An_Arrowhead_Before_Any_Data_Flows()
+    {
+        var (source, target) = (Node(1, 0, 0), Node(2, 0, 200));
+
+        List<QueryTreeNode> nodes = [source, target];
+
+        var router = new QueryTreeRouter(nodes,
+                                         new Dictionary<long, QueryTreeContainer>(),
+                                         new QueryTreeFlow(nodes, QueryTreeLineage.Empty, true));
+
+        var route = router.Route(Link(source, -1, target), source, target, true, true)!;
+
+        var (first, last) = (route.Lines[0], route.Lines[^1]);
+
+        Assert.True(Math.Abs(first.X2 - first.X1) >= 12 && Math.Abs(last.X2 - last.X1) >= 12);
     }
 
     [Theory]

@@ -145,6 +145,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
     private List<QueryTreeConnection> Added { get; } = [];
 
+    private HashSet<QueryTreeConnection> RoutedLinks { get; } = [];
+
     private Dictionary<long, List<double>>? Junctions { get; set; }
 
     private List<(double X, double Y)>? Terminals { get; set; }
@@ -175,6 +177,11 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
         Added.Add(connection);
 
+        if (isLink)
+        {
+            RoutedLinks.Add(connection);
+        }
+
         Junctions = null;
 
         Terminals = null;
@@ -190,6 +197,8 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         {
             return;
         }
+
+        RoutedLinks.Remove(connection);
 
         HorizontalLines.RemoveAll(r => ReferenceEquals(r.Connection, connection));
 
@@ -283,6 +292,18 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                                  bool isRightExitOnly = false,
                                  bool isRightEntryOnly = false,
                                  bool isRerouting = false)
+        => FindRoute(link, source, target, isRightExitOnly, isRightEntryOnly, isRerouting, link.IsDotted, Flow.HasData)
+           ?? (link.IsDotted ? FindRoute(link, source, target, isRightExitOnly, isRightEntryOnly, isRerouting, false, Flow.HasData) : null)
+           ?? (Flow.HasData ? FindRoute(link, source, target, isRightExitOnly, isRightEntryOnly, isRerouting, false, false) : null);
+
+    private QueryTreeRoute? FindRoute(QueryTreeLink link,
+                                      QueryTreeNode source,
+                                      QueryTreeNode target,
+                                      bool isRightExitOnly,
+                                      bool isRightEntryOnly,
+                                      bool isRerouting,
+                                      bool isFillRouting,
+                                      bool isArrow)
     {
         if (ReferenceEquals(source, target))
         {
@@ -293,13 +314,13 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
         var (row, targetRow) = (link.Row, link.TargetRow);
 
-        var arrow = GetArrow(link.Source, link.Target, link.From, link.To);
-
         var isRightOnly = link.IsDotted || isRightExitOnly;
 
-        var exits = GetExits(source, row, isRightOnly, GetOuter(source, target), arrow == QueryTreeArrow.Source);
+        var isHeaderEntry = isFillRouting && !target.IsPinned;
 
-        var entries = GetEntries(target, targetRow, isRightEntryOnly, GetOuter(target, source), arrow == QueryTreeArrow.Target);
+        var exits = GetExits(source, row, isRightOnly, GetOuter(source, target), isArrow, isFillRouting);
+
+        var entries = GetEntries(target, targetRow, isRightEntryOnly, GetOuter(target, source), isArrow, isHeaderEntry);
 
         var panels = GetObstacles(source, target);
 
@@ -332,9 +353,9 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
                  && GetContainer(source) is { } container
                  && ContainerAreas.TryGetValue(container, out var outer))
         {
-            var outerExits = GetExits(source, row, isRightOnly, outer, arrow == QueryTreeArrow.Source);
+            var outerExits = GetExits(source, row, isRightOnly, outer, isArrow, isFillRouting);
 
-            var outerEntries = GetEntries(target, targetRow, isRightEntryOnly, outer, arrow == QueryTreeArrow.Target);
+            var outerEntries = GetEntries(target, targetRow, isRightEntryOnly, outer, isArrow, isHeaderEntry);
 
             List<QueryTreeArea> obstacles =
             [
@@ -682,13 +703,16 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
     {
         var (first, last) = (connection.Lines[0], connection.Lines[^1]);
 
+        var isEveryEnd = Flow.HasData && RoutedLinks.Contains(connection);
+
         var arrow = GetArrow(connection.Source, connection.Target, connection.From, connection.To);
 
-        if (arrow == QueryTreeArrow.Target)
+        if (isEveryEnd || arrow == QueryTreeArrow.Target)
         {
             ArrowAreas.Add(GetArrowArea(last.X2, last.Y2, last.X1, last.Y1));
         }
-        else if (arrow == QueryTreeArrow.Source)
+
+        if (isEveryEnd || arrow == QueryTreeArrow.Source)
         {
             ArrowAreas.Add(GetArrowArea(first.X1, first.Y1, first.X2, first.Y2));
         }
@@ -894,11 +918,23 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         }
     }
 
-    private List<Candidate> GetExits(QueryTreeNode source, int row, bool isRightOnly, QueryTreeArea? outer, bool isArrow)
+    private List<Candidate> GetExits(QueryTreeNode source,
+                                     int row,
+                                     bool isRightOnly,
+                                     QueryTreeArea? outer,
+                                     bool isArrow,
+                                     bool isBottomExit = false)
     {
+        if (isBottomExit && row < 0 && GetVerticalCandidates(source, row, [Side.Bottom], outer, isArrow) is { Count: > 0 } bottom)
+        {
+            return bottom;
+        }
+
         ReadOnlySpan<Side> sides = isRightOnly ? [Side.Right] : [Side.Right, Side.Left];
 
-        if (isArrow && GetArrowCandidates(source, row, sides, row < 0 && !isRightOnly, outer, true) is { Count: > 0 } arrows)
+        ReadOnlySpan<Side> verticals = row < 0 && !isRightOnly ? [Side.Top, Side.Bottom] : [];
+
+        if (isArrow && GetArrowCandidates(source, row, sides, verticals, outer, true) is { Count: > 0 } arrows)
         {
             return arrows;
         }
@@ -915,10 +951,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             }
         }
 
-        if (row < 0 && !isRightOnly)
-        {
-            AddVerticalCandidates(source, exits, outer, 0);
-        }
+        AddVerticalCandidates(source, exits, verticals, outer, 0);
 
         if (exits.Count > 0)
         {
@@ -941,11 +974,18 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         return exits;
     }
 
-    private List<Candidate> GetEntries(QueryTreeNode target, int row, bool isRightOnly, QueryTreeArea? outer, bool isArrow)
+    private List<Candidate> GetEntries(QueryTreeNode target,
+                                       int row,
+                                       bool isRightOnly,
+                                       QueryTreeArea? outer,
+                                       bool isArrow,
+                                       bool isHeaderEntry = false)
     {
-        ReadOnlySpan<Side> sides = isRightOnly ? [Side.Right] : [Side.Left, Side.Right];
+        ReadOnlySpan<Side> sides = isRightOnly || isHeaderEntry ? [Side.Right] : [Side.Left, Side.Right];
 
-        if (isArrow && GetArrowCandidates(target, row, sides, row < 0 && !isRightOnly, outer, true) is { Count: > 0 } arrows)
+        ReadOnlySpan<Side> verticals = row >= 0 || isRightOnly || isHeaderEntry ? [] : [Side.Top, Side.Bottom];
+
+        if (isArrow && GetArrowCandidates(target, row, sides, verticals, outer, true) is { Count: > 0 } arrows)
         {
             return arrows;
         }
@@ -954,10 +994,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
 
         AddEntries(target, row, sides, outer, entries);
 
-        if (row < 0 && !isRightOnly)
-        {
-            AddVerticalCandidates(target, entries, outer, 0);
-        }
+        AddVerticalCandidates(target, entries, verticals, outer, 0);
 
         if (entries.Count == 0 && isRightOnly)
         {
@@ -975,7 +1012,7 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             }
         }
 
-        return entries;
+        return entries.Count == 0 && isHeaderEntry ? GetEntries(target, row, isRightOnly, outer, isArrow) : entries;
     }
 
     private void AddEntries(QueryTreeNode target, int row, ReadOnlySpan<Side> sides, QueryTreeArea? outer, List<Candidate> entries)
@@ -992,10 +1029,28 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
         }
     }
 
+    private List<Candidate> GetVerticalCandidates(QueryTreeNode node,
+                                                  int row,
+                                                  ReadOnlySpan<Side> verticals,
+                                                  QueryTreeArea? outer,
+                                                  bool isArrow)
+    {
+        if (isArrow)
+        {
+            return GetArrowCandidates(node, row, [], verticals, outer, true);
+        }
+
+        var candidates = new List<Candidate>();
+
+        AddVerticalCandidates(node, candidates, verticals, outer, 0);
+
+        return candidates;
+    }
+
     private List<Candidate> GetArrowCandidates(QueryTreeNode node,
                                                int row,
                                                ReadOnlySpan<Side> sides,
-                                               bool isVertical,
+                                               ReadOnlySpan<Side> verticals,
                                                QueryTreeArea? outer,
                                                bool isZoned)
     {
@@ -1009,23 +1064,21 @@ internal sealed class QueryTreeRouter(IReadOnlyList<QueryTreeNode> nodes,
             }
         }
 
-        if (isVertical)
-        {
-            AddVerticalCandidates(node, candidates, outer, ArrowAreaDepth, isZoned);
-        }
+        AddVerticalCandidates(node, candidates, verticals, outer, ArrowAreaDepth, isZoned);
 
-        return candidates.Count > 0 || !isZoned ? candidates : GetArrowCandidates(node, row, sides, isVertical, outer, false);
+        return candidates.Count > 0 || !isZoned ? candidates : GetArrowCandidates(node, row, sides, verticals, outer, false);
     }
 
     private static double GetPortLimit(int row) => (row >= 0 ? QueryTreeNode.RowHeight : QueryTreeNode.HeaderHeight) / 2 - 1;
 
     private void AddVerticalCandidates(QueryTreeNode node,
                                        List<Candidate> candidates,
+                                       ReadOnlySpan<Side> verticals,
                                        QueryTreeArea? outer,
                                        double depth,
                                        bool isZoned = false)
     {
-        foreach (var side in (ReadOnlySpan<Side>)[Side.Top, Side.Bottom])
+        foreach (var side in verticals)
         {
             if (GetFirstCandidate(node, side, node.X + node.Width / 2, node.Width / 2 - 1, outer, depth, isZoned) is { } candidate)
             {

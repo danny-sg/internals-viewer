@@ -424,9 +424,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             AddField(item, address, className, classes, field, depth, order);
         }
 
-        if (Layout.IsClass(className, Layout.RowsetIterator.ClassName))
+        if (Layout.IsClass(className, Layout.RowsetIterator.ManagerClassName))
         {
-            AddRowBuffer(item, address, order);
+            AddRowBuffer(item, address - (ulong)Layout.RowsetIterator.ManagerField.Offset, order);
         }
 
         if (Definition.IsHashTable(classes))
@@ -1028,12 +1028,16 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         return added;
     }
 
-    private void AddRowBuffer(Item iterator, ulong address, int order)
+    /// <summary>
+    /// Adds the prefetch buffer of a rowset scan iterator and a slot for each of its columns. The buffer hangs from the
+    /// iterator's embedded prefetch manager, owner, and the iterator is at address.
+    /// </summary>
+    private void AddRowBuffer(Item owner, ulong address, int order)
     {
-        var field = Layout.RowsetIterator.RowBufferField;
+        var field = Layout.RowsetIterator.ManagerBufferField;
 
         if (TryAddReleasedPointer(address + (ulong)Layout.RowsetIterator.RowBindingsField.Offset, Add)
-            || TryAddReleasedPointer(address + (ulong)field.Offset, Add)
+            || TryAddReleasedPointer(address + (ulong)Layout.RowsetIterator.RowBufferField.Offset, Add)
             || AccessorBindingLayout.ReadScan(Memory, address) is not { RowBuffer: > 0 and var buffer } scan
             || TryAddReleasedPointer(scan.Bindings + (ulong)Layout.RowBindings.ColumnBindingsField.Offset, Add)
             || AccessorBindingLayout.ReadHeader(Memory, scan.Bindings) is not { } header)
@@ -1041,19 +1045,19 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             return;
         }
 
-        var key = GetLinkKey(iterator.Key, field.Offset * MaximumElements, buffer);
+        var key = GetLinkKey(owner.Key, field.Offset * MaximumElements, buffer);
 
         if (Items.ContainsKey(key))
         {
             return;
         }
 
-        Edges.Add(new Edge(iterator.Key, key, order + field.Offset * MaximumElements) { Field = field.Name, Offset = field.Offset });
+        Edges.Add(new Edge(owner.Key, key, order + field.Offset * MaximumElements) { Field = field.Name, Offset = field.Offset });
 
         Items[key] = new Item(key, TraceTreeNodeType.LinkedObject, RowBufferName, RowBufferName, buffer, GetAllocated(buffer), null)
         {
-            Level = iterator.Level,
-            Owner = iterator
+            Level = owner.Level,
+            Owner = owner
         };
 
         foreach (var column in AccessorBindingLayout.ReadColumns(Memory, header.Columns, header.ColumnCount))
@@ -1070,7 +1074,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
             Items[slotKey] = new Item(slotKey, TraceTreeNodeType.EmbeddedObject, name, SlotName, 0, GetWritten(slot), null)
             {
-                Level = iterator.Level,
+                Level = owner.Level,
                 Owner = Items[key],
                 Value = value,
                 IsData = value is not null,
@@ -1083,7 +1087,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         return;
 
-        void Add() => AddRowBuffer(iterator, address, order);
+        void Add() => AddRowBuffer(owner, address, order);
     }
 
     private static string? ReadVariant(MemoryHistoryReader memory, ulong slot, byte type, byte precision, byte scale)
@@ -1634,7 +1638,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                     ulong address)
     {
         if (field is not { Target: null, IsPointer: true, IsFunction: false, IsLiteral: false }
-            || (Layout.IsClass(className, Layout.RowsetIterator.ClassName) && field.Name == Layout.RowsetIterator.RowBufferField.Name)
+            || (Layout.IsClass(className, Layout.RowsetIterator.ManagerClassName) && field.Name == Layout.RowsetIterator.ManagerBufferField.Name)
             || !IsSelected(item, className, field.Name)
             || Definition.GetProperties(classes).Contains(field.Name))
         {

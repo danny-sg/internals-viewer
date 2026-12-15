@@ -89,6 +89,40 @@ public class QueryTreeLinkRefinerTests
     }
 
     [Fact]
+    public void Links_From_Each_Row_Of_A_Node_Up_To_The_Same_Row_Of_A_Node_On_The_Left_Nest_Under_A_Container_Above()
+    {
+        var rows = Enumerable.Range(0, 10).Select(r => $"r{r}").ToArray();
+
+        var (source, target, above) = (Node(2, null, false, rows), Node(3, null, true, [.. rows, "r10"]), Node(4, ContainerId, false, "i"));
+
+        List<QueryTreeLayoutItem> items = [.. new[] { source, target, above }.Select(n => new QueryTreeLayoutItem(n, -1))];
+
+        QueryTreeNodeSizer.Size(items);
+
+        (target.X, target.Y) = (0, 100);
+
+        (source.X, source.Y) = (target.Width + 390, 165);
+
+        (above.X, above.Y, above.Width) = (target.Width + 31, 119 - above.Height, 250);
+
+        var tree = new QueryTreeLayoutTree(items, true, [], [], false);
+
+        var scene = new QueryTreeSceneBuilder([source, target, above]);
+
+        scene.SetContainers();
+
+        var links = new QueryTreeLinkLayout(tree,
+                                            scene,
+                                            QueryTreeFlow.Empty,
+                                            [.. Enumerable.Range(0, 10).Select(r => new QueryTreeLink(2, r, 3, TargetRow: r))],
+                                            true);
+
+        new QueryTreeLinkRefiner(links, QueryTreeFlow.Empty, tree.EndLead).Refine();
+
+        Assert.Empty(scene.Build(1000, 1000, -1, QueryTreeLineage.Empty, links.GetConnections(), [], []).Hops);
+    }
+
+    [Fact]
     public void Links_From_One_Row_Into_Several_Rows_Of_A_Node_Leave_It_As_One_Line_And_Branch_Off_It()
     {
         var (source, target) = (Node(2, null, false, "a", "b"), Node(3, null, false, "r0", "r1", "r2", "r3"));

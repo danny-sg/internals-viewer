@@ -259,8 +259,10 @@ public class TraceTreeTests
 
     private static readonly string[] ScanRules =
     [
-        "Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,No Fill Line,Object Link,Bottom Right",
-        "Field|CQScanRowsetNew|Row Bindings|Own,Collapse,Optional",
+        "Field|CQScanRowsetNew|Prefetch Manager|Embed",
+        "Field|CPrefetchMgr|Owner|Skip",
+        "Field|CPrefetchMgr|Prefetch Buffer|Own,Container,No Fill Line,Object Link,Bottom Right",
+        "Field|CPrefetchMgr|Row Bindings|Own,Collapse,Optional",
         "List|Prefetch Buffer",
         "Class Text|Prefetch Buffer Slot|{Name}|{Value}",
         "Field|AccBindings|Column Bindings|On",
@@ -3358,12 +3360,14 @@ public class TraceTreeTests
 
         var buffer = snapshot.Nodes.Single(n => n.Name == "Prefetch Buffer");
 
+        var manager = snapshot.Nodes.Single(n => n.Key == buffer.Parent);
+
         var slot = snapshot.Nodes.Single(n => n.Parent == buffer.Key);
 
         var value = snapshot.Nodes.Single(n => n.Name == "TestRuntimeValue");
 
         Assert.Equal(((long)Iterator, "Column 1", "42", true, true, "42", "42"),
-                     (buffer.Parent,
+                     (manager.Parent,
                       slot.Title,
                       slot.Detail,
                       buffer.IsList,
@@ -3383,7 +3387,7 @@ public class TraceTreeTests
 
         var watches = new TraceTreeWatchMap(snapshot.Nodes).GetWatches(buffer, "Slots", 0);
 
-        Assert.Equal(new[] { (RowBuffer, 0x20), (Iterator + GetOffset("CQScanRowsetNew", "Prefetch Buffer"), 8) },
+        Assert.Equal(new[] { (RowBuffer, 0x20), (Iterator + GetOffset("CQScanRowsetNew", "Prefetch Manager.Prefetch Buffer"), 8) },
                      watches.Take(2).Select(w => GetWatchAddress(tree, w)));
 
     }
@@ -4027,8 +4031,8 @@ public class TraceTreeTests
     }
 
     private static (ulong, ulong, byte[])[] GetFetchWrites()
-        => [(150, Iterator + GetOffset("CQScanRowsetNew", "Prefetch Buffer"), BitConverter.GetBytes(RowBuffer)),
-            (150, Iterator + GetOffset("CQScanRowsetNew", "Row Bindings"), BitConverter.GetBytes(Bindings)),
+        => [(150, Iterator + GetOffset("CQScanRowsetNew", "Prefetch Manager.Prefetch Buffer"), BitConverter.GetBytes(RowBuffer)),
+            (150, Iterator + GetOffset("CQScanRowsetNew", "Prefetch Manager.Row Bindings"), BitConverter.GetBytes(Bindings)),
             (150, Bindings + GetOffset("AccBindings", "Column Count"), BitConverter.GetBytes((ushort)1)),
             (150, Bindings + GetOffset("AccBindings", "Column Bindings"), BitConverter.GetBytes(Columns)),
             (150, Columns, GetFetchColumn()),
@@ -5723,7 +5727,7 @@ public class TraceTreeTests
     {
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
                                             {
-                                                ["TestScan"] = new HashSet<string> { "Row Bindings" }
+                                                ["CPrefetchMgr"] = new HashSet<string> { "Row Bindings" }
                                             },
                                             new Dictionary<string, IReadOnlySet<string>>
                                             {
@@ -5747,10 +5751,10 @@ public class TraceTreeTests
                                    (_, _) => null,
                                    definition: Rules(BindingRules));
 
-        var iterator = tree.GetSnapshot(At(160), 1, ShowRowBindings).Nodes.Single(n => n.Address == Iterator);
+        var manager = tree.GetSnapshot(At(160), 1, ShowRowBindings).Nodes.Single(n => n.Field == "Prefetch Manager");
 
         Assert.Equal((true, false),
-                     (iterator.EmptyFields.Contains("Row Bindings"), iterator.Properties.Exists(p => p.Name == "Row Bindings")));
+                     (manager.EmptyFields.Contains("Row Bindings"), manager.Properties.Exists(p => p.Name == "Row Bindings")));
     }
 
     [Fact]
@@ -5758,7 +5762,7 @@ public class TraceTreeTests
     {
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
                                             {
-                                                ["TestScan"] = new HashSet<string> { "Row Bindings" },
+                                                ["CPrefetchMgr"] = new HashSet<string> { "Row Bindings" },
                                                 ["ColumnBinding"] = new HashSet<string> { "Maximum Length" }
                                             },
                                             new Dictionary<string, IReadOnlySet<string>>());
@@ -5774,7 +5778,7 @@ public class TraceTreeTests
     {
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
                                             {
-                                                ["TestScan"] = new HashSet<string> { "Row Bindings" },
+                                                ["CPrefetchMgr"] = new HashSet<string> { "Row Bindings" },
                                                 ["ColumnBinding"] = new HashSet<string> { "Column Attributes" }
                                             },
                                             new Dictionary<string, IReadOnlySet<string>>());
@@ -5879,9 +5883,14 @@ public class TraceTreeTests
     [Fact]
     public void A_Type_Lists_Its_Fields_With_What_Shows_By_Default()
     {
-        var choices = BuildBindings().GetFieldChoices("TestScan", 1).ToDictionary(c => c.Name, c => c.IsDefault);
+        var tree = BuildBindings();
 
-        Assert.Equal((false, true, true), (choices["Row Bindings"], choices["Rowset"], choices["Prefetch Buffer"]));
+        var scan = tree.GetFieldChoices("TestScan", 1).ToDictionary(c => c.Name, c => c.IsDefault);
+
+        var manager = tree.GetFieldChoices("CPrefetchMgr", 1).ToDictionary(c => c.Name, c => c.IsDefault);
+
+        Assert.Equal((true, true, false, true),
+                     (scan["Rowset"], scan["Prefetch Manager"], manager["Row Bindings"], manager["Prefetch Buffer"]));
     }
 
     [Fact]
@@ -5937,7 +5946,7 @@ public class TraceTreeTests
     private const ulong BindingsHoBtId = 72057594047234048;
 
     private static TraceTreeFields ShowRowBindings { get; } =
-        new(new Dictionary<string, IReadOnlySet<string>> { ["TestScan"] = new HashSet<string> { "Row Bindings" } },
+        new(new Dictionary<string, IReadOnlySet<string>> { ["CPrefetchMgr"] = new HashSet<string> { "Row Bindings" } },
 
             new Dictionary<string, IReadOnlySet<string>>());
 
@@ -5956,7 +5965,7 @@ public class TraceTreeTests
         BitConverter.GetBytes(Bindings).CopyTo(column, (int)GetOffset("ColumnBinding", "Column Attributes"));
 
         var store = Build([Block(Iterator, 0xE8, 140), Block(Bindings, 0x110, 140), Block(Columns, BindingSize, 140, columnsFreedAt)],
-                          [(150, Iterator + GetOffset("CQScanRowsetNew", "Row Bindings"), BitConverter.GetBytes(Bindings)),
+                          [(150, Iterator + GetOffset("CQScanRowsetNew", "Prefetch Manager.Row Bindings"), BitConverter.GetBytes(Bindings)),
                            (150, Bindings + GetOffset("AccBindings", "HoBt Id"), BitConverter.GetBytes(hobtId)),
                            (150, Bindings + GetOffset("AccBindings", "Column Count"), BitConverter.GetBytes((ushort)1)),
                            (150, Bindings + GetOffset("AccBindings", "Column Bindings"), BitConverter.GetBytes(Columns)),
@@ -8093,8 +8102,8 @@ public class TraceTreeTests
             (155, Executor + GetOffset("CEsExec", "Current Instruction"), BitConverter.GetBytes(Instructions + InstructionSize)),
             (130, Statement + 0xD0, BitConverter.GetBytes(Executor)),
             (145, InputValues, BitConverter.GetBytes(RuntimeValue)),
-            (150, Iterator + GetOffset("CQScanRowsetNew", "Prefetch Buffer"), BitConverter.GetBytes(RowBuffer)),
-            (150, Iterator + GetOffset("CQScanRowsetNew", "Row Bindings"), BitConverter.GetBytes(Bindings)),
+            (150, Iterator + GetOffset("CQScanRowsetNew", "Prefetch Manager.Prefetch Buffer"), BitConverter.GetBytes(RowBuffer)),
+            (150, Iterator + GetOffset("CQScanRowsetNew", "Prefetch Manager.Row Bindings"), BitConverter.GetBytes(Bindings)),
             (150, Bindings + GetOffset("AccBindings", "Column Count"), BitConverter.GetBytes((ushort)1)),
             (150, Bindings + GetOffset("AccBindings", "Column Bindings"), BitConverter.GetBytes(Columns)),
             (150, Columns, GetFetchColumn()),

@@ -27,6 +27,8 @@ using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 
@@ -144,6 +146,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     public TraceIndicatorState<QueryTreeIndicatorTarget> Indicator { get; } = new();
 
+    public ILogger LayoutLogger { get; init; } = NullLogger.Instance;
+
     public TraceTree? Tree { get; private set; }
 
     public bool IsBusy => IsTraceLoading || (IsLoading && !IsLoaded);
@@ -167,6 +171,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private protected SnapshotTreeTab? Scope { get; }
 
     private protected virtual bool CanOpenTabs => false;
+
+    private protected virtual bool HasData => false;
 
     private UserLayoutStore? UserLayouts { get; }
 
@@ -197,6 +203,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private List<TaskCompletionSource> LoadWaiters { get; } = [];
 
     private List<SnapshotTreeTab> Tabs { get; } = [];
+
+    private QueryTreeLayoutInput? LayoutInput { get; set; }
 
     public void SetPlayhead(TracePosition? position)
     {
@@ -305,6 +313,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         Scene = QueryTreeScene.Empty;
 
+        LayoutInput = null;
+
         CloseConfiguration();
 
         OnClosed();
@@ -321,6 +331,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         TraceStatus = status;
     }
+
+    public string? GetLayoutText() => LayoutInput?.ToJson();
 
     public virtual void ResetAll()
     {
@@ -592,7 +604,11 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                           int root,
                                                           SnapshotTreeViewState state,
                                                           SnapshotTreeParts parts)
-        => CreateLoad(request, tree, parts, BuildScene(tree, root, parts));
+    {
+        var input = GetLayoutInput(tree, root, parts);
+
+        return CreateLoad(request, tree, parts, BuildScene(input, parts), input);
+    }
 
     private protected virtual Func<TraceTreeSnapshotNode, string, int, QueryTreeWatch?>? GetWatchFactory(SnapshotTreeRequest request,
                                                                                                         TraceTree tree,
@@ -625,18 +641,28 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     {
     }
 
-    private protected static QueryTreeScene BuildScene(TraceTree tree, int root, SnapshotTreeParts parts)
-        => QueryTreeLayout.Build(parts.Items, parts.Unit, parts.Links, GetDirection(tree, root), parts.Lineage);
+    private protected QueryTreeScene BuildScene(QueryTreeLayoutInput input, SnapshotTreeParts parts)
+        => input.HasData ? input.Build(LayoutLogger).With(lineage: parts.Lineage) : input.Build(LayoutLogger);
+
+    private protected QueryTreeLayoutInput GetLayoutInput(TraceTree tree, int root, SnapshotTreeParts parts)
+        => new(parts.Items,
+               parts.Unit,
+               parts.Links,
+               GetDirection(tree, root),
+               HasData ? QueryTreeLineage.Empty : parts.Lineage,
+               HasData);
 
     private protected SnapshotTreeLoad CreateLoad(SnapshotTreeRequest request,
                                                   TraceTree tree,
                                                   SnapshotTreeParts parts,
-                                                  QueryTreeScene scene)
+                                                  QueryTreeScene scene,
+                                                  QueryTreeLayoutInput layoutInput)
         => new(tree, parts.At, parts.Names, scene, GetStatus(tree, parts.At))
         {
             Progress = request.Activity?.GetProgress(parts.At) ?? 0,
             Expander = parts.Expander,
-            Snapshots = parts.Snapshots
+            Snapshots = parts.Snapshots,
+            LayoutInput = layoutInput
         };
 
     private protected void SaveViewSetting(string key, bool isVisible)
@@ -1182,6 +1208,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         OnLoading(load, isNewTree);
 
         Scene = load.Scene;
+
+        LayoutInput = load.LayoutInput;
 
         Status = load.Status;
 
@@ -1829,6 +1857,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         public QueryTreeExpander? Expander { get; init; }
 
         public List<TraceTreeSnapshotNode> Snapshots { get; init; } = [];
+
+        public QueryTreeLayoutInput? LayoutInput { get; init; }
     }
 
     private protected sealed record SnapshotTreeParts(List<QueryTreeLayoutItem> Items,

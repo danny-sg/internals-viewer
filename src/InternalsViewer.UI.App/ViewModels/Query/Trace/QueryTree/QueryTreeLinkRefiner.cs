@@ -1,13 +1,18 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeGeometry;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
-internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, QueryTreeFlow flow, double endLead)
+internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links,
+                                                   QueryTreeFlow flow,
+                                                   double endLead,
+                                                   ILogger? logger = null)
 {
     private const double RerouteWorkShare = 3;
 
@@ -31,25 +36,49 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
 
     private double EndLead { get; } = endLead;
 
+    private ILogger Logger { get; } = logger ?? NullLogger.Instance;
+
+    private bool IsLogged => Logger.IsEnabled(LogLevel.Debug);
+
     private QueryTreeRouter Router => Links.Router;
 
     private List<QueryTreeLinkRoute> Routes => Links.Routes;
 
     public void Refine()
     {
-        Reroute();
+        var times = IsLogged ? new List<(string Step, double Elapsed)>() : null;
 
-        Order();
+        Run("reroute", Reroute);
 
-        Shift();
+        Run("order", Order);
 
-        Straighten();
+        Run("shift", Shift);
 
-        ExtendLeads();
+        Run("straighten", Straighten);
 
-        AssignLanes();
+        Run("uncross ends", UncrossEnds);
 
-        GroupInputs();
+        Run("extend leads", ExtendLeads);
+
+        Run("assign lanes", AssignLanes);
+
+        Run("group inputs", GroupInputs);
+
+        if (times is not null)
+        {
+            Logger.LogDebug("Refine links took {Elapsed:0.0} ms ({Steps})",
+                            times.Sum(t => t.Elapsed),
+                            string.Join(", ", times.Select(t => $"{t.Step} {t.Elapsed:0.0} ms")));
+        }
+
+        void Run(string step, Action action)
+        {
+            var start = Stopwatch.GetTimestamp();
+
+            action();
+
+            times?.Add((step, Stopwatch.GetElapsedTime(start).TotalMilliseconds));
+        }
     }
 
     private static bool IsTouching(QueryTreeLine first, QueryTreeLine second) => GetBounds(first).IsTouching(GetBounds(second));
@@ -329,18 +358,52 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
 
     private void Reroute()
     {
-        var limit = Router.Expansions * (1 + RerouteWorkShare);
+        var start = Router.Expansions;
 
-        var incoming = GetGroups().Select(g => (Routes: g, Cost: GetCost(g)))
-                                  .Where(g => g.Cost.Crossings > 0)
-                                  .OrderByDescending(g => g.Cost.Crossings)
-                                  .ThenByDescending(g => g.Cost.Total)
-                                  .Select(g => g.Routes)
-                                  .ToList();
+        var limit = start * (1 + RerouteWorkShare);
+
+        var groups = GetGroups();
+
+        var incoming = groups.Select(g => (Routes: g, Cost: GetCost(g)))
+                             .Where(g => g.Cost.Crossings > 0)
+                             .OrderByDescending(g => g.Cost.Crossings)
+                             .ThenByDescending(g => g.Cost.Total)
+                             .Select(g => g.Routes)
+                             .ToList();
+
+        var before = IsLogged ? GetCost(Routes).Crossings : 0;
+
+        var (tried, kept, reversed, reversedKept) = (0, 0, 0, 0);
 
         foreach (var targetRoutes in incoming.TakeWhile(_ => Router.Expansions <= limit))
         {
-            Reroute(targetRoutes);
+            var result = Reroute(targetRoutes);
+
+            tried++;
+
+            kept += result.IsKept ? 1 : 0;
+
+            reversed += result.IsReversed ? 1 : 0;
+
+            reversedKept += result.IsReversedKept ? 1 : 0;
+        }
+
+        if (IsLogged)
+        {
+            Logger.LogDebug("Reroute: {Groups} groups, {Crossing} with crossings, {Tried} tried, {Kept} kept, "
+                            + "{Reversed} tried in reverse, {ReversedKept} kept in reverse, {Skipped} skipped at the limit, "
+                            + "crossings counted per route {Before} to {After}, {Expansions} expansions of {Budget}",
+                            groups.Count,
+                            incoming.Count,
+                            tried,
+                            kept,
+                            reversed,
+                            reversedKept,
+                            incoming.Count - tried,
+                            before,
+                            GetCost(Routes).Crossings,
+                            Router.Expansions - start,
+                            limit - start);
         }
     }
 
@@ -369,9 +432,23 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
         return [.. Routes.Select((r, i) => (Route: r, Group: Find(i))).GroupBy(p => p.Group).Select(g => g.Select(p => p.Route).ToList())];
     }
 
-    private void Reroute(List<QueryTreeLinkRoute> targetRoutes) => TryReplace(targetRoutes, (r, _) => Links.RouteLink(r.Link, true));
+    private (bool IsKept, bool IsReversed, bool IsReversedKept) Reroute(List<QueryTreeLinkRoute> targetRoutes)
+    {
+        var (placed, isKept) = TryReplace(targetRoutes, (r, _) => Links.RouteLink(r.Link, true));
 
-    private void TryReplace(List<QueryTreeLinkRoute> targetRoutes, Func<QueryTreeLinkRoute, int, QueryTreeLinkRoute?> getNext)
+        if (GetCost(placed).Crossings == 0)
+        {
+            return (isKept, false, false);
+        }
+
+        var (_, isReversedKept) = TryReplace([.. Enumerable.Reverse(placed)], (r, _) => Links.RouteLink(r.Link, true), true);
+
+        return (isKept, true, isReversedKept);
+    }
+
+    private (List<QueryTreeLinkRoute> Placed, bool IsReplaced) TryReplace(List<QueryTreeLinkRoute> targetRoutes,
+                                                                          Func<QueryTreeLinkRoute, int, QueryTreeLinkRoute?> getNext,
+                                                                          bool isFewerCrossingsRequired = false)
     {
         var before = GetCost(targetRoutes);
 
@@ -397,7 +474,9 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
         var after = GetCost(added);
 
         if (added.Count == targetRoutes.Count
-            && IsBetter(after.Crossings, after.Total, before.Crossings, before.Total)
+            && (isFewerCrossingsRequired
+                    ? after.Crossings < before.Crossings
+                    : IsBetter(after.Crossings, after.Total, before.Crossings, before.Total))
             && added.TrueForAll(r => !Router.IsNearJunction(r.Connection, r.Lines)))
         {
             foreach (var (route, next) in targetRoutes.Zip(added))
@@ -405,7 +484,7 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
                 Routes[Routes.IndexOf(route)] = next;
             }
 
-            return;
+            return (added, true);
         }
 
         foreach (var next in added)
@@ -417,6 +496,8 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
         {
             Links.AddRoute(route);
         }
+
+        return (targetRoutes, false);
     }
 
     private static bool IsBetter(int crossings, double cost, int bestCrossings, double bestCost)
@@ -430,11 +511,15 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
                          .Select(g => g.Key)
                          .ToList();
 
+        var (orderable, orderedKept, followedTried, followedKept) = (0, 0, 0, 0);
+
         foreach (var key in keys)
         {
             if (GetOrdered(GetBundle(key)) is { } ordered)
             {
-                Replace(ordered);
+                orderable++;
+
+                orderedKept += Replace(ordered) ? 1 : 0;
             }
 
             for (var index = 0; index < GetBundle(key).Count; index++)
@@ -445,19 +530,33 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
 
                     if (GetFollowed(bundle, bundle[index], anchor) is { } followed)
                     {
-                        Replace(followed);
+                        followedTried++;
+
+                        followedKept += Replace(followed) ? 1 : 0;
                     }
                 }
             }
+        }
+
+        if (IsLogged)
+        {
+            Logger.LogDebug("Order: {Bundles} bundles, {Orderable} with matching turns, {OrderedKept} kept in order, "
+                            + "{FollowedTried} follow the leader tried, {FollowedKept} kept",
+                            keys.Count,
+                            orderable,
+                            orderedKept,
+                            followedTried,
+                            followedKept);
         }
     }
 
     private List<QueryTreeLinkRoute> GetBundle((long Source, long Target, bool IsDotted) key)
         => [.. Routes.Where(r => IsBundled(r) && GetBundleKey(r) == key)];
 
-    private void Replace(List<(QueryTreeLinkRoute Route, QueryTreeLinkRoute Placed)> ordered)
+    private bool Replace(List<(QueryTreeLinkRoute Route, QueryTreeLinkRoute Placed)> ordered)
         => TryReplace([.. ordered.Select(o => o.Route)],
-                      (r, i) => ordered[i].Placed.Lines.SequenceEqual(r.Lines) || IsClear(r, ordered[i].Placed) ? ordered[i].Placed : null);
+                      (r, i) => ordered[i].Placed.Lines.SequenceEqual(r.Lines) || IsClear(r, ordered[i].Placed) ? ordered[i].Placed : null)
+               .IsReplaced;
 
     private bool IsClear(QueryTreeLinkRoute route, QueryTreeLinkRoute placed)
         => Router.IsClear(placed.Connection, GetPlacedParts(route.Lines, placed.Lines))
@@ -581,9 +680,12 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
 
         for (var index = 0; index < Routes.Count; index++)
         {
-            if (GetExtended(Routes[index]) is { } extended)
+            foreach (var isSource in (ReadOnlySpan<bool>)[false, true])
             {
-                Links.ReplaceRoute(index, extended);
+                if (GetExtended(Routes[index], isSource) is { } extended)
+                {
+                    Links.ReplaceRoute(index, extended);
+                }
             }
         }
     }
@@ -839,11 +941,9 @@ internal sealed partial class QueryTreeLinkRefiner(QueryTreeLinkLayout links, Qu
 
     private static double GetDelta(QueryTreeLine line) => IsHorizontal(line) ? line.X2 - line.X1 : line.Y2 - line.Y1;
 
-    private QueryTreeLinkRoute? GetExtended(QueryTreeLinkRoute route)
+    private QueryTreeLinkRoute? GetExtended(QueryTreeLinkRoute route, bool isSource)
     {
-        var (link, lines) = (route.Link, route.Lines);
-
-        var isSource = Flow.GetArrow(link.Source, link.Target, link.From, link.To, true) == QueryTreeArrow.Source;
+        var lines = route.Lines;
 
         var start = route.Start;
 

@@ -282,11 +282,13 @@ CBpQScan|Plan Object|0x10|8|Pointer||
 CBpXte|Plan Object|0x10|8|Pointer||
 CQScanRowsetNew|Rowset|0x48|8|*RowsetNewSS||OpenRowsetSS::OpenRowset,::CreateRowsetSort
 CQScanRowsetNew|HoBt Id|0x60|8|{0:ulong:hobt}||CQScanRowsetNew::StandardGetRowset
-CQScanRowsetNew|Prefetch Manager|0x70|8|Pointer||
-CQScanRowsetNew|Prefetch Buffer|0x80|8|Pointer||CPrefetchMgr::CreateBuffer,CQScanRowsetNew::CQScanRowsetNew
-CQScanRowsetNew|Row Bindings|0x88|8|*AccBindings||
+CQScanRowsetNew|Prefetch Manager|0x70|0x30|CPrefetchMgr||
 CQScanRowsetNew|Client Row|0x168|8|*CValOdsRow||CQScanRowsetNew::SetupDirectSelect
 CQScanRowsetNew|Rowset Accessor|0xC8|8|Pointer||RowsetNewSS::QueryInterface,RowsetSorted::QueryInterface,RowsetTopN::QueryInterface
+CPrefetchMgr|Owner|0x00|8|Pointer||CQScanRowsetNew::CQScanRowsetNew
+CPrefetchMgr|Buffer Size|0x08|4|Number||CPrefetchMgr::CreateBindings
+CPrefetchMgr|Prefetch Buffer|0x10|8|Pointer||CPrefetchMgr::CreateBuffer,CQScanRowsetNew::CQScanRowsetNew
+CPrefetchMgr|Row Bindings|0x18|8|*AccBindings||CreateAccessorCommon
 CQScanTopNew|Rows Remaining|0x48|8|Number||
 CQScanTopNew|Top Count|0x78|8|Number||
 CQScanTopNew|Top Count Expression|0x90|8|*CEsExec||

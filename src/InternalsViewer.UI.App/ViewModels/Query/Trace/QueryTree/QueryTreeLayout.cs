@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
@@ -35,14 +38,18 @@ internal sealed class QueryTreeLayout
                             IReadOnlyList<QueryTreeLink> links,
                             QueryTreeDirection direction,
                             QueryTreeLineage lineage,
+                            bool hasData,
                             HashSet<long> outputs,
-                            HashSet<long> corners)
+                            HashSet<long> corners,
+                            ILogger logger)
     {
         Links = links;
 
+        Logger = logger;
+
         Lineage = lineage;
 
-        Flow = new QueryTreeFlow([.. items.Select(i => i.Node)], lineage);
+        Flow = new QueryTreeFlow([.. items.Select(i => i.Node)], lineage, hasData);
 
         Tree = new QueryTreeLayoutTree(items, direction == QueryTreeDirection.LeftRight, outputs, corners, Flow.HasData);
 
@@ -73,16 +80,26 @@ internal sealed class QueryTreeLayout
 
     private double BandHeight { get; set; }
 
+    private ILogger Logger { get; }
+
+    private int RoutePasses { get; set; }
+
     public static QueryTreeScene Build(List<QueryTreeLayoutItem> items,
                                        int focus = -1,
                                        List<QueryTreeLink>? links = null,
                                        QueryTreeDirection direction = QueryTreeDirection.TopDown,
-                                       QueryTreeLineage? lineage = null)
+                                       QueryTreeLineage? lineage = null,
+                                       bool hasData = false,
+                                       ILogger? logger = null)
     {
         if (items.Count == 0)
         {
             return QueryTreeScene.Empty;
         }
+
+        logger ??= NullLogger.Instance;
+
+        var start = logger.IsEnabled(LogLevel.Debug) ? Stopwatch.GetTimestamp() : 0;
 
         QueryTreeNodeSizer.Size(items);
 
@@ -109,10 +126,26 @@ internal sealed class QueryTreeLayout
                                          links,
                                          direction,
                                          lineage ?? QueryTreeLineage.Empty,
+                                         hasData,
                                          [.. outputs.Keys],
-                                         [.. corners.Keys]);
+                                         [.. corners.Keys],
+                                         logger);
 
-        return layout.BuildScene(focus, branches, nodeLinks);
+        var scene = layout.BuildScene(focus, branches, nodeLinks);
+
+        if (logger.IsEnabled(LogLevel.Debug))
+        {
+            logger.LogDebug("Query tree layout took {Elapsed:0.0} ms: {Boxes} boxes, {Links} links, {Passes} routing passes, "
+                            + "{Connections} connections, {Hops} hops",
+                            Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+                            items.Count,
+                            links.Count,
+                            layout.RoutePasses,
+                            scene.Connections.Count,
+                            scene.Hops.Length);
+        }
+
+        return scene;
     }
 
     public static QueryTreeScene Place(QueryTreeScene laidOut,
@@ -238,7 +271,7 @@ internal sealed class QueryTreeLayout
 
         var trial = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, false);
 
-        if (spacer.AddSpace(trial.Lines, trial.Loops))
+        if (spacer.AddSpace(trial.Lines, trial.Loops) | spacer.AddEdgeSpace(trial.Routes))
         {
             ArrangeNodes();
         }
@@ -252,7 +285,7 @@ internal sealed class QueryTreeLayout
 
         var size = ArrangeNodes();
 
-        var linkLayout = RouteLinks(false);
+        var linkLayout = RouteLinks(false, "first");
 
         var isStalkProtected = spacer.IsSqueezed(linkLayout.GetConnections());
 
@@ -262,7 +295,7 @@ internal sealed class QueryTreeLayout
 
             size = ArrangeNodes();
 
-            linkLayout = RouteLinks(true);
+            linkLayout = RouteLinks(true, "squeezed stalks");
         }
 
         Scene.SetContainers(isFinal: true);
@@ -274,19 +307,43 @@ internal sealed class QueryTreeLayout
                 linkLayout.RemoveRoute(route);
             }
 
-            linkLayout = RouteLinks(isStalkProtected);
+            linkLayout = RouteLinks(isStalkProtected, "crossed header");
         }
 
         return Scene.Build(size.Width, size.Height, focus, Lineage, linkLayout.GetConnections(), branches, nodeLinks, BandHeight);
     }
 
-    private QueryTreeLinkLayout RouteLinks(bool isStalkProtected)
+    private QueryTreeLinkLayout RouteLinks(bool isStalkProtected, string pass)
     {
+        RoutePasses++;
+
+        var start = Stopwatch.GetTimestamp();
+
         var layout = new QueryTreeLinkLayout(Tree, Scene, Flow, Links, true, isStalkProtected);
 
-        new QueryTreeLinkRefiner(layout, Flow, Tree.EndLead).Refine();
+        var (routed, expansions) = (Stopwatch.GetTimestamp(), layout.Router.Expansions);
+
+        new QueryTreeLinkRefiner(layout, Flow, Tree.EndLead, Logger).Refine();
+
+        var refined = Stopwatch.GetTimestamp();
 
         layout.RouteLaneLinks();
+
+        if (Logger.IsEnabled(LogLevel.Debug))
+        {
+            Logger.LogDebug("Route links ({Pass}) took {Elapsed:0.0} ms: route {Route:0.0} ms, refine {Refine:0.0} ms, "
+                            + "lane links {Lanes:0.0} ms, {Routes} routes, {Loops} loops, {Expansions} expansions "
+                            + "({Refining} refining)",
+                            pass,
+                            Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+                            Stopwatch.GetElapsedTime(start, routed).TotalMilliseconds,
+                            Stopwatch.GetElapsedTime(routed, refined).TotalMilliseconds,
+                            Stopwatch.GetElapsedTime(refined).TotalMilliseconds,
+                            layout.Routes.Count,
+                            layout.Loops.Count,
+                            layout.Router.Expansions,
+                            layout.Router.Expansions - expansions);
+        }
 
         return layout;
     }

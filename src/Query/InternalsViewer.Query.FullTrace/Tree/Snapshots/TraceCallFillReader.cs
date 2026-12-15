@@ -43,7 +43,7 @@ internal static class TraceCallFillReader
 
         foreach (var rule in TraceTreeDefinition.Default.InsideFills)
         {
-            foreach (var (span, call, callerCall, _, _) in GetCallsInside(store, rule.Function, rule.Caller, true))
+            foreach (var (span, call, callerCall, _, _) in GetCallsInside(store, rule.Function, rule.Caller, rule.IsDirect))
             {
                 var source = GetSlot(callerCall, rule.CallerSlot, span.From.Position, history, getClass);
 
@@ -113,7 +113,7 @@ internal static class TraceCallFillReader
         }
 
         return getClass(value, position) is { } className
-               && history.Layout.GetFields(className).Find(f => f.Name == name) is { } field
+               && history.Layout.FindPath(className, name) is { } field
                && new MemoryHistoryReader(history, position).TryRead(value + (ulong)field.Offset, out ulong pointer)
             ? pointer
             : 0;

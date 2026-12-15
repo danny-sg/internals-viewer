@@ -510,8 +510,8 @@ public sealed partial class TraceTree : IMemoryNameLookup
             {
                 var isFollowed = Definition.GetLinkField(classes, field).Target is not null
                                  || Definition.IsLinkOnly(classes, field.Name)
-                                 || (Store.Layout.IsClass(className, Store.Layout.RowsetIterator.ClassName)
-                                     && field.Name == Store.Layout.RowsetIterator.RowBufferField.Name);
+                                 || (Store.Layout.IsClass(className, Store.Layout.RowsetIterator.ManagerClassName)
+                                     && field.Name == Store.Layout.RowsetIterator.ManagerBufferField.Name);
 
                 var isDefault = field.Name == TraceTreeFields.ValueField
                                 || (isFollowed

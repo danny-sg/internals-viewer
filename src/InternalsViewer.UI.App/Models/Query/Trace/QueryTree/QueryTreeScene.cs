@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -51,6 +52,29 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public QueryTreeConnection? GetConnection(QueryTreeConnection connection)
         => Connections.FirstOrDefault(c => c.Source == connection.Source && c.Row == connection.Row && c.IsSameTarget(connection));
+
+    public QueryTreeLine? GetArrowLine(QueryTreeConnection connection, QueryTreeArrow arrow)
+    {
+        if (connection.Lines.Count == 0)
+        {
+            return null;
+        }
+
+        var (first, last) = (connection.Lines[0], connection.Lines[^1]);
+
+        return arrow switch
+        {
+            QueryTreeArrow.Target when NodesById.ContainsKey(connection.Target) => last,
+            QueryTreeArrow.Source when NodesById.ContainsKey(connection.Source) => first with
+            {
+                X1 = first.X2,
+                Y1 = first.Y2,
+                X2 = first.X1,
+                Y2 = first.Y1
+            },
+            _ => null
+        };
+    }
 
     public QueryTreeScene With(List<QueryTreeNode>? nodes = null,
                                QueryTreeLineage? lineage = null,

@@ -14,6 +14,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 {
     private const char TemplateStart = '<';
 
+    private const char FieldPathSeparator = '.';
+
     public static EngineLayout Latest => All[^1];
 
     public string Name { get; } = name;
@@ -28,7 +30,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public BatchPlanObjectLayout BatchPlanObject { get; } = new(Get(structures, "CBpXte"));
 
-    public RowsetIteratorLayout RowsetIterator { get; } = new(Get(structures, "CQScanRowsetNew"));
+    public RowsetIteratorLayout RowsetIterator { get; } = new(Get(structures, "CQScanRowsetNew"), Get(structures, "CPrefetchMgr"));
 
     public StreamAggregateIteratorLayout StreamAggregateIterator { get; } =
         new(Get(structures, "CQScanStreamAggregateNew"), Get(structures, "VariableTable"));
@@ -213,6 +215,41 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         return null;
     }
 
+    /// <summary>
+    /// Finds a field of className by its path through embedded objects, such as Prefetch Manager.Prefetch Buffer, with its
+    /// offset measured from the start of className.
+    /// </summary>
+    public MemoryField? FindPath(string? className, string path)
+    {
+        MemoryField? found = null;
+
+        var offset = 0;
+
+        foreach (var name in path.Split(FieldPathSeparator))
+        {
+            if (found is not null)
+            {
+                if (found.Structure is not { } embedded)
+                {
+                    return null;
+                }
+
+                className = embedded;
+            }
+
+            found = GetFields(className).Find(f => f.Name == name);
+
+            if (found is null)
+            {
+                return null;
+            }
+
+            offset += found.Offset;
+        }
+
+        return found! with { Offset = offset };
+    }
+
     public MemoryFieldLocation? FindField(string? className, int offset)
     {
         foreach (var field in GetFields(className))
@@ -366,15 +403,28 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField PlanObjectField { get; } = structure.Get("Plan Object");
     }
 
-    public sealed class RowsetIteratorLayout(MemoryStructure structure)
+    /// <summary>
+    /// The rowset scan iterator, CQScanRowsetNew. Its prefetch manager, CPrefetchMgr, is embedded in it and holds the
+    /// prefetch buffer and the accessor's row bindings. RowBufferField and RowBindingsField are measured from the
+    /// iterator, through the embedded manager. ManagerBufferField and ManagerBindingsField are measured from the manager.
+    /// </summary>
+    public sealed class RowsetIteratorLayout(MemoryStructure structure, MemoryStructure manager)
     {
         public string ClassName { get; } = structure.Name;
 
+        public string ManagerClassName { get; } = manager.Name;
+
         public MemoryField RowsetField { get; } = structure.Get("Rowset");
 
-        public MemoryField RowBufferField { get; } = structure.Get("Prefetch Buffer");
+        public MemoryField ManagerField { get; } = structure.Get("Prefetch Manager");
 
-        public MemoryField RowBindingsField { get; } = structure.Get("Row Bindings");
+        public MemoryField ManagerBufferField { get; } = manager.Get("Prefetch Buffer");
+
+        public MemoryField ManagerBindingsField { get; } = manager.Get("Row Bindings");
+
+        public MemoryField RowBufferField { get; } = GetEmbedded(structure.Get("Prefetch Manager"), manager.Get("Prefetch Buffer"));
+
+        public MemoryField RowBindingsField { get; } = GetEmbedded(structure.Get("Prefetch Manager"), manager.Get("Row Bindings"));
     }
 
     public sealed class StreamAggregateIteratorLayout(MemoryStructure structure, MemoryStructure variables)

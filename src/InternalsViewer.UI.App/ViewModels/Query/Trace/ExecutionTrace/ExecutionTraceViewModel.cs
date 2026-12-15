@@ -129,6 +129,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private protected override bool CanOpenTabs => true;
 
+    private protected override bool HasData => true;
+
     private bool IsOpening { get; set; }
 
     private Action? PreviousInstructionStep { get; set; }
@@ -813,13 +815,15 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
                                                                    && IsSameWidths(f.DraggedWidths, state.DraggedWidths)
                                                                    && f.Shape.Matches(shape));
 
+        var input = fixedLayout?.LayoutInput ?? GetLayoutInput(tree, root, parts);
+
         var scene = fixedLayout is null
-            ? BuildScene(tree, root, parts)
+            ? BuildScene(input, parts)
             : QueryTreeLayout.Place(fixedLayout.Scene, parts.Items.Select(i => i.Node), parts.Lineage);
 
-        return new ExecutionTraceLoad(CreateLoad(request, tree, parts, scene))
+        return new ExecutionTraceLoad(CreateLoad(request, tree, parts, scene, input))
         {
-            FixedLayout = fixedLayout ?? new ExecutionTraceFixedLayout(key, state.DraggedWidths, shape, scene),
+            FixedLayout = fixedLayout ?? new ExecutionTraceFixedLayout(key, state.DraggedWidths, shape, scene, input),
             FixedWidths = fixedWidths with { Map = fixedWidths.Map.With(parts.Items) }
         };
     }
@@ -943,7 +947,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     private sealed record ExecutionTraceFixedLayout(ExecutionTraceLayoutKey Key,
                                                     IReadOnlyDictionary<long, double> DraggedWidths,
                                                     QueryTreeShape Shape,
-                                                    QueryTreeScene Scene);
+                                                    QueryTreeScene Scene,
+                                                    QueryTreeLayoutInput LayoutInput);
 
     private sealed record ExecutionTraceFixedWidths(ExecutionTraceLayoutKey Key,
                                                     HashSet<(long Owner, string Field)> ToggledLists,

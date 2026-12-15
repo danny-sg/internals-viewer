@@ -83,6 +83,46 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
         return isChanged;
     }
 
+    public bool AddEdgeSpace(List<QueryTreeLinkRoute> routes)
+    {
+        var missing = new Dictionary<QueryTreeLayoutNode, double>();
+
+        foreach (var route in routes)
+        {
+            if (route.Link is not { Row: >= 0, TargetRow: >= 0 } link
+                || route.Lines is not [var first, .., var last]
+                || !IsHorizontal(first)
+                || !IsHorizontal(last)
+                || Math.Sign(first.X2 - first.X1) != Math.Sign(last.X2 - last.X1))
+            {
+                continue;
+            }
+
+            foreach (var (y, id) in (ReadOnlySpan<(double, long)>)[(first.Y1, link.Source), (last.Y2, link.Target)])
+            {
+                var run = new QueryTreeLine(first.X1, y, last.X2, y);
+
+                if (!Tree.ById.TryGetValue(id, out var owner)
+                    || GetChannel(run, true) is not null
+                    || GetEdgeGap(run) is not { } edge)
+                {
+                    continue;
+                }
+
+                var lower = edge.IsAbove ? owner : edge.Wall;
+
+                missing[lower] = Math.Max(missing.GetValueOrDefault(lower), LinkGap - edge.Gap);
+            }
+        }
+
+        foreach (var (lower, space) in missing)
+        {
+            lower.Above += space;
+        }
+
+        return missing.Count > 0;
+    }
+
     public bool IsSqueezed(HashSet<QueryTreeConnection> links)
     {
         var verticals = links.SelectMany(c => c.Lines.Where(l => !IsHorizontal(l)).Select(l => (Line: l, Connection: c))).ToList();
@@ -338,6 +378,32 @@ internal sealed class QueryTreeSpacer(QueryTreeLayoutTree tree, QueryTreeSceneBu
                 yield return (new QueryTreeLine(edge, box.Y, edge, box.Y + box.Height), line.X1 + PanelPadding);
             }
         }
+    }
+
+    private (QueryTreeLayoutNode Wall, double Gap, bool IsAbove)? GetEdgeGap(QueryTreeLine run)
+    {
+        var (low, high) = GetSpan(run.X1, run.X2);
+
+        var at = run.Y1;
+
+        (QueryTreeLayoutNode Wall, double Gap, bool IsAbove)? nearest = null;
+
+        foreach (var (owner, x, y, width, height) in GetWalls())
+        {
+            if (x >= high || x + width <= low || (y < at && y + height > at))
+            {
+                continue;
+            }
+
+            var (gap, isAbove) = y + height <= at ? (at - y - height, true) : (y - at, false);
+
+            if (gap < LinkGap - 1 && (nearest is not { } current || gap < current.Gap))
+            {
+                nearest = (owner, gap, isAbove);
+            }
+        }
+
+        return nearest;
     }
 
     private QueryTreeLayoutNode? GetFitting(QueryTreeLayoutNode left, QueryTreeLayoutNode right)

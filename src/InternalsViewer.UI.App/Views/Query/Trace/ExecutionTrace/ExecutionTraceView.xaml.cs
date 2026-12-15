@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Windows.Input;
+using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
 using InternalsViewer.UI.App.Views.Query.Trace.SnapshotTree;
@@ -98,8 +99,16 @@ public sealed partial class ExecutionTraceView : UserControl, IDisposable
 
     private MenuFlyout? GetDeveloperMenu(QueryTreeSelection? selection)
         => ViewModel?.Configuration is { } configuration
-            ? SnapshotTreeConfigurationMenu.Create(configuration, selection is not null, XamlRoot)
+            ? SnapshotTreeConfigurationMenu.Create(configuration, selection is not null, XamlRoot, CopyLayout)
             : null;
+
+    private void CopyLayout()
+    {
+        if (ViewModel?.GetLayoutText() is { } text)
+        {
+            ClipboardText.Copy(text);
+        }
+    }
 
     private void OnActivityBarClick(object sender, RoutedEventArgs e)
         => ViewModel?.SetActivityVisible(((ToggleMenuFlyoutItem)sender).IsChecked);

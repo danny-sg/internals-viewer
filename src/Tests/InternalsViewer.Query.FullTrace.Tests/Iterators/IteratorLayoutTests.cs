@@ -36,7 +36,7 @@ public class IteratorLayoutTests
     {
         var fields = IteratorLayout.GetDerivedFields(EngineLayout.Latest, "CQScanTableScanNew");
 
-        Assert.Equal(["Rowset", "HoBt Id", "Prefetch Manager", "Prefetch Buffer", "Row Bindings", "Rowset Accessor", "Client Row"],
+        Assert.Equal(["Rowset", "HoBt Id", "Prefetch Manager", "Rowset Accessor", "Client Row"],
                      fields.Select(f => f.Name));
     }
 

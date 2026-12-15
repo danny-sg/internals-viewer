@@ -294,7 +294,10 @@ Version|All
 # Fill|<Function Pattern>|<Object Slot>|<Target Slot>|<Label>
 #     a call to Function asks the object in Object Slot to write into the memory in Target Slot, such as a sort asking
 #     its sorted rowset to copy the next row into the scan's prefetch buffer. Slots count the call's arguments from 0. Once the
-#     first such call has run, a dotted line leads from the right of the object's box to the box for that memory.
+#     first such call has run, a dotted line leads from the bottom of the object's box into the right of the header of the
+#     box for that memory. An object shown as a row of another box leaves from the right of that row, and a box in the
+#     Output band can be entered from any side. Where no route uses those sides, the line leaves from the right and enters
+#     any side.
 #     Label is optional: it is written beside the line, and other lines keep clear of it. No line leads to a row that
 #     hangs from the object it was sent by when the same object fills that sender too, such as the ODS Row a direct
 #     select's client row sends, which the line into the client row already reaches.
@@ -303,12 +306,17 @@ Version|All
 #     Caller Slot. A line leads to what it last filled from that object, or from the object under it that sends what it
 #     writes, as a Sends To line names, such as the client row a direct select scan writes the row sent to the client
 #     through, or the client row an output program writes it through. Caller Slot can name a field of that object after
-#     a full stop, such as 0.Client Row, for a caller that writes through an object it holds rather than one it is passed.
+#     a full stop, such as 0.Client Row, for a caller that writes through an object it holds rather than one it is passed,
+#     and a field of an object embedded in it after another, such as 0.Prefetch Manager.Prefetch Buffer.
 # Fill Inside|<Function Pattern>|<Target Slot>|<Caller Pattern>|<Caller Slot>|<Label>
 #     a call to Function made directly inside a call to Caller writes into the memory in its Target Slot for the object
 #     in the caller's Caller Slot, such as the copy a key lookup makes of the row it found into its scan's prefetch
 #     buffer. It is drawn and followed like a Fill. Label is optional. Caller Slot can name a field of that object, as in
 #     a Fill Writer line, such as the scan's prefetch buffer a direct select seek sends its row from.
+# Fill Within|<Function Pattern>|<Target Slot>|<Caller Pattern>|<Caller Slot>|<Label>
+#     a Fill Inside line for a call to Function made at any depth inside a call to Caller, such as the copies of a
+#     compressed row's columns into the prefetch buffer, made by the accessor after the row is decompressed. A copy
+#     into memory no box shows, such as a decompression scratch buffer on the stack, draws nothing.
 # No Fill|<Function Pattern>|<Return Value>
 #     a call to Function that returns Return Value, in hex, writes nothing, so it is not a Fill, such as the fetch that
 #     finds a rowset has no more rows. The fill before it stays the latest.
@@ -670,6 +678,9 @@ Field|CHashWorkfilePartitionGroup|Partitions|Own,Container
 Field|CHashWorkfilePartitionGroup|Active Partition|Link
 Field|CHashWorkfilePartitionInstance|Row Count|Property
 Field|CHashWorkfilePartitionInstance|Bitmap Pages|Collapse
+Field|CPrefetchMgr|Owner|Skip
+Field|CPrefetchMgr|Prefetch Buffer|Own,Container,Object Link,Bottom Right
+Field|CPrefetchMgr|Row Bindings|Own,Collapse,Optional
 Field|CQScanConcatNew|Current Input|Property,Current:Inputs
 Field|CQScanHash|Build Rebuild Group|Skip
 Field|CQScanHash|Probe Rebuild Group|Skip
@@ -706,8 +717,7 @@ Field|CQScanProfileNew|Inputs|Container
 Field|CQScanRangeNew|Current Range|Property,Current:Range Enumerator.Ranges:Range Index
 Field|CQScanRangeNew|Range Is Set|Property
 Field|CQScanRangeNew|Range Enumerator|Own,Collapse,Container
-Field|CQScanRowsetNew|Prefetch Buffer|Own,Container,Object Link,Bottom Right
-Field|CQScanRowsetNew|Row Bindings|Own,Collapse,Optional
+Field|CQScanRowsetNew|Prefetch Manager|Embed
 Field|CQScanRowsetNew|Client Row|Own,Skip:Query Run,Object Link
 Field|CQScanRowsetNew|Rowset|On,Position:Split
 Field|CQScanSortNew|Push Row Executor|Own,Collapse,Container
@@ -904,7 +914,7 @@ Value|CObjName|{Schema}.{Name}
 Value|CObjName|{Name}
 Binding|*::PvalInvokeSpecific|0|CValRefComp|Interface|CValRef|Bound Value
 Fill Inside|memcpy|0|HeapDataSetSession::GetNextRowValuesInternal|0.Current Row
-Fill Inside|memcpy|0|IndexDataSetSession::GetNextRowValuesInternal|0.Current Row
+Fill Within|memcpy|0|IndexDataSetSession::GetNextRowValuesInternal|0.Current Row
 Fill|RowsetSorted::GetData|0|3
 Fill|RowsetTopN::GetData|0|3
 Fill|CColMetaData::CCols|1|0
@@ -912,7 +922,7 @@ Fill Writer|CColMetaData::CCols|0|CValOdsRow::SetDataX|0
 Fill Writer|CColMetaData::CCols|0|CQScanRowsetNew::SendRowDirectSelect|0.Client Row
 Fill Writer|CColMetaData::PtiVirtual|0|SetMultData|0
 Fill Inside|CColMetaData::CCols|0|CValOdsRow::SetDataX|2|Direct Select
-Fill Inside|CColMetaData::CCols|0|CQScanRowsetNew::SendRowDirectSelect|0.Prefetch Buffer|Direct Select
+Fill Inside|CColMetaData::CCols|0|CQScanRowsetNew::SendRowDirectSelect|0.Prefetch Manager.Prefetch Buffer|Direct Select
 Fill Inside|CColMetaData::PtiVirtual|0|SetMultData|0.Evaluation Stack
 Path|Direct Select|CXStmtQuery|Query Scan.Query Scan Context.Direct Select|Yes
 Fill Inside|memcpy|0|IndexDataSetSession::FetchRowByKeyValueInternal|3

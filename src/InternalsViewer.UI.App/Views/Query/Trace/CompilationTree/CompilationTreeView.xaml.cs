@@ -138,8 +138,16 @@ public sealed partial class CompilationTreeView : UserControl, IDisposable
 
     private MenuFlyout? GetDeveloperMenu(QueryTreeSelection? selection)
         => ViewModel?.Configuration is { } configuration
-            ? SnapshotTreeConfigurationMenu.Create(configuration, selection is not null, XamlRoot)
+            ? SnapshotTreeConfigurationMenu.Create(configuration, selection is not null, XamlRoot, CopyLayout)
             : null;
+
+    private void CopyLayout()
+    {
+        if (ViewModel?.GetLayoutText() is { } text)
+        {
+            ClipboardText.Copy(text);
+        }
+    }
 
     private void ShowChange()
     {

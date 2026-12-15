@@ -76,6 +76,8 @@ internal sealed partial class TraceTreeDefinition
 
     private const string InsideFillKey = "Fill Inside";
 
+    private const string WithinFillKey = "Fill Within";
+
     private const int InsideFillColumnCount = 5;
 
     private const int LabelledInsideFillColumnCount = 6;
@@ -1154,12 +1156,15 @@ internal sealed partial class TraceTreeDefinition
                                                    ReadSlot(columns[4])));
                 break;
 
-            case InsideFillKey when columns.Length is InsideFillColumnCount or LabelledInsideFillColumnCount:
+            case InsideFillKey or WithinFillKey when columns.Length is InsideFillColumnCount or LabelledInsideFillColumnCount:
                 InsideFills.Add(new InsideFillRule(GlobPattern.Parse(columns[1]),
                                                    int.Parse(columns[2], CultureInfo.InvariantCulture),
                                                    GlobPattern.Parse(columns[3]),
                                                    ReadSlot(columns[4]),
-                                                   columns.Length == LabelledInsideFillColumnCount ? columns[5] : null));
+                                                   columns.Length == LabelledInsideFillColumnCount ? columns[5] : null)
+                {
+                    IsDirect = columns[0] == InsideFillKey
+                });
                 break;
 
             case LocalKey when columns.Length == LocalColumnCount:
@@ -1782,7 +1787,14 @@ internal sealed partial class TraceTreeDefinition
 
     internal sealed record FillWriterRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, FillSlot CallerSlot);
 
-    internal sealed record InsideFillRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, FillSlot CallerSlot, string? Label);
+    /// <summary>
+    /// A Fill Inside rule, or a Fill Within rule when IsDirect is false: the call to Function can then be made at any
+    /// depth inside the call to Caller.
+    /// </summary>
+    internal sealed record InsideFillRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, FillSlot CallerSlot, string? Label)
+    {
+        public bool IsDirect { get; init; } = true;
+    }
 
     internal sealed record FillSlot(int Slot, string? Field);
 

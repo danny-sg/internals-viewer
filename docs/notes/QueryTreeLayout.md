@@ -423,8 +423,15 @@ For an owner with two or more sets, each set's target is the highest node outsid
   - `Each_Link_Keeps_Its_Whole_Path_From_Its_Node_To_The_Node_It_Reaches`
 - A link between two rows of one box loops out of its right side, at least a lane clear of it
   (`A_Link_Between_Two_Rows_Of_One_Node_Loops_Out_Of_Its_Right_Side_From_One_Row_Into_The_Other`).
-- A dotted link leaves the right of its box, is dotted all the way, and only joins lines of its own style
-  (`A_Dotted_Link_Leaves_The_Right_Of_Its_Node_And_Is_Dotted_All_The_Way`).
+- A dotted link is a fill, so it reads as output leaving below a box and input arriving at another. Input comes in from the right, as
+  it does across the tree. It leaves the bottom of its box and enters the right of the header of the box it fills. It is dotted all
+  the way and only joins lines of its own style.
+  - A source shown as a row of another box leaves from the right of that row.
+  - A box in the Output band can also be entered from below, since the band is at the top of the scene.
+  - When no route uses those sides, the link is routed again leaving from the right and entering any side, so it is never left
+    without a line.
+  - `A_Dotted_Link_Leaves_The_Bottom_Of_Its_Node_And_Is_Dotted_All_The_Way`
+  - `A_Fill_Into_A_Box_Enters_The_Right_Of_Its_Header`
 - A line from an output row is drawn in the output colour and routed like any other (`The_Line_From_An_Output_Row_Is_An_Output`).
 
 ### Labels
@@ -546,6 +553,20 @@ the same source row, it is their destination in data flow: the shared arrival is
   - `A_Data_Link_Has_A_Straight_Lead_Long_Enough_For_An_Arrowhead_Where_The_Data_Arrives`
   - `A_Line_Is_Not_Clear_In_Front_Of_The_Arrowhead_On_A_Data_Link`
   - `With_Data_A_Side_Child_Is_Entered_By_A_Branch_Long_Enough_For_An_Arrow_And_A_Lead_In`
+- In a tree with data, every link keeps that lead and area at both ends, whether data flows along it yet or not. The Execution Trace
+  is laid out once and kept while the playhead moves, and data reaches different links at different positions, so any end may carry
+  an arrowhead later. The Execution Trace is therefore laid out as a tree with data but without the data flowing at the playhead,
+  and the flow is added for drawing. The layout is the same at every position, so Reset All gives the same lines wherever the
+  playhead is.
+  - `In_A_Tree_With_Data_Both_Ends_Of_A_Link_Have_A_Lead_Long_Enough_For_An_Arrowhead_Before_Any_Data_Flows`
+  - Tree lines keep their arrowhead area only where data is known to arrive, because an area at every end of every tree line takes
+    the ports the links need. Measured over the recorded scenes laid out with data, that left up to three links per scene with no
+    line at all.
+  - A link with no route that keeps the lead at both ends is routed again with the plain lead, so it is never left without a line.
+    Over the recorded scenes laid out with data, at most 8 of up to 332 line ends take that route. They are exits from the top or
+    bottom of a box with another box 12 px away, which widening the gaps beside boxes does not reach.
+- An arrowhead is drawn only where its line meets its box. Where the Output band cuts a line into a part in the band and a part in the
+  tree, the cut end has no arrowhead (`A_Line_Into_The_Band_Has_Its_Arrowhead_At_Its_Box_And_None_Where_The_Band_Cuts_It`).
 - A data connection is drawn in the data colour along its whole path, shared trunk included.
 
 ### Routing
@@ -571,7 +592,12 @@ found for an ordinary link, its endpoints are reported in the diagnostic trace a
    shared runs, has no more crossings than before. Siblings may share the same track but otherwise need a lane between them when spacing is enforced.
 2. **Reroute** groups of routes that share a target or a source row, those with most crossings first. A group's new routes are kept
    only if every route in it was rerouted, the result is better (fewer crossings, or as many at lower cost), and no crossing is near a
-   junction.
+   junction. Links are routed one at a time and each sees only the lines already drawn, so the first in a group can take a route that
+   leaves the rest no way in but across it, such as rows rising to the same rows of a box on the left, where the top one turns up
+   beside the target and boxes in the rows below. Routing the group again in the same order makes the same choice. A group that still
+   has crossings is routed again in reverse order, and that result is kept only when it has fewer crossings. As many at lower cost is
+   not enough, because it moves lines the Order step would otherwise have put right
+   (`Links_From_Each_Row_Of_A_Node_Up_To_The_Same_Row_Of_A_Node_On_The_Left_Nest_Under_A_Container_Above`).
 3. **Order** routes between rows of the same two boxes into row order.
 4. **Shift** inner stretches 6 px at a time, keeping arms of at least 12 px. Only a strictly better result is kept.
 5. **Straighten** steps, keeping arms of at least 12 px, or an end lead at the ends of the route. Routes in one window move together.

@@ -1,4 +1,5 @@
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 
 namespace InternalsViewer.UI.App.Tests.Models.Query.Trace.QueryTree;
 
@@ -44,6 +45,16 @@ public class QueryTreePinnedBandTests
         var band = new QueryTreePinnedBand(CreateScene(), 10, 50);
 
         Assert.Equal([Across, new QueryTreeLine(28, 200, 28, 114)], band.Tree.Connections.Single().Lines.ToArray());
+    }
+
+    [Fact]
+    public void A_Line_Into_The_Band_Has_Its_Arrowhead_At_Its_Box_And_None_Where_The_Band_Cuts_It()
+    {
+        var band = new QueryTreePinnedBand(CreateScene(), 10, 50);
+
+        Assert.Equal(((QueryTreeLine?)null, new QueryTreeLine(28, 64, 28, 56)),
+                     (band.Tree.GetArrowLine(band.Tree.Connections.Single(), QueryTreeArrow.Target),
+                      band.Band.GetArrowLine(band.Band.Connections.Single(), QueryTreeArrow.Target)));
     }
 
     [Fact]

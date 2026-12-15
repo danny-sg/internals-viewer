@@ -608,6 +608,17 @@ public class TraceTreeDefinitionTests
     }
 
     [Fact]
+    public void A_Fill_Within_Line_Matches_The_Function_At_Any_Depth_And_A_Fill_Inside_Line_Only_Directly()
+    {
+        var fills = Rules("Fill Inside|TestCopy|0|TestObject::Send*|2", "Fill Within|TestCopy|0|TestObject::Read*|0.Row").InsideFills;
+
+        Assert.Equal((true, false, new TraceTreeDefinition.FillSlot(0, "Row")),
+                     (fills.Single(f => f.Caller.Matches("TestObject::SendRow")).IsDirect,
+                      fills.Single(f => f.Caller.Matches("TestObject::ReadRow")).IsDirect,
+                      fills.Single(f => !f.IsDirect).CallerSlot));
+    }
+
+    [Fact]
     public void A_Local_Line_Names_The_Owner_Class_The_Field_And_The_Class_Of_The_Stack_Object()
     {
         var definition = Rules("Local|TestManager|Search|TestSearch", "Local|TestManager|Search|TestOtherSearch");

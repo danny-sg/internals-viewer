@@ -3988,7 +3988,7 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
-    public void A_Dotted_Link_Leaves_The_Right_Of_Its_Node_And_Is_Dotted_All_The_Way()
+    public void A_Dotted_Link_Leaves_The_Bottom_Of_Its_Node_And_Is_Dotted_All_The_Way()
     {
         var scene = Build([Item(0, -1), Item(1, -1)], links: [new(1, -1, 0, true)]);
 
@@ -3996,8 +3996,8 @@ public class QueryTreeLayoutTests
 
         var path = scene.Connections.Single(c => c.Source == 1).Lines;
 
-        Assert.Equal((true, source.X + source.Width, true),
-                     (target.X < source.X, path[0].X1, path.All(l => l.IsDotted)));
+        Assert.Equal((true, source.Y + source.Height, true),
+                     (target.X < source.X, path[0].Y1, path.All(l => l.IsDotted)));
     }
 
     [Fact]

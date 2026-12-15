@@ -39,7 +39,8 @@ internal static class TreeScenarioHelper
     public static MemoryHistoryStore WithTestLayout(this MemoryHistoryStore store, params string[] lines)
         => store.WithLayout(GetLayout(lines));
 
-    public static ulong GetOffset(string className, string field) => (ulong)TestLayout.GetStructure(className).Get(field).Offset;
+    public static ulong GetOffset(string className, string field)
+        => (ulong)(field.Contains('.') ? TestLayout.FindPath(className, field)! : TestLayout.GetStructure(className).Get(field)).Offset;
 
     private static string ReadLayoutText()
     {
