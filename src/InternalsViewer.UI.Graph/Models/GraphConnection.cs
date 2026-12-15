@@ -1,0 +1,19 @@
+namespace InternalsViewer.UI.Graph.Models;
+
+public sealed record GraphConnection(long Source,
+                                     int Row,
+                                     long Target,
+                                     IReadOnlyList<GraphLine> Lines,
+                                     bool IsOutput = false,
+                                     bool IsDotted = false,
+                                     int TargetRow = -1,
+                                     long? From = null,
+                                     long? To = null,
+                                     bool IsCopy = false)
+{
+    public const double ArrowLength = 7;
+
+    public const double ArrowHalfWidth = 3.5;
+
+    public bool IsSameTarget(GraphConnection other) => Target == other.Target && TargetRow == other.TargetRow;
+}

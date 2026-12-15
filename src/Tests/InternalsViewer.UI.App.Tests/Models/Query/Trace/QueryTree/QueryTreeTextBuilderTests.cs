@@ -1,5 +1,6 @@
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.Graph.Models;
 
 namespace InternalsViewer.UI.App.Tests.Models.Query.Trace.QueryTree;
 
@@ -230,7 +231,7 @@ public class QueryTreeTextBuilderTests
             new(Node(2, "B", Row("m_pBack", "y")), 1, 0)
         ];
 
-        var scene = QueryTreeLayout.Build(items, -1, [new QueryTreeLink(2, 0, 1)]);
+        var scene = QueryTreeLayout.Build(items, -1, [new GraphLink(2, 0, 1)]);
 
         Assert.Equal(Text("[1] A",
                           "|- m_pChild | x",

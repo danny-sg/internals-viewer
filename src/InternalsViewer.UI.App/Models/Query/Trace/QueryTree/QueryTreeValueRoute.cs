@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.Graph.Models;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -55,17 +56,17 @@ public sealed class QueryTreeValueRoute
 
     public static QueryTreeValueRoute Create(IEnumerable<long> starts, QueryTreeScene scene) => new([.. starts], scene);
 
-    public bool IsOnRoute(QueryTreeConnection connection)
+    public bool IsOnRoute(GraphConnection connection)
         => IsOnRoute(connection.From, connection.Source)
            && IsOnRoute(connection.To, connection.Target)
            && !Lineage.IsIdle(connection);
 
-    public bool IsCopyHit(QueryTreeConnection connection) => connection.IsCopy && Starts.Contains(connection.From ?? connection.Source);
+    public bool IsCopyHit(GraphConnection connection) => connection.IsCopy && Starts.Contains(connection.From ?? connection.Source);
 
-    public bool IsObjectLink(QueryTreeConnection connection)
+    public bool IsObjectLink(GraphConnection connection)
         => connection is { From: null, To: null } && NodesById.TryGetValue(connection.Target, out var node) && node.IsObjectLink;
 
-    public bool IsActual(QueryTreeConnection connection)
+    public bool IsActual(GraphConnection connection)
         => IsActualFrom(connection)
            && (connection.To is { } to && Route.Contains(to) ? IsActualNode(to) : ActualBoxes.Contains(connection.Target));
 
@@ -74,7 +75,7 @@ public sealed class QueryTreeValueRoute
     private bool IsOnRoute(long? rowNode, long node)
         => rowNode is { } key ? Route.Contains(key) || Boxes.Contains(key) : Boxes.Contains(node);
 
-    private bool IsActualFrom(QueryTreeConnection connection)
+    private bool IsActualFrom(GraphConnection connection)
     {
         if (connection.From is { } from && from != connection.Target && Route.Contains(from))
         {

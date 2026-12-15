@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.Graph.Models;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -19,7 +20,7 @@ public sealed record QueryTreeLineage(IReadOnlyDictionary<long, IReadOnlyList<lo
 
     public HashSet<long> IdleNodes { get; init; } = [];
 
-    public bool IsIdle(QueryTreeConnection connection)
+    public bool IsIdle(GraphConnection connection)
         => IdleNodes.Contains(connection.Source)
            || IdleNodes.Contains(connection.Target)
            || (connection.From is { } from && IdleNodes.Contains(from))

@@ -3,7 +3,10 @@
 The Query Tree draws the Execution Trace and the Compilation Tree. This note sets out the rules its layout follows: how big a box is,
 where it goes, how lines run between boxes, and what keeps a layout still while a run plays.
 
-The code is in `src/InternalsViewer.UI.App/ViewModels/Query/Trace/QueryTree/`. The tests are in the matching folder of
+The layout engine is in `src/InternalsViewer.UI.Graph/`, with its own model (`Models/`) and no knowledge of the app. The app sizes the
+boxes, applies the tree rules that move boxes (output columns and Bottom Right boxes), and maps the result back in
+`src/InternalsViewer.UI.App/ViewModels/Query/Trace/QueryTree/QueryTreeLayout.cs`. The engine's own tests, the recorded scenes and
+copied layouts are in `InternalsViewer.UI.Graph.Tests`, and the tests that go through the app are in the matching folder of
 `InternalsViewer.UI.App.Tests`. Where a test holds a rule, the rule names it. The tests are the rules and this note is the map to them.
 Values and constant names are as of December 2026.
 
@@ -51,23 +54,23 @@ Bottom Right boxes, shared children, Near sets, fitting and raising, and aligned
 
 | Value | Px | Constant |
 |---|---|---|
-| Scene margin | 16 | `QueryTreeLayout.Margin` |
+| Scene margin | 16 | `GraphLayout.Margin` |
 | Gap between columns and between roots | 20 | `ColumnGap` |
 | Gap between stacked boxes | 12 | `RowGap` |
 | Lane | 12 | `LinkGap` |
-| Gap from a parent to the row of children below it (Top Down) | 40 | `QueryTreeLayoutNode.LevelGap` |
+| Gap from a parent to the row of children below it (Top Down) | 40 | `GraphLayoutNode.LevelGap` |
 | Extra room for lines beside a container | 48 | `ContainerSideGap` (4 lanes) |
 | Owned child indent | 24 | `OwnedIndent` |
 | Gap between owned set lanes | 12 | `OwnedLaneGap` |
 | Container and panel padding | 6 | `PanelPadding` |
 | Clearance around a container | 8 | `ContainerMargin` |
-| Raised container below its parent container's top | 30 | `QueryTreePlacer.ContainerStagger` |
-| Clearance around an outside block | 24 | `QueryTreeMeasurer.OutsideClearance` |
+| Raised container below its parent container's top | 30 | `GraphPlacer.ContainerStagger` |
+| Clearance around an outside block | 24 | `GraphMeasurer.OutsideClearance` |
 | Output band lane from the left edge | 28 | `OutputLane` |
 | Tree shift when lines run into the output band | 36 | `OutputGutter` |
-| Arrowhead length and half width | 7, 3.5 | `QueryTreeConnection` |
-| Arrow lead-in | 5 | `QueryTreeLayoutTree.ArrowLeadIn` |
-| Hop radius | 4 | `QueryTreeHop.Radius` |
+| Arrowhead length and half width | 7, 3.5 | `GraphConnection` |
+| Arrow lead-in | 5 | `GraphLayoutTree.ArrowLeadIn` |
+| Hop radius | 4 | `GraphHop.Radius` |
 
 ## Stability
 
@@ -588,6 +591,10 @@ Each attempt counts only current search states against its expansion limit. A pr
 added. An occupied row entry can be reused when no free entry remains, but the path must still pass the obstacle search. If no path is
 found for an ordinary link, its endpoints are reported in the diagnostic trace and no line or label is drawn for it.
 
+The search keeps its states, queue and grid lists in a `GraphSearchBuffer`, which every router in a layout shares. A caller can pass
+one to `GraphLayout.Build` to keep it between layouts. Each tree view model keeps one and replaces it when the tree closes. A layout
+that finds the buffer in use by another layout searches with a buffer of its own.
+
 1. **Straighten jogs** under 24 px by sliding a bend. Remove bends only if the moved segments are clear and the complete path, including
    shared runs, has no more crossings than before. Siblings may share the same track but otherwise need a lane between them when spacing is enforced.
 2. **Reroute** groups of routes that share a target or a source row, those with most crossings first. A group's new routes are kept
@@ -645,7 +652,9 @@ first, then on cost.
 
 ## Measuring a change
 
-`QueryTreeLayoutSceneTests` lays out every recorded scene in `Test Data` both ways and checks the totals.
+`GraphLayoutSceneTests` lays out every recorded scene in `Layout/Test Data` of `InternalsViewer.UI.Graph.Tests` both ways and checks
+the totals. A scene is the graph model the app hands the engine, with each box already sized, so these tests build without the app.
+Copy Layout writes the same format, and a pasted copy saved in `Layout/Test Data/Layouts` is laid out by `GraphCopiedLayoutTests`.
 
 These must be zero in every scene:
 

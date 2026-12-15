@@ -1,11 +1,12 @@
-using System.Linq;
 using System.Collections.Generic;
+using System.Linq;
 using InternalsViewer.UI.App.Controls.Query.Timeline;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
-using SkiaSharp;
+using InternalsViewer.UI.Graph.Models;
+using InternalsViewer.UI.Graph.Models.Enums;
 using SkiaSharp.Views.Windows;
+using SkiaSharp;
 using static InternalsViewer.UI.App.Controls.Query.Trace.QueryTree.QueryTreeTextMeasurer;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
@@ -394,8 +395,8 @@ public sealed partial class QueryTreeControl
 
             var (x, align) = label.Align switch
             {
-                QueryTreeLabelAlign.Left => (rect.Left + LabelInset * unit, SKTextAlign.Left),
-                QueryTreeLabelAlign.Right => (rect.Right - LabelInset * unit, SKTextAlign.Right),
+                GraphLabelAlign.Left => (rect.Left + LabelInset * unit, SKTextAlign.Left),
+                GraphLabelAlign.Right => (rect.Right - LabelInset * unit, SKTextAlign.Right),
                 _ => (rect.MidX, SKTextAlign.Center)
             };
 
@@ -425,7 +426,7 @@ public sealed partial class QueryTreeControl
 
     private void DrawArrows(SKCanvas canvas,
                             QueryTreeScene scene,
-                            QueryTreeConnection connection,
+                            GraphConnection connection,
                             SceneView view,
                             float thickness,
                             SKColor colour,
@@ -441,7 +442,7 @@ public sealed partial class QueryTreeControl
         DrawArrow(canvas, scene.GetArrowLine(connection, arrow), view, thickness, colour);
     }
 
-    private void DrawArrow(SKCanvas canvas, QueryTreeLine? line, SceneView view, float thickness, SKColor colour)
+    private void DrawArrow(SKCanvas canvas, GraphLine? line, SceneView view, float thickness, SKColor colour)
     {
         if (line is not { } lead || !view.IsVisible(lead))
         {
@@ -463,9 +464,9 @@ public sealed partial class QueryTreeControl
 
         var lead = Math.Abs(toX - fromX) + Math.Abs(toY - fromY);
 
-        var length = (float)Math.Min(QueryTreeConnection.ArrowLength, lead) * unit;
+        var length = (float)Math.Min(GraphConnection.ArrowLength, lead) * unit;
 
-        var half = (float)QueryTreeConnection.ArrowHalfWidth * unit;
+        var half = (float)GraphConnection.ArrowHalfWidth * unit;
 
         var builder = Paints.PathBuilder;
 
@@ -482,7 +483,7 @@ public sealed partial class QueryTreeControl
         canvas.DrawPath(path, Paints.Shape);
     }
 
-    private bool IsData(QueryTreeConnection connection) => Flow.IsData(connection.Source, connection.Target);
+    private bool IsData(GraphConnection connection) => Flow.IsData(connection.Source, connection.Target);
 
     private void DrawLines(SKCanvas canvas, QueryTreeScene scene, SceneView view)
     {
@@ -523,14 +524,14 @@ public sealed partial class QueryTreeControl
 
             if (connection.IsCopy)
             {
-                DrawArrow(canvas, scene.GetArrowLine(connection, QueryTreeArrow.Target), view, thickness, colour);
+                DrawArrow(canvas, scene.GetArrowLine(connection, GraphArrow.Target), view, thickness, colour);
             }
         }
     }
 
     private void DrawVisibleLines(SKCanvas canvas,
                                   QueryTreeScene scene,
-                                  IEnumerable<QueryTreeLine> lines,
+                                  IEnumerable<GraphLine> lines,
                                   SceneView view,
                                   float thickness,
                                   SKPaint paint,
@@ -549,7 +550,7 @@ public sealed partial class QueryTreeControl
 
     private void DrawLine(SKCanvas canvas,
                           QueryTreeScene scene,
-                          QueryTreeLine line,
+                          GraphLine line,
                           SceneView view,
                           float thickness,
                           SKPaint paint)
@@ -567,7 +568,7 @@ public sealed partial class QueryTreeControl
             return;
         }
 
-        var radius = (float)QueryTreeHop.Radius * view.Zoom * view.Scale;
+        var radius = (float)GraphHop.Radius * view.Zoom * view.Scale;
 
         var builder = Paints.PathBuilder;
 
@@ -675,7 +676,7 @@ public sealed partial class QueryTreeControl
                                 QueryTreeScene scene,
                                 SceneView view,
                                 float thickness,
-                                IEnumerable<QueryTreeConnection> connections)
+                                IEnumerable<GraphConnection> connections)
     {
         foreach (var connection in connections)
         {
@@ -741,7 +742,7 @@ public sealed partial class QueryTreeControl
             {
                 DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.HighlightStroke);
 
-                DrawArrow(canvas, scene.GetArrowLine(connection, QueryTreeArrow.Target), view, thickness, Paints.HighlightStroke.Color);
+                DrawArrow(canvas, scene.GetArrowLine(connection, GraphArrow.Target), view, thickness, Paints.HighlightStroke.Color);
             }
             else
             {
@@ -755,7 +756,7 @@ public sealed partial class QueryTreeControl
         }
     }
 
-    private static SKRect GetFlowBounds(QueryTreeConnection connection, SceneView view, float thickness)
+    private static SKRect GetFlowBounds(GraphConnection connection, SceneView view, float thickness)
     {
         var (left, top, right, bottom) = (float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
 
@@ -770,13 +771,13 @@ public sealed partial class QueryTreeControl
             bottom = Math.Max(bottom, Math.Max(view.ToY(line.Y1), view.ToY(line.Y2)));
         }
 
-        var margin = thickness + (float)(QueryTreeConnection.ArrowLength + QueryTreeHop.Radius) * view.Zoom * view.Scale;
+        var margin = thickness + (float)(GraphConnection.ArrowLength + GraphHop.Radius) * view.Zoom * view.Scale;
 
         return new SKRect(left - margin, top - margin, right + margin, bottom + margin);
     }
 
-    private IEnumerable<QueryTreeConnection> GetMarkedConnections()
-        => new[] { HoveredConnection, SelectedConnection }.OfType<QueryTreeConnection>().Distinct();
+    private IEnumerable<GraphConnection> GetMarkedConnections()
+        => new[] { HoveredConnection, SelectedConnection }.OfType<GraphConnection>().Distinct();
 
     private SKColor GetRouteFill(long node) => SelectedRoute.Sourced.Contains(node) ? Paints.RouteSource : Paints.Route;
 
@@ -786,7 +787,7 @@ public sealed partial class QueryTreeControl
     private bool IsMarkedRow(QueryTreeNode node, int index)
         => GetMarkedConnections().Any(c => c.Source == node.Id && c.Row == index || c.Target == node.Id && c.TargetRow == index);
 
-    private void DrawConnection(SKCanvas canvas, QueryTreeScene scene, QueryTreeConnection connection, SceneView view)
+    private void DrawConnection(SKCanvas canvas, QueryTreeScene scene, GraphConnection connection, SceneView view)
     {
         var thickness = GetHighlightThickness(view);
 
@@ -799,7 +800,7 @@ public sealed partial class QueryTreeControl
 
     private void DrawHighlight(SKCanvas canvas,
                                QueryTreeScene scene,
-                               QueryTreeConnection connection,
+                               GraphConnection connection,
                                SceneView view,
                                float thickness,
                                bool isRoute = false)
@@ -2014,7 +2015,7 @@ public sealed partial class QueryTreeControl
                                                  (float)(node.X + node.Width),
                                                  (float)(node.Y + node.Height)));
 
-        public bool IsVisible(QueryTreeLine line)
+        public bool IsVisible(GraphLine line)
             => Visible.IntersectsWith(new SKRect((float)Math.Min(line.X1, line.X2),
                                                  (float)Math.Min(line.Y1, line.Y2),
                                                  (float)Math.Max(line.X1, line.X2) + 1,

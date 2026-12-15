@@ -1,11 +1,14 @@
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.Graph.Layout;
+using InternalsViewer.UI.Graph.Models;
+using InternalsViewer.UI.Graph.Models.Enums;
 using SkiaSharp;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeNodeSizer;
 using static InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree.QueryTreeLayout;
+using static InternalsViewer.UI.Graph.Layout.GraphLayout;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
 
@@ -71,8 +74,8 @@ public class QueryTreeLayoutTests
 
         Assert.Equal((plain.Height + QueryTreeNode.ActivityHeight,
                       plain.RowsTop + QueryTreeNode.ActivityHeight,
-                      QueryTreeGeometry.GetTitleMiddle(plain) + QueryTreeNode.ActivityHeight),
-                     (barred.Height, barred.RowsTop, QueryTreeGeometry.GetTitleMiddle(barred)));
+                      GetTitleMiddle(plain) + QueryTreeNode.ActivityHeight),
+                     (barred.Height, barred.RowsTop, GetTitleMiddle(barred)));
     }
 
     [Fact]
@@ -170,7 +173,7 @@ public class QueryTreeLayoutTests
         new(Node(8), 3)
         ];
 
-        List<QueryTreeLink> links = [new(5, 0, 2), new(3, 1, 2), new(2, -1, 1)];
+        List<GraphLink> links = [new(5, 0, 2), new(3, 1, 2), new(2, -1, 1)];
 
         var scene = Build(items, links: links);
 
@@ -193,7 +196,7 @@ public class QueryTreeLayoutTests
 
         List<QueryTreeLayoutItem> items = [new(parent, -1), new(Node(1), 0, 0), Item(2, -1), Item(3, 2)];
 
-        List<QueryTreeLink> links = [new(0, 0, 3)];
+        List<GraphLink> links = [new(0, 0, 3)];
 
         var scene = Build(items, links: links);
 
@@ -212,7 +215,7 @@ public class QueryTreeLayoutTests
     {
         List<QueryTreeLayoutItem> items = [Item(0, -1), Item(1, -1), Item(2, -1), Item(3, 1)];
 
-        List<QueryTreeLink> links = [new(0, -1, 2), new(3, -1, 0)];
+        List<GraphLink> links = [new(0, -1, 2), new(3, -1, 0)];
 
         var scene = Build(items, links: links);
 
@@ -232,8 +235,8 @@ public class QueryTreeLayoutTests
 
         var (plain, items) = (GetItems(), GetItems());
 
-        List<QueryTreeLink> links =
-        [.. Enumerable.Range(0, 20).Select(i => new QueryTreeLink(i * 37 % 60, -1, (i * 53 + 11) % 60))];
+        List<GraphLink> links =
+        [.. Enumerable.Range(0, 20).Select(i => new GraphLink(i * 37 % 60, -1, (i * 53 + 11) % 60))];
 
         Build(plain);
 
@@ -323,7 +326,7 @@ public class QueryTreeLayoutTests
                            new(output, 0, 2, IsOwned: true),
                            new(program, 5, -1, IsOwned: true)],
                           links: [new(6, 1, 4, TargetRow: 1), new(6, 2, 4, TargetRow: 2), new(6, 3, 4, TargetRow: 3)],
-                          direction: QueryTreeDirection.LeftRight,
+                          direction: GraphDirection.LeftRight,
                           lineage: Flowing(4, 6));
 
         var routes = scene.Connections.Where(c => c.Source == 6 && c.Target == 4).ToList();
@@ -410,10 +413,10 @@ public class QueryTreeLayoutTests
             ]
         };
 
-        List<QueryTreeLink> links =
+        List<GraphLink> links =
         [
-            .. Enumerable.Range(1, 3).Select(i => new QueryTreeLink(6, i, 4, TargetRow: i)),
-            .. Enumerable.Range(0, 4).Select(i => new QueryTreeLink(3, 4, 4, TargetRow: i))
+            .. Enumerable.Range(1, 3).Select(i => new GraphLink(6, i, 4, TargetRow: i)),
+            .. Enumerable.Range(0, 4).Select(i => new GraphLink(3, 4, 4, TargetRow: i))
         ];
 
         var scene = Build([new(statement, -1),
@@ -424,7 +427,7 @@ public class QueryTreeLayoutTests
                            new(output, 0, 2, IsOwned: true),
                            new(program, 5, -1, IsOwned: true)],
                           links: links,
-                          direction: QueryTreeDirection.LeftRight,
+                          direction: GraphDirection.LeftRight,
                           lineage: Flowing(4, 6));
 
         var box = scene.Nodes.Single(n => n.Id == 4);
@@ -455,7 +458,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "Record", Detail = "0x000001F3A0040000", MaximumDetailLength = 48 }]
         };
 
-        var scene = Build([new(owner, -1), new(rowset, 0, 1, IsOwned: true, IsRight: true)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(rowset, 0, 1, IsOwned: true, IsRight: true)], direction: GraphDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Target == 1).Lines;
 
@@ -485,11 +488,11 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "Record" }]
         };
 
-        var scene = Build([new(owner, -1), new(rowset, 0, 0, IsOwned: true, IsRight: true)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(rowset, 0, 0, IsOwned: true, IsRight: true)], direction: GraphDirection.LeftRight);
 
         var stub = scene.Connections.Single(c => c.Target == 1).Lines[0];
 
-        Assert.True(stub.X2 - stub.X1 >= QueryTreeRouter.ArrowLead);
+        Assert.True(stub.X2 - stub.X1 >= GraphRouter.ArrowLead);
     }
 
     [Fact]
@@ -527,7 +530,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1), new(sort, 0, 0, IsOwned: true), new(rowset, 1, 1, IsOwned: true, IsRight: true)],
                           links: [new(1, 2, 2), new(1, 3, 2)],
-                          direction: QueryTreeDirection.LeftRight,
+                          direction: GraphDirection.LeftRight,
                           lineage: Flowing(2, 1));
 
         var ends = scene.Connections.Where(c => c.Target == 2).Select(c => (c.Lines[^1].X2, c.Lines[^1].Y2)).Distinct();
@@ -585,7 +588,7 @@ public class QueryTreeLayoutTests
                            new(Executor(4), 2, 2, IsOwned: true),
                            new(Executor(5), 2, 1, IsOwned: true)],
                           links: [new(2, 1, 3), new(2, 2, 3), new(2, 2, 3, TargetRow: 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var executors = scene.Connections.Where(c => c.Target is 4 or 5).SelectMany(c => c.Lines).ToList();
 
@@ -595,7 +598,7 @@ public class QueryTreeLayoutTests
 
         var rising = links.Sum(c => c.Lines.Count(l => l.Y2 < l.Y1 - 0.5));
 
-        Assert.Equal((true, 0), (shared <= QueryTreeRouter.StalkLength, rising));
+        Assert.Equal((true, 0), (shared <= GraphRouter.StalkLength, rising));
     }
 
     [Fact]
@@ -603,7 +606,7 @@ public class QueryTreeLayoutTests
     {
         List<QueryTreeLayoutItem> items = [Item(0, -1), Item(1, 0), Item(2, 0), Item(3, 0), Item(4, 1), Item(5, 2), Item(6, 5)];
 
-        List<QueryTreeLink> links = [new(4, -1, 3)];
+        List<GraphLink> links = [new(4, -1, 3)];
 
         var scene = Build(items, links: links);
 
@@ -643,7 +646,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "0", Detail = "GetData" }, new QueryTreeRow { Name = "1", Detail = "End" }]
         };
 
-        var scene = Build([new(parent, -1), Item(1, 0), new(Node(2), 0, 1)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(parent, -1), Item(1, 0), new(Node(2), 0, 1)], direction: GraphDirection.LeftRight);
 
         var (first, second) = (scene.Nodes[1], scene.Nodes[2]);
 
@@ -674,12 +677,12 @@ public class QueryTreeLayoutTests
         var scene = Build([new(Member(1, "RowsetNewSS", "Session"), -1),
                            new(session, 1, 0, IsOwned: true),
                            new(scanner, 2, 0, IsOwned: true),
-                           new(hobt, 2, 1, BoxPosition: QueryTreeBoxPosition.Right)],
-                          direction: QueryTreeDirection.LeftRight);
+                           new(hobt, 2, 1, BoxPosition: GraphBoxPosition.Right)],
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single(c => c.Node == 1);
 
-        var level = session.Y + QueryTreeGeometry.GetRowMiddle(session, 1) - (hobt.Y + QueryTreeGeometry.GetTitleMiddle(hobt));
+        var level = session.Y + GetRowMiddle(session, 1) - (hobt.Y + GetTitleMiddle(hobt));
 
         Assert.Equal((true, true, true),
                      (hobt.X > Math.Max(session.X + session.Width, scanner.X + scanner.Width),
@@ -700,12 +703,12 @@ public class QueryTreeLayoutTests
 
         var hobt = Node(1);
 
-        var scene = Build([new(owner, -1), new(hobt, 0, 1, BoxPosition: QueryTreeBoxPosition.Left)],
-                          direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(hobt, 0, 1, BoxPosition: GraphBoxPosition.Left)],
+                          direction: GraphDirection.LeftRight);
 
         var lines = scene.Connections.Single().Lines;
 
-        var level = owner.Y + QueryTreeGeometry.GetRowMiddle(owner, 1) - (hobt.Y + QueryTreeGeometry.GetTitleMiddle(hobt));
+        var level = owner.Y + GetRowMiddle(owner, 1) - (hobt.Y + GetTitleMiddle(hobt));
 
         Assert.Equal((true, true, owner.X, hobt.X + hobt.Width),
                      (hobt.X + hobt.Width < owner.X, Math.Abs(level) < 0.001, lines[0].X1, lines[^1].X2));
@@ -714,7 +717,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void Separate_Roots_Are_Stacked_In_Left_Right()
     {
-        var scene = Build([Item(0, -1), Item(1, -1)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([Item(0, -1), Item(1, -1)], direction: GraphDirection.LeftRight);
 
         Assert.Equal((Margin, true), (scene.Nodes[1].X, scene.Nodes[1].Y > scene.Nodes[0].Y + scene.Nodes[0].Height));
     }
@@ -722,7 +725,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void An_Output_Box_Sits_At_The_Top_Left_On_A_Band_Above_The_Tree()
     {
-        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], direction: GraphDirection.LeftRight);
 
         var output = scene.Nodes.Single(n => n.IsPinned);
 
@@ -733,9 +736,9 @@ public class QueryTreeLayoutTests
     }
 
     [Theory]
-    [InlineData(QueryTreeDirection.LeftRight)]
-    [InlineData(QueryTreeDirection.TopDown)]
-    public void A_Line_Into_The_Output_Band_Runs_To_The_Left_Edge_And_Then_Up(QueryTreeDirection direction)
+    [InlineData(GraphDirection.LeftRight)]
+    [InlineData(GraphDirection.TopDown)]
+    public void A_Line_Into_The_Output_Band_Runs_To_The_Left_Edge_And_Then_Up(GraphDirection direction)
     {
         var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], links: [new(1, -1, 2)], direction: direction);
 
@@ -752,7 +755,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void The_Tree_Moves_Right_To_Leave_The_Left_Edge_To_Lines_Into_The_Output_Band()
     {
-        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], links: [new(1, -1, 2)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)], links: [new(1, -1, 2)], direction: GraphDirection.LeftRight);
 
         Assert.Equal((Margin + OutputGutter, Margin), (scene.Nodes[0].X, scene.Nodes.Single(n => n.IsPinned).X));
     }
@@ -762,7 +765,7 @@ public class QueryTreeLayoutTests
     {
         var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)],
                           links: [new(1, -1, 2, true, "Direct Select")],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var output = scene.Nodes.Single(n => n.IsPinned);
 
@@ -776,7 +779,7 @@ public class QueryTreeLayoutTests
     {
         var scene = Build([Item(0, -1), Item(1, 0), OutputItem(2)],
                           links: [new(1, -1, 2, true, "Direct Select")],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var band = new QueryTreePinnedBand(scene, 40, 0);
 
@@ -788,7 +791,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void Placing_New_Values_Keeps_The_Output_Band()
     {
-        var laidOut = Build([Item(0, -1), OutputItem(1)], direction: QueryTreeDirection.LeftRight);
+        var laidOut = Build([Item(0, -1), OutputItem(1)], direction: GraphDirection.LeftRight);
 
         var placed = Place(laidOut, [Node(0), OutputItem(1).Node]);
 
@@ -798,7 +801,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void A_Link_To_The_Node_Below_Leaves_From_The_Bottom_And_Enters_At_The_Top()
     {
-        var scene = Build([Item(0, -1), Item(1, 0), Item(2, 0)], links: [new(1, -1, 2)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([Item(0, -1), Item(1, 0), Item(2, 0)], links: [new(1, -1, 2)], direction: GraphDirection.LeftRight);
 
         var (upper, lower) = (scene.Nodes[1], scene.Nodes[2]);
 
@@ -838,7 +841,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "0", Detail = "GetData" }]
         };
 
-        List<QueryTreeLink> links = [new(0, 0, 1), new(0, 0, 2)];
+        List<GraphLink> links = [new(0, 0, 1), new(0, 0, 2)];
 
         var scene = Build([new(source, -1), Item(1, -1), Item(2, -1)], links: links);
 
@@ -852,7 +855,7 @@ public class QueryTreeLayoutTests
     [Fact]
     public void Links_Into_One_Node_Join_Before_They_Reach_It()
     {
-        List<QueryTreeLink> links = [new(1, -1, 0), new(2, -1, 0)];
+        List<GraphLink> links = [new(1, -1, 0), new(2, -1, 0)];
 
         var scene = Build([Item(0, -1), Item(1, -1), Item(2, -1)], links: links);
 
@@ -862,9 +865,9 @@ public class QueryTreeLayoutTests
     }
 
     [Theory]
-    [InlineData(QueryTreeDirection.TopDown)]
-    [InlineData(QueryTreeDirection.LeftRight)]
-    public void A_Link_Into_A_Child_From_Another_Row_Of_Its_Parent_Joins_The_Line_To_The_Child(QueryTreeDirection direction)
+    [InlineData(GraphDirection.TopDown)]
+    [InlineData(GraphDirection.LeftRight)]
+    public void A_Link_Into_A_Child_From_Another_Row_Of_Its_Parent_Joins_The_Line_To_The_Child(GraphDirection direction)
     {
         var parent = new QueryTreeNode
         {
@@ -894,7 +897,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "0", Detail = "GetData" }]
         };
 
-        List<QueryTreeLink> links = [new(0, 0, 1), new(0, 0, 2)];
+        List<GraphLink> links = [new(0, 0, 1), new(0, 0, 2)];
 
         var scene = Build([new(source, -1), Item(1, -1), Item(2, -1)], links: links);
 
@@ -956,7 +959,7 @@ public class QueryTreeLayoutTests
     public void Nothing_To_Draw_Gives_An_Empty_Scene()
         => Assert.Same(QueryTreeScene.Empty, Build([]));
 
-    private static bool IsCrossing(QueryTreeLine first, QueryTreeLine second)
+    private static bool IsCrossing(GraphLine first, GraphLine second)
     {
         var isHorizontal = Math.Abs(first.Y1 - first.Y2) < 0.5;
 
@@ -973,7 +976,7 @@ public class QueryTreeLayoutTests
                && across.Y1 < Math.Max(along.Y1, along.Y2) - 0.5;
     }
 
-    private static bool IsThrough(QueryTreeLine line, QueryTreeNode node)
+    private static bool IsThrough(GraphLine line, QueryTreeNode node)
     {
         var (right, bottom) = (node.X + node.Width, node.Y + node.Height);
 
@@ -982,7 +985,7 @@ public class QueryTreeLayoutTests
             : line.X1 > node.X && line.X1 < right && Shares(line.Y1, line.Y2, node.Y, bottom);
     }
 
-    private static bool RunAlong(QueryTreeLine first, QueryTreeLine second)
+    private static bool RunAlong(GraphLine first, GraphLine second)
     {
         var isHorizontal = Math.Abs(first.Y1 - first.Y2) < 0.5;
 
@@ -996,7 +999,7 @@ public class QueryTreeLayoutTests
             : Math.Abs(first.X1 - second.X1) < 1 && Shares(first.Y1, first.Y2, second.Y1, second.Y2);
     }
 
-    private static double GetOverlap(QueryTreeLine first, QueryTreeLine second)
+    private static double GetOverlap(GraphLine first, GraphLine second)
     {
         var isHorizontal = Math.Abs(first.Y1 - first.Y2) < 0.5;
 
@@ -1148,7 +1151,7 @@ public class QueryTreeLayoutTests
         var owner = Node(0);
 
         var scene = Build([new(owner, -1), new(Node(1), 0, IsOwned: true), Item(2, 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var (parent, owned, reference) = (scene.Nodes[0], scene.Nodes[1], scene.Nodes[2]);
 
@@ -1185,7 +1188,7 @@ public class QueryTreeLayoutTests
                            new(far, 1, 2),
                            new(Node(4), 3),
                            new(Node(2), 0, 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var (plan, farthest) = (scene.Nodes.Single(n => n.Id == 2), scene.Nodes.Single(n => n.Id == 4));
 
@@ -1233,7 +1236,7 @@ public class QueryTreeLayoutTests
                            new(Iterator(5, 4, "Current Range", "Rowset"), 4, IsOwned: true),
                            new(Profile(6), 2, 3),
                            new(Iterator(7, 6, "Current Range", "Rowset"), 6, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single(c => Overlaps(plan.X, plan.Y, plan.Width, plan.Height, c));
 
@@ -1268,7 +1271,7 @@ public class QueryTreeLayoutTests
                            new(Member(7, 6, "CQScanTableScanNew", "Rowset", "Client Row", "Prefetch Buffer", "Current Row"),
                                6,
                                IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var raised = scene.Containers.Single(c => c.Node == 6);
 
@@ -1308,7 +1311,7 @@ public class QueryTreeLayoutTests
                                 new(Member(15, 12, "Page"), 12, 0, IsOwned: true)]);
             }
 
-            var scene = Build(items, direction: QueryTreeDirection.LeftRight);
+            var scene = Build(items, direction: GraphDirection.LeftRight);
 
             var above = scene.Nodes.Where(n => n.Container is 10 or 12).Max(n => n.Y + n.Height);
 
@@ -1357,7 +1360,7 @@ public class QueryTreeLayoutTests
                            new(seek, 2, 2),
                            new(range, 4, IsOwned: true),
                            new(plan, 2, 3)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single(c => Overlaps(plan.X, plan.Y, plan.Width, plan.Height, c));
 
@@ -1398,8 +1401,8 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(profile, -1), new(hash, 1, IsOwned: true), new(input, 1, 0)],
-                          links: [.. Enumerable.Range(0, 20).Select(i => new QueryTreeLink(2, i, 2, TargetRow: 39 - i))],
-                          direction: QueryTreeDirection.LeftRight);
+                          links: [.. Enumerable.Range(0, 20).Select(i => new GraphLink(2, i, 2, TargetRow: 39 - i))],
+                          direction: GraphDirection.LeftRight);
 
         var (own, beside) = (scene.Containers.Single(c => c.Node == 1), scene.Containers.Single(c => c.Node == 3));
 
@@ -1432,7 +1435,7 @@ public class QueryTreeLayoutTests
         var estimate = new QueryTreeNode { Id = 4, Name = "OperatorEstimate", Detail = string.Empty };
 
         var scene = Build([new(profile, -1), new(top, 1, 0), new(plan, 1, 1), new(estimate, 3, 1)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var lane = scene.Connections.Single(c => c.Target == 2).Lines.Max(l => l.X1);
 
@@ -1449,7 +1452,7 @@ public class QueryTreeLayoutTests
                            new(scan, 1, 0),
                            new(buffer, 2, 1, IsOwned: true),
                            new(enumerator, 2, 2, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         QueryTreeNode[] others = [profile, scan, enumerator];
 
@@ -1473,7 +1476,7 @@ public class QueryTreeLayoutTests
                            new(buffer, 2, 1, IsOwned: true),
                            new(enumerator, 2, 2, IsOwned: true),
                            new(rowset, 2, 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -1503,7 +1506,7 @@ public class QueryTreeLayoutTests
                            new(buffer, 2, 1, IsOwned: true),
                            new(rowset, 2, 0),
                            new(row, 5, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var right = buffer.X + buffer.Width;
 
@@ -1550,7 +1553,7 @@ public class QueryTreeLayoutTests
                            new(scan, 1, IsOwned: true),
                            new(plan, 1, 0),
                            new(rowset, 2, 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -1570,7 +1573,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "Rowset" }, new QueryTreeRow { Name = "Prefetch Buffer" }]
         };
 
-        var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true)], direction: GraphDirection.LeftRight);
 
         var (path, owned) = (scene.Connections.Single().Lines, scene.Nodes[1]);
 
@@ -1590,7 +1593,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true, IsRight: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var (path, owned) = (scene.Connections.Single().Lines, scene.Nodes[1]);
 
@@ -1609,7 +1612,7 @@ public class QueryTreeLayoutTests
             Rows = [new QueryTreeRow { Name = "Build Key" }, new QueryTreeRow { Name = "Probe Worktable Group", IsRight = true }]
         };
 
-        var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true)], direction: GraphDirection.LeftRight);
 
         var (path, owned) = (scene.Connections.Single().Lines, scene.Nodes[1]);
 
@@ -1647,7 +1650,7 @@ public class QueryTreeLayoutTests
         var scene = Build([new(owner, -1),
                            new(scanner, 0, 2, IsOwned: true, IsRight: true),
                            new(manager, 0, 1, IsOwned: true, IsRight: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var through = scene.Connections.SelectMany(c => c.Lines).Count(l => scene.Nodes.Any(n => IsThrough(l, n)));
 
@@ -1676,7 +1679,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(parent, -1), new(target, 0, 0)],
                           links: [new(0, -1, 1, TargetRow: 1)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var end = scene.Connections.Single(c => c.TargetRow == 1).Lines[^1];
 
@@ -1702,7 +1705,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 0), new(wide, 0, 1, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var (child, owned) = (scene.Nodes[1], scene.Nodes[2]);
 
@@ -1718,7 +1721,7 @@ public class QueryTreeLayoutTests
         var operand = new QueryTreeNode { Id = 2, Name = "CValHashSwitch", Detail = string.Empty, Panel = 1 };
 
         var scene = Build([Item(0, -1), new(program, 0), new(operand, 1), Item(3, 2)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1775,7 +1778,7 @@ public class QueryTreeLayoutTests
             ContainerBadge = new QueryTreeBadge("Other Badge", Windows.UI.Color.FromArgb(0xFF, 0, 0, 0))
         };
 
-        var scene = Build([new(rowset, -1), new(session, 1, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(rowset, -1), new(session, 1, 0, IsOwned: true)], direction: GraphDirection.LeftRight);
 
         Assert.Equal(badge, scene.Containers.Single().Badge);
     }
@@ -1805,7 +1808,7 @@ public class QueryTreeLayoutTests
             ContainerWatch = new QueryTreeWatch(false, false, () => { })
         };
 
-        var scene = Build([new(rowset, -1), new(session, 1, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(rowset, -1), new(session, 1, 0, IsOwned: true)], direction: GraphDirection.LeftRight);
 
         Assert.Same(watch, scene.Containers.Single().Watch);
     }
@@ -1826,7 +1829,7 @@ public class QueryTreeLayoutTests
 
         QueryTreeNode Session() => new() { Id = 2, Name = "IndexDataSetSession", Detail = string.Empty, Container = 1 };
 
-        var laidOut = Build([new(Rowset(true), -1), new(Session(), 1, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+        var laidOut = Build([new(Rowset(true), -1), new(Session(), 1, 0, IsOwned: true)], direction: GraphDirection.LeftRight);
 
         var placed = Place(laidOut, [Rowset(false), Session()]);
 
@@ -1854,7 +1857,7 @@ public class QueryTreeLayoutTests
         var session = new QueryTreeNode { Id = 2, Name = "IndexDataSetSession", Detail = string.Empty, Container = 1 };
 
         var scene = Build([new(rowset, -1), new(session, 1, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -1866,7 +1869,7 @@ public class QueryTreeLayoutTests
     {
         var output = new QueryTreeNode { Id = 6, Name = "Output Executor", Detail = string.Empty, Operator = "Query Output", Panel = 6 };
 
-        var scene = Build([Item(0, -1), new(output, 0, IsOwned: true)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([Item(0, -1), new(output, 0, IsOwned: true)], direction: GraphDirection.LeftRight);
 
         var last = scene.Connections.Single(c => c.Target == 6).Lines[^1];
 
@@ -1897,7 +1900,7 @@ public class QueryTreeLayoutTests
                            new(Member(5), 1, IsOwned: true),
                            new(output, 0, IsOwned: true)],
                           links: [new(6, 0, 2), new(6, 1, 3), new(6, 2, 4), new(6, 3, 5), new(6, 4, 1)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var (panel, container) = (scene.Containers.Single(c => c.IsPanel), scene.Containers.Single(c => !c.IsPanel));
 
@@ -1921,7 +1924,7 @@ public class QueryTreeLayoutTests
                            new(Node(4), 1, IsOwned: true),
                            new(Node(5), 1, IsOwned: true),
                            new(output, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1953,7 +1956,7 @@ public class QueryTreeLayoutTests
                            new(Node(4), 2, IsOwned: true),
                            new(Node(5), 2, IsOwned: true),
                            new(output, 0, 1, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1976,7 +1979,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([Item(0, -1), new(program, 0), new(operand, 1), Item(3, 2), Item(4, 0)],
                           links: [new(3, -1, 4)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -1998,7 +2001,7 @@ public class QueryTreeLayoutTests
         var deep = new QueryTreeNode { Id = 4, Name = "RowsetNewSS", Detail = string.Empty, Align = "Storage Engine" };
 
         var scene = Build([Item(0, -1), Item(1, 0), Item(2, 1), new(shallow, 0), new(deep, 2)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         static bool IsOverlapping(QueryTreeNode b, QueryTreeNode o)
             => b.X < o.X + o.Width && o.X < b.X + b.Width && b.Y < o.Y + o.Height && o.Y < b.Y + b.Height;
@@ -2014,11 +2017,11 @@ public class QueryTreeLayoutTests
         var rowset = new QueryTreeNode { Id = 4, Name = "RowsetNewSS", Detail = string.Empty, Align = "Storage Engine" };
 
         var scene = Build([Item(0, -1), Item(1, 0), Item(2, 1), Item(3, 2), new(rowset, 1)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var others = scene.Nodes.Where(n => n != rowset).ToList();
 
-        Assert.True(others.All(n => rowset.X >= n.X + n.Width + QueryTreeLayout.ColumnGap));
+        Assert.True(others.All(n => rowset.X >= n.X + n.Width + GraphLayout.ColumnGap));
     }
 
     [Fact]
@@ -2028,9 +2031,9 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1),
                            new(scan, 1, IsOwned: true),
-                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(rowset, 2, 0, BoxPosition: GraphBoxPosition.Split),
                            new(session, 3, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var left = scene.Containers.Single(c => c.Node == 1);
 
@@ -2046,9 +2049,9 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1),
                            new(scan, 1, IsOwned: true),
-                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(rowset, 2, 0, BoxPosition: GraphBoxPosition.Split),
                            new(session, 3, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 3).Lines;
 
@@ -2056,7 +2059,7 @@ public class QueryTreeLayoutTests
 
         var boxTop = rowset.Y + QueryTreeNode.OperatorHeight;
 
-        Assert.Equal((profile.Y + QueryTreeNode.OperatorHeight, true, rowset.X, rowset.Y + QueryTreeGeometry.GetTitleMiddle(rowset)),
+        Assert.Equal((profile.Y + QueryTreeNode.OperatorHeight, true, rowset.X, rowset.Y + GetTitleMiddle(rowset)),
                      (rowset.Y, boxTop >= right.HeaderTop + QueryTreeNode.OperatorHeight, lines[^1].X2, lines[^1].Y2));
     }
 
@@ -2067,8 +2070,8 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1),
                            new(scan, 1, IsOwned: true),
-                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split)],
-                          direction: QueryTreeDirection.LeftRight);
+                           new(rowset, 2, 0, BoxPosition: GraphBoxPosition.Split)],
+                          direction: GraphDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 3).Lines;
 
@@ -2084,10 +2087,10 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1),
                            new(sort, 1, IsOwned: true),
-                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(rowset, 2, 0, BoxPosition: GraphBoxPosition.Split),
                            new(session, 3, 0, IsOwned: true),
                            new(input, 2, 1)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var split = scene.Containers.Single(c => c.Node == 3);
 
@@ -2103,14 +2106,14 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1),
                            new(sort, 1, IsOwned: true),
-                           new(rowset, 2, 1, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(rowset, 2, 1, BoxPosition: GraphBoxPosition.Split),
                            new(session, 3, 0, IsOwned: true),
                            new(input, 2, 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 5).Lines;
 
-        var inputs = sort.Y + QueryTreeGeometry.GetRowMiddle(sort, 0);
+        var inputs = sort.Y + GetRowMiddle(sort, 0);
 
         Assert.Equal((true, false), (rowset.Y > inputs, lines.Any(l => IsThrough(l, rowset))));
     }
@@ -2133,12 +2136,12 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1),
                            new(sort, 1, IsOwned: true),
-                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(rowset, 2, 0, BoxPosition: GraphBoxPosition.Split),
                            new(session, 3, 0, IsOwned: true),
                            new(input, 2, 2),
                            new(buffer, 5, IsOwned: true)],
                           links: [new(2, 1, 6, TargetRow: 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Source == 2 && c.Target == 6).Lines;
 
@@ -2152,9 +2155,9 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1),
                            new(scan, 1, IsOwned: true),
-                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(rowset, 2, 0, BoxPosition: GraphBoxPosition.Split),
                            new(session, 3, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var left = scene.Containers.Single(c => c.Node == 1);
 
@@ -2171,8 +2174,8 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(profile, -1),
                            new(scan, 1, IsOwned: true),
-                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split)],
-                          direction: QueryTreeDirection.LeftRight);
+                           new(rowset, 2, 0, BoxPosition: GraphBoxPosition.Split)],
+                          direction: GraphDirection.LeftRight);
 
         var left = scene.Containers.Single(c => c.Node == 1);
 
@@ -2194,13 +2197,13 @@ public class QueryTreeLayoutTests
         scan.Container = null;
 
         var scene = Build([new(scan, -1),
-                           new(rowset, 2, 0, BoxPosition: QueryTreeBoxPosition.Split),
+                           new(rowset, 2, 0, BoxPosition: GraphBoxPosition.Split),
                            new(session, 3, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var right = scene.Containers.Single(c => c.Node == 3);
 
-        Assert.True(right.X >= scan.X + scan.Width + QueryTreeLayout.ColumnGap);
+        Assert.True(right.X >= scan.X + scan.Width + GraphLayout.ColumnGap);
     }
 
     [Fact]
@@ -2213,7 +2216,7 @@ public class QueryTreeLayoutTests
         var program = new QueryTreeNode { Id = 2, Name = "CEsComp", Detail = string.Empty, Panel = PanelId };
 
         var scene = Build([Item(0, -1), new(executor, 0), new(program, 1, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -2232,7 +2235,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 0, IsOwned: true), new(Node(2), 0, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var lanes = scene.Connections.Select(c => c.Lines[1].X1).Distinct().ToList();
 
@@ -2379,7 +2382,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([new(root, -1), new(Node(1), 0, 1), Item(2, -1)],
                           links: [new(0, 1, 2)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var header = scene.Containers.Single().Y + QueryTreeNode.OperatorHeight / 2;
 
@@ -3071,7 +3074,7 @@ public class QueryTreeLayoutTests
         var iterator = new QueryTreeNode { Id = 2, Name = "CQScanRangeNew", Detail = string.Empty, Container = 1 };
 
         var scene = Build([Item(0, -1), new(profile, 0), new(iterator, 1, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3108,7 +3111,7 @@ public class QueryTreeLayoutTests
                            new(Member(4, 3, 0), 3, IsOwned: true),
                            new(second, 2, 6),
                            new(Member(6, 5, 0), 5, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var containers = scene.Containers.ToDictionary(c => c.Node);
 
@@ -3143,7 +3146,7 @@ public class QueryTreeLayoutTests
         var range = new QueryTreeNode { Id = 2, Name = "CQScanRangeNew", Detail = string.Empty, Container = 1 };
 
         var scene = Build([new(scan, -1), new(profile, 0, 1), new(range, 1, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var title = profile.Y + QueryTreeNode.OperatorHeight + HeaderHeight / 2;
 
@@ -3179,7 +3182,7 @@ public class QueryTreeLayoutTests
         var plan = new QueryTreeNode { Id = 3, Name = "CXteRange", Detail = string.Empty, Container = 1 };
 
         var scene = Build([new(scan, -1), new(profile, 0, 1), new(range, 1, IsOwned: true), new(plan, 1, 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Target == 2).Lines;
 
@@ -3224,7 +3227,7 @@ public class QueryTreeLayoutTests
                            new(buffer, 2, 2, IsOwned: true),
                            new(Node(5), 2, 1, IsOwned: true),
                            new(Node(6), 2, 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3259,7 +3262,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([Item(0, -1), new(profile, 0), new(iterator, 1, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3284,7 +3287,7 @@ public class QueryTreeLayoutTests
                            new(iterator, 0),
                            new(buffer, 1, 1, IsOwned: true),
                            new(Node(3), 1, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3318,7 +3321,7 @@ public class QueryTreeLayoutTests
                            new(executor, 0),
                            new(program, 1, 1, IsOwned: true),
                            new(Node(3), 1, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -3352,7 +3355,7 @@ public class QueryTreeLayoutTests
                            new(Node(2), 1),
                            new(input, 0, 1, IsOwned: true, IsRight: true)],
                           links: [new(3, -1, 2)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         Assert.Equal((true, owner.Y + HeaderHeight + 1.5 * QueryTreeNode.RowHeight),
                      (input.X > owner.X + owner.Width, input.Y + HeaderHeight / 2));
@@ -3380,7 +3383,7 @@ public class QueryTreeLayoutTests
                            new(buffer, 1),
                            new(input, 0, 1, IsOwned: true, IsRight: true)],
                           links: [new(3, -1, 2)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3405,7 +3408,7 @@ public class QueryTreeLayoutTests
 
         var profile = new QueryTreeNode { Id = 1, Name = "CQScanProfileNew", Detail = string.Empty, Container = 1 };
 
-        var scene = Build([new(owner, -1), new(profile, 0, 0)], direction: QueryTreeDirection.LeftRight);
+        var scene = Build([new(owner, -1), new(profile, 0, 0)], direction: GraphDirection.LeftRight);
 
         Assert.True(scene.Containers.Single().X - (owner.X + owner.Width) >= 48);
     }
@@ -3436,7 +3439,7 @@ public class QueryTreeLayoutTests
                            new(statement, 0),
                            new(executor, 1, 0, IsOwned: true),
                            new(program, 2, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var panel = scene.Containers.Single(c => c.IsPanel);
 
@@ -3659,7 +3662,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([Item(0, -1), new(profile, 0), new(iterator, 1, IsOwned: true), Item(3, 0)],
                           links: [new(2, 0, 3)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3719,7 +3722,7 @@ public class QueryTreeLayoutTests
                            new(enumerator, 0, 1, IsOwned: true),
                            new(range, 3, 0, IsOwned: true)],
                           links: [new(4, 0, 1)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var (left, top) = (session.X - 7.5, session.Y - 7.5);
 
@@ -3754,7 +3757,7 @@ public class QueryTreeLayoutTests
                Item(4, 3),
                Item(5, 3),
                Item(6, 3)],
-              direction: QueryTreeDirection.LeftRight);
+              direction: GraphDirection.LeftRight);
 
         Assert.Equal(iterator.Y + iterator.Height + RowGap, buffer.Y);
     }
@@ -3779,7 +3782,7 @@ public class QueryTreeLayoutTests
                            new(iterator, 0),
                            new(buffer, 1, 1, IsOwned: true),
                            new(enumerator, 1, 0, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3831,8 +3834,8 @@ public class QueryTreeLayoutTests
                            new(session, 1, 0, IsOwned: true, IsRight: true),
                            new(manager, 2, 0, IsOwned: true, IsRight: true),
                            new(scanner, 2, 1, IsOwned: true, IsRight: true),
-                           new(buffer, 3, 1, BoxPosition: QueryTreeBoxPosition.Right)],
-                          direction: QueryTreeDirection.LeftRight);
+                           new(buffer, 3, 1, BoxPosition: GraphBoxPosition.Right)],
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3879,8 +3882,8 @@ public class QueryTreeLayoutTests
         var scene = Build([new(rowset, -1),
                            new(session, 1, 0, IsOwned: true, IsRight: true),
                            new(scanner, 2, 0, IsOwned: true, IsRight: true),
-                           new(buffer, 3, 1, BoxPosition: QueryTreeBoxPosition.Right)],
-                          direction: QueryTreeDirection.LeftRight);
+                           new(buffer, 3, 1, BoxPosition: GraphBoxPosition.Right)],
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3905,7 +3908,7 @@ public class QueryTreeLayoutTests
         var iterator = new QueryTreeNode { Id = 2, Name = "CQScanTopNew", Detail = string.Empty, Container = 1 };
 
         var scene = Build([new(owner, -1), new(profile, 0, 0), new(iterator, 1, IsOwned: true)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var lines = scene.Connections.Single(c => c.Target == 1).Lines;
 
@@ -3923,7 +3926,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([Item(0, -1), new(profile, 0), new(iterator, 1), Item(3, 2), Item(4, 0)],
                           links: [new(3, -1, 4)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var container = scene.Containers.Single();
 
@@ -3960,7 +3963,7 @@ public class QueryTreeLayoutTests
                            new(build, 0, 1, IsOwned: true),
                            new(probe, 0, 2, IsOwned: true)],
                           links: [new(3, -1, 1), new(4, -1, 2)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         Assert.Equal((true, true), (scene.Nodes[1].Y < scene.Nodes[2].Y, build.Y < probe.Y));
     }
@@ -3980,7 +3983,7 @@ public class QueryTreeLayoutTests
 
         var scene = Build([Item(0, -1), new(parent, 0), new(owned, 1, 0, IsOwned: true)],
                           links: [new(2, -1, 0)],
-                          direction: QueryTreeDirection.LeftRight);
+                          direction: GraphDirection.LeftRight);
 
         var path = scene.Connections.Single(c => c.Source == 2 && c.Target == 0).Lines;
 
@@ -4013,7 +4016,7 @@ public class QueryTreeLayoutTests
                && label.Y < node.Y + node.Height
                && label.Y + label.Height > node.Y;
 
-        bool IsBeside(QueryTreeLine line)
+        bool IsBeside(GraphLine line)
             => line.X1 == line.X2
                 ? Math.Min(Math.Abs(label.X - line.X1), Math.Abs(label.X + label.Width - line.X1)) <= 6
                   && Math.Max(line.Y1, line.Y2) > label.Y
@@ -4073,7 +4076,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 1, IsOwned: true), new(Node(2), 0, 0)],
-                          direction: QueryTreeDirection.LeftRight,
+                          direction: GraphDirection.LeftRight,
                           lineage: Flowing(2, 1));
 
         var drop = scene.Connections.Single(c => c.Target == 1).Lines[^1];
@@ -4093,7 +4096,7 @@ public class QueryTreeLayoutTests
         };
 
         var scene = Build([new(owner, -1), new(Node(1), 0, 1), new(Node(2), 0, 1)],
-                          direction: QueryTreeDirection.LeftRight,
+                          direction: GraphDirection.LeftRight,
                           lineage: Flowing(1, 2));
 
         Assert.All(scene.Connections, c => Assert.True(c.Lines[^1].X2 - c.Lines[^1].X1 >= 12));
@@ -4101,6 +4104,11 @@ public class QueryTreeLayoutTests
 
     private static QueryTreeLineage Flowing(long from, long to)
         => new(new Dictionary<long, IReadOnlyList<long>> { [to] = [from] }, new Dictionary<long, IReadOnlyList<long>>());
+
+    private static double GetRowMiddle(QueryTreeNode node, int row)
+        => GraphGeometry.GetRowMiddle(QueryTreeLayout.CreateGraphNode(node), row);
+
+    private static double GetTitleMiddle(QueryTreeNode node) => GraphGeometry.GetTitleMiddle(QueryTreeLayout.CreateGraphNode(node));
 
     private static QueryTreeLayoutItem Item(int node, int parent) => new(Node(node), parent);
 

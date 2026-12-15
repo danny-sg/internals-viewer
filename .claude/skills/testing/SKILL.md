@@ -101,6 +101,7 @@ Allocated per symbol or per event, from full runs on 2026-12-01:
 | `InternalsViewer.Mcp.Tests` | The MCP server's tools, documents, prompts and hosting |
 | `InternalsViewer.Connection.BackupFile.Tests` | Backup file reading. Has its own `RequiresFileFact`/`RequiresFileTheory` |
 | `InternalsViewer.UI.App.Tests` | Extracted UI logic plus headless SkiaSharp pixel tests that render into an `SKBitmap` |
+| `InternalsViewer.UI.Graph.Tests` | The graph layout engine: router, link layout, refiner, scene builder, the recorded scene budgets and copied layouts. Builds without the app |
 | `InternalsViewer.Internals.Tests.VerificationTool` | Console tool, not a test project |
 | `InternalsViewer.Query.FullTrace.Benchmarks` | BenchmarkDotNet console app, not a test project. See Benchmarks below |
 

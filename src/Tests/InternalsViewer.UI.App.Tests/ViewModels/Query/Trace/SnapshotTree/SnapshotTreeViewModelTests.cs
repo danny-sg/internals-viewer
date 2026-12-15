@@ -5,6 +5,7 @@ using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
+using InternalsViewer.UI.Graph.Models;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 
@@ -58,18 +59,18 @@ public class SnapshotTreeViewModelTests
     {
         static (long Box, int Row) GetShown(long node, int row) => node == 5 ? (1, 3) : (node, row);
 
-        Assert.Equal(new QueryTreeLink(2, 0, 1, TargetRow: 3),
-                     SnapshotTreeViewModel.GetShownLink(new QueryTreeLink(2, 0, 5, TargetRow: 0), GetShown));
+        Assert.Equal(new GraphLink(2, 0, 1, TargetRow: 3),
+                     SnapshotTreeViewModel.GetShownLink(new GraphLink(2, 0, 5, TargetRow: 0), GetShown));
     }
 
     [Fact]
     public void A_Link_Collapsed_Into_One_Node_Is_Not_Drawn()
-        => Assert.Null(SnapshotTreeViewModel.GetShownLink(new QueryTreeLink(5, 0, 6), (_, _) => (1, 3)));
+        => Assert.Null(SnapshotTreeViewModel.GetShownLink(new GraphLink(5, 0, 6), (_, _) => (1, 3)));
 
     [Fact]
     public void A_Link_Between_Two_Rows_Of_One_Node_Is_Drawn()
-        => Assert.Equal(new QueryTreeLink(1, 2, 1, TargetRow: 5),
-                        SnapshotTreeViewModel.GetShownLink(new QueryTreeLink(1, 2, 1, TargetRow: 5), (n, r) => (n, r)));
+        => Assert.Equal(new GraphLink(1, 2, 1, TargetRow: 5),
+                        SnapshotTreeViewModel.GetShownLink(new GraphLink(1, 2, 1, TargetRow: 5), (n, r) => (n, r)));
 
     [Fact]
     public void A_Link_To_An_Embedded_Object_Ends_On_Its_Row_In_The_Node_That_Holds_It()

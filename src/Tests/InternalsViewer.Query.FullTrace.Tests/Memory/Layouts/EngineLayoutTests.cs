@@ -49,6 +49,29 @@ public class EngineLayoutTests
         => Assert.Equal(expected, EngineLayout.Latest.HasFields(className));
 
     [Fact]
+    public void Checking_A_Class_Chain_Does_Not_Allocate()
+    {
+        var layout = EngineLayout.Latest;
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() =>
+        {
+            layout.IsClass("TCValSSInRowExprFilter<165,0,0>", "CVal");
+
+            layout.IsClass("CQScanCountStarNew", "CQScanStreamAggregateNew");
+
+            layout.IsClass("RowsetSorted", "DatasetSession");
+
+            layout.HasFields("TCValSSInRowExprFilter<165,0,0>");
+
+            layout.HasUserFields("CQScanCountStarNew");
+
+            layout.ResolveClass("CQScanStreamAggregateNew", "CQScanCountStarNew");
+        });
+
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
     public void A_Template_Instance_Uses_The_Lines_For_Its_Template()
         => Assert.Equal((true, "Virtual Table,HoBt Id,Accessor,Rowset"),
                         (EngineLayout.Latest.IsClass("TCValSSInRowExprFilter<165,0,0>", "CVal"),

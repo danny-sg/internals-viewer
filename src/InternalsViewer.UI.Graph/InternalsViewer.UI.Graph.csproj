@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="InternalsViewer.UI.Graph.Tests" />
+        <InternalsVisibleTo Include="InternalsViewer.UI.App.Tests" />
+    </ItemGroup>
+
+</Project>

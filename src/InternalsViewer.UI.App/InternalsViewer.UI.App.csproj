@@ -287,6 +287,7 @@
       <ProjectReference Include="..\Query\InternalsViewer.Query\InternalsViewer.Query.csproj" />
       <ProjectReference Include="..\Query\InternalsViewer.Query.FullTrace\InternalsViewer.Query.FullTrace.csproj" />
       <ProjectReference Include="..\InternalsViewer.Mcp\InternalsViewer.Mcp.csproj" />
+      <ProjectReference Include="..\InternalsViewer.UI.Graph\InternalsViewer.UI.Graph.csproj" />
       <ProjectReference Include="..\InternalsViewer.UI.Plugins\InternalsViewer.UI.Plugins.csproj" />
     </ItemGroup>
 

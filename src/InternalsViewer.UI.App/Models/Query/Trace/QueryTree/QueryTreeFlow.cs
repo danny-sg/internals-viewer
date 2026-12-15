@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
+using InternalsViewer.UI.Graph.Models.Enums;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -52,45 +52,47 @@ public sealed class QueryTreeFlow
 
     private Dictionary<long, HashSet<long>> Reached { get; } = [];
 
-    private Dictionary<(long, long), QueryTreeArrow> Arrows { get; } = [];
+    private Dictionary<(long, long), GraphArrow> Arrows { get; } = [];
 
     public bool IsData(long source, long target) => Pairs.Contains((source, target));
 
-    public QueryTreeArrow GetArrow(long source, long target, long? from = null, long? to = null, bool hasArrow = false)
+    public GraphArrow GetArrow(long source, long target, long? from = null, long? to = null, bool hasArrow = false)
     {
-        var arrow = HasLineage ? GetNodeArrow(from, to) : QueryTreeArrow.None;
+        var arrow = HasLineage ? GetNodeArrow(from, to) : GraphArrow.None;
 
-        if (HasLineage && arrow == QueryTreeArrow.None && !Arrows.TryGetValue((source, target), out arrow))
+        if (HasLineage && arrow == GraphArrow.None && !Arrows.TryGetValue((source, target), out arrow))
         {
             arrow = FindArrow(source, target);
 
             Arrows[(source, target)] = arrow;
         }
 
-        return arrow == QueryTreeArrow.None && hasArrow ? QueryTreeArrow.Target : arrow;
+        return arrow == GraphArrow.None && hasArrow ? GraphArrow.Target : arrow;
     }
 
-    private QueryTreeArrow GetNodeArrow(long? from, long? to)
+    public GraphArrow GetEndArrow(long from, long to) => HasLineage ? GetNodeArrow(from, to) : GraphArrow.None;
+
+    private GraphArrow GetNodeArrow(long? from, long? to)
         => (from, to) switch
         {
-            ({ } start, { } end) when start != end && IsUpstream(start, end) => QueryTreeArrow.Target,
-            ({ } start, { } end) when start != end && IsUpstream(end, start) => QueryTreeArrow.Source,
-            _ => QueryTreeArrow.None
+            ({ } start, { } end) when start != end && IsUpstream(start, end) => GraphArrow.Target,
+            ({ } start, { } end) when start != end && IsUpstream(end, start) => GraphArrow.Source,
+            _ => GraphArrow.None
         };
 
     private bool IsUpstream(long node, long of)
         => (Lineage.Sources.GetValueOrDefault(of)?.Contains(node) ?? false) || (Lineage.Via.GetValueOrDefault(of)?.Contains(node) ?? false);
 
-    private QueryTreeArrow FindArrow(long source, long target)
+    private GraphArrow FindArrow(long source, long target)
     {
         if (Reaches(source, target))
         {
-            return QueryTreeArrow.Target;
+            return GraphArrow.Target;
         }
 
         if (Reaches(target, source))
         {
-            return QueryTreeArrow.Source;
+            return GraphArrow.Source;
         }
 
         var sourceHeld = Held.GetValueOrDefault(source) ?? [];
@@ -99,15 +101,15 @@ public sealed class QueryTreeFlow
 
         if (sourceHeld.Exists(n => n != target && Reaches(target, n)) || targetHeld.Exists(n => n != source && Reaches(n, source)))
         {
-            return QueryTreeArrow.Source;
+            return GraphArrow.Source;
         }
 
         if (sourceHeld.Exists(n => n != target && Reaches(n, target)) || targetHeld.Exists(n => n != source && Reaches(source, n)))
         {
-            return QueryTreeArrow.Target;
+            return GraphArrow.Target;
         }
 
-        return QueryTreeArrow.None;
+        return GraphArrow.None;
     }
 
     private bool Reaches(long from, long to) => from != to && GetReached(from).Contains(to);

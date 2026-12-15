@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using InternalsViewer.UI.Graph.Models;
 using Windows.UI;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
@@ -7,15 +8,15 @@ public sealed class QueryTreeNode
 {
     public const double MinimumWidth = 190;
 
-    public const double HeaderHeight = 22;
+    public const double HeaderHeight = GraphNode.HeaderHeight;
 
-    public const double RowHeight = 20;
+    public const double RowHeight = GraphNode.RowHeight;
 
     public const double ChevronSpace = 12;
 
     public const double IconSize = 16;
 
-    public const double OperatorHeight = 28;
+    public const double OperatorHeight = GraphNode.ContainerHeaderHeight;
 
     public const double IconGap = 6;
 

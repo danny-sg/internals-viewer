@@ -1,5 +1,5 @@
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
+using InternalsViewer.UI.Graph.Models.Enums;
 
 namespace InternalsViewer.UI.App.Tests.Models.Query.Trace.QueryTree;
 
@@ -10,7 +10,7 @@ public class QueryTreeFlowTests
     {
         var flow = new QueryTreeFlow([Node(1), Node(2), Node(3)], Lineage(new() { [2] = [1], [3] = [2] }));
 
-        Assert.Equal((QueryTreeArrow.Target, QueryTreeArrow.Source), (flow.GetArrow(1, 3), flow.GetArrow(3, 1)));
+        Assert.Equal((GraphArrow.Target, GraphArrow.Source), (flow.GetArrow(1, 3), flow.GetArrow(3, 1)));
     }
 
     [Fact]
@@ -20,7 +20,7 @@ public class QueryTreeFlowTests
 
         var flow = new QueryTreeFlow([Node(1), Node(2), holder], Lineage(new() { [2] = [1] }));
 
-        Assert.Equal((QueryTreeArrow.Source, QueryTreeArrow.Target), (flow.GetArrow(3, 1), flow.GetArrow(3, 2)));
+        Assert.Equal((GraphArrow.Source, GraphArrow.Target), (flow.GetArrow(3, 1), flow.GetArrow(3, 2)));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public class QueryTreeFlowTests
     {
         var flow = new QueryTreeFlow([Node(1), Node(2), Node(4)], Lineage(new() { [2] = [1] }));
 
-        Assert.Equal((QueryTreeArrow.None, QueryTreeArrow.Target), (flow.GetArrow(4, 1), flow.GetArrow(4, 1, hasArrow: true)));
+        Assert.Equal((GraphArrow.None, GraphArrow.Target), (flow.GetArrow(4, 1), flow.GetArrow(4, 1, hasArrow: true)));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class QueryTreeFlowTests
     {
         var flow = new QueryTreeFlow([Node(1), Node(2, Row("Column 3", 5))], Lineage(new() { [9] = [5] }));
 
-        Assert.Equal(QueryTreeArrow.Source, flow.GetArrow(1, 2, 9, 5));
+        Assert.Equal(GraphArrow.Source, flow.GetArrow(1, 2, 9, 5));
     }
 
     private static QueryTreeLineage Lineage(Dictionary<long, IReadOnlyList<long>> sources)

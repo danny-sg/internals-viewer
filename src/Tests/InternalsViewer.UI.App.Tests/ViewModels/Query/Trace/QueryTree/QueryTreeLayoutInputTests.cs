@@ -1,7 +1,9 @@
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.Graph.Layout;
+using InternalsViewer.UI.Graph.Models;
+using InternalsViewer.UI.Graph.Models.Enums;
 using Windows.UI;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.QueryTree;
@@ -17,7 +19,7 @@ public class QueryTreeLayoutInputTests
 
         var laidOut = input.Build();
 
-        var copied = QueryTreeLayoutInput.FromJson(input.ToJson()).Build();
+        var copied = GraphLayout.Build(GraphLayoutInput.FromJson(input.Graph!.ToJson()));
 
         var isRouted = laidOut.Containers.Count > 0 && laidOut.Connections.Count(c => c.Source == 6 && c.Lines.Count > 1) == 3;
 
@@ -25,27 +27,41 @@ public class QueryTreeLayoutInputTests
     }
 
     [Fact]
-    public void A_Copied_Layout_Keeps_What_Sizes_Its_Boxes()
+    public void A_Copied_Layout_Keeps_The_Size_The_App_Gave_Each_Box()
     {
         var input = CreateInput(true);
 
         input.Build();
 
-        var copy = QueryTreeLayoutInput.FromJson(input.ToJson());
+        var sized = CreateInput(true).Items;
 
-        var (node, program) = (copy.Items[1].Node, copy.Items[6].Node);
+        QueryTreeNodeSizer.Size(sized);
 
-        Assert.Equal(("CQueryScan", 2, true, 40.0, "Operand", "Push 1", "Left", "Compare", 1, Color.FromArgb(255, 10, 20, 30)),
-                     (node.Name,
-                      node.Container,
-                      node.Watch?.IsBreakpoint,
-                      program.FixedWidth,
-                      program.Rows[0].Headings[1],
-                      program.Rows[1].Cells[0].Text,
-                      program.Rows[1].OuterLabels[0].Text,
-                      program.Operator,
-                      node.Activity?.Spans.Length,
-                      node.Badges[0].Colour));
+        var copy = GraphLayoutInput.FromJson(input.Graph!.ToJson());
+
+        var (scan, program) = (copy.Items.First(i => i.Node.Id == 1).Node, copy.Items.First(i => i.Node.Id == 6).Node);
+
+        var (scanSize, programSize) = (sized[1].Node, sized[6].Node);
+
+        Assert.Equal(("CQueryScan", (long?)2, scanSize.Width, scanSize.Height, true, (long?)5, programSize.Width, programSize.Height),
+                     (scan.Name,
+                      scan.Container,
+                      scan.Width,
+                      scan.Height,
+                      program.HasContainerHeader,
+                      program.Panel,
+                      program.Width,
+                      program.Height));
+    }
+
+    [Fact]
+    public void A_Layout_Input_Lays_Out_With_The_Search_Buffer_It_Is_Given()
+    {
+        var buffer = new GraphSearchBuffer();
+
+        CreateInput(true).Build(buffer: buffer);
+
+        Assert.NotEmpty(buffer.States);
     }
 
     private static QueryTreeLayoutInput CreateInput(bool hasData)
@@ -153,7 +169,7 @@ public class QueryTreeLayoutInputTests
                                          new(6, 2, 4, TargetRow: 2),
                                          new(6, 3, 4, IsDotted: true, TargetRow: 3),
                                          new(1, 2, 3, Label: "Rows")],
-                                        QueryTreeDirection.LeftRight,
+                                        GraphDirection.LeftRight,
                                         lineage,
                                         hasData);
     }
@@ -167,5 +183,14 @@ public class QueryTreeLayoutInputTests
             $"{scene.Width} {scene.Height} {scene.Hops.Length}"
         ]);
 
-    private static string Describe(QueryTreeLine line) => $"{line.X1},{line.Y1},{line.X2},{line.Y2}";
+    private static string Describe(GraphScene scene)
+        => string.Join(Environment.NewLine,
+        [
+            .. scene.Nodes.Select(n => $"{n.Id} {n.X} {n.Y} {n.Width} {n.Height}"),
+            .. scene.Containers.Select(c => $"{c.Node} {c.X} {c.Y} {c.Width} {c.Height}"),
+            .. scene.Connections.Select(c => $"{c.Source} {c.Row} {c.Target} {string.Join(" ", c.Lines.Select(Describe))}"),
+            $"{scene.Width} {scene.Height} {scene.Hops.Length}"
+        ]);
+
+    private static string Describe(GraphLine line) => $"{line.X1},{line.Y1},{line.X2},{line.Y2}";
 }

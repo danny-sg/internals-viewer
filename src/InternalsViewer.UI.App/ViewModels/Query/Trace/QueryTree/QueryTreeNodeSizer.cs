@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.Graph.Layout;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
@@ -49,7 +50,7 @@ internal static class QueryTreeNodeSizer
 
     private static double GetHeight(QueryTreeNode node)
         => node is { IsContainerCollapsed: true, Operator: not null }
-            ? QueryTreeGeometry.FoldedHeight
+            ? GraphLayout.FoldedHeight
             : node.Rows.Count > 0
             ? node.RowsTop + node.Rows.Count * QueryTreeNode.RowHeight
             : node.Operator is not null

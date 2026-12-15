@@ -5,32 +5,34 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
-using InternalsViewer.Query.FullTrace.Tree;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Tree.Templates;
+using InternalsViewer.Query.FullTrace.Tree;
+using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.Plans.Model;
 using InternalsViewer.UI.App.Controls.Query.Plan;
-using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
-using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
 using InternalsViewer.UI.App.Helpers.Trace;
+using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
-using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.Services.Query.Trace;
+using InternalsViewer.UI.App.Services;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
+using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
+using InternalsViewer.UI.Graph.Layout;
+using InternalsViewer.UI.Graph.Models;
+using InternalsViewer.UI.Graph.Models.Enums;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 
@@ -206,6 +208,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     private QueryTreeLayoutInput? LayoutInput { get; set; }
 
+    private GraphSearchBuffer LayoutBuffer { get; set; } = new();
+
     public void SetPlayhead(TracePosition? position)
     {
         if (position is not { } moved || moved == Playhead)
@@ -315,6 +319,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
         LayoutInput = null;
 
+        LayoutBuffer = new GraphSearchBuffer();
+
         CloseConfiguration();
 
         OnClosed();
@@ -332,7 +338,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         TraceStatus = status;
     }
 
-    public string? GetLayoutText() => LayoutInput?.ToJson();
+    public string? GetLayoutText() => LayoutInput?.Graph?.ToJson();
 
     public virtual void ResetAll()
     {
@@ -390,7 +396,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         return rows.Count == 1 ? rows[0] : (-1, target);
     }
 
-    internal static QueryTreeLink? GetShownLink(QueryTreeLink link, Func<long, int, (long Node, int Row)> getShown)
+    internal static GraphLink? GetShownLink(GraphLink link, Func<long, int, (long Node, int Row)> getShown)
     {
         var (source, row) = getShown(link.Source, link.Row);
 
@@ -401,10 +407,10 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         return source == target && isSameRow ? null : link with { Source = source, Row = row, Target = target, TargetRow = targetRow };
     }
 
-    internal static QueryTreeLink GetLink(TraceTreeSnapshotNode snapshot,
-                                          long target,
-                                          Dictionary<long, long> owners,
-                                          SnapshotTreeRowPlan plan)
+    internal static GraphLink GetLink(TraceTreeSnapshotNode snapshot,
+                                      long target,
+                                      Dictionary<long, long> owners,
+                                      SnapshotTreeRowPlan plan)
     {
         var node = snapshot.IsEmbedded ? owners[snapshot.Key] : snapshot.Key;
 
@@ -642,7 +648,9 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     }
 
     private protected QueryTreeScene BuildScene(QueryTreeLayoutInput input, SnapshotTreeParts parts)
-        => input.HasData ? input.Build(LayoutLogger).With(lineage: parts.Lineage) : input.Build(LayoutLogger);
+        => input.HasData
+            ? input.Build(LayoutLogger, LayoutBuffer).With(lineage: parts.Lineage)
+            : input.Build(LayoutLogger, LayoutBuffer);
 
     private protected QueryTreeLayoutInput GetLayoutInput(TraceTree tree, int root, SnapshotTreeParts parts)
         => new(parts.Items,
@@ -1346,7 +1354,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                      c => tree.IsSummary(c, request.Fields.Templates),
                                      state.ToggledSummaries);
 
-        var splits = GetDirection(tree, root) == QueryTreeDirection.LeftRight
+        var splits = GetDirection(tree, root) == GraphDirection.LeftRight
             ? GetSplitContainers(nodeSnapshots, owners, plan.Anchors, summaries)
             : [];
 
@@ -1411,7 +1419,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                   : plan.Anchors.GetValueOrDefault(snapshot.Key, -1),
                                               !isMoved && snapshot.IsOwned,
                                               !isMoved && snapshot.IsOwned && snapshot.IsInput,
-                                              isMoved ? QueryTreeBoxPosition.Bottom : GetBoxPosition(snapshot.NodePosition)));
+                                              isMoved ? GraphBoxPosition.Bottom : GetBoxPosition(snapshot.NodePosition)));
         }
 
         var names = snapshots.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
@@ -1437,7 +1445,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
                             .Concat(snapshots.SelectMany(n => n.Fills.Select(t => GetFillLink(n, t))))
                             .Select(l => GetShownLink(l, GetShown))
-                            .OfType<QueryTreeLink>()
+                            .OfType<GraphLink>()
                             .ToList();
 
         return new SnapshotTreeParts(items,
@@ -1453,7 +1461,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     private static List<(long Node, int Row)> GetLinkedRows(ILookup<(long Node, int Row), long> anchored,
                                                             SnapshotTreeRowPlan plan,
-                                                            List<QueryTreeLink> links)
+                                                            List<GraphLink> links)
         => anchored.Select(a => a.Key)
                    .Concat(links.Where(l => l.Row >= 0).Select(l => (Node: l.Source, l.Row)))
                    .Distinct()
@@ -1563,16 +1571,16 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         return tab is { } open ? () => TabRequested?.Invoke(this, open) : () => Toggle(State.ToggledContainers, snapshot.Key);
     }
 
-    private static QueryTreeDirection GetDirection(TraceTree tree, int root)
-        => tree.GetDirection(root) == TraceTreeDirection.LeftRight ? QueryTreeDirection.LeftRight : QueryTreeDirection.TopDown;
+    private static GraphDirection GetDirection(TraceTree tree, int root)
+        => tree.GetDirection(root) == TraceTreeDirection.LeftRight ? GraphDirection.LeftRight : GraphDirection.TopDown;
 
-    private static QueryTreeBoxPosition GetBoxPosition(TraceTreeNodePosition position)
+    private static GraphBoxPosition GetBoxPosition(TraceTreeNodePosition position)
         => position switch
         {
-            TraceTreeNodePosition.Left => QueryTreeBoxPosition.Left,
-            TraceTreeNodePosition.Right => QueryTreeBoxPosition.Right,
-            TraceTreeNodePosition.Split => QueryTreeBoxPosition.Split,
-            _ => QueryTreeBoxPosition.Bottom
+            TraceTreeNodePosition.Left => GraphBoxPosition.Left,
+            TraceTreeNodePosition.Right => GraphBoxPosition.Right,
+            TraceTreeNodePosition.Split => GraphBoxPosition.Split,
+            _ => GraphBoxPosition.Bottom
         };
 
     private static Dictionary<long, long> GetOwners(IReadOnlyList<TraceTreeSnapshotNode> snapshots)
@@ -1594,7 +1602,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private static long? GetRowNode(SnapshotTreeRowPlan plan, long node, int row)
         => row >= 0 && plan.Rows.TryGetValue(node, out var rows) && row < rows.Count ? rows[row].Node : null;
 
-    private static QueryTreeLink GetFillLink(TraceTreeSnapshotNode snapshot, long target)
+    private static GraphLink GetFillLink(TraceTreeSnapshotNode snapshot, long target)
         => new(snapshot.Key, -1, target, true, snapshot.FillLabels.GetValueOrDefault(target), From: snapshot.Key, To: target);
 
     private static QueryTreeCollapseItem GetCollapseItem(TraceTreeSnapshotNode snapshot,
@@ -1862,7 +1870,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     }
 
     private protected sealed record SnapshotTreeParts(List<QueryTreeLayoutItem> Items,
-                                                      List<QueryTreeLink> Links,
+                                                      List<GraphLink> Links,
                                                       Dictionary<long, string> Names,
                                                       int Unit,
                                                       TracePosition At,

@@ -3,6 +3,7 @@ using System.Linq;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
+using InternalsViewer.UI.Graph.Layout;
 using SkiaSharp;
 
 namespace InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
@@ -97,7 +98,7 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
                         + (node.ContainerWatch is null ? 0 : HeaderBreakpointSpace)
                         + QueryTreeNode.ChevronSpace
                         + QueryTreeControl.ContainerChevronMargin
-                        - 2 * QueryTreeLayout.PanelPadding
+                        - 2 * GraphLayout.PanelPadding
                         + FitSlack);
 
     public double GetCellsWidth(QueryTreeNode node)

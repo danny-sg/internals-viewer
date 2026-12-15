@@ -1,13 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Input;
-using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
 using InternalsViewer.UI.App.Controls.Query.Trace.Indicator.Enums;
+using InternalsViewer.UI.App.Controls.Query.Trace.Indicator;
 using InternalsViewer.UI.App.Helpers;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
+using InternalsViewer.UI.Graph.Models;
 using Microsoft.UI.Input;
-using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using SkiaSharp;
@@ -232,9 +233,9 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeLabelCell? HoveredLabel { get; set; }
 
-    private QueryTreeConnection? HoveredConnection { get; set; }
+    private GraphConnection? HoveredConnection { get; set; }
 
-    private QueryTreeConnection? SelectedConnection { get; set; }
+    private GraphConnection? SelectedConnection { get; set; }
 
     private long? RouteStart { get; set; }
 
@@ -897,10 +898,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return scene.IsInPinnedBand(pinned.Y) ? (band.Band, pinned) : (band.Tree, Viewport.ToContent(position.X, position.Y));
     }
 
-    private static QueryTreeConnection? FindConnection(QueryTreeScene? scene, QueryTreeConnection? connection)
+    private static GraphConnection? FindConnection(QueryTreeScene? scene, GraphConnection? connection)
         => connection is null ? null : scene?.GetConnection(connection);
 
-    private static double GetDistance(double x, double y, QueryTreeLine line)
+    private static double GetDistance(double x, double y, GraphLine line)
     {
         var (dx, dy) = (line.X2 - line.X1, line.Y2 - line.Y1);
 
@@ -913,7 +914,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return Math.Sqrt((x - nearX) * (x - nearX) + (y - nearY) * (y - nearY));
     }
 
-    private QueryTreeConnection? HitConnection(Point position)
+    private GraphConnection? HitConnection(Point position)
     {
         if (GetHitScene(position) is not ({ } scene, var point))
         {
@@ -922,7 +923,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         var nearest = LineHitDistance / Viewport.Zoom;
 
-        QueryTreeConnection? found = null;
+        GraphConnection? found = null;
 
         foreach (var connection in scene.Connections)
         {
@@ -942,7 +943,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         return found;
     }
 
-    private void SetHoveredConnection(QueryTreeConnection? connection)
+    private void SetHoveredConnection(GraphConnection? connection)
     {
         if (ReferenceEquals(connection, HoveredConnection))
         {
@@ -1048,10 +1049,10 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
         SetFlowFrameAttached(IsFading(now));
     }
 
-    private bool HadData(QueryTreeConnection connection, (long Source, int Row, long Target, int TargetRow) key)
+    private bool HadData(GraphConnection connection, (long Source, int Row, long Target, int TargetRow) key)
         => FlowKeys.Contains(key) && (connection.TargetRow < 0 || ValueCells.Contains((connection.Target, connection.TargetRow, -1)));
 
-    private static (long Source, int Row, long Target, int TargetRow) GetFlowKey(QueryTreeConnection connection)
+    private static (long Source, int Row, long Target, int TargetRow) GetFlowKey(GraphConnection connection)
         => (connection.Source, connection.Row, connection.Target, connection.TargetRow);
 
     private void SetFlowFrameAttached(bool isAttached)

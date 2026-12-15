@@ -61,6 +61,8 @@ else in the solution.
 - **`InternalsViewer.Query.TimeTravelBridge`**, **`InternalsViewer.Query.TimeTravelHost`** — native C++ over the TTD
   replay API, and the elevated helper (`Time Travel Trace.exe`) that records SQL Server. Shipped the same way.
 - **`InternalsViewer.Internals.Metadata.SourceGenerators`** — source generator for metadata types.
+- **`InternalsViewer.UI.Graph`** — the graph layout engine behind the Query Tree (placement, routing, line refinement),
+  on its own model and plain `net11.0`. It knows nothing of the app. The app sizes the boxes and maps them in and out.
 - **`InternalsViewer.UI.App`** — WinUI 3 app. MVVM: `Views/` (XAML) → `ViewModels/` → `Models/`, with
   SkiaSharp-based custom drawing in `Controls/`. Tabs are dockable documents.
 

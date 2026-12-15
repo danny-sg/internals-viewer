@@ -41,6 +41,10 @@
       <Build Solution="*|x64" Project="false" />
       <Build Solution="*|x86" Project="false" />
     </Project>
+    <Project Path="Tests/InternalsViewer.UI.Graph.Tests/InternalsViewer.UI.Graph.Tests.csproj">
+      <Build Solution="*|x64" Project="false" />
+      <Build Solution="*|x86" Project="false" />
+    </Project>
     <Project Path="Tests/InternalsViewer.UI.App.Tests/InternalsViewer.UI.App.Tests.csproj">
       <Platform Solution="*|Any CPU" Project="x86" />
       <Platform Solution="*|ARM64" Project="x86" />
@@ -114,6 +118,9 @@
     <Build Solution="Debug|x86" Project="false" />
   </Project>
   <Project Path="InternalsViewer.TransactionLog/InternalsViewer.TransactionLog.csproj">
+    <Build Solution="Debug|x86" Project="false" />
+  </Project>
+  <Project Path="InternalsViewer.UI.Graph/InternalsViewer.UI.Graph.csproj">
     <Build Solution="Debug|x86" Project="false" />
   </Project>
   <Project Path="InternalsViewer.UI.Plugins/InternalsViewer.UI.Plugins.csproj">

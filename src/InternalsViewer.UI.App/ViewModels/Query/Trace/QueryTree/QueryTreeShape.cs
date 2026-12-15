@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.Graph.Models;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 
-internal sealed class QueryTreeShape(List<QueryTreeLayoutItem> items, List<QueryTreeLink> links)
+internal sealed class QueryTreeShape(List<QueryTreeLayoutItem> items, List<GraphLink> links)
 {
     private HashSet<Box> Boxes { get; } = [.. items.Select(i => new Box(i.Node.Id,
                                                                         i.Parent,
@@ -14,7 +15,7 @@ internal sealed class QueryTreeShape(List<QueryTreeLayoutItem> items, List<Query
                                                                         i.Node.IsCollapsed,
                                                                         i.Node.IsStage))];
 
-    private HashSet<QueryTreeLink> Links { get; } = [.. links];
+    private HashSet<GraphLink> Links { get; } = [.. links];
 
     public bool Matches(QueryTreeShape other) => Boxes.SetEquals(other.Boxes) && Links.SetEquals(other.Links);
 

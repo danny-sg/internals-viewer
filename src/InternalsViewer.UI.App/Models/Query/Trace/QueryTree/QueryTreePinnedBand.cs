@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.UI.Graph.Models;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
@@ -28,11 +29,11 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
         return (bottom + scene.PinnedBandHeight) / 2;
     }
 
-    private static bool IsEmpty(QueryTreeLine line) => line.X1 == line.X2 && line.Y1 == line.Y2;
+    private static bool IsEmpty(GraphLine line) => line.X1 == line.X2 && line.Y1 == line.Y2;
 
-    private static bool IsHorizontal(QueryTreeLine line) => line.Y1 == line.Y2;
+    private static bool IsHorizontal(GraphLine line) => line.Y1 == line.Y2;
 
-    private static QueryTreeLine Flip(QueryTreeLine line) => line with { X1 = line.X2, Y1 = line.Y2, X2 = line.X1, Y2 = line.Y1 };
+    private static GraphLine Flip(GraphLine line) => line with { X1 = line.X2, Y1 = line.Y2, X2 = line.X1, Y2 = line.Y1 };
 
     private QueryTreeScene Copy(bool isBand)
     {
@@ -60,7 +61,7 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
         };
     }
 
-    private List<QueryTreeLine> GetLines(QueryTreeLine line, bool isBand)
+    private List<GraphLine> GetLines(GraphLine line, bool isBand)
     {
         var (isFirstInBand, isSecondInBand) = (Scene.IsInPinnedBand(line.Y1), Scene.IsInPinnedBand(line.Y2));
 
@@ -77,7 +78,7 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
 
         var turn = Turns.GetValueOrDefault((bandX, bandY), bandX);
 
-        List<QueryTreeLine> pieces = isBand
+        List<GraphLine> pieces = isBand
             ? [line with { X1 = left, Y1 = Math.Max(treeY - ShiftY, Scene.PinnedBandHeight), X2 = left, Y2 = jog },
                line with { X1 = left, Y1 = jog, X2 = turn, Y2 = jog },
                line with { X1 = turn, Y1 = jog, X2 = turn, Y2 = bandY }]
@@ -95,7 +96,7 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
         return [.. pieces.Select(Flip)];
     }
 
-    private QueryTreeLine MoveEnds(QueryTreeLine line)
+    private GraphLine MoveEnds(GraphLine line)
         => IsHorizontal(line)
             ? line with
             {
@@ -104,9 +105,9 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
             }
             : line;
 
-    private List<QueryTreeLabel> GetLabels(bool isBand)
+    private List<GraphLabel> GetLabels(bool isBand)
     {
-        var labels = new List<QueryTreeLabel>();
+        var labels = new List<GraphLabel>();
 
         foreach (var label in Scene.Labels)
         {
@@ -128,7 +129,7 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
         return labels;
     }
 
-    private QueryTreeLabel? GetBandLabel(QueryTreeLabel label, QueryTreeLine line)
+    private GraphLabel? GetBandLabel(GraphLabel label, GraphLine line)
     {
         if (!IsHorizontal(line))
         {
@@ -168,7 +169,7 @@ public sealed class QueryTreePinnedBand(QueryTreeScene scene, double shiftX, dou
 
                 var (x, y) = isSecondInBand ? (lines[i].X2, lines[i].Y2) : (lines[i].X1, lines[i].Y1);
 
-                QueryTreeLine? run = isSecondInBand && i == lines.Count - 2 ? lines[^1]
+                GraphLine? run = isSecondInBand && i == lines.Count - 2 ? lines[^1]
                     : isFirstInBand && i == 1 ? Flip(lines[0])
                     : null;
 

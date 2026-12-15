@@ -1,28 +1,27 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.UI.App.Models.Query.Trace.QueryTree.Enums;
+using InternalsViewer.UI.Graph.Models;
+using InternalsViewer.UI.Graph.Models.Enums;
 
 namespace InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 
 public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
-                                   List<QueryTreeLine> lines,
-                                   List<QueryTreeConnection> connections,
-                                   QueryTreeHop[] hops,
+                                   List<GraphLine> lines,
+                                   List<GraphConnection> connections,
+                                   GraphHop[] hops,
                                    double width,
                                    double height,
                                    int focus)
 {
-    private const double Tolerance = 0.5;
-
     public static QueryTreeScene Empty { get; } = new([], [], [], [], 0, 0, -1);
 
     public List<QueryTreeNode> Nodes { get; } = nodes;
 
-    public List<QueryTreeLine> Lines { get; } = lines;
+    public List<GraphLine> Lines { get; } = lines;
 
-    public List<QueryTreeConnection> Connections { get; } = connections;
+    public List<GraphConnection> Connections { get; } = connections;
 
-    public QueryTreeHop[] Hops { get; } = hops;
+    public GraphHop[] Hops { get; } = hops;
 
     public double Width { get; } = width;
 
@@ -32,7 +31,7 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public List<QueryTreeContainer> Containers { get; init; } = [];
 
-    public List<QueryTreeLabel> Labels { get; init; } = [];
+    public List<GraphLabel> Labels { get; init; } = [];
 
     public bool IsValueVisible { get; init; } = true;
 
@@ -46,14 +45,14 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
     public Dictionary<long, QueryTreeNode> NodesById => field ??= Nodes.DistinctBy(n => n.Id).ToDictionary(n => n.Id);
 
-    public HashSet<QueryTreeLine> IdleLines => field ??= GetIdleLines();
+    public HashSet<GraphLine> IdleLines => field ??= GetIdleLines();
 
     public bool IsInPinnedBand(double y) => y < PinnedBandHeight;
 
-    public QueryTreeConnection? GetConnection(QueryTreeConnection connection)
+    public GraphConnection? GetConnection(GraphConnection connection)
         => Connections.FirstOrDefault(c => c.Source == connection.Source && c.Row == connection.Row && c.IsSameTarget(connection));
 
-    public QueryTreeLine? GetArrowLine(QueryTreeConnection connection, QueryTreeArrow arrow)
+    public GraphLine? GetArrowLine(GraphConnection connection, GraphArrow arrow)
     {
         if (connection.Lines.Count == 0)
         {
@@ -64,8 +63,8 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
 
         return arrow switch
         {
-            QueryTreeArrow.Target when NodesById.ContainsKey(connection.Target) => last,
-            QueryTreeArrow.Source when NodesById.ContainsKey(connection.Source) => first with
+            GraphArrow.Target when NodesById.ContainsKey(connection.Target) => last,
+            GraphArrow.Source when NodesById.ContainsKey(connection.Source) => first with
             {
                 X1 = first.X2,
                 Y1 = first.Y2,
@@ -91,47 +90,9 @@ public sealed class QueryTreeScene(List<QueryTreeNode> nodes,
             PinnedBandHeight = PinnedBandHeight
         };
 
-    public ReadOnlySpan<QueryTreeHop> GetHops(QueryTreeLine line)
-    {
-        if (Math.Abs(line.Y1 - line.Y2) >= Tolerance || Hops.Length == 0)
-        {
-            return [];
-        }
+    public ReadOnlySpan<GraphHop> GetHops(GraphLine line) => GraphScene.GetHops(Hops, line);
 
-        var (left, right) = (Math.Min(line.X1, line.X2), Math.Max(line.X1, line.X2));
-
-        var (low, high) = (0, Hops.Length);
-
-        while (low < high)
-        {
-            var middle = (low + high) / 2;
-
-            if (Hops[middle].Y < line.Y1 - Tolerance)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle;
-            }
-        }
-
-        while (low < Hops.Length && Hops[low].Y <= line.Y1 + Tolerance && Hops[low].Left < left)
-        {
-            low++;
-        }
-
-        var end = low;
-
-        while (end < Hops.Length && Hops[end].Y <= line.Y1 + Tolerance && Hops[end].Right <= right)
-        {
-            end++;
-        }
-
-        return Hops.AsSpan(low, end - low);
-    }
-
-    private HashSet<QueryTreeLine> GetIdleLines()
+    private HashSet<GraphLine> GetIdleLines()
     {
         if (Lineage.IdleNodes.Count == 0 && Lineage.IdleLinks.Count == 0)
         {

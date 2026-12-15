@@ -164,13 +164,56 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
             ? structure.Size
             : GetFields(type).Select(f => f.Offset + f.Length).DefaultIfEmpty(0).Max();
 
-    public bool IsClass(string? className, string baseClass) => GetClassChain(className).Any(s => s.Name == baseClass);
+    public bool IsClass(string? className, string baseClass)
+    {
+        for (var structure = GetFirstStructure(className); structure is not null; structure = GetBaseStructure(structure))
+        {
+            if (structure.Name == baseClass)
+            {
+                return true;
+            }
+        }
 
-    public bool HasUserFields(string? className) => GetClassChain(className).Any(s => s.HasUserFields);
+        return false;
+    }
 
-    public bool HasFields(string? className) => GetClassChain(className).Any(s => s.Fields.Count > 0);
+    public bool HasUserFields(string? className)
+    {
+        for (var structure = GetFirstStructure(className); structure is not null; structure = GetBaseStructure(structure))
+        {
+            if (structure.HasUserFields)
+            {
+                return true;
+            }
+        }
 
-    public List<string> GetClassNames(string? className) => [.. GetClassChain(className).Select(s => s.Name)];
+        return false;
+    }
+
+    public bool HasFields(string? className)
+    {
+        for (var structure = GetFirstStructure(className); structure is not null; structure = GetBaseStructure(structure))
+        {
+            if (structure.Fields.Count > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public List<string> GetClassNames(string? className)
+    {
+        var names = new List<string>();
+
+        for (var structure = GetFirstStructure(className); structure is not null; structure = GetBaseStructure(structure))
+        {
+            names.Add(structure.Name);
+        }
+
+        return names;
+    }
 
     public List<string> GetStructureNames() => [.. Structures.Keys.Order(StringComparer.Ordinal)];
 
@@ -178,7 +221,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         string? resolved = null;
 
-        foreach (var structure in GetClassChain(vtableClass))
+        for (var structure = GetFirstStructure(vtableClass); structure is not null; structure = GetBaseStructure(structure))
         {
             if (structure.Name == label)
             {
@@ -367,18 +410,32 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     private IEnumerable<MemoryStructure> GetClassChain(string? className)
     {
-        for (var current = GetStructureName(className);
-             current is not null && Structures.TryGetValue(current, out var structure);
-             current = structure.Base)
+        for (var structure = GetFirstStructure(className); structure is not null; structure = GetBaseStructure(structure))
         {
             yield return structure;
         }
     }
 
-    private string? GetStructureName(string? className)
-        => className is not null && !Structures.ContainsKey(className) && className.IndexOf(TemplateStart) is > 0 and var start
-            ? className[..start]
-            : className;
+    private MemoryStructure? GetFirstStructure(string? className)
+    {
+        if (className is null)
+        {
+            return null;
+        }
+
+        if (Structures.TryGetValue(className, out var structure))
+        {
+            return structure;
+        }
+
+        return className.IndexOf(TemplateStart) is > 0 and var start
+               && Structures.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(className.AsSpan(0, start), out structure)
+            ? structure
+            : null;
+    }
+
+    private MemoryStructure? GetBaseStructure(MemoryStructure structure)
+        => structure.Base is { } name && Structures.TryGetValue(name, out var next) ? next : null;
 
     public sealed class BaseIteratorLayout(MemoryStructure structure)
     {

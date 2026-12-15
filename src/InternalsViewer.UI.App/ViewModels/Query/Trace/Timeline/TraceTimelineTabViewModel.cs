@@ -17,12 +17,12 @@ using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Docking;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.CompilationTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.ExecutionTrace;
-using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 using InternalsViewer.UI.App.Views.Query.Trace.CompilationTree;
 using InternalsViewer.UI.App.Views.Query.Trace.ExecutionTrace;
 using InternalsViewer.UI.App.Views.Query.Trace.Timeline.Memory;
+using InternalsViewer.UI.Graph.Layout;
 using InternalsViewer.UI.Plugins.Documents;
 using InternalsViewer.UI.Plugins.FullTrace;
 using InternalsViewer.UI.Plugins.FullTrace.Menus;
@@ -1098,7 +1098,7 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         return tree;
     }
 
-    private static ILogger CreateLayoutLogger() => App.GetService<ILoggerFactory>().CreateLogger<QueryTreeLayout>();
+    private static ILogger CreateLayoutLogger() => App.GetService<ILoggerFactory>().CreateLogger<GraphLayout>();
 
     private ExecutionTraceViewModel CreateExecutionTrace(SnapshotTreeTab? scope, ExecutionTraceBreakpointStore? breakpoints)
     {
