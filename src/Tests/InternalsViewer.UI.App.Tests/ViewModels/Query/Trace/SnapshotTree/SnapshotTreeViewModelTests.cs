@@ -94,6 +94,28 @@ public class SnapshotTreeViewModelTests
     }
 
     [Fact]
+    public void A_Fill_From_An_Embedded_Object_Leaves_From_Its_Row_In_The_Node_That_Holds_It()
+    {
+        var row = Node(2, 1, TraceTreeNodeType.EmbeddedObject, "BTreeRow", "Row") with { Fills = [3] };
+
+        TraceTreeSnapshotNode[] nodes =
+        [
+            Node(1, 0, TraceTreeNodeType.LinkedObject, "IndexRowScanner"),
+            row,
+            Node(3, 0, TraceTreeNodeType.LinkedObject, "Prefetch Buffer")
+        ];
+
+        var plan = SnapshotTreeRowPlan.Build(nodes,
+                                             (n, depth, _, name) => new QueryTreeRow { Name = name ?? n.Title, Depth = depth });
+
+        Dictionary<long, long> owners = new() { [1] = 0, [2] = 1, [3] = 0 };
+
+        var link = SnapshotTreeViewModel.GetFillLink(row, 3, owners, plan);
+
+        Assert.Equal((1L, plan.EmbeddedRows[2], 3L, 2L), (link.Source, link.Row, link.Target, link.From));
+    }
+
+    [Fact]
     public void A_Link_From_A_Property_That_Points_Into_A_Field_Runs_From_The_Property_Row_To_The_Row_Of_The_Field()
     {
         var concat = Node(1, 0, TraceTreeNodeType.LinkedObject, "CQScanConcatNew") with

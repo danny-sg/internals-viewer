@@ -636,7 +636,7 @@ IndexDataSetSession|Active Row Scanner|0x350|8|*IndexRowScanner||IndexDataSetSes
 IndexDataSetSession|Current Row|0x360|8|*BTreeRow||IndexDataSetSession::GetNextRowValuesInternal
 IndexDataSetSession|Bindings|0x368|8|*SEBindings||IndexDataSetSession::FetchRowByKeyValueInternal,SEBindings::CreateSEBindings
 IndexDataSetSession|Row Factory|0x380|0x38|BTreeRowFactory||DatasetSession::Create
-IndexDataSetSession|Lookup Row|0x3B8|8|*BTreeRow||IndexDataSetSession::GetRowByKeyValue,IndexDataSetSession::ReleaseRow
+IndexDataSetSession|Row|0x3B8|8|*BTreeRow||IndexDataSetSession::GetRowByKeyValue,IndexDataSetSession::ReleaseRow
 IndexDataSetSession|Key Range|0x3C8|8|*KeyRangeObject||IndexDataSetSession::SetRangeInternal
 IndexDataSetSession|Predicate Result|0x440|0x20|CXVariant||CEsExec::GeneralEval4,IndexDataSetSession::InitializeCommon
 IndexRowScanner|Row|0xB0|0xBD0|BTreeRow||
@@ -794,6 +794,7 @@ AllocationPageId|Page Id|0x08|8|Number||
 PageHandle|Buffer Descriptor|0x18|8|*BUF||FixPageNotThruLinkage
 PageHandle|IAM Page|0x88|6|{0:ulong:page}||HeapPageManager::GetNextPage
 PageHandle|Page|0x90|6|{0:ulong:page}||HeapPageManager::GetNextPage
+HPageHandle|Page Handle|0x00|8|*PageHandle||IndexPageManager::GetPageWithKey
 CBpSoftPartitionPageHeader|Magic|0x1C|4|Hex||
 CBpOverflowBucketPage|Magic|0x48|4|Hex||
 ColumnStoreObjectKey|HoBt Id|0x04|6|Hex||

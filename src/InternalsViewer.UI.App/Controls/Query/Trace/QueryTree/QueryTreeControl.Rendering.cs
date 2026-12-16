@@ -738,16 +738,9 @@ public sealed partial class QueryTreeControl
                 canvas.SaveLayer(GetFlowBounds(connection, view, thickness), Paints.Layer);
             }
 
-            if (isCopy)
-            {
-                DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.HighlightStroke);
+            DrawVisibleLines(canvas, scene, connection.Lines, view, thickness, Paints.HighlightStroke);
 
-                DrawArrow(canvas, scene.GetArrowLine(connection, GraphArrow.Target), view, thickness, Paints.HighlightStroke.Color);
-            }
-            else
-            {
-                DrawHighlight(canvas, scene, connection, view, thickness, true);
-            }
+            DrawArrow(canvas, scene.GetArrowLine(connection, flash.Arrow), view, thickness, Paints.HighlightStroke.Color);
 
             if (isFading)
             {

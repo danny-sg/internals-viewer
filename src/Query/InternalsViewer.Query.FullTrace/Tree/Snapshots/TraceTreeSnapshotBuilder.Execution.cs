@@ -118,6 +118,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             EmbedNodes();
 
+            DropCopiedEmpties();
+
             ShareDuplicates();
 
             LinkCopies();
@@ -684,6 +686,32 @@ internal abstract partial class TraceTreeSnapshotBuilder
             }
         }
 
+        private void DropCopiedEmpties()
+        {
+            var addresses = Items.Values.Where(i => i is { IsEmpty: false, Address: not 0 }).Select(i => i.Address).ToHashSet();
+
+            var copies = Items.Values.Where(i => i is { IsEmpty: true, RunAddresses.Count: > 0 }
+                                                 && i.RunAddresses.TrueForAll(a => addresses.Contains(a.Address)))
+                                     .ToList();
+
+            foreach (var copy in copies)
+            {
+                if (Items.TryGetValue(copy.Parent, out var owner) && copy.Edge?.Field is { } field)
+                {
+                    if (Fields.IsShown(owner.ObjectPath, owner.LayoutClass, field))
+                    {
+                        owner.EmptyFields.Add(field);
+                    }
+                    else
+                    {
+                        owner.UnusedFields.Add(field);
+                    }
+                }
+
+                RemoveTree(copy);
+            }
+        }
+
         private void LinkFills()
         {
             var latest = new Dictionary<long, (ulong Source, TracePosition Position, Item? Node, string? Label)>();
@@ -696,9 +724,16 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             var hidden = new Dictionary<long, bool>();
 
+            var members = Items.Values.Where(i => i.Type == TraceTreeNodeType.EmbeddedObject
+                                                  && i.Address != 0
+                                                  && GetOwnerNode(i) is { } owner
+                                                  && owner.Address != i.Address)
+                                      .DistinctBy(i => i.Address)
+                                      .ToDictionary(i => i.Address);
+
             foreach (var (source, target, position, label) in Tree.Fills.Where(f => f.Position <= end))
             {
-                var node = Find(source, null);
+                var node = members.GetValueOrDefault(source) ?? Find(source, null);
 
                 if (Find(target, node) is not { } filled)
                 {
@@ -1702,7 +1737,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
                     continue;
                 }
 
-                item.ValueProperty ??= new TraceTreeProperty(RecordName, string.Empty, true, IsId: true)
+                item.ValueProperty ??= new TraceTreeProperty(rule.Name ?? RecordName, string.Empty, true, IsId: true)
                 {
                     ValueType = TraceTreeValueType.Record
                 };
@@ -1733,7 +1768,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                 item.IsData = true;
 
-                item.ValueProperty = new TraceTreeProperty(RecordName, record, true, IsId: true)
+                item.ValueProperty = new TraceTreeProperty(rule.Name ?? RecordName, record, true, IsId: true)
                 {
                     ValueType = TraceTreeValueType.Record
                 };
@@ -1742,7 +1777,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 {
                     AddRowSource(owner, item);
 
-                    if (IsEmbeddedMember(item))
+                    if (IsEmbeddedMember(item) && !CopyPointers.Exists(c => c.Pointer == item.Address))
                     {
                         if (!IsEmbeddedMember(owner) && Items.TryGetValue(owner.Parent, out var holder))
                         {
@@ -1777,7 +1812,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
         {
             foreach (var item in Items.Values)
             {
-                if (Definition.GetProbe(GetRuleClasses(item.LayoutClass)) is null)
+                if (Definition.GetProbe(GetRuleClasses(item.LayoutClass)) is not { } rule)
                 {
                     continue;
                 }
@@ -1793,10 +1828,12 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                 var text = probe is null ? string.Empty : RowIdentifierText.GetText(probe);
 
-                item.ProbeProperty = new TraceTreeProperty(ProbeName, text, IsId: true)
+                var name = rule.Name ?? ProbeName;
+
+                item.ProbeProperty = new TraceTreeProperty(name, text, IsId: true)
                 {
                     ValueType = TraceTreeValueType.Record,
-                    FrameWatch = owners.Count == 0 ? null : new TraceTreeFrameWatch(ProbeName, owners) { ProbeClass = item.LayoutClass }
+                    FrameWatch = owners.Count == 0 ? null : new TraceTreeFrameWatch(name, owners) { ProbeClass = item.LayoutClass }
                 };
             }
         }

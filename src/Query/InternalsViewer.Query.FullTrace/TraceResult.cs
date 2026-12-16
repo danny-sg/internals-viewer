@@ -349,7 +349,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
         var writeEnds = TraceCallFillReader.ReadWriteEnds(Store);
 
-        var locals = TraceCallLocalReader.Read(Store, MemoryHistory);
+        var locals = TraceCallLocalReader.Read(Store, MemoryHistory, GetArgumentLayout);
 
         var calls = TraceCallArgumentReader.Read(Store, GetArgumentLayout, f => TraceTreeDefinition.Default.IsCallerCall(f));
 

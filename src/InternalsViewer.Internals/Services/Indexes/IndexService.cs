@@ -25,7 +25,7 @@ public sealed partial class IndexService(ILogger<IndexService> logger)
 
     private static readonly List<PageAddress> EmptyDownPointers = [];
 
-    public int ProgressReportInterval { get; set; } = 4096;
+    public TimeSpan ProgressReportInterval { get; set; } = TimeSpan.FromMilliseconds(100);
 
     private static ReadOnlySpan<byte> CdShortDataSizes => [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 1, 0, 0, 0];
 
@@ -43,11 +43,18 @@ public sealed partial class IndexService(ILogger<IndexService> logger)
 
         var loadedPageCount = 0;
 
+        var reportTimestamp = start;
+
         void OnPageLoaded()
         {
             var count = Interlocked.Increment(ref loadedPageCount);
 
-            if (count % ProgressReportInterval == 0)
+            var lastReportTimestamp = Interlocked.Read(ref reportTimestamp);
+
+            var timestamp = Stopwatch.GetTimestamp();
+
+            if (Stopwatch.GetElapsedTime(lastReportTimestamp, timestamp) >= ProgressReportInterval
+                && Interlocked.CompareExchange(ref reportTimestamp, timestamp, lastReportTimestamp) == lastReportTimestamp)
             {
                 progress?.Report(count);
             }

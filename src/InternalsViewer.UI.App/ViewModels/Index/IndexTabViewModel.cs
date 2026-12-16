@@ -134,7 +134,7 @@ public partial class IndexTabViewModel(ILogger<IndexTabViewModel> logger,
         ? $"{LoadedPageCount:N0} / {TotalPageCount:N0} pages"
         : $"{LoadedPageCount:N0} pages";
 
-    public bool IsProgressVisible => TotalPageCount >= IndexService.ProgressReportInterval;
+    public bool IsProgressVisible => TotalPageCount > 0;
 
     public double ProgressMaximum => TotalPageCount;
 
@@ -177,10 +177,6 @@ public partial class IndexTabViewModel(ILogger<IndexTabViewModel> logger,
         Logger.LogDebug("Refreshing Index Tab");
 
         LoadedPageCount = 0;
-
-        IndexService.ProgressReportInterval = TotalPageCount > 100_000 ? 4096 : 1;
-
-        OnPropertyChanged(nameof(IsProgressVisible));
 
         var progress = new Progress<int>(count => LoadedPageCount = count);
 

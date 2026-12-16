@@ -8,4 +8,11 @@ public sealed record TraceTreeCall(ulong Owner,
                                    TraceTreeArgument? Return)
 {
     public int ReplayNodeIndex { get; init; } = -1;
+
+    public TraceTreeArgument? GetArgument(string parameter)
+        => parameter == TraceCallArgumentReader.ReturnParameter
+            ? Return
+            : Arguments.FindIndex(a => a.Parameter == parameter) is >= 0 and var index
+                ? Arguments[index]
+                : null;
 }

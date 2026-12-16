@@ -70,7 +70,7 @@ public sealed record ArgumentLayout(IReadOnlyList<ArgumentSlot> Slots, string? R
 
     public static IReadOnlyList<string> Registers { get; } = [ThisRegisterName, "RDX", "R8", "R9"];
 
-    private static ArgumentSlot ThisSlot { get; } = new("this", "this", ArgumentLocation.Register, 0, ThisRegisterName);
+    public static ArgumentSlot ThisSlot { get; } = new("this", "this", ArgumentLocation.Register, 0, ThisRegisterName);
 
     private static string[] FloatingRegisters { get; } = [.. Enumerable.Range(0, RegisterCount).Select(p => $"XMM{p}")];
 

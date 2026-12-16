@@ -2,6 +2,7 @@ using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture;
+using InternalsViewer.Query.FullTrace.Memory.History.Capture.StackObjects;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture.Watches;
 using InternalsViewer.Query.FullTrace.Replay.Native;
 using InternalsViewer.Query.FullTrace.Tests.Memory.Layouts.Bindings;
@@ -34,7 +35,8 @@ internal static class MemoryHistoryStoreHelper
                                            (ulong Sequence, ulong Address, byte[] Bytes)[] writes,
                                            TraceTimeline? timeline = null,
                                            bool isArray = false,
-                                           ulong[]? owners = null)
+                                           ulong[]? owners = null,
+                                           StackSnapshotResult? stack = null)
     {
         var hits = new WatchHitStore();
 
@@ -46,7 +48,8 @@ internal static class MemoryHistoryStoreHelper
         return new MemoryHistoryBuilder([.. blocks.Select(b => new MemoryHistoryAllocation(b, false, IsArray: isArray))],
                                                   owners ?? new ulong[blocks.Length],
                                                   new Dictionary<ulong, TracePosition>(),
-                                                  timeline).Build(new WatchResult(hits, 1)).Store;
+                                                  timeline,
+                                                  stack).Build(new WatchResult(hits, 1)).Store;
     }
 
     public static MemoryHistoryStore BuildWithReads(MemoryBlock[] blocks,

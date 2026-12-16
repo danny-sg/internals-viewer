@@ -43,7 +43,9 @@ internal sealed partial class GraphLinkRefiner
 
                     GraphLinkRoute[] placed = [moved, otherMoved];
 
-                    var (_, isSwapped) = TryReplace([route, otherRoute], (r, i) => IsSwapClear(r, placed[i], occupied) ? placed[i] : null);
+                    var (_, isSwapped) = TryReplace([route, otherRoute],
+                                                    (r, i) => IsSwapClear(r, placed[i], occupied) ? placed[i] : null,
+                                                    isNearJunctionKept: true);
 
                     swapped += isSwapped ? 1 : 0;
                 }
@@ -116,8 +118,14 @@ internal sealed partial class GraphLinkRefiner
     }
 
     private bool IsSwapClear(GraphLinkRoute route, GraphLinkRoute placed, List<GraphLine> occupied)
-        => Router.IsClear(placed.Connection, placed.Lines.Where(l => !route.Lines.Contains(l)).SelectMany(l => GetUncovered(l, occupied)))
-           && Router.IsClearAcrossContainers(placed.Connection, GetMovedEnds(route.Lines, placed.Lines));
+    {
+        var isInside = Router.IsInside(route.Connection);
+
+        return Router.IsClear(placed.Connection,
+                              placed.Lines.Where(l => !route.Lines.Contains(l)).SelectMany(l => GetUncovered(l, occupied)),
+                              isInside)
+               && Router.IsClearAcrossContainers(placed.Connection, GetMovedEnds(route.Lines, placed.Lines), isInside);
+    }
 
     private static IEnumerable<GraphLine> GetUncovered(GraphLine line, List<GraphLine> occupied)
     {

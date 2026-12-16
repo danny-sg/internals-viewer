@@ -707,7 +707,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private TraceTreeProperty GetCallProperty(Item item, TraceTreeCall call, IReadOnlyList<string> classes, string parameter, string name)
     {
-        var argument = GetArgument(call, parameter);
+        var argument = call.GetArgument(parameter);
 
         return new TraceTreeProperty(name,
                                      argument is { } value && IsArgumentVisible(item, call, value)
@@ -736,13 +736,6 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         return false;
     }
-
-    private static TraceTreeArgument? GetArgument(TraceTreeCall call, string parameter)
-        => parameter == TraceCallArgumentReader.ReturnParameter
-            ? call.Return
-            : call.Arguments.FindIndex(a => a.Parameter == parameter) is >= 0 and var index
-                ? call.Arguments[index]
-                : null;
 
     private bool IsArgumentVisible(Item item, TraceTreeCall call, TraceTreeArgument argument)
         => !item.IsEmpty && (argument.Parameter != TraceCallArgumentReader.ReturnParameter || SnapshotPosition >= call.To.Position);
@@ -800,7 +793,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         {
             foreach (var (parameter, name) in GetSelectedParameters(item.ObjectPath, item.Call!.Function))
             {
-                if (GetArgument(item.Call, parameter) is { } argument
+                if (item.Call.GetArgument(parameter) is { } argument
                     && IsArgumentPointer(argument)
                     && FindNode(argument.Value, item) is { } node
                     && node != item
@@ -1418,6 +1411,23 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         return written.IsKnown && (!attached.IsKnown || written > attached);
     }
+
+    private bool IsInEndedFrame(Item item, MemoryField field, ulong pointer)
+        => GetBlock(pointer) is >= 0 and var target
+           && tree.Store.Blocks[target].IsStack
+           && GetBlock(item.Address) is >= 0 and var owner
+           && FindLastWrite(owner, (int)(item.Address - tree.Store.Blocks[owner].Address) + field.Offset, field.Length) is { } write
+           && tree.Store.GetBlock(pointer, write.Position) is >= 0 and var held
+           && !IsSameStackObject(held, target);
+
+    private bool IsSameStackObject(int block, int other)
+        => block == other
+           || (tree.Store.Blocks[block] is var first
+               && tree.Store.Blocks[other] is var second
+               && first.Address == second.Address
+               && first.Size == second.Size
+               && tree.Store.GetAllocatorSymbol(block) is { } symbol
+               && symbol == tree.Store.GetAllocatorSymbol(other));
 
     private TracePosition GetLastWrite(int block, int offset, int length)
         => FindLastWrite(block, offset, length) is { } write ? write.Position : TracePosition.Unknown;
@@ -2528,8 +2538,10 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                            .FirstOrDefault() is { } group)
         {
             var kept = group.OrderBy(IsUnderHiddenField)
-                            .ThenBy(i => !IsEmbeddedMember(i))
+                            .ThenBy(IsLocalMember)
+                            .ThenBy(i => !IsEmbeddedMember(i) || IsPointerMember(i))
                             .ThenBy(i => !IsOrigin(i))
+                            .ThenBy(i => !IsEmbeddedMember(i))
                             .ThenBy(i => !IsInContainer(i))
                             .ThenBy(GetDepth)
                             .First();
@@ -3123,6 +3135,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
             if (pointerField.Target is { } target
                 && Definition.GetCachedValue(GetRuleClasses(target)) is { } rule
+                && !IsInEndedFrame(item, pointerField, pointer)
                 && ReadCachedValue(pointer, target, rule) is { } value)
             {
                 return value;
@@ -3474,6 +3487,16 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
            || (item is { Type: TraceTreeNodeType.EmbeddedObject, Edge: { Index: < 0, Field: { } field } }
                && Items.TryGetValue(item.Parent, out var owner)
                && Definition.IsEmbedded(GetRuleClasses(owner.LayoutClass), field));
+
+    private bool IsPointerMember(Item item)
+        => item is { Call: null, Edge.Field: { } field }
+           && Items.TryGetValue(item.Parent, out var owner)
+           && GetPointerField(owner, field) is not null;
+
+    private bool IsLocalMember(Item item)
+        => item is { Call: null, Edge.Field: { } field }
+           && Items.TryGetValue(item.Parent, out var owner)
+           && Definition.GetLocal(GetRuleClasses(owner.LayoutClass), field) is not null;
 
     private bool IsOrigin(Item item)
         => item.Edge?.Field is { } field

@@ -25,6 +25,21 @@ public class GraphCopiedLayoutTests
                       staircase.Sum(c => c.Lines.Sum(l => scene.GetHops(l).Length))));
     }
 
+    [Fact]
+    public void Lines_Below_A_Box_Take_Its_Bottom_Ends_In_The_Order_They_Head_Away_Without_Crossing()
+    {
+        var scene = Build("Top Query Execution Trace");
+
+        var (buffer, output, scanner) = (GetId(scene, "Prefetch Buffer"), GetId(scene, "TDS Buffer"), GetId(scene, "IndexRowScanner"));
+
+        var leaving = scene.Connections.Single(c => c.Source == buffer && c.Target == output);
+
+        var arriving = scene.Connections.Single(c => c.Source == scanner && c.Target == buffer);
+
+        Assert.Equal((true, 0),
+                     (leaving.Lines[0].X1 < arriving.Lines[^1].X2, leaving.Lines.Sum(l => scene.GetHops(l).Length)));
+    }
+
     private static GraphScene Build(string name)
         => GraphLayout.Build(GraphLayoutInput.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, Folder, name + ".json"))));
 

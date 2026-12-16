@@ -369,6 +369,8 @@ public sealed partial class MemoryHistoryStore
 
     public string? GetWriterSymbol(MemoryHistoryWrite write) => Timeline?.GetNode(write.ReplayNodeIndex)?.Symbol;
 
+    public string? GetAllocatorSymbol(int block) => Timeline?.GetNode(BlockArray[block].ReplayNodeIndex)?.Symbol;
+
     public (int First, int Count) GetChangedWriteRange(int block, TracePosition from, TracePosition to)
     {
         using var writes = GetBlockWrites(block);

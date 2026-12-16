@@ -45,6 +45,16 @@ public class PlanOutputValueReaderTests
     }
 
     [Fact]
+    public void A_Variant_Whose_Length_No_Value_Can_Have_Has_No_Value()
+    {
+        var memory = new FakeTraceReplay().Write(Data, "RowClu  "u8);
+
+        var variant = new VariantLocator(VariantLocator.Create(1, VariantStatus.Value, Data, 0xBB41_0710));
+
+        Assert.Null(PlanOutputValueReader.ReadVariant(memory, variant, SqlDbType.Binary));
+    }
+
+    [Fact]
     public void A_Null_Variant_Result_Is_Null()
     {
         var variant = new VariantLocator(VariantLocator.Create(1, VariantStatus.Null, 0, 0));

@@ -41,4 +41,16 @@ public sealed class GraphSearchBuffer
     internal List<(double X, double Y)> StraightPoints { get; } = [];
 
     internal List<GraphLine> CostLines { get; } = [];
+
+    internal (int Parallel, int Across)[] RowStarts { get; set; } = [];
+
+    internal (int Parallel, int Across)[] ColumnStarts { get; set; } = [];
+
+    internal List<(double Low, double High)>?[] RowTracks { get; set; } = [];
+
+    internal List<(double Low, double High)>?[] ColumnTracks { get; set; } = [];
+
+    internal Dictionary<int, int> CellPenalties { get; } = [];
+
+    internal List<double> MovePenalties { get; } = [];
 }

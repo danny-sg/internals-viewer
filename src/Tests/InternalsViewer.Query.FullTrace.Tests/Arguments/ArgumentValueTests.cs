@@ -45,6 +45,8 @@ public class ArgumentValueTests
     [InlineData("enum LCK_RESULT", 0ul, "OK")]
     [InlineData("enum BTreeMgr::VR_STATUS", 1ul, "Root Leaf")]
     [InlineData("enum BTreeMgr::BTREE_SEEK_OPTION", 1ul, "Descending")]
+    [InlineData("enum BTreeMgr::SeekRetCode", 0ul, "Key Found")]
+    [InlineData("enum BTreeMgr::SeekRetCode", 1ul, "Key Not Found")]
     [InlineData("enum BPool::StealOption", 13ul, "Cold Buffer | For Short Term Use | No Zeroing")]
     [InlineData("enum BPool::StealOption", 0ul, "No Steal Option")]
     [InlineData("enum BPool::StealOption", 0x101ul, "Cold Buffer | 0x100")]
@@ -95,10 +97,11 @@ public class ArgumentValueTests
     }
 
     [Theory]
-    [InlineData("enum BTreeMgr::SeekRetCode", "BTreeMgr::SeekRetCode")]
+    [InlineData("enum SeekRetCode", "SeekRetCode")]
     [InlineData("enum const LatchBase::Releasor &", "LatchBase::Releasor")]
     [InlineData("enum CheckVisibilityOption *", "CheckVisibilityOption")]
     [InlineData("enum LatchBase::LATCH_TYPE", null)]
+    [InlineData("enum BTreeMgr::SeekRetCode", null)]
     [InlineData("enum const LatchBase::AcquireResult &", null)]
     [InlineData("enum std::align_val_t", null)]
     [InlineData("enum LCK_MODE &", null)]

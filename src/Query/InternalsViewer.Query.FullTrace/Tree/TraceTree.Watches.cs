@@ -165,11 +165,15 @@ public sealed partial class TraceTree
 
     private void AddFrameHits(TraceTreeFrameWatch frame, TracePosition after, TracePosition to, List<TraceTreeWatchHit> hits)
     {
+        var parameter = frame is { Function: { } called, ParameterField: { } parameterField }
+            ? GetParameters(called).Find(p => GetParameterName(called, p) == parameterField)
+            : null;
+
         foreach (var owner in frame.Owners)
         {
             if (frame.Function is { } function)
             {
-                AddCallHits(Calls.GetCalls(owner, function), frame.CallPoint, after, to, hits);
+                AddCallHits(Calls.GetCalls(owner, function), parameter, frame.CallPoint, after, to, hits);
             }
 
             if (frame.Offset >= 0 && Locals.TryGetValue((owner, frame.Field), out var locals))
@@ -196,6 +200,7 @@ public sealed partial class TraceTree
     }
 
     private static void AddCallHits(TraceTreeCall[] calls,
+                                    string? parameter,
                                     TraceTreeCallPoint callPoint,
                                     TracePosition after,
                                     TracePosition to,
@@ -203,6 +208,11 @@ public sealed partial class TraceTree
     {
         foreach (var call in calls)
         {
+            if (parameter is not null && call.GetArgument(parameter) is null)
+            {
+                continue;
+            }
+
             foreach (var point in (ReadOnlySpan<TracePoint>)[call.From, call.To])
             {
                 var isReturn = point == call.To;

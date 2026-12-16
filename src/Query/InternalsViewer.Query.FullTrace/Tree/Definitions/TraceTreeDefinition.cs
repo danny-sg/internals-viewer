@@ -166,6 +166,8 @@ internal sealed partial class TraceTreeDefinition
 
     private const int LocalColumnCount = 4;
 
+    private const int ScopedLocalColumnCount = 5;
+
     private const string CallKey = "Call";
 
     private const int CallColumnCount = 4;
@@ -275,6 +277,10 @@ internal sealed partial class TraceTreeDefinition
     private const int InlineKeyValueColumnCount = 5;
 
     private const int SlotRecordColumnCount = 4;
+
+    private const int NamedRecordColumnCount = 5;
+
+    private const int NamedProbeColumnCount = 4;
 
     private const string AllIndex = "All";
 
@@ -1167,10 +1173,15 @@ internal sealed partial class TraceTreeDefinition
                 });
                 break;
 
-            case LocalKey when columns.Length == LocalColumnCount:
+            case LocalKey when columns.Length is LocalColumnCount or ScopedLocalColumnCount:
                 Locals.RemoveAll(l => l.OwnerClass == columns[1] && l.Field == columns[2]);
 
-                Locals.Add(new LocalRule(columns[1], columns[2], columns[3]));
+                Locals.Add(new LocalRule(columns[1],
+                                         columns[2],
+                                         columns[3],
+                                         columns.Length == ScopedLocalColumnCount && columns[4].Length > 0
+                                             ? GlobPattern.Parse(columns[4])
+                                             : null));
 
                 NamedFields.Add((columns[1], columns[2]));
                 break;
@@ -1275,14 +1286,17 @@ internal sealed partial class TraceTreeDefinition
                 Paths.Add(new PathRule(columns[1], columns[2], columns[3].Split(PathSeparator), columns[4]));
                 break;
 
-            case RecordKey when columns.Length is FieldColumnCount or SlotRecordColumnCount:
-                Records[columns[1]] = new RecordRule(columns[2], columns.Length == SlotRecordColumnCount ? columns[3] : null);
+            case RecordKey when columns.Length is FieldColumnCount or SlotRecordColumnCount or NamedRecordColumnCount:
+                Records[columns[1]] = new RecordRule(columns[2],
+                                                     columns.Length >= SlotRecordColumnCount && columns[3].Length > 0 ? columns[3] : null,
+                                                     columns.Length == NamedRecordColumnCount && columns[4].Length > 0 ? columns[4] : null);
 
                 NamedFields.Add((columns[1], columns[2]));
                 break;
 
-            case ProbeKey when columns.Length == FieldColumnCount && columns[2].Length > 0:
-                Probes[columns[1]] = new ProbeRule(GlobPattern.Parse(columns[2]));
+            case ProbeKey when columns.Length is FieldColumnCount or NamedProbeColumnCount && columns[2].Length > 0:
+                Probes[columns[1]] = new ProbeRule(GlobPattern.Parse(columns[2]),
+                                                   columns.Length == NamedProbeColumnCount && columns[3].Length > 0 ? columns[3] : null);
                 break;
 
             case HashRowKey when columns.Length == FieldColumnCount:
@@ -1798,7 +1812,7 @@ internal sealed partial class TraceTreeDefinition
 
     internal sealed record FillSlot(int Slot, string? Field);
 
-    internal sealed record LocalRule(string OwnerClass, string Field, string ClassName);
+    internal sealed record LocalRule(string OwnerClass, string Field, string ClassName, GlobPattern? OwnerFunction = null);
 
     internal sealed record CallRule(string OwnerClass, string Field, string Function);
 
@@ -1828,9 +1842,9 @@ internal sealed partial class TraceTreeDefinition
 
     internal sealed record KeyValueRule(string ValueField, string? LengthField, string? CountField, string OwnerClass, string HoBtField);
 
-    internal sealed record RecordRule(string Field, string? SlotField);
+    internal sealed record RecordRule(string Field, string? SlotField, string? Name = null);
 
-    internal sealed record ProbeRule(GlobPattern Function);
+    internal sealed record ProbeRule(GlobPattern Function, string? Name = null);
 
     internal sealed record CachedValueRule(string VariantField, string TypeField, string ValueField);
 

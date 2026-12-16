@@ -144,6 +144,8 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
     private List<RoutedLine> VerticalLines { get; } = [];
 
+    private double ParallelRange => Flow.HasData ? 2 * LaneGap : LaneGap;
+
     private Dictionary<(long Node, Side Side), List<double>> Slots { get; } = [];
 
     private List<GraphConnection> Added { get; } = [];
@@ -237,10 +239,31 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
     public (int Crossings, double Cost) GetCost(GraphConnection connection, IReadOnlyList<GraphLine> lines)
         => GetCost(new LinkKey(connection), lines);
 
-    public bool IsClear(GraphConnection connection, IEnumerable<GraphLine> lines) => IsClear(connection, lines, true);
+    public bool IsClear(GraphConnection connection, IEnumerable<GraphLine> lines, bool isKeptInside = true)
+        => IsClear(connection, lines, true, isKeptInside);
 
-    public bool IsClearAcrossContainers(GraphConnection connection, IEnumerable<GraphLine> lines)
-        => IsClear(connection, lines, false);
+    public bool IsClearAcrossContainers(GraphConnection connection, IEnumerable<GraphLine> lines, bool isKeptInside = true)
+        => IsClear(connection, lines, false, isKeptInside);
+
+    public bool IsInside(GraphConnection connection)
+    {
+        if (!NodesById.TryGetValue(connection.Source, out var source)
+            || !NodesById.TryGetValue(connection.Target, out var target)
+            || GetInner(source, target) is not { } inner)
+        {
+            return false;
+        }
+
+        foreach (var line in connection.Lines)
+        {
+            if (!inner.Covers(line.X1, line.Y1, line.X2, line.Y2))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     public bool IsNearJunction(GraphConnection connection, IReadOnlyList<GraphLine> lines)
     {
@@ -1512,7 +1535,7 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
         }
     }
 
-    private bool IsClear(GraphConnection connection, IEnumerable<GraphLine> lines, bool isContained)
+    private bool IsClear(GraphConnection connection, IEnumerable<GraphLine> lines, bool isContained, bool isKeptInside)
     {
         if (!NodesById.TryGetValue(connection.Source, out var source) || !NodesById.TryGetValue(connection.Target, out var target))
         {
@@ -1538,7 +1561,7 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
             areas.AddRange(ArrowAreas);
         }
 
-        var inner = GetInner(source, target);
+        var inner = isKeptInside ? GetInner(source, target) : null;
 
         if (lines is List<GraphLine> list)
         {
@@ -1651,8 +1674,37 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
                               ReadOnlySpan<(double X, double Y)> terminals,
                               out int crossings,
                               bool isEnforced = false)
+        => GetPenalty(link,
+                      Flow.IsData(link.Source, link.Target),
+                      crossingCost,
+                      x1,
+                      y1,
+                      x2,
+                      y2,
+                      isTurning,
+                      terminals,
+                      (-1, -1),
+                      out crossings,
+                      out _,
+                      isEnforced);
+
+    private double GetPenalty(in LinkKey link,
+                              bool isData,
+                              double crossingCost,
+                              double x1,
+                              double y1,
+                              double x2,
+                              double y2,
+                              bool isTurning,
+                              ReadOnlySpan<(double X, double Y)> terminals,
+                              (int Parallel, int Across) starts,
+                              out int crossings,
+                              out bool isTurnSensitive,
+                              bool isEnforced)
     {
         crossings = 0;
+
+        isTurnSensitive = false;
 
         var isHorizontal = Math.Abs(y1 - y2) < Tolerance;
 
@@ -1666,11 +1718,11 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
         var penalty = 0d;
 
-        var isData = Flow.IsData(link.Source, link.Target);
+        var range = ParallelRange;
 
-        var range = Flow.HasData ? 2 * LaneGap : LaneGap;
+        var parallelStart = starts.Parallel >= 0 ? starts.Parallel : FindFirst(parallel, at - range, isHorizontal);
 
-        for (var index = FindFirst(parallel, at - range, isHorizontal); index < parallel.Length; index++)
+        for (var index = parallelStart; index < parallel.Length; index++)
         {
             ref readonly var routed = ref parallel[index];
 
@@ -1697,9 +1749,10 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
                 continue;
             }
 
-            var isMixed = !isOwn && routed.IsLink && isData != Flow.IsData(routed.Connection.Source, routed.Connection.Target);
-
-            var cost = isOwn ? NearbyCost : distance <= 1 ? OverlapCost : distance < LaneGap ? NearbyCost : isMixed ? MixedNearbyCost : 0;
+            var cost = isOwn ? NearbyCost
+                       : distance <= 1 ? OverlapCost
+                       : distance < LaneGap ? NearbyCost
+                       : IsMixed(routed, isData) ? MixedNearbyCost : 0;
 
             var (start, end) = isHorizontal ? GetSpan(line.X1, line.X2) : GetSpan(line.Y1, line.Y2);
 
@@ -1740,7 +1793,9 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
         var across = CollectionsMarshal.AsSpan(isHorizontal ? VerticalLines : HorizontalLines);
 
-        for (var index = FindFirst(across, low + Tolerance, !isHorizontal); index < across.Length; index++)
+        var acrossStart = starts.Across >= 0 ? starts.Across : FindFirst(across, low + Tolerance, !isHorizontal);
+
+        for (var index = acrossStart; index < across.Length; index++)
         {
             ref readonly var routed = ref across[index];
 
@@ -1775,6 +1830,8 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
             var (startLead, endLead) = GetEndLeads(routed);
 
+            isTurnSensitive |= Math.Abs(position - from) < Lead;
+
             var isClear = at > start + startLead
                           && at < end - endLead
                           && !(isTurning && Math.Abs(position - from) < Lead)
@@ -1792,6 +1849,9 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
         return penalty;
     }
+
+    private bool IsMixed(in RoutedLine routed, bool isData)
+        => routed.IsLink && isData != Flow.IsData(routed.Connection.Source, routed.Connection.Target);
 
     private bool IsInStalk(in RoutedLine routed, double x, double clearance)
     {
@@ -2119,6 +2179,33 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
             VerticalBlocked = router.Buffer.VerticalBlocked;
 
+            IsData = router.Flow.IsData(link.Source, link.Target);
+
+            router.Buffer.RowStarts = GetSized(router.Buffer.RowStarts, Ys.Length);
+
+            router.Buffer.ColumnStarts = GetSized(router.Buffer.ColumnStarts, Xs.Length);
+
+            RowStarts = router.Buffer.RowStarts;
+
+            ColumnStarts = router.Buffer.ColumnStarts;
+
+            SetLineStarts();
+
+            HasValueTracks = !ValueTracks.IsEmpty;
+
+            router.Buffer.RowTracks = GetSized(router.Buffer.RowTracks, Ys.Length);
+
+            router.Buffer.ColumnTracks = GetSized(router.Buffer.ColumnTracks, Xs.Length);
+
+            RowTracks = router.Buffer.RowTracks;
+
+            ColumnTracks = router.Buffer.ColumnTracks;
+
+            if (HasValueTracks)
+            {
+                SetValueTracks();
+            }
+
             foreach (var obstacle in Obstacles)
             {
                 Block(obstacle);
@@ -2159,6 +2246,8 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
                 EndCells.TryAdd(GetCell(Ends[index].Column, Ends[index].Row), index);
             }
 
+            EndCellBounds = GetEndCellBounds();
+
             if (Ends.Count > 0)
             {
                 EndBounds = GetEndBounds();
@@ -2197,6 +2286,20 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
         private GraphArea EndBounds { get; }
 
+        private (int Left, int Top, int Right, int Bottom) EndCellBounds { get; }
+
+        private bool IsData { get; }
+
+        private bool HasValueTracks { get; }
+
+        private (int Parallel, int Across)[] RowStarts { get; }
+
+        private (int Parallel, int Across)[] ColumnStarts { get; }
+
+        private List<(double Low, double High)>?[] RowTracks { get; }
+
+        private List<(double Low, double High)>?[] ColumnTracks { get; }
+
         public Found? Search()
         {
             if (Starts.Count == 0 || Ends.Count == 0)
@@ -2211,6 +2314,10 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
             var queue = Router.Buffer.Queue;
 
             queue.Clear();
+
+            Router.Buffer.CellPenalties.Clear();
+
+            Router.Buffer.MovePenalties.Clear();
 
             for (var index = 0; index < Starts.Count; index++)
             {
@@ -2254,10 +2361,12 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
                 var (column, row, direction) = GetParts(state);
 
-                if (EndCells.TryGetValue(GetCell(column, row), out var found))
+                if (IsEndCell(column, row, out var found))
                 {
                     return Build(state, states, Ends[found]);
                 }
+
+                var slots = GetPenaltySlots(GetCell(column, row));
 
                 for (var move = 0; move < MoveCount; move++)
                 {
@@ -2268,7 +2377,7 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
                     var length = Math.Abs(Xs[nextColumn] - Xs[column]) + Math.Abs(Ys[nextRow] - Ys[row]);
 
-                    var penalty = GetPenalty(Xs[column], Ys[row], Xs[nextColumn], Ys[nextRow], moveDirection != direction, isEnforced);
+                    var penalty = GetMovePenalty(column, row, nextColumn, nextRow, moveDirection != direction, isEnforced, slots + move);
 
                     if (double.IsPositiveInfinity(penalty))
                     {
@@ -2277,7 +2386,7 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
                     var next = GetState(nextColumn, nextRow, moveDirection);
 
-                    var isEnd = EndCells.TryGetValue(GetCell(nextColumn, nextRow), out var end);
+                    var isEnd = IsEndCell(nextColumn, nextRow, out var end);
 
                     var isTurnedEnd = isEnd && Ends[end].PortSide is not null && Ends[end].Direction != moveDirection;
 
@@ -2313,8 +2422,9 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
                   + Math.Abs(Ys[row] - port.EdgeY)
                   + GetPenalty(Xs[column], Ys[row], port.EdgeX, port.EdgeY, false);
 
-        private double GetPenalty(double x1, double y1, double x2, double y2, bool isTurning, bool isEnforced = false)
+        private double GetPenalty(double x1, double y1, double x2, double y2, bool isTurning)
             => Router.GetPenalty(Link,
+                                 IsData,
                                  Attempt.AttemptCrossingCost,
                                  x1,
                                  y1,
@@ -2322,9 +2432,137 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
                                  y2,
                                  isTurning,
                                  CollectionsMarshal.AsSpan(Terminals),
+                                 (-1, -1),
                                  out _,
-                                 isEnforced)
+                                 out _,
+                                 false)
                + ValueTracks.GetTravelCost(x1, y1, x2, y2);
+
+        private double GetMovePenalty(int column, int row, int nextColumn, int nextRow, bool isTurning, bool isEnforced, int slot)
+        {
+            var penalties = Router.Buffer.MovePenalties;
+
+            if (!double.IsNaN(penalties[slot]))
+            {
+                return penalties[slot];
+            }
+
+            var isHorizontal = row == nextRow;
+
+            var starts = isHorizontal
+                ? (RowStarts[row].Parallel, ColumnStarts[Math.Min(column, nextColumn)].Across)
+                : (ColumnStarts[column].Parallel, RowStarts[Math.Min(row, nextRow)].Across);
+
+            var (x1, y1, x2, y2) = (Xs[column], Ys[row], Xs[nextColumn], Ys[nextRow]);
+
+            var penalty = Router.GetPenalty(Link,
+                                            IsData,
+                                            Attempt.AttemptCrossingCost,
+                                            x1,
+                                            y1,
+                                            x2,
+                                            y2,
+                                            isTurning,
+                                            CollectionsMarshal.AsSpan(Terminals),
+                                            starts,
+                                            out _,
+                                            out var isTurnSensitive,
+                                            isEnforced);
+
+            if (HasValueTracks)
+            {
+                var (low, high) = isHorizontal ? GetSpan(x1, x2) : GetSpan(y1, y2);
+
+                penalty += GraphLaneMap.GetTravelCost(low, high, isHorizontal ? RowTracks[row] : ColumnTracks[column]);
+            }
+
+            if (!isTurnSensitive)
+            {
+                penalties[slot] = penalty;
+            }
+
+            return penalty;
+        }
+
+        private int GetPenaltySlots(int cell)
+        {
+            var penalties = Router.Buffer.MovePenalties;
+
+            ref var slots = ref CollectionsMarshal.GetValueRefOrAddDefault(Router.Buffer.CellPenalties, cell, out var exists);
+
+            if (!exists)
+            {
+                slots = penalties.Count;
+
+                for (var move = 0; move < MoveCount; move++)
+                {
+                    penalties.Add(double.NaN);
+                }
+            }
+
+            return slots;
+        }
+
+        private bool IsEndCell(int column, int row, out int end)
+        {
+            var (left, top, right, bottom) = EndCellBounds;
+
+            if (column < left || column > right || row < top || row > bottom)
+            {
+                end = -1;
+
+                return false;
+            }
+
+            return EndCells.TryGetValue(GetCell(column, row), out end);
+        }
+
+        private (int Left, int Top, int Right, int Bottom) GetEndCellBounds()
+        {
+            var (left, top, right, bottom) = (int.MaxValue, int.MaxValue, -1, -1);
+
+            foreach (var end in Ends)
+            {
+                (left, top) = (Math.Min(left, end.Column), Math.Min(top, end.Row));
+
+                (right, bottom) = (Math.Max(right, end.Column), Math.Max(bottom, end.Row));
+            }
+
+            return (left, top, right, bottom);
+        }
+
+        private void SetLineStarts()
+        {
+            var range = Router.ParallelRange;
+
+            var horizontals = CollectionsMarshal.AsSpan(Router.HorizontalLines);
+
+            var verticals = CollectionsMarshal.AsSpan(Router.VerticalLines);
+
+            for (var row = 0; row < Ys.Length; row++)
+            {
+                RowStarts[row] = (FindFirst(horizontals, Ys[row] - range, true), FindFirst(horizontals, Ys[row] + Tolerance, true));
+            }
+
+            for (var column = 0; column < Xs.Length; column++)
+            {
+                ColumnStarts[column] = (FindFirst(verticals, Xs[column] - range, false),
+                                        FindFirst(verticals, Xs[column] + Tolerance, false));
+            }
+        }
+
+        private void SetValueTracks()
+        {
+            for (var row = 0; row < Ys.Length; row++)
+            {
+                RowTracks[row] = ValueTracks.GetRuns(true, Ys[row]);
+            }
+
+            for (var column = 0; column < Xs.Length; column++)
+            {
+                ColumnTracks[column] = ValueTracks.GetRuns(false, Xs[column]);
+            }
+        }
 
         private static double[] GetCoordinates(List<double> values, double low, double high)
         {
@@ -2636,6 +2874,8 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
             return new GraphArea(left, top, right, bottom);
         }
+
+        private static T[] GetSized<T>(T[] buffer, int count) => buffer.Length < count ? new T[Math.Max(count, 2 * buffer.Length)] : buffer;
 
         private static bool[] GetCleared(bool[] buffer, int count)
         {

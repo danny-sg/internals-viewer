@@ -9,6 +9,8 @@ internal sealed class GraphLaneMap
 
     public IEnumerable<double> Rows => Horizontal.Keys;
 
+    public bool IsEmpty => Horizontal.Count == 0 && Vertical.Count == 0;
+
     private Dictionary<double, List<(double Low, double High)>> Horizontal { get; } = [];
 
     private Dictionary<double, List<(double Low, double High)>> Vertical { get; } = [];
@@ -46,20 +48,11 @@ internal sealed class GraphLaneMap
         }
     }
 
-    public double GetTravelCost(double x1, double y1, double x2, double y2)
+    public static double GetTravelCost(double low, double high, List<(double Low, double High)>? runs)
     {
-        if (Horizontal.Count == 0 && Vertical.Count == 0)
-        {
-            return 0;
-        }
-
-        var horizontal = Math.Abs(y1 - y2) < Tolerance;
-
-        var (low, high) = horizontal ? GetSpan(x1, x2) : GetSpan(y1, y2);
-
         var followed = 0d;
 
-        if ((horizontal ? Horizontal : Vertical).TryGetValue(horizontal ? y1 : x1, out var runs))
+        if (runs is not null)
         {
             foreach (var run in runs)
             {
@@ -69,4 +62,21 @@ internal sealed class GraphLaneMap
 
         return (high - low - followed) / 2;
     }
+
+    public double GetTravelCost(double x1, double y1, double x2, double y2)
+    {
+        if (IsEmpty)
+        {
+            return 0;
+        }
+
+        var horizontal = Math.Abs(y1 - y2) < Tolerance;
+
+        var (low, high) = horizontal ? GetSpan(x1, x2) : GetSpan(y1, y2);
+
+        return GetTravelCost(low, high, GetRuns(horizontal, horizontal ? y1 : x1));
+    }
+
+    public List<(double Low, double High)>? GetRuns(bool isHorizontal, double at)
+        => (isHorizontal ? Horizontal : Vertical).GetValueOrDefault(at);
 }

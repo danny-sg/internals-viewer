@@ -321,11 +321,17 @@ Version|All
 #     a call to Function that returns Return Value, in hex, writes nothing, so it is not a Fill, such as the fetch that
 #     finds a rowset has no more rows. The fill before it stays the latest.
 # Local|<Owner Class>|<Field>|<Class>
-#     a Class object on the stack shows as Field of an Owner Class object, such as the search a b-tree manager's seek
-#     fills in. The object is found from the call log, as the object a method of Class is called on while a method of the
-#     Owner Class object runs. Field holds it until the call it lives in returns. Its values then clear, so its short
-#     lived values show only while stepping through that call or stopped at a breakpoint. It is shown inside the box of
-#     the Owner Class object, as an Embed field is, and starts on.
+# Local|<Owner Class>|<Field>|<Class>|<Owner Function Pattern>
+#     a Class object shows as Field of an Owner Class object while the owner works with it, such as the search a b-tree
+#     manager's seek fills in on the stack. The object is found from the call log, as the object a method of Class is
+#     called on, or a Class object a call takes as an argument, while a method of the Owner Class object runs. A Class
+#     object a call passes back through a reference argument counts from when that call returns, such as the row a fetch
+#     by key is handed before it copies the row's columns out. With Owner Function Pattern only the owner's methods that
+#     match it count, such as the fetch of a row by its key. Field holds an object on the stack until the call it lives
+#     in returns, and any other object until the owner's method returns. Its values then clear, so its short lived
+#     values show only while stepping through that call or stopped at a breakpoint. It is shown inside the box of the
+#     Owner Class object, as an Embed field is, and starts on. Where a field of another box also leads to the object,
+#     the object stays in that box and Field is connected to it. Patterns are written as for Node lines.
 # Call|<Class>|<Field>|<Function>
 #     names the box a call of Function made on a Class object shows as. Without the line the box takes the method's
 #     name as it is, such as GetRow. Every method of the class seen in the run is listed under Calls in the object's
@@ -489,20 +495,22 @@ Version|All
 #     a Class object inserts the rows it is given into the sort of the iterator it belongs to, such as the row a sort's
 #     push executor writes. The record pages of that sort take their values from the columns it writes, so a value read
 #     back out of the sort leads to where it was inserted from.
-# Record|<Class>|<Field>|<Slot Field>
+# Record|<Class>|<Field>|<Slot Field>|<Name>
 #     Field of a Class object points at a record on a buffer pool page, such as the row a rowset is on. The box shows the
 #     record as page and slot, as a value it refers to. Slot Field is optional: with it, Field points at the page's
-#     buffer and Slot Field holds the slot, such as a heap row. When the object that holds the row has filled memory, the
+#     buffer and Slot Field holds the slot, such as a heap row. Name is optional and names the row the record shows in,
+#     Record when it is left out. When the object that holds the row has filled memory, the
 #     record is read where it last did, so it is the record those values came from.
 #     The holder's pointer to the row is read there too, so a rowset that lets its row go once its scan ends still leads
 #     to the row its last values came from.
-# Probe|<Class>|<Function Pattern>
-#     while a call of a function matching Function Pattern runs inside a call on a Class object, the box shows the record
-#     that call last read on a buffer pool page as a Probe row after its Record row, as page and slot, such as each row a
-#     b-tree search compares its key with on its way to the row it wants. The row clears once the call returns. A box
-#     whose calls read no record during the run, such as when the run captured no page reads, has no Probe row. A call
-#     inside a call on another object whose class has a Probe line for the same function shows on that object only, such
-#     as the descent a b-tree manager makes for its index session. Patterns are written as for Node lines.
+# Probe|<Class>|<Function Pattern>|<Name>
+#     while a call of a function matching Function Pattern runs inside a call on a Class object, the box shows the
+#     record that call last read on a buffer pool page as a row named Name after its Record row, as page and slot, such
+#     as each row a b-tree search compares its key with on its way to the row it wants. The row clears once the call
+#     returns. A box whose calls read no record during the run, such as when the run captured no page reads, has no
+#     Probe row. A call inside a call on another object whose class has a Probe line for the same function shows on that
+#     object only, such as the descent a b-tree manager makes for its index session. Patterns are written as for Node
+#     lines. Name is optional, Probe when it is left out.
 # Hash Row|<Class>|<Field>
 #     Field of a Class object points at the field of a hash table that holds the partition it reads, such as a column of
 #     the hash table reading the matched row. Its value comes from the row that partition is on, and the workfile page
@@ -802,7 +810,7 @@ Field|IndexDataSetSession|Row Scanner|Own,Right,Container
 Field|IndexDataSetSession|Current Row|Origin,Optional
 Field|IndexDataSetSession|Predicate Result|Property
 Field|IndexDataSetSession|Row Factory|Embed,Optional
-Field|IndexDataSetSession|Lookup Row|Own,Right,Container,Origin,Embed
+Field|IndexDataSetSession|Row|Own,Right,Container,Embed
 Field|IndexDataSetSession|Key Range|Own,Right,Container,Origin
 Field|IndexDataSetSession|B-Tree Manager|Own,Right,Container
 Field|IndexRowScanner|Row|Embed,Container
@@ -827,13 +835,14 @@ Field|OperatorEstimate|Table Cardinality|Property
 Field|OperatorEstimate|Estimated Rows Read|Property
 Field|PageContext|Buffer Descriptor|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
+Field|HPageHandle|Page Handle|Own,Right,Container,Embed
 Field|PageHandle|Buffer Descriptor|Own,Right,Container,Origin,Embed
 Field|PageRef|Buffer Descriptor|Embed
 Field|RowContext|Slot|Link
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
 Field|RowsetNewSS|Predicate|Collapse,Container
-Field|RowsetNewSS|Row|Own,Container
+Field|RowsetNewSS|Row|Own,Container,Origin,Optional
 Field|RowsetNewSS|First Accessor|Optional
 Field|RowsetNewSS|Last Accessor|Optional
 Field|RowsetSorted|Sort Descriptor|Own,Container
@@ -899,6 +908,7 @@ Current Call|IndexDataSetSession
 Current Call|HeapDataSetSession
 Current Call|IndexRowScanner
 Current Call|HeapRowScanner
+Current Call|CValSetRange
 Summary|CQueryScan
 Summary|CQScanProfileNew
 Summary|CQScanLightProfileNew
@@ -933,6 +943,9 @@ Parameter|CQScan*::GetRow|Return|Return Value|{0:int:names[0=Row;265926=End Of R
 Parameter|CQScan*::GetRowWithPrefetch|2|Row Handle
 Parameter|CQScan*::GetRowWithPrefetch|Return|Return Value|{0:int:names[0=Row;265926=End Of Rowset]}
 Local|BTreeMgr|Page Reference|PageRef
+Local|IndexDataSetSession|Page Context|PageContext|IndexDataSetSession::GetRowByKeyValue
+Local|IndexDataSetSession|Page Handle|HPageHandle|IndexDataSetSession::GetRowByKeyValue
+Local|IndexDataSetSession|Fetched Row|BTreeRow|IndexDataSetSession::FetchRowByKeyValueInternal
 Call|BTreeMgr|Seek|BTreeMgr::Seek
 Parameter|BTreeMgr::Seek|1|Bindings
 Parameter|BTreeMgr::Seek|2|Seek Option
@@ -1015,9 +1028,9 @@ Read|CValSSInRow|Record
 Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
 Record|HeapFragment|Buffer|Slot
-Record|BTreeMgr|Buffer Descriptor|Slot
-Probe|BTreeMgr|PageRef::SearchPage
-Probe|IndexDataSetSession|PageRef::SearchPage
+Record|BTreeMgr|Buffer Descriptor|Slot|Non-Leaf Record
+Probe|BTreeMgr|PageRef::SearchPage|Non-Leaf Search
+Probe|IndexDataSetSession|PageRef::SearchPage|Leaf Search
 Record|RowsetSorted|Row
 Record|RowsetTopN|Row
 Hash Row|CValHash|Partition

@@ -608,8 +608,12 @@ that finds the buffer in use by another layout searches with a buffer of its own
 3. **Order** routes between rows of the same two boxes into row order.
 4. **Shift** inner stretches 6 px at a time, keeping arms of at least 12 px. Only a strictly better result is kept.
 5. **Straighten** steps, keeping arms of at least 12 px, or an end lead at the ends of the route. Routes in one window move together.
-6. **Extend leads** (data only). A short arrowhead lead is pushed out, if no new crossing comes of it.
-7. **Assign lanes.** Use the same channels between boxes that were used to reserve space. Tracks start one lane beyond the low wall's
+6. **Uncross ends.** Two routes that end on the same edge of a box and cross each other swap their ends on that edge, so the one
+   heading left takes the left end. The swap is kept only if the moved ends are clear and the result is better. A route that was
+   already outside the inner area of its container may stay outside it, and a crossing near a junction that a route already had may
+   stay.
+7. **Extend leads** (data only). A short arrowhead lead is pushed out, if no new crossing comes of it.
+8. **Assign lanes.** Use the same channels between boxes that were used to reserve space. Tracks start one lane beyond the low wall's
    clearance and repeat every 12 px. Place movable stretches next to earlier parallel stretches, preferring a common source or target
    value, then an endpoint node, then an enclosing container. When value IDs are absent, matching property rows stand in for them.
    A move must preserve clearance, not add crossings, and not increase the existing route cost. Labelled stretches and shared junctions stay put.

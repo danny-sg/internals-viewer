@@ -519,10 +519,25 @@ public class TraceTreeDefinitionTests
     }
 
     [Theory]
-    [InlineData("Record|TestObject|Row", "Row", null)]
-    [InlineData("Record|TestObject|Buffer|Slot", "Buffer", "Slot")]
-    public void A_Record_Line_Names_The_Field_That_Leads_To_The_Record_And_Can_Name_Its_Slot(string line, string field, string? slot)
-        => Assert.Equal(new TraceTreeDefinition.RecordRule(field, slot), Rules(line).GetRecord(["TestObject"]));
+    [InlineData("Record|TestObject|Row", "Row", null, null)]
+    [InlineData("Record|TestObject|Buffer|Slot", "Buffer", "Slot", null)]
+    [InlineData("Record|TestObject|Buffer|Slot|Non-Leaf Record", "Buffer", "Slot", "Non-Leaf Record")]
+    [InlineData("Record|TestObject|Row||Row Record", "Row", null, "Row Record")]
+    public void A_Record_Line_Names_The_Field_That_Leads_To_The_Record_And_Can_Name_Its_Slot_And_Its_Row(string line,
+                                                                                                    string field,
+                                                                                                    string? slot,
+                                                                                                    string? name)
+        => Assert.Equal(new TraceTreeDefinition.RecordRule(field, slot, name), Rules(line).GetRecord(["TestObject"]));
+
+    [Theory]
+    [InlineData("Probe|TestObject|PageRef::SearchPage", null)]
+    [InlineData("Probe|TestObject|PageRef::SearchPage|Leaf Search", "Leaf Search")]
+    public void A_Probe_Line_Names_The_Function_It_Follows_And_Can_Name_Its_Row(string line, string? name)
+    {
+        var probe = Rules(line).GetProbe(["TestObject"]);
+
+        Assert.Equal(("PageRef::SearchPage", name), (probe?.Function.Text, probe?.Name));
+    }
 
     [Fact]
     public void A_Sends_To_Line_Makes_Its_Class_A_Sender()
@@ -627,6 +642,19 @@ public class TraceTreeDefinitionTests
                      (definition.Locals.Single(),
                       definition.GetLocal(["TestDerivedManager", "TestManager"], "Search") is not null,
                       definition.GetLocal(["TestDerivedManager"], "Search") is not null));
+    }
+
+    [Fact]
+    public void A_Local_Line_Can_Count_Only_The_Owner_Methods_That_Match_A_Pattern()
+    {
+        var definition = Rules("Local|TestSession|Page Context|TestPageContext|TestSession::Fetch*", "Local|TestManager|Search|TestSearch");
+
+        var pattern = definition.Locals.Single(l => l.Field == "Page Context").OwnerFunction!.Value;
+
+        Assert.Equal((true, false, true),
+                     (pattern.Matches("TestSession::FetchRow"),
+                      pattern.Matches("TestSession::ScanRows"),
+                      definition.Locals.Single(l => l.Field == "Search").OwnerFunction is null));
     }
 
     [Theory]

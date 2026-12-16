@@ -1,5 +1,6 @@
 ﻿using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using InternalsViewer.Internals.Engine.Database;
 using InternalsViewer.Internals.Engine.Pages.Enums;
 using InternalsViewer.Internals.Engine.Records;
@@ -159,7 +160,43 @@ public class IndexServiceTests(ITestOutputHelper testOutput)
         Assert.Equal(3, reported.Last());
     }
 
-    private static DatabaseSource CreateDatabase(Dictionary<PageAddress, byte[]> pages)
+    [Fact]
+    public async Task Reports_Progress_At_Most_Once_Per_Interval()
+    {
+        var leaves = Enumerable.Range(1, 48).Select(i => new PageAddress(1, 1000 + i)).ToArray();
+
+        var pages = new Dictionary<PageAddress, byte[]>
+        {
+            [Root] = CreatePage(PageType.Index, 1, PageAddress.Empty, PageAddress.Empty, leaves)
+        };
+
+        foreach (var leaf in leaves)
+        {
+            pages[leaf] = CreatePage(PageType.Data, 0, PageAddress.Empty, PageAddress.Empty, []);
+        }
+
+        var reported = new ConcurrentQueue<int>();
+
+        var progress = new Mock<IProgress<int>>();
+
+        progress.Setup(p => p.Report(It.IsAny<int>())).Callback((int count) => reported.Enqueue(count));
+
+        var service = new IndexService(TestLogger.GetLogger<IndexService>(TestOutput));
+
+        var start = Stopwatch.GetTimestamp();
+
+        await service.GetNodes(CreateDatabase(pages, TimeSpan.FromMilliseconds(50)),
+                               Root,
+                               CancellationToken.None,
+                               progress.Object);
+
+        var elapsed = Stopwatch.GetElapsedTime(start);
+
+        Assert.InRange(reported.Count, 2, (int)(elapsed / service.ProgressReportInterval) + 1);
+        Assert.Equal(leaves.Length + 1, reported.Last());
+    }
+
+    private static DatabaseSource CreateDatabase(Dictionary<PageAddress, byte[]> pages, TimeSpan readDelay = default)
     {
         var reader = new Mock<IPageReader>();
 
@@ -167,11 +204,11 @@ public class IndexServiceTests(ITestOutputHelper testOutput)
                                      It.IsAny<PageAddress>(),
                                      It.IsAny<byte[]>(),
                                      It.IsAny<CancellationToken>()))
-              .Returns((string _, PageAddress pageAddress, byte[] buffer, CancellationToken _) =>
+              .Returns(async (string _, PageAddress pageAddress, byte[] buffer, CancellationToken _) =>
               {
-                  pages[pageAddress].CopyTo(buffer, 0);
+                  await Task.Delay(readDelay);
 
-                  return Task.CompletedTask;
+                  pages[pageAddress].CopyTo(buffer, 0);
               });
 
         var connection = new Mock<IConnectionType>();

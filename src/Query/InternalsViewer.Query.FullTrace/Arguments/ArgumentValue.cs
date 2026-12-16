@@ -46,6 +46,7 @@ public static class ArgumentValue
         ["LatchBase::LatchClass"] = new(GetEnumNames<LatchClass>),
         ["BTreeMgr::VR_STATUS"] = new(GetEnumNames<BTreeRootStatus>),
         ["BTreeMgr::BTREE_SEEK_OPTION"] = new(GetEnumNames<BTreeSeekOption>),
+        ["BTreeMgr::SeekRetCode"] = new(GetEnumNames<BTreeSeekResult>),
         ["LCK_MODE"] = new(GetEnumNames<LockMode>),
         ["LCK_RESULT"] = new(GetEnumNames<LockResult>),
         ["LockRes::LockResourceType"] = new(GetEnumNames<LockResourceType>),
@@ -127,6 +128,20 @@ public static class ArgumentValue
     public static bool IsPointer(string type) => type.TrimEnd() is { Length: > 0 } trimmed && trimmed[^1] is '*' or '&';
 
     public static string? GetPointeeClass(ReadOnlySpan<char> type) => GetPointeeClass(type, null);
+
+    public static string? GetPointerReferenceClass(ReadOnlySpan<char> type)
+    {
+        var trimmed = type.TrimEnd();
+
+        if (trimmed.IsEmpty || trimmed[^1] != '&')
+        {
+            return null;
+        }
+
+        var pointer = trimmed[..^1].TrimEnd();
+
+        return pointer is [.., '*'] ? GetPointeeClass(pointer) : null;
+    }
 
     public static bool IsClassPointer(ReadOnlySpan<char> type)
     {

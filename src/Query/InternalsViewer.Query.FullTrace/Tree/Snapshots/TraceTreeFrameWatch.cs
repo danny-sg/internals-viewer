@@ -12,6 +12,8 @@ public sealed record TraceTreeFrameWatch(string Field, List<ulong> Owners)
 
     public string? ReturnField { get; init; }
 
+    public string? ParameterField { get; init; }
+
     public TraceTreeCallPoint CallPoint { get; init; }
 
     public string? ProbeClass { get; init; }

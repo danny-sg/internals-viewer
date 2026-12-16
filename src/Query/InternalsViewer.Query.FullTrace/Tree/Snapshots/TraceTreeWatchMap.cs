@@ -102,7 +102,11 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
     {
         var frame = called.Function is null
             ? called
-            : called with { CallPoint = field == called.ReturnField ? TraceTreeCallPoint.Return : TraceTreeCallPoint.Start };
+            : called with
+            {
+                CallPoint = field == called.ReturnField ? TraceTreeCallPoint.Return : TraceTreeCallPoint.Start,
+                ParameterField = field
+            };
 
         var watches = GetValueWatches(owner, field, -1);
 

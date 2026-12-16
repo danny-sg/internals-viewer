@@ -492,9 +492,12 @@ internal sealed partial class GraphLinkRefiner(GraphLinkLayout links,
 
     private (List<GraphLinkRoute> Placed, bool IsReplaced) TryReplace(List<GraphLinkRoute> targetRoutes,
                                                                       Func<GraphLinkRoute, int, GraphLinkRoute?> getNext,
-                                                                      bool isFewerCrossingsRequired = false)
+                                                                      bool isFewerCrossingsRequired = false,
+                                                                      bool isNearJunctionKept = false)
     {
         var before = GetCost(targetRoutes);
+
+        var wasNear = isNearJunctionKept ? targetRoutes.ConvertAll(r => Router.IsNearJunction(r.Connection, r.Lines)) : null;
 
         foreach (var route in targetRoutes)
         {
@@ -521,7 +524,7 @@ internal sealed partial class GraphLinkRefiner(GraphLinkLayout links,
             && (isFewerCrossingsRequired
                     ? after.Crossings < before.Crossings
                     : IsBetter(after.Crossings, after.Total, before.Crossings, before.Total))
-            && added.TrueForAll(r => !Router.IsNearJunction(r.Connection, r.Lines)))
+            && IsClearOfJunctions(added, wasNear))
         {
             foreach (var (route, next) in targetRoutes.Zip(added))
             {
@@ -542,6 +545,19 @@ internal sealed partial class GraphLinkRefiner(GraphLinkLayout links,
         }
 
         return (targetRoutes, false);
+    }
+
+    private bool IsClearOfJunctions(List<GraphLinkRoute> added, List<bool>? wasNear)
+    {
+        for (var index = 0; index < added.Count; index++)
+        {
+            if (wasNear?[index] != true && Router.IsNearJunction(added[index].Connection, added[index].Lines))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsBetter(int crossings, double cost, int bestCrossings, double bestCost)

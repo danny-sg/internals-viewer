@@ -87,6 +87,11 @@ public static class PlanOutputValueReader
                 : DataConverter.BinaryToString(BitConverter.GetBytes(variant.Value), sqlType, precision, scale);
         }
 
+        if (variant.Length > int.MaxValue)
+        {
+            return null;
+        }
+
         var data = new byte[Math.Min((int)variant.Length, MaximumLength)];
 
         return memory.Read(variant.Value, data) == data.Length ? DataConverter.BinaryToString(data, sqlType, precision, scale) : null;

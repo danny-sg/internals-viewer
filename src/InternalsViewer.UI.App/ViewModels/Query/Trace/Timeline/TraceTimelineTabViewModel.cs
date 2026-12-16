@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
+using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
@@ -454,6 +455,11 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
                                         () => OpenHashTable(group, location?.Partition ?? -1, location?.Bucket ?? -1, isBelowPlan: false)));
         }
 
+        if (GetObjectMemory(target) is var (block, address, position))
+        {
+            items.Add(new TraceMenuItem("Memory View", () => OpenMemory(block, address, position)));
+        }
+
         foreach (var contributor in Query.MenuContributors)
         {
             contributor.AddItems(items, target, this);
@@ -801,6 +807,20 @@ public sealed partial class TraceTimelineTabViewModel : ObservableObject, ITrace
         => MemoryDocuments.FirstOrDefault(d => d.Key == GetMemoryKey(block) && d.Content is PlayheadMemoryViewModel { IsSnapshot: false });
 
     private static string GetMemoryKey(int block) => $"Memory{block}";
+
+    private (int Block, ulong Address, TracePosition Position)? GetObjectMemory(TraceMenuTarget target)
+    {
+        if (target.Node is not { Frame.Function.ClassName.Length: > 0 } node
+            || Query.TraceStore?.GetCall(node, target.CallIndex) is not { } call
+            || call.GetValue(ArgumentLayout.ThisSlot) is not ({ } address and not 0))
+        {
+            return null;
+        }
+
+        var block = Query.MemoryHistory.GetBlock(address, call.FromPosition);
+
+        return block >= 0 ? (block, address, call.FromPosition) : null;
+    }
 
     private PlayheadMemoryViewModel? CreateMemory(int block, ulong address, TracePosition position)
     {

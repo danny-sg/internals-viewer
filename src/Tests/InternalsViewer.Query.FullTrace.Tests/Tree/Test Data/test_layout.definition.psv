@@ -215,7 +215,7 @@ TestIndexSession|B-Tree Manager|0x338|8|*TestBTreeManager||
 TestIndexSession|Row Scanner|0x340|8|*TestIndexRowScanner||
 TestIndexSession|Active Row Scanner|0x350|8|*TestIndexRowScanner||
 TestIndexSession|Current Row|0x360|8|*TestIndexRow||
-TestIndexSession|Lookup Row|0x3B8|8|*TestIndexRow||
+TestIndexSession|Row|0x3B8|8|*TestIndexRow||
 TestIndexSession|Key Range|0x3C8|8|*TestKeyRange||
 Size|TestIndexRowScanner|0xD78
 TestIndexRowScanner|Key Range|0x58|8|*TestKeyRange||

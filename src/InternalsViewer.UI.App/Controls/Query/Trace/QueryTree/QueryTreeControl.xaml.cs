@@ -243,8 +243,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
     private QueryTreeFlow Flow { get; set; } = QueryTreeFlow.Empty;
 
-    private Dictionary<(long Source, int Row, long Target, int TargetRow),
-                       (HighlightFade Fade, bool IsActual, bool IsCopy)> FlowFades { get; } = [];
+    private Dictionary<(long Source, int Row, long Target, int TargetRow), QueryTreeFlash> FlowFades { get; } = [];
 
     private HashSet<(long Source, int Row, long Target, int TargetRow)> FlowKeys { get; set; } = [];
 
@@ -1029,9 +1028,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             {
                 var fade = FlowFades.TryGetValue(key, out var lit) ? lit.Fade : new HighlightFade();
 
-                fade.Light(now);
-
-                FlowFades[key] = (fade, updated.IsActual(connection), isCopyHit);
+                FlowFades[key] = QueryTreeFlash.Light(fade, connection, updated, Flow, isCopyHit, now);
             }
             else if (FlowFades.TryGetValue(key, out var faded))
             {

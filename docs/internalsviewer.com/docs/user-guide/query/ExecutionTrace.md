@@ -46,7 +46,7 @@ Drag the side of a box to change its width, and **Reset Width** on its right-cli
 
 ## Calls
 
-**Calls** in the tab strip, or **View > Calls**, adds a Current Call bar under the header of the boxes for the objects that run code, such as the statement, the iterators, the rowsets, the data set sessions and the row scanners. The bar names the method running on the object at the playhead, such as **GetRow**. When one method calls another on the same object it shows the chain, such as **Seek › HandleRoot**. It takes the colour of the call's category on the Trace Timeline and turns grey while nothing is running on the object. A method still shows at the point it returns. **Current Call** on a box's field menu turns the bar on or off for that box alone. A box for an object that never runs a method of its own has no bar.
+**Calls** in the tab strip, or **View > Calls**, adds a Current Call bar under the header of the boxes for the objects that run code, such as the statement, the iterators, the rowsets, the data set sessions, the row scanners and the range operands of a seek's program. The bar names the method running on the object at the playhead, such as **GetRow**. When one method calls another on the same object it shows the chain, such as **Seek › HandleRoot**. It takes the colour of the call's category on the Trace Timeline and turns grey while nothing is running on the object. A method still shows at the point it returns. **Current Call** on a box's field menu turns the bar on or off for that box alone. A box for an object that never runs a method of its own has no bar.
 
 **Calls** on the field menu lists every method of the object's class that ran in the query. Each has **Arguments**, with an item for each argument, and **Return**. Ticking one adds a call box at the top of the object's box, under its Current Call bar, named after the method in a pale version of its category's colour. The call box holds only the rows that are ticked, and every row starts off.
 
@@ -83,11 +83,17 @@ The Trace Timeline's ruler marks every place a breakpoint stops.
 | Ctrl+Shift+F9 | Clear All Breakpoints |
 | Alt+6 | Call Stack |
 
-## Probe rows
+## Search rows
 
-A b-tree search compares the key it wants with records on each page on its way down to the row. While a search runs, the box of the b-tree manager or index data set session making it has a **Probe** row after its **Record** row. It gives the record the search last read, as its page and slot. Step it with **Step Next** to watch the search work its way through the slots of a page and on down to the row it wants. The row clears once the search returns.
+A b-tree seek compares the key it wants with records on each page on its way down to the row. The b-tree manager searches the pages above the leaf, and the index data set session searches the leaf page. While a search runs, the box making it has a search row: **Non-Leaf Search** on the b-tree manager and **Leaf Search** on the index data set session. It gives the record the search last read, as its page and slot. Step it with **Step Next** to watch the search work its way through the slots of a page. The row clears once the search returns.
 
-A Probe row steps and takes breakpoints like any other value. It stays empty unless the run captured page reads - see **Capture** on the Trace menu.
+The entry the b-tree manager follows down to the leaf is its **Non-Leaf Record** row. It clears once the leaf page is reached.
+
+When the index data set session fetches a row by its key, it sets up the leaf page before it hands the page to the row. The page comes back from the descent in a page handle, the session's **Page Handle** row. It fills in as the session starts setting up the page, and holds the page's buffer until the leaf page has been searched. Its values then clear. Meanwhile the session's **Page Context** row shows the page context it sets up, and the buffer once the page handle has cleared. While the page handle holds the buffer, the page context's **Buffer Descriptor** is off. Turn it on to connect it to the buffer. Once the row has the page, it shows under the row, and the session's **Page Context** row is connected to it.
+
+The fetch then copies the row's columns into the scan's prefetch buffer. While it does, the session's **Fetched Row** row shows the row it was handed, with the **Record** it copies from and the page under its **Page Context**. It clears when the fetch returns.
+
+A search row steps and takes breakpoints like any other value. It stays empty unless the run captured page reads - see **Capture** on the Trace menu.
 
 ## Stack fields
 

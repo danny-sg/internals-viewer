@@ -1443,7 +1443,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
         }
 
         var links = allLinks.Where(l => !collapsedRows.Contains((l.Source, l.Row)))
-                            .Concat(snapshots.SelectMany(n => n.Fills.Select(t => GetFillLink(n, t))))
+                            .Concat(snapshots.SelectMany(n => n.Fills.Select(t => GetFillLink(n, t, owners, plan))))
                             .Select(l => GetShownLink(l, GetShown))
                             .OfType<GraphLink>()
                             .ToList();
@@ -1602,8 +1602,17 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
     private static long? GetRowNode(SnapshotTreeRowPlan plan, long node, int row)
         => row >= 0 && plan.Rows.TryGetValue(node, out var rows) && row < rows.Count ? rows[row].Node : null;
 
-    private static GraphLink GetFillLink(TraceTreeSnapshotNode snapshot, long target)
-        => new(snapshot.Key, -1, target, true, snapshot.FillLabels.GetValueOrDefault(target), From: snapshot.Key, To: target);
+    internal static GraphLink GetFillLink(TraceTreeSnapshotNode snapshot,
+                                          long target,
+                                          Dictionary<long, long> owners,
+                                          SnapshotTreeRowPlan plan)
+    {
+        var row = snapshot.IsEmbedded ? plan.EmbeddedRows.GetValueOrDefault(snapshot.Key, -1) : -1;
+
+        var node = row >= 0 ? owners[snapshot.Key] : snapshot.Key;
+
+        return new(node, row, target, true, snapshot.FillLabels.GetValueOrDefault(target), From: snapshot.Key, To: target);
+    }
 
     private static QueryTreeCollapseItem GetCollapseItem(TraceTreeSnapshotNode snapshot,
                                                          long parent,

@@ -33,3 +33,5 @@ CQScanSortNew|First Row Staging Executor|0x238|8|*CEsExec||CQScanSortNew::CQScan
 Base|CQScanConcatNew|CQScanNew
 Base|CXteConcat|CXte
 CQScanConcatNew|Current Input|0x78|4|{0:int:names[-1=None]}||CQScanConcatNew::CQScanConcatNew,CQScanConcatNew::Open,CQScanConcatNew::GotoInput
+CValSetRange|Key Bindings|0x20|8|*AccBindings||CValSetRange::CValSetRange
+CValFetchByKey|Prefetch Manager|0x60|8|*CPrefetchMgr||CValFetchByKey::CValFetchByKey
