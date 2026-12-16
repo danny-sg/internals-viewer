@@ -41,7 +41,7 @@ public sealed partial class QueryTreeControl
 
         if (hit.Node is { } node)
         {
-            Select(node, hit.Row);
+            Select(node, hit.Row, HitLabelCell(hit));
         }
         else if (HitContainer(point) is { } container)
         {
@@ -66,13 +66,13 @@ public sealed partial class QueryTreeControl
         return true;
     }
 
-    private void Select(QueryTreeNode node, QueryTreeRow? row)
+    private void Select(QueryTreeNode node, QueryTreeRow? row, QueryTreeLabelCell? label)
     {
         SelectionBox = node.Id;
 
         IsRowSelected = row is not null;
 
-        SetSelection(new QueryTreeSelection(row?.Node ?? node.Id, row?.Field, false));
+        SetSelection(label?.Selection ?? new QueryTreeSelection(row?.Node ?? node.Id, row?.Field, false));
     }
 
     private void SelectContainer(QueryTreeContainer container)
@@ -156,7 +156,7 @@ public sealed partial class QueryTreeControl
         {
             var row = node.Rows[index];
 
-            if ((row.Node ?? node.Id) == selection.Node && row.Field == selection.Field)
+            if (((row.Node ?? node.Id) == selection.Node && row.Field == selection.Field) || IsLabelSelected(row, selection))
             {
                 return index;
             }
@@ -164,6 +164,9 @@ public sealed partial class QueryTreeControl
 
         return -1;
     }
+
+    private static bool IsLabelSelected(QueryTreeRow row, QueryTreeSelection selection)
+        => selection.Field is null && (row.LabelNode == selection.Node || row.OuterLabels.Any(l => l.Node == selection.Node));
 
     private static void OnIsSelectingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {

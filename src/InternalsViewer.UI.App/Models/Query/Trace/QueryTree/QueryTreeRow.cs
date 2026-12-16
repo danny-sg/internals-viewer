@@ -65,6 +65,8 @@ public sealed class QueryTreeRow
 
     public long? Node { get; init; }
 
+    public long? LabelNode { get; set; }
+
     public QueryTreeRowField? Field { get; set; }
 
     public int? Offset { get; set; }
@@ -94,6 +96,8 @@ public sealed class QueryTreeRow
     public Action? LabelOpen { get; set; }
 
     public QueryTreeFieldMenu? FieldMenu { get; set; }
+
+    public QueryTreeFieldMenu? LabelFieldMenu { get; set; }
 
     public Action? Embed { get; set; }
 

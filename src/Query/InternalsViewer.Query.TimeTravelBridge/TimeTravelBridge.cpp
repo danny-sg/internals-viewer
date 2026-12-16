@@ -14,6 +14,7 @@
 #include <cstring>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -43,6 +44,8 @@ namespace
     using CallReturnFunction = void(__fastcall*)(uintptr_t, GuestAddress, GuestAddress, IThreadView const*);
 
     using GapFunction = bool(__fastcall*)(uintptr_t, GapKind, GapEventType, IThreadView const*);
+
+    using IndirectJumpFunction = void(__fastcall*)(uintptr_t, GuestAddress, IThreadView const*);
 
     constexpr size_t ValuesPerCall = 11;
 
@@ -179,6 +182,9 @@ namespace
         uint32_t        EventMask;
         uint32_t        HookMask;
         bool            IsWatched;
+        uint64_t        FunctionStart = 0;
+        uint64_t        BlockStart = 0;
+        uint64_t        BlockEnd = 0;
     };
 
     struct HookTarget
@@ -264,6 +270,8 @@ namespace
         HookCallback                                        OnHook = nullptr;
         StubCallback                                        ResolveStub = nullptr;
         std::unordered_set<uint64_t>                        NotStubs;
+        std::span<FunctionRange const>                      FunctionRanges;
+        std::vector<uint64_t>                               NodeFunctions;
 
         uint64_t NextCall()
         {
@@ -461,6 +469,44 @@ namespace
             }
 
             return false;
+        }
+
+        FunctionRange const* FindRange(uint64_t address) const
+        {
+            auto const found = std::upper_bound(FunctionRanges.begin(),
+                                                FunctionRanges.end(),
+                                                address,
+                                                [](uint64_t value, FunctionRange const& range) { return value < range.Begin; });
+
+            if (found == FunctionRanges.begin())
+            {
+                return nullptr;
+            }
+
+            auto const& range = *(found - 1);
+
+            return address < range.End ? &range : nullptr;
+        }
+
+        uint64_t GetFunctionStart(int32_t node)
+        {
+            if (NodeFunctions.size() <= static_cast<size_t>(node))
+            {
+                NodeFunctions.resize(Nodes.size(), 0);
+            }
+
+            auto& start = NodeFunctions[node];
+
+            if (start == 0)
+            {
+                auto const address = Nodes[node].FunctionAddress;
+
+                auto const* range = FindRange(address);
+
+                start = range != nullptr && range->Function != 0 ? range->Function : address;
+            }
+
+            return start;
         }
 
         int32_t Child(int32_t parent, uint64_t functionAddress, uint64_t instanceAddress)
@@ -762,6 +808,159 @@ namespace
         }
     }
 
+    void EnterFunction(CallTree&                     tree,
+                       std::vector<StackFrame>&      stack,
+                       IThreadView const&            thread,
+                       uint32_t                      threadId,
+                       uint64_t                      callee,
+                       uint64_t                      target,
+                       uint64_t                      stackPointer,
+                       uint64_t                      returnAddress,
+                       Position const&               position,
+                       ThreadClock const&            clock,
+                       std::optional<AMD64_CONTEXT>& callRegisters)
+    {
+        if (tree.Excluded.contains(callee) || tree.Excluded.contains(target))
+        {
+            stack.push_back(StackFrame{ stackPointer,
+                                        ExcludedNode,
+                                        returnAddress,
+                                        nullptr,
+                                        -1,
+                                        0,
+                                        position,
+                                        clock.Instructions,
+                                        NoCall,
+                                        0,
+                                        tree.NextCall() });
+
+            return;
+        }
+
+        auto const parent = NearestNode(stack);
+
+        auto const& registers = CallTree::GetRegisters(thread, callRegisters);
+
+        auto const method = tree.InstanceMethods.find(callee);
+
+        uint64_t const arguments[ArgumentRegisters] = { registers.Rcx, registers.Rdx, registers.R8, registers.R9 };
+
+        auto const instanceAddress = method == tree.InstanceMethods.end() ? 0 : arguments[method->second % ArgumentRegisters];
+
+        auto const node = tree.Child(parent, callee, instanceAddress);
+
+        tree.Nodes[node].CallCount++;
+
+        auto const callId = tree.NextCall();
+
+        auto const logged = LogCall(tree,
+                                    registers,
+                                    position,
+                                    threadId,
+                                    callee,
+                                    instanceAddress,
+                                    node);
+
+        auto const hooked = tree.HookTargetOf(callee);
+
+        auto const frameEventMask = logged.Function != nullptr ? hooked.EventMask : 0;
+
+        if ((frameEventMask & EntryEventMask) != 0)
+        {
+            tree.HookEntry(thread,
+                           registers,
+                           *logged.Function,
+                           callId,
+                           logged.CallIndex,
+                           node,
+                           stackPointer,
+                           returnAddress,
+                           clock,
+                           threadId,
+                           hooked.HookMask);
+        }
+
+        stack.push_back(StackFrame{ stackPointer,
+                                    node,
+                                    returnAddress,
+                                    logged.Function,
+                                    logged.ChunkRowIndex,
+                                    logged.Function ? logged.Function->Chunk : 0,
+                                    position,
+                                    clock.Instructions,
+                                    logged.CallIndex,
+                                    0,
+                                    callId,
+                                    frameEventMask,
+                                    hooked.HookMask });
+
+        if (tree.LoggedSinceFlush >= IdleFlushInterval)
+        {
+            FlushIdle(tree);
+        }
+    }
+
+    void FollowJump(CallTree&                tree,
+                    std::vector<StackFrame>& stack,
+                    uint64_t                 returnAddress,
+                    Position const&          position,
+                    ThreadClock const&       clock)
+    {
+        if (tree.FunctionRanges.empty() || stack.empty() || stack.back().Node < 0)
+        {
+            return;
+        }
+
+        auto& frame = stack.back();
+
+        if (returnAddress >= frame.BlockStart && returnAddress < frame.BlockEnd)
+        {
+            return;
+        }
+
+        auto const* range = tree.FindRange(returnAddress);
+
+        if (range == nullptr)
+        {
+            return;
+        }
+
+        if (frame.FunctionStart == 0)
+        {
+            frame.FunctionStart = tree.GetFunctionStart(frame.Node);
+        }
+
+        if (range->Function == 0 || range->Function == frame.FunctionStart)
+        {
+            frame.BlockStart = range->Begin;
+            frame.BlockEnd = range->End;
+
+            return;
+        }
+
+        auto const node = tree.Child(frame.Node, range->Function, 0);
+
+        tree.Nodes[node].CallCount++;
+
+        stack.push_back(StackFrame{ frame.StackPointer,
+                                    node,
+                                    frame.ReturnAddress,
+                                    nullptr,
+                                    -1,
+                                    0,
+                                    position,
+                                    clock.Instructions,
+                                    NoCall,
+                                    SpanStartUnknown,
+                                    tree.NextCall(),
+                                    0,
+                                    0,
+                                    false,
+                                    range->Function,
+                                    range->Begin,
+                                    range->End });
+    }
+
     void __fastcall OnCallReturn(uintptr_t          context,
                                  GuestAddress       instructionAddress,
                                  GuestAddress       fallThroughAddress,
@@ -801,84 +1000,19 @@ namespace
                 return;
             }
 
-            if (tree.Excluded.contains(callee) || tree.Excluded.contains(target))
-            {
-                stack.push_back(StackFrame{ stackPointer,
-                                            ExcludedNode,
-                                            returnAddress,
-                                            nullptr,
-                                            -1,
-                                            0,
-                                            position,
-                                            clock.Instructions,
-                                            NoCall,
-                                            0,
-                                            tree.NextCall() });
+            FollowJump(tree, stack, returnAddress, position, clock);
 
-                return;
-            }
-
-            auto const parent = NearestNode(stack);
-
-            auto const& registers = CallTree::GetRegisters(*thread, callRegisters);
-
-            auto const method = tree.InstanceMethods.find(callee);
-
-            uint64_t const arguments[ArgumentRegisters] = { registers.Rcx, registers.Rdx, registers.R8, registers.R9 };
-
-            auto const instanceAddress = method == tree.InstanceMethods.end() ? 0 : arguments[method->second % ArgumentRegisters];
-
-            auto const node = tree.Child(parent, callee, instanceAddress);
-
-            tree.Nodes[node].CallCount++;
-
-            auto const callId = tree.NextCall();
-
-            auto const logged = LogCall(tree,
-                                        registers,
-                                        position,
-                                        threadId,
-                                        callee,
-                                        instanceAddress,
-                                        node);
-
-            auto const hooked = tree.HookTargetOf(callee);
-
-            auto const frameEventMask = logged.Function != nullptr ? hooked.EventMask : 0;
-
-            if ((frameEventMask & EntryEventMask) != 0)
-            {
-                tree.HookEntry(*thread,
-                               registers,
-                               *logged.Function,
-                               callId,
-                               logged.CallIndex,
-                               node,
-                               stackPointer,
-                               returnAddress,
-                               clock,
-                               threadId,
-                               hooked.HookMask);
-            }
-
-            stack.push_back(StackFrame{ stackPointer,
-                                        node,
-                                        returnAddress,
-                                        logged.Function,
-                                        logged.ChunkRowIndex,
-                                        logged.Function ? logged.Function->Chunk : 0,
-                                        position,
-                                        clock.Instructions,
-                                        logged.CallIndex,
-                                        0,
-                                        callId,
-                                        frameEventMask,
-                                        hooked.HookMask });
-
-            if (tree.LoggedSinceFlush >= IdleFlushInterval)
-            {
-                FlushIdle(tree);
-            }
+            EnterFunction(tree,
+                          stack,
+                          *thread,
+                          threadId,
+                          callee,
+                          target,
+                          stackPointer,
+                          returnAddress,
+                          position,
+                          clock,
+                          callRegisters);
 
             return;
         }
@@ -899,6 +1033,68 @@ namespace
                                         SpanStartUnknown,
                                         tree.NextCall() });
         }
+    }
+
+    void __fastcall OnIndirectJump(uintptr_t context, GuestAddress targetAddress, IThreadView const* thread)
+    {
+        auto& tree = *reinterpret_cast<CallTree*>(context);
+
+        auto const threadId = static_cast<uint32_t>(thread->GetThreadInfo().Id);
+
+        if (!IsRecorded(tree.Threads, threadId))
+        {
+            return;
+        }
+
+        auto const found = tree.Stacks.find(threadId);
+
+        if (found == tree.Stacks.end() || found->second.empty() || found->second.back().Node < 0)
+        {
+            return;
+        }
+
+        auto& stack = found->second;
+
+        auto& frame = stack.back();
+
+        auto const target = static_cast<uint64_t>(targetAddress);
+
+        if (target >= frame.BlockStart && target < frame.BlockEnd)
+        {
+            return;
+        }
+
+        auto const* range = tree.FindRange(target);
+
+        if (range == nullptr || range->Function != target)
+        {
+            return;
+        }
+
+        if (frame.FunctionStart == 0)
+        {
+            frame.FunctionStart = tree.GetFunctionStart(frame.Node);
+        }
+
+        uint64_t returnAddress = 0;
+
+        if (frame.FunctionStart == target
+            || frame.ReturnAddress == 0
+            || !ReadValue(*thread, static_cast<uint64_t>(thread->GetStackPointer()), returnAddress)
+            || returnAddress != frame.ReturnAddress)
+        {
+            return;
+        }
+
+        auto const stackPointer = frame.StackPointer;
+
+        auto const position = thread->GetPosition();
+
+        auto const& clock = tree.Advance(threadId, position);
+
+        std::optional<AMD64_CONTEXT> registers;
+
+        EnterFunction(tree, stack, *thread, threadId, target, target, stackPointer, returnAddress, position, clock, registers);
     }
 
     bool __fastcall OnGap(uintptr_t context, GapKind kind, GapEventType event, IThreadView const* thread)
@@ -1046,6 +1242,7 @@ namespace
     ReadResult ReplayTrace(IReplayEngine&                      engine,
                            std::unordered_set<uint32_t> const& threadFilter,
                            CallReturnFunction                  onCallReturn,
+                           IndirectJumpFunction                onIndirectJump,
                            GapFunction                         onGap,
                            uintptr_t                           context,
                            ProgressCallback                    progress,
@@ -1092,6 +1289,11 @@ namespace
         cursor->SetGapEventMask(GapEventMask::All);
         cursor->SetExceptionMask(ExceptionMask::None);
         cursor->SetCallReturnCallback(onCallReturn, context);
+
+        if (onIndirectJump != nullptr)
+        {
+            cursor->SetIndirectJumpCallback(onIndirectJump, context);
+        }
         cursor->SetGapEventCallback(onGap, context);
         cursor->SetReplayProgressCallback(OnProgress, reinterpret_cast<uintptr_t>(&state));
         cursor->SetReplayFlags(ReplayFlags::ReplaySegmentsSequentially | ReplayFlags::ReplayAllSegmentsWithoutFiltering);
@@ -1675,6 +1877,8 @@ extern "C"
                          int32_t                excludedFunctionCount,
                          const HookFunction*    hookFunctions,
                          int32_t                hookFunctionCount,
+                         const FunctionRange*   functionRanges,
+                         int32_t                functionRangeCount,
                          CallChunkCallback      onChunk,
                          CallEndCallback        logCallEnds,
                          CallSpanCallback       logSpans,
@@ -1716,6 +1920,8 @@ extern "C"
 
         result->ResolveStub = resolveStub;
 
+        result->FunctionRanges = std::span<FunctionRange const>(functionRanges, functionRangeCount);
+
         for (int32_t index = 0; index < hookFunctionCount && onHook != nullptr; index++)
         {
             auto& hooked = result->HookFunctions[hookFunctions[index].Address];
@@ -1728,6 +1934,7 @@ extern "C"
         auto const status = ReplayTrace(engine,
                                         result->Threads,
                                         OnCallReturn,
+                                        result->FunctionRanges.empty() ? nullptr : OnIndirectJump,
                                         OnGap,
                                         reinterpret_cast<uintptr_t>(result.get()),
                                         progress,
@@ -1762,6 +1969,9 @@ extern "C"
 
         result->Stacks.clear();
         result->Index.clear();
+
+        result->FunctionRanges = {};
+        result->NodeFunctions = {};
 
         if (result->OnChunk != nullptr)
         {

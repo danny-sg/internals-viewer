@@ -1347,7 +1347,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             AddStartItems(menu, node);
         }
 
-        if ((label is { IsInner: false } outer ? outer.FieldMenu : row?.FieldMenu ?? node?.FieldMenu) is { } fields)
+        if ((label is { IsLevel: true } level ? level.FieldMenu : row?.FieldMenu ?? node?.FieldMenu) is { } fields)
         {
             AddFieldItems(menu, fields);
         }

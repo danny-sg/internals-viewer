@@ -4,6 +4,8 @@ public sealed class QueryTreeOuterLabel(string text)
 {
     public string Text { get; } = text;
 
+    public long? Node { get; init; }
+
     public Action? Open { get; init; }
 
     public QueryTreeFieldMenu? FieldMenu { get; init; }

@@ -895,11 +895,18 @@ internal sealed class SnapshotTreeRowPlan
                 title.Detail = string.Empty;
             }
         }
-        else if (index is null && nestedRows is [_, { Label.Length: 0, CurrentCall: null } first, ..] && first.Depth == depth)
+        else if (index is null
+                 && nestedRows is [_, { Label.Length: 0 } first, ..]
+                 && first.Depth == depth
+                 && (first.CurrentCall is null || (title.ToggleList is null && IsDeclaredClassTitle(snapshot))))
         {
             first.Label = title.Label;
 
             first.LabelOpen = title.Open;
+
+            first.LabelNode = snapshot.Key;
+
+            first.LabelFieldMenu = title.FieldMenu;
 
             first.Offset ??= title.Offset;
 
@@ -917,7 +924,7 @@ internal sealed class SnapshotTreeRowPlan
                  && nestedRows is [_, { Label.Length: > 0 } labelled, ..]
                  && QueryTreeRowLabel.GetFirstColumn(labelled) == depth)
         {
-            var outer = new QueryTreeOuterLabel(title.Label) { Open = title.Open, FieldMenu = title.FieldMenu };
+            var outer = new QueryTreeOuterLabel(title.Label) { Node = snapshot.Key, Open = title.Open, FieldMenu = title.FieldMenu };
 
             labelled.OuterLabels = [.. labelled.OuterLabels, outer];
 
@@ -992,7 +999,12 @@ internal sealed class SnapshotTreeRowPlan
     }
 
     private static bool IsDeclaredClassTitle(TraceTreeSnapshotNode snapshot)
-        => snapshot is { IsDeclaredClass: true, Value: null, Cells.Count: 0 } && snapshot.Title == snapshot.ObjectClass;
+        => snapshot is { IsDeclaredClass: true, Cells.Count: 0 }
+           && snapshot.Title == snapshot.ObjectClass
+           && (snapshot.Value is null || IsRecordValue(snapshot));
+
+    private static bool IsRecordValue(TraceTreeSnapshotNode snapshot)
+        => snapshot.Properties.Exists(p => p is { ValueType: TraceTreeValueType.Record, Index: < 0 } && p.Value == snapshot.Value);
 
     private static void AddAnchors<TKey>(Dictionary<TKey, int> anchors, Dictionary<TKey, int> nested, int start, int shift)
         where TKey : notnull

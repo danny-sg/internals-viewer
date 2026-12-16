@@ -412,6 +412,54 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void The_Label_Of_A_Nested_Object_On_The_Row_Of_Its_Embedded_Object_Opens_The_Nested_Object_Field_Menu()
+    {
+        var contextMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { }, () => { });
+
+        var bufferMenu = new QueryTreeFieldMenu(() => [], _ => { }, () => { }, () => { });
+
+        var plan = SnapshotTreeRowPlan.Build(GetPageContextChain(),
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Depth = depth,
+                                                 Node = n.Key,
+                                                 FieldMenu = n.Key switch { 3 => contextMenu, 4 => bufferMenu, _ => null }
+                                             });
+
+        var row = plan.Rows[1].Single(r => r.Label == "Page Context");
+
+        var label = new QueryTreeLabelCell(row, row.Depth - 1);
+
+        Assert.Equal(("Buffer Descriptor", true, true),
+                     (row.Name, ReferenceEquals(label.FieldMenu, contextMenu), ReferenceEquals(row.FieldMenu, bufferMenu)));
+    }
+
+    [Fact]
+    public void The_Label_Of_A_Nested_Object_On_The_Row_Of_Its_Embedded_Object_Selects_The_Nested_Object_For_Configuration()
+    {
+        var snapshots = GetPageContextChain();
+
+        var plan = SnapshotTreeRowPlan.Build(snapshots,
+                                             (n, depth, index, name) => new QueryTreeRow
+                                             {
+                                                 Index = index ?? string.Empty,
+                                                 Name = name ?? n.Title,
+                                                 Depth = depth,
+                                                 Node = n.Key
+                                             });
+
+        var row = plan.Rows[1].Single(r => r.Label == "Page Context");
+
+        var selection = new QueryTreeLabelCell(row, row.Depth - 1).Selection;
+
+        var target = selection is { } selected ? SnapshotTreeViewModel.GetConfigurationTarget(c => [c], snapshots, selected) : null;
+
+        Assert.Equal(("PageContext", "Page Context"), (target?.Title, target?.Field));
+    }
+
+    [Fact]
     public void The_Label_Of_A_Nested_Object_Opens_Its_Memory()
     {
         Action openLock = () => { };
@@ -1236,6 +1284,44 @@ public class SnapshotTreeRowPlanTests
                      string.Join("; ", plan.Rows[1].Select(r => $"{r.CurrentCall?.Name ?? "-"}|{r.Label}|{r.IsHeader}|{r.Depth}")));
     }
 
+    [Fact]
+    public void A_Nested_Object_Of_Its_Declared_Class_Puts_Its_Label_On_Its_Current_Call_With_No_Header()
+    {
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "BTreeMgr") with
+                                              {
+                                                  Properties = [new TraceTreeProperty("Slot", "None")]
+                                              },
+                                              Declared(2, 1, "PageRef", "Page Reference") with
+                                              {
+                                                  Properties = [new TraceTreeProperty("Search", "1:3512:103")]
+                                              }],
+                                             CreateTableRow,
+                                             getCurrentCall: n => n.Key == 2 ? new QueryTreeCurrentCall("SearchPage", null) : null);
+
+        var call = plan.Rows[1].Single(r => r.CurrentCall is not null);
+
+        Assert.Equal(("Page Reference", false), (call.Label, plan.Rows[1].Exists(r => r.Name == "PageRef")));
+    }
+
+    [Fact]
+    public void A_Nested_Object_Whose_Value_Is_Its_Record_Puts_Its_Label_On_Its_Current_Call_With_No_Header()
+    {
+        var record = new TraceTreeProperty("Non-Leaf Record", "1:3512:98", true, IsId: true) { ValueType = TraceTreeValueType.Record };
+
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "IndexPageManager"),
+                                              Declared(2, 1, "BTreeMgr", "B-Tree Manager") with
+                                              {
+                                                  Value = "1:3512:98",
+                                                  Properties = [record]
+                                              }],
+                                             CreateTableRow,
+                                             getCurrentCall: n => n.Key == 2 ? new QueryTreeCurrentCall("Seek", null) : null);
+
+        var call = plan.Rows[1].Single(r => r.CurrentCall is not null);
+
+        Assert.Equal(("B-Tree Manager", false), (call.Label, plan.Rows[1].Exists(r => r.Name == "BTreeMgr")));
+    }
+
     private static TraceTreeSnapshotNode Node(long key,
                                               long parent,
                                               TraceTreeNodeType type,
@@ -1246,6 +1332,15 @@ public class SnapshotTreeRowPlanTests
 
     private static TraceTreeSnapshotNode Declared(long key, long parent, string title, string field)
         => Node(key, parent, Embedded, title, field) with { IsNested = true, IsDeclaredClass = true, ObjectClass = title };
+
+    private static List<TraceTreeSnapshotNode> GetPageContextChain()
+        =>
+        [
+            Node(1, -1, Linked, "IndexRowScanner"),
+            Node(2, 1, Embedded, "BTreeRow", "Row"),
+            Node(3, 2, Embedded, "PageContext", "Page Context") with { IsNested = true },
+            Node(4, 3, Embedded, "BUF", "Buffer Descriptor")
+        ];
 
     private static SnapshotTreeRowPlan Build(params TraceTreeSnapshotNode[] nodes)
         => SnapshotTreeRowPlan.Build(nodes,

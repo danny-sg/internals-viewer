@@ -213,6 +213,8 @@ internal static class ReplayBridge
                                           int excludedFunctionCount,
                                           HookFunction[] hookFunctions,
                                           int hookFunctionCount,
+                                          FunctionRange[] functionRanges,
+                                          int functionRangeCount,
                                           CallChunkCallback? onChunk,
                                           CallEndCallback? logCallEnds,
                                           CallSpanCallback? logSpans,

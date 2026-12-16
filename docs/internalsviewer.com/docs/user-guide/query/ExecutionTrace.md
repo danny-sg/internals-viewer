@@ -85,13 +85,13 @@ The Trace Timeline's ruler marks every place a breakpoint stops.
 
 ## Search rows
 
-A b-tree seek compares the key it wants with records on each page on its way down to the row. The b-tree manager searches the pages above the leaf, and the index data set session searches the leaf page. While a search runs, the box making it has a search row: **Non-Leaf Search** on the b-tree manager and **Leaf Search** on the index data set session. It gives the record the search last read, as its page and slot. Step it with **Step Next** to watch the search work its way through the slots of a page. The row clears once the search returns.
+A b-tree seek compares the key it wants with records on each page on its way down to the row. Each page is searched through a page reference. The b-tree manager searches the pages above the leaf through its own **Page Reference**. The leaf page is searched through the page reference that the page manager's page handle points to, the handle's **Page Reference**. While a search runs, its page reference has a **Search** row. It gives the record the search last read, as its page and slot. Step it with **Step Next** to watch the search work its way through the slots of a page. The row clears once the search returns.
 
 The entry the b-tree manager follows down to the leaf is its **Non-Leaf Record** row. It clears once the leaf page is reached.
 
-When the index data set session fetches a row by its key, it sets up the leaf page before it hands the page to the row. The page comes back from the descent in a page handle, the session's **Page Handle** row. It fills in as the session starts setting up the page, and holds the page's buffer until the leaf page has been searched. Its values then clear. Meanwhile the session's **Page Context** row shows the page context it sets up, and the buffer once the page handle has cleared. While the page handle holds the buffer, the page context's **Buffer Descriptor** is off. Turn it on to connect it to the buffer. Once the row has the page, it shows under the row, and the session's **Page Context** row is connected to it.
+When the index data set session fetches a row by its key, it sets up the leaf page before it hands the page to the row. The page comes back from the descent in a page handle, the session's **Page Handle** row. It fills in as the session starts setting up the page, and holds the page's buffer until the leaf page has been searched. Its values then clear. Meanwhile the session's **Page Context** row shows the page context it sets up, and the buffer once the page handle has cleared. While the page handle holds the buffer, the page context's **Buffer Descriptor** is off. Turn it on to connect it to the buffer.
 
-The fetch then copies the row's columns into the scan's prefetch buffer. While it does, the session's **Fetched Row** row shows the row it was handed, with the **Record** it copies from and the page under its **Page Context**. It clears when the fetch returns.
+The fetch then copies the row's columns into the scan's prefetch buffer. While it does, the session's **Fetched Row** row shows the row it was handed, with the **Record** it copies from. It clears when the fetch returns.
 
 A search row steps and takes breakpoints like any other value. It stays empty unless the run captured page reads - see **Capture** on the Trace menu.
 

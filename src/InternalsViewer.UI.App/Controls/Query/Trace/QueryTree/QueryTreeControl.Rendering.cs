@@ -79,6 +79,8 @@ public sealed partial class QueryTreeControl
 
     private SKColor?[] MarkColumns { get; set; } = [];
 
+    private List<(int Depth, float Left)> ElementCells { get; } = [];
+
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
         var canvas = e.Surface.Canvas;
@@ -1205,9 +1207,7 @@ public sealed partial class QueryTreeControl
                               float thickness,
                               bool hasValues)
     {
-        var boxDepth = -1;
-
-        var boxLeft = 0f;
+        ElementCells.Clear();
 
         for (var index = 0; index < node.Rows.Count; index++)
         {
@@ -1215,14 +1215,18 @@ public sealed partial class QueryTreeControl
 
             var (top, bottom) = GetRowBounds(node, rect, index, unit);
 
-            if (boxDepth >= 0 && row.Depth <= boxDepth)
+            while (ElementCells.Count > 0 && ElementCells[^1].Depth >= row.Depth)
             {
-                boxDepth = -1;
+                ElementCells.RemoveAt(ElementCells.Count - 1);
             }
 
             if (row.CurrentCall is { } call)
             {
-                DrawCurrentCallCell(canvas, GetCallFill((node.Id, index), call), rect, columns, row.Depth, top, bottom, thickness);
+                FillElementCells(canvas, columns, top, bottom);
+
+                DrawCurrentCallCell(canvas, GetCallFill((node.Id, index), call), rect, columns, row, top, bottom, thickness);
+
+                DrawElementCellLines(canvas, columns, top, bottom, thickness);
 
                 continue;
             }
@@ -1252,12 +1256,7 @@ public sealed partial class QueryTreeControl
                                 Paints.Fill);
             }
 
-            if (boxDepth >= 0)
-            {
-                Paints.Fill.Color = Paints.Value;
-
-                canvas.DrawRect(new SKRect(boxLeft, top, columns.GetLine(boxDepth), bottom), Paints.Fill);
-            }
+            FillElementCells(canvas, columns, top, bottom);
 
             if (row.IsCurrent || row.IsOutput)
             {
@@ -1314,10 +1313,11 @@ public sealed partial class QueryTreeControl
                 Paints.Fill.Color = Paints.Node;
 
                 canvas.DrawRect(new SKRect(columns.GetLine(row.Depth), top, rect.Right, bottom), Paints.Fill);
+            }
 
-                boxDepth = row.Depth;
-
-                boxLeft = fillLeft;
+            if (row.IsBoxTitle || (isTable && row.Index.Length > 0 && QueryTreeRowLabel.GetTableSpan(node.Rows, index) > 1))
+            {
+                ElementCells.Add((row.Depth, fillLeft));
             }
 
             Paints.Fill.Color = Paints.Border;
@@ -1341,15 +1341,7 @@ public sealed partial class QueryTreeControl
                 DrawColumnLine(canvas, columns.GetLeftLine(depth), top, bottom, thickness);
             }
 
-            if (boxDepth >= 0 && row.Depth > boxDepth)
-            {
-                if (columns.IsTable(boxDepth))
-                {
-                    DrawColumnLine(canvas, columns.GetIndexLine(boxDepth), top, bottom, thickness);
-                }
-
-                DrawCellLines(canvas, columns, boxDepth, top, bottom, thickness);
-            }
+            DrawElementCellLines(canvas, columns, top, bottom, thickness);
 
             if (!row.IsNameOnly && !row.IsValue)
             {
@@ -1389,12 +1381,12 @@ public sealed partial class QueryTreeControl
                                      SKColor fill,
                                      SKRect rect,
                                      RowColumns columns,
-                                     int depth,
+                                     QueryTreeRow row,
                                      float top,
                                      float bottom,
                                      float thickness)
     {
-        var left = GetCellLeft(rect, columns, depth);
+        var left = GetCellLeft(rect, columns, row.Depth);
 
         Paints.Fill.Color = fill;
 
@@ -1402,11 +1394,38 @@ public sealed partial class QueryTreeControl
 
         Paints.Fill.Color = Paints.Border;
 
-        canvas.DrawRect(new SKRect(left, top, rect.Right, top + thickness), Paints.Fill);
+        var lineLeft = GetCellLeft(rect, columns, QueryTreeRowLabel.GetLineDepth(row));
 
-        for (var line = 1; line <= depth; line++)
+        canvas.DrawRect(new SKRect(lineLeft, top, rect.Right, top + thickness), Paints.Fill);
+
+        for (var line = 1; line <= row.Depth; line++)
         {
             DrawColumnLine(canvas, columns.GetLeftLine(line), top, bottom, thickness);
+        }
+    }
+
+    private void FillElementCells(SKCanvas canvas, RowColumns columns, float top, float bottom)
+    {
+        Paints.Fill.Color = Paints.Value;
+
+        foreach (var (depth, left) in ElementCells)
+        {
+            canvas.DrawRect(new SKRect(left, top, columns.GetLine(depth), bottom), Paints.Fill);
+        }
+    }
+
+    private void DrawElementCellLines(SKCanvas canvas, RowColumns columns, float top, float bottom, float thickness)
+    {
+        Paints.Fill.Color = Paints.Border;
+
+        foreach (var (depth, _) in ElementCells)
+        {
+            if (columns.IsTable(depth))
+            {
+                DrawColumnLine(canvas, columns.GetIndexLine(depth), top, bottom, thickness);
+            }
+
+            DrawCellLines(canvas, columns, depth, top, bottom, thickness);
         }
     }
 
@@ -1456,6 +1475,8 @@ public sealed partial class QueryTreeControl
 
                 DrawCurrentCall(canvas, call, new SKRect(nameLeft, callTop, rect.Right - TextPadding * unit, callBottom), unit);
 
+                DrawRowLabels(canvas, node, rect, columns, index, unit);
+
                 continue;
             }
 
@@ -1483,13 +1504,7 @@ public sealed partial class QueryTreeControl
                 DrawHeadings(canvas, row, columns, baseline, right);
             }
 
-            if (row.Label.Length > 0 && row.Depth > 0)
-            {
-                for (var column = Math.Max(QueryTreeRowLabel.GetFirstColumn(row), 0); column < row.Depth; column++)
-                {
-                    DrawLabel(canvas, node, rect, columns, index, column, unit);
-                }
-            }
+            DrawRowLabels(canvas, node, rect, columns, index, unit);
 
             var valueRight = right;
 
@@ -1663,6 +1678,21 @@ public sealed partial class QueryTreeControl
 
     private SKColor GetCallFill((long Node, int Row) key, QueryTreeCurrentCall call)
         => CallFades.TryGetValue(key, out var fade) ? fade.GetColour(Environment.TickCount64) : GetCurrentCallFill(call);
+
+    private void DrawRowLabels(SKCanvas canvas, QueryTreeNode node, SKRect rect, RowColumns columns, int index, float unit)
+    {
+        var row = node.Rows[index];
+
+        if (row.Label.Length == 0 || row.Depth == 0)
+        {
+            return;
+        }
+
+        for (var column = Math.Max(QueryTreeRowLabel.GetFirstColumn(row), 0); column < row.Depth; column++)
+        {
+            DrawLabel(canvas, node, rect, columns, index, column, unit);
+        }
+    }
 
     private void DrawLabel(SKCanvas canvas, QueryTreeNode node, SKRect rect, RowColumns columns, int index, int column, float unit)
     {

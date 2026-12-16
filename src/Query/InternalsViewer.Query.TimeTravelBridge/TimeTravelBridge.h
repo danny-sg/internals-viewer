@@ -47,6 +47,13 @@ extern "C"
         uint32_t HookMask;
     };
 
+    struct FunctionRange
+    {
+        uint64_t Begin;
+        uint64_t End;
+        uint64_t Function;
+    };
+
     struct HookFrame
     {
         uint64_t CallId;
@@ -151,6 +158,8 @@ extern "C"
                                                int32_t                excludedFunctionCount,
                                                const HookFunction*    hookFunctions,
                                                int32_t                hookFunctionCount,
+                                               const FunctionRange*   functionRanges,
+                                               int32_t                functionRangeCount,
                                                CallChunkCallback      onChunk,
                                                CallEndCallback        logCallEnds,
                                                CallSpanCallback       logSpans,

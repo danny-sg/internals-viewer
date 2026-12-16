@@ -8,6 +8,8 @@ internal sealed class TraceTreeRunMap(bool isRun = true)
 
     public Dictionary<(long Parent, string Field, int Index), bool> CopySlots { get; } = [];
 
+    public HashSet<(long Parent, string Field, int Index)> OwnSlots { get; } = [];
+
     public HashSet<long> LinkedKeys { get; } = [];
 
     public HashSet<long> SharedKeys { get; } = [];
@@ -17,6 +19,8 @@ internal sealed class TraceTreeRunMap(bool isRun = true)
     public Dictionary<long, string> Classes { get; } = [];
 
     public HashSet<TracePosition> CallPositions { get; } = [];
+
+    public HashSet<TracePosition> ListPositions { get; } = [];
 
     private Dictionary<long, List<TraceTreeProperty>> Properties { get; } = [];
 
@@ -34,6 +38,14 @@ internal sealed class TraceTreeRunMap(bool isRun = true)
 
     public void AddCopy(long parent, string field, int index, bool isUnused)
         => CopySlots[(parent, field, index)] = isUnused || CopySlots.GetValueOrDefault((parent, field, index));
+
+    public void RemoveOwnSlotCopies()
+    {
+        foreach (var slot in OwnSlots)
+        {
+            CopySlots.Remove(slot);
+        }
+    }
 
     public void Add(List<TraceTreeSnapshotNode> nodes)
     {

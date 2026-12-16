@@ -6,7 +6,8 @@ Version|All
 #
 # FORMAT
 # Stages|<Type>                            the group in Stages_All the tree uses
-# Link Depth|<Number>                       how many linked boxes deep a chain of links is followed from a node
+# Link Depth|<Number>                       how many linked boxes deep a chain of links is followed from a node. An
+#                                           object shown inside a box does not count
 # Node|<Class Pattern>|<Node Type>|<Naming Field>
 #     which objects are nodes. The first line whose pattern matches the class wins, and an empty Node Type leaves the
 #     class out. Patterns: Name is exact, Name* starts with, *Name ends with. Naming Field names the field whose object
@@ -125,7 +126,8 @@ Version|All
 #   Embed
 #     the objects Field of a Class object leads to are shown inside its box, as an Embed line shows a class, such as the
 #     values a switch chooses between. An object reached from more than one place is shown once as a box of its own, and
-#     the other elements of the array stay inside, listed with it in index order.
+#     the other elements of the array stay inside, listed with it in index order. With Origin the object stays inside
+#     and the other places link to it, such as the page handles of a page manager.
 #   No Fill Line
 #     a Fill into what Field leads to draws no line, for memory filled by an object that hangs from the same owner, where
 #     the line adds nothing.
@@ -295,9 +297,9 @@ Version|All
 #     a call to Function asks the object in Object Slot to write into the memory in Target Slot, such as a sort asking
 #     its sorted rowset to copy the next row into the scan's prefetch buffer. Slots count the call's arguments from 0. Once the
 #     first such call has run, a dotted line leads from the bottom of the object's box into the right of the header of the
-#     box for that memory. An object shown as a row of another box leaves from the right of that row, and a box in the
-#     Output band can be entered from any side. Where no route uses those sides, the line leaves from the right and enters
-#     any side.
+#     box for that memory. An object shown as a row of another box leaves from either side of that row, whichever gives
+#     the simpler route, such as the left when the box it fills is to its left. A box in the Output band can be entered
+#     from any side. Where no route uses those sides, the line leaves from the right and enters any side.
 #     Label is optional: it is written beside the line, and other lines keep clear of it. No line leads to a row that
 #     hangs from the object it was sent by when the same object fills that sender too, such as the ODS Row a direct
 #     select's client row sends, which the line into the client row already reaches.
@@ -504,13 +506,13 @@ Version|All
 #     The holder's pointer to the row is read there too, so a rowset that lets its row go once its scan ends still leads
 #     to the row its last values came from.
 # Probe|<Class>|<Function Pattern>|<Name>
-#     while a call of a function matching Function Pattern runs inside a call on a Class object, the box shows the
-#     record that call last read on a buffer pool page as a row named Name after its Record row, as page and slot, such
-#     as each row a b-tree search compares its key with on its way to the row it wants. The row clears once the call
-#     returns. A box whose calls read no record during the run, such as when the run captured no page reads, has no
-#     Probe row. A call inside a call on another object whose class has a Probe line for the same function shows on that
-#     object only, such as the descent a b-tree manager makes for its index session. Patterns are written as for Node
-#     lines. Name is optional, Probe when it is left out.
+#     while a call of a function matching Function Pattern runs on a Class object, or inside a call on one, the box
+#     shows the record that call last read on a buffer pool page as a row named Name after its Record row, as page and
+#     slot, such as each row a b-tree search compares its key with on its way to the row it wants. The row clears once
+#     the call returns. A box whose calls read no record during the run, such as when the run captured no page reads,
+#     has no Probe row. A call made on another object whose class has a Probe line for the same function, or inside a
+#     call on one, shows on that object only, such as the search a page reference runs for the b-tree manager seeking
+#     with it. Patterns are written as for Node lines. Name is optional, Probe when it is left out.
 # Hash Row|<Class>|<Field>
 #     Field of a Class object points at the field of a hash table that holds the partition it reads, such as a column of
 #     the hash table reading the matched row. Its value comes from the row that partition is on, and the workfile page
@@ -658,8 +660,8 @@ Field|AccBindingsWithBuffers|Bindings|Own,Container
 Field|AllocationOrderPageScanner|IAM Page|Embed
 Field|AllocationOrderPageScanner|PFS Page|Embed
 Field|BTreeMgr|Buffer Descriptor|Embed,Optional
+Field|BTreeParams|Page Manager|Own,Right,Container
 Field|BTreeRow|Lock Owner|Own,Container,Optional
-Field|BTreeRow|Page Context|Nest:Page Context
 Field|BUF|Page|Property,Display
 Field|BaseSharedHoBt|First Page|Property
 Field|BaseSharedHoBt|Root Page|Property
@@ -794,7 +796,7 @@ Field|CXte|Node Id|Property
 Field|CXte|Estimate|Optional
 Field|DatasetSession|Execution Context|Embed,Optional
 Field|DatasetSession|HoBt Access|Embed,Container,Ordinal:1
-Field|HeapDataSetSession|Row Scanner|Embed
+Field|HeapDataSetSession|Row Scanner|Embed,Container
 Field|HeapDataSetSession|Heap Row|Embed,Container
 Field|HeapDataSetSession|Current Row|Origin,Optional
 Field|HeapDataSetSession|Predicate Result|Property
@@ -804,7 +806,10 @@ Field|HeapRowObject|Secondary|Embed
 Field|HeapFragment|Row Lock Owner|Own,Container,Optional
 Field|HeapFragment|Page Lock Owner|Own,Container,Optional
 Field|HeapFragment|Page Handle|Nest:Page Handle
-Field|HeapRowScanner|Page Scanner|Own,Container,Embed
+Field|HeapPageManager|Page Scanner|Own,Right,Container,Origin,Embed
+Field|HeapPageManager|Page Handles|Own,Right,Container,Origin,Embed
+Field|HeapParam|Page Manager|Own,Right,Container
+Field|HeapRowScanner|Heap Parameters|Embed,Origin,Container
 Field|HoBtAccess|Shared HoBt|Collapse,Position:Right,Container
 Field|IndexDataSetSession|Row Scanner|Own,Right,Container
 Field|IndexDataSetSession|Current Row|Origin,Optional
@@ -813,8 +818,12 @@ Field|IndexDataSetSession|Row Factory|Embed,Optional
 Field|IndexDataSetSession|Row|Own,Right,Container,Embed
 Field|IndexDataSetSession|Key Range|Own,Right,Container,Origin
 Field|IndexDataSetSession|B-Tree Manager|Own,Right,Container
+Field|IndexDataSetSession|B-Tree Parameters|Embed,Container
+Field|IndexPageManager|B-Tree Manager|Own,Right,Container,Origin,Embed,Ordinal:1
+Field|IndexPageManager|Page Handles|Own,Right,Container,Origin,Embed,Ordinal:2
 Field|IndexRowScanner|Row|Embed,Container
 Field|IndexRowScanner|Key Range|Own,Right,Container
+Field|IndexRowScanner|B-Tree Parameters|Embed,Origin,Container
 Field|KeyRangeObject|Is Equality|Property
 Field|KeyRangeObject|Start Key|Embed
 Field|KeyRangeObject|End Key|Embed
@@ -836,8 +845,9 @@ Field|OperatorEstimate|Estimated Rows Read|Property
 Field|PageContext|Buffer Descriptor|Own,Right,Container,Embed
 Field|PageContext|Lock Owner|Own,Container,Optional
 Field|HPageHandle|Page Handle|Own,Right,Container,Embed
-Field|PageHandle|Buffer Descriptor|Own,Right,Container,Origin,Embed
-Field|PageRef|Buffer Descriptor|Embed
+Field|PageHandle|Buffer Descriptor|Own,Right,Container,Embed
+Field|PageHandle|Page Reference|Embed,Container
+Field|PageRef|Buffer Descriptor|Embed,Origin
 Field|RowContext|Slot|Link
 Field|RowsetNewSS|Data Set Session|Own,Right,Container
 Field|RowsetNewSS|HoBt Id|Property
@@ -908,6 +918,7 @@ Current Call|IndexDataSetSession
 Current Call|HeapDataSetSession
 Current Call|IndexRowScanner
 Current Call|HeapRowScanner
+Current Call|IndexPageManager
 Current Call|CValSetRange
 Summary|CQueryScan
 Summary|CQScanProfileNew
@@ -1029,8 +1040,7 @@ Written By|CColMetaDataCached|CEsExec,CValOdsRow
 Record|BTreeRow|Record
 Record|HeapFragment|Buffer|Slot
 Record|BTreeMgr|Buffer Descriptor|Slot|Non-Leaf Record
-Probe|BTreeMgr|PageRef::SearchPage|Non-Leaf Search
-Probe|IndexDataSetSession|PageRef::SearchPage|Leaf Search
+Probe|PageRef|PageRef::SearchPage|Search
 Record|RowsetSorted|Row
 Record|RowsetTopN|Row
 Hash Row|CValHash|Partition

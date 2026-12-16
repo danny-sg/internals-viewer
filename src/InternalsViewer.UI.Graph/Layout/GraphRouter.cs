@@ -382,9 +382,11 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
         var isRightOnly = link.IsDotted || isRightExitOnly;
 
+        var isRightExit = isRightOnly && !(isFillRouting && row >= 0);
+
         var isHeaderEntry = isFillRouting && !target.IsPinned;
 
-        var exits = GetExits(source, row, isRightOnly, GetOuter(source, target), isArrow, isFillRouting);
+        var exits = GetExits(source, row, isRightExit, GetOuter(source, target), isArrow, isFillRouting);
 
         var entries = GetEntries(target, targetRow, isRightEntryOnly, GetOuter(target, source), isArrow, isHeaderEntry);
 
@@ -427,7 +429,7 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
                  && GetContainer(source) is { } container
                  && ContainerAreas.TryGetValue(container, out var outer))
         {
-            var outerExits = GetExits(source, row, isRightOnly, outer, isArrow, isFillRouting);
+            var outerExits = GetExits(source, row, isRightExit, outer, isArrow, isFillRouting);
 
             var outerEntries = GetEntries(target, targetRow, isRightEntryOnly, outer, isArrow, isHeaderEntry);
 

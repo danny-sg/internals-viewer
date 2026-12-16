@@ -231,6 +231,8 @@ internal sealed class ReplaySession : IDisposable
                                                    functions.ExcludedFunctions.Length,
                                                    hooks.Functions,
                                                    hooks.Functions.Length,
+                                                   functions.FunctionRanges,
+                                                   functions.FunctionRanges.Length,
                                                    onChunk,
                                                    onEnd,
                                                    onSpans,

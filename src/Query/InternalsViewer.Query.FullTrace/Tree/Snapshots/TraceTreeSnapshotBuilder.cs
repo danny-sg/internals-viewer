@@ -269,6 +269,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private protected virtual TracePosition? GetFreePosition(int block) => null;
 
+    private protected virtual bool HoldsOtherObject(ulong slot, ulong originSlot) => false;
+
+    private protected virtual void AddListPositions(ulong head, int nextOffset)
+    {
+    }
+
     private protected virtual bool TryReplace(ulong address, string className, IReadOnlyList<string> classes, MemoryField field) => false;
 
     private protected virtual string? GetEmptyPointerClass(Item item, MemoryField field, ulong address) => null;
@@ -467,6 +473,11 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             AddCall(item, address, className, function, field, order);
 
             return;
+        }
+
+        if (address != 0 && field is { Target: { } listClass, NextField: { } nextField } && FindField(listClass, nextField) is { } next)
+        {
+            AddListPositions(address + (ulong)field.Offset, next.Offset);
         }
 
         if (Definition.IsCollapseUnusedField(RootStage, classes, field.Name) && !IsInUse(ReadLink(address, field)))
@@ -1615,6 +1626,11 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         Items[key] = linked;
 
+        if (linked is { Type: TraceTreeNodeType.EmbeddedObject, IsNested: false } && HasEmbeddedField(linked))
+        {
+            linked.IsNested = true;
+        }
+
         linked.Value = tree.GetName(address) ?? GetSourceName(address, layoutClass);
 
         Describe(linked, address, layoutClass);
@@ -1624,7 +1640,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             AddLinks(linked,
                      address,
                      layoutClass,
-                     depth + 1,
+                     linkedType == TraceTreeNodeType.EmbeddedObject ? depth : depth + 1,
                      0,
                      isHiddenType ? f => !fields.IsShown(linked.ObjectPath, layoutClass, f.Name) : null);
         }
@@ -2412,7 +2428,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             {
                 item.Type = TraceTreeNodeType.EmbeddedObject;
 
-                item.IsNested = item.Edge!.Index < 0 || isNested;
+                item.IsNested = item.Edge!.Index < 0 || isNested || HasEmbeddedField(item);
             }
         }
     }
@@ -2568,7 +2584,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 }
             }
 
-            if (!isEmbeddedMember || isUncontained)
+            if ((!isEmbeddedMember && !IsEmbeddedOriginElement(kept)) || isUncontained)
             {
                 kept.Type = TraceTreeNodeType.LinkedObject;
 
@@ -2590,6 +2606,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                     && isOrigin
                     && duplicate.Edge?.Field is { } copy
                     && !IsOrigin(duplicate)
+                    && !IsOwnSlot(parent, duplicate, kept)
                     && !fields.IsShown(parent.ObjectPath, parent.LayoutClass, copy))
                 {
                     parent.UnusedFields.Add(copy);
@@ -2631,6 +2648,41 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         }
 
         Uncontained.UnionWith(RunMap.UncontainedKeys.Where(k => Items.ContainsKey(k) && !Released.ContainsKey(k)));
+    }
+
+    private bool IsOwnSlot(Item parent, Item duplicate, Item kept)
+    {
+        if (duplicate.Edge is not { Field: { } field, Index: -1, Offset: >= 0 } edge)
+        {
+            return false;
+        }
+
+        var slot = (parent.Key, field, edge.Index);
+
+        if (RunMap.OwnSlots.Contains(slot) || SurveyMap?.OwnSlots.Contains(slot) == true)
+        {
+            return true;
+        }
+
+        if (kept.Edge is not { Index: -1, Offset: >= 0 } keptEdge || !Items.TryGetValue(kept.Parent, out var keptParent))
+        {
+            return false;
+        }
+
+        var duplicateSlot = parent.Address + (ulong)edge.Offset;
+
+        var keptSlot = keptParent.Address + (ulong)keptEdge.Offset;
+
+        if (ReadPointer(duplicateSlot) != duplicate.Address
+            || ReadPointer(keptSlot) != kept.Address
+            || !HoldsOtherObject(duplicateSlot, keptSlot))
+        {
+            return false;
+        }
+
+        SurveyMap?.OwnSlots.Add(slot);
+
+        return true;
     }
 
     private static HashSet<long> GetSubtree(IEnumerable<Item> tops, Func<long, IEnumerable<Item>> getChildren)
@@ -3286,6 +3338,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                         .OrderBy(f => f.Field!.Offset)
                         .Select(f => f.Name)];
 
+    private bool HasEmbeddedField(Item item)
+        => GetRuleClasses(item.LayoutClass) is var classes
+           && GetDefaultFields(item.LayoutClass).Concat(fields.GetShown(item.ObjectPath, item.LayoutClass))
+                                                .Any(f => Definition.IsEmbedded(classes, f)
+                                                          && !fields.IsHidden(item.ObjectPath, item.LayoutClass, f));
+
     private bool IsHeadingShown(Item item, IReadOnlyList<string> headings, int heading)
         => heading >= headings.Count || !fields.IsHidden(item.ObjectPath, item.LayoutClass, headings[heading]);
 
@@ -3488,6 +3546,13 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                && Items.TryGetValue(item.Parent, out var owner)
                && Definition.IsEmbedded(GetRuleClasses(owner.LayoutClass), field));
 
+    private bool IsEmbeddedOriginElement(Item item)
+        => item is { Type: TraceTreeNodeType.EmbeddedObject, Edge: { Index: >= 0, Field: { } field } }
+           && Items.TryGetValue(item.Parent, out var owner)
+           && GetRuleClasses(owner.LayoutClass) is var classes
+           && Definition.IsEmbedded(classes, field)
+           && Definition.IsOrigin(classes, field);
+
     private bool IsPointerMember(Item item)
         => item is { Call: null, Edge.Field: { } field }
            && Items.TryGetValue(item.Parent, out var owner)
@@ -3598,7 +3663,22 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             : ReadLink(address, field);
 
     private ulong ReadLink(ulong address, MemoryField field)
-        => field.Structure is not null ? address + (ulong)field.Offset : ReadPointer(address + (ulong)field.Offset);
+    {
+        if (field.Structure is not null)
+        {
+            return address + (ulong)field.Offset;
+        }
+
+        var pointer = ReadPointer(address + (ulong)field.Offset);
+
+        return IsEmptyListHead(address, pointer) ? 0 : pointer;
+    }
+
+    private bool IsEmptyListHead(ulong owner, ulong pointer)
+        => pointer != 0
+           && GetBlock(pointer) is >= 0 and var block
+           && block == GetBlock(owner)
+           && ReadPointer(pointer) == pointer;
 
     private bool HoldsRecord(string className)
         => Definition.GetRecord(GetRuleClasses(className)) is not null
@@ -3801,8 +3881,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private bool IsDeclaredClass(Item item, Item? parent)
         => parent is not null
            && item.Edge is { Field: { } field }
-           && FindField(parent.LayoutClass, field) is { } declared
-           && (declared.Target ?? declared.Structure) == item.ObjectClass;
+           && GetDeclaredClass(parent, field) == item.ObjectClass;
+
+    private string? GetDeclaredClass(Item parent, string field)
+        => FindField(parent.LayoutClass, field) is { } declared
+            ? declared.Target ?? declared.Structure
+            : Definition.GetLocal(GetRuleClasses(parent.LayoutClass), field)?.ClassName;
 
     private int GetKnownSize(string className)
         => className.Length == 0

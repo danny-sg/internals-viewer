@@ -20,6 +20,8 @@ public sealed partial class TraceTree
 
     private const int StructureRepeatCount = 2;
 
+    private const int MaximumListLinks = 64;
+
     private ConcurrentDictionary<int, List<TraceTreeObject>> Starts { get; } = new();
 
     private ConcurrentDictionary<(int Root, int Block, int Offset), List<(TracePosition Position, ulong Address)>> RunAddresses { get; }
@@ -63,16 +65,10 @@ public sealed partial class TraceTree
 
     internal TracePosition? GetReleasePosition(int root, ulong slot, TracePosition at)
     {
-        if (Store.GetBlock(slot, at) is not (>= 0 and var block))
+        if (GetRunPointers(root, slot, at) is not { } values)
         {
             return null;
         }
-
-        var offset = (int)(slot - Store.Blocks[block].Address);
-
-        var values = RunPointers.TryGetValue((root, block, offset), out var found)
-            ? found
-            : RunPointers.GetOrAdd((root, block, offset), FindRunPointers(root, slot, block, offset));
 
         var index = SortedSearch.FirstAfter(values, at, v => v.Position) - 1;
 
@@ -87,6 +83,71 @@ public sealed partial class TraceTree
         }
 
         return index > 0 ? values[index].Position : null;
+    }
+
+    internal bool HoldsOtherObject(int root, ulong slot, ulong originSlot, TracePosition at)
+    {
+        if (GetRunPointers(root, slot, at) is not { } values || GetRunPointers(root, originSlot, at) is not { } origins)
+        {
+            return false;
+        }
+
+        foreach (var position in values.Select(v => v.Position).Concat(origins.Select(o => o.Position)))
+        {
+            if (GetRunPointer(values, position) is not 0 and var value
+                && GetRunPointer(origins, position) is not 0 and var origin
+                && !IsSameObject(value, origin, position))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal List<TracePosition> GetLongestListPositions(int root, ulong head, int nextOffset, TracePosition at)
+    {
+        if (GetRunPointers(root, head, at) is not { } heads)
+        {
+            return [];
+        }
+
+        var links = new Dictionary<ulong, (TracePosition Position, ulong Value)[]> { [head] = heads };
+
+        var pending = new Queue<(TracePosition Position, ulong Value)[]>([heads]);
+
+        while (pending.TryDequeue(out var values) && links.Count < MaximumListLinks)
+        {
+            foreach (var (position, link) in values)
+            {
+                if (link > (ulong)nextOffset
+                    && !links.ContainsKey(link)
+                    && links.Count < MaximumListLinks
+                    && GetRunPointers(root, link, position) is { } next)
+                {
+                    links[link] = next;
+
+                    pending.Enqueue(next);
+                }
+            }
+        }
+
+        var lengths = links.Values.SelectMany(v => v.Select(p => p.Position))
+                           .Distinct()
+                           .Order()
+                           .Select(p => (Position: p, Length: GetListLength(links, head, p)))
+                           .ToList();
+
+        var longest = lengths.Count > 0 ? lengths.Max(l => l.Length) : 0;
+
+        if (longest == 0)
+        {
+            return [];
+        }
+
+        var found = lengths.Where(l => l.Length == longest).Select(l => l.Position).ToList();
+
+        return [.. found.Take(StructureRepeatCount).Append(found[^1]).Distinct()];
     }
 
     internal ulong GetLocal(ulong owner, string field, TracePosition at)
@@ -214,6 +275,8 @@ public sealed partial class TraceTree
                 .Survey();
         }
 
+        map.RemoveOwnSlotCopies();
+
         return map;
     }
 
@@ -271,7 +334,11 @@ public sealed partial class TraceTree
 
         var middle = candidates.Where(p => leading < p && p <= trailing).ToList();
 
-        return [.. candidates.Where(p => p <= leading || p > trailing).Concat(GetSpread(middle)).Distinct().Order()];
+        return [.. candidates.Where(p => p <= leading || p > trailing)
+                             .Concat(GetSpread(middle))
+                             .Concat(runMap.ListPositions.Where(IsInRun))
+                             .Distinct()
+                             .Order()];
     }
 
     private IEnumerable<TracePosition> GetStructureChanges(TracePosition from, TracePosition to)
@@ -379,6 +446,44 @@ public sealed partial class TraceTree
         => Locals.TryGetValue((owner, field), out var locals) && SortedSearch.FirstAfter(locals, at, l => l.From) - 1 is >= 0 and var index
             ? locals[index]
             : null;
+
+    private (TracePosition Position, ulong Value)[]? GetRunPointers(int root, ulong slot, TracePosition at)
+    {
+        if (Store.GetBlock(slot, at) is not (>= 0 and var block))
+        {
+            return null;
+        }
+
+        var offset = (int)(slot - Store.Blocks[block].Address);
+
+        return RunPointers.TryGetValue((root, block, offset), out var found)
+            ? found
+            : RunPointers.GetOrAdd((root, block, offset), FindRunPointers(root, slot, block, offset));
+    }
+
+    private static ulong GetRunPointer((TracePosition Position, ulong Value)[] values, TracePosition position)
+        => SortedSearch.FirstAfter(values, position, v => v.Position) - 1 is >= 0 and var index ? values[index].Value : 0;
+
+    private static int GetListLength(Dictionary<ulong, (TracePosition Position, ulong Value)[]> links,
+                                     ulong head,
+                                     TracePosition position)
+    {
+        var length = 0;
+
+        var link = GetRunPointer(links[head], position);
+
+        while (link != head && length < MaximumListLinks && links.TryGetValue(link, out var next))
+        {
+            length++;
+
+            link = GetRunPointer(next, position);
+        }
+
+        return length;
+    }
+
+    private bool IsSameObject(ulong address, ulong other, TracePosition position)
+        => address == other || (Store.GetBlock(address, position) is >= 0 and var block && block == Store.GetBlock(other, position));
 
     private (TracePosition Position, ulong Value)[] FindRunPointers(int root, ulong slot, int block, int offset)
         => [.. GetRunValues(root, slot, block, offset, sizeof(ulong), GetEnd(root))

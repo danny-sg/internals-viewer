@@ -17,6 +17,8 @@ The **Call Tree** tab is laid out as a dock. It starts with the tree on its own,
 
 An operator row marked **no stack** is one whose frames could not be found - its iterator is inlined into its parent, or the compiler folded its methods away. It keeps its place in the plan but has nothing beneath it.
 
+Some functions end by jumping straight into another function rather than calling it, and the second function then returns to the first one's caller. The second function still shows as a frame beneath the first. When the jump goes through a pointer, as a virtual method does, the frame has its arguments like any call. Otherwise it has no arguments, it starts at the first call it makes, and a function reached that way that makes no calls stays hidden.
+
 The tree gives visibility into the engine functions behind each operator. Reading down the path to a single page read during a scan, for example: the row scanner moving to the next row, the index page manager fetching the next page, the buffer pool getting the page, and a latch suspending while the I/O completes - how the operator actually executed, not just that it read a page.
 
 ## Focus

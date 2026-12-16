@@ -4,6 +4,7 @@ using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Enums;
 using InternalsViewer.Query.FullTrace.Locators;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Enums;
+using InternalsViewer.Query.FullTrace.Replay.Native;
 
 namespace InternalsViewer.Query.FullTrace.Replay.Functions;
 
@@ -27,6 +28,8 @@ internal sealed record ReplayFunctionTable(ulong[] ExcludedFunctions,
 
     public AddressTable<int> StackArguments { get; init; } = AddressTable<int>.Empty;
 
+    public FunctionRange[] FunctionRanges { get; init; } = [];
+
     public static ReplayFunctionTable Merge(IReadOnlyList<(ReplayFunctionTable Table, ulong Address)> modules)
         => new(Merge(modules, t => t.ExcludedFunctions, static (f, address) => f + address),
                Merge(modules, t => t.InstanceMethods, static (m, address) => m with { Address = m.Address + address }),
@@ -39,7 +42,8 @@ internal sealed record ReplayFunctionTable(ulong[] ExcludedFunctions,
             BufferPoolFunctions = AddressTable<BufferPoolFunctionType>.Merge(modules.Select(m => (m.Table.BufferPoolFunctions, m.Address))),
             PoolFunctions = AddressTable<PoolFunction>.Merge(modules.Select(m => (m.Table.PoolFunctions, m.Address))),
             Vtables = AddressTable<string[]>.Merge(modules.Select(m => (m.Table.Vtables, m.Address))),
-            StackArguments = AddressTable<int>.Merge(modules.Select(m => (m.Table.StackArguments, m.Address)))
+            StackArguments = AddressTable<int>.Merge(modules.Select(m => (m.Table.StackArguments, m.Address))),
+            FunctionRanges = Merge([.. modules.OrderBy(m => m.Address)], t => t.FunctionRanges, static (r, address) => r.Rebase(address))
         };
 
     private static T[] Merge<T>(IReadOnlyList<(ReplayFunctionTable Table, ulong Address)> modules,

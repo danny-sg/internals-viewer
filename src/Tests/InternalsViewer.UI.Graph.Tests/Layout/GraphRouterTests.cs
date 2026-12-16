@@ -213,6 +213,21 @@ public class GraphRouterTests
     }
 
     [Fact]
+    public void A_Fill_From_A_Row_Leaves_The_Left_Of_The_Row_When_Its_Target_Is_To_The_Left()
+    {
+        var (target, source) = (Node(1, 0, 0, 60), Node(2, 300, 200, 80));
+
+        var route = new GraphRouter([target, source], new Dictionary<long, GraphContainer>())
+            .Route(new GraphLink(2, 1, 1, IsDotted: true), source, target, isRightExitOnly: true);
+
+        var start = route!.Path[0];
+
+        var rowTop = source.Y + source.RowsTop + GraphNode.RowHeight;
+
+        Assert.Equal((source.X, true), (start.X1, start.Y1 > rowTop && start.Y1 < rowTop + GraphNode.RowHeight));
+    }
+
+    [Fact]
     public void A_Row_With_Every_Right_Port_Taken_Still_Gets_A_Route()
     {
         var source = Node(1, 0, 0);

@@ -92,6 +92,45 @@ public class TracePageProbeReaderTests
         Assert.Equal([At(22), At(26), At(30)], probes.Select(p => p.Point.Position));
     }
 
+    [Fact]
+    public void A_Search_Made_On_The_Object_Itself_Gives_The_Records_That_Search_Reads()
+    {
+        var search = Span(2, 40, 50);
+
+        var reader = new TracePageProbeReader(p => p == search.From.Position ? [new(Thread, [Seek, search])] : [],
+                                              isProbe => Spans.Where(s => isProbe(s.Symbol)).Select(s => (s.Thread, s.Span)),
+                                              Reads,
+                                              r => Rows[r.Address],
+                                              p => new TracePoint(p, 0));
+
+        var probes = reader.GetProbes(search, GlobPattern.Parse(SearchPage), _ => false);
+
+        List<(TracePosition, RowIdentifier?)> expected = [(At(42), new(1, 401, 5)), (At(50), null)];
+
+        Assert.Equal(expected, probes.Select(p => (p.Point.Position, p.Row)));
+    }
+
+    [Fact]
+    public void A_Search_Made_On_An_Object_That_Claims_It_Is_Left_To_That_Object()
+    {
+        var search = Span(2, 40, 50);
+
+        List<TraceThreadStack> GetStack(TracePosition position)
+            => position == Seek.From.Position ? [new(Thread, [Seek])]
+               : position == search.From.Position ? [new(Thread, [Seek, search])]
+               : [];
+
+        var reader = new TracePageProbeReader(GetStack,
+                                              isProbe => Spans.Where(s => isProbe(s.Symbol)).Select(s => (s.Thread, s.Span)),
+                                              Reads,
+                                              r => Rows[r.Address],
+                                              p => new TracePoint(p, 0));
+
+        var probes = reader.GetProbes(Seek, GlobPattern.Parse(SearchPage), s => s == search);
+
+        Assert.Equal([At(22), At(26), At(30)], probes.Select(p => p.Point.Position));
+    }
+
     private static TracePageProbeReader GetReader(List<TraceThreadStack> stacks)
         => new(p => p == Seek.From.Position ? stacks : [],
                isProbe => Spans.Where(s => isProbe(s.Symbol)).Select(s => (s.Thread, s.Span)),

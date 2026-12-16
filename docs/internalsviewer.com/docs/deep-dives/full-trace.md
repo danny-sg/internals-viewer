@@ -62,7 +62,7 @@ This page covers the four parts that make it work: what Time Travel Debugging pr
 - **Threads** - each thread recorded, with the span of the recording it was active in
 - **Cursors** - a cursor replays the recording forward or backward from any position
 - **Positions** - a point in the recording is a sequence number, shared by every thread and advanced where threads synchronise, plus the number of steps, instructions, a thread has executed since
-- **Callbacks** - a cursor can call back on every call and return, with the call's target and return address and a view of the thread at that instant - its registers, stack pointer, program counter, position, and its memory
+- **Callbacks** - a cursor can call back on every call and return, with the call's target and return address and a view of the thread at that instant - its registers, stack pointer, program counter, position, and its memory. It can also call back on every jump through a pointer, with the jump's target
 - **Gap events** - where the recording has a hole, because execution left the recorded modules or recording stopped
 
 What it does not provide matters as much. There are no symbols, no call tree, no clock, and no idea of what a query or an operator is - only execution. Everything else on this page is built on top.
@@ -144,6 +144,7 @@ Then one walk over each PDB of `sqlmin.dll`, `sqllang.dll` and `sqldk.dll` sorts
 - **Instance methods** - `Open`, `GetRow`, `Close` and their batch mode and helper forms on every `CQScan*`, `CBpQScan*` and `CQueryScan*` class, and the methods of the plan's own `CXte*` and `CBpXte*` objects, whose calls are kept apart by the object they ran on
 - **Memory functions** - the allocators and frees, for counting memory
 - **Locator reads** - functions that take or return a page id, row id, page handle or page reference, columnstore object key, LSN or string, and pointer or reference arguments to simple values, for reading those values as the replay passes
+- **Function ranges** - the code ranges of every function, from the module's unwind table, which x64 modules carry for exception handling. A function the compiler split into blocks has an entry for each block, chained to the block it starts with, so every block is named by the function it belongs to. A block no symbol names belongs to no function. These ranges are how the replay sees a function it entered by a jump rather than a call
 
 A function only gets a role when every symbol at its address agrees on it, since identical code folding can put several functions at one address. The Windows heap and C runtime allocators are classified separately, from the export tables of `ntdll.dll`, `kernelbase.dll`, `kernel32.dll` and `ucrtbase.dll`. The sets are cached per PDB, relative to the module's base address, so a second recording on the same SQL Server build skips the walk and only rebases them.
 
@@ -165,7 +166,7 @@ Results come back while the replay runs rather than at the end - call log chunks
 
 ### One pass
 
-The whole recording is replayed exactly once, from the first position to the last, with a callback on every call and return and on every gap. Two things decided that:
+The whole recording is replayed exactly once, from the first position to the last, with a callback on every call and return, every jump through a pointer and every gap. Two things decided that:
 
 - **Threads** - replaying "only the current thread" still emulates every thread, and even hands the other threads' calls to the callback. A pass per thread costs a full replay each, where one pass that filters threads inside the callback costs a single replay however many threads there are.
 - **Seeking** - moving the replay to a position to read something is slow. That is fine for one value and hopeless for millions.
@@ -181,6 +182,7 @@ TTD reports calls and returns, not a call tree, so the bridge keeps a shadow sta
 - **A call into an unrecorded module**, such as SQLOS in `sqldk.dll`, is still seen at the call instruction in the recorded code, so its arguments are logged. The recording then has a gap, and when execution reappears at the call's return address the frame is closed and RAX read as its return value - which is how allocations into SQLOS get their pointers.
 - **A large gap**, or the end of recording, clears the stack.
 - **A return with nothing on the stack** belongs to a call that started before the recording did. The frame is kept, marked as having an unknown start.
+- **A tail call** - a function that ends by jumping into another rather than calling it - makes no call to see, and the function it jumps into returns straight to the first one's caller. The bridge pushes a frame for it anyway, under the function that jumped, with the same stack pointer and return address, so the one return closes both. A jump through a pointer, such as a virtual method, is seen as it happens. When it lands on the start of a named function, and the stack still holds the jumping frame's return address, the frame is pushed like a call, with its arguments logged. A direct jump is only noticed when the function it reached makes a call from code outside the frame's function. That frame starts at the call, marked as having an unknown start, and logs no arguments. A function reached by a direct jump that makes no calls stays hidden, and so does code the compiler copied into its caller.
 
 Calls under an excluded function are not logged at all - an excluded frame is pushed and everything beneath it skipped.
 

@@ -36,3 +36,9 @@ Base|CXteConcat|CXte
 CQScanConcatNew|Current Input|0x40|4|{0:int:names[-1=None]}||CQScanConcatNew::CQScanConcatNew,CQScanConcatNew::Open,CQScanConcatNew::GotoInput
 CValSetRange|Key Bindings|0x20|8|*AccBindings||CValSetRange::CValSetRange
 CValFetchByKey|Prefetch Manager|0x60|8|*CPrefetchMgr||CValRefRow::PvalInvokeSpecific
+HeapPageManager|Page Handles|0x38|8|*PageHandle(Next Page Handle)||HeapDataSetSession::Init,HeapDataSetSession::GetNextRowValuesInternal,HeapPageManager::*
+IndexPageManager|Page Handles|0x20|8|*PageHandle(Next Page Handle)||IndexDataSetSession::InitializeCommon,IndexPageManager::*
+PageHandle|Next Page Handle|0x00|8|Pointer||IndexPageManager::*,HeapPageManager::*,HeapDataSetSession::GetNextRowValuesInternal
+PageHandle|Previous Page Handle|0x08|8|Pointer||IndexPageManager::*,HeapPageManager::*,HeapDataSetSession::GetNextRowValuesInternal
+PageHandle|Page Reference|0x50|8|*PageRef||PageContext::SetUp
+PageRef|Page Handle|0x18|8|*PageHandle||PageContext::SetUp

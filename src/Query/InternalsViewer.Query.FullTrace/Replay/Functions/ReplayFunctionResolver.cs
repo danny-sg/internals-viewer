@@ -223,7 +223,8 @@ internal static class ReplayFunctionResolver
 
         logger?.LogInformation("Replay functions for {Module} resolved from {Pdb} in {Elapsed}: {Excluded} excluded, "
                                + "{Iterators} iterator methods, {Locators} locator reads, "
-                               + "{Memory} memory functions, {Members} member functions, {Vtables} vtables",
+                               + "{Memory} memory functions, {Members} member functions, {Vtables} vtables, "
+                               + "{Ranges} function ranges",
                                module.Name,
                                module.Identity.Pdb,
                                Stopwatch.GetElapsedTime(start),
@@ -232,9 +233,12 @@ internal static class ReplayFunctionResolver
                                relative.LocatorReads.Length,
                                relative.AllocationFunctions.Length,
                                relative.AddressMapFunctions.Length,
-                               relative.Vtables.Count);
+                               relative.Vtables.Count,
+                               relative.FunctionRanges.Length);
     }
 
     private static ReplayFunctionTable? GetFunctions(TraceModule module, string symbolsPath)
-        => SymbolTableCache.Get(symbolsPath, module.Identity) is { } table ? ReplayFunctionScan.Scan(table, module.Name) : null;
+        => SymbolTableCache.Get(symbolsPath, module.Identity) is { } table
+               ? ReplayFunctionScan.Scan(table, module.Name) with { FunctionRanges = FunctionRangeReader.Read(module.Path, table) }
+               : null;
 }

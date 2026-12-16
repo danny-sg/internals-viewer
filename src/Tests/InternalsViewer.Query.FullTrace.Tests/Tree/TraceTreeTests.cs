@@ -183,6 +183,12 @@ public class TraceTreeTests
 
     private const ulong VariableSize = 0x20;
 
+    private const ulong PageHandleListManager = 0x1F4_0004_2000;
+
+    private const ulong PageHandleListFirst = 0x1F4_0004_3000;
+
+    private const ulong PageHandleListSecond = 0x1F4_0004_4000;
+
     private static readonly Dictionary<ulong, string> Classes = new()
     {
         [Operator] = "TestOperator",
@@ -6684,6 +6690,18 @@ public class TraceTreeTests
     }
 
     [Fact]
+    public void A_Local_Object_Of_The_Class_Its_Local_Line_Names_Is_Of_Its_Declared_Class()
+    {
+        var nodes = BuildPageContext([new(Rowset, "Page Context", PageContext, At(162), At(166))],
+                                     ["Local|TestRowset|Page Context|TestPageContext"],
+                                     rowAt: 168)
+                    .GetSnapshot(At(164), 2)
+                    .Nodes;
+
+        Assert.True(nodes.Single(n => n.Address == PageContext).IsDeclaredClass);
+    }
+
+    [Fact]
     public void A_Page_Context_With_Its_Page_Handle_Turned_On_Hangs_The_Buffer_From_The_Handle_That_Set_It()
     {
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
@@ -7021,6 +7039,194 @@ public class TraceTreeTests
         var manager = nodes.Single(n => n.Name == "TestBTreeManager");
 
         Assert.Equal((session.Key, "B-Tree Manager", record), (manager.Parent, manager.Field, manager.Value));
+    }
+
+    [Fact]
+    public void An_Object_Shown_Inside_A_Box_Does_Not_Count_Towards_The_Link_Depth()
+    {
+        const ulong Parameters = 0x1F4_0004_1000;
+        const ulong PageManager = 0x1F4_0004_2000;
+        const ulong PageHandle = 0x1F4_0004_3000;
+
+        var store = MemoryHistoryStoreHelper.Build([Block(Iterator, 0x308, 140),
+                                                    Block(Rowset, 0x110, 140),
+                                                    Block(DataSetSession, 0x4C8, 140),
+                                                    Block(RowScanner, 0xD78, 140),
+                                                    Block(Parameters, 0x28, 140),
+                                                    Block(PageManager, 0xC0, 140),
+                                                    Block(PageHandle, 0xC0, 140),
+                                                    Block(PageBuffer, 0x80, 140)],
+                                                   [(150, Iterator + 0x300, BitConverter.GetBytes(Rowset + 0x70)),
+                                                    (150, Rowset + 0xB0, BitConverter.GetBytes(DataSetSession)),
+                                                    (150, DataSetSession + 0x340, BitConverter.GetBytes(RowScanner)),
+                                                    (150, RowScanner + 0x20, BitConverter.GetBytes(Parameters)),
+                                                    (150, Parameters + 0x10, BitConverter.GetBytes(PageManager)),
+                                                    (150, PageManager + 0x20, BitConverter.GetBytes(PageHandle)),
+                                                    (150, PageHandle + 0x18, BitConverter.GetBytes(PageBuffer)),
+                                                    (150, PageBuffer + 0x70, [.. BitConverter.GetBytes(400), .. BitConverter.GetBytes((ushort)1)])])
+                                            .WithTestLayout("TestIndexRowScanner|B-Tree Parameters|0x20|8|*TestBTreeParams||",
+                                                            "Size|TestBTreeParams|0x28",
+                                                            "TestBTreeParams|Page Manager|0x10|8|*TestIndexPageManager||",
+                                                            "Size|TestIndexPageManager|0xC0",
+                                                            "TestIndexPageManager|Page Handle|0x20|8|*TestPageHandle||");
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "TestRowset",
+            [DataSetSession] = "TestIndexSession",
+            [RowScanner] = "TestIndexRowScanner",
+            [Parameters] = "TestBTreeParams",
+            [PageManager] = "TestIndexPageManager",
+            [PageHandle] = "TestPageHandle",
+            [PageBuffer] = "TestBuffer"
+        };
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
+                                   [Construct(Iterator, "TestFetchScan", 140)],
+                                   (a, _) => classes.GetValueOrDefault(a),
+                                   definition: Rules([.. FetchRules,
+                                                      .. IndexRules,
+                                                      "Field|TestIndexRowScanner|B-Tree Parameters|Embed,Container",
+                                                      "Field|TestBTreeParams|Page Manager|Own,Right,Container",
+                                                      "Field|TestIndexPageManager|Page Handle|Own,Right,Container"]));
+
+        var nodes = tree.GetSnapshot(At(160), 1).Nodes;
+
+        Assert.Equal(nodes.Single(n => n.Address == PageHandle).Key, nodes.Single(n => n.Address == PageBuffer).Parent);
+    }
+
+    [Theory]
+    [InlineData(165, "First,")]
+    [InlineData(172, "First,Second")]
+    [InlineData(185, ",")]
+    public void A_Page_Manager_Lists_Each_Page_Handle_It_Holds_Inside_Its_Box(ulong position, string handles)
+    {
+        var nodes = BuildPageHandleList(false).GetSnapshot(At(position), 2).Nodes;
+
+        var manager = nodes.Single(n => n.Address == PageHandleListManager);
+
+        var elements = nodes.Where(n => n.Parent == manager.Key && n is { Field: "Page Handles", Type: TraceTreeNodeType.EmbeddedObject })
+                            .OrderBy(n => n.Index)
+                            .Select(n => n.Address switch
+                            {
+                                PageHandleListFirst => "First",
+                                PageHandleListSecond => "Second",
+                                _ => string.Empty
+                            });
+
+        Assert.Equal(handles, string.Join(",", elements));
+    }
+
+    [Fact]
+    public void A_List_Element_With_A_Field_Embedded_In_It_Is_Nested_With_Its_Fields_As_Rows()
+    {
+        var nodes = BuildPageHandleList(false).GetSnapshot(At(172), 2).Nodes;
+
+        var handles = nodes.Where(n => n.Address is PageHandleListFirst or PageHandleListSecond).ToList();
+
+        Assert.Equal((2, 0), (handles.Count(n => n.IsNested), handles.Sum(n => n.Cells.Count)));
+    }
+
+    [Theory]
+    [InlineData(165)]
+    [InlineData(172)]
+    public void A_Page_Handle_Another_Object_Also_Holds_Stays_Inside_The_List_Its_Origin_Is(ulong position)
+    {
+        var nodes = BuildPageHandleList(true).GetSnapshot(At(position), 2).Nodes;
+
+        var handle = nodes.Single(n => n.Address == PageHandleListFirst);
+
+        Assert.Equal((TraceTreeNodeType.EmbeddedObject, "Page Handles", 0), (handle.Type, handle.Field, handle.Index));
+    }
+
+    [Theory]
+    [InlineData(165, "First Page Handle")]
+    [InlineData(172, "First Page Handle,Last Page Handle")]
+    [InlineData(185, "")]
+    public void A_Second_Pointer_To_An_Origin_Object_Shows_Its_Own_Object_While_It_Differs_And_An_Empty_List_Head_Leads_Nowhere(
+        ulong position,
+        string fields)
+    {
+        const ulong Parameters = 0x1F4_0004_1000;
+        const ulong PageManager = 0x1F4_0004_2000;
+        const ulong First = 0x1F4_0004_3000;
+        const ulong Second = 0x1F4_0004_4000;
+        const ulong SecondBuffer = 0x1F4_0004_5000;
+
+        byte[] empty = [.. BitConverter.GetBytes(PageManager + 0x20), .. BitConverter.GetBytes(PageManager + 0x20)];
+
+        byte[] firstOnly = [.. BitConverter.GetBytes(First), .. BitConverter.GetBytes(First)];
+
+        byte[] firstPage = [.. BitConverter.GetBytes(400), .. BitConverter.GetBytes((ushort)1)];
+
+        byte[] secondPage = [.. BitConverter.GetBytes(401), .. BitConverter.GetBytes((ushort)1)];
+
+        var store = MemoryHistoryStoreHelper.Build([Block(Iterator, 0x308, 140),
+                                                    Block(Rowset, 0x110, 140),
+                                                    Block(DataSetSession, 0x4C8, 140),
+                                                    Block(RowScanner, 0xD78, 140),
+                                                    Block(Parameters, 0x28, 140),
+                                                    Block(PageManager, 0xC0, 140),
+                                                    Block(First, 0xC0, 140),
+                                                    Block(Second, 0xC0, 140),
+                                                    Block(PageBuffer, 0x80, 140),
+                                                    Block(SecondBuffer, 0x80, 140)],
+                                                   [(150, Iterator + 0x300, BitConverter.GetBytes(Rowset + 0x70)),
+                                                    (150, Rowset + 0xB0, BitConverter.GetBytes(DataSetSession)),
+                                                    (150, DataSetSession + 0x340, BitConverter.GetBytes(RowScanner)),
+                                                    (150, RowScanner + 0x20, BitConverter.GetBytes(Parameters)),
+                                                    (150, Parameters + 0x10, BitConverter.GetBytes(PageManager)),
+                                                    (150, PageManager + 0x20, empty),
+                                                    (162, PageManager + 0x20, firstOnly),
+                                                    (162, First + 0x18, BitConverter.GetBytes(PageBuffer)),
+                                                    (162, PageBuffer + 0x70, firstPage),
+                                                    (170, PageManager + 0x28, BitConverter.GetBytes(Second)),
+                                                    (170, Second + 0x18, BitConverter.GetBytes(SecondBuffer)),
+                                                    (170, SecondBuffer + 0x70, secondPage),
+                                                    (175, PageManager + 0x20, BitConverter.GetBytes(Second)),
+                                                    (182, PageManager + 0x20, empty)])
+                                            .WithTestLayout("TestIndexRowScanner|B-Tree Parameters|0x20|8|*TestBTreeParams||",
+                                                            "Size|TestBTreeParams|0x28",
+                                                            "TestBTreeParams|Page Manager|0x10|8|*TestIndexPageManager||",
+                                                            "Size|TestIndexPageManager|0xC0",
+                                                            "TestIndexPageManager|First Page Handle|0x20|8|*TestPageHandle||",
+                                                            "TestIndexPageManager|Last Page Handle|0x28|8|*TestPageHandle||");
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "TestRowset",
+            [DataSetSession] = "TestIndexSession",
+            [RowScanner] = "TestIndexRowScanner",
+            [Parameters] = "TestBTreeParams",
+            [PageManager] = "TestIndexPageManager",
+            [First] = "TestPageHandle",
+            [Second] = "TestPageHandle",
+            [PageBuffer] = "TestBuffer",
+            [SecondBuffer] = "TestBuffer"
+        };
+
+        var tree = TraceTree.Build(store,
+                                   Compile,
+                                   GetRunStages(),
+                                   [Construct(Iterator, "TestFetchScan", 140)],
+                                   (a, _) => classes.GetValueOrDefault(a),
+                                   definition: Rules([.. RunStageRules,
+                                                      .. FetchRules,
+                                                      .. IndexRules,
+                                                      "Field|TestIndexRowScanner|B-Tree Parameters|Embed,Container",
+                                                      "Field|TestBTreeParams|Page Manager|Own,Right,Container",
+                                                      "Field|TestIndexPageManager|First Page Handle|Own,Right,Container,Origin",
+                                                      "Field|TestIndexPageManager|Last Page Handle|Own,Right,Container"]));
+
+        var nodes = tree.GetSnapshot(At(position), 2).Nodes;
+
+        var manager = nodes.Single(n => n.Address == PageManager);
+
+        var handles = nodes.Where(n => n.Parent == manager.Key && n.Address != 0).OrderBy(n => n.Field).Select(n => n.Field);
+
+        Assert.Equal(fields, string.Join(",", handles));
     }
 
     [Fact]
@@ -9022,6 +9228,92 @@ public class TraceTreeTests
                                constructions,
                                (a, _) => Classes.GetValueOrDefault(a),
                                definition: definition ?? Rules());
+    }
+
+    private static TraceTree BuildPageHandleList(bool isHeldBySession)
+    {
+        const ulong Parameters = 0x1F4_0004_1000;
+        const ulong PageManager = PageHandleListManager;
+        const ulong First = PageHandleListFirst;
+        const ulong Second = PageHandleListSecond;
+        const ulong SecondBuffer = 0x1F4_0004_5000;
+        const ulong Head = PageManager + 0x20;
+
+        byte[] empty = [.. BitConverter.GetBytes(Head), .. BitConverter.GetBytes(Head)];
+
+        byte[] firstOnly = [.. BitConverter.GetBytes(First), .. BitConverter.GetBytes(First)];
+
+        byte[] firstPage = [.. BitConverter.GetBytes(400), .. BitConverter.GetBytes((ushort)1)];
+
+        byte[] secondPage = [.. BitConverter.GetBytes(401), .. BitConverter.GetBytes((ushort)1)];
+
+        var store = MemoryHistoryStoreHelper.Build([Block(Iterator, 0x308, 140),
+                                                  Block(Rowset, 0x110, 140),
+                                                  Block(DataSetSession, 0x4C8, 140),
+                                                  Block(RowScanner, 0xD78, 140),
+                                                  Block(Parameters, 0x28, 140),
+                                                  Block(PageManager, 0xC0, 140),
+                                                  Block(First, 0xC0, 140),
+                                                  Block(Second, 0xC0, 140),
+                                                  Block(PageBuffer, 0x80, 140),
+                                                  Block(SecondBuffer, 0x80, 140)],
+                                                 [(150, Iterator + 0x300, BitConverter.GetBytes(Rowset + 0x70)),
+                                                  (150, Rowset + 0xB0, BitConverter.GetBytes(DataSetSession)),
+                                                  (150, DataSetSession + 0x340, BitConverter.GetBytes(RowScanner)),
+                                                  (150, RowScanner + 0x20, BitConverter.GetBytes(Parameters)),
+                                                  (150, Parameters + 0x10, BitConverter.GetBytes(PageManager)),
+                                                  (150, PageManager + 0x20, empty),
+                                                  (162, First, empty),
+                                                  (162, PageManager + 0x20, firstOnly),
+                                                  (162, First + 0x18, BitConverter.GetBytes(PageBuffer)),
+                                                  (162, PageBuffer + 0x70, firstPage),
+                                                  (170, Second, [.. BitConverter.GetBytes(Head), .. BitConverter.GetBytes(First)]),
+                                                  (170, Second + 0x18, BitConverter.GetBytes(SecondBuffer)),
+                                                  (170, SecondBuffer + 0x70, secondPage),
+                                                  (171, First, BitConverter.GetBytes(Second)),
+                                                  (171, PageManager + 0x28, BitConverter.GetBytes(Second)),
+                                                  (175, PageManager + 0x20, BitConverter.GetBytes(Second)),
+                                                  (175, Second + 0x08, BitConverter.GetBytes(Head)),
+                                                  (176, First, new byte[16]),
+                                                  (182, PageManager + 0x20, empty),
+                                                  .. isHeldBySession
+                                                      ? [(163UL, DataSetSession + 0x400, BitConverter.GetBytes(First)),
+                                                         (174UL, DataSetSession + 0x400, new byte[8])]
+                                                      : Array.Empty<(ulong, ulong, byte[])>()])
+                                          .WithTestLayout("TestIndexRowScanner|B-Tree Parameters|0x20|8|*TestBTreeParams||",
+                                                          "Size|TestBTreeParams|0x28",
+                                                          "TestBTreeParams|Page Manager|0x10|8|*TestIndexPageManager||",
+                                                          "Size|TestIndexPageManager|0xC0",
+                                                          "TestIndexPageManager|Page Handles|0x20|8|*TestPageHandle(Next Page Handle)||",
+                                                          "TestPageHandle|Next Page Handle|0x00|8|Pointer||",
+                                                          "TestPageHandle|Previous Page Handle|0x08|8|Pointer||",
+                                                          "TestIndexSession|Held Handle|0x400|8|*TestPageHandle||");
+
+        Dictionary<ulong, string> classes = new()
+        {
+            [Rowset] = "TestRowset",
+            [DataSetSession] = "TestIndexSession",
+            [RowScanner] = "TestIndexRowScanner",
+            [Parameters] = "TestBTreeParams",
+            [PageManager] = "TestIndexPageManager",
+            [First] = "TestPageHandle",
+            [Second] = "TestPageHandle",
+            [PageBuffer] = "TestBuffer",
+            [SecondBuffer] = "TestBuffer"
+        };
+
+        return TraceTree.Build(store,
+                                 Compile,
+                                 GetRunStages(),
+                                 [Construct(Iterator, "TestFetchScan", 140)],
+                                 (a, _) => classes.GetValueOrDefault(a),
+                                 definition: Rules([.. RunStageRules,
+                                                    .. FetchRules,
+                                                    .. IndexRules,
+                                                    "Field|TestIndexRowScanner|B-Tree Parameters|Embed,Container",
+                                                    "Field|TestBTreeParams|Page Manager|Own,Right,Container",
+                                                    "Field|TestIndexPageManager|Page Handles|Own,Right,Container,Origin,Embed",
+                                                    "Field|TestIndexSession|Held Handle|Own,Right,Container"]));
     }
 
     private static MemoryHistoryStore Build(MemoryBlock[] blocks,

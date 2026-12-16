@@ -32,7 +32,7 @@ internal sealed class TracePageProbeReader(Func<TracePosition, IReadOnlyList<Tra
         {
             var span = spans[index];
 
-            if (IsSame(span, owner) || span.From.Position < covered || span.To.Position > owner.To.Position)
+            if (span.From.Position < covered || span.To.Position > owner.To.Position)
             {
                 continue;
             }
@@ -79,7 +79,7 @@ internal sealed class TracePageProbeReader(Func<TracePosition, IReadOnlyList<Tra
 
             foreach (var call in stack.Calls)
             {
-                if (!IsSame(call, owner) && !IsSame(call, span) && IsInside(call, owner) && IsInside(span, call) && isClaimed(call))
+                if (!IsSame(call, owner) && IsInside(call, owner) && IsInside(span, call) && isClaimed(call))
                 {
                     return true;
                 }

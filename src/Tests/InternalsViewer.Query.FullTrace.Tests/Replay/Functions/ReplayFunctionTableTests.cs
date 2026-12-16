@@ -10,6 +10,7 @@ using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Enums;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Enums;
 using InternalsViewer.Query.FullTrace.Replay.Functions;
+using InternalsViewer.Query.FullTrace.Replay.Native;
 using InternalsViewer.Query.FullTrace.Tests.Memory.Layouts.Bindings;
 
 namespace InternalsViewer.Query.FullTrace.Tests.Replay.Functions;
@@ -47,6 +48,24 @@ public class ReplayFunctionTableTests
         Assert.Equal((Base + 0x130, BufferPoolFunctionType.Get), Pair(Assert.Single(rebased.BufferPoolFunctions)));
         Assert.Equal(Base + 0x140, Assert.Single(rebased.PoolFunctions).Key);
         Assert.Equal((Base + 0x70, 3), Pair(Assert.Single(rebased.StackArguments)));
+    }
+
+    [Fact]
+    public void Function_Ranges_Move_To_The_Module_Base_In_Address_Order()
+    {
+        var high = ReplayFunctionTable.Empty with
+        {
+            FunctionRanges = [new FunctionRange(0x100, 0x110, 0x100), new FunctionRange(0x200, 0x210, 0)]
+        };
+
+        var low = ReplayFunctionTable.Empty with { FunctionRanges = [new FunctionRange(0x300, 0x310, 0x300)] };
+
+        var merged = ReplayFunctionTable.Merge([(high, Base), (low, 0x1000)]);
+
+        Assert.Equal([new FunctionRange(0x1300, 0x1310, 0x1300),
+                      new FunctionRange(Base + 0x100, Base + 0x110, Base + 0x100),
+                      new FunctionRange(Base + 0x200, Base + 0x210, 0)],
+                     merged.FunctionRanges);
     }
 
     [Fact]

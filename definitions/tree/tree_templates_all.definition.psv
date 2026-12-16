@@ -68,6 +68,10 @@ Show|BTreeMgr::Seek|Seek Option
 Show|BTreeMgr::Seek|Traversal Mode
 Show|BTreeMgr::Seek|Result
 Show|BTreeMgr|Slot
+Current Call|IndexDataSetSession
+Current Call|IndexRowScanner
+Current Call|IndexPageManager
+Current Call|BTreeMgr
 
 Template|Values
 Summary|*

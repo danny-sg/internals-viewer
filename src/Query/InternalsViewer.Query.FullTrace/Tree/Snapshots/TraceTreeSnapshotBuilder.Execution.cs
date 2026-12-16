@@ -239,6 +239,17 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private protected override TracePosition? GetFreePosition(int block) => Tree.GetFreePosition(Root, block, SnapshotPosition);
 
+        private protected override bool HoldsOtherObject(ulong slot, ulong originSlot)
+            => Tree.HoldsOtherObject(Root, slot, originSlot, SnapshotPosition);
+
+        private protected override void AddListPositions(ulong head, int nextOffset)
+        {
+            if (SurveyMap is { } survey)
+            {
+                survey.ListPositions.UnionWith(Tree.GetLongestListPositions(Root, head, nextOffset, SnapshotPosition));
+            }
+        }
+
         private protected override string? GetEmptyPointerClass(Item item, MemoryField field, ulong address)
             => GetRunClass(GetRunAddresses(item, field, address), null)
                ?? RunMap.Classes.GetValueOrDefault(GetFieldKey(item.Key, field, -1));
