@@ -11,4 +11,10 @@ public sealed class QueryTreeOuterLabel(string text)
     public QueryTreeFieldMenu? FieldMenu { get; init; }
 
     public Action? OpenTab { get; set; }
+
+    public QueryTreeRowField? Field { get; init; }
+
+    public Action? ToggleList { get; init; }
+
+    public bool IsListCollapsed { get; init; }
 }

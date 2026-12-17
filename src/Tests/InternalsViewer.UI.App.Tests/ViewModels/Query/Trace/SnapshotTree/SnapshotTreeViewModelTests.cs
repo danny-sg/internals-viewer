@@ -6,6 +6,7 @@ using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.Graph.Models;
+using InternalsViewer.UI.Graph.Models.Enums;
 
 namespace InternalsViewer.UI.App.Tests.ViewModels.Query.Trace.SnapshotTree;
 
@@ -252,6 +253,27 @@ public class SnapshotTreeViewModelTests
             => string.Join(",", SnapshotTreeViewModel.GetCollapsedContainers(nodes, toggled, []).Order());
 
         Assert.Equal(("2", "", "2,3"), (GetCollapsed([]), GetCollapsed([2]), GetCollapsed([3])));
+    }
+
+    [Theory]
+    [InlineData(false, false, false, false, GraphBoxPosition.Bottom)]
+    [InlineData(false, false, true, false, GraphBoxPosition.Left)]
+    [InlineData(true, true, false, true, GraphBoxPosition.Bottom)]
+    [InlineData(true, true, true, false, GraphBoxPosition.Bottom)]
+    public void A_Field_Set_To_The_Left_Puts_Its_Box_On_The_Left_And_Stops_An_Owned_Input_Hanging_Right(bool isOwned,
+                                                                                                    bool isInput,
+                                                                                                    bool isLeft,
+                                                                                                    bool isHungRight,
+                                                                                                    GraphBoxPosition position)
+    {
+        var node = Node(2, 1, TraceTreeNodeType.LinkedObject, "CQScanTopNew", "Child") with
+        {
+            IsOwned = isOwned,
+            IsInput = isInput,
+            IsLeft = isLeft
+        };
+
+        Assert.Equal((isHungRight, position), (SnapshotTreeViewModel.IsHungRight(node), SnapshotTreeViewModel.GetBoxPosition(node)));
     }
 
     [Fact]

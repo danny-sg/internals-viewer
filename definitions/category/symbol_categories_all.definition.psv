@@ -51,6 +51,7 @@ sqlmin|CHashWorkfilePartitionGroup*|*|Iterator
 
 # Execution Tree (?)
 sqlmin|CXte*|*|QueryExecution
+sqlmin|*|ComputeHashsumOfTableAlias|QueryExecution
 
 sqlmin|CQScanMergeJoin*|*|Iterator
 sqlmin|CQScanNLJoin*|*|Iterator
@@ -261,6 +262,7 @@ sqlmin|AllocScan|*|PageAccess
 *|CProcHdr*|*|Compilation
 
 *|CAlgTableMetadata*|*|QueryBinding
+sqllang|*|GetTableNameFromPalgtm|QueryBinding
 
 *|CRcsSecurityInfo*|*|Security
 
@@ -383,6 +385,7 @@ qds|*|Clone|QueryStore
 *|CBlobHandleFactory*|*|LargeObjectStorage
 *|LobStorageProvider*|*|LargeObjectStorage
 *|CDefaultBHFDispenser*|*|LargeObjectStorage
+*|*CAutoPushBatchBHF*|*|LargeObjectStorage
 
 *|*TSendRow*|*|Networking
 
@@ -706,6 +709,7 @@ sqlmin|*|traceTransactionEvent|XEventInfrastructure
 *|VisibleHoBt*|*|Metadata
 *|CMIterObjects*|*|Metadata
 *|CTypeInfo*|*|Metadata
+*|*|GetTypeDfltForVarTime|Metadata
 *|CUDTTypeProvider*|*|Metadata
 *|IMEDDatabase*|*|Metadata
 *|*|FGetColumnStoreIndexSizeData*|Metadata
@@ -1277,6 +1281,7 @@ sqlmin|*|GetCSIScanColumnBindingTypeInfo|ColumnStore
 *|ExceptionBackout*|*|QueryExecution
 *|CDbAndSetOpts*|*|QueryExecution
 *|CTsDbAndSetOpts*|*|QueryExecution
+*|CTsDbTableOptionsImpl*|*|QueryExecution
 *|CDefaultTSProvider_IDbAndSetOptsProvider*|*|QueryExecution
 *|CFeatureSwitches*|*|QueryExecution
 *|CFeatureSwitchesQds*|*|QueryStore
@@ -1439,6 +1444,7 @@ sqldk|CFeatureSwitchesDk*|*|SqlOs
 *|*|GenOrdByList|Compilation
 *|*|GenPrefixedColumn|Compilation
 *|*|GenPrjEl|Compilation
+*|GenPrjElUtil*|*|Compilation
 *|*|GenProject|Compilation
 *|*|GenQuerySpec|Compilation
 *|*|GenSelectQuery|Compilation
@@ -1624,6 +1630,7 @@ sqldk|CFeatureSwitchesDk*|*|SqlOs
 *|CScalarGroupProperties*|*|Optimization
 *|CDrvdTablePlanProperties*|*|Optimization
 *|CReqdTablePlanProperties*|*|Optimization
+*|CReqdPlanProperties*|*|Optimization
 *|CCommonTablePlanProperties*|*|Optimization
 *|CExternalComputationProperties*|*|Optimization
 *|CConstraintCmp*|*|Optimization
@@ -1855,6 +1862,8 @@ sqllang|*|InitXVarWithBH|ExpressionEvaluation
 *|Record*|*|StorageEngine
 *|RecordFromHRow*|*|StorageEngine
 *|FixedVarRecord*|*|StorageEngine
+*|CDRecord*|*|StorageEngine
+*|AnchorRecordCache*|*|StorageEngine
 *|VariableColumnSlot*|*|StorageEngine
 *|PhysicalColumnAttribute*|*|StorageEngine
 *|RowObject*|*|StorageEngine
@@ -1879,6 +1888,7 @@ sqllang|*|InitXVarWithBH|ExpressionEvaluation
 *|*|CreateSystemAccessor|StorageEngine
 *|*|CompareColumnBindingOnOffset|StorageEngine
 *|*|CompareRow|StorageEngine
+*|*|GetNonLobColumnDataByRef|StorageEngine
 *|*|RefreshByValueSEParams|StorageEngine
 *|*|SEDefaultMaxInRowLen|StorageEngine
 *|*|RemapAndTrimKeys|StorageEngine
@@ -2143,7 +2153,9 @@ sqllang|*|CastEsCompMultiData|Compilation
 sqllang|*|CopyIntoEsCompMultiData|Compilation
 sqllang|*|WrapIntoEsCompMultiDataWrapper|Compilation
 sqllang|*|CheckAndReduceTopAndTableSampleExpr|Compilation
+sqllang|*|CreateNormalizerTopState|Compilation
 sqllang|*|FinalizeParamType|QueryBinding
+sqllang|*|GenIntBase|Compilation
 sqllang|*|GenIntI8|Compilation
 sqllang|*|InitMapCCGrpno|Compilation
 sqllang|*|IsExprOnHekatonTable|Compilation
@@ -2374,6 +2386,7 @@ sqlmin|TopNSS*|*|Iterator
 sqllang|COrder|Init|Compilation
 sqllang|*|PvrIsSortPreserved|Optimization
 sqllang|CSsbRCMappingEntry|GetPrimaryKey|Optimization
+sqllang|CBackgroundTVFInfo|CColumns|Optimization
 sqllang|MergeStats_ExecUnit|GetCancellableWI|QueryBinding
 sqllang|AutoEncryptionLock|Release|Iterator
 sqlmin|DiscoveredTablePropertiesInternalTable::Entry|IsValidObject|Iterator

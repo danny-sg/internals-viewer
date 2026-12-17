@@ -486,6 +486,29 @@ public sealed partial class TraceTree : IMemoryNameLookup
             ? classes
             : RuleClasses.GetOrAdd(className, ReadRuleClasses(className));
 
+    public List<TraceTreeFieldDisplayType> GetDisplayTypes(string className, string field)
+    {
+        var classes = GetRuleClasses(className);
+
+        var found = Store.Layout.GetFields(className).Find(f => f.Name == field);
+
+        var isObject = Definition.GetLocal(classes, field) is not null
+                       || (found is not null && Definition.GetLinkField(classes, found).Target is not null);
+
+        var isArray = found is { IsArray: true } or { IsObjectArray: true } or { IsPointerArray: true } or { NextField: not null };
+
+        return
+        [
+            .. Enum.GetValues<TraceTreeFieldDisplayType>()
+                   .Where(t => t switch
+                   {
+                       TraceTreeFieldDisplayType.Value => true,
+                       TraceTreeFieldDisplayType.Table => isObject && isArray,
+                       _ => isObject
+                   })
+        ];
+    }
+
     public IReadOnlyList<TraceTreeFieldChoice> GetFieldChoices(string className, int root = AllStages)
     {
         var classes = GetRuleClasses(className);
@@ -654,6 +677,8 @@ public sealed partial class TraceTree : IMemoryNameLookup
     public bool IsCopy(string className, string field) => Definition.IsCopy(GetRuleClasses(className), field);
 
     public bool IsRight(string className, string field) => Definition.IsRight(GetRuleClasses(className), field);
+
+    public bool IsLeft(string className, string field) => Definition.IsLeft(GetRuleClasses(className), field);
 
     public int? GetOrdinal(string className, string field) => Definition.GetOrdinal(GetRuleClasses(className), field);
 

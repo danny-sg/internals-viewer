@@ -57,6 +57,8 @@ public sealed class QueryTreeRow
 
     public bool IsRight { get; init; }
 
+    public bool IsLeft { get; init; }
+
     public bool IsHeader { get; set; }
 
     public bool IsBoxTitle { get; set; }

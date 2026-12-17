@@ -25,6 +25,11 @@
             <TextBlock Text="Calls" VerticalAlignment="Center" />
         </ToggleButton>
         <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
+                      ToolTipService.ToolTip="Show the Call Stack at the Playhead"
+                      IsChecked="{x:Bind ViewModel.IsCallStackVisible, Mode=TwoWay}">
+            <TextBlock Text="Call Stack" VerticalAlignment="Center" />
+        </ToggleButton>
+        <ToggleButton Style="{StaticResource TabCommandToggleStyle}"
                       ToolTipService.ToolTip="Change the Definition Lines That Lay Out a Node From Its Right Click Menu"
                       IsChecked="{x:Bind ViewModel.Configuration.IsOpen, Mode=TwoWay, FallbackValue=False}"
                       Visibility="{x:Bind ViewModel.Configuration.IsAvailable, Mode=OneWay, FallbackValue=Collapsed}">

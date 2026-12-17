@@ -40,6 +40,28 @@ public class GraphCopiedLayoutTests
                      (leaving.Lines[0].X1 < arriving.Lines[^1].X2, leaving.Lines.Sum(l => scene.GetHops(l).Length)));
     }
 
+    [Fact]
+    public void A_Line_Into_The_Output_Lane_Joins_It_Where_It_First_Heads_That_Way_Without_A_Jog()
+    {
+        var scene = Build("Heap Table Scan Execution Trace");
+
+        var (buffer, output) = (GetId(scene, "Prefetch Buffer"), GetId(scene, "TDS Buffer"));
+
+        var lines = scene.Connections.Single(c => c.Source == buffer && c.Target == output).Lines;
+
+        Assert.Equal((3, 0), (lines.Count, scene.Connections.Sum(c => c.Lines.Sum(l => scene.GetHops(l).Length))));
+    }
+
+    [Fact]
+    public void A_Line_Label_Stays_Inside_The_Scene_When_Its_Longest_Line_Runs_Along_The_Left_Edge()
+    {
+        var scene = Build("Seek Execution Trace");
+
+        var label = scene.Labels.Single(l => l.Text == "Direct Select");
+
+        Assert.Equal((true, true), (label.X >= 0, label.Y >= 0));
+    }
+
     private static GraphScene Build(string name)
         => GraphLayout.Build(GraphLayoutInput.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, Folder, name + ".json"))));
 

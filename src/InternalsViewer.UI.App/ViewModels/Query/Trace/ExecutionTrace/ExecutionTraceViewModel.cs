@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,6 +10,7 @@ using InternalsViewer.Query.FullTrace.Tree;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.Query.FullTrace.Memory.History;
+using InternalsViewer.UI.App.Models.Query.Trace.ExecutionTrace;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
@@ -40,6 +42,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     private const string ChangeSettingKey = "ExecutionTraceChanges";
 
     private const string DataChangeSettingKey = "ExecutionTraceDataChanges";
+
+    private const string CallStackSettingKey = "ExecutionTraceCallStack";
 
     private const int MaximumFixedLayouts = 8;
 
@@ -74,6 +78,9 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     private bool _isDataChangeVisible = true;
 
     [ObservableProperty]
+    private bool _isCallStackVisible;
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NextBreakpointCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousBreakpointCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearBreakpointsCommand))]
@@ -103,6 +110,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         _ = LoadOutputSettingAsync();
 
         _ = LoadChangeSettingAsync();
+
+        _ = LoadCallStackSettingAsync();
     }
 
     public event EventHandler? BreakpointsChanged;
@@ -120,6 +129,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     public string NextToolTip => HasBreakpoints ? NextBreakpointText : NextChangeText;
 
     public bool IsCommandBarVisible => Scope is null;
+
+    public ObservableCollection<ExecutionTraceStackThread> CallStackThreads { get; } = [];
 
     internal ExecutionTraceBreakpointStore Breakpoints { get; private set; } = new();
 
@@ -210,6 +221,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         IsChangeVisible = true;
 
         IsDataChangeVisible = true;
+
+        IsCallStackVisible = false;
 
         base.ResetAll();
     }
@@ -410,6 +423,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private protected override void OnPlayheadMoved(TracePosition? previous, TracePosition position)
     {
+        UpdateCallStack();
+
         if (!IsPlaying
             || Scope is not null
             || Breakpoints.Hits.Length == 0
@@ -555,6 +570,13 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     partial void OnIsDataChangeVisibleChanged(bool value) => SaveViewSetting(DataChangeSettingKey, value);
 
+    partial void OnIsCallStackVisibleChanged(bool value)
+    {
+        SaveViewSetting(CallStackSettingKey, value);
+
+        UpdateCallStack();
+    }
+
     [RelayCommand]
     private void Previous() => Move(false);
 
@@ -627,6 +649,33 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         IsDataChangeVisible = await Settings.ReadSettingAsync<bool?>(DataChangeSettingKey) ?? true;
     }
+
+    private async Task LoadCallStackSettingAsync()
+    {
+        if (Settings is null)
+        {
+            return;
+        }
+
+        IsCallStackVisible = await Settings.ReadSettingAsync<bool>(CallStackSettingKey);
+    }
+
+    private void UpdateCallStack()
+    {
+        if (!IsCallStackVisible || Playhead is not { } position || History.QueryTimeline is not { } timeline)
+        {
+            CallStackThreads.Clear();
+
+            return;
+        }
+
+        ExecutionTraceCallStack.Apply(CallStackThreads, timeline.GetStack(position, isReturnIncluded: true), GetStackCall);
+    }
+
+    private (string Name, Windows.UI.Color Colour)? GetStackCall(int replayNodeIndex)
+        => History.GetWriter(replayNodeIndex) is { Symbol.Length: > 0 } node
+            ? (node.Symbol, History.GetCategoryColour(replayNodeIndex))
+            : null;
 
     private static List<TraceTreeWatchPath> GetWatchPaths(TraceTree tree,
                                                           TraceTreeWatchMap watches,

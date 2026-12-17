@@ -85,6 +85,9 @@ internal sealed partial class GraphLinkRefiner(GraphLinkLayout links,
         }
     }
 
+    internal static bool IsBetter(int crossings, double cost, int bestCrossings, double bestCost)
+        => crossings < bestCrossings || (crossings == bestCrossings && cost < bestCost - Tolerance);
+
     private static bool IsTouching(GraphLine first, GraphLine second) => GetBounds(first).IsTouching(GetBounds(second));
 
     private static bool IsArm(double end, double at, double position, double arm = MinimumArm)
@@ -559,9 +562,6 @@ internal sealed partial class GraphLinkRefiner(GraphLinkLayout links,
 
         return true;
     }
-
-    private static bool IsBetter(int crossings, double cost, int bestCrossings, double bestCost)
-        => crossings < bestCrossings || (crossings == bestCrossings && cost < bestCost - Tolerance);
 
     private void Order()
     {

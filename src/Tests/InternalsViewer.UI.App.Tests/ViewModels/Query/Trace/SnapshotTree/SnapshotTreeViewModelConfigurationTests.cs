@@ -68,6 +68,13 @@ public class SnapshotTreeViewModelConfigurationTests
     }
 
     [Fact]
+    public void A_Target_Names_How_Its_Field_Is_Drawn()
+        => Assert.Equal((TraceTreeFieldDisplayType.Reference, TraceTreeFieldDisplayType.Table, TraceTreeFieldDisplayType.Value),
+                        (GetTarget(new QueryTreeSelection(3, null, false))?.DisplayType,
+                         GetTarget(new QueryTreeSelection(4, new QueryTreeRowField(2, "m_value"), false))?.DisplayType,
+                         GetTarget(new QueryTreeSelection(2, new QueryTreeRowField(2, "m_count"), false))?.DisplayType));
+
+    [Fact]
     public void A_Stage_Is_Not_A_Target()
         => Assert.Null(GetTarget(new QueryTreeSelection(1, null, false)));
 

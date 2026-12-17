@@ -42,6 +42,38 @@ public static class QueryTreeRowLabel
 
     public static QueryTreeOuterLabel GetOuterLabel(QueryTreeRow row, int column) => row.OuterLabels[row.Depth - 2 - column];
 
+    public static Action? GetToggleList(QueryTreeRow row, int column)
+        => column == row.Depth - 1 ? row.ToggleList : HasLabel(row, column) ? GetOuterLabel(row, column).ToggleList : null;
+
+    public static bool IsListCollapsed(QueryTreeRow row, int column)
+        => column == row.Depth - 1 ? row.IsListCollapsed : HasLabel(row, column) && GetOuterLabel(row, column).IsListCollapsed;
+
+    public static int GetListColumn(QueryTreeRow row)
+    {
+        for (var column = row.Depth - 1; column >= Math.Max(GetFirstColumn(row), 0); column--)
+        {
+            if (GetToggleList(row, column) is not null)
+            {
+                return column;
+            }
+        }
+
+        return -1;
+    }
+
+    public static bool IsInElement(IReadOnlyList<QueryTreeRow> rows, int index, int depth)
+    {
+        for (var row = index; row >= 0 && rows[row].Depth >= depth; row--)
+        {
+            if (rows[row].Depth == depth)
+            {
+                return rows[row].Index.Length > 0;
+            }
+        }
+
+        return false;
+    }
+
     public static int GetLineDepth(QueryTreeRow row) => row.Label.Length > 0 ? Math.Max(GetFirstColumn(row), 0) : row.Depth;
 
     public static IReadOnlyList<string> Wrap(string label, int lineCount, Func<string, double> measure)

@@ -37,9 +37,7 @@ public sealed class TraceTreeRuleTable
     [
         "Own",
         "Input",
-        "Right",
         "Container",
-        "Embed",
         "Collapse",
         "Bottom Right",
         "Origin",
@@ -83,6 +81,14 @@ public sealed class TraceTreeRuleTable
     public static TraceTreeNodePosition? GetPosition(string rule) => TraceTreeDefinition.GetPosition(rule);
 
     public static string GetPositionRule(TraceTreeNodePosition position) => TraceTreeDefinition.GetPositionRule(position);
+
+    public static TraceTreeFieldDisplayType? GetDisplayType(string rule) => TraceTreeDefinition.ReadDisplayType(rule);
+
+    public static TraceTreeFieldDirection? GetDirection(string rule) => TraceTreeDefinition.ReadFieldDirection(rule);
+
+    public static int? GetOrdinal(string rule) => TraceTreeDefinition.ReadOrdinal(rule);
+
+    public static string GetOrdinalRule(int ordinal) => TraceTreeDefinition.GetOrdinalRule(ordinal);
 
     public static List<string> ReadRules(string text) => [.. TraceTreeDefinition.SplitRules(text)];
 

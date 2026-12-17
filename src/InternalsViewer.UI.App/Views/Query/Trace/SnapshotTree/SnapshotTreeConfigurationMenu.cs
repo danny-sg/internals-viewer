@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using InternalsViewer.UI.App.Helpers;
+using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -15,6 +16,12 @@ public static class SnapshotTreeConfigurationMenu
     private const string ClassText = "Class";
 
     private const string PositionText = "Position";
+
+    private const string DisplayText = "Display";
+
+    private const string DirectionText = "Direction";
+
+    private const string OrdinalText = "Ordinal";
 
     private const string EditRulesText = "Edit Rules";
 
@@ -37,6 +44,12 @@ public static class SnapshotTreeConfigurationMenu
     private const string FieldClassGroup = "Configuration Field Class";
 
     private const string PositionGroup = "Configuration Position";
+
+    private const string DisplayGroup = "Configuration Display";
+
+    private const string DirectionGroup = "Configuration Direction";
+
+    private const string OrdinalGroup = "Configuration Ordinal";
 
     private const string NodeClassGroup = "Configuration Node Class";
 
@@ -86,11 +99,22 @@ public static class SnapshotTreeConfigurationMenu
                                                    configuration.FieldClasses,
                                                    configuration.SelectedFieldClass,
                                                    c => configuration.SelectedFieldClass = c),
+                                     CreateChoices(DisplayText,
+                                                   DisplayGroup,
+                                                   configuration.DisplayTypes,
+                                                   configuration.SelectedDisplayType,
+                                                   d => configuration.SelectedDisplayType = d),
+                                     CreateDirectionMenu(configuration),
                                      CreateChoices(PositionText,
                                                    PositionGroup,
                                                    configuration.Positions,
                                                    configuration.SelectedPosition,
                                                    p => configuration.SelectedPosition = p),
+                                     CreateChoices(OrdinalText,
+                                                   OrdinalGroup,
+                                                   configuration.Ordinals,
+                                                   configuration.SelectedOrdinal,
+                                                   o => configuration.SelectedOrdinal = o),
                                      new MenuFlyoutSeparator());
 
         AddOptions(menu, configuration.FieldOptions);
@@ -98,6 +122,19 @@ public static class SnapshotTreeConfigurationMenu
         menu.Items.Add(new MenuFlyoutSeparator());
 
         menu.Items.Add(MenuItems.Create(EditRulesText, () => EditRules(configuration, root)));
+
+        return menu;
+    }
+
+    private static MenuFlyoutSubItem CreateDirectionMenu(SnapshotTreeConfigurationViewModel configuration)
+    {
+        var menu = CreateChoices(DirectionText,
+                                 DirectionGroup,
+                                 configuration.Directions,
+                                 configuration.SelectedDirection,
+                                 d => configuration.SelectedDirection = d);
+
+        menu.IsEnabled = configuration.IsDirectionEnabled;
 
         return menu;
     }
@@ -159,6 +196,33 @@ public static class SnapshotTreeConfigurationMenu
             var item = new RadioMenuFlyoutItem { Text = choice, GroupName = group, IsChecked = choice == selected };
 
             item.Click += (_, _) => select(choice);
+
+            menu.Items.Add(item);
+        }
+
+        return menu;
+    }
+
+    private static MenuFlyoutSubItem CreateChoices(string text,
+                                                   string group,
+                                                   List<SnapshotTreeRuleChoice> choices,
+                                                   string? selected,
+                                                   Action<string> select)
+    {
+        var menu = new MenuFlyoutSubItem { Text = text };
+
+        foreach (var choice in choices)
+        {
+            var item = new RadioMenuFlyoutItem
+            {
+                Text = choice.Name,
+                GroupName = group,
+                IsChecked = choice.Name == selected,
+                IsEnabled = choice.IsEnabled,
+                KeyboardAcceleratorTextOverride = choice.Detail
+            };
+
+            item.Click += (_, _) => select(choice.Name);
 
             menu.Items.Add(item);
         }

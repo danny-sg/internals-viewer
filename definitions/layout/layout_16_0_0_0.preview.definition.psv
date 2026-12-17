@@ -41,3 +41,10 @@ PageHandle|Next Page Handle|0x00|8|Pointer||IndexPageManager::*,HeapPageManager:
 PageHandle|Previous Page Handle|0x08|8|Pointer||IndexPageManager::*,HeapPageManager::*,HeapDataSetSession::GetNextRowValuesInternal
 PageHandle|Page Reference|0x50|8|*PageRef||PageContext::SetUp
 PageRef|Page Handle|0x18|8|*PageHandle||PageContext::SetUp
+LckInfo|Object Lock Mode|0x01|1|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}||LckInfo::PopulateLockInfo
+LckInfo|Page Lock Mode|0x02|1|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}||LckInfo::PopulateLockInfo
+LckInfo|Row Lock Mode|0x03|1|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}||LckInfo::PopulateLockInfo
+LckInfo|Isolation Level|0x08|4|{0:int:names[256=Read Uncommitted;4096=Read Committed;65536=Repeatable Read;1048576=Serializable]}||LckInfo::PopulateLockInfo
+LckInfo|Lock Granularity|0x1C|4|{0:int:names[0=None;1=Object;3=Row]}||LckInfo::PopulateLockInfo
+HeapParam|Lock Count|0x30|4|Number||HeapFragment::LockResource,HeapDataSetSession::GetNextRowValuesInternal
+BTreeParams|Usage Descriptor|0x18|8|*DatasetUsageDescriptor||IndexDataSetSession::InitializeCommon

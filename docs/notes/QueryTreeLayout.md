@@ -627,7 +627,10 @@ producers turn onto adjacent horizontal lanes near their end, travel together, t
 only if every path is clear, the common run grows and crossings do not increase. The destination follows data flow, even for a link
 stored in the opposite direction.
 
-The lines into the output band are routed last.
+The lines into the output band are routed last. Each is routed to a turn on the output lane level with its source row, then up the
+lane. A line that heads for the lane earlier, such as a fill that leaves the bottom of its box and runs left below the tree, joins the
+lane there instead and goes straight up, if its new stretches are clear and the route is better (fewer crossings, or as many at lower
+cost, bends included).
 
 The links are routed and refined once without the side rules. If any link then passes a box it does not connect inside the side
 clearance, or crosses a line at a box side inside it, the crowded gaps grow (see Growing crowded gaps) and the links are routed and

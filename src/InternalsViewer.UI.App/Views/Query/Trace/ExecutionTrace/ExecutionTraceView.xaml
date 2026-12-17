@@ -5,6 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:queryTree="using:InternalsViewer.UI.App.Controls.Query.Trace.QueryTree"
     xmlns:local="using:InternalsViewer.UI.App.Views.Query.Trace.ExecutionTrace"
+    xmlns:executionTrace="using:InternalsViewer.UI.App.Models.Query.Trace.ExecutionTrace"
+    xmlns:executionTraceControls="using:InternalsViewer.UI.App.Controls.Query.Trace.ExecutionTrace"
     xmlns:snapshotTree="using:InternalsViewer.UI.App.Views.Query.Trace.SnapshotTree"
     KeyboardAcceleratorPlacementMode="Hidden">
 
@@ -19,6 +21,7 @@
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
@@ -98,6 +101,8 @@
                                                       IsChecked="{x:Bind ViewModel.IsOutputVisible, Mode=TwoWay}" />
                                 <ToggleMenuFlyoutItem Text="Calls"
                                                       IsChecked="{x:Bind ViewModel.IsCurrentCallVisible, Mode=TwoWay, FallbackValue=False}" />
+                                <ToggleMenuFlyoutItem Text="Call Stack"
+                                                      IsChecked="{x:Bind ViewModel.IsCallStackVisible, Mode=TwoWay}" />
                                 <ToggleMenuFlyoutItem Text="Value Changes"
                                                       IsChecked="{x:Bind ViewModel.IsChangeVisible, Mode=TwoWay}" />
                                 <ToggleMenuFlyoutItem Text="Data Changes"
@@ -200,8 +205,23 @@
                                                      BorderThickness="0"/>
         </Grid>
 
+        <Grid Grid.Row="1"
+              MinHeight="28"
+              Padding="6,2"
+              Visibility="{x:Bind ViewModel.IsCallStackVisible, Mode=OneWay}"
+              BorderThickness="0,0,0,1"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.CallStackThreads, Mode=OneWay}">
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="executionTrace:ExecutionTraceStackThread">
+                        <executionTraceControls:ExecutionTraceStackLine Calls="{x:Bind Calls}"/>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </Grid>
+
         <queryTree:QueryTreeControl x:Name="TreeControl"
-                                            Grid.Row="1"
+                                            Grid.Row="2"
                                             Scene="{x:Bind ViewModel.Scene, Mode=OneWay}"
                                             Progress="{x:Bind ViewModel.ActivityProgress, Mode=OneWay}"
                                             IsActivityVisible="{x:Bind ViewModel.IsActivityVisible, Mode=OneWay}"
@@ -212,7 +232,7 @@
                                             ClearBreakpointsCommand="{x:Bind ViewModel.ClearBreakpointsCommand, Mode=OneWay}"
                                             IsSelecting="{x:Bind ViewModel.Configuration.IsVisible, Mode=OneWay, FallbackValue=False}"/>
 
-        <TextBlock Grid.Row="1"
+        <TextBlock Grid.Row="2"
                    Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
@@ -220,7 +240,7 @@
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                    IsHitTestVisible="False"/>
 
-        <Grid Grid.Row="1"
+        <Grid Grid.Row="2"
               Background="White"
               RequestedTheme="Light"
               Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}">

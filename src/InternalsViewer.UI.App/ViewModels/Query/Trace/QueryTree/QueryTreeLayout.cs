@@ -127,7 +127,7 @@ internal static class QueryTreeLayout
         {
             Id = node.Id,
             Name = node.Name,
-            Rows = [.. node.Rows.Select(r => new GraphRow(r.IsRight, r.IsOutput, r.IsCopy))],
+            Rows = [.. node.Rows.Select(r => new GraphRow(r.IsRight, r.IsOutput, r.IsCopy, r.IsLeft))],
             X = node.X,
             Y = node.Y,
             Width = node.Width,

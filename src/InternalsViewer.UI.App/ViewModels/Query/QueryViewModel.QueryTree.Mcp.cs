@@ -69,7 +69,10 @@ public partial class QueryViewModel : IQueryTreeCommands
         {
             McpQueryTreeToggle.Box => found.Toggle,
             McpQueryTreeToggle.Row => GetSceneRow(found, row) is { IsInTab: false } shown ? shown.Toggle : null,
-            McpQueryTreeToggle.List => GetSceneRow(found, row).ToggleList,
+            McpQueryTreeToggle.List => GetSceneRow(found, row) is var listRow
+                                       && QueryTreeRowLabel.GetListColumn(listRow) is >= 0 and var listColumn
+                ? QueryTreeRowLabel.GetToggleList(listRow, listColumn)
+                : null,
             McpQueryTreeToggle.Container => found.IsContainerInTab ? null : found.ToggleContainer,
             McpQueryTreeToggle.Summary => found.ToggleSummary,
             _ => null
@@ -287,10 +290,11 @@ public partial class QueryViewModel : IQueryTreeCommands
             IsNew = row.IsNew,
             IsOutput = row.IsOutput,
             IsCollapsed = row.IsCollapsed,
-            IsListCollapsed = row.IsListCollapsed,
+            IsListCollapsed = QueryTreeRowLabel.GetListColumn(row) is >= 0 and var listColumn
+                              && QueryTreeRowLabel.IsListCollapsed(row, listColumn),
             IsBreakpoint = row.Watch?.IsBreakpoint == true,
             CanCollapse = row is { IsInTab: false, Toggle: not null },
-            CanCollapseList = row.ToggleList is not null,
+            CanCollapseList = QueryTreeRowLabel.GetListColumn(row) >= 0,
             CanStep = row.Watch?.StepNext is not null,
             HasFields = row.FieldMenu is not null
         };

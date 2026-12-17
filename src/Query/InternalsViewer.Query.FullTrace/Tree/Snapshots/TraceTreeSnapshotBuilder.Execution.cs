@@ -46,6 +46,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private HashSet<long> TimedNodes { get; } = [];
 
+        private HashSet<long> FillTargets { get; } = [];
+
         private HashSet<long> RunNodes { get; } = [];
 
         private Dictionary<long, List<long>> InsertedColumns { get; } = [];
@@ -338,7 +340,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             var isNested = IsNested(className);
 
-            var isEmbedded = IsEmbedded(className) || isFieldEmbedded || isNested;
+            var isEmbedded = (IsEmbedded(className) || isFieldEmbedded || isNested) && !IsReferenceField(owner.LayoutClass, field.Name);
 
             var type = nodeType ?? (isEmbedded ? TraceTreeNodeType.EmbeddedObject : TraceTreeNodeType.LinkedObject);
 
@@ -347,7 +349,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 Level = nodeType is { } level ? Definition.GetLevel(level) : owner.Level,
                 Owner = owner,
                 LayoutClass = className,
-                IsNested = (isFieldEmbedded || isNested) && nodeType is null,
+                IsNested = isEmbedded && nodeType is null,
                 ObjectPath = GetObjectPath(owner, field.Name),
                 RunAddresses = addresses,
                 IsEmpty = true
@@ -750,6 +752,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 {
                     continue;
                 }
+
+                FillTargets.Add(filled.Key);
 
                 var isLineShown = !IsFillLineHidden(filled);
 
@@ -1243,7 +1247,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                     elements[index].Via.AddRange(path.Distinct());
 
-                    if (taken?.Value is { } value)
+                    if (taken?.Value is { } value && !FillTargets.Contains(written.Key))
                     {
                         elements[index].Value = value;
 

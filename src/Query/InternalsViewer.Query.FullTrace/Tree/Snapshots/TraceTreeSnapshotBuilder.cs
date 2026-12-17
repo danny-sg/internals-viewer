@@ -1608,7 +1608,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         var isNested = IsNested(layoutClass);
 
-        var isEmbedded = IsEmbedded(layoutClass) || isFieldEmbedded || isNested;
+        var isEmbedded = (IsEmbedded(layoutClass) || isFieldEmbedded || isNested) && !IsReferenceField(owner.LayoutClass, field.Name);
 
         var linkedType = isEmbedded && !isHiddenType
             ? TraceTreeNodeType.EmbeddedObject
@@ -1620,16 +1620,11 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             Owner = owner,
             LayoutClass = layoutClass,
             Copies = nodeType is null || isHiddenType ? null : (long)address,
-            IsNested = linkedType == TraceTreeNodeType.EmbeddedObject && ((isFieldEmbedded && index < 0) || isNested),
+            IsNested = linkedType == TraceTreeNodeType.EmbeddedObject && !IsTableRow(owner, field.Name, layoutClass, index),
             ObjectPath = GetObjectPath(owner, field.Name)
         };
 
         Items[key] = linked;
-
-        if (linked is { Type: TraceTreeNodeType.EmbeddedObject, IsNested: false } && HasEmbeddedField(linked))
-        {
-            linked.IsNested = true;
-        }
 
         linked.Value = tree.GetName(address) ?? GetSourceName(address, layoutClass);
 
@@ -2422,13 +2417,16 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                                     && i.Edge?.Field is not null
                                                     && Items.ContainsKey(i.Parent)))
         {
-            var isNested = IsNested(item.LayoutClass);
+            var parent = Items[item.Parent];
 
-            if (IsEmbeddedValue(item) || isNested || IsEmbedded(Items[item.Parent].LayoutClass, item.Edge!.Field!, item.LayoutClass))
+            var field = item.Edge!.Field!;
+
+            if ((IsEmbeddedValue(item) || IsNested(item.LayoutClass) || IsEmbedded(parent.LayoutClass, field, item.LayoutClass))
+                && !IsReferenceField(parent.LayoutClass, field))
             {
                 item.Type = TraceTreeNodeType.EmbeddedObject;
 
-                item.IsNested = item.Edge!.Index < 0 || isNested || HasEmbeddedField(item);
+                item.IsNested = !IsTableRow(parent, field, item.LayoutClass, item.Edge.Index);
             }
         }
     }
@@ -2842,7 +2840,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
             var field = item.Edge?.Field;
 
-            var headings = Definition.GetHeadings(classes);
+            IReadOnlyList<string> headings = IsTableRow(item) ? Definition.GetHeadings(classes) : [];
 
             var columns = GetColumns(item, headings);
 
@@ -2949,6 +2947,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 IsOwned = field is not null && (Definition.IsOwned(parentClasses, field) || Definition.IsOwned(classes)) || IsSent(item),
                 IsInput = field is not null && Definition.IsInput(parentClasses, field),
                 IsRight = field is not null && Definition.IsRight(parentClasses, field),
+                IsLeft = field is not null && Definition.IsLeft(parentClasses, field),
                 IsCollapsed = field is not null
                               && (Definition.IsCollapsed(parentClasses, field) || Definition.IsCollapsed(classes))
                               && !IsExpanded(classes, parentClasses),
@@ -3329,7 +3328,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             : null;
 
     private List<string> GetColumns(Item item, IReadOnlyList<string> headings)
-        => headings.Count == 0 && item is not { Type: TraceTreeNodeType.EmbeddedObject, IsNested: false }
+        => !IsTableRow(item)
             ? []
             : [.. GetSelectedFields(item)
                         .Where(f => f != TraceTreeFields.ValueField && !headings.Contains(f))
@@ -3337,12 +3336,6 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                         .Where(f => f.Field is not null)
                         .OrderBy(f => f.Field!.Offset)
                         .Select(f => f.Name)];
-
-    private bool HasEmbeddedField(Item item)
-        => GetRuleClasses(item.LayoutClass) is var classes
-           && GetDefaultFields(item.LayoutClass).Concat(fields.GetShown(item.ObjectPath, item.LayoutClass))
-                                                .Any(f => Definition.IsEmbedded(classes, f)
-                                                          && !fields.IsHidden(item.ObjectPath, item.LayoutClass, f));
 
     private bool IsHeadingShown(Item item, IReadOnlyList<string> headings, int heading)
         => heading >= headings.Count || !fields.IsHidden(item.ObjectPath, item.LayoutClass, headings[heading]);
@@ -3405,7 +3398,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private HashSet<string> GetDefaultFields(string className) => tree.GetDefaultFields(className, root);
 
     private bool IsColumn(IReadOnlyList<string> classes, Item item, string className, string field)
-        => fields.IsShown(item.ObjectPath, className, field) && Definition.GetHeadings(classes).Count > 0;
+        => IsTableRow(item) && fields.IsShown(item.ObjectPath, className, field) && Definition.GetHeadings(classes).Count > 0;
 
     private void NameColumns()
     {
@@ -3835,6 +3828,17 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private bool IsEmbedded(string ownerClass, string field, string className)
         => Definition.IsEmbedded(GetRuleClasses(ownerClass), field) && !fields.Templates.IsNotEmbedded(GetRuleClasses(className));
+
+    private static bool IsTableRow(Item item) => item is { Type: TraceTreeNodeType.EmbeddedObject, IsNested: false };
+
+    private protected bool IsReferenceField(string ownerClass, string field)
+        => Definition.GetDisplayType(GetRuleClasses(ownerClass), field) == TraceTreeFieldDisplayType.Reference;
+
+    private protected bool IsTableRow(Item owner, string field, string className, int index)
+        => index >= 0
+           && (Definition.GetDisplayType(GetRuleClasses(owner.LayoutClass), field) is { } displayType
+               ? displayType == TraceTreeFieldDisplayType.Table
+               : Definition.GetHeadings(GetRuleClasses(className)).Count > 0);
 
     private bool IsEmbeddedValue(Item item) => item.Type == TraceTreeNodeType.BoundValue && IsEmbedded(item.LayoutClass);
 

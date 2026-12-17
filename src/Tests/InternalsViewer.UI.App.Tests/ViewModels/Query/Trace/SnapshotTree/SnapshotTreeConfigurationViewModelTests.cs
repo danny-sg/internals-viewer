@@ -1,5 +1,6 @@
 using System.IO;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.SnapshotTree;
@@ -66,10 +67,10 @@ public sealed class SnapshotTreeConfigurationViewModelTests : IDisposable
     {
         ViewModel.Select(Target);
 
-        GetFieldOption("Embed").IsChecked = true;
+        GetFieldOption("Container").IsChecked = true;
 
-        Assert.Contains($"Field|{ParentClass}|{Field}|Embed", File.ReadAllLines(Store.FilePath));
-        Assert.Equal(("Embed", "Local"), (ViewModel.FieldRulesText, ViewModel.FieldSource));
+        Assert.Contains($"Field|{ParentClass}|{Field}|Container", File.ReadAllLines(Store.FilePath));
+        Assert.Equal(("Container", "Local"), (ViewModel.FieldRulesText, ViewModel.FieldSource));
     }
 
     [Fact]
@@ -85,25 +86,25 @@ public sealed class SnapshotTreeConfigurationViewModelTests : IDisposable
     [Fact]
     public void An_Option_Of_Another_Class_Names_That_Class()
     {
-        Save($"Field|{BaseClass}|{Field}|Own,Embed");
+        Save($"Field|{BaseClass}|{Field}|Own,Container");
 
         ViewModel.Select(Target);
 
         ViewModel.SelectedFieldClass = ParentClass;
 
-        Assert.Equal((true, BaseClass), (GetFieldOption("Embed").IsChecked, GetFieldOption("Embed").Source));
+        Assert.Equal((true, BaseClass), (GetFieldOption("Container").IsChecked, GetFieldOption("Container").Source));
     }
 
     [Fact]
     public void Unchecking_An_Option_Takes_It_From_The_Class_That_Holds_It()
     {
-        Save($"Field|{BaseClass}|{Field}|Own,Embed");
+        Save($"Field|{BaseClass}|{Field}|Own,Container");
 
         ViewModel.Select(Target);
 
         ViewModel.SelectedFieldClass = ParentClass;
 
-        GetFieldOption("Embed").IsChecked = false;
+        GetFieldOption("Container").IsChecked = false;
 
         Assert.Equal([VersionLine, $"Field|{BaseClass}|{Field}|Own"], Store.Lines);
     }
@@ -120,6 +121,86 @@ public sealed class SnapshotTreeConfigurationViewModelTests : IDisposable
         ViewModel.SelectedPosition = SnapshotTreeConfigurationViewModel.DefaultPosition;
 
         Assert.Equal(($"{VersionLine},Field|{ParentClass}|{Field}|Position:Left", VersionLine), (placed, string.Join(',', Store.Lines)));
+    }
+
+    [Fact]
+    public void Choosing_A_Display_Type_Replaces_The_One_On_The_Line_And_Default_Takes_It_Away()
+    {
+        Save($"Field|{ParentClass}|{Field}|Own,Embed");
+
+        ViewModel.Select(Target);
+
+        ViewModel.SelectedDisplayType = "Table";
+
+        var table = string.Join(',', Store.Lines);
+
+        ViewModel.SelectedDisplayType = SnapshotTreeConfigurationViewModel.DefaultPosition;
+
+        Assert.Equal(($"{VersionLine},Field|{ParentClass}|{Field}|Own,Table", $"{VersionLine},Field|{ParentClass}|{Field}|Own"),
+                     (table, string.Join(',', Store.Lines)));
+    }
+
+    [Fact]
+    public void A_Value_Line_Reads_As_The_Value_Display_Type()
+    {
+        Save($"Field|{ParentClass}|{Field}|Value:Name");
+
+        ViewModel.Select(Target);
+
+        Assert.Equal("Value", ViewModel.SelectedDisplayType);
+    }
+
+    [Fact]
+    public void Display_Types_The_Field_Cannot_Take_Are_Disabled_And_Default_Names_The_One_Drawn()
+    {
+        ViewModel.Select(Target with
+        {
+            DisplayType = TraceTreeFieldDisplayType.Embed,
+            DisplayTypes = [TraceTreeFieldDisplayType.Reference, TraceTreeFieldDisplayType.Embed, TraceTreeFieldDisplayType.Value]
+        });
+
+        Assert.Equal("Default:True:Embed,Reference:True:,Embed:True:,Table:False:,Value:True:",
+                     string.Join(',', ViewModel.DisplayTypes.Select(d => $"{d.Name}:{d.IsEnabled}:{d.Detail}")));
+    }
+
+    [Theory]
+    [InlineData(TraceTreeFieldDisplayType.Reference, "Default", true)]
+    [InlineData(TraceTreeFieldDisplayType.Embed, "Default", false)]
+    [InlineData(TraceTreeFieldDisplayType.Embed, "Reference", true)]
+    [InlineData(TraceTreeFieldDisplayType.Reference, "Table", false)]
+    public void Direction_Is_Only_Offered_For_A_Reference(TraceTreeFieldDisplayType drawn, string selected, bool isEnabled)
+    {
+        ViewModel.Select(Target with { DisplayType = drawn });
+
+        ViewModel.SelectedDisplayType = selected;
+
+        Assert.Equal(isEnabled, ViewModel.IsDirectionEnabled);
+    }
+
+    [Fact]
+    public void Choosing_A_Direction_Replaces_The_One_On_The_Line()
+    {
+        Save($"Field|{ParentClass}|{Field}|Own,Right");
+
+        ViewModel.Select(Target);
+
+        ViewModel.SelectedDirection = "Left";
+
+        Assert.Equal([VersionLine, $"Field|{ParentClass}|{Field}|Own,Left"], Store.Lines);
+    }
+
+    [Fact]
+    public void Choosing_An_Ordinal_Replaces_The_One_On_The_Line_And_Reads_Back()
+    {
+        Save($"Field|{ParentClass}|{Field}|Own,Ordinal:3");
+
+        ViewModel.Select(Target);
+
+        var read = ViewModel.SelectedOrdinal;
+
+        ViewModel.SelectedOrdinal = "1";
+
+        Assert.Equal(("3", $"{VersionLine},Field|{ParentClass}|{Field}|Own,Ordinal:1"), (read, string.Join(',', Store.Lines)));
     }
 
     [Fact]

@@ -1233,7 +1233,7 @@ public sealed partial class QueryTreeControl
 
             var isSpanning = IsSpanning(row);
 
-            var isTable = columns.IsTable(row.Depth) && !isSpanning;
+            var isTable = columns.IsTable(row.Depth) && !isSpanning && QueryTreeRowLabel.IsInElement(node.Rows, index, row.Depth);
 
             var isHeading = row.Headings.Count > 0 && row.Depth + 1 < columns.Starts.Length;
 
@@ -1465,7 +1465,9 @@ public sealed partial class QueryTreeControl
 
             var baseline = MathF.Round(GetRowTop(node, rect, index, unit) + RowBaseline * unit);
 
-            var nameLeft = IsSpanning(row) && row.Depth > 0 ? columns.Lefts[row.Depth] : columns.Starts[row.Depth];
+            var nameLeft = row.Depth > 0 && (IsSpanning(row) || !QueryTreeRowLabel.IsInElement(node.Rows, index, row.Depth))
+                ? columns.Lefts[row.Depth]
+                : columns.Starts[row.Depth];
 
             var valueLeft = row.IsValue ? nameLeft : columns.Values[row.Depth];
 
@@ -1698,16 +1700,16 @@ public sealed partial class QueryTreeControl
     {
         var row = node.Rows[index];
 
-        var labelLeft = columns.Starts[column];
+        var labelLeft = QueryTreeRowLabel.IsInElement(node.Rows, index, column) ? columns.Starts[column] : columns.Lefts[column];
 
         var labelRight = columns.GetLabelRight(column);
 
-        if (row.ToggleList is not null && column == row.Depth - 1)
+        if (QueryTreeRowLabel.GetToggleList(row, column) is not null)
         {
             DrawRowChevron(canvas,
                            labelRight,
                            GetRowTop(node, rect, index, unit) + RowHeight * unit / 2,
-                           row.IsListCollapsed,
+                           QueryTreeRowLabel.IsListCollapsed(row, column),
                            unit);
 
             labelRight -= (float)QueryTreeNode.ChevronSpace * unit;

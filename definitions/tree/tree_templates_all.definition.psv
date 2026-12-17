@@ -51,6 +51,10 @@ Show|GetDataLock|Mode
 Show|GetDataLock|Result
 Show|GetHoBtLockInternal|Mode
 Show|GetHoBtLockInternal|Result
+Show|HeapParam|Lock Count
+Show|HeapParam|Usage Descriptor
+Show|BTreeParams|Lock Count
+Show|BTreeParams|Usage Descriptor
 
 Template|Iterator Get Row
 Current Call|CQScan*

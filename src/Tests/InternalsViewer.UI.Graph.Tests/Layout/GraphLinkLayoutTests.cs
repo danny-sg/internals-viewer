@@ -121,6 +121,28 @@ public class GraphLinkLayoutTests
         };
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Row_Set_To_The_Left_Leaves_The_Left_Of_Its_Box_Even_When_Its_Target_Is_To_The_Right(bool isLeft)
+    {
+        var source = new GraphNode { Id = 1, X = 100, Y = 100, Width = 100, Height = 80, Rows = [new(), new(IsLeft: isLeft)] };
+
+        var target = new GraphNode { Id = 2, X = 550, Y = 100, Width = 100, Height = 80, Rows = [new()] };
+
+        List<GraphItem> items = [new(source, -1), new(target, -1)];
+
+        var scene = new GraphSceneBuilder([source, target]);
+
+        scene.SetContainers();
+
+        var layout = new GraphLinkLayout(new GraphLayoutTree(items, true, false), scene, GraphFlow.Empty, [new GraphLink(1, 1, 2)], true);
+
+        var start = Assert.Single(layout.GetConnections()).Lines[0];
+
+        Assert.Equal(isLeft ? source.X : source.X + source.Width, start.X1);
+    }
+
     private static (GraphNode Node, List<GraphConnection> Connections) RouteLoops(params GraphLink[] links)
     {
         var node = new GraphNode

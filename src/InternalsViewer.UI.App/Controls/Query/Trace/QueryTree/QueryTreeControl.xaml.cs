@@ -1142,7 +1142,7 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
 
         return node.Rows[start] is { Depth: > 0 } labelled
                && labelled.Depth == row.Depth
-               && (labelled.ToggleList is not null || labelled.LabelOpen is not null)
+               && (QueryTreeRowLabel.GetListColumn(labelled) >= 0 || labelled.LabelOpen is not null)
             ? labelled
             : null;
     }
@@ -1312,9 +1312,15 @@ public sealed partial class QueryTreeControl : UserControl, IDisposable
             {
                 AddCollapseItems(menu, row.IsCollapsed, toggle, null, null);
             }
-            else if (row.Toggle is null && GetLabelRow(node, row) is { ToggleList: { } toggleList } list)
+            else if (row.Toggle is null
+                     && GetLabelRow(node, row) is { } list
+                     && QueryTreeRowLabel.GetListColumn(list) is >= 0 and var listColumn)
             {
-                AddCollapseItems(menu, list.IsListCollapsed, toggleList, null, null);
+                AddCollapseItems(menu,
+                                 QueryTreeRowLabel.IsListCollapsed(list, listColumn),
+                                 QueryTreeRowLabel.GetToggleList(list, listColumn)!,
+                                 null,
+                                 null);
             }
 
             AddTabItem(menu, label is { } cell ? cell.OpenTab : row.OpenTab ?? row.OpenObjectTab);

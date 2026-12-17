@@ -96,6 +96,8 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public bool IsInput { get; init; }
 
+    public bool IsLeft { get; init; }
+
     public bool IsRight { get; init; }
 
     public bool IsCollapsed { get; init; }

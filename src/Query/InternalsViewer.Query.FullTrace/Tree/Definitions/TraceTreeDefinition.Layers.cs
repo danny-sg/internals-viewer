@@ -1,3 +1,4 @@
+using System.Globalization;
 using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 
@@ -68,6 +69,25 @@ internal sealed partial class TraceTreeDefinition
            && TryReadFlag(side, out TraceTreeNodePosition position)
             ? position
             : null;
+
+    internal static string GetOrdinalRule(int ordinal) => $"{OrdinalKey}{RuleValueSeparator}{ordinal}";
+
+    internal static int? ReadOrdinal(string rule)
+        => rule.Split(RuleValueSeparator, StringSplitOptions.TrimEntries) is [OrdinalKey, var number]
+           && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var ordinal)
+            ? ordinal
+            : null;
+
+    internal static TraceTreeFieldDisplayType? ReadDisplayType(string rule)
+        => rule.Split(RuleValueSeparator, StringSplitOptions.TrimEntries) switch
+        {
+            [ValueKey, _] => TraceTreeFieldDisplayType.Value,
+            [var word] when TryReadFlag(word, out TraceTreeFieldDisplayType displayType) => displayType,
+            _ => null
+        };
+
+    internal static TraceTreeFieldDirection? ReadFieldDirection(string rule)
+        => TryReadFlag(rule.Trim(), out TraceTreeFieldDirection direction) ? direction : null;
 
     private static void SetLayers(List<DefinitionLine> local, List<DefinitionLine> user)
     {

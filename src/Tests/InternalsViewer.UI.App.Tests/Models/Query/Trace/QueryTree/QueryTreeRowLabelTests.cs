@@ -63,6 +63,41 @@ public class QueryTreeRowLabelTests
     }
 
     [Fact]
+    public void Only_The_Rows_Of_A_List_Element_Are_In_The_Index_Column_Of_Their_Depth()
+    {
+        QueryTreeRow[] rows =
+        [
+        new() { Name = "Page Scanner", Depth = 1 },
+        new() { Name = "PageHandle", Index = "0", Depth = 1 },
+        new() { Name = "Page Reference", Depth = 2 },
+        new() { Name = "Buffer Descriptor", Depth = 1 }
+        ];
+
+        Assert.Equal("False,True,True,False", string.Join(",", Enumerable.Range(0, 4).Select(i => QueryTreeRowLabel.IsInElement(rows, i, 1))));
+    }
+
+    [Fact]
+    public void A_List_Label_Pushed_Out_By_An_Element_Label_Keeps_Its_Toggle()
+    {
+        var isToggled = false;
+
+        var row = new QueryTreeRow
+        {
+            Name = "Page Reference",
+            Label = "0",
+            Depth = 2,
+            OuterLabels = [new("Page Handles") { ToggleList = () => isToggled = true, IsListCollapsed = true }]
+        };
+
+        QueryTreeRowLabel.GetToggleList(row, QueryTreeRowLabel.GetListColumn(row))?.Invoke();
+
+        Assert.Equal((0, true, true, false), (QueryTreeRowLabel.GetListColumn(row),
+                                              isToggled,
+                                              QueryTreeRowLabel.IsListCollapsed(row, 0),
+                                              QueryTreeRowLabel.IsListCollapsed(row, 1)));
+    }
+
+    [Fact]
     public void A_Row_Carries_The_Labels_Of_The_Objects_That_Start_On_It_Each_In_Its_Own_Column()
     {
         QueryTreeRow[] rows =

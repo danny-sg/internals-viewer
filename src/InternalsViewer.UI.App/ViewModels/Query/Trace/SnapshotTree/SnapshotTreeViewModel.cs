@@ -1325,7 +1325,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                              tree.IsCopy,
                                              GetCallColour,
                                              tree.IsRight,
-                                             tree.GetOrdinal);
+                                             tree.GetOrdinal,
+                                             tree.IsLeft);
 
         var anchored = nodeSnapshots.Where(n => plan.Anchors.TryGetValue(n.Key, out var row) && row >= 0)
                                     .ToLookup(n => (Node: owners[n.Key], Row: plan.Anchors[n.Key]), n => n.Key);
@@ -1418,8 +1419,8 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                   ? -1
                                                   : plan.Anchors.GetValueOrDefault(snapshot.Key, -1),
                                               !isMoved && snapshot.IsOwned,
-                                              !isMoved && snapshot.IsOwned && snapshot.IsInput,
-                                              isMoved ? GraphBoxPosition.Bottom : GetBoxPosition(snapshot.NodePosition)));
+                                              !isMoved && IsHungRight(snapshot),
+                                              isMoved ? GraphBoxPosition.Bottom : GetBoxPosition(snapshot)));
         }
 
         var names = snapshots.Where(n => !n.IsStage).ToDictionary(n => n.Key, n => n.Name);
@@ -1573,6 +1574,13 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
 
     private static GraphDirection GetDirection(TraceTree tree, int root)
         => tree.GetDirection(root) == TraceTreeDirection.LeftRight ? GraphDirection.LeftRight : GraphDirection.TopDown;
+
+    internal static bool IsHungRight(TraceTreeSnapshotNode snapshot) => snapshot is { IsOwned: true, IsInput: true, IsLeft: false };
+
+    internal static GraphBoxPosition GetBoxPosition(TraceTreeSnapshotNode snapshot)
+        => snapshot is { IsLeft: true, IsOwned: false, NodePosition: TraceTreeNodePosition.Bottom }
+            ? GraphBoxPosition.Left
+            : GetBoxPosition(snapshot.NodePosition);
 
     private static GraphBoxPosition GetBoxPosition(TraceTreeNodePosition position)
         => position switch

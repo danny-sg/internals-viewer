@@ -357,20 +357,26 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
                              GraphNode target,
                              bool isRightExitOnly = false,
                              bool isRightEntryOnly = false,
-                             bool isRerouting = false)
-        => FindRoute(link, source, target, isRightExitOnly, isRightEntryOnly, isRerouting, link.IsDotted, Flow.HasData)
-           ?? (link.IsDotted ? FindRoute(link, source, target, isRightExitOnly, isRightEntryOnly, isRerouting, false, Flow.HasData) : null)
-           ?? (Flow.HasData ? FindRoute(link, source, target, isRightExitOnly, isRightEntryOnly, isRerouting, false, false) : null);
+                             bool isRerouting = false,
+                             bool isLeftExitOnly = false)
+    {
+        var sides = new RouteSides(isRightExitOnly, isRightEntryOnly, isLeftExitOnly);
+
+        return FindRoute(link, source, target, sides, isRerouting, link.IsDotted, Flow.HasData)
+               ?? (link.IsDotted ? FindRoute(link, source, target, sides, isRerouting, false, Flow.HasData) : null)
+               ?? (Flow.HasData ? FindRoute(link, source, target, sides, isRerouting, false, false) : null);
+    }
 
     private GraphRoute? FindRoute(GraphLink link,
                                   GraphNode source,
                                   GraphNode target,
-                                  bool isRightExitOnly,
-                                  bool isRightEntryOnly,
+                                  RouteSides routeSides,
                                   bool isRerouting,
                                   bool isFillRouting,
                                   bool isArrow)
     {
+        var (isRightExitOnly, isRightEntryOnly, isLeftExitOnly) = routeSides;
+
         if (ReferenceEquals(source, target))
         {
             return null;
@@ -380,13 +386,13 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
         var (row, targetRow) = (link.Row, link.TargetRow);
 
-        var isRightOnly = link.IsDotted || isRightExitOnly;
+        var isRightOnly = !isLeftExitOnly && (link.IsDotted || isRightExitOnly);
 
-        var isRightExit = isRightOnly && !(isFillRouting && row >= 0);
+        var isRightExit = isRightOnly && !(isFillRouting && row >= 0 && !(isRightExitOnly && source.Rows.ElementAtOrDefault(row).IsRight));
 
         var isHeaderEntry = isFillRouting && !target.IsPinned;
 
-        var exits = GetExits(source, row, isRightExit, GetOuter(source, target), isArrow, isFillRouting);
+        var exits = GetExits(source, row, isRightExit, GetOuter(source, target), isArrow, isFillRouting, isLeftExitOnly);
 
         var entries = GetEntries(target, targetRow, isRightEntryOnly, GetOuter(target, source), isArrow, isHeaderEntry);
 
@@ -424,12 +430,12 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
         {
             outside = RouteIn(key, source, target, exits, entries, merges, branches, panels, attempts, null);
         }
-        else if (isRightOnly
+        else if ((isRightOnly || isLeftExitOnly)
                  && inside.Lines.Count > SimpleLineCount
                  && GetContainer(source) is { } container
                  && ContainerAreas.TryGetValue(container, out var outer))
         {
-            var outerExits = GetExits(source, row, isRightExit, outer, isArrow, isFillRouting);
+            var outerExits = GetExits(source, row, isRightExit, outer, isArrow, isFillRouting, isLeftExitOnly);
 
             var outerEntries = GetEntries(target, targetRow, isRightEntryOnly, outer, isArrow, isHeaderEntry);
 
@@ -1119,16 +1125,17 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
                                      bool isRightOnly,
                                      GraphArea? outer,
                                      bool isArrow,
-                                     bool isBottomExit = false)
+                                     bool isBottomExit = false,
+                                     bool isLeftOnly = false)
     {
         if (isBottomExit && row < 0 && GetVerticalCandidates(source, row, [Side.Bottom], outer, isArrow) is { Count: > 0 } bottom)
         {
             return bottom;
         }
 
-        ReadOnlySpan<Side> sides = isRightOnly ? [Side.Right] : [Side.Right, Side.Left];
+        ReadOnlySpan<Side> sides = isLeftOnly ? [Side.Left] : isRightOnly ? [Side.Right] : [Side.Right, Side.Left];
 
-        ReadOnlySpan<Side> verticals = row < 0 && !isRightOnly ? [Side.Top, Side.Bottom] : [];
+        ReadOnlySpan<Side> verticals = row < 0 && !isRightOnly && !isLeftOnly ? [Side.Top, Side.Bottom] : [];
 
         if (isArrow && GetArrowCandidates(source, row, sides, verticals, outer, true) is { Count: > 0 } arrows)
         {
@@ -1157,6 +1164,11 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
         if (isRightOnly && GetFirstCandidate(source, Side.Left, GetRowMiddle(source, row), limit, outer, 0) is { } left)
         {
             exits.Add(left);
+        }
+
+        if (isLeftOnly && GetFirstCandidate(source, Side.Right, GetRowMiddle(source, row), limit, outer, 0) is { } right)
+        {
+            exits.Add(right);
         }
 
         foreach (var side in (ReadOnlySpan<Side>)[Side.Right, Side.Left])
@@ -2021,6 +2033,8 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
     internal readonly record struct RoutedLine(GraphLine Line, GraphConnection Connection, int Index, bool IsLink);
 
     private readonly record struct Candidate(Side Side, double EdgeX, double EdgeY, double OutsideX, double OutsideY, bool IsArrow = false);
+
+    private readonly record struct RouteSides(bool IsRightExitOnly, bool IsRightEntryOnly, bool IsLeftExitOnly);
 
     internal readonly record struct Port(int Column,
                                          int Row,

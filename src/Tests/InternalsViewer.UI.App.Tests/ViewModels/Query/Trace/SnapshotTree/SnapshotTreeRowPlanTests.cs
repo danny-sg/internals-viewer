@@ -306,6 +306,49 @@ public class SnapshotTreeRowPlanTests
     }
 
     [Fact]
+    public void An_Element_Of_Its_Declared_Class_Labels_Its_First_Row_With_Its_Index_Inside_The_Label_Of_The_List()
+    {
+        var plan = Build(Node(1, -1, Linked, "IndexPageManager"),
+                         Declared(2, 1, "PageHandle", "Page Handles") with
+                         {
+                             Index = 0,
+                             Properties = [new TraceTreeProperty("Page Reference", "1:400"), new TraceTreeProperty("Latch", "SH")]
+                         },
+                         Declared(3, 1, "PageHandle", "Page Handles") with
+                         {
+                             Index = 1,
+                             Properties = [new TraceTreeProperty("Page Reference", "1:401")]
+                         });
+
+        Assert.Equal(("Page Handles/0|Page Reference|2|False; |Latch|2|False; 1|Page Reference|2|False", 0, 2, 0),
+                     (DescribeLabels(plan, 1),
+                      plan.EmbeddedRows[2],
+                      plan.EmbeddedRows[3],
+                      plan.Rows[1].Count(r => r.Index.Length > 0)));
+    }
+
+    [Fact]
+    public void An_Element_With_No_Rows_Of_Its_Own_Is_One_Row_With_Its_Index()
+    {
+        var plan = Build(Node(1, -1, Linked, "IndexPageManager"),
+                         Declared(2, 1, "PageHandle", "Page Handles") with { Index = 0 },
+                         Declared(3, 1, "PageHandle", "Page Handles") with { Index = 1 });
+
+        Assert.Equal(("0|PageHandle||1; 1|PageHandle||1", "False,False"),
+                     (Describe(plan, 1), string.Join(",", plan.Rows[1].Select(r => r.IsElementTitle))));
+    }
+
+    [Fact]
+    public void A_Table_Row_With_One_Column_Is_Still_A_Table()
+    {
+        var plan = BuildTable(Node(1, -1, Linked, "CRangeEnumeratorMult"),
+                              Node(2, 1, Embedded, "CRangeElem", "Ranges", 0) with { Cells = [new TraceTreeProperty("Range Index", "0")] },
+                              Node(3, 1, Embedded, "CRangeElem", "Ranges", 1) with { Cells = [new TraceTreeProperty("Range Index", "1")] });
+
+        Assert.Equal(",,Range Index", string.Join(",", plan.Rows[1][0].Headings));
+    }
+
+    [Fact]
     public void A_Nested_Object_Keeps_Its_Title_Row_Only_When_It_Starts_With_A_List_And_With_No_Rows_Is_A_Row_Of_Its_Owner()
     {
         var plan = Build(Node(1, -1, Linked, "LockOwner") with { Properties = [new TraceTreeProperty("Owner Id", "7")] },
@@ -690,6 +733,32 @@ public class SnapshotTreeRowPlanTests
                                              isRight: (c, f) => isRight && c == "CValXVarTableRow" && f == "Variable");
 
         Assert.Equal($"Variable {isRight}", string.Join(", ", plan.Rows[1].Select(r => $"{r.Name} {r.IsRight}")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Row_That_Only_Carries_A_Line_Is_On_The_Left_When_Its_Field_Is(bool isLeft)
+    {
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "CValXVarTableRow") with
+                                              {
+                                                  LayoutClass = "CValXVarTableRow",
+                                                  Links = [2],
+                                                  LinkFields = new Dictionary<long, string> { [2] = "Variable" }
+                                              },
+                                              Node(2, -1, Linked, "VariableRow")],
+                                             CreateTableRow,
+                                             isLeft: (c, f) => isLeft && c == "CValXVarTableRow" && f == "Variable");
+
+        Assert.Equal($"Variable {isLeft}", string.Join(", ", plan.Rows[1].Select(r => $"{r.Name} {r.IsLeft}")));
+    }
+
+    [Fact]
+    public void A_Row_Leading_To_An_Object_Set_To_The_Left_Is_On_The_Left()
+    {
+        var plan = Build(Node(1, -1, Linked, "CQScanProfileNew"), Node(2, 1, Linked, "CQScanTopNew", "Child") with { IsLeft = true });
+
+        Assert.Equal(("Child", true), (plan.Rows[1][0].Name, plan.Rows[1][0].IsLeft));
     }
 
     [Fact]

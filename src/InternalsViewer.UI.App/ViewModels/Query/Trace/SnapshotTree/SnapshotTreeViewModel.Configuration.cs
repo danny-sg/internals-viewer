@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.SnapshotTree;
@@ -30,9 +31,11 @@ public abstract partial class SnapshotTreeViewModel
         Configuration?.Select(GetConfigurationTarget(selection));
     }
 
-    internal static SnapshotTreeConfigurationTarget? GetConfigurationTarget(Func<string, IReadOnlyList<string>> getRuleClasses,
-                                                                             List<TraceTreeSnapshotNode> snapshots,
-                                                                             QueryTreeSelection selection)
+    internal static SnapshotTreeConfigurationTarget? GetConfigurationTarget(
+        Func<string, IReadOnlyList<string>> getRuleClasses,
+        List<TraceTreeSnapshotNode> snapshots,
+        QueryTreeSelection selection,
+        Func<string, string, List<TraceTreeFieldDisplayType>>? getDisplayTypes = null)
     {
         var nodes = snapshots.DistinctBy(s => s.Key).ToDictionary(s => s.Key);
 
@@ -47,7 +50,9 @@ public abstract partial class SnapshotTreeViewModel
                                                        GetRuleClasses(getRuleClasses, owner),
                                                        item is null ? [] : GetRuleClasses(getRuleClasses, item))
             {
-                Placement = item is null ? [] : GetPlacement(item)
+                Placement = item is null ? [] : GetPlacement(item),
+                DisplayType = item is not null ? GetDisplayType(item) : GetDisplayType(snapshots, owner, field.Name),
+                DisplayTypes = GetDisplayTypes(getDisplayTypes, owner, field.Name)
             };
         }
 
@@ -63,7 +68,9 @@ public abstract partial class SnapshotTreeViewModel
                                                    parent is null ? [] : GetRuleClasses(getRuleClasses, parent),
                                                    GetRuleClasses(getRuleClasses, node))
         {
-            Placement = GetPlacement(node)
+            Placement = GetPlacement(node),
+            DisplayType = parent is null ? null : GetDisplayType(node),
+            DisplayTypes = parent is not null && node.Field is { } nodeField ? GetDisplayTypes(getDisplayTypes, parent, nodeField) : []
         };
     }
 
@@ -78,7 +85,7 @@ public abstract partial class SnapshotTreeViewModel
     }
 
     private SnapshotTreeConfigurationTarget? GetConfigurationTarget(QueryTreeSelection selection)
-        => Tree is { } tree ? GetConfigurationTarget(tree.GetRuleClasses, Snapshots, selection) : null;
+        => Tree is { } tree ? GetConfigurationTarget(tree.GetRuleClasses, Snapshots, selection, tree.GetDisplayTypes) : null;
 
     private void CloseConfiguration()
     {
@@ -101,6 +108,24 @@ public abstract partial class SnapshotTreeViewModel
 
     private static List<string> GetRuleClasses(Func<string, IReadOnlyList<string>> getRuleClasses, TraceTreeSnapshotNode snapshot)
         => [.. getRuleClasses(snapshot.LayoutClass).Union(getRuleClasses(snapshot.Name)).Where(c => c.Length > 0)];
+
+    private static TraceTreeFieldDisplayType GetDisplayType(TraceTreeSnapshotNode snapshot)
+        => snapshot switch
+        {
+            { Type: TraceTreeNodeType.EmbeddedObject, IsNested: true } => TraceTreeFieldDisplayType.Embed,
+            { Type: TraceTreeNodeType.EmbeddedObject } => TraceTreeFieldDisplayType.Table,
+            _ => TraceTreeFieldDisplayType.Reference
+        };
+
+    private static TraceTreeFieldDisplayType GetDisplayType(List<TraceTreeSnapshotNode> snapshots, TraceTreeSnapshotNode owner, string field)
+        => snapshots.Find(s => s.Parent == owner.Key && s.Field == field) is { } member ? GetDisplayType(member)
+            : owner.LinkFields.Values.Contains(field) ? TraceTreeFieldDisplayType.Reference
+            : TraceTreeFieldDisplayType.Value;
+
+    private static List<TraceTreeFieldDisplayType> GetDisplayTypes(Func<string, string, List<TraceTreeFieldDisplayType>>? getDisplayTypes,
+                                                                   TraceTreeSnapshotNode owner,
+                                                                   string field)
+        => getDisplayTypes is null ? [.. Enum.GetValues<TraceTreeFieldDisplayType>()] : getDisplayTypes(owner.LayoutClass, field);
 
     private static List<string> GetPlacement(TraceTreeSnapshotNode snapshot)
     {

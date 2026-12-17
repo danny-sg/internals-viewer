@@ -44,7 +44,7 @@ internal sealed partial class TraceTreeDefinition
 
     private const string WriterRoleKey = "Writer Role";
 
-    private const string HeadingsKey = "Headings";
+    private const string ColumnsKey = "Columns";
 
     private const string CurrentKey = "Current";
 
@@ -62,9 +62,9 @@ internal sealed partial class TraceTreeDefinition
 
     private const string FillWriterKey = "Fill Writer";
 
-    private const int HeadingsColumnCount = 4;
+    private const int ColumnsLineColumnCount = 4;
 
-    private const int TextHeadingsColumnCount = 6;
+    private const int TextColumnsLineColumnCount = 6;
 
     private const int FillValuesColumnCount = 4;
 
@@ -99,8 +99,6 @@ internal sealed partial class TraceTreeDefinition
     private const string RoleKey = "Role";
 
     private const string DirectionKey = "Direction";
-
-    private const string PropertyKey = "Property";
 
     private const string StackKey = "Stack";
 
@@ -436,6 +434,10 @@ internal sealed partial class TraceTreeDefinition
 
     private Dictionary<(string Class, string Field), int> Ordinals { get; } = [];
 
+    private Dictionary<(string Class, string Field), TraceTreeFieldDisplayType> DisplayTypes { get; } = [];
+
+    private Dictionary<(string Class, string Field), TraceTreeFieldDirection> FieldDirections { get; } = [];
+
     private Dictionary<string, (string Type, string Details)> Types { get; } = [];
 
     private Dictionary<string, string> Variants { get; } = [];
@@ -510,7 +512,14 @@ internal sealed partial class TraceTreeDefinition
     public bool IsEmbedded(IEnumerable<string> classNames) => Has(classNames, TraceTreeClassFlags.Embed);
 
     public bool IsEmbedded(IEnumerable<string> classNames, string field)
-        => Has(classNames, field, TraceTreeFieldFlags.Embed) || GetLocal(classNames, field) is not null;
+        => GetDisplayType(classNames, field) is TraceTreeFieldDisplayType.Embed or TraceTreeFieldDisplayType.Table
+           || GetLocal(classNames, field) is not null;
+
+    public TraceTreeFieldDisplayType? GetDisplayType(IEnumerable<string> classNames, string field)
+        => Find(DisplayTypes, classNames, field);
+
+    public TraceTreeFieldDirection? GetFieldDirection(IEnumerable<string> classNames, string field)
+        => Find(FieldDirections, classNames, field);
 
     public IEnumerable<string> GetProperties(IEnumerable<string> classNames)
     {
@@ -715,7 +724,11 @@ internal sealed partial class TraceTreeDefinition
 
     public bool IsInput(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Input);
 
-    public bool IsRight(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Right);
+    public bool IsRight(IEnumerable<string> classNames, string field)
+        => GetFieldDirection(classNames, field) == TraceTreeFieldDirection.Right;
+
+    public bool IsLeft(IEnumerable<string> classNames, string field)
+        => GetFieldDirection(classNames, field) == TraceTreeFieldDirection.Left;
 
     public bool IsFillLineHidden(IEnumerable<string> classNames, string field)
         => Has(classNames, field, TraceTreeFieldFlags.NoFillLine);
@@ -1040,11 +1053,11 @@ internal sealed partial class TraceTreeDefinition
                 ListedStages.Add(columns[1]);
                 break;
 
-            case HeadingsKey when columns.Length is HeadingsColumnCount or HeadingsColumnCount + 1:
+            case ColumnsKey when columns.Length is ColumnsLineColumnCount or ColumnsLineColumnCount + 1:
                 Headings[columns[1]] = new HeadingRule([.. columns.Skip(2)], null);
                 break;
 
-            case HeadingsKey when columns.Length == TextHeadingsColumnCount:
+            case ColumnsKey when columns.Length == TextColumnsLineColumnCount:
                 Headings[columns[1]] = new HeadingRule([.. columns.Skip(2).Take(ThirdHeading + 1)], columns[^1]);
                 break;
 
@@ -1373,18 +1386,27 @@ internal sealed partial class TraceTreeDefinition
                 IdleFields[(className, field)] = path;
                 break;
 
-            case [PropertyKey]:
-                Properties.TryAdd(className, []);
-
-                Properties[className].Add(field);
-                break;
-
-            case [PropertyKey, var replaced]:
-                Properties.TryAdd(className, []);
-
-                Properties[className].Add(field);
+            case [ValueKey, var replaced]:
+                AddValue(className, field);
 
                 Replacements[(className, field)] = replaced;
+                break;
+
+            case [var key] when TryReadFlag(key, out TraceTreeFieldDisplayType displayType):
+                if (displayType == TraceTreeFieldDisplayType.Value)
+                {
+                    AddValue(className, field);
+                }
+
+                DisplayTypes[(className, field)] = displayType;
+
+                FlaggedFields.Add(field);
+                break;
+
+            case [var key] when TryReadFlag(key, out TraceTreeFieldDirection direction):
+                FieldDirections[(className, field)] = direction;
+
+                FlaggedFields.Add(field);
                 break;
 
             case [CurrentKey]:
@@ -1457,6 +1479,15 @@ internal sealed partial class TraceTreeDefinition
             default:
                 throw Refuse(line);
         }
+    }
+
+    private void AddValue(string className, string field)
+    {
+        Properties.TryAdd(className, []);
+
+        Properties[className].Add(field);
+
+        DisplayTypes[(className, field)] = TraceTreeFieldDisplayType.Value;
     }
 
     private NodeRule? GetRule(string className)
@@ -1542,6 +1573,20 @@ internal sealed partial class TraceTreeDefinition
         return false;
     }
 
+    private static T? Find<T>(Dictionary<(string Class, string Field), T> rules, IEnumerable<string> classNames, string field)
+        where T : struct
+    {
+        foreach (var className in classNames)
+        {
+            if (rules.TryGetValue((className, field), out var rule))
+            {
+                return rule;
+            }
+        }
+
+        return null;
+    }
+
     private bool IsObjectField(IEnumerable<string> classNames, string field)
     {
         var list = AsList(classNames);
@@ -1550,7 +1595,12 @@ internal sealed partial class TraceTreeDefinition
         {
             var key = (list[index], field);
 
-            if (Nests.ContainsKey(key) || Panels.ContainsKey(key) || NodePositions.ContainsKey(key) || FieldFlags.ContainsKey(key))
+            if (Nests.ContainsKey(key)
+                || Panels.ContainsKey(key)
+                || NodePositions.ContainsKey(key)
+                || FieldFlags.ContainsKey(key)
+                || FieldDirections.ContainsKey(key)
+                || DisplayTypes.GetValueOrDefault(key, TraceTreeFieldDisplayType.Value) != TraceTreeFieldDisplayType.Value)
             {
                 return true;
             }

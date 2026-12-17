@@ -233,7 +233,7 @@ public class TraceTreeTests
         "Reference|CXCodeInst|Parameter 1|Operands|Handler|SetMultData|All",
         "Value|CXCodeInst|Operands",
         "Class Text|CXCodeInst|{Handler?'End'}|{Jump},{Match},{Value},{!Value}{Role},{!Value}{!Role}Operand {Parameter 1}",
-        "Headings|CXCodeInst|Handler|Operand|Stack",
+        "Columns|CXCodeInst|Handler|Operand|Stack",
         "No Result|CXCodeInst|Handler|!",
         "No Result|CXCodeInst|Handler|ManipData",
         "No Result|CXCodeInst|Handler|SetMultData",
@@ -250,7 +250,7 @@ public class TraceTreeTests
         "Field|CEsExec|Current Instruction|Current,Step:Evaluation Stack",
         "Class Text|CEsExec|{Field?Name}|",
         "Class Text|Evaluation Stack Slot|{Name}|{Value}",
-        "Headings|Evaluation Stack Slot|Status|Value|Type|{Value Type}",
+        "Columns|Evaluation Stack Slot|Status|Value|Type|{Value Type}",
         "Field|TestRuntimeValue|Value|Link"
     ];
 
@@ -275,7 +275,7 @@ public class TraceTreeTests
         "Field|AccBindings|Column Bindings|On",
         "Embed|ColumnBinding",
         "Class Text|ColumnBinding|{Value?Ordinal}|{Type}",
-        "Headings|ColumnBinding|Column|Type|Offset|{Record Offset}",
+        "Columns|ColumnBinding|Column|Type|Offset|{Record Offset}",
         "Cached Value|CXVariant|Status||"
     ];
 
@@ -303,13 +303,13 @@ public class TraceTreeTests
         "Field|TestFastProgram|Fast Functions|On",
         "Embed|TestFastFunction",
         "Class Text|TestFastFunction|{Function}|{Match}",
-        "Headings|TestFastFunction|Function|Match"
+        "Columns|TestFastFunction|Function|Match"
     ];
 
     private static readonly string[] TopRules =
     [
-        "Field|TestTop|Top Count|Property:Top Count Expression",
-        "Field|TestTop|Rows Remaining|Property",
+        "Field|TestTop|Top Count|Value:Top Count Expression",
+        "Field|TestTop|Rows Remaining|Value",
         "Field|TestTop|Top Count Expression|Own,Collapse,Skip:Query Run"
     ];
 
@@ -328,7 +328,7 @@ public class TraceTreeTests
         "Embed|TestColumn",
         "Field|TestSelect|Output Format|Optional",
         "Field|TestFormat|Column Metadata|Own",
-        "Field|TestColumnMetadata|Columns|On",
+        "Field|TestColumnMetadata|Columns|On,Table",
         "List|TestColumnMetadata",
         "Detach|TestColumnMetadata",
         "Class Text|TestColumnMetadata|TDS Buffer|",
@@ -390,7 +390,7 @@ public class TraceTreeTests
         "Field|TestHeapSession|Row Scanner|Embed",
         "Field|TestHeapSession|Heap Row|Embed,Container",
         "Field|TestHeapSession|Current Row|Origin,Optional",
-        "Field|TestHeapSession|Predicate Result|Property",
+        "Field|TestHeapSession|Predicate Result|Value",
         "Field|TestHeapRow|Primary|Embed",
         "Field|TestHeapRow|Secondary|Embed",
         "Field|TestFragment|Row Lock Owner|Own,Container",
@@ -400,13 +400,13 @@ public class TraceTreeTests
         "Field|TestPageScanner|IAM Page|Embed",
         "Field|TestPageScanner|PFS Page|Embed",
         "Field|TestPageHandle|Buffer|Own,Right,Container,Origin,Embed",
-        "Field|TestBuffer|Page|Property",
-        "Field|TestBuffer|Latch State|Property",
+        "Field|TestBuffer|Page|Value",
+        "Field|TestBuffer|Latch State|Value",
         "Field|TestLockOwner|Lock|Nest:Lock",
-        "Field|TestLockOwner|Mode|Property",
-        "Field|TestLock|Resource Type|Property",
-        "Field|TestLock|Database Id|Property",
-        "Field|TestLock|Granted Mode|Property",
+        "Field|TestLockOwner|Mode|Value",
+        "Field|TestLock|Resource Type|Value",
+        "Field|TestLock|Database Id|Value",
+        "Field|TestLock|Granted Mode|Value",
         "Collapse|TestLockOwner",
         "Record|TestFragment|Buffer|Slot",
         "Cached Value|CXVariant|Status||"
@@ -415,7 +415,7 @@ public class TraceTreeTests
     private static readonly string[] IndexRules =
     [
         "Field|TestRowset|Data Set Session|Own,Right,Container",
-        "Field|TestRowset|HoBt Id|Property",
+        "Field|TestRowset|HoBt Id|Value",
         "Field|TestIndexSession|Row Scanner|Own,Right,Container",
         "Field|TestIndexSession|Current Row|Origin,Optional",
         "Field|TestIndexSession|Row|Own,Right,Container,Origin,Embed",
@@ -423,17 +423,17 @@ public class TraceTreeTests
         "Field|TestIndexSession|B-Tree Manager|Own,Right,Container",
         "Field|TestIndexRowScanner|Row|Embed,Container",
         "Field|TestIndexRowScanner|Key Range|Own,Right,Container",
-        "Field|TestIndexRowScanner|Root Page|Property",
+        "Field|TestIndexRowScanner|Root Page|Value",
         "Field|TestIndexRow|Page Context|Nest:Page Context",
         "Field|TestPageContext|Buffer|Own,Right,Container,Embed",
         "Field|TestPageHandle|Buffer|Own,Right,Container,Origin,Embed",
-        "Field|TestBuffer|Page|Property",
-        "Field|TestBuffer|Latch State|Property",
+        "Field|TestBuffer|Page|Value",
+        "Field|TestBuffer|Latch State|Value",
         "Field|TestBTreeManager|Buffer|Embed",
-        "Field|TestKeyRange|Is Equality|Property",
+        "Field|TestKeyRange|Is Equality|Value",
         "Field|TestKeyRange|Start Key|Embed",
         "Field|TestKeyRange|End Key|Embed",
-        "Field|TestKeyBindings|Key Value|Property",
+        "Field|TestKeyBindings|Key Value|Value",
         "Record|TestIndexRow|Record",
         "Record|TestBTreeManager|Buffer|Slot",
         "Key Value|TestKeyBindings|Key Value|Key Value Length|Column Count|TestIndexSession|HoBt Id",
@@ -450,7 +450,7 @@ public class TraceTreeTests
     private static readonly string[] LocalRules =
     [
         "Local|TestBTreeManager|Search|TestSearchInfo",
-        "Field|TestSearchInfo|Is Key Found|Property"
+        "Field|TestSearchInfo|Is Key Found|Value"
     ];
 
     private static readonly string[] CallRules =
@@ -458,16 +458,16 @@ public class TraceTreeTests
         "Call|TestBTreeManager|Root|TestBTreeManager::HandleRoot",
         "Parameter|TestBTreeManager::HandleRoot|1|Traversal Mode",
         "Parameter|TestBTreeManager::HandleRoot|Return|Status|{0:int:names[2=Searched Root]}",
-        "Field|TestBTreeManager::HandleRoot|Traversal Mode|Property",
-        "Field|TestBTreeManager::HandleRoot|Status|Property"
+        "Field|TestBTreeManager::HandleRoot|Traversal Mode|Value",
+        "Field|TestBTreeManager::HandleRoot|Status|Value"
     ];
 
     private static readonly string[] RangeRules =
 
     [
         "Field|TestKeyFetch|Range Arguments|Own,Embed",
-        "Field|TestRange|Start Key|Link,Property",
-        "Field|TestRange|End Key|Link,Property",
+        "Field|TestRange|Start Key|Link,Value",
+        "Field|TestRange|End Key|Link,Value",
         "Cached Value|CXVariant|Status||"
     ];
 
@@ -1764,14 +1764,25 @@ public class TraceTreeTests
     }
 
     [Fact]
-    public void An_Output_Row_Takes_Each_Column_From_The_Value_Its_Output_Program_Sends()
+    public void An_Output_Row_With_No_Fill_Takes_Each_Column_From_The_Value_Its_Output_Program_Sends()
+    {
+        var column = BuildSentRow(valueClass: "TestClientRow", hasProgram: true, isRun: true, isFilled: false)
+            .GetSnapshot(At(180), 2)
+            .Nodes
+            .Single(n => n.Name == "TestColumn");
+
+        Assert.Equal("NULL", column.Detail);
+    }
+
+    [Fact]
+    public void An_Output_Row_Keeps_What_Its_Last_Fill_Wrote_Rather_Than_What_Its_Output_Program_Holds_Now()
     {
         var column = BuildSentRow(valueClass: "TestClientRow", hasProgram: true, isRun: true)
             .GetSnapshot(At(180), 2)
             .Nodes
             .Single(n => n.Name == "TestColumn");
 
-        Assert.Equal("NULL", column.Detail);
+        Assert.Equal("20", column.Detail);
     }
 
     [Fact]
@@ -4409,14 +4420,14 @@ public class TraceTreeTests
 
         var other = snapshot.Nodes.Single(n => n.Address == Rowset);
 
-        Assert.Equal((innerType, isNest, "Values", 1, "1", otherType, false),
+        Assert.Equal((innerType, isNest, "Values", 1, "1", otherType, true),
                      (inner.Type,
                       inner.IsNested,
                       inner.Field,
                       inner.Index,
                       inner.Properties.SingleOrDefault(p => p.Name == "Selector")?.Value,
                       other.Type,
-                      other.IsNested));
+                      other.IsNested == (otherType == TraceTreeNodeType.EmbeddedObject)));
     }
 
     private const ulong StaticValue = 0x7FF8_0000_7000;
@@ -5992,7 +6003,7 @@ public class TraceTreeTests
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                    [Construct(Iterator, "TestIterator", 140)],
                                    (a, _) => classes.GetValueOrDefault(a),
-                                   definition: Rules(PlanObjectRules));
+                                   definition: Rules([.. PlanObjectRules, "Field|TestRowsetPlanObject|Rowset Columns|Table"]));
 
         Dictionary<string, IReadOnlySet<string>> shown = new()
         {
@@ -6508,7 +6519,7 @@ public class TraceTreeTests
                                getHoBtName: h => h == RowsetHoBtId ? "dbo.ClusteredTable.pk_ClusteredTable" : null,
                                definition: Rules([.. FetchRules,
                                                   .. HeapRules,
-                                                  "Field|TestRowset|HoBt Id|Property",
+                                                  "Field|TestRowset|HoBt Id|Value",
                                                   "Field|TestHeapRow|Execution Context|Optional"]));
     }
 
@@ -7119,14 +7130,68 @@ public class TraceTreeTests
         Assert.Equal(handles, string.Join(",", elements));
     }
 
-    [Fact]
-    public void A_List_Element_With_A_Field_Embedded_In_It_Is_Nested_With_Its_Fields_As_Rows()
+    [Theory]
+    [InlineData("Embed", TraceTreeNodeType.EmbeddedObject, true, 0)]
+    [InlineData("Table", TraceTreeNodeType.EmbeddedObject, false, 2)]
+    [InlineData("Reference", TraceTreeNodeType.LinkedObject, false, 0)]
+    public void A_List_Field_Shows_Its_Elements_As_Its_Display_Type_Says(string displayType,
+                                                                       TraceTreeNodeType type,
+                                                                       bool isNested,
+                                                                       int cells)
     {
-        var nodes = BuildPageHandleList(false).GetSnapshot(At(172), 2).Nodes;
+        var nodes = BuildPageHandleList(false, displayType).GetSnapshot(At(172), 2).Nodes;
 
         var handles = nodes.Where(n => n.Address is PageHandleListFirst or PageHandleListSecond).ToList();
 
-        Assert.Equal((2, 0), (handles.Count(n => n.IsNested), handles.Sum(n => n.Cells.Count)));
+        Assert.Equal((2, 2, cells),
+                     (handles.Count(n => n.Type == type), handles.Count(n => n.IsNested == isNested), handles.Sum(n => n.Cells.Count)));
+    }
+
+    [Fact]
+    public void A_Reference_Field_Draws_An_Object_Of_An_Embedded_Class_As_A_Box_Of_Its_Own()
+    {
+        var nodes = BuildPageHandleList(false, "Reference", rules: "Embed|TestPageHandle").GetSnapshot(At(172), 2).Nodes;
+
+        var handles = nodes.Where(n => n.Address is PageHandleListFirst or PageHandleListSecond).ToList();
+
+        Assert.Equal(2, handles.Count(n => n.Type == TraceTreeNodeType.LinkedObject));
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("Embed", true)]
+    public void A_List_Of_A_Class_With_A_Columns_Line_Is_A_Table_Unless_Its_Field_Says_Otherwise(string displayType, bool isNested)
+    {
+        var nodes = BuildPageHandleList(false, displayType, rules: ["Embed|TestPageHandle", "Columns|TestPageHandle|Handle|Detail"])
+            .GetSnapshot(At(172), 2)
+            .Nodes;
+
+        var handles = nodes.Where(n => n.Address is PageHandleListFirst or PageHandleListSecond).ToList();
+
+        Assert.Equal(2, handles.Count(n => n is { Type: TraceTreeNodeType.EmbeddedObject } && n.IsNested == isNested));
+    }
+
+    [Theory]
+    [InlineData("Own,Right,Container", false, true)]
+    [InlineData("Own,Left,Container", true, false)]
+    [InlineData("Own,Container", false, false)]
+    public void A_Field_Takes_The_Direction_Its_Line_Gives(string managerRules, bool isLeft, bool isRight)
+    {
+        var manager = BuildPageHandleList(false, managerRules: managerRules).GetSnapshot(At(172), 2)
+                                                                             .Nodes.Single(n => n.Address == PageHandleListManager);
+
+        Assert.Equal((isLeft, isRight), (manager.IsLeft, manager.IsRight));
+    }
+
+    [Fact]
+    public void A_Field_Offers_Only_The_Display_Types_Its_Layout_Allows()
+    {
+        var tree = BuildPageHandleList(false);
+
+        Assert.Equal(("Reference,Embed,Table,Value", "Reference,Embed,Value", "Value"),
+                     (string.Join(",", tree.GetDisplayTypes("TestIndexPageManager", "Page Handles")),
+                      string.Join(",", tree.GetDisplayTypes("TestBTreeParams", "Page Manager")),
+                      string.Join(",", tree.GetDisplayTypes("TestPageHandle", "Previous Page Handle"))));
     }
 
     [Theory]
@@ -7464,7 +7529,7 @@ public class TraceTreeTests
 
         string[] rules = ["Call|TestBTreeManager|Root|TestBTreeManager::HandleRoot",
                           "Parameter|TestBTreeManager::HandleRoot|1|Key Status|{0:byte:names[0=Not Found;1=Found]}",
-                          "Field|TestBTreeManager::HandleRoot|Key Status|Property"];
+                          "Field|TestBTreeManager::HandleRoot|Key Status|Value"];
 
         var nodes = BuildBTreeManager(calls: [call], rules: rules).GetSnapshot(At(position), 2).Nodes;
 
@@ -7483,7 +7548,7 @@ public class TraceTreeTests
                                    GetRunStages(),
                                    [Construct(Iterator, "TestFetchScan", 140)],
                                    (_, _) => null,
-                                   definition: Rules([.. RunStageRules, "Field|TestFetchScan|Lock Resource|Property"]));
+                                   definition: Rules([.. RunStageRules, "Field|TestFetchScan|Lock Resource|Value"]));
 
         var scan = tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Name == "TestFetchScan");
 
@@ -7505,8 +7570,8 @@ public class TraceTreeTests
                                    [Construct(Iterator, "TestFetchScan", 140)],
                                    (_, _) => null,
                                    definition: Rules([.. RunStageRules,
-                                                      "Field|TestFetchScan|Lock Resource|Property,Display",
-                                                      "Field|TestFetchScan|Row Count|Property"]));
+                                                      "Field|TestFetchScan|Lock Resource|Value,Display",
+                                                      "Field|TestFetchScan|Row Count|Value"]));
 
         var scan = tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Name == "TestFetchScan");
 
@@ -7571,7 +7636,7 @@ public class TraceTreeTests
                                    definition: Rules([.. RunStageRules,
                                                       $"Call|TestFetchScan|Lock|{Lock}",
                                                       $"Parameter|{Lock}|1|Resource",
-                                                      $"Field|{Lock}|Resource|Property"]),
+                                                      $"Field|{Lock}|Resource|Value"]),
                                    calls: GetCallMap([call]));
 
         var node = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Field == "Lock");
@@ -7605,7 +7670,7 @@ public class TraceTreeTests
                                    definition: Rules([.. RunStageRules,
                                                       $"Call|TestFetchScan|Lock|{Lock}",
                                                       $"Parameter|{Lock}|1|Resource",
-                                                      $"Field|{Lock}|Resource|Property"]),
+                                                      $"Field|{Lock}|Resource|Value"]),
                                    calls: GetCallMap([call]));
 
         var nodes = tree.GetSnapshot(At(165), 2).Nodes;
@@ -7640,7 +7705,7 @@ public class TraceTreeTests
                                    definition: Rules([.. RunStageRules,
                                                       $"Call|TestFetchScan|Lock|{Lock}",
                                                       $"Parameter|{Lock}|1|Resource",
-                                                      $"Field|{Lock}|Resource|Property,Display"]),
+                                                      $"Field|{Lock}|Resource|Value,Display"]),
                                    calls: GetCallMap([call]));
 
         var box = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Field == "Lock");
@@ -7703,7 +7768,7 @@ public class TraceTreeTests
                                    definition: Rules([.. RunStageRules,
                                                       $"Call|TestFetchScan|Lock|{Lock}",
                                                       $"Parameter|{Lock}|1|Mode",
-                                                      $"Field|{Lock}|Mode|Property"]),
+                                                      $"Field|{Lock}|Mode|Value"]),
                                    calls: GetCallMap(calls));
 
         var nodes = tree.GetSnapshot(At(161), 2).Nodes;
@@ -7937,7 +8002,7 @@ public class TraceTreeTests
 
         var tree = BuildBTreeManager([new(BTreeManager, "Search", SearchInfo, At(162), At(172))],
                                      getKeyType: (h, o) => h == BindingsHoBtId && o == 1 ? keyType : null,
-                                     rules: ["Field|TestSearchInfo|Key|Property", "Key Value|TestSearchInfo|Key|TestIndexSession|HoBt Id"]);
+                                     rules: ["Field|TestSearchInfo|Key|Value", "Key Value|TestSearchInfo|Key|TestIndexSession|HoBt Id"]);
 
         var search = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Field == "Search");
 
@@ -8992,10 +9057,10 @@ public class TraceTreeTests
                                    definition: Rules([.. isRun ? RunStageRules : Array.Empty<string>(),
                                                      "Field|TestRangeScan|Range Enumerator|On",
                                                      "Field|TestRangeScan|Current Range"
-                                                     + "|Property,Current:Range Enumerator.Ranges:Range Index",
-                                                     "Field|TestRangeList|Ranges|Own,Container",
+                                                     + "|Value,Current:Range Enumerator.Ranges:Range Index",
+                                                     "Field|TestRangeList|Ranges|Own,Container,Table",
                                                      "Field|TestRangeList::Element|Range|Own,Container",
-                                                     "Field|TestRangeList::Element|Range Index|Property",
+                                                     "Field|TestRangeList::Element|Range Index|Value",
                                                      "Embed|TestRangeList::Element",
                                                      "List|TestRangeList",
                                                      "Class Text|TestRangeList::Element|Range|{Value}"]));
@@ -9230,7 +9295,10 @@ public class TraceTreeTests
                                definition: definition ?? Rules());
     }
 
-    private static TraceTree BuildPageHandleList(bool isHeldBySession)
+    private static TraceTree BuildPageHandleList(bool isHeldBySession,
+                                                 string displayType = "Embed",
+                                                 string managerRules = "Own,Right,Container",
+                                                 params string[] rules)
     {
         const ulong Parameters = 0x1F4_0004_1000;
         const ulong PageManager = PageHandleListManager;
@@ -9311,9 +9379,11 @@ public class TraceTreeTests
                                                     .. FetchRules,
                                                     .. IndexRules,
                                                     "Field|TestIndexRowScanner|B-Tree Parameters|Embed,Container",
-                                                    "Field|TestBTreeParams|Page Manager|Own,Right,Container",
-                                                    "Field|TestIndexPageManager|Page Handles|Own,Right,Container,Origin,Embed",
-                                                    "Field|TestIndexSession|Held Handle|Own,Right,Container"]));
+                                                    $"Field|TestBTreeParams|Page Manager|{managerRules}",
+                                                    $"Field|TestIndexPageManager|Page Handles|Own,Right,Container,Origin{
+                                                        (displayType.Length > 0 ? $",{displayType}" : string.Empty)}",
+                                                    "Field|TestIndexSession|Held Handle|Own,Right,Container",
+                                                    .. rules]));
     }
 
     private static MemoryHistoryStore Build(MemoryBlock[] blocks,
@@ -9338,7 +9408,8 @@ public class TraceTreeTests
                                                          TracePosition Position,
                                                          string? Label)>? fills = null,
                                           bool hasProgram = false,
-                                          bool isRun = false)
+                                          bool isRun = false,
+                                          bool isFilled = true)
     {
         var store = Build([Block(Top, 0x100, 1),
                            Block(Range, 0x910, 1),
@@ -9387,7 +9458,7 @@ public class TraceTreeTests
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                [Construct(Compiled, "CEsComp", 50), Construct(Top, "TestStatement", 130)],
                                (a, _) => classes.GetValueOrDefault(a),
-                               fills: [(Value, Column, At(170), null), .. fills ?? []],
+                               fills: isFilled ? [(Value, Column, At(170), null), .. fills ?? []] : fills ?? [],
                                writers: writers ?? [(Executor, Column, At(170))],
                                getSymbol: a => a == LoadHandler ? "GetData" : a == StoreHandler ? "SetMultData" : null,
                                getStaticClass: a => a == StaticValue ? "TestNull" : null,

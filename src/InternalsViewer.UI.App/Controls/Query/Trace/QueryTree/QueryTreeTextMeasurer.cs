@@ -222,7 +222,7 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
                 }
                 else if (QueryTreeRowLabel.HasLabel(row, depth))
                 {
-                    var chevron = row.ToggleList is null || depth != row.Depth - 1 ? 0 : (float)QueryTreeNode.ChevronSpace * unit;
+                    var chevron = QueryTreeRowLabel.GetToggleList(row, depth) is null ? 0 : (float)QueryTreeNode.ChevronSpace * unit;
 
                     labelWidest = GetLabelLines(node, index, depth)
                         .Aggregate(labelWidest, (w, l) => Math.Max(w, NameFont.MeasureText(l) + chevron));

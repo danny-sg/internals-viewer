@@ -81,7 +81,8 @@ internal sealed class SnapshotTreeRowPlan
                                             Func<string, string, bool>? isCopy = null,
                                             Func<TraceTreeSnapshotNode, Color?>? getCallColour = null,
                                             Func<string, string, bool>? isRight = null,
-                                            Func<string, string, int?>? getOrdinal = null)
+                                            Func<string, string, int?>? getOrdinal = null,
+                                            Func<string, string, bool>? isLeft = null)
     {
         var context = new RowContext(createRow,
                                      getOperatorName ?? (_ => null),
@@ -97,7 +98,8 @@ internal sealed class SnapshotTreeRowPlan
                                      isCopy ?? ((_, _) => false),
                                      getCallColour ?? (_ => null),
                                      isRight ?? ((_, _) => false),
-                                     getOrdinal ?? ((_, _) => null));
+                                     getOrdinal ?? ((_, _) => null),
+                                     isLeft ?? ((_, _) => false));
 
         var plan = new SnapshotTreeRowPlan(snapshots, context);
 
@@ -189,9 +191,7 @@ internal sealed class SnapshotTreeRowPlan
 
         var cells = items.SelectMany(i => i.Cells.Select(c => c.Name)).Distinct().ToList();
 
-        var hasDetail = items.Exists(i => GetListDetail(i).Length > 0);
-
-        if ((hasDetail ? 1 : 0) + cells.Count < 2)
+        if (cells.Count == 0 || !items.TrueForAll(i => i is { IsEmbedded: true, IsNested: false }))
         {
             return [];
         }
@@ -489,6 +489,7 @@ internal sealed class SnapshotTreeRowPlan
                     IsData = IsData(item),
                     IsHeld = IsHeld(item),
                     IsRight = item.IsRight,
+                    IsLeft = item.IsLeft,
                     IsCurrent = IsCurrent(item),
                     Node = item.Key
                 });
@@ -557,6 +558,21 @@ internal sealed class SnapshotTreeRowPlan
             ClearRepeatedField(rows, first, field);
         }
 
+        var toggleList = Context.ToggleList is { } toggle ? () => toggle(owner.Key, field) : (Action?)null;
+
+        if (rows[first].Label.Length > 0)
+        {
+            rows[first].OuterLabels = [.. rows[first].OuterLabels,
+                                       new QueryTreeOuterLabel(field)
+                                       {
+                                           Field = new QueryTreeRowField(owner.Key, field),
+                                           ToggleList = toggleList,
+                                           IsListCollapsed = isCollapsed
+                                       }];
+
+            return;
+        }
+
         rows[first].Label = field;
 
         rows[first].Field = new QueryTreeRowField(owner.Key, field);
@@ -565,11 +581,14 @@ internal sealed class SnapshotTreeRowPlan
 
         rows[first].IsListCollapsed = isCollapsed;
 
-        rows[first].ToggleList = Context.ToggleList is { } toggle ? () => toggle(owner.Key, field) : null;
+        rows[first].ToggleList = toggleList;
     }
 
     private bool IsRightField(TraceTreeSnapshotNode owner, string field, List<TraceTreeSnapshotNode> members)
         => members.Count > 0 ? members.Exists(m => m.IsRight) : Context.IsRight(owner.LayoutClass, field);
+
+    private bool IsLeftField(TraceTreeSnapshotNode owner, string field, List<TraceTreeSnapshotNode> members)
+        => members.Count > 0 ? members.Exists(m => m.IsLeft) : Context.IsLeft(owner.LayoutClass, field);
 
     private void AddTargets(TraceTreeSnapshotNode owner,
                             string field,
@@ -616,6 +635,7 @@ internal sealed class SnapshotTreeRowPlan
             IsExpression = members.Exists(m => Expressions.Contains(m.Key)) || targets.Exists(Expressions.Contains),
             IsData = linkValue is not null && detail == linkValue,
             IsRight = IsRightField(owner, field, members),
+            IsLeft = IsLeftField(owner, field, members),
             Node = members.FirstOrDefault()?.Key ?? (linkValue is not null ? owner.Key : null),
             Field = new QueryTreeRowField(owner.Key, field),
             Offset = GetFieldOffset(owner, field),
@@ -648,6 +668,8 @@ internal sealed class SnapshotTreeRowPlan
                              .ToList();
 
         var isRight = IsRightField(owner, field, members);
+
+        var isLeft = IsLeftField(owner, field, members);
 
         for (var position = 0; position < entries.Count; position++)
         {
@@ -704,6 +726,7 @@ internal sealed class SnapshotTreeRowPlan
                 IsData = node is not null && IsData(node),
                 IsHeld = node is not null && IsHeld(node),
                 IsRight = isRight,
+                IsLeft = isLeft,
                 IsCurrent = entry.IsLink ? IsCurrentIndex(owner, field, index) : node is not null && IsCurrent(node),
                 Node = entry.IsLink ? null : entry.Key,
                 Field = new QueryTreeRowField(owner.Key, field),
@@ -866,7 +889,61 @@ internal sealed class SnapshotTreeRowPlan
 
         var shift = 0;
 
-        if (index is null && nestedRows is [_, { CurrentCall: null } display] && snapshot.Properties is [{ IsDisplay: true, Index: < 0 }])
+        if (index is not null && nestedRows is [_])
+        {
+            var element = CreateObjectRow(snapshot, depth, index, null);
+
+            element.IsCurrent = title.IsCurrent;
+
+            element.ClearEmbed = title.ClearEmbed;
+
+            element.Watch = title.Watch;
+
+            element.FieldMenu ??= title.FieldMenu;
+
+            nestedRows[0] = element;
+        }
+        else if (index is not null
+                 && IsDeclaredClassTitle(snapshot)
+                 && nestedRows is [_, { Label.Length: 0, CurrentCall: null } folded, ..]
+                 && folded.Depth == inner)
+        {
+            folded.Label = index;
+
+            folded.LabelOpen = title.Open;
+
+            folded.LabelNode = snapshot.Key;
+
+            folded.LabelFieldMenu = title.FieldMenu;
+
+            folded.IsCurrent |= title.IsCurrent;
+
+            folded.ClearEmbed ??= title.ClearEmbed;
+
+            nestedRows.RemoveAt(0);
+
+            shift = -1;
+        }
+        else if (index is not null
+                 && IsDeclaredClassTitle(snapshot)
+                 && nestedRows is [_, { Label.Length: > 0 } labelledElement, ..]
+                 && QueryTreeRowLabel.GetFirstColumn(labelledElement) == inner)
+        {
+            var outer = new QueryTreeOuterLabel(index) { Node = snapshot.Key, Open = title.Open, FieldMenu = title.FieldMenu };
+
+            labelledElement.OuterLabels = [.. labelledElement.OuterLabels, outer];
+
+            labelledElement.IsCurrent |= title.IsCurrent;
+
+            labelledElement.ClearEmbed ??= title.ClearEmbed;
+
+            OuterLabels[snapshot.Key] = outer;
+
+            nestedRows.RemoveAt(0);
+
+            shift = -1;
+        }
+        else if (index is null && nestedRows is [_, { CurrentCall: null } display] && snapshot.Properties is [{ IsDisplay: true, Index: < 0 }])
         {
             display.Name = title.Label;
 
@@ -1031,5 +1108,6 @@ internal sealed class SnapshotTreeRowPlan
                                      Func<string, string, bool> IsCopy,
                                      Func<TraceTreeSnapshotNode, Color?> GetCallColour,
                                      Func<string, string, bool> IsRight,
-                                     Func<string, string, int?> GetOrdinal);
+                                     Func<string, string, int?> GetOrdinal,
+                                     Func<string, string, bool> IsLeft);
 }

@@ -148,9 +148,9 @@ internal sealed class GraphLinkLayout
     {
         var (source, target) = (Tree.ById[link.Source], Tree.ById[link.Target]);
 
-        var (isRightExitOnly, isRightEntryOnly) = GetSides(link);
+        var (isRightExitOnly, isRightEntryOnly, isLeftExitOnly) = GetSides(link);
 
-        var route = Router.Route(link, source.Node, target.Node, isRightExitOnly, isRightEntryOnly, isRerouting);
+        var route = Router.Route(link, source.Node, target.Node, isRightExitOnly, isRightEntryOnly, isRerouting, isLeftExitOnly);
 
         if (route is null)
         {
@@ -249,6 +249,8 @@ internal sealed class GraphLinkLayout
 
     private static bool IsRightRow(GraphNode node, int row) => node.Rows.ElementAtOrDefault(row).IsRight;
 
+    private static bool IsLeftRow(GraphNode node, int row) => node.Rows.ElementAtOrDefault(row).IsLeft;
+
     private static bool IsCollinear(GraphLine first, GraphLine second)
         => IsHorizontal(first) == IsHorizontal(second)
            && (IsHorizontal(first)
@@ -304,7 +306,52 @@ internal sealed class GraphLinkLayout
             return RouteLink(link);
         }
 
+        lines = GetLaneJoin(CreateConnection(link, source, lines), lines);
+
         return new GraphLinkRoute(link, lines, CreateConnection(link, source, lines), null);
+    }
+
+    private List<GraphLine> GetLaneJoin(GraphConnection connection, List<GraphLine> lines)
+    {
+        var (lane, entry, top) = (lines[^1].X1, lines[^1].Y1, lines[^1].Y2);
+
+        var best = lines;
+
+        var (bestCrossings, bestCost) = Router.GetCost(connection, lines);
+
+        for (var index = 0; index < lines.Count - 2; index++)
+        {
+            var line = lines[index];
+
+            if (!IsHorizontal(line) || line.X2 >= line.X1 || line.X2 <= lane + Tolerance || line.Y1 <= top)
+            {
+                continue;
+            }
+
+            List<GraphLine> added = [line with { X1 = line.X2, X2 = lane }];
+
+            if (line.Y1 > entry + Tolerance)
+            {
+                added.Add(new GraphLine(lane, line.Y1, lane, entry, line.IsDotted));
+            }
+
+            if (added.Any(Router.CrossesHeader) || !Router.IsClear(connection, added))
+            {
+                continue;
+            }
+
+            List<GraphLine> joined =
+                [.. lines.Take(index), line with { X2 = lane }, new GraphLine(lane, line.Y1, lane, top, line.IsDotted)];
+
+            var (crossings, cost) = Router.GetCost(connection, joined);
+
+            if (GraphLinkRefiner.IsBetter(crossings, cost, bestCrossings, bestCost))
+            {
+                (best, bestCrossings, bestCost) = (joined, crossings, cost);
+            }
+        }
+
+        return best;
     }
 
     private GraphLinkRoute? RouteLoop(GraphLink link)
@@ -330,15 +377,19 @@ internal sealed class GraphLinkLayout
         return new GraphLinkRoute(link, styled, CreateConnection(link, node, styled), null);
     }
 
-    internal (bool IsRightExitOnly, bool IsRightEntryOnly) GetSides(GraphLink link)
+    internal (bool IsRightExitOnly, bool IsRightEntryOnly, bool IsLeftExitOnly) GetSides(GraphLink link)
     {
         var (source, target) = (Tree.ById[link.Source], Tree.ById[link.Target]);
 
-        var isRightExitOnly = Tree.IsLeftRight && (source.IsOwned || IsRightRow(source.Node, link.Row));
+        var isLeftExitOnly = Tree.IsLeftRight && IsLeftRow(source.Node, link.Row);
+
+        var isRightExitOnly = Tree.IsLeftRight && !isLeftExitOnly && (source.IsOwned || IsRightRow(source.Node, link.Row));
 
         var isSameContainer = source.Container is { } container && target.Container == container;
 
-        return (isRightExitOnly, Tree.IsLeftRight && (IsRightRow(target.Node, link.TargetRow) || (isRightExitOnly && isSameContainer)));
+        return (isRightExitOnly,
+                Tree.IsLeftRight && (IsRightRow(target.Node, link.TargetRow) || (isRightExitOnly && isSameContainer)),
+                isLeftExitOnly);
     }
 
     private double GetSpan(GraphLink link)
@@ -363,6 +414,11 @@ internal sealed class GraphLinkLayout
         {
             foreach (var (x, y, align) in GetLabelSpots(line, width, height))
             {
+                if (x < 0 || y < 0)
+                {
+                    continue;
+                }
+
                 var label = new GraphLabel(x, y, width, height, text, align, line);
 
                 first ??= label;

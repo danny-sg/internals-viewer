@@ -240,7 +240,7 @@ public class TraceTreeDefinitionTests
 
     [Theory]
     [InlineData("Field|TestObject|Test Field|On", false)]
-    [InlineData("Field|TestObject|Test Field|Property", false)]
+    [InlineData("Field|TestObject|Test Field|Value", false)]
     [InlineData("Field|TestObject|Test Field|Own", false)]
     [InlineData("Field|TestObject|Test Field|Position:Right", false)]
     [InlineData("Field|TestObject|Test Field|Optional", true)]
@@ -259,15 +259,35 @@ public class TraceTreeDefinitionTests
     public void Outside_A_Listed_Stage_No_Field_Starts_Off(string? stage)
         => Assert.False(Rules("Listed Fields|Query Run").IsStartedOff(stage, ["TestObject"], "Test Field"));
 
+    [Theory]
+    [InlineData("Derived", TraceTreeFieldDisplayType.Table)]
+    [InlineData("Base", TraceTreeFieldDisplayType.Embed)]
+    [InlineData("Other", null)]
+    public void A_Field_Takes_The_Display_Type_Of_Its_Most_Derived_Line(string className, TraceTreeFieldDisplayType? expected)
+    {
+        var definition = Rules("Field|Base|Test Field|Embed", "Field|Derived|Test Field|Table");
+
+        List<string> classes = className == "Derived" ? ["Derived", "Base"] : [className];
+
+        Assert.Equal(expected, definition.GetDisplayType(classes, "Test Field"));
+    }
+
+    [Theory]
+    [InlineData("Left", TraceTreeFieldDirection.Left)]
+    [InlineData("Right", TraceTreeFieldDirection.Right)]
+    [InlineData("Own", null)]
+    public void A_Field_Takes_The_Direction_Its_Line_Gives(string rule, TraceTreeFieldDirection? expected)
+        => Assert.Equal(expected, Rules($"Field|TestObject|Test Field|{rule}").GetFieldDirection(["TestObject"], "Test Field"));
+
     [Fact]
     public void A_Class_Lists_Its_Properties_In_The_Order_Of_Their_Lines()
         => Assert.Equal(["Second", "First"],
-                        Rules("Field|TestObject|Second|Property", "Field|TestObject|First|Property").GetProperties(["TestObject"]));
+                        Rules("Field|TestObject|Second|Value", "Field|TestObject|First|Value").GetProperties(["TestObject"]));
 
     [Fact]
     public void A_Property_Can_Stand_In_For_The_Field_It_Replaces()
     {
-        var definition = Rules("Field|TestObject|Count|Property:Count Expression");
+        var definition = Rules("Field|TestObject|Count|Value:Count Expression");
 
         Assert.Equal(("Count", "Count Expression", "Count"),
                      (string.Join(",", definition.GetProperties(["TestObject"])),
@@ -466,8 +486,8 @@ public class TraceTreeDefinitionTests
                         Rules("Evaluation Stack|TestObject|Stack|Program|Depth").GetEvaluationStack(["TestObject"]));
 
     [Theory]
-    [InlineData("Headings|TestObject|Handler|Operand|Stack", "Handler,Operand,Stack", null)]
-    [InlineData("Headings|TestObject|Status|Value|Type|{Value Type}", "Status,Value,Type", "{Value Type}")]
+    [InlineData("Columns|TestObject|Handler|Operand|Stack", "Handler,Operand,Stack", null)]
+    [InlineData("Columns|TestObject|Status|Value|Type|{Value Type}", "Status,Value,Type", "{Value Type}")]
     public void A_Headings_Line_Names_The_Columns_And_Can_Give_The_Third_Its_Text(string line, string headings, string? text)
     {
         var definition = Rules(line);

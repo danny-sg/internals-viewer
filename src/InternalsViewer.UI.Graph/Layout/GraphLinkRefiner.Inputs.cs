@@ -44,7 +44,11 @@ internal sealed partial class GraphLinkRefiner
 
         var sides = Links.GetSides(link);
 
-        if (feedSide == input.Direction && (input.Direction < 0 || !(reverse ? sides.IsRightEntryOnly : sides.IsRightExitOnly))
+        var isFixed = input.Direction < 0
+            ? !reverse && sides.IsLeftExitOnly
+            : reverse ? sides.IsRightEntryOnly : sides.IsRightExitOnly;
+
+        if (feedSide == input.Direction && !isFixed
             && Router.GetFanPort(input.Feed, reverse ? link.TargetRow : link.Row, input.Hub, -input.Direction, false) is { } port)
         {
             return input with { FeedX = port.X, FeedY = port.Y };

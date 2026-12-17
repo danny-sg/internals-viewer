@@ -52,6 +52,10 @@ Drag the side of a box to change its width, and **Reset Width** on its right-cli
 
 The arguments fill in when the call starts, and the return value when it returns. Once the call has returned its values clear, so they show only while stepping through the call or stopped at a breakpoint inside it. The next call of the same method on the object takes its place. An argument that points to an object links to that object's box.
 
+## Call Stack
+
+**Call Stack** in the tab strip, or **View > Call Stack**, adds a bar under the command bar with the call stack at the playhead, from the query's outermost call on the left to the call running now on the right, such as **CQueryScan::GetRow › CQScanRangeNew::GetRow › RowsetNewSS::FetchNextRow**. Each call takes the colour of its category on the Trace Timeline. When the stack is wider than the bar, the bar shows the call running now, with arrows at either end. Drag the bar, or click the arrows, to see the outer calls. It goes back to the call running now when the stack changes. A call still shows at the point it returns. In a parallel query each thread running the query has a line of its own. For the arguments of each call, **Debug > Call Stack** opens the Trace Timeline's [Call Stack](/docs/user-guide/query/TraceTimeline#call-stack) at the playhead.
+
 ## Summary and Detail
 
 A box can be a summary - its header and Current Call bar only - or show its detail. The query scan and each operator's profiling iterator start as a summary, because they wrap the objects that do the work. What hangs from the rows of a summary hangs from its header instead.
@@ -116,6 +120,7 @@ A template applies on top of what is already applied, so two can be combined. Wh
 
 - **Output** - the Output band, the same as **Output** in the tab strip
 - **Calls** - the Current Call bars, the same as **Calls** in the tab strip
+- **Call Stack** - the call stack bar, the same as **Call Stack** in the tab strip
 - **Value Changes** - marks the values that changed since the playhead last moved
 - **Data Changes** - lights the lines that data moved along as the playhead moved
 - **Activity Bar** - a strip across each box marking when its object changed over the run, each change in the colour of its function's category
@@ -126,7 +131,13 @@ A template applies on top of what is already applied, so two can be combined. Wh
 
 With **Developer Options** turned on in [Settings](/docs/user-guide/settings), a **Configuration** toggle joins the tab strip of the Execution Trace and the Compilation Tree. While it is on, right-clicking a box, a row or a container selects it and opens the Configuration menu in place of the usual one, for changing how the tree is laid out. Clicking works as usual, so values can still be stepped.
 
-- **Field Rules** - for a row, the field's name, the **Class** its rules belong to and its **Position** beside or below its owner, then its options to turn on and off, such as **Own**, **Embed** and **Collapse**. **Edit Rules** shows them as text to edit, with **Apply**.
+- **Field Rules** - for a row, the field's name, the **Class** its rules belong to, then how the field is drawn:
+  - **Display** - **Reference** as a box of its own, **Embed** inside the box with its own rows, **Table** for a list drawn as a table, or **Value** as a row with its value
+  - **Direction** - the end of the row its line leaves, **Left** or **Right**, for a field drawn as a box of its own
+  - **Position** - beside or below its owner
+  - **Ordinal** - its place above the other rows of the box
+
+  **Default** leaves each to the layout, and a choice the field cannot take is greyed out. Then come its options to turn on and off, such as **Own**, **Container** and **Collapse**. **Edit Rules** shows them as text to edit, with **Apply**.
 - **Class Rules** - for a box, the **Class** and the rules that class takes, such as **Container**, **Shared** and **Embed**.
 - **Local Definition File** - every change is saved as a line in a local file, read over the layout the app comes with. It lists the file's lines, each with **Remove the Line**. **Copy Path** copies where the file is, **Reload** reads it again after it has been edited outside the app, and **Clear** removes every line.
 
