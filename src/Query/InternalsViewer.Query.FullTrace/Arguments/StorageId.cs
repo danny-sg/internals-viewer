@@ -27,7 +27,7 @@ public sealed record StorageId(StorageIdType Type, AllocationUnit AllocationUnit
 
     public ulong HoBtId => (ulong)AllocationUnit.PartitionId;
 
-    public static StorageId? GetHoBt(SchemaProvider? schema, ulong hobtId)
+    internal static StorageId? GetHoBt(SchemaProvider? schema, ulong hobtId)
         => schema?.GetHoBt((long)hobtId) is { } hobt ? new StorageId(StorageIdType.HoBt, hobt) : null;
 
     public static StorageId? Find(SchemaProvider? schema, ulong value)

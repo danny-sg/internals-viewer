@@ -16,7 +16,7 @@ namespace InternalsViewer.Query.FullTrace;
 /// </remarks>
 public readonly record struct TracePosition : IComparable<TracePosition>
 {
-    public const ulong MaximumSequence = uint.MaxValue - 1;
+    internal const ulong MaximumSequence = uint.MaxValue - 1;
 
     private const int StepBits = 32;
 

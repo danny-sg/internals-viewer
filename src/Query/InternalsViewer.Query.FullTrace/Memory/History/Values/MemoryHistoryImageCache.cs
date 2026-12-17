@@ -18,7 +18,7 @@ public sealed class MemoryHistoryImageCache
 
     public static MemoryHistoryImageCache Forward(MemoryHistoryStore store) => new(store, true);
 
-    public static MemoryHistoryImageCache Fixed(MemoryHistoryStore store) => new(store, false);
+    internal static MemoryHistoryImageCache Fixed(MemoryHistoryStore store) => new(store, false);
 
     public (MemoryHistoryImage Image, int WriteCount) Get(int block, TracePosition position)
         => IsForward ? GetForward(block, position) : GetFixed(block, position);

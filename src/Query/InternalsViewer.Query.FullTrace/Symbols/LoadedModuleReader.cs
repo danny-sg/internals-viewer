@@ -2,7 +2,7 @@ using Microsoft.Data.SqlClient;
 
 namespace InternalsViewer.Query.FullTrace.Symbols;
 
-public static class LoadedModuleReader
+internal static class LoadedModuleReader
 {
     private const string Sql = "SELECT name FROM sys.dm_os_loaded_modules";
 

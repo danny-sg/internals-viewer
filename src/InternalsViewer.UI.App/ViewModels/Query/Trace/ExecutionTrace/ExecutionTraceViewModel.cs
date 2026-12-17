@@ -160,6 +160,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
     private HashSet<TraceTreeRecordWatch> StepRecords { get; set; } = [];
 
+    private HashSet<(ulong Owner, string ClassName)> StepCallReturns { get; set; } = [];
+
     private TraceMemoryWrites? StepMarks { get; set; }
 
     public void SetPlaying(bool isPlaying) => IsPlaying = isPlaying;
@@ -176,6 +178,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         var steps = tree.GetSteps([.. StepWatches], from, tree.GetEnd(run))
                         .Concat(tree.GetProbeSteps([.. StepProbes], from, tree.GetEnd(run)))
                         .Concat(tree.GetRecordSteps([.. StepRecords], from, tree.GetEnd(run)))
+                        .Concat(tree.GetCallReturnSteps([.. StepCallReturns], from, tree.GetEnd(run)))
                         .OrderBy(s => s.Point.Position);
 
         StepMarks = new TraceMemoryWrites([.. steps.Select(s => new TraceMemoryWrite(s.Point, 0, 0, s.ReplayNodeIndex))]);
@@ -254,6 +257,14 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
                           .Select(r => r.Watch?.Frame)
                           .OfType<TraceTreeFrameWatch>()
                           .SelectMany(f => f.ProbeClass is { } probeClass ? f.Owners.Select(o => (o, probeClass)) : [])
+                          .Distinct()];
+
+    internal static List<(ulong Owner, string ClassName)> GetVisibleCallReturns(QueryTreeScene scene)
+        => [.. scene.Nodes.Where(n => n is not { IsContainerCollapsed: true, Operator: not null })
+                          .SelectMany(n => n.Rows)
+                          .Select(r => r.Watch?.Frame)
+                          .OfType<TraceTreeFrameWatch>()
+                          .SelectMany(f => f.CallReturnClass is { } callClass ? f.Owners.Select(o => (o, callClass)) : [])
                           .Distinct()];
 
     internal static List<TraceTreeRecordWatch> GetVisibleRecords(QueryTreeScene scene)
@@ -388,6 +399,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
             var record = TraceTreeWatchMap.GetPropertyRecord(owner, field, index);
 
+            var frame = TraceTreeWatchMap.GetPropertyFrame(owner, field, index);
+
             var isBreakable = found.Count > 0 || isBreakpoint || IsWatchable(watches, breakpoint, watchable);
 
             if (!isBreakable && record is null)
@@ -396,11 +409,11 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
             }
 
             return new QueryTreeWatch(isBreakpoint,
-                                      changes is { } range && IsChanged(tree, found, record, range.After, range.To),
+                                      changes is { } range && IsChanged(tree, found, record, frame, range.After, range.To),
                                       () => ToggleBreakpoint(breakpoint, () => GetWatchPaths(tree, watches, breakpoint, at)))
             {
                 Watches = record is null ? found : [],
-                Frame = TraceTreeWatchMap.GetPropertyFrame(owner, field, index),
+                Frame = frame,
                 StepNext = isBreakable ? () => StepNext(tree, GetWatchPaths(tree, watches, breakpoint, at)) : null,
                 StepPrevious = isBreakable ? () => StepPrevious(tree, GetWatchPaths(tree, watches, breakpoint, at)) : null,
                 IsFlashed = !execution.IsPlaying,
@@ -716,9 +729,12 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     private static bool IsChanged(TraceTree tree,
                                   List<TraceTreeWatch> watches,
                                   TraceTreeRecordWatch? record,
+                                  TraceTreeFrameWatch? frame,
                                   TracePosition after,
                                   TracePosition to)
-        => record is not null ? tree.IsRecordChanged(record, after, to) : watches.Exists(w => tree.IsChanged(w, after, to));
+        => record is not null ? tree.IsRecordChanged(record, after, to)
+           : frame is { CallReturnClass: not null } ? tree.IsCallReturned(frame, after, to)
+           : watches.Exists(w => tree.IsChanged(w, after, to));
 
     private void ToggleBreakpoint(TraceTreeBreakpoint breakpoint, Func<List<TraceTreeWatchPath>> getPaths)
         => Breakpoints.Toggle(breakpoint, getPaths, History.Store);
@@ -742,7 +758,13 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         var records = GetVisibleRecords(Scene).ToHashSet();
 
-        if (!isNewTree && watches.SetEquals(StepWatches) && probes.SetEquals(StepProbes) && records.SetEquals(StepRecords))
+        var returns = GetVisibleCallReturns(Scene).ToHashSet();
+
+        if (!isNewTree
+            && watches.SetEquals(StepWatches)
+            && probes.SetEquals(StepProbes)
+            && records.SetEquals(StepRecords)
+            && returns.SetEquals(StepCallReturns))
         {
             return;
         }
@@ -752,6 +774,8 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
         StepProbes = probes;
 
         StepRecords = records;
+
+        StepCallReturns = returns;
 
         StepMarks = null;
 
@@ -790,9 +814,15 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
 
         TracePoint? probe = probes.Count == 0 ? null : isNext ? probes[0].Point : probes[^1].Point;
 
+        var returns = isNext
+            ? tree.GetCallReturnSteps(GetVisibleCallReturns(Scene), current, tree.GetEnd(run))
+            : tree.GetCallReturnSteps(GetVisibleCallReturns(Scene), start, current).FindAll(s => s.Point.Position < current);
+
         TracePoint? record = records.Count == 0 ? null : isNext ? records[0].Point : records[^1].Point;
 
-        if (GetFirstStep(GetFirstStep(change, probe, isNext), record, isNext) is not { } point)
+        TracePoint? returned = returns.Count == 0 ? null : isNext ? returns[0].Point : returns[^1].Point;
+
+        if (GetFirstStep(GetFirstStep(GetFirstStep(change, probe, isNext), record, isNext), returned, isNext) is not { } point)
         {
             return null;
         }

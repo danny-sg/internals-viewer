@@ -9,9 +9,9 @@ public static class AccessorBindingLayout
 
     public const string ColumnsClassName = "ColumnBinding";
 
-    public const int StatusSize = sizeof(byte);
+    internal const int StatusSize = sizeof(byte);
 
-    public const int LengthSize = sizeof(ulong);
+    internal const int LengthSize = sizeof(ulong);
 
     private const int MaximumColumns = 4096;
 
@@ -25,7 +25,7 @@ public static class AccessorBindingLayout
             : null;
     }
 
-    public static List<ColumnBinding> ReadColumns(ITraceMemoryReader memory, ulong address, int count)
+    internal static List<ColumnBinding> ReadColumns(ITraceMemoryReader memory, ulong address, int count)
     {
         var size = memory.Layout.ColumnBinding.Size;
 

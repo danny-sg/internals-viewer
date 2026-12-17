@@ -50,7 +50,7 @@ public static class SymbolHelper
     /// <summary>
     /// Split a symbol at a given offset
     /// </summary>
-    public static void SplitOffset(string symbol, out string name, out uint? offset)
+    internal static void SplitOffset(string symbol, out string name, out uint? offset)
     {
         var plusIndex = symbol.LastIndexOf('+');
 

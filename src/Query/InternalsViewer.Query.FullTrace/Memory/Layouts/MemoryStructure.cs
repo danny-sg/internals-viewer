@@ -6,11 +6,11 @@ public sealed class MemoryStructure(string name)
 {
     public string Name { get; } = name;
 
-    public string? Base { get; internal set; }
+    internal string? Base { get; set; }
 
     public int Size { get; internal set; }
 
-    public IReadOnlyList<MemoryField> Fields => MergedList ?? FieldList;
+    internal IReadOnlyList<MemoryField> Fields => MergedList ?? FieldList;
 
     private List<MemoryField> FieldList { get; } = [];
 
@@ -33,10 +33,10 @@ public sealed class MemoryStructure(string name)
 
     public MemoryField? Find(string fieldName) => Rows.TryGetValue(fieldName, out var rows) && rows.Count == 1 ? rows[0] : null;
 
-    public IReadOnlyList<MemoryField> GetAll(string fieldName)
+    internal IReadOnlyList<MemoryField> GetAll(string fieldName)
         => Elements.TryGetValue(fieldName, out var elements) ? elements : throw new InvalidDataException($"{Name} has no {fieldName} field");
 
-    public int GetValue(string valueName)
+    internal int GetValue(string valueName)
         => Values.TryGetValue(valueName, out var value) ? value : throw new InvalidDataException($"{Name} has no {valueName} value");
 
     internal void Add(MemoryField field, int count)

@@ -281,7 +281,14 @@ internal sealed class SnapshotTreeRowPlan
     {
         if (Context.GetCurrentCall(snapshot) is { } call)
         {
-            rows.Add(new QueryTreeRow { Name = string.Empty, Depth = depth, Node = snapshot.Key, CurrentCall = call });
+            rows.Add(new QueryTreeRow
+            {
+                Name = string.Empty,
+                Depth = depth,
+                Node = snapshot.Key,
+                CurrentCall = call,
+                Watch = call.Return is null ? null : Context.GetWatch(snapshot, TraceTreeFields.CurrentCallReturnField, -1)
+            });
         }
 
         foreach (var child in Children[snapshot.Key].Where(c => c.IsCall))

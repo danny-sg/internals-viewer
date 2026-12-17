@@ -6,9 +6,9 @@ public sealed class TraceScale(double stepsPerSequence)
 {
     public static TraceScale Default { get; } = new(1);
 
-    public double StepsPerSequence { get; } = stepsPerSequence;
+    internal double StepsPerSequence { get; } = stepsPerSequence;
 
-    public IReadOnlyList<double> Cuts => CutAt;
+    internal IReadOnlyList<double> Cuts => CutAt;
 
     private double[] CutStarts { get; set; } = [];
 
@@ -25,7 +25,7 @@ public sealed class TraceScale(double stepsPerSequence)
     public double GetValue(TracePoint point, TraceTimelineAxis axis)
         => axis == TraceTimelineAxis.Position ? GetValue(point.Position) : point.Instructions;
 
-    public double GetValue(TracePosition position, TraceThreadClock clock, TraceTimelineAxis axis)
+    internal double GetValue(TracePosition position, TraceThreadClock clock, TraceTimelineAxis axis)
         => axis == TraceTimelineAxis.Position ? GetValue(position) : clock.GetInstructions(position);
 
     public TracePosition GetPosition(double value)
@@ -39,7 +39,7 @@ public sealed class TraceScale(double stepsPerSequence)
         return new TracePosition((ulong)sequence, (ulong)steps);
     }
 
-    public int GetFirstAtOrAfter(ReadOnlySpan<TracePoint> points, TraceTimelineAxis axis, double value, int from = 0)
+    internal int GetFirstAtOrAfter(ReadOnlySpan<TracePoint> points, TraceTimelineAxis axis, double value, int from = 0)
         => GetLowerBound(points, axis, value, from, strict: false);
 
     public int GetFirstAfter(ReadOnlySpan<TracePoint> points, TraceTimelineAxis axis, double value, int from = 0)

@@ -20,43 +20,43 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public string Name { get; } = name;
 
-    public Version MinimumVersion { get; } = minimumVersion;
+    internal Version MinimumVersion { get; } = minimumVersion;
 
-    public Version MaximumVersion { get; } = maximumVersion;
+    internal Version MaximumVersion { get; } = maximumVersion;
 
     public BaseIteratorLayout Iterator { get; } = new(Get(structures, "CQScanNew"));
 
-    public BatchIteratorLayout BatchIterator { get; } = new(Get(structures, "CBpQScan"));
+    internal BatchIteratorLayout BatchIterator { get; } = new(Get(structures, "CBpQScan"));
 
-    public BatchPlanObjectLayout BatchPlanObject { get; } = new(Get(structures, "CBpXte"));
+    internal BatchPlanObjectLayout BatchPlanObject { get; } = new(Get(structures, "CBpXte"));
 
-    public RowsetIteratorLayout RowsetIterator { get; } = new(Get(structures, "CQScanRowsetNew"), Get(structures, "CPrefetchMgr"));
+    internal RowsetIteratorLayout RowsetIterator { get; } = new(Get(structures, "CQScanRowsetNew"), Get(structures, "CPrefetchMgr"));
 
-    public StreamAggregateIteratorLayout StreamAggregateIterator { get; } =
+    internal StreamAggregateIteratorLayout StreamAggregateIterator { get; } =
         new(Get(structures, "CQScanStreamAggregateNew"), Get(structures, "VariableTable"));
 
     public HashIteratorLayout HashIterator { get; } = new(Get(structures, "CQScanHash"), Get(structures, "HashValue"));
 
-    public BatchAdapterLayout BatchAdapter { get; } = new(Get(structures, "CQScanBatchHelper"), Get(structures, "BatchOutputValue"));
+    internal BatchAdapterLayout BatchAdapter { get; } = new(Get(structures, "CQScanBatchHelper"), Get(structures, "BatchOutputValue"));
 
-    public PlanObjectLayout PlanObject { get; } = new(Get(structures, "CXte"), Get(structures, "CXteStreamAggregate"));
+    internal PlanObjectLayout PlanObject { get; } = new(Get(structures, "CXte"), Get(structures, "CXteStreamAggregate"));
 
-    public OutputListLayout OutputList { get; } = new(Get(structures, "CBndOutputs"), Get(structures, "OutputColumn"));
+    internal OutputListLayout OutputList { get; } = new(Get(structures, "CBndOutputs"), Get(structures, "OutputColumn"));
 
-    public RowBindingsLayout RowBindings { get; } = new(Get(structures, "AccBindings"));
+    internal RowBindingsLayout RowBindings { get; } = new(Get(structures, "AccBindings"));
 
-    public ColumnBindingLayout ColumnBinding { get; } = new(Get(structures, "ColumnBinding"), Get(structures, "ColumnBindingInfrequent"));
+    internal ColumnBindingLayout ColumnBinding { get; } = new(Get(structures, "ColumnBinding"), Get(structures, "ColumnBindingInfrequent"));
 
-    public ColumnReferenceLayout ColumnReference { get; } = new(Get(structures, "CValRefComp"),
-                                                                Get(structures, "CValRefSS"),
-                                                                Get(structures, "CTypeInfo"),
-                                                                Get(structures, "CColumnInfo"),
-                                                                Get(structures, "CValRefJoin"),
-                                                                Get(structures, "CValRefOrdinal"),
-                                                                Get(structures, "CValRefCalculated"),
-                                                                Get(structures, "CValRefBatchRedirect"));
+    internal ColumnReferenceLayout ColumnReference { get; } = new(Get(structures, "CValRefComp"),
+                                                                  Get(structures, "CValRefSS"),
+                                                                  Get(structures, "CTypeInfo"),
+                                                                  Get(structures, "CColumnInfo"),
+                                                                  Get(structures, "CValRefJoin"),
+                                                                  Get(structures, "CValRefOrdinal"),
+                                                                  Get(structures, "CValRefCalculated"),
+                                                                  Get(structures, "CValRefBatchRedirect"));
 
-    public TypeInfoLayout TypeInfo { get; } = new(Get(structures, "CTypeInfo"));
+    internal TypeInfoLayout TypeInfo { get; } = new(Get(structures, "CTypeInfo"));
 
     public ExpressionLayout Expression { get; } = new(Get(structures, "Expression"),
                                                       Get(structures, "Operand"),
@@ -64,50 +64,50 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public CodeInstructionLayout CodeInstruction { get; } = new(Get(structures, "CXCodeInst"));
 
-    public ExecutionContextLayout ExecutionContext { get; } = new(Get(structures, "CExecContext"));
+    internal ExecutionContextLayout ExecutionContext { get; } = new(Get(structures, "CExecContext"));
 
-    public QueryContextLayout QueryContext { get; } = new(Get(structures, "CQueryExecContext"));
+    internal QueryContextLayout QueryContext { get; } = new(Get(structures, "CQueryExecContext"));
 
-    public QueryScanLayout QueryScan { get; } = new(Get(structures, "CQueryScan"));
+    internal QueryScanLayout QueryScan { get; } = new(Get(structures, "CQueryScan"));
 
-    public QueryScanContextLayout QueryScanContext { get; } = new(Get(structures, "CQECtxt"));
+    internal QueryScanContextLayout QueryScanContext { get; } = new(Get(structures, "CQECtxt"));
 
     public StatementLayout Statement { get; } = new(Get(structures, "CXStmtQuery"));
 
     public RowContextLayout RowContext { get; } = new(Get(structures, "RowContext"));
 
-    public HashValueLayout HashValue { get; } = new(Get(structures, "CValHash"));
+    internal HashValueLayout HashValue { get; } = new(Get(structures, "CValHash"));
 
-    public StorageValueLayout StorageValue { get; } = new(Get(structures, "CValSSTable"));
+    internal StorageValueLayout StorageValue { get; } = new(Get(structures, "CValSSTable"));
 
-    public SwitchValueLayout SwitchValue { get; } = new(Get(structures, "CValHashSwitch"));
+    internal SwitchValueLayout SwitchValue { get; } = new(Get(structures, "CValHashSwitch"));
 
-    public CachedSwitchLayout CachedSwitch { get; } = new(Get(structures, "CValHashCachedSwitch"));
+    internal CachedSwitchLayout CachedSwitch { get; } = new(Get(structures, "CValHashCachedSwitch"));
 
-    public ExpressionValueLayout ExpressionValue { get; } = new(Get(structures, "CValExpr"));
+    internal ExpressionValueLayout ExpressionValue { get; } = new(Get(structures, "CValExpr"));
 
     public ExecutorLayout Executor { get; } = new(Get(structures, "CEsExec"),
                                                   Get(structures, "ExecutorValue"));
 
-    public ExecValueLayout ExecValue { get; } = new(Get(structures, "CValExec"));
+    internal ExecValueLayout ExecValue { get; } = new(Get(structures, "CValExec"));
 
-    public OptimizerExpressionLayout OptimizerExpression { get; } = new(Get(structures, "COptExpr"));
+    internal OptimizerExpressionLayout OptimizerExpression { get; } = new(Get(structures, "COptExpr"));
 
-    public OptimizerGroupLayout OptimizerGroup { get; } = new(Get(structures, "CGroup"));
+    internal OptimizerGroupLayout OptimizerGroup { get; } = new(Get(structures, "CGroup"));
 
-    public GroupExpressionLayout GroupExpression { get; } = new(Get(structures, "CGroupExpr"), Get(structures, "GroupChild"));
+    internal GroupExpressionLayout GroupExpression { get; } = new(Get(structures, "CGroupExpr"), Get(structures, "GroupChild"));
 
     public RowsetLayout Rowset { get; } = new(Get(structures, "RowsetNewSS"));
 
     public RowLayout Row { get; } = new(Get(structures, "BTreeRow"));
 
-    public HeapRowLayout HeapRow { get; } = new(Get(structures, "HeapRowObject"), Get(structures, "HeapFragment"));
+    internal HeapRowLayout HeapRow { get; } = new(Get(structures, "HeapRowObject"), Get(structures, "HeapFragment"));
 
     public RowBufferLayout RowBuffer { get; } = new(Get(structures, "CXVariant"));
 
     public SortRowsetLayout SortRowset { get; } = new(Get(structures, "RowsetSorted"));
 
-    public TopNRowsetLayout TopNRowset { get; } = new(Get(structures, "RowsetTopN"), Get(structures, "TOPNDES"));
+    internal TopNRowsetLayout TopNRowset { get; } = new(Get(structures, "RowsetTopN"), Get(structures, "TOPNDES"));
 
     public SortDescriptorLayout SortDescriptor { get; } = new(Get(structures, "SORTDES"));
 
@@ -121,21 +121,21 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public BufferLayout Buffer { get; } = new(Get(structures, "BUF"));
 
-    public LockResourceLayout? LockResource { get; } = structures.TryGetValue("LockRes", out var lockResource) ? new(lockResource) : null;
+    internal LockResourceLayout? LockResource { get; } = structures.TryGetValue("LockRes", out var lockResource) ? new(lockResource) : null;
 
-    public TransactionLockLayout? TransactionLock { get; } = structures.TryGetValue("LockRequest", out var lockRequest)
+    internal TransactionLockLayout? TransactionLock { get; } = structures.TryGetValue("LockRequest", out var lockRequest)
         ? new(lockRequest, Get(structures, "XactLockInfo"), Get(structures, "LockOwner"), Get(structures, "Lock"))
         : null;
 
     public BatchLayout Batch { get; } = new(Get(structures, "CBpBatch"), Get(structures, "BatchVector"));
 
-    public DeepDataPageLayout DeepDataPage { get; } = new(Get(structures, "DeepDataPage"));
+    internal DeepDataPageLayout DeepDataPage { get; } = new(Get(structures, "DeepDataPage"));
 
-    public PageLocationLayout PageLocation { get; } = new(Get(structures, "AllocationPageId"), Get(structures, "PageHandle"));
+    internal PageLocationLayout PageLocation { get; } = new(Get(structures, "AllocationPageId"), Get(structures, "PageHandle"));
 
-    public ColumnStoreObjectKeyLayout ColumnStoreObjectKey { get; } = new(Get(structures, "ColumnStoreObjectKey"));
+    internal ColumnStoreObjectKeyLayout ColumnStoreObjectKey { get; } = new(Get(structures, "ColumnStoreObjectKey"));
 
-    public OleDbBindingLayout OleDbBinding { get; } = new(Get(structures, "tagDBBINDING"));
+    internal OleDbBindingLayout OleDbBinding { get; } = new(Get(structures, "tagDBBINDING"));
 
     internal static IReadOnlyList<EngineLayout> All => AllLazy.Value;
 
@@ -157,9 +157,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
                ?? All[0];
     }
 
-    public MemoryStructure GetStructure(string type) => Get(Structures, type);
+    internal MemoryStructure GetStructure(string type) => Get(Structures, type);
 
-    public int GetKnownSize(string type)
+    internal int GetKnownSize(string type)
         => Structures.TryGetValue(type, out var structure) && structure.Size > 0
             ? structure.Size
             : GetFields(type).Select(f => f.Offset + f.Length).DefaultIfEmpty(0).Max();
@@ -204,7 +204,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public List<string> GetStructureNames() => [.. Structures.Keys.Order(StringComparer.Ordinal)];
 
-    public string? ResolveClass(string? label, string? vtableClass)
+    internal string? ResolveClass(string? label, string? vtableClass)
     {
         string? resolved = null;
 
@@ -249,7 +249,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     /// Finds a field of className by its path through embedded objects, such as Prefetch Manager.Prefetch Buffer, with its
     /// offset measured from the start of className.
     /// </summary>
-    public MemoryField? FindPath(string? className, string path)
+    internal MemoryField? FindPath(string? className, string path)
     {
         MemoryField? found = null;
 
@@ -300,7 +300,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         return null;
     }
 
-    public bool IsPresent(string className, MemoryField field, IMemoryReader memory, ulong address)
+    internal bool IsPresent(string className, MemoryField field, IMemoryReader memory, ulong address)
         => field.Condition is not { } condition
            || GetFields(className).Find(f => f.Name == condition) is not { } found
            || IsNonZero(memory, address + (ulong)found.Offset, found.Length);
@@ -426,25 +426,25 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public sealed class BaseIteratorLayout(MemoryStructure structure)
     {
-        public MemoryField InputsField { get; } = structure.Get("Inputs");
+        internal MemoryField InputsField { get; } = structure.Get("Inputs");
 
-        public MemoryField PlanObjectField { get; } = structure.Get("Plan Object");
+        internal MemoryField PlanObjectField { get; } = structure.Get("Plan Object");
 
-        public MemoryField ExecutionContextField { get; } = structure.Get("Execution Context");
+        internal MemoryField ExecutionContextField { get; } = structure.Get("Execution Context");
 
-        public uint EndOfRowsStatus { get; } = (uint)structure.GetValue("End Of Rows Status");
+        internal uint EndOfRowsStatus { get; } = (uint)structure.GetValue("End Of Rows Status");
 
-        public uint FakeRowStatus { get; } = (uint)structure.GetValue("Fake Row Status");
+        internal uint FakeRowStatus { get; } = (uint)structure.GetValue("Fake Row Status");
     }
 
     public sealed class BatchIteratorLayout(MemoryStructure structure)
     {
-        public MemoryField PlanObjectField { get; } = structure.Get("Plan Object");
+        internal MemoryField PlanObjectField { get; } = structure.Get("Plan Object");
     }
 
     public sealed class BatchPlanObjectLayout(MemoryStructure structure)
     {
-        public MemoryField PlanObjectField { get; } = structure.Get("Plan Object");
+        internal MemoryField PlanObjectField { get; } = structure.Get("Plan Object");
     }
 
     /// <summary>
@@ -454,43 +454,43 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     /// </summary>
     public sealed class RowsetIteratorLayout(MemoryStructure structure, MemoryStructure manager)
     {
-        public string ManagerClassName { get; } = manager.Name;
+        internal string ManagerClassName { get; } = manager.Name;
 
-        public MemoryField RowsetField { get; } = structure.Get("Rowset");
+        internal MemoryField RowsetField { get; } = structure.Get("Rowset");
 
-        public MemoryField ManagerField { get; } = structure.Get("Prefetch Manager");
+        internal MemoryField ManagerField { get; } = structure.Get("Prefetch Manager");
 
-        public MemoryField ManagerBufferField { get; } = manager.Get("Prefetch Buffer");
+        internal MemoryField ManagerBufferField { get; } = manager.Get("Prefetch Buffer");
 
-        public MemoryField RowBufferField { get; } = GetEmbedded(structure.Get("Prefetch Manager"), manager.Get("Prefetch Buffer"));
+        internal MemoryField RowBufferField { get; } = GetEmbedded(structure.Get("Prefetch Manager"), manager.Get("Prefetch Buffer"));
 
-        public MemoryField RowBindingsField { get; } = GetEmbedded(structure.Get("Prefetch Manager"), manager.Get("Row Bindings"));
+        internal MemoryField RowBindingsField { get; } = GetEmbedded(structure.Get("Prefetch Manager"), manager.Get("Row Bindings"));
     }
 
     public sealed class StreamAggregateIteratorLayout(MemoryStructure structure, MemoryStructure variables)
     {
-        public const int GroupRowSlot = 1;
+        internal const int GroupRowSlot = 1;
 
-        public MemoryField CountField { get; } = structure.Get("Count");
+        internal MemoryField CountField { get; } = structure.Get("Count");
 
-        public MemoryField VariableTableField { get; } = structure.Get("Variable Table");
+        internal MemoryField VariableTableField { get; } = structure.Get("Variable Table");
 
-        public MemoryField VariablesField { get; } = variables.Get("Variables");
+        internal MemoryField VariablesField { get; } = variables.Get("Variables");
     }
 
     public sealed class HashIteratorLayout(MemoryStructure structure, MemoryStructure values)
     {
-        public MemoryField BuildOutputValuesField { get; } = structure.Get("Build Output Values");
+        internal MemoryField BuildOutputValuesField { get; } = structure.Get("Build Output Values");
 
-        public MemoryField ProbeOutputValuesField { get; } = structure.Get("Probe Output Values");
+        internal MemoryField ProbeOutputValuesField { get; } = structure.Get("Probe Output Values");
 
-        public MemoryField BuildInputValuesField { get; } = structure.Get("Build Input Values");
+        internal MemoryField BuildInputValuesField { get; } = structure.Get("Build Input Values");
 
-        public MemoryField ProbeInputValuesField { get; } = structure.Get("Probe Input Values");
+        internal MemoryField ProbeInputValuesField { get; } = structure.Get("Probe Input Values");
 
-        public MemoryField ValueField { get; } = values.Get("Value");
+        internal MemoryField ValueField { get; } = values.Get("Value");
 
-        public IReadOnlyList<MemoryField> GroupFields { get; } =
+        internal IReadOnlyList<MemoryField> GroupFields { get; } =
         [
             structure.Get("Build Partition Group"),
             structure.Get("Build Worktable Group"),
@@ -500,13 +500,13 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
             structure.Get("Probe Rebuild Group")
         ];
 
-        public MemoryField PartitionMaskField { get; } = structure.Get("Partition Mask");
+        internal MemoryField PartitionMaskField { get; } = structure.Get("Partition Mask");
 
-        public MemoryField PartitionShiftField { get; } = structure.Get("Partition Shift");
+        internal MemoryField PartitionShiftField { get; } = structure.Get("Partition Shift");
 
-        public MemoryField WorkfileResourceManagerField { get; } = structure.Get("Workfile Resource Manager");
+        internal MemoryField WorkfileResourceManagerField { get; } = structure.Get("Workfile Resource Manager");
 
-        public MemoryField WorkfileManagerField { get; } = structure.Get("Workfile Manager");
+        internal MemoryField WorkfileManagerField { get; } = structure.Get("Workfile Manager");
 
         public MemoryField CurrentGroupField { get; } = structure.Get("Current Partition Group");
 
@@ -527,79 +527,79 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     public sealed class BatchAdapterLayout(MemoryStructure structure, MemoryStructure values)
     {
-        public MemoryField OutputValuesField { get; } = structure.Get("Output Values");
+        internal MemoryField OutputValuesField { get; } = structure.Get("Output Values");
 
-        public MemoryField OutputValueField { get; } = values.Get("Output Value");
+        internal MemoryField OutputValueField { get; } = values.Get("Output Value");
 
-        public MemoryField ChildField { get; } = structure.Get("Child");
+        internal MemoryField ChildField { get; } = structure.Get("Child");
 
-        public MemoryField RowBufferField { get; } = structure.Get("Row Buffer");
+        internal MemoryField RowBufferField { get; } = structure.Get("Row Buffer");
     }
 
     public sealed class PlanObjectLayout(MemoryStructure structure, MemoryStructure streamAggregate)
     {
-        public MemoryField NodeIdField { get; } = structure.Get("Node Id");
+        internal MemoryField NodeIdField { get; } = structure.Get("Node Id");
 
-        public MemoryField QueryField { get; } = structure.Get("Query");
+        internal MemoryField QueryField { get; } = structure.Get("Query");
 
-        public MemoryField OutputColumnsField { get; } = structure.Get("Output Columns");
+        internal MemoryField OutputColumnsField { get; } = structure.Get("Output Columns");
 
-        public MemoryField GroupCountField { get; } = streamAggregate.Get("Group Count");
+        internal MemoryField GroupCountField { get; } = streamAggregate.Get("Group Count");
 
-        public MemoryField AggregateCountField { get; } = streamAggregate.Get("Aggregate Count");
+        internal MemoryField AggregateCountField { get; } = streamAggregate.Get("Aggregate Count");
 
-        public MemoryField CountColumnCountField { get; } = streamAggregate.Get("Count Column Count");
+        internal MemoryField CountColumnCountField { get; } = streamAggregate.Get("Count Column Count");
 
-        public MemoryField GroupColumnsField { get; } = streamAggregate.Get("Group Columns");
+        internal MemoryField GroupColumnsField { get; } = streamAggregate.Get("Group Columns");
 
-        public MemoryField AggregateColumnsField { get; } = streamAggregate.Get("Aggregate Columns");
+        internal MemoryField AggregateColumnsField { get; } = streamAggregate.Get("Aggregate Columns");
 
-        public MemoryField CountColumnsField { get; } = streamAggregate.Get("Count Columns");
+        internal MemoryField CountColumnsField { get; } = streamAggregate.Get("Count Columns");
     }
 
     public sealed class OutputListLayout(MemoryStructure structure, MemoryStructure columns)
     {
-        public MemoryField CountField { get; } = structure.Get("Count");
+        internal MemoryField CountField { get; } = structure.Get("Count");
 
-        public MemoryField ColumnsField { get; } = structure.Get("Columns");
+        internal MemoryField ColumnsField { get; } = structure.Get("Columns");
 
-        public MemoryField ColumnField { get; } = columns.Get("Column");
+        internal MemoryField ColumnField { get; } = columns.Get("Column");
     }
 
     public sealed class RowBindingsLayout(MemoryStructure structure)
     {
-        public MemoryField ColumnCountField { get; } = structure.Get("Column Count");
+        internal MemoryField ColumnCountField { get; } = structure.Get("Column Count");
 
-        public MemoryField ColumnBindingsField { get; } = structure.Get("Column Bindings");
+        internal MemoryField ColumnBindingsField { get; } = structure.Get("Column Bindings");
     }
 
     public sealed class ColumnBindingLayout(MemoryStructure structure, MemoryStructure infrequent)
     {
         public int Size { get; } = structure.Size;
 
-        public MemoryField RecordOffsetField { get; } = structure.Get("Record Offset");
+        internal MemoryField RecordOffsetField { get; } = structure.Get("Record Offset");
 
-        public MemoryField OrdinalField { get; } = structure.Get("Ordinal");
+        internal MemoryField OrdinalField { get; } = structure.Get("Ordinal");
 
-        public MemoryField ColumnAttributesField { get; } = structure.Get("Column Attributes");
+        internal MemoryField ColumnAttributesField { get; } = structure.Get("Column Attributes");
 
-        public MemoryField ValueOffsetField { get; } = structure.Get("Value Offset");
+        internal MemoryField ValueOffsetField { get; } = structure.Get("Value Offset");
 
-        public MemoryField StatusOffsetField { get; } = structure.Get("Status Offset");
+        internal MemoryField StatusOffsetField { get; } = structure.Get("Status Offset");
 
-        public MemoryField MaximumLengthField { get; } = structure.Get("Maximum Length");
+        internal MemoryField MaximumLengthField { get; } = structure.Get("Maximum Length");
 
-        public MemoryField TypeField { get; } = structure.Get("Type");
+        internal MemoryField TypeField { get; } = structure.Get("Type");
 
-        public MemoryField FlagsField { get; } = structure.Get("Flags");
+        internal MemoryField FlagsField { get; } = structure.Get("Flags");
 
-        public MemoryField? PrecisionField { get; } = structure.Find("Precision");
+        internal MemoryField? PrecisionField { get; } = structure.Find("Precision");
 
-        public MemoryField? ScaleField { get; } = structure.Find("Scale");
+        internal MemoryField? ScaleField { get; } = structure.Find("Scale");
 
-        public MemoryField InfrequentDataField { get; } = structure.Get("Infrequent Data");
+        internal MemoryField InfrequentDataField { get; } = structure.Get("Infrequent Data");
 
-        public MemoryField LengthOffsetField { get; } = infrequent.Get("Length Offset");
+        internal MemoryField LengthOffsetField { get; } = infrequent.Get("Length Offset");
     }
 
     public sealed class ColumnReferenceLayout(MemoryStructure structure,
@@ -611,136 +611,136 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
                                               MemoryStructure calculated,
                                               MemoryStructure redirect)
     {
-        public ulong InterfaceOffset { get; } = (ulong)structure.Get("Interface").Offset;
+        internal ulong InterfaceOffset { get; } = (ulong)structure.Get("Interface").Offset;
 
-        public MemoryField TypeField { get; } = structure.Get("Type");
+        internal MemoryField TypeField { get; } = structure.Get("Type");
 
-        public MemoryField TypeDetailsField { get; } = structure.Get("Type Details");
+        internal MemoryField TypeDetailsField { get; } = structure.Get("Type Details");
 
-        public MemoryField ProducerField { get; } = structure.Get("Producer");
+        internal MemoryField ProducerField { get; } = structure.Get("Producer");
 
-        public MemoryField StorageProducerField { get; } = storage.Get("Producer");
+        internal MemoryField StorageProducerField { get; } = storage.Get("Producer");
 
-        public MemoryField StorageTypeField { get; } = GetEmbedded(storage.Get("Column Info"), typeInfo.Get("Type"));
+        internal MemoryField StorageTypeField { get; } = GetEmbedded(storage.Get("Column Info"), typeInfo.Get("Type"));
 
-        public MemoryField StorageTypeDetailsField { get; } = GetEmbedded(storage.Get("Column Info"), typeInfo.Get("Type Details"));
+        internal MemoryField StorageTypeDetailsField { get; } = GetEmbedded(storage.Get("Column Info"), typeInfo.Get("Type Details"));
 
-        public MemoryField StorageColumnIdField { get; } = GetEmbedded(storage.Get("Column Info"), columnInfo.Get("Column Id"));
+        internal MemoryField StorageColumnIdField { get; } = GetEmbedded(storage.Get("Column Info"), columnInfo.Get("Column Id"));
 
-        public MemoryField JoinSideField { get; } = join.Get("Side");
+        internal MemoryField JoinSideField { get; } = join.Get("Side");
 
-        public MemoryField JoinColumnField { get; } = join.Get("Column");
+        internal MemoryField JoinColumnField { get; } = join.Get("Column");
 
-        public MemoryField OrdinalColumnField { get; } = ordinal.Get("Column");
+        internal MemoryField OrdinalColumnField { get; } = ordinal.Get("Column");
 
-        public MemoryField CalculatedProducerField { get; } = calculated.Get("Producer");
+        internal MemoryField CalculatedProducerField { get; } = calculated.Get("Producer");
 
-        public MemoryField ExpressionField { get; } = calculated.Get("Expression");
+        internal MemoryField ExpressionField { get; } = calculated.Get("Expression");
 
-        public MemoryField RedirectTargetField { get; } = redirect.Get("Target");
+        internal MemoryField RedirectTargetField { get; } = redirect.Get("Target");
 
-        public MemoryField RedirectProducerField { get; } = redirect.Get("Producer");
+        internal MemoryField RedirectProducerField { get; } = redirect.Get("Producer");
 
-        public MemoryField RedirectColumnField { get; } = redirect.Get("Column");
+        internal MemoryField RedirectColumnField { get; } = redirect.Get("Column");
     }
 
     public sealed class TypeInfoLayout(MemoryStructure structure)
     {
-        public MemoryField TypeField { get; } = structure.Get("Type");
+        internal MemoryField TypeField { get; } = structure.Get("Type");
 
-        public MemoryField TypeDetailsField { get; } = structure.Get("Type Details");
+        internal MemoryField TypeDetailsField { get; } = structure.Get("Type Details");
     }
 
     public sealed class ExpressionLayout(MemoryStructure structure, MemoryStructure operands, MemoryStructure program)
     {
-        public MemoryField InstructionsField { get; } = program.Get("Instructions");
+        internal MemoryField InstructionsField { get; } = program.Get("Instructions");
 
-        public MemoryField OperandsField { get; } = structure.Get("Operands");
+        internal MemoryField OperandsField { get; } = structure.Get("Operands");
 
-        public MemoryField OperandCountField { get; } = structure.Get("Operand Count");
+        internal MemoryField OperandCountField { get; } = structure.Get("Operand Count");
 
-        public MemoryField DirectOperandCountField { get; } = structure.Get("Direct Operand Count");
+        internal MemoryField DirectOperandCountField { get; } = structure.Get("Direct Operand Count");
 
-        public MemoryField DirectOperandBitmapField { get; } = structure.Get("Direct Operand Bitmap");
+        internal MemoryField DirectOperandBitmapField { get; } = structure.Get("Direct Operand Bitmap");
 
-        public MemoryField OperandField { get; } = operands.Get("Operand");
+        internal MemoryField OperandField { get; } = operands.Get("Operand");
     }
 
     public sealed class CodeInstructionLayout(MemoryStructure structure)
     {
         public string Name { get; } = structure.Name;
 
-        public MemoryField HandlerField { get; } = structure.Get("Handler");
+        internal MemoryField HandlerField { get; } = structure.Get("Handler");
 
         public MemoryField StackChangeField { get; } = structure.Get("Stack Change");
 
-        public MemoryField FirstParameterField { get; } = structure.Get("Parameter 1");
+        internal MemoryField FirstParameterField { get; } = structure.Get("Parameter 1");
 
-        public MemoryField SecondParameterField { get; } = structure.Get("Parameter 2");
+        internal MemoryField SecondParameterField { get; } = structure.Get("Parameter 2");
 
         public int Size { get; } = structure.Size;
     }
 
     public sealed class ExecutionContextLayout(MemoryStructure structure)
     {
-        public MemoryField QueryContextField { get; } = structure.Get("Query Execution Context");
+        internal MemoryField QueryContextField { get; } = structure.Get("Query Execution Context");
     }
 
     public sealed class QueryContextLayout(MemoryStructure structure)
     {
-        public MemoryField QueryScanField { get; } = structure.Get("Query Scan");
+        internal MemoryField QueryScanField { get; } = structure.Get("Query Scan");
     }
 
     public sealed class QueryScanLayout(MemoryStructure structure)
     {
-        public MemoryField ContextField { get; } = structure.Get("Query Scan Context");
+        internal MemoryField ContextField { get; } = structure.Get("Query Scan Context");
     }
 
     public sealed class QueryScanContextLayout(MemoryStructure structure)
     {
-        public MemoryField StatementField { get; } = structure.Get("Statement");
+        internal MemoryField StatementField { get; } = structure.Get("Statement");
     }
 
     public sealed class StatementLayout(MemoryStructure structure)
     {
-        public MemoryField RowContextField { get; } = structure.Get("Row Context");
+        internal MemoryField RowContextField { get; } = structure.Get("Row Context");
 
-        public MemoryField ExecutorField { get; } = structure.Get("Output Executor");
+        internal MemoryField ExecutorField { get; } = structure.Get("Output Executor");
     }
 
     public sealed class RowContextLayout(MemoryStructure structure)
     {
-        public MemoryField SlotField { get; } = structure.Get("Slot");
+        internal MemoryField SlotField { get; } = structure.Get("Slot");
     }
 
     public sealed class HashValueLayout(MemoryStructure structure)
     {
-        public MemoryField SlotField { get; } = structure.Get("Slot");
+        internal MemoryField SlotField { get; } = structure.Get("Slot");
 
-        public MemoryField RecordOffsetField { get; } = structure.Get("Record Offset");
+        internal MemoryField RecordOffsetField { get; } = structure.Get("Record Offset");
 
-        public MemoryField AccessorField { get; } = structure.Get("Accessor");
+        internal MemoryField AccessorField { get; } = structure.Get("Accessor");
     }
 
     public sealed class StorageValueLayout(MemoryStructure structure)
     {
-        public MemoryField SlotField { get; } = structure.Get("Slot");
+        internal MemoryField SlotField { get; } = structure.Get("Slot");
 
-        public MemoryField AccessorField { get; } = structure.Get("Accessor");
+        internal MemoryField AccessorField { get; } = structure.Get("Accessor");
     }
 
     public sealed class SwitchValueLayout(MemoryStructure structure)
     {
-        public MemoryField ReaderField { get; } = structure.Get("Reader");
+        internal MemoryField ReaderField { get; } = structure.Get("Reader");
 
-        public MemoryField InputField { get; } = structure.Get("Input");
+        internal MemoryField InputField { get; } = structure.Get("Input");
     }
 
     public sealed class CachedSwitchLayout(MemoryStructure structure)
     {
-        public MemoryField ValueField { get; } = structure.Get("Value");
+        internal MemoryField ValueField { get; } = structure.Get("Value");
 
-        public IReadOnlyList<MemoryField> EntryFields { get; } =
+        internal IReadOnlyList<MemoryField> EntryFields { get; } =
         [
             structure.Get("Cached Status"),
             structure.Get("Cached Type"),
@@ -748,109 +748,109 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
             structure.Get("Cached Length")
         ];
 
-        public int EntryOffset => EntryFields[0].Offset;
+        internal int EntryOffset => EntryFields[0].Offset;
     }
 
     public sealed class ExpressionValueLayout(MemoryStructure structure)
     {
-        public MemoryField ExecutorField { get; } = structure.Get("Executor");
+        internal MemoryField ExecutorField { get; } = structure.Get("Executor");
     }
 
     public sealed class ExecutorLayout(MemoryStructure structure, MemoryStructure values)
     {
         public string Name { get; } = structure.Name;
 
-        public MemoryField ProgramField { get; } = structure.Get("Program");
+        internal MemoryField ProgramField { get; } = structure.Get("Program");
 
-        public MemoryField StackField { get; } = structure.Get("Evaluation Stack");
+        internal MemoryField StackField { get; } = structure.Get("Evaluation Stack");
 
-        public MemoryField CurrentInstructionField { get; } = structure.Get("Current Instruction");
+        internal MemoryField CurrentInstructionField { get; } = structure.Get("Current Instruction");
 
-        public MemoryField ValuesField { get; } = structure.Get("Operand Values");
+        internal MemoryField ValuesField { get; } = structure.Get("Operand Values");
 
-        public MemoryField DirectValuesField { get; } = structure.Get("Direct Values");
+        internal MemoryField DirectValuesField { get; } = structure.Get("Direct Values");
 
-        public MemoryField ValueField { get; } = values.Get("Value");
+        internal MemoryField ValueField { get; } = values.Get("Value");
     }
 
     public sealed class ExecValueLayout(MemoryStructure structure)
     {
-        public MemoryField EntryField { get; } = structure.Get("Entry");
+        internal MemoryField EntryField { get; } = structure.Get("Entry");
     }
 
     public sealed class OptimizerExpressionLayout(MemoryStructure structure)
     {
-        public MemoryField OperatorField { get; } = structure.Get("Operator");
+        internal MemoryField OperatorField { get; } = structure.Get("Operator");
 
-        public MemoryField ChildCountField { get; } = structure.Get("Child Count");
+        internal MemoryField ChildCountField { get; } = structure.Get("Child Count");
 
-        public MemoryField ChildrenField { get; } = structure.Get("Children");
+        internal MemoryField ChildrenField { get; } = structure.Get("Children");
     }
 
     public sealed class OptimizerGroupLayout(MemoryStructure structure)
     {
-        public MemoryField GroupIdField { get; } = structure.Get("Group Id");
+        internal MemoryField GroupIdField { get; } = structure.Get("Group Id");
     }
 
     public sealed class GroupExpressionLayout(MemoryStructure structure, MemoryStructure children)
     {
-        public MemoryField GroupIdField { get; } = structure.Get("Group Id");
+        internal MemoryField GroupIdField { get; } = structure.Get("Group Id");
 
-        public MemoryField ChildCountField { get; } = structure.Get("Child Count");
+        internal MemoryField ChildCountField { get; } = structure.Get("Child Count");
 
-        public MemoryField ChildGroupsField { get; } = structure.Get("Child Groups");
+        internal MemoryField ChildGroupsField { get; } = structure.Get("Child Groups");
 
-        public MemoryField ChildGroupField { get; } = children.Get("Group Id");
+        internal MemoryField ChildGroupField { get; } = children.Get("Group Id");
     }
 
     public sealed class RowsetLayout(MemoryStructure structure)
     {
-        public ulong InterfaceOffset { get; } = (ulong)structure.Get("Interface").Offset;
+        internal ulong InterfaceOffset { get; } = (ulong)structure.Get("Interface").Offset;
 
-        public MemoryField DataSetSessionField { get; } = structure.Get("Data Set Session");
+        internal MemoryField DataSetSessionField { get; } = structure.Get("Data Set Session");
 
-        public MemoryField RowField { get; } = structure.Get("Row");
+        internal MemoryField RowField { get; } = structure.Get("Row");
     }
 
     public sealed class RowLayout(MemoryStructure structure)
     {
-        public MemoryField RecordField { get; } = structure.Get("Record");
+        internal MemoryField RecordField { get; } = structure.Get("Record");
     }
 
     public sealed class HeapRowLayout(MemoryStructure structure, MemoryStructure fragment)
     {
-        public MemoryField PageHandleField { get; } = GetEmbedded(structure.Get("Primary"), fragment.Get("Page Handle"));
+        internal MemoryField PageHandleField { get; } = GetEmbedded(structure.Get("Primary"), fragment.Get("Page Handle"));
 
-        public MemoryField SlotField { get; } = GetEmbedded(structure.Get("Primary"), fragment.Get("Slot"));
+        internal MemoryField SlotField { get; } = GetEmbedded(structure.Get("Primary"), fragment.Get("Slot"));
     }
 
     public sealed class RowBufferLayout(MemoryStructure structure)
     {
         public MemoryField EntryField { get; } = structure.Get("Entry");
 
-        public MemoryField StatusField { get; } = structure.Get("Status");
+        internal MemoryField StatusField { get; } = structure.Get("Status");
 
-        public MemoryField TypeField { get; } = structure.Get("Type");
+        internal MemoryField TypeField { get; } = structure.Get("Type");
 
-        public MemoryField ValueField { get; } = structure.Get("Value");
+        internal MemoryField ValueField { get; } = structure.Get("Value");
 
-        public MemoryField LengthField { get; } = structure.Get("Length");
+        internal MemoryField LengthField { get; } = structure.Get("Length");
 
         public IReadOnlyList<MemoryField> EntryFields => field ??= [StatusField, TypeField, ValueField, LengthField];
     }
 
     public sealed class SortRowsetLayout(MemoryStructure structure)
     {
-        public MemoryField DescriptorField { get; } = structure.Get("Sort Descriptor");
+        internal MemoryField DescriptorField { get; } = structure.Get("Sort Descriptor");
 
         public IReadOnlyList<MemoryField> Fields => structure.Fields;
     }
 
     public sealed class TopNRowsetLayout(MemoryStructure rowset, MemoryStructure descriptor)
     {
-        public MemoryField DescriptorField { get; } = rowset.Get("Top N Descriptor");
+        internal MemoryField DescriptorField { get; } = rowset.Get("Top N Descriptor");
 
-        public MemoryField SortDescriptorField { get; } = descriptor.Get("Sort Descriptor");
+        internal MemoryField SortDescriptorField { get; } = descriptor.Get("Sort Descriptor");
     }
 
     public sealed class SortDescriptorLayout(MemoryStructure structure)
@@ -859,9 +859,9 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField CursorField { get; } = structure.Get("Cursor");
 
-        public MemoryField CurrentListField { get; } = structure.Get("Current List");
+        internal MemoryField CurrentListField { get; } = structure.Get("Current List");
 
-        public IReadOnlyList<MemoryField> RunHeadFields => field ??= [.. RunFields, CursorField, CurrentListField];
+        internal IReadOnlyList<MemoryField> RunHeadFields => field ??= [.. RunFields, CursorField, CurrentListField];
 
         public IReadOnlyList<MemoryField> Fields => structure.Fields;
     }
@@ -870,7 +870,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         public int Size { get; } = structure.Size;
 
-        public MemoryField RecordField { get; } = structure.Get("Record");
+        internal MemoryField RecordField { get; } = structure.Get("Record");
 
         public MemoryField KeyField { get; } = structure.Get("Key");
 
@@ -878,18 +878,18 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
         public MemoryField KeyLengthField { get; } = structure.Get("Key Length");
 
-        public MemoryField NextField { get; } = structure.Get("Next");
+        internal MemoryField NextField { get; } = structure.Get("Next");
 
         public IReadOnlyList<MemoryField> Fields => structure.Fields;
     }
 
     public sealed class HashGroupLayout(MemoryStructure structure)
     {
-        public MemoryField IteratorField { get; } = structure.Get("Iterator");
+        internal MemoryField IteratorField { get; } = structure.Get("Iterator");
 
-        public MemoryField ColumnsField { get; } = structure.Get("Columns");
+        internal MemoryField ColumnsField { get; } = structure.Get("Columns");
 
-        public MemoryField ScanColumnsField { get; } = structure.Get("Scan Columns");
+        internal MemoryField ScanColumnsField { get; } = structure.Get("Scan Columns");
 
         public MemoryField ActivePartitionField { get; } = structure.Get("Active Partition");
 
@@ -904,27 +904,27 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         private const int ActiveWorkfile = 1;
 
-        public MemoryField GroupField { get; } = structure.Get("Group");
+        internal MemoryField GroupField { get; } = structure.Get("Group");
 
-        public MemoryField RowCountField { get; } = structure.Get("Row Count");
+        internal MemoryField RowCountField { get; } = structure.Get("Row Count");
 
-        public MemoryField WorkfileField { get; } = structure.GetAll("Workfile Rowset")[ActiveWorkfile];
+        internal MemoryField WorkfileField { get; } = structure.GetAll("Workfile Rowset")[ActiveWorkfile];
 
-        public MemoryField DirectoryField { get; } = structure.Get("Directory");
+        internal MemoryField DirectoryField { get; } = structure.Get("Directory");
 
-        public MemoryField DirectoryCountField { get; } = structure.Get("Directory Count");
+        internal MemoryField DirectoryCountField { get; } = structure.Get("Directory Count");
 
-        public MemoryField BucketMaskField { get; } = structure.Get("Bucket Mask");
+        internal MemoryField BucketMaskField { get; } = structure.Get("Bucket Mask");
 
-        public MemoryField PreviousPartitionField { get; } = structure.Get("Previous Partition");
+        internal MemoryField PreviousPartitionField { get; } = structure.Get("Previous Partition");
 
-        public MemoryField NextPartitionField { get; } = structure.Get("Next Partition");
+        internal MemoryField NextPartitionField { get; } = structure.Get("Next Partition");
 
-        public MemoryField BitmapPagesField { get; } = structure.Get("Bitmap Pages");
+        internal MemoryField BitmapPagesField { get; } = structure.Get("Bitmap Pages");
 
-        public MemoryField CurrentItemField { get; } = structure.Get("Current Item");
+        internal MemoryField CurrentItemField { get; } = structure.Get("Current Item");
 
-        public MemoryField EntryIndexField { get; } = structure.Get("Entry Index");
+        internal MemoryField EntryIndexField { get; } = structure.Get("Entry Index");
 
         public IReadOnlyList<MemoryField> Fields => structure.Fields;
     }
@@ -933,19 +933,19 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         public int Size { get; } = structure.Size;
 
-        public int BucketsPerPage => PageData.Size / Size;
+        internal int BucketsPerPage => PageData.Size / Size;
 
-        public int PointersPerPage => PageData.Size / sizeof(ulong);
+        internal int PointersPerPage => PageData.Size / sizeof(ulong);
 
-        public MemoryField CountField { get; } = structure.Get("Count");
+        internal MemoryField CountField { get; } = structure.Get("Count");
 
-        public MemoryField HeadField { get; } = structure.Get("Head");
+        internal MemoryField HeadField { get; } = structure.Get("Head");
 
-        public MemoryField NextField { get; } = structure.Get("Next");
+        internal MemoryField NextField { get; } = structure.Get("Next");
 
-        public MemoryField KeyField { get; } = structure.Get("Key");
+        internal MemoryField KeyField { get; } = structure.Get("Key");
 
-        public MemoryField RowField { get; } = structure.Get("Row");
+        internal MemoryField RowField { get; } = structure.Get("Row");
 
         public IReadOnlyList<MemoryField> KeyFields { get; } = structure.GetAll("Key");
 
@@ -958,34 +958,34 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     {
         public int Size { get; } = structure.Size;
 
-        public MemoryField FrameField { get; } = structure.Get("Frame");
+        internal MemoryField FrameField { get; } = structure.Get("Frame");
 
-        public MemoryField DatabaseIdField { get; } = structure.Get("Database Id");
+        internal MemoryField DatabaseIdField { get; } = structure.Get("Database Id");
 
-        public MemoryField PageField { get; } = structure.Get("Page");
+        internal MemoryField PageField { get; } = structure.Get("Page");
 
-        public MemoryField LatchWaitersField { get; } = structure.Get("Latch Waiters");
+        internal MemoryField LatchWaitersField { get; } = structure.Get("Latch Waiters");
 
-        public MemoryField LatchStateField { get; } = structure.Get("Latch State");
+        internal MemoryField LatchStateField { get; } = structure.Get("Latch State");
 
-        public ulong LatchExclusiveFlag { get; } = (ulong)structure.GetValue("Latch Exclusive Flag");
+        internal ulong LatchExclusiveFlag { get; } = (ulong)structure.GetValue("Latch Exclusive Flag");
 
-        public ulong LatchWaitersFlag { get; } = (ulong)structure.GetValue("Latch Waiters Flag");
+        internal ulong LatchWaitersFlag { get; } = (ulong)structure.GetValue("Latch Waiters Flag");
 
-        public int LatchSharedShift { get; } = structure.GetValue("Latch Shared Shift");
+        internal int LatchSharedShift { get; } = structure.GetValue("Latch Shared Shift");
 
-        public int LatchKeepShift { get; } = structure.GetValue("Latch Keep Shift");
+        internal int LatchKeepShift { get; } = structure.GetValue("Latch Keep Shift");
     }
 
     public sealed class LockResourceLayout(MemoryStructure structure)
     {
-        public string ClassName { get; } = structure.Name;
+        internal string ClassName { get; } = structure.Name;
 
-        public IReadOnlyList<MemoryField> ResourceFields { get; } = structure.GetAll("Resource");
+        internal IReadOnlyList<MemoryField> ResourceFields { get; } = structure.GetAll("Resource");
 
-        public MemoryField DatabaseIdField { get; } = structure.Get("Database Id");
+        internal MemoryField DatabaseIdField { get; } = structure.Get("Database Id");
 
-        public MemoryField ResourceTypeField { get; } = structure.Get("Resource Type");
+        internal MemoryField ResourceTypeField { get; } = structure.Get("Resource Type");
     }
 
     public sealed class TransactionLockLayout(MemoryStructure request,
@@ -993,89 +993,89 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
                                               MemoryStructure owner,
                                               MemoryStructure lockStructure)
     {
-        public MemoryField TransactionField { get; } = request.Get("Transaction");
+        internal MemoryField TransactionField { get; } = request.Get("Transaction");
 
-        public MemoryField LastLockOwnerField { get; } = transaction.Get("Last Lock Owner");
+        internal MemoryField LastLockOwnerField { get; } = transaction.Get("Last Lock Owner");
 
-        public MemoryField NextTransactionLockField { get; } = owner.Get("Next Transaction Lock");
+        internal MemoryField NextTransactionLockField { get; } = owner.Get("Next Transaction Lock");
 
-        public MemoryField LockField { get; } = owner.Get("Lock");
+        internal MemoryField LockField { get; } = owner.Get("Lock");
 
-        public string LockClassName { get; } = lockStructure.Name;
+        internal string LockClassName { get; } = lockStructure.Name;
 
-        public MemoryField GrantedOwnerField { get; } = lockStructure.Get("Granted Owner");
+        internal MemoryField GrantedOwnerField { get; } = lockStructure.Get("Granted Owner");
     }
 
     public sealed class BatchLayout(MemoryStructure structure, MemoryStructure vector)
     {
         public int VectorSize { get; } = vector.Size;
 
-        public MemoryField AllocationBitmapField { get; } = structure.Get("Allocation Bitmap");
+        internal MemoryField AllocationBitmapField { get; } = structure.Get("Allocation Bitmap");
 
-        public MemoryField VectorArrayField { get; } = structure.Get("Vector Array");
+        internal MemoryField VectorArrayField { get; } = structure.Get("Vector Array");
 
-        public MemoryField PureBitmapField { get; } = structure.Get("Pure Bitmap");
+        internal MemoryField PureBitmapField { get; } = structure.Get("Pure Bitmap");
 
-        public MemoryField VectorCountField { get; } = structure.Get("Vector Count");
+        internal MemoryField VectorCountField { get; } = structure.Get("Vector Count");
 
-        public MemoryField CapacityField { get; } = structure.Get("Capacity");
+        internal MemoryField CapacityField { get; } = structure.Get("Capacity");
 
-        public MemoryField ActiveRowCountField { get; } = structure.Get("Active Rows");
+        internal MemoryField ActiveRowCountField { get; } = structure.Get("Active Rows");
 
-        public MemoryField SelectionField { get; } = structure.Get("Selection Vector");
+        internal MemoryField SelectionField { get; } = structure.Get("Selection Vector");
 
-        public MemoryField VectorBufferField { get; } = vector.Get("Buffer");
+        internal MemoryField VectorBufferField { get; } = vector.Get("Buffer");
 
-        public MemoryField CurrentDeepPageField { get; } = vector.Get("Current Deep Page");
+        internal MemoryField CurrentDeepPageField { get; } = vector.Get("Current Deep Page");
 
-        public MemoryField FirstDeepPageField { get; } = vector.Get("First Deep Page");
+        internal MemoryField FirstDeepPageField { get; } = vector.Get("First Deep Page");
 
         public IReadOnlyList<MemoryField> Fields => structure.Fields;
     }
 
     public sealed class DeepDataPageLayout(MemoryStructure structure)
     {
-        public int HeaderSize { get; } = structure.Size;
+        internal int HeaderSize { get; } = structure.Size;
 
-        public MemoryField NextPageField { get; } = structure.Get("Next Page");
+        internal MemoryField NextPageField { get; } = structure.Get("Next Page");
 
-        public MemoryField MagicField { get; } = structure.Get("Magic");
+        internal MemoryField MagicField { get; } = structure.Get("Magic");
 
-        public MemoryField CapacityField { get; } = structure.Get("Capacity");
+        internal MemoryField CapacityField { get; } = structure.Get("Capacity");
     }
 
     public sealed class PageLocationLayout(MemoryStructure allocationPage, MemoryStructure pageHandle)
     {
-        public MemoryField AllocationPageIdField { get; } = allocationPage.Get("Page Id");
+        internal MemoryField AllocationPageIdField { get; } = allocationPage.Get("Page Id");
 
-        public MemoryField PageHandleBufferField { get; } = pageHandle.Get("Buffer Descriptor");
+        internal MemoryField PageHandleBufferField { get; } = pageHandle.Get("Buffer Descriptor");
     }
 
     public sealed class ColumnStoreObjectKeyLayout(MemoryStructure structure)
     {
-        public MemoryField HoBtIdField { get; } = structure.Get("HoBt Id");
+        internal MemoryField HoBtIdField { get; } = structure.Get("HoBt Id");
 
-        public MemoryField ColumnIdField { get; } = structure.Get("Column Id");
+        internal MemoryField ColumnIdField { get; } = structure.Get("Column Id");
 
-        public MemoryField ObjectIdField { get; } = structure.Get("Object Id");
+        internal MemoryField ObjectIdField { get; } = structure.Get("Object Id");
 
-        public MemoryField ObjectTypeField { get; } = structure.Get("Object Type");
+        internal MemoryField ObjectTypeField { get; } = structure.Get("Object Type");
     }
 
     public sealed class OleDbBindingLayout(MemoryStructure structure)
     {
         public int Size { get; } = structure.Size;
 
-        public MemoryField OrdinalField { get; } = structure.Get("Ordinal");
+        internal MemoryField OrdinalField { get; } = structure.Get("Ordinal");
 
-        public MemoryField ValueOffsetField { get; } = structure.Get("Value Offset");
+        internal MemoryField ValueOffsetField { get; } = structure.Get("Value Offset");
 
-        public MemoryField LengthOffsetField { get; } = structure.Get("Length Offset");
+        internal MemoryField LengthOffsetField { get; } = structure.Get("Length Offset");
 
-        public MemoryField StatusOffsetField { get; } = structure.Get("Status Offset");
+        internal MemoryField StatusOffsetField { get; } = structure.Get("Status Offset");
 
-        public MemoryField PartsField { get; } = structure.Get("Parts");
+        internal MemoryField PartsField { get; } = structure.Get("Parts");
 
-        public MemoryField TypeField { get; } = structure.Get("Type");
+        internal MemoryField TypeField { get; } = structure.Get("Type");
     }
 }

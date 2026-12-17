@@ -3,7 +3,7 @@ using System.Text;
 
 namespace InternalsViewer.Query.FullTrace.Memory.History.Values;
 
-public static class MemoryHistoryTextReader
+internal static class MemoryHistoryTextReader
 {
     private const int MinimumLength = 3;
 

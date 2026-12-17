@@ -1224,7 +1224,9 @@ public sealed partial class QueryTreeControl
             {
                 FillElementCells(canvas, columns, top, bottom);
 
-                DrawCurrentCallCell(canvas, GetCallFill((node.Id, index), call), rect, columns, row, top, bottom, thickness);
+                var callKey = (node.Id, index);
+
+                DrawCurrentCallCell(canvas, callKey, GetCallFill(callKey, call), rect, columns, row, top, bottom, thickness);
 
                 DrawElementCellLines(canvas, columns, top, bottom, thickness);
 
@@ -1380,6 +1382,7 @@ public sealed partial class QueryTreeControl
     }
 
     private void DrawCurrentCallCell(SKCanvas canvas,
+                                     (long Node, int Row) key,
                                      SKColor fill,
                                      SKRect rect,
                                      RowColumns columns,
@@ -1401,6 +1404,8 @@ public sealed partial class QueryTreeControl
             Paints.Fill.Color = Paints.Value;
 
             canvas.DrawRect(new SKRect(right, top, rect.Right, bottom), Paints.Fill);
+
+            DrawChange(canvas, (key.Node, key.Row, -1), new SKRect(right, top, rect.Right, bottom), Environment.TickCount64);
         }
 
         Paints.Fill.Color = Paints.Border;
@@ -1495,11 +1500,18 @@ public sealed partial class QueryTreeControl
 
                 DrawCurrentCall(canvas, call, new SKRect(nameLeft, callTop, callRight, callBottom), unit);
 
+                var returnRight = rect.Right - TextPadding * unit;
+
+                if (call.Return is not null && GetValueWatch(row) is { } callWatch)
+                {
+                    var middle = GetRowTop(node, rect, index, unit) + RowHeight * unit / 2;
+
+                    returnRight = DrawWatch(canvas, callWatch, ReferenceEquals(row, HoveredRow), returnRight, middle, unit);
+                }
+
                 if (call.Return is { Length: > 0 } returned)
                 {
-                    var returnWidth = rect.Right - TextPadding * unit - valueLeft;
-
-                    canvas.DrawText(Trim(returned, Paints.DetailFont, returnWidth),
+                    canvas.DrawText(Trim(returned, Paints.DetailFont, returnRight - valueLeft),
                                     valueLeft,
                                     baseline,
                                     SKTextAlign.Left,

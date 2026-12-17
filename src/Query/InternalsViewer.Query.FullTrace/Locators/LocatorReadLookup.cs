@@ -5,7 +5,7 @@ using InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
 namespace InternalsViewer.Query.FullTrace.Locators;
 
-public static class LocatorReadLookup
+internal static class LocatorReadLookup
 {
     private const int StackCandidateParameters = 4;
 

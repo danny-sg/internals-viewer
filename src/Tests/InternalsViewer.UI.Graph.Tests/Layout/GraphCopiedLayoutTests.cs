@@ -62,6 +62,27 @@ public class GraphCopiedLayoutTests
         Assert.Equal((true, true), (label.X >= 0, label.Y >= 0));
     }
 
+    [Fact]
+    public void Boxes_In_No_Container_Hanging_From_A_Split_Box_Go_Below_It_With_Their_Line_Kept_Out_Of_The_Other_Half()
+    {
+        var scene = Build("Seek Parameters Execution Trace");
+
+        var areas = scene.Containers.Select(GraphGeometry.GetBounds).ToList();
+
+        var covered = scene.Nodes.Where(n => n is { Container: null, Panel: null })
+                                 .Where(n => areas.Exists(a => a.Intersects(GraphGeometry.GetBounds(n))))
+                                 .Select(n => n.Name);
+
+        var (enumerator, parameter) = (GetId(scene, "CRangeEnumeratorSingle"), GetId(scene, "CValParamNth"));
+
+        var storage = GraphGeometry.GetBounds(scene.Containers.Single(c => c.IsSubHeader));
+
+        var lines = scene.Connections.Single(c => c.Source == enumerator && c.Target == parameter).Lines;
+
+        Assert.Equal((string.Empty, false),
+                     (string.Join(", ", covered), lines.Any(l => storage.Intersects(GraphGeometry.GetBounds(l)))));
+    }
+
     private static GraphScene Build(string name)
         => GraphLayout.Build(GraphLayoutInput.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, Folder, name + ".json"))));
 

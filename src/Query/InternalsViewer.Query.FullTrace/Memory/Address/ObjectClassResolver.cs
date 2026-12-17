@@ -12,7 +12,7 @@ internal static class ObjectClassResolver
 
     private const int AllBytes = 0xFF;
 
-    public static AddressMap Resolve(AddressMap map, MemoryHistoryStore store, IReadOnlyDictionary<ulong, string> classes)
+    internal static AddressMap Resolve(AddressMap map, MemoryHistoryStore store, IReadOnlyDictionary<ulong, string> classes)
     {
         var polymorphic = classes.Values.ToHashSet();
 
@@ -58,13 +58,13 @@ internal static class ObjectClassResolver
                                             ?? vtableClassName);
     }
 
-    public static bool IsKnownClass(AddressMapOperation operation, string? className)
+    internal static bool IsKnownClass(AddressMapOperation operation, string? className)
         => operation is AddressMapOperation.Constructed or AddressMapOperation.Visited && className is not null;
 
-    public static ObjectClass GetClass(MemoryHistoryStore store,
-                                       IReadOnlyDictionary<ulong, string> classes,
-                                       int block,
-                                       IReadOnlyList<TracePosition> uses)
+    internal static ObjectClass GetClass(MemoryHistoryStore store,
+                                         IReadOnlyDictionary<ulong, string> classes,
+                                         int block,
+                                         IReadOnlyList<TracePosition> uses)
     {
         var timeline = GetTimeline(store, classes, block);
 

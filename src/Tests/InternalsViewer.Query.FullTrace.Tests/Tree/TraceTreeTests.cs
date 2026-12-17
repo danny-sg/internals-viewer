@@ -3770,6 +3770,62 @@ public class TraceTreeTests
     }
 
     [Fact]
+    public void Stepping_Through_A_Record_Copies_The_Block_Holding_It_Once_Not_At_Every_Move()
+    {
+        const ulong Small = 0x60;
+
+        const ulong Large = 0x2000;
+
+        var allocated = new[] { Small, Large }.Select(size =>
+        {
+            var tree = BuildMovingRecord(rowSize: size);
+
+            List<TraceTreeRecordWatch> watches = [GetRecordWatch(tree)];
+
+            return AllocationHelper.GetAllocatedBytes(() => tree.GetRecordSteps(watches, At(150), At(190)));
+        }).ToArray();
+
+        Assert.True(allocated[1] - allocated[0] < 4 * (long)(Large - Small), $"Allocated {allocated[0]} and {allocated[1]} bytes");
+    }
+
+    [Fact]
+    public void A_Record_Watch_Equals_The_Watch_On_The_Same_Record_In_Another_Snapshot()
+    {
+        var tree = BuildMovingRecord(isFilled: true);
+
+        var watches = new[] { At(160), At(170) }.Select(a => tree.GetSnapshot(a, 2)
+                                                                  .Nodes.Single(n => n.Address == Table)
+                                                                  .Properties.Single(p => p.Name == "Record").RecordWatch)
+                                                .ToArray();
+
+        Assert.Equal(watches[0], watches[1]);
+    }
+
+    [Fact]
+    public void A_Record_Changes_The_Same_Whichever_Way_The_Playhead_Moves()
+    {
+        var tree = BuildMovingRecord();
+
+        var watch = GetRecordWatch(tree);
+
+        Assert.Equal((true, true), (tree.IsRecordChanged(watch, At(154), At(157)), tree.IsRecordChanged(watch, At(157), At(154))));
+    }
+
+    [Fact]
+    public void Checking_A_Record_Nothing_Moved_Does_Not_Copy_The_Block_Holding_It()
+    {
+        const ulong Size = 0x2000;
+
+        var tree = BuildMovingRecord(rowSize: Size);
+
+        var watch = GetRecordWatch(tree);
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() => tree.IsRecordChanged(watch, At(157), At(159)));
+
+        Assert.True(allocated < (long)Size, $"Allocated {allocated} bytes");
+    }
+
+    [Fact]
     public void A_Top_N_Rowset_Shows_The_Sort_Record_Its_Last_Fill_Copied_Into_The_Row_Buffer()
     {
         var snapshot = BuildTopNFetch(isRun: true).GetSnapshot(At(160), 2);
@@ -4144,7 +4200,7 @@ public class TraceTreeTests
                                definition: Rules([.. RunStageRules, .. ScanRules, .. FetchRules]));
     }
 
-    private static TraceTree BuildMovingRecord(bool isFilled = false, bool isSlotted = false)
+    private static TraceTree BuildMovingRecord(bool isFilled = false, bool isSlotted = false, ulong rowSize = 0x60)
     {
         const ulong Row = Table;
 
@@ -4161,7 +4217,7 @@ public class TraceTreeTests
 
         var store = Build([Block(Iterator, 0x308, 140),
                            Block(Rowset, 0x100, 140),
-                           Block(Row, 0x60, 140),
+                           Block(Row, rowSize, 140),
                            Block(Bindings, 0x110, 140),
                            Block(Columns, BindingSize, 140),
                            Block(RowBuffer, 2 * VariantSize, 140)],
@@ -8281,6 +8337,40 @@ public class TraceTreeTests
     }
 
     [Fact]
+    public void A_Breakpoint_On_A_Current_Call_Return_Stops_Where_Each_Call_On_The_Object_Returns_A_Value()
+    {
+        var tree = BuildReturningBTreeManager();
+
+        var nodes = tree.GetSnapshot(At(165), 2, ShowCurrentCallReturn).Nodes;
+
+        var manager = nodes.Single(n => n.Address == BTreeManager);
+
+        Assert.Equal([At(172), At(186)], GetBreakpointHits(tree, nodes, manager, TraceTreeFields.CurrentCallReturnField, At(160)));
+    }
+
+    [Fact]
+    public void Each_Return_Of_A_Call_On_The_Object_With_A_Value_Is_A_Step_On_Its_Current_Call_Return()
+    {
+        var steps = BuildReturningBTreeManager().GetCallReturnSteps([(BTreeManager, "TestBTreeManager")], At(150), At(200));
+
+        Assert.Equal([At(172), At(186)], steps.Select(s => s.Point.Position));
+    }
+
+    [Theory]
+    [InlineData(165, 172, true)]
+    [InlineData(172, 180, false)]
+    [InlineData(180, 186, true)]
+    [InlineData(186, 200, false)]
+    public void A_Current_Call_Return_Changes_Where_A_Call_On_The_Object_Returns_A_Value(ulong after, ulong to, bool isChanged)
+    {
+        var tree = BuildReturningBTreeManager();
+
+        var frame = tree.GetSnapshot(At(165), 2, ShowCurrentCallReturn).Nodes.Single(n => n.Address == BTreeManager).CurrentCallWatch!;
+
+        Assert.Equal(isChanged, tree.IsCallReturned(frame, At(after), At(to)));
+    }
+
+    [Fact]
     public void A_Call_Through_An_Interface_Inside_An_Object_Or_From_A_Class_Derived_From_It_Is_A_Call_On_The_Object()
     {
         List<TraceTreeStackCall> stack = [GetStackCall(Rowset + 0x70, "TestRowset", "FetchNextRow", 0),
@@ -8534,6 +8624,32 @@ public class TraceTreeTests
                stack ?? (_ => []),
                nested ?? ((_, _, _) => []),
                classCalls ?? (_ => []));
+
+    private static TraceTreeFields ShowCurrentCallReturn { get; } =
+        new(new Dictionary<string, IReadOnlySet<string>>
+            {
+                ["TestBTreeManager"] = new HashSet<string> { TraceTreeFields.CurrentCallReturnField }
+            },
+            new Dictionary<string, IReadOnlySet<string>>());
+
+    private static TraceTree BuildReturningBTreeManager()
+    {
+        TraceTreeStackCall GetCall(ulong instance, string function, ulong from, ulong to)
+            => GetStackCall(instance, "TestBTreeManager", function.Split("::")[^1], 1) with
+            {
+                Span = new TraceSpan(new TracePoint(At(from), 0), new TracePoint(At(to), 0), 1, 0, default),
+                Function = function
+            };
+
+        List<TraceTreeStackCall> calls = [GetCall(BTreeManager, HandleRoot, 162, 172),
+                                          GetCall(BTreeManager, "TestBTreeManager::Release", 174, 176),
+                                          GetCall(BTreeManager, HandleRoot, 180, 186),
+                                          GetCall(Rowset, HandleRoot, 188, 190)];
+
+        return BuildBTreeManager(calls: [GetHandleRoot(162, 172), GetHandleRoot(180, 186)],
+                                 rules: CallRules,
+                                 classCalls: isClass => [.. calls.Where(c => isClass(c.ClassName))]);
+    }
 
     private static TraceTreeStackCall GetStackCall(ulong instance, string className, string methodName, int replayNodeIndex)
         => new(instance,

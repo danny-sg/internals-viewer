@@ -4,7 +4,7 @@ namespace InternalsViewer.Query.FullTrace.Tree.Definitions;
 
 public static class LocalTreeFile
 {
-    public const string RemoveKey = "Remove";
+    internal const string RemoveKey = "Remove";
 
     private const string LineBreak = "\r\n";
 

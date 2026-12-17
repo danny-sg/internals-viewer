@@ -18,5 +18,5 @@ internal readonly record struct AddressEntry(ulong Address,
                                              string? MemoryObject = null,
                                              string? VtableClassName = null)
 {
-    public bool IsAlive => !ToPosition.IsKnown;
+    internal bool IsAlive => !ToPosition.IsKnown;
 }

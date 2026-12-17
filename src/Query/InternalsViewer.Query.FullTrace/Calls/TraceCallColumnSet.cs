@@ -7,50 +7,50 @@ internal readonly struct TraceCallColumnSet(ulong[] values, int callCount, int s
 {
     public const int ValueCount = 11;
 
-    public const int FromSequenceIndex = 0;
+    internal const int FromSequenceIndex = 0;
 
-    public const int FromStepsIndex = 1;
+    internal const int FromStepsIndex = 1;
 
-    public const int FlagsIndex = 2;
+    internal const int FlagsIndex = 2;
 
-    public const int IntegerOffset = 3;
+    internal const int IntegerOffset = 3;
 
-    public const int ReturnValueIndex = 7;
+    internal const int ReturnValueIndex = 7;
 
-    public const int NodeIndex = 8;
+    internal const int NodeIndex = 8;
 
-    public const int ToSequenceIndex = 9;
+    internal const int ToSequenceIndex = 9;
 
-    public const int ToStepsIndex = 10;
+    internal const int ToStepsIndex = 10;
 
-    public const ulong ReturnedFlag = 1ul << 32;
+    internal const ulong ReturnedFlag = 1ul << 32;
 
     private const ulong UnknownSequence = ulong.MaxValue;
 
     public ulong[] Values => values;
 
-    public int CallCount => callCount;
+    internal int CallCount => callCount;
 
-    public int StackSlotCount => stackSlotCount;
+    internal int StackSlotCount => stackSlotCount;
 
-    public TracePosition GetFromPosition(int callIndex) => new(Get(FromSequenceIndex, callIndex), Get(FromStepsIndex, callIndex));
+    internal TracePosition GetFromPosition(int callIndex) => new(Get(FromSequenceIndex, callIndex), Get(FromStepsIndex, callIndex));
 
-    public TracePosition GetToPosition(int callIndex) => new(Get(ToSequenceIndex, callIndex), Get(ToStepsIndex, callIndex));
+    internal TracePosition GetToPosition(int callIndex) => new(Get(ToSequenceIndex, callIndex), Get(ToStepsIndex, callIndex));
 
-    public uint GetThread(int callIndex) => (uint)Get(FlagsIndex, callIndex);
+    internal uint GetThread(int callIndex) => (uint)Get(FlagsIndex, callIndex);
 
-    public bool IsReturned(int callIndex) => (Get(FlagsIndex, callIndex) & ReturnedFlag) != 0;
+    internal bool IsReturned(int callIndex) => (Get(FlagsIndex, callIndex) & ReturnedFlag) != 0;
 
-    public ulong GetRegister(int callIndex, int slot) => Get(IntegerOffset + slot, callIndex);
+    internal ulong GetRegister(int callIndex, int slot) => Get(IntegerOffset + slot, callIndex);
 
-    public ulong? GetStackValue(int callIndex, int position)
+    internal ulong? GetStackValue(int callIndex, int position)
         => position - ArgumentLayout.RegisterCount is >= 0 and var slot && slot < stackSlotCount ? Get(ValueCount + slot, callIndex) : null;
 
-    public ulong GetReturnValue(int callIndex) => Get(ReturnValueIndex, callIndex);
+    internal ulong GetReturnValue(int callIndex) => Get(ReturnValueIndex, callIndex);
 
-    public int GetReplayNodeIndex(int callIndex) => (int)Get(NodeIndex, callIndex);
+    internal int GetReplayNodeIndex(int callIndex) => (int)Get(NodeIndex, callIndex);
 
-    public TraceArgumentCall GetCall(int callIndex, IReadOnlyList<Locator>? locators = null)
+    internal TraceArgumentCall GetCall(int callIndex, IReadOnlyList<Locator>? locators = null)
     {
         var slots = new ulong[ArgumentLayout.RegisterCount + stackSlotCount];
 
@@ -76,7 +76,7 @@ internal readonly struct TraceCallColumnSet(ulong[] values, int callCount, int s
         };
     }
 
-    public void SetToPosition(int callIndex, TracePosition toPosition, ulong returnValue, bool returned)
+    internal void SetToPosition(int callIndex, TracePosition toPosition, ulong returnValue, bool returned)
     {
         Set(ToSequenceIndex, callIndex, toPosition.Sequence);
 
@@ -90,7 +90,7 @@ internal readonly struct TraceCallColumnSet(ulong[] values, int callCount, int s
         }
     }
 
-    public static void Encode(Span<ulong> values, int callCount)
+    internal static void Encode(Span<ulong> values, int callCount)
     {
         var fromSequences = values.Slice(FromSequenceIndex * callCount, callCount);
 

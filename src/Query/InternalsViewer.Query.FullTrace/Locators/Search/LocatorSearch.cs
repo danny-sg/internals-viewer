@@ -19,14 +19,14 @@ public readonly record struct LocatorSearch(PageAddress Page, ushort? Slot, int?
 
     public ulong Key => ((ulong)(ushort)Page.FileId << 32) | (uint)Page.PageId | ((ulong)(Slot ?? 0) << 48);
 
-    public static LocatorSearch CreatePageSearch(PageAddress page, ushort? slot) => new(page, slot, null, null);
+    internal static LocatorSearch CreatePageSearch(PageAddress page, ushort? slot) => new(page, slot, null, null);
 
-    public static LocatorSearch CreateColumnStoreSearch(int? rowGroupId, int? columnId) => new(default, null, rowGroupId, columnId);
+    internal static LocatorSearch CreateColumnStoreSearch(int? rowGroupId, int? columnId) => new(default, null, rowGroupId, columnId);
 
     public static bool TryParse(string? text, out LocatorSearch search)
         => TryParsePage(text, out search) || TryParseColumnStore(text, out search);
 
-    public bool Matches(Locator locator) => locator.ValueType switch
+    internal bool Matches(Locator locator) => locator.ValueType switch
     {
         LocatorValueType.ColumnStoreObject => IsColumnStore && Matches(new ColumnStoreObjectLocator(locator)),
         LocatorValueType.Page => !IsColumnStore && Slot is null && locator.PageKey == Key,

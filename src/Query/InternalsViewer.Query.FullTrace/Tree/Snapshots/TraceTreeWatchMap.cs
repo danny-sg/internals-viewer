@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Tree.Snapshots;
@@ -43,7 +44,9 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
         => GetWatchChain(owner, field, index)?.Watches ?? [];
 
     public static TraceTreeFrameWatch? GetPropertyFrame(TraceTreeSnapshotNode owner, string field, int index)
-        => index < 0 ? owner.Properties.Find(p => p.Name == field && p.FrameWatch is not null)?.FrameWatch : null;
+        => index >= 0 ? null
+            : field == TraceTreeFields.CurrentCallReturnField ? owner.CurrentCallWatch
+            : owner.Properties.Find(p => p.Name == field && p.FrameWatch is not null)?.FrameWatch;
 
     public static TraceTreeRecordWatch? GetPropertyRecord(TraceTreeSnapshotNode owner, string field, int index)
         => index < 0 ? owner.Properties.Find(p => p.Name == field && p.RecordWatch is not null)?.RecordWatch : null;

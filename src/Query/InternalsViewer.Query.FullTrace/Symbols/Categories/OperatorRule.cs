@@ -25,14 +25,14 @@ public sealed record OperatorRule
     /// <summary>
     /// Matches the showplan <c>PhysicalOperator</c>s this frame is the entry point of; empty when not stated
     /// </summary>
-    public IReadOnlyList<GlobPattern> PlanOperator { get; init; } = [];
+    internal IReadOnlyList<GlobPattern> PlanOperator { get; init; } = [];
 
     /// <summary>
     /// Order the rule was loaded in; a later rule (e.g. an override) wins an otherwise-exact tie
     /// </summary>
-    public int DefinitionOrder { get; init; }
+    internal int DefinitionOrder { get; init; }
 
-    public bool TryScore(string? module, ReadOnlySpan<char> className, ReadOnlySpan<char> methodName, out RuleScore score)
+    internal bool TryScore(string? module, ReadOnlySpan<char> className, ReadOnlySpan<char> methodName, out RuleScore score)
     {
         if (!Module.Matches(module) || !Class.Matches(className) || !Function.Matches(methodName))
         {

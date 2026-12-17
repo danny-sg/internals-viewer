@@ -28,7 +28,7 @@ public sealed class TracePageAccessList
 
     public int Count => Accesses.Length;
 
-    public TracePageHeaderAccess[] HeaderAccesses { get; }
+    internal TracePageHeaderAccess[] HeaderAccesses { get; }
 
     private TracePageAccess[] Accesses { get; }
 

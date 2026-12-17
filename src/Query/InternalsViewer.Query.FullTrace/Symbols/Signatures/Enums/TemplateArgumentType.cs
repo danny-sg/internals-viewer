@@ -1,6 +1,6 @@
 namespace InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
-public enum TemplateArgumentType
+internal enum TemplateArgumentType
 {
     Keep,
     SqlType,

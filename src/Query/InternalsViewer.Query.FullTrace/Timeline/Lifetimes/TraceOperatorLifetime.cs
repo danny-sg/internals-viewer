@@ -21,9 +21,9 @@ public sealed record TraceOperatorLifetime(uint Thread,
                                            MemoryUsageCurve InUse,
                                            TraceScale Scale)
 {
-    public TracePoint Constructed { get; init; } = Calls[0].From;
+    internal TracePoint Constructed { get; init; } = Calls[0].From;
 
-    public TracePoint Destroyed { get; init; } = Calls[^1].To;
+    internal TracePoint Destroyed { get; init; } = Calls[^1].To;
 
     public IReadOnlyList<ulong> Instances { get; init; } = [];
 

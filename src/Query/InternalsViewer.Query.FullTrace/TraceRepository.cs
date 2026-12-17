@@ -154,14 +154,15 @@ public sealed class TraceRepository : ITraceRepository
     public string? GetVtableClass(int block)
         => BlockClasses.GetOrAdd(block, b => ObjectClassResolver.GetClass(Trace.MemoryHistory, Trace.VtableClasses, b, []).ClassName);
 
-    public string? GetBlockClass(int block)
+    internal string? GetBlockClass(int block)
         => Trace.MemoryHistory.Blocks[block] is var item
            && (Trace.AddressMap.GetVtableClassName(item.Address, item.FromPosition, item.ToPosition)
                ?? Trace.AddressMap.GetClassName(item.Address, item.FromPosition, item.ToPosition)) is { } className
             ? className
             : item.IsStack ? null : GetVtableClass(block);
 
-    public string? GetTextLabel(int block) => BlockTexts.GetOrAdd(block, b => MemoryHistoryTextReader.GetLabel(Trace.MemoryHistory, b));
+    public string? GetTextLabel(int block) 
+        => BlockTexts.GetOrAdd(block, b => MemoryHistoryTextReader.GetLabel(Trace.MemoryHistory, b));
 
     public MemoryListNode? GetListNode(int block)
         => (ListReader ??= new MemoryListReader(Trace.MemoryHistory, Trace.AddressMap)).GetNode(block);
@@ -182,9 +183,9 @@ public sealed class TraceRepository : ITraceRepository
     public string? GetInterfaceName(ulong address, TracePosition position)
         => At(position).TryRead(address, out ulong vtable) ? GetVtableBase(vtable) : null;
 
-    public string? GetDeclaredType(int block) => DeclaredTypes.Get(block);
+    internal string? GetDeclaredType(int block) => DeclaredTypes.Get(block);
 
-    public bool IsDeclaredArray(int block) => DeclaredTypes.IsArray(block);
+    internal bool IsDeclaredArray(int block) => DeclaredTypes.IsArray(block);
 
     public ulong? GetInstructionOperand(ulong instruction, TracePosition position)
     {
@@ -305,9 +306,11 @@ public sealed class TraceRepository : ITraceRepository
 
     SchemaProvider? ITraceRepository.Schema => Trace.Schema;
 
-    string? ITraceRepository.GetClass(ulong address, TracePosition position) => At(position).GetClass(address);
+    string? ITraceRepository.GetClass(ulong address, TracePosition position) 
+        => At(position).GetClass(address);
 
-    string? ITraceRepository.GetRecordText(ulong address, TracePosition position) => At(position).GetRecordText(address);
+    string? ITraceRepository.GetRecordText(ulong address, TracePosition position) 
+        => At(position).GetRecordText(address);
 
     string? ITraceRepository.GetBufferRecordText(ulong buffer, int slot, TracePosition position)
         => At(position).GetBufferRecordText(buffer, slot);

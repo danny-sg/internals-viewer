@@ -19,14 +19,14 @@ public sealed class TraceTreeCallMap(Func<string, List<string>> getMethods,
 
     private StackCache? Stack { get; set; }
 
-    public List<string> GetMethods(string className) => Methods.GetOrAdd(className, getMethods);
+    internal List<string> GetMethods(string className) => Methods.GetOrAdd(className, getMethods);
 
-    public List<string> GetParameters(string function) => Parameters.GetOrAdd(function, getParameters);
+    internal List<string> GetParameters(string function) => Parameters.GetOrAdd(function, getParameters);
 
-    public TraceTreeCall[] GetCalls(ulong owner, string function)
+    internal TraceTreeCall[] GetCalls(ulong owner, string function)
         => Calls.GetOrAdd(function, ReadCalls).GetValueOrDefault(owner, []);
 
-    public List<TraceTreeStackCall> GetStack(TracePosition at)
+    internal List<TraceTreeStackCall> GetStack(TracePosition at)
     {
         if (Stack is { } cached && cached.Position == at)
         {
@@ -40,10 +40,10 @@ public sealed class TraceTreeCallMap(Func<string, List<string>> getMethods,
         return calls;
     }
 
-    public List<List<TraceTreeStackCall>> GetNestedCalls(TracePosition from, TracePosition to, Func<string, bool> isClass)
+    internal List<List<TraceTreeStackCall>> GetNestedCalls(TracePosition from, TracePosition to, Func<string, bool> isClass)
         => readNested(from, to, isClass);
 
-    public TraceTreeStackCall[] GetClassCalls(string className, Func<string, bool> isClass)
+    internal TraceTreeStackCall[] GetClassCalls(string className, Func<string, bool> isClass)
         => ClassCalls.GetOrAdd(className, _ => [.. readClassCalls(isClass).OrderBy(c => c.Span.From.Position)]);
 
     private Dictionary<ulong, TraceTreeCall[]> ReadCalls(string function)

@@ -33,7 +33,7 @@ public readonly record struct VariantLocator(Locator Locator)
     public static Locator Create(int argumentSlot, VariantStatus status, ulong value, uint length)
         => new(argumentSlot, LocatorValueType.Variant, value, ((ulong)length << 32) | (byte)status);
 
-    public bool TryGetBoolean(out bool value)
+    internal bool TryGetBoolean(out bool value)
     {
         var low = Value & BooleanMask;
 

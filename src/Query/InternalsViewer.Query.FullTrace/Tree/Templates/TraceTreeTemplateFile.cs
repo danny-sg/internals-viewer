@@ -75,7 +75,7 @@ public static class TraceTreeTemplateFile
         File.WriteAllText(GetPath(folder), GetText(templates));
     }
 
-    public static string GetText(List<TraceTreeTemplate> templates)
+    internal static string GetText(List<TraceTreeTemplate> templates)
     {
         List<string> lines = [DefinitionFile.GetVersionLine(DefinitionFile.AllVersions)];
 

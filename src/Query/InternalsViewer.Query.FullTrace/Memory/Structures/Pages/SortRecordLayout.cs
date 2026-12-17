@@ -18,9 +18,9 @@ public sealed class SortRecordLayout
 
     public List<IndexColumnStructure> Columns { get; }
 
-    public int FixedLength { get; }
+    internal int FixedLength { get; }
 
-    public static SortRecordLayout? Create(int count, Func<int, ColumnStructure?> getColumn, Func<int, bool> isKey)
+    internal static SortRecordLayout? Create(int count, Func<int, ColumnStructure?> getColumn, Func<int, bool> isKey)
     {
         var columns = new List<ColumnStructure>(count);
 
@@ -41,7 +41,7 @@ public sealed class SortRecordLayout
         return new SortRecordLayout(columns, keys);
     }
 
-    public bool Fits(PageHeader header) => header.FixedLengthSize == FixedLength;
+    internal bool Fits(PageHeader header) => header.FixedLengthSize == FixedLength;
 
     private static List<IndexColumnStructure> BuildColumns(List<ColumnStructure> columns, List<bool> keys)
     {

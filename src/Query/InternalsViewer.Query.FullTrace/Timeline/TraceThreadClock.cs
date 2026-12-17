@@ -20,9 +20,9 @@ public sealed partial class TraceThreadClock
 
     private ulong[] DeadBefore { get; set; } = [];
 
-    public IEnumerable<(TracePosition From, TracePosition To)> GetDeadSpans() => DeadFroms.Select((f, i) => (f, DeadTos[i]));
+    internal IEnumerable<(TracePosition From, TracePosition To)> GetDeadSpans() => DeadFroms.Select((f, i) => (f, DeadTos[i]));
 
-    public ulong GetInstructions(TracePosition position)
+    internal ulong GetInstructions(TracePosition position)
     {
         var instructions = GetRecordedInstructions(position);
 

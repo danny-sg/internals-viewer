@@ -256,6 +256,11 @@ public sealed partial class QueryTreeControl
                 {
                     UpdateCallFade(calls, (node.Id, index), GetCurrentCallFill(call), now);
 
+                    if (call.Return is not null && GetValueWatch(row) is { } returnWatch)
+                    {
+                        UpdateChange(shown, (node.Id, index, -1), returnWatch, now);
+                    }
+
                     continue;
                 }
 
@@ -345,7 +350,7 @@ public sealed partial class QueryTreeControl
             {
                 var row = node.Rows[index];
 
-                if (row.Detail.Length > 0)
+                if (row.Detail.Length > 0 || row.CurrentCall is { Return.Length: > 0 })
                 {
                     cells.Add((node.Id, index, -1));
                 }

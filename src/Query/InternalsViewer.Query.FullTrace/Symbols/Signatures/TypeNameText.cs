@@ -91,17 +91,17 @@ public static class TypeNameText
 
     public static bool IsKeyword(ReadOnlySpan<char> word) => IsAny(Keywords, word);
 
-    public static PrimitiveType? GetPrimitive(ReadOnlySpan<char> name)
+    internal static PrimitiveType? GetPrimitive(ReadOnlySpan<char> name)
         => PrimitiveLookup.TryGetValue(name, out var primitive) ? primitive : null;
 
-    public static string Normalise(string type)
+    internal static string Normalise(string type)
     {
         var buffer = type.Length <= MaximumStackType ? stackalloc char[type.Length] : new char[type.Length];
 
         return Normalise(type, buffer).ToString();
     }
 
-    public static ReadOnlySpan<char> Normalise(ReadOnlySpan<char> type, Span<char> destination)
+    internal static ReadOnlySpan<char> Normalise(ReadOnlySpan<char> type, Span<char> destination)
     {
         var length = 0;
 
@@ -127,7 +127,7 @@ public static class TypeNameText
         return destination[..length];
     }
 
-    public static ReadOnlySpan<char> RemoveClassKeyword(ReadOnlySpan<char> type)
+    internal static ReadOnlySpan<char> RemoveClassKeyword(ReadOnlySpan<char> type)
     {
         foreach (var keyword in ClassKeywords)
         {

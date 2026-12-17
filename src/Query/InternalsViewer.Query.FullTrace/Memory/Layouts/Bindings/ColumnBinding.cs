@@ -20,7 +20,7 @@ public sealed record ColumnBinding(int Index,
 
     public int VariableIndex => IsVariableLength ? -RecordOffset : 0;
 
-    public bool IsByReference => (Flags & ColumnBindingFlags.ByReference) != 0;
+    internal bool IsByReference => (Flags & ColumnBindingFlags.ByReference) != 0;
 
-    public int ValueLength => IsByReference ? sizeof(ulong) : MaximumLength;
+    internal int ValueLength => IsByReference ? sizeof(ulong) : MaximumLength;
 }

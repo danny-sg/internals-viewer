@@ -8,7 +8,7 @@ public static class CategoryEnumExtensions
     public static CategoryAttribute? GetCategoryMetadata<T>(this T value) where T : struct, Enum
         => CategoryLookup<T>.Attributes.GetValueOrDefault(value);
 
-    public static bool IsInstrumentation(this SymbolCategory category, bool hasOperatorName)
+    internal static bool IsInstrumentation(this SymbolCategory category, bool hasOperatorName)
         => category is SymbolCategory.XEventInfrastructure || (category is SymbolCategory.Tracing && !hasOperatorName);
 
     private static class CategoryLookup<T> where T : struct, Enum

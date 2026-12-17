@@ -3,7 +3,7 @@ using InternalsViewer.Query.FullTrace.Memory.Allocation.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Allocation;
 
-public sealed class PoolBlockTable
+internal sealed class PoolBlockTable
 {
     private const string PoolBlocksFileType = "PoolBlocks";
 

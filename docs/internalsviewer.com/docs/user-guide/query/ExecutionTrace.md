@@ -69,6 +69,7 @@ Hover over a value to show two buttons beside it, a green **Step Next** button a
 - **Step Next** moves the playhead to the next time the value changes. Hold **Shift** and the button turns round, reads **Step Previous**, and moves the playhead back to the change before.
 - The circle sets a breakpoint on the value - **Set Breakpoint**, then **Clear Breakpoint** to remove it. A breakpoint stops wherever the value changes. It belongs to the value's place in the tree rather than to one address in memory. So it keeps stopping when the object behind it is replaced, as a stack object is each time its call runs. A breakpoint on one operator's box never stops on another operator's.
 - A call box's header takes a breakpoint too, which stops each time that call starts and each time it returns.
+- The return value on a Current Call bar steps, flashes and takes a breakpoint like any other value. It changes each time a method on the object returns a value.
 - On a record row the value is the record the row shows, so **Step Next** and a breakpoint stop where the row moves on to another record.
 
 The command bar at the top of the tree drives the playhead:

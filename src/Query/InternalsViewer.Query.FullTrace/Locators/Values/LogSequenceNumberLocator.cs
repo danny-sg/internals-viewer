@@ -5,7 +5,7 @@ using InternalsViewer.Query.FullTrace.Locators.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Locators.Values;
 
-public readonly record struct LogSequenceNumberLocator(Locator Locator)
+internal readonly record struct LogSequenceNumberLocator(Locator Locator)
 {
     public LogSequenceNumber Lsn => new((int)(uint)Locator.Value, (int)(Locator.Value >> 32), (short)(ushort)Locator.Detail);
 

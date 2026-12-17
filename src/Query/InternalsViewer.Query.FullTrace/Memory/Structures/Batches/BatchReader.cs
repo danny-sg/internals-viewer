@@ -7,7 +7,7 @@ namespace InternalsViewer.Query.FullTrace.Memory.Structures.Batches;
 
 public static class BatchReader
 {
-    public const string ClassName = "CBpBatch";
+    internal const string ClassName = "CBpBatch";
 
     private const int MaximumVectors = 1024;
 
@@ -54,7 +54,7 @@ public static class BatchReader
         };
     }
 
-    public static List<(ulong Address, BatchPart Part)> GetParts(ITraceMemoryReader memory, ulong address)
+    internal static List<(ulong Address, BatchPart Part)> GetParts(ITraceMemoryReader memory, ulong address)
     {
         if (ReadHeader(memory, address) is not { } header)
         {

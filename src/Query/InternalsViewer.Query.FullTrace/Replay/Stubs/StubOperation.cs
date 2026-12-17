@@ -15,7 +15,7 @@ internal readonly record struct StubOperation(StubOperationType Type,
                                               long Displacement, 
                                               ulong Address)
 {
-    public const int AbsoluteSource = -1;
+    internal const int AbsoluteSource = -1;
 
-    public bool IsAbsolute => SourceRegister == AbsoluteSource;
+    internal bool IsAbsolute => SourceRegister == AbsoluteSource;
 }

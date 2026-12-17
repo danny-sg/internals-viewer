@@ -15,7 +15,7 @@ public sealed record TraceArgumentCall(TracePosition FromPosition,
 
     public TracePosition ToPosition { get; init; } = TracePosition.Unknown;
 
-    public ulong ReturnedValue => Returned ? ReturnValue : 0;
+    internal ulong ReturnedValue => Returned ? ReturnValue : 0;
 
     public static bool IsCaptured(ArgumentSlot slot) => slot.Location is ArgumentLocation.Register or ArgumentLocation.Stack;
 
@@ -30,7 +30,7 @@ public sealed record TraceArgumentCall(TracePosition FromPosition,
         _ => null
     };
 
-    public ulong? GetStackValue(int position)
+    internal ulong? GetStackValue(int position)
         => position >= ArgumentLayout.RegisterCount && position < IntegerSlots.Length ? IntegerSlots[position] : null;
 
     public ulong GetSlot(int index) => index >= 0 && index < IntegerSlots.Length ? IntegerSlots[index] : 0;

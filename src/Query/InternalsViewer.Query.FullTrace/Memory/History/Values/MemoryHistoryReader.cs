@@ -9,7 +9,7 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
 
     public EngineLayout Layout => store.Layout;
 
-    private Dictionary<int, (MemoryHistoryImage Image, int WriteCount, bool[] IsRead)> Images { get; } = [];
+    private Dictionary<int, (MemoryHistoryImage Image, int WriteCount, List<(int Offset, int End)> Reads)> Images { get; } = [];
 
     private Dictionary<ulong, int> Blocks { get; } = [];
 
@@ -22,13 +22,13 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
             return 0;
         }
 
-        var (image, _, isRead) = GetImage(block);
+        var (image, _, reads) = GetImage(block);
 
         var offset = (int)(address - store.Blocks[block].Address);
 
         var available = Math.Min(destination.Length, image.Data.Length - offset);
 
-        isRead.AsSpan(offset, available).Fill(true);
+        AddRead(reads, offset, available);
 
         var unknown = image.Known.AsSpan(offset, available).IndexOf(false);
 
@@ -39,7 +39,7 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
         return count;
     }
 
-    public int GetBlock(ulong address)
+    internal int GetBlock(ulong address)
     {
         if (!Blocks.TryGetValue(address, out var block))
         {
@@ -51,7 +51,7 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
         return block;
     }
 
-    public bool HasChanged(TracePosition position)
+    internal bool HasChanged(TracePosition position)
     {
         foreach (var (block, read) in Images)
         {
@@ -63,7 +63,7 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
             var count = store.GetWriteCount(block, position);
 
             if (count != read.WriteCount
-                && IsAnyWritten(store.GetWrites(block), read.IsRead, Math.Min(count, read.WriteCount), Math.Max(count, read.WriteCount)))
+                && IsAnyWritten(store.GetWrites(block), read.Reads, Math.Min(count, read.WriteCount), Math.Max(count, read.WriteCount)))
             {
                 return true;
             }
@@ -72,13 +72,37 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
         return false;
     }
 
-    private static bool IsAnyWritten(IReadOnlyList<MemoryHistoryWrite> writes, bool[] isRead, int from, int to)
+    private static void AddRead(List<(int Offset, int End)> reads, int offset, int length)
+    {
+        if (length <= 0)
+        {
+            return;
+        }
+
+        var end = offset + length;
+
+        if (reads.Count > 0 && reads[^1] is var last && offset <= last.End && last.Offset <= end)
+        {
+            reads[^1] = (Math.Min(last.Offset, offset), Math.Max(last.End, end));
+
+            return;
+        }
+
+        reads.Add((offset, end));
+    }
+
+    private static bool IsAnyWritten(IReadOnlyList<MemoryHistoryWrite> writes, List<(int Offset, int End)> reads, int from, int to)
     {
         for (var index = from; index < to; index++)
         {
-            if (isRead.AsSpan(writes[index].Offset, writes[index].Length).Contains(true))
+            var write = writes[index];
+
+            foreach (var read in reads)
             {
-                return true;
+                if (write.Offset < read.End && read.Offset < write.Offset + write.Length)
+                {
+                    return true;
+                }
             }
         }
 
@@ -92,7 +116,7 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
         return (store.GetImage(block, count - 1), count);
     }
 
-    private (MemoryHistoryImage Image, int WriteCount, bool[] IsRead) GetImage(int block)
+    private (MemoryHistoryImage Image, int WriteCount, List<(int Offset, int End)> Reads) GetImage(int block)
     {
         if (Images.TryGetValue(block, out var read))
         {
@@ -101,7 +125,7 @@ public sealed class MemoryHistoryReader(MemoryHistoryStore store, TracePosition 
 
         var (image, count) = images?.Get(block, Position) ?? GetStoreImage(block);
 
-        read = (image, count, new bool[image.Data.Length]);
+        read = (image, count, []);
 
         Images[block] = read;
 

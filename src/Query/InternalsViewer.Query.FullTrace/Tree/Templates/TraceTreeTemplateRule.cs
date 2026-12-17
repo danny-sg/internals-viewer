@@ -11,7 +11,7 @@ public sealed record TraceTreeTemplateRule(TraceTreeTemplateRuleType RuleType, G
         ? $"{RuleType.GetDescription()}{DefinitionFile.Separator}{Class.Text}"
         : $"{RuleType.GetDescription()}{DefinitionFile.Separator}{Class.Text}{DefinitionFile.Separator}{Field}";
 
-    public bool Matches(IReadOnlyList<string> classes)
+    internal bool Matches(IReadOnlyList<string> classes)
     {
         foreach (var className in classes)
         {

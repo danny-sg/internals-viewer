@@ -42,7 +42,7 @@ public sealed partial class MemoryHistoryStore
 
     public IReadOnlyList<MemoryHistoryBlock> Blocks { get; }
 
-    public int WriteCount => Writes.Count;
+    internal int WriteCount => Writes.Count;
 
     public int ReadCount => Reads.Count;
 
@@ -68,9 +68,9 @@ public sealed partial class MemoryHistoryStore
 
     private AddressOrder StackAddresses => field ??= GetAddressOrder(isStack: true);
 
-    public (ulong FirstElement, uint Count)? GetArray(int block) => GetArray(block, ArrayCountSize);
+    internal (ulong FirstElement, uint Count)? GetArray(int block) => GetArray(block, ArrayCountSize);
 
-    public (ulong FirstElement, uint Count)? GetPaddedArray(int block) => GetArray(block, PaddedArrayCountSize);
+    internal (ulong FirstElement, uint Count)? GetPaddedArray(int block) => GetArray(block, PaddedArrayCountSize);
 
     public IReadOnlyList<MemoryHistoryWrite> GetWrites(int block)
         => block >= 0 && block < BlockArray.Length
@@ -112,7 +112,7 @@ public sealed partial class MemoryHistoryStore
         return new TracePoint(read.Position, GetInstructions(read.SpanId, read.Position));
     }
 
-    public byte[] GetBytes(MemoryHistoryWrite write)
+    internal byte[] GetBytes(MemoryHistoryWrite write)
     {
         var bytes = new byte[write.Length];
 
@@ -121,7 +121,7 @@ public sealed partial class MemoryHistoryStore
         return bytes;
     }
 
-    public void CopyBytes(MemoryHistoryWrite write, int start, Span<byte> destination)
+    internal void CopyBytes(MemoryHistoryWrite write, int start, Span<byte> destination)
         => Writes.CopyBytes(write.Index, start, destination);
 
     public void Apply(MemoryHistoryWrite write, Span<byte> data, Span<bool> known)
@@ -131,10 +131,10 @@ public sealed partial class MemoryHistoryStore
         known.Slice(write.Offset, write.Length).Fill(true);
     }
 
-    public TracePoint GetPoint(uint thread, TracePosition position)
+    internal TracePoint GetPoint(uint thread, TracePosition position)
         => new(position, Timeline?.GetInnermostSpan(thread, position) is { } span ? Timeline.GetInstructions(span, position) : 0);
 
-    public int GetReplayNodeIndex(uint thread, TracePosition position)
+    internal int GetReplayNodeIndex(uint thread, TracePosition position)
         => Timeline?.GetInnermostSpan(thread, position) is { } span ? span.ReplayNodeIndex : -1;
 
     public TracePoint GetPoint(int index)
@@ -160,7 +160,7 @@ public sealed partial class MemoryHistoryStore
         return image;
     }
 
-    public int Advance(int block, MemoryHistoryImage image, int writeCount, TracePosition position)
+    internal int Advance(int block, MemoryHistoryImage image, int writeCount, TracePosition position)
     {
         using var writes = GetBlockWrites(block);
 
@@ -176,7 +176,7 @@ public sealed partial class MemoryHistoryStore
         return index;
     }
 
-    public int[] GetLastWrites(int block, int writeIndex)
+    internal int[] GetLastWrites(int block, int writeIndex)
     {
         var lastWrites = new int[BlockArray[block].Size];
 
@@ -231,7 +231,7 @@ public sealed partial class MemoryHistoryStore
             ? new ArraySegment<MemoryHistoryInstance>(Instances, BlockArray[block].FirstInstance, BlockArray[block].InstanceCount)
             : ArraySegment<MemoryHistoryInstance>.Empty;
 
-    public int GetInstance(int block, TracePosition position)
+    internal int GetInstance(int block, TracePosition position)
     {
         ReadOnlySpan<MemoryHistoryInstance> instances = Instances.AsSpan(BlockArray[block].FirstInstance, BlockArray[block].InstanceCount);
 
@@ -240,12 +240,12 @@ public sealed partial class MemoryHistoryStore
         return index >= 0 && position < instances[index].ToPosition ? index : -1;
     }
 
-    public TracePosition? GetInstanceEnd(int block, TracePosition position)
+    internal TracePosition? GetInstanceEnd(int block, TracePosition position)
         => GetInstance(block, position) is >= 0 and var instance
             ? Instances[BlockArray[block].FirstInstance + instance].ToPosition
             : null;
 
-    public bool TryGetWrittenValue(MemoryHistoryWrite write, int offset, out uint value)
+    internal bool TryGetWrittenValue(MemoryHistoryWrite write, int offset, out uint value)
     {
         var start = offset - write.Offset;
 
@@ -263,7 +263,7 @@ public sealed partial class MemoryHistoryStore
 
     public MemoryHistoryWrite GetWrite(int index) => GetWrite(index, Writes[index]);
 
-    public bool IsChanged(int block, int offset, int length) => GetChanges(block, offset, length, null, true).Any();
+    internal bool IsChanged(int block, int offset, int length) => GetChanges(block, offset, length, null, true).Any();
 
     public IEnumerable<MemoryHistoryWrite> GetChanges(int block, int offset, int length, TracePosition? position, bool isNext)
     {
@@ -291,7 +291,7 @@ public sealed partial class MemoryHistoryStore
         }
     }
 
-    public IEnumerable<MemoryHistoryWrite> GetWrites(int block, int offset, int length, TracePosition from, TracePosition to)
+    internal IEnumerable<MemoryHistoryWrite> GetWrites(int block, int offset, int length, TracePosition from, TracePosition to)
     {
         if (block < 0 || block >= BlockArray.Length)
         {
@@ -313,11 +313,11 @@ public sealed partial class MemoryHistoryStore
         }
     }
 
-    public List<(TracePosition Position, byte[]? Value)> GetRangeValues(int block,
-                                                                       int offset,
-                                                                       int length,
-                                                                       TracePosition from,
-                                                                       TracePosition to)
+    internal List<(TracePosition Position, byte[]? Value)> GetRangeValues(int block,
+                                                                         int offset,
+                                                                         int length,
+                                                                         TracePosition from,
+                                                                         TracePosition to)
     {
         if (block < 0 || block >= BlockArray.Length)
         {
@@ -378,7 +378,7 @@ public sealed partial class MemoryHistoryStore
         return values;
     }
 
-    public string? GetWriterSymbol(MemoryHistoryWrite write) => Timeline?.GetNode(write.ReplayNodeIndex)?.Symbol;
+    internal string? GetWriterSymbol(MemoryHistoryWrite write) => Timeline?.GetNode(write.ReplayNodeIndex)?.Symbol;
 
     public (int First, int Count) GetChangedWriteRange(int block, TracePosition from, TracePosition to)
     {
@@ -404,10 +404,10 @@ public sealed partial class MemoryHistoryStore
     public (int Offset, int Length) GetChangedExtent(MemoryHistoryWrite write)
         => (write.Offset, write.Type == MemoryHistoryAccessType.Changed ? write.Length : 0);
 
-    public TracePosition GetCreatedPosition(int block)
+    internal TracePosition GetCreatedPosition(int block)
         => BlockArray[block] is { IsInline: true, WriteCount: > 0 } inline ? Writes[inline.FirstWrite].Position : BlockArray[block].FromPosition;
 
-    public TracePosition GetFirstWrite(int block, int offset)
+    internal TracePosition GetFirstWrite(int block, int offset)
     {
         var found = TracePosition.Unknown;
 
@@ -428,7 +428,7 @@ public sealed partial class MemoryHistoryStore
     public bool IsCreatedWithin(int block, TracePosition from, TracePosition to)
         => GetCreatedPosition(block) is var created && from <= created && created <= to;
 
-    public CallTreeNode? GetAllocatingCall(int block, TraceTimeline timeline)
+    internal CallTreeNode? GetAllocatingCall(int block, TraceTimeline timeline)
         => timeline.GetNode(BlockArray[block].ReplayNodeIndex)?.GetAncestors().FirstOrDefault(n => !AllocationFunction.IsAllocatorFrame(n.Frame));
 
     internal MemoryHistoryStore WithLayout(EngineLayout layout)
@@ -587,12 +587,12 @@ public sealed partial class MemoryHistoryStore
 
         public MemoryHistoryAccessEntry this[int index] => Window.Entries[Load(index)];
 
-        public ReadOnlySpan<byte> GetBytes(int index) => Window.GetBytes(Load(index));
+        internal ReadOnlySpan<byte> GetBytes(int index) => Window.GetBytes(Load(index));
 
-        public int GetFirstAtOrAfter(TracePosition position, int from = 0)
+        internal int GetFirstAtOrAfter(TracePosition position, int from = 0)
             => Table.GetLowerBound(First + from, First + Length, position, strict: false) - First;
 
-        public int GetFirstAfter(TracePosition position, int from = 0)
+        internal int GetFirstAfter(TracePosition position, int from = 0)
             => Table.GetLowerBound(First + from, First + Length, position, strict: true) - First;
 
         public void Dispose() => Table.ReturnWindow(Window);

@@ -9,19 +9,19 @@ public sealed class PlanOutputStage(ulong reference, int depth, int consumer)
 
     public int Depth { get; } = depth;
 
-    public int Consumer { get; } = consumer;
+    internal int Consumer { get; } = consumer;
 
-    public ulong PlanObject { get; internal set; }
+    internal ulong PlanObject { get; set; }
 
     public ulong Iterator { get; internal set; }
 
     public PlanOutputStageType Type { get; internal set; }
 
-    public string? ReferenceClass { get; internal set; }
+    internal string? ReferenceClass { get; set; }
 
     public ulong Address { get; internal set; }
 
-    public SqlTypeInfo? ColumnType { get; internal set; }
+    internal SqlTypeInfo? ColumnType { get; set; }
 
     internal PlanOutputValueSource? Value { get; set; }
 

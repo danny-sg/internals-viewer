@@ -4,5 +4,5 @@ namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 
 public readonly record struct PlanOutputColumn(ulong Reference, ulong Producer, SqlTypeInfo Type)
 {
-    public int ProducerNodeId { get; init; } = -1;
+    internal int ProducerNodeId { get; init; } = -1;
 }

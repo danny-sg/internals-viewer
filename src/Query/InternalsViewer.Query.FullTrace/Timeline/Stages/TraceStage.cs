@@ -13,9 +13,9 @@ public sealed record TraceStage(string Name, CallTreeNode Node, uint ThreadId, T
 
     public bool IsSection { get; init; }
 
-    public bool IsUnit => Role != TraceStageRole.None;
+    internal bool IsUnit => Role != TraceStageRole.None;
 
-    public static string CompilationType => TraceTreeDefinition.Default.StageType;
+    internal static string CompilationType => TraceTreeDefinition.Default.StageType;
 
     public static IReadOnlyList<TraceStage> Build(TraceTimeline timeline, TraceStore store, string? type = null)
         => Build(timeline, store, TraceStageDefinition.GetGroup(type ?? CompilationType));

@@ -25,7 +25,7 @@ public sealed class MemoryHistoryLabelResolver
 
     public const string IteratorObject = "Iterator";
 
-    public const string BufferObject = "BUF";
+    internal const string BufferObject = "BUF";
 
     private const string StringObject = "String";
 
@@ -150,7 +150,7 @@ public sealed class MemoryHistoryLabelResolver
 
     public string? GetPointerDetail(ulong address) => IteratorText.GetDetail(Iterators.GetValueOrDefault(address));
 
-    public string? GetPointerDescription(ulong pointer, TracePosition position)
+    internal string? GetPointerDescription(ulong pointer, TracePosition position)
     {
         if (pointer == 0)
         {

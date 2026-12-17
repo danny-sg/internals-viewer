@@ -7,7 +7,7 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
 
-public static class TraceExecutorReader
+internal static class TraceExecutorReader
 {
     public const string ExecutorClass = "CEsExec";
 

@@ -11,17 +11,17 @@ public readonly struct Symbol
         Index = index;
     }
 
-    public uint Rva => Table.GetRva(Index);
+    internal uint Rva => Table.GetRva(Index);
 
-    public bool IsFunction => Table.IsFunction(Index);
+    internal bool IsFunction => Table.IsFunction(Index);
 
     public FunctionType? FunctionType => Table.GetFunctionType(Index);
 
     public string Name => Table.GetName(Index);
 
-    public string ClassName => Table.GetClassName(Index);
+    internal string ClassName => Table.GetClassName(Index);
 
-    public string MethodName => Table.GetSeparator(Index) is > 0 and var separator ? Name[(separator + 2)..] : Name;
+    internal string MethodName => Table.GetSeparator(Index) is > 0 and var separator ? Name[(separator + 2)..] : Name;
 
     public string Signature => Table.GetSignature(Index);
 

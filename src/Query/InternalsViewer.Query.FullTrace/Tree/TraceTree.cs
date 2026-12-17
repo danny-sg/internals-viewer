@@ -60,19 +60,19 @@ public sealed partial class TraceTree
 
     }
 
-    public uint ThreadId { get; }
+    internal uint ThreadId { get; }
 
     public TracePosition FromPosition { get; }
 
     public TracePosition ToPosition { get; }
 
-    public TracePoint? RunPoint => RowPoints.Count > 0 ? RowPoints[0] : null;
+    internal TracePoint? RunPoint => RowPoints.Count > 0 ? RowPoints[0] : null;
 
     public IReadOnlyList<TracePoint> RowPoints { get; }
 
     public IReadOnlyList<TraceStage> Stages { get; }
 
-    public IReadOnlyList<TraceTreeObject> Objects { get; }
+    internal IReadOnlyList<TraceTreeObject> Objects { get; }
 
     public IReadOnlyList<TraceTreeChange> Changes { get; }
 
@@ -81,6 +81,8 @@ public sealed partial class TraceTree
     internal MemoryHistoryStore Store { get; }
 
     private ConcurrentDictionary<(ulong Owner, string ClassName), TracePageProbe[]> Probes { get; } = new();
+
+    private ConcurrentDictionary<(ulong Owner, string ClassName), TraceTreeStackCall[]> CallReturns { get; } = new();
 
     internal MemoryHistoryLabelResolver Labels => field ??= new MemoryHistoryLabelResolver(Store, null, 0);
 
@@ -220,7 +222,7 @@ public sealed partial class TraceTree
         return position is { } at ? runs.Find(t => at <= t.ToPosition) ?? runs.LastOrDefault() : runs.FirstOrDefault();
     }
 
-    public bool IsUnit(int stage) => Stages[stage].IsUnit;
+    internal bool IsUnit(int stage) => Stages[stage].IsUnit;
 
     public TraceTreeDirection GetDirection(int root)
         => Definition.GetDirection(root == AllStages ? null : Stages[root].Name);
@@ -242,7 +244,7 @@ public sealed partial class TraceTree
         return found;
     }
 
-    public int GetUnit(TracePosition position)
+    internal int GetUnit(TracePosition position)
     {
         var found = NoStage;
 
@@ -270,7 +272,7 @@ public sealed partial class TraceTree
         return found < 0 && Stages.Count > 0 ? 0 : found;
     }
 
-    public bool IsWithin(int stage, int root)
+    internal bool IsWithin(int stage, int root)
     {
         if (root == AllStages)
         {
@@ -308,7 +310,7 @@ public sealed partial class TraceTree
         return Stages[stage].Span.To;
     }
 
-    public int GetLatestStage(TracePosition position)
+    internal int GetLatestStage(TracePosition position)
     {
         if (GetStage(position) is >= 0 and var stage)
         {
@@ -328,7 +330,7 @@ public sealed partial class TraceTree
         return latest < 0 && Stages.Count > 0 ? 0 : latest;
     }
 
-    public TracePosition Clamp(TracePosition position)
+    internal TracePosition Clamp(TracePosition position)
         => position < FromPosition ? FromPosition : position > ToPosition ? ToPosition : position;
 
     public TracePosition Clamp(TracePosition position, int root)
@@ -466,7 +468,7 @@ public sealed partial class TraceTree
     public List<TraceTreeCallChoice> GetCallChoices(string className)
         => [.. GetCallFields(className).Select(c => GetCallChoice(c.Field, c.Function))];
 
-    public string GetParameterName(string function, string parameter)
+    internal string GetParameterName(string function, string parameter)
     {
         ClearStaleCaches();
 
@@ -504,6 +506,12 @@ public sealed partial class TraceTree
 
     internal TracePageProbe[] GetProbes(ulong owner, string className)
         => Probes.GetOrAdd((owner, className), k => ReadProbes(k.Owner, k.ClassName));
+
+    internal TraceTreeStackCall[] GetCallReturns(ulong owner, string className)
+        => CallReturns.GetOrAdd((owner, className), k => ReadCallReturns(k.Owner, k.ClassName));
+
+    public bool IsCallReturned(TraceTreeFrameWatch frame, TracePosition after, TracePosition to)
+        => frame.CallReturnClass is { } className && frame.Owners.Exists(o => IsCallReturned(GetCallReturns(o, className), after, to));
 
     public TraceTreeStackCall? GetNearestCall(ulong address, string className, TracePosition at)
     {
@@ -622,6 +630,29 @@ public sealed partial class TraceTree
 
         return [.. probes.DistinctBy(p => p.Point.Position).OrderBy(p => p.Point.Position)];
     }
+
+    private TraceTreeStackCall[] ReadCallReturns(ulong owner, string className)
+    {
+        if (owner == 0)
+        {
+            return [];
+        }
+
+        var classes = GetRuleClasses(className);
+
+        return [.. Repository.CallMap
+                             .GetClassCalls(className, c => IsCallOn(c, className, classes))
+                             .Where(c => IsCallOnOwner(c, owner) && HasReturn(c))
+                             .OrderBy(c => c.Span.To.Position)];
+    }
+
+    private static bool IsCallReturned(TraceTreeStackCall[] calls, TracePosition after, TracePosition to)
+        => SortedSearch.FirstAfter(calls, after, static c => c.Span.To.Position) is var next
+           && next < calls.Length
+           && calls[next].Span.To.Position <= to;
+
+    private bool HasReturn(TraceTreeStackCall call)
+        => call.Function.Length > 0 && Repository.CallMap.GetParameters(call.Function).Contains(TraceCallArgumentReader.ReturnParameter);
 
     private HashSet<(int ReplayNodeIndex, TracePosition From)> GetProbeClaims(ulong owner, GlobPattern function)
         => [.. Definition.GetProbeClasses(function)

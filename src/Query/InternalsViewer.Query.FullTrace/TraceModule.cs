@@ -19,13 +19,13 @@ internal sealed record TraceModule
 
     public string Path { get; init; }
 
-    public ulong StartAddress { get; init; }
+    internal ulong StartAddress { get; init; }
 
     public ulong Size { get; init; }
 
-    public FrameModule Identity { get; init; }
+    internal FrameModule Identity { get; init; }
 
-    public Version? ProductVersion { get; init; }
+    internal Version? ProductVersion { get; init; }
 
     public string Name => Identity.Name;
 

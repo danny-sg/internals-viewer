@@ -5,15 +5,15 @@ namespace InternalsViewer.Query.FullTrace.Calls.Values;
 
 public sealed class TraceValueSearch(TraceCallStore store)
 {
-    public Task<IReadOnlyList<TraceValueUse>> GetValueUsesAsync(ulong value,
-                                                                CancellationToken cancellationToken,
-                                                                Func<CallTreeNode?, bool>? include = null)
+    internal Task<IReadOnlyList<TraceValueUse>> GetValueUsesAsync(ulong value,
+                                                                  CancellationToken cancellationToken,
+                                                                  Func<CallTreeNode?, bool>? include = null)
         => Task.Run<IReadOnlyList<TraceValueUse>>(() => GetValueUses(value, include, cancellationToken), cancellationToken);
 
-    public Task<List<TraceValueCall>> GetTraceValueCallsAsync(TraceValueUse use,
-                                                                       ulong value,
-                                                                       CancellationToken cancellationToken,
-                                                                       Func<CallTreeNode?, bool>? include = null)
+    internal Task<List<TraceValueCall>> GetTraceValueCallsAsync(TraceValueUse use,
+                                                                         ulong value,
+                                                                         CancellationToken cancellationToken,
+                                                                         Func<CallTreeNode?, bool>? include = null)
         => Task.Run(() => GetTraceValueCalls(use, value, include, cancellationToken), cancellationToken);
 
     private List<TraceValueUse> GetValueUses(ulong value, Func<CallTreeNode?, bool>? include, CancellationToken cancellationToken)

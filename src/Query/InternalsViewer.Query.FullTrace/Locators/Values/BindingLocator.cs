@@ -7,7 +7,7 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Locators.Values;
 
-public readonly record struct BindingLocator(Locator Locator)
+internal readonly record struct BindingLocator(Locator Locator)
 {
     public const int MaximumBindings = 64;
 

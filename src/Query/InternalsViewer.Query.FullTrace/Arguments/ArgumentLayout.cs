@@ -50,17 +50,17 @@ public sealed record ArgumentLayout(IReadOnlyList<ArgumentSlot> Slots, string? R
 {
     public const int RegisterCount = 4;
 
-    public const int CapturedSlotCount = 16;
+    internal const int CapturedSlotCount = 16;
 
     public const int ReturnArgumentSlot = CapturedSlotCount;
 
-    public const int HomeSpaceSize = RegisterCount * sizeof(ulong);
+    internal const int HomeSpaceSize = RegisterCount * sizeof(ulong);
 
-    public const int StackArgumentOffset = sizeof(ulong) + HomeSpaceSize;
+    internal const int StackArgumentOffset = sizeof(ulong) + HomeSpaceSize;
 
-    public const string ThisRegisterName = "RCX";
+    internal const string ThisRegisterName = "RCX";
 
-    public const string ReturnRegisterName = "RAX";
+    internal const string ReturnRegisterName = "RAX";
 
     public const string ReturnBuffer = "Return Buffer";
 
@@ -106,10 +106,10 @@ public sealed record ArgumentLayout(IReadOnlyList<ArgumentSlot> Slots, string? R
         return new ArgumentLayout(slots, signature.ReturnType);
     }
 
-    public static string GetStackLocation(int position)
+    internal static string GetStackLocation(int position)
         => position is >= RegisterCount and < CapturedSlotCount ? StackLocations[position] : FormatStackLocation(position);
 
-    public bool IsDeclared(string location)
+    internal bool IsDeclared(string location)
     {
         if (location == ReturnRegisterName)
         {

@@ -89,17 +89,17 @@ public sealed class MemoryFieldFormat
 
     public int Length { get; }
 
-    public bool IsId => Segments is [{ Placeholder.Converter: HoBtConverter or ObjectConverter }];
+    internal bool IsId => Segments is [{ Placeholder.Converter: HoBtConverter or ObjectConverter }];
 
-    public bool IsHoBtId => Segments is [{ Placeholder.Converter: HoBtConverter }];
+    internal bool IsHoBtId => Segments is [{ Placeholder.Converter: HoBtConverter }];
 
-    public bool IsPage => Segments is [{ Placeholder.Converter: PageConverter }];
+    internal bool IsPage => Segments is [{ Placeholder.Converter: PageConverter }];
 
     private List<Segment> Segments { get; }
 
-    public static bool IsFormat(string fieldType) => fieldType.Contains(Start);
+    internal static bool IsFormat(string fieldType) => fieldType.Contains(Start);
 
-    public static MemoryFieldFormat Parse(string text)
+    internal static MemoryFieldFormat Parse(string text)
     {
         var segments = new List<Segment>();
 
@@ -166,7 +166,7 @@ public sealed class MemoryFieldFormat
         return new MemoryFieldFormat(text, segments);
     }
 
-    public string GetText(EngineLayout layout, ulong value, SchemaProvider? schema = null)
+    internal string GetText(EngineLayout layout, ulong value, SchemaProvider? schema = null)
     {
         var text = new StringBuilder();
 
@@ -175,12 +175,12 @@ public sealed class MemoryFieldFormat
         return text.ToString();
     }
 
-    public (string Id, string? Name)? GetId(ulong value, SchemaProvider? schema)
+    internal (string Id, string? Name)? GetId(ulong value, SchemaProvider? schema)
         => Segments is [{ Placeholder: { Converter: HoBtConverter or ObjectConverter } placeholder }]
             ? (placeholder.GetId(value), placeholder.GetName(value, schema))
             : null;
 
-    public PageAddress? GetPage(ulong value)
+    internal PageAddress? GetPage(ulong value)
         => Segments is [{ Placeholder: { Converter: PageConverter } placeholder }] ? ToPage((ulong)placeholder.Read(value)) : null;
 
     private static PageAddress ToPage(ulong value) => PageAddressParser.Parse(BitConverter.GetBytes(value));
@@ -335,7 +335,7 @@ public sealed class MemoryFieldFormat
 
     private sealed record Placeholder(int Offset, string Reader, string? Converter, string? Argument, Type? EnumType)
     {
-        public IReadOnlyDictionary<long, string>? Names { get; init; }
+        internal IReadOnlyDictionary<long, string>? Names { get; init; }
 
         private bool IsSigned => Reader is "sbyte" or "short" or "int" or "long";
 
@@ -358,7 +358,7 @@ public sealed class MemoryFieldFormat
             };
         }
 
-        public string GetText(EngineLayout layout, ulong value, SchemaProvider? schema)
+        internal string GetText(EngineLayout layout, ulong value, SchemaProvider? schema)
         {
             var number = Read(value);
 
@@ -387,9 +387,9 @@ public sealed class MemoryFieldFormat
             };
         }
 
-        public string GetId(ulong value) => Converter == HoBtConverter ? $"{(ulong)Read(value)}" : $"{Read(value)}";
+        internal string GetId(ulong value) => Converter == HoBtConverter ? $"{(ulong)Read(value)}" : $"{Read(value)}";
 
-        public string? GetName(ulong value, SchemaProvider? schema) => Converter switch
+        internal string? GetName(ulong value, SchemaProvider? schema) => Converter switch
         {
             HoBtConverter => schema?.GetHoBt(Read(value))?.DisplayName,
             ObjectConverter => schema?.GetObjectName((int)Read(value)),

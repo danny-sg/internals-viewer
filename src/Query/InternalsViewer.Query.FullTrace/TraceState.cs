@@ -37,7 +37,7 @@ public sealed class TraceState : ITraceMemoryReader
                : null)
            ?? GetVtableClass(address);
 
-    public string? GetVtableClass(ulong address)
+    internal string? GetVtableClass(ulong address)
         => Memory.TryRead(address, out ulong vtable) && vtable != 0 ? Trace.Repository.GetVtableClassName(vtable) : null;
 
     public List<ulong>? GetArray(ulong address, int maximumCount)
@@ -63,17 +63,17 @@ public sealed class TraceState : ITraceMemoryReader
         return values;
     }
 
-    public RowIdentifier? GetFrameRow(ulong address)
+    internal RowIdentifier? GetFrameRow(ulong address)
         => Trace.BufferPool.GetFrameReference(address, Position) is { } reference
            && Trace.BufferPool.GetPageLayout(reference.Page, reference.DatabaseId)?.GetSlot(reference.Offset) is { } slot
             ? new RowIdentifier(reference.Page, (ushort)slot)
             : null;
 
-    public string? GetRecordText(ulong address)
+    internal string? GetRecordText(ulong address)
         => (GetFrameRow(address) is { } row ? RowIdentifierText.GetText(row) : null)
            ?? WorkfilePageReader.GetRecordText(Trace.MemoryHistory, address, Position);
 
-    public string? GetBufferRecordText(ulong buffer, int slot)
+    internal string? GetBufferRecordText(ulong buffer, int slot)
         => slot >= 0 && Trace.BufferPool.GetReference(buffer, Position) is { IsBuffer: true } reference
             ? RowIdentifierText.GetText(reference.Page, slot)
             : null;

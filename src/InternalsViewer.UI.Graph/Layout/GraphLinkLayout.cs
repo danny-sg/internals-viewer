@@ -381,7 +381,7 @@ internal sealed class GraphLinkLayout
     {
         var (source, target) = (Tree.ById[link.Source], Tree.ById[link.Target]);
 
-        var isLeftExitOnly = Tree.IsLeftRight && IsLeftRow(source.Node, link.Row);
+        var isLeftExitOnly = Tree.IsLeftRight && (IsLeftRow(source.Node, link.Row) || Tree.IsLeavingSplit(source, target));
 
         var isRightExitOnly = Tree.IsLeftRight && !isLeftExitOnly && (source.IsOwned || IsRightRow(source.Node, link.Row));
 

@@ -22,6 +22,8 @@ internal sealed class GraphLayoutTree
             ById[node.Node.Id] = node;
         }
 
+        var parents = new List<(GraphLayoutNode Node, GraphLayoutNode Parent)>();
+
         for (var index = 0; index < items.Count; index++)
         {
             var node = Nodes[index];
@@ -29,6 +31,8 @@ internal sealed class GraphLayoutTree
             if (ById.TryGetValue(items[index].Parent, out var parent) && parent != node)
             {
                 parent.Children.Add(node);
+
+                parents.Add((node, parent));
 
                 node.IsShared = isLeftRight
                                 && node is { IsOwned: false, Node.Container: { } container }
@@ -65,6 +69,8 @@ internal sealed class GraphLayoutTree
                 (node.Node.IsPinned ? BandRoots : Roots).Add(node);
             }
         }
+
+        DropBelowSplits(parents);
     }
 
     public bool IsLeftRight { get; }
@@ -85,12 +91,48 @@ internal sealed class GraphLayoutTree
 
     public List<(long Left, long Right)> Splits { get; } = [];
 
+    public List<GraphLink> DroppedLinks { get; } = [];
+
+    public bool IsLeavingSplit(GraphLayoutNode source, GraphLayoutNode target)
+        => source.Container is { } container
+           && Splits.Exists(s => s.Left == container && target.Container != s.Left && target.Container != s.Right);
+
     public bool IsLaneLink(GraphLink link)
         => link.Label is null
            && ById.TryGetValue(link.Target, out var target)
            && target.Node.IsPinned
            && ById.TryGetValue(link.Source, out var source)
            && !source.Node.IsPinned;
+
+    private void DropBelowSplits(List<(GraphLayoutNode Node, GraphLayoutNode Parent)> parents)
+    {
+        var lefts = Splits.Select(s => s.Left).ToHashSet();
+
+        foreach (var (node, parent) in parents)
+        {
+            if (node is not { Placement: GraphPlacement.Side, Container: null, IsRight: false }
+                || parent.Node.Container is not { } container
+                || !lefts.Contains(container)
+                || !ById.TryGetValue(container, out var root))
+            {
+                continue;
+            }
+
+            parent.Children.Remove(node);
+
+            root.Children.Add(node);
+
+            node.DroppedLink = new GraphLink(parent.Node.Id, node.Row, node.Node.Id);
+
+            node.Row = -1;
+
+            node.IsRightRow = false;
+
+            node.Placement = GraphPlacement.Below;
+
+            DroppedLinks.Add(node.DroppedLink.Value);
+        }
+    }
 
     private static bool IsSplit(GraphItem item, GraphLayoutNode parent)
         => item is { BoxPosition: GraphBoxPosition.Split, IsOwned: false, Row: >= 0 }

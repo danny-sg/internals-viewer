@@ -867,7 +867,7 @@ internal sealed class GraphRouter(IReadOnlyList<GraphNode> nodes,
 
         foreach (var (id, area) in ContainerAreas)
         {
-            if ((id != from || id != to) && !IsPartner(id, from) && !IsPartner(id, to))
+            if (!IsSameArea(id, from) || !IsSameArea(id, to))
             {
                 obstacles.Add(area);
             }

@@ -58,4 +58,35 @@ public class MemoryHistoryReaderTests
 
         Assert.Equal((false, true), (reader.HasChanged(At(3)), reader.HasChanged(At(7))));
     }
+
+    [Fact]
+    public void Has_Not_Changed_When_Only_The_Bytes_Between_Two_Reads_Were_Written()
+    {
+        var store = Build([Block(Owned, 0x10)],
+                          [(2, Owned, [1, 2, 3, 4, 5, 6, 7, 8, 9]), (4, Owned + 4, [7, 7, 7, 7]), (6, Owned + 8, [5])]);
+
+        var reader = new MemoryHistoryReader(store, At(3));
+
+        reader.Read(Owned, new byte[4]);
+
+        reader.Read(Owned + 8, new byte[1]);
+
+        Assert.Equal((false, true), (reader.HasChanged(At(5)), reader.HasChanged(At(7))));
+    }
+
+    [Fact]
+    public void Reading_Through_An_Image_Cache_Does_Not_Copy_The_Block()
+    {
+        const int Size = 0x10000;
+
+        var store = Build([Block(Owned, Size)], [(2, Owned, [1, 2, 3, 4])]);
+
+        var images = MemoryHistoryImageCache.Forward(store);
+
+        var value = new byte[4];
+
+        var allocated = AllocationHelper.GetAllocatedBytes(() => new MemoryHistoryReader(store, At(3), images).Read(Owned, value));
+
+        Assert.True(allocated < Size, $"Allocated {allocated} bytes");
+    }
 }

@@ -14,7 +14,7 @@ internal sealed class GraphLayoutNode(GraphLayoutTree tree, GraphItem item)
 
     public GraphNode Node { get; } = item.Node;
 
-    public int Row { get; } = item.Row;
+    public int Row { get; set; } = item.Row;
 
     public bool IsOwned { get; } = item.IsOwned;
 
@@ -25,6 +25,10 @@ internal sealed class GraphLayoutNode(GraphLayoutTree tree, GraphItem item)
     public bool IsShared { get; set; }
 
     public bool IsRightRow { get; set; }
+
+    public GraphLink? DroppedLink { get; set; }
+
+    public bool IsDropped => DroppedLink is not null;
 
     public bool IsOnRight => IsRight || IsRightRow || (IsShared && Row >= 0);
 
@@ -342,7 +346,7 @@ internal sealed class GraphLayoutNode(GraphLayoutTree tree, GraphItem item)
     {
         foreach (var set in sets)
         {
-            if (set[0].Row == child.Row)
+            if (set[0].Row == child.Row && set[0].IsDropped == child.IsDropped)
             {
                 set.Add(child);
 

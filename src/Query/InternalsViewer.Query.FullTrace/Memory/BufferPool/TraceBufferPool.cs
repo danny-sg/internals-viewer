@@ -36,11 +36,11 @@ public sealed partial class TraceBufferPool
 
     private Dictionary<(PageAddress Page, ushort DatabaseId), PageData> Layouts { get; }
 
-    public bool IsBuffer(ulong address) => Array.BinarySearch(BufferStarts, address) >= 0;
+    internal bool IsBuffer(ulong address) => Array.BinarySearch(BufferStarts, address) >= 0;
 
     public PageData? GetPageLayout(PageAddress page, ushort databaseId) => Layouts.GetValueOrDefault((page, databaseId));
 
-    public TraceBufferReference? GetReference(ulong address, TracePosition position)
+    internal TraceBufferReference? GetReference(ulong address, TracePosition position)
         => GetFrameReference(address, position) ?? GetBufferReference(address, position);
 
     public List<TraceBufferPage> GetResidencies(ulong buffer)
@@ -57,7 +57,7 @@ public sealed partial class TraceBufferPool
         return residencies;
     }
 
-    public TraceBufferReference? GetFrameReference(ulong address, TracePosition position)
+    internal TraceBufferReference? GetFrameReference(ulong address, TracePosition position)
     {
         var frame = address - address % PageData.Size;
 
@@ -73,7 +73,7 @@ public sealed partial class TraceBufferPool
         return new TraceBufferReference(page.Page, page.DatabaseId, (int)(address - frame));
     }
 
-    public ulong? GetRecord(ulong buffer, int slot, TracePosition position)
+    internal ulong? GetRecord(ulong buffer, int slot, TracePosition position)
     {
         var index = SortedSearch.FirstAfter(Buffers, (buffer, position), GetBufferKey) - 1;
 

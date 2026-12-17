@@ -97,7 +97,7 @@ public sealed class TraceTickIndex
         return index >= 0 && RunningEnds[index].Position > position;
     }
 
-    public bool HasEndBetween(TracePosition after, TracePosition upTo, Func<byte, bool> include)
+    internal bool HasEndBetween(TracePosition after, TracePosition upTo, Func<byte, bool> include)
     {
         for (var index = SortedSearch.FirstAfter<TracePoint, TracePosition>(RunningEnds, after, static p => p.Position);
              index < Count && Froms[index].Position <= upTo;
@@ -114,7 +114,7 @@ public sealed class TraceTickIndex
         return false;
     }
 
-    public int CountEnded(byte value, TracePosition upTo)
+    internal int CountEnded(byte value, TracePosition upTo)
     {
         EndsByValue ??= Enumerable.Range(0, Count)
                                   .GroupBy(i => Entries[i].Value)
@@ -123,14 +123,14 @@ public sealed class TraceTickIndex
         return EndsByValue.TryGetValue(value, out var ends) ? SortedSearch.FirstAfter<TracePosition>(ends, upTo) : 0;
     }
 
-    public TraceTick? GetLatest(TracePosition position)
+    internal TraceTick? GetLatest(TracePosition position)
     {
         var index = SortedSearch.FirstAfter<TracePoint, TracePosition>(Froms, position, static p => p.Position) - 1;
 
         return index >= 0 ? Get(index) : null;
     }
 
-    public TraceTick? GetPrevious(TracePosition before, Func<byte, bool> include)
+    internal TraceTick? GetPrevious(TracePosition before, Func<byte, bool> include)
     {
         var start = SortedSearch.FirstAtOrAfter<TracePoint, TracePosition>(Froms, before, static p => p.Position);
 
@@ -145,9 +145,9 @@ public sealed class TraceTickIndex
         return null;
     }
 
-    public List<TraceTick> GetRunningTicks(TracePosition position) => GetLatestTicks(position, position, isRunning: true);
+    internal List<TraceTick> GetRunningTicks(TracePosition position) => GetLatestTicks(position, position, isRunning: true);
 
-    public List<TraceTick> GetEndedTicks(TracePosition after, TracePosition upTo) => GetLatestTicks(after, upTo, isRunning: false);
+    internal List<TraceTick> GetEndedTicks(TracePosition after, TracePosition upTo) => GetLatestTicks(after, upTo, isRunning: false);
 
     private List<TraceTick> GetLatestTicks(TracePosition after, TracePosition upTo, bool isRunning)
     {
@@ -178,7 +178,7 @@ public sealed class TraceTickIndex
 
     public double GetStart(TraceTimelineAxis axis, int index) => Scale.GetValue(Froms[index], axis);
 
-    public double GetEnd(TraceTimelineAxis axis, int index) => Scale.GetValue(Tos[index], axis);
+    internal double GetEnd(TraceTimelineAxis axis, int index) => Scale.GetValue(Tos[index], axis);
 
     public int GetFirstEndingFrom(TraceTimelineAxis axis, double value) => Scale.GetFirstAtOrAfter(RunningEnds, axis, value);
 

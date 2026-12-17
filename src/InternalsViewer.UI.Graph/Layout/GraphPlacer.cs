@@ -173,6 +173,11 @@ internal sealed class GraphPlacer(GraphLayoutTree tree, GraphSceneBuilder scene)
                     }
                 }
 
+                if (child.IsDropped)
+                {
+                    continue;
+                }
+
                 var target = child.Node;
 
                 if (target.HasContainerHeader)
@@ -234,7 +239,7 @@ internal sealed class GraphPlacer(GraphLayoutTree tree, GraphSceneBuilder scene)
                 bottom = aboveY;
             }
 
-            if (!isStraight)
+            if (!isStraight && !members[0].IsDropped)
             {
                 Scene.Lines.Add(new GraphLine(lane, fromY, lane, bottom));
             }

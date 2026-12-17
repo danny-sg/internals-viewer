@@ -43,7 +43,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
         }
     }
 
-    public void Measure(List<TraceTreeSnapshotNode> nodes)
+    internal void Measure(List<TraceTreeSnapshotNode> nodes)
     {
         Nodes = null;
 
@@ -75,7 +75,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
 
         Nodes ??= Order();
 
-        return [.. Nodes.Select(n => Copy(found.TryGetValue(n.Key, out var node) ? Fill(n, node) : n))];
+        return [.. Nodes.Select(n => found.TryGetValue(n.Key, out var node) ? Fill(n, node) : Copy(n))];
     }
 
     private void AddAliases(List<TraceTreeSnapshotNode> nodes, Dictionary<long, long> aliases, bool isMapping)
@@ -235,6 +235,9 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
             LinkRoles = node.LinkRoles,
             Properties = Fill(structure.Properties, node.Properties),
             Cells = Fill([.. structure.Cells], [.. node.Cells]),
+            EmptyFields = [.. structure.EmptyFields],
+            Links = [.. structure.Links],
+            Fills = [.. structure.Fills],
             IsEmpty = node.IsEmpty,
             IsCurrent = node.IsCurrent,
             CurrentList = node.CurrentList,
@@ -251,6 +254,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
             IsUpdated = node.IsUpdated,
             IdleRoot = node.IdleRoot,
             CurrentCallReturn = node.CurrentCallReturn,
+            CurrentCallWatch = node.CurrentCallWatch ?? structure.CurrentCallWatch,
             IdleFills = [.. node.IdleFills.Union(structure.Fills.Except(node.Fills))],
             Value = node.Value,
             ValueName = node.ValueName,
@@ -309,7 +313,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
 
         public string? Field => Node.Field;
 
-        public bool IsLive => Rank == 2;
+        internal bool IsLive => Rank == 2;
 
         public void Add(TraceTreeSnapshotNode added)
         {
@@ -367,7 +371,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
             Measure(added);
         }
 
-        public void Measure(TraceTreeSnapshotNode measured)
+        internal void Measure(TraceTreeSnapshotNode measured)
         {
             AddProperties(Properties, measured.Properties, false);
 
@@ -380,9 +384,9 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
             DetailLength = Math.Max(DetailLength, Math.Max(measured.MaximumDetailLength, detail));
         }
 
-        public bool IsLinkedThrough(string field, long except) => LinkFields.Any(l => l.Value == field && l.Key != except);
+        internal bool IsLinkedThrough(string field, long except) => LinkFields.Any(l => l.Value == field && l.Key != except);
 
-        public TraceTreeSnapshotNode GetNode(TraceTreeFields fields, HashSet<string> nodeFields)
+        internal TraceTreeSnapshotNode GetNode(TraceTreeFields fields, HashSet<string> nodeFields)
         {
             var shown = Properties.Select(p => p.Name).Concat(LinkFields.Values).Concat(nodeFields).ToHashSet();
 

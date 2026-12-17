@@ -11,5 +11,5 @@ internal readonly record struct MemoryHistoryAccessEntry(TracePosition Position,
                                                          int Count,
                                                          MemoryHistoryAccessType Type)
 {
-    public bool HasData => Type != MemoryHistoryAccessType.Read;
+    internal bool HasData => Type != MemoryHistoryAccessType.Read;
 }

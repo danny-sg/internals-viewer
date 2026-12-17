@@ -4,7 +4,7 @@ using InternalsViewer.Query.FullTrace.Symbols.Signatures.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
-public sealed class TemplateArgumentRole
+internal sealed class TemplateArgumentRole
 {
     private const string SqlTypeText = "Type";
 

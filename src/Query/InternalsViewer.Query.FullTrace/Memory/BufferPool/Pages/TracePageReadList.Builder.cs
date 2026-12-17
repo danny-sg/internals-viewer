@@ -8,11 +8,11 @@ public sealed partial class TracePageReadList
 {
     internal sealed class Builder(TraceBufferPool pool)
     {
-        public long ReceivedCount { get; private set; }
+        internal long ReceivedCount { get; private set; }
 
-        public long CapturedCount { get; private set; }
+        internal long CapturedCount { get; private set; }
 
-        public TracePosition? FirstPosition => pool.FirstPosition;
+        internal TracePosition? FirstPosition => pool.FirstPosition;
 
         private HashSet<ulong> Frames { get; } = [.. pool.GetFrames()];
 
@@ -22,9 +22,9 @@ public sealed partial class TracePageReadList
 
         private ChunkedList<TracePageRead> Reads { get; } = [];
 
-        public IEnumerable<WatchRange> GetRanges() => Frames.Select(f => new WatchRange(f, PageData.Size));
+        internal IEnumerable<WatchRange> GetRanges() => Frames.Select(f => new WatchRange(f, PageData.Size));
 
-        public bool IsFrame(ulong address) => Frames.Contains(GetFrame(address));
+        internal bool IsFrame(ulong address) => Frames.Contains(GetFrame(address));
 
         public void Add(WatchHit hit)
         {
@@ -98,13 +98,13 @@ public sealed partial class TracePageReadList
 
         private readonly record struct Run(uint Thread, ulong Frame, TracePosition First, TracePosition Last, ulong Start, ulong End)
         {
-            public bool IsContinuedBy(ulong frame, ulong start, ulong end, TracePosition position)
+            internal bool IsContinuedBy(ulong frame, ulong start, ulong end, TracePosition position)
                 => frame == Frame && position >= Last && start <= End && end > End;
 
-            public Run Extend(ulong start, ulong end, TracePosition position)
+            internal Run Extend(ulong start, ulong end, TracePosition position)
                 => this with { Last = position, Start = Math.Min(start, Start), End = Math.Max(end, End) };
 
-            public TracePageRead ToRead() => new(First, Thread, Start, (ushort)(End - Start));
+            internal TracePageRead ToRead() => new(First, Thread, Start, (ushort)(End - Start));
         }
     }
 }

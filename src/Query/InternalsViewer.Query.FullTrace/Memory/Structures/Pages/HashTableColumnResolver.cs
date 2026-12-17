@@ -2,7 +2,7 @@ using InternalsViewer.Query.Plans.Model;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
 
-public static class HashTableColumnResolver
+internal static class HashTableColumnResolver
 {
     public static List<ColumnReference> Get(PlanNode hashMatch)
         => [.. hashMatch.Children.FirstOrDefault()?.OutputColumns ?? [], .. hashMatch.HashInfo?.BuildKeys ?? []];

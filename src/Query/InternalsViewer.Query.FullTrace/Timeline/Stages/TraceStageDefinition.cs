@@ -14,7 +14,7 @@ public sealed record TraceStageDefinition(string Type, string Function, string N
 
     private const int ColumnCount = 6;
 
-    public static IReadOnlyList<TraceStageDefinition> All => AllLazy.Value;
+    internal static IReadOnlyList<TraceStageDefinition> All => AllLazy.Value;
 
     public static IReadOnlyList<TraceStageDefinition> Highlights => HighlightsLazy.Value;
 
@@ -24,7 +24,7 @@ public sealed record TraceStageDefinition(string Type, string Function, string N
 
     public static TraceStageDefinition? Find(TraceStageRole role) => All.FirstOrDefault(d => d.Role == role);
 
-    public static Dictionary<string, TraceStageDefinition> GetGroup(string type)
+    internal static Dictionary<string, TraceStageDefinition> GetGroup(string type)
         => All.Where(d => d.Type == type).ToDictionary(d => d.Function, StringComparer.Ordinal);
 
     internal static List<TraceStageDefinition> Read(TextReader reader)

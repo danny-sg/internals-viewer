@@ -6,7 +6,7 @@ namespace InternalsViewer.Query.FullTrace.Memory.Structures.Batches;
 
 public static class DeepDataReader
 {
-    public const uint PageMagic = 0x53445042;
+    internal const uint PageMagic = 0x53445042;
 
     private const ulong LargestInlineTag = 0xF;
 
@@ -16,9 +16,9 @@ public static class DeepDataReader
 
     private const int MaximumPages = 4096;
 
-    public static bool IsReference(ulong slot) => (slot & 1) == 1 && slot > LargestInlineTag;
+    internal static bool IsReference(ulong slot) => (slot & 1) == 1 && slot > LargestInlineTag;
 
-    public static List<ulong> GetPages(ITraceMemoryReader memory, ulong firstPage)
+    internal static List<ulong> GetPages(ITraceMemoryReader memory, ulong firstPage)
     {
         var pages = new List<ulong>();
 

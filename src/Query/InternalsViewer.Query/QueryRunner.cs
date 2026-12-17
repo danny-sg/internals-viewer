@@ -19,7 +19,7 @@ using InternalsViewer.TransactionLog;
 using Microsoft.Data.SqlClient;
 using InternalsViewer.Internals.Columnstore.Services;
 using InternalsViewer.Query.Plans.Operators;
-using InternalsViewer.Internals.Engine.Database.Enums;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.Events.Query;
 using Microsoft.Extensions.Logging;
 using InternalsViewer.Query.Parsing.Statements;
@@ -460,7 +460,7 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
 
         var units = executionPlans.SelectMany(p => p.NodesById.Values)
                                   .Where(OperatorClassifier.IsColumnstoreScan)
-                                  .Select(n => FindAllocationUnit(database, n))
+                                  .Select(n => AllocationUnitProvider.FindAllocationUnit(database, n.Schema, n.Table, n.Index))
                                   .OfType<AllocationUnit>()
                                   .DistinctBy(u => u.AllocationUnitId)
                                   .ToList();
@@ -488,24 +488,6 @@ public sealed class QueryRunner(ILogger<QueryRunner> logger,
             ObjectPoolPageLinker.Link(events, index.HobtId, reads, index.DeleteBitmapAllocationUnit);
         }
     }
-
-    private static AllocationUnit? FindAllocationUnit(DatabaseSource database, PlanNode node)
-    {
-        if (string.IsNullOrEmpty(node.Table))
-        {
-            return null;
-        }
-
-        return database.AllocationUnits
-                       .Values
-                       .FirstOrDefault(a => NameMatches(a.IndexName, node.Index ?? string.Empty)
-                                            && NameMatches(a.TableName, node.Table)
-                                            && (string.IsNullOrEmpty(node.Schema) || NameMatches(a.SchemaName, node.Schema))
-                                            && a.AllocationUnitType == AllocationUnitType.InRowData);
-    }
-
-    private static bool NameMatches(string? left, string right)
-        => string.Equals(left?.Trim('[', ']'), right.Trim('[', ']'), StringComparison.OrdinalIgnoreCase);
 
     private void DeleteTraceFiles(string filePath, IProgress<ProgressDetail>? progress)
     {

@@ -46,7 +46,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
 
     private static readonly ConcurrentDictionary<SymbolKey, string> DiaNames = new();
 
-    public IReadOnlyCollection<string> UnknownSymbols => UnknownSymbolSet;
+    internal IReadOnlyCollection<string> UnknownSymbols => UnknownSymbolSet;
 
     private ConcurrentDictionary<string, DiaResolver> ResolverCache { get; } = new();
 
@@ -54,7 +54,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
 
     private bool IsDisposed { get; set; }
 
-    public bool TryResolve(CallTreeFrame frame, out string? symbol)
+    internal bool TryResolve(CallTreeFrame frame, out string? symbol)
     {
         symbol = null;
 
@@ -70,7 +70,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
         return true;
     }
 
-    public void ResolveFunctions(IEnumerable<CallTreeFrame> frames)
+    internal void ResolveFunctions(IEnumerable<CallTreeFrame> frames)
     {
         var functions = new FrameFunctionCache();
 
@@ -130,7 +130,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
     /// writes a symbol, confines the search to modules matching it and searches the rest. Otherwise the module field is decided here: when
     /// it is searched and the module's name contains the text, the first symbols of the module qualify regardless of their own names.
     /// </remarks>
-    public List<SymbolMatch> SearchSymbols(CallTreeFrame frame, string text, SymbolSearchFields fields, int limit)
+    internal List<SymbolMatch> SearchSymbols(CallTreeFrame frame, string text, SymbolSearchFields fields, int limit)
     {
         if (SymbolTableCache.Get(symbolsPath, frame.Module) is not { } table)
         {
@@ -192,7 +192,7 @@ public sealed class SymbolResolver(string symbolsPath) : IDisposable
     /// <remarks>
     /// Compiler-generated entries such as the vftable and the deleting destructors are left out.
     /// </remarks>
-    public ClassMemberGroup ListMembers(CallTreeFrame frame, string className)
+    internal ClassMemberGroup ListMembers(CallTreeFrame frame, string className)
     {
         if (SymbolTableCache.Get(symbolsPath, frame.Module) is not { } table)
         {

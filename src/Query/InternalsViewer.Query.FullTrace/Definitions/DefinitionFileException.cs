@@ -22,5 +22,5 @@ public sealed class DefinitionFileException : Exception
 
     public string Path { get; }
 
-    public int? LineNumber { get; }
+    internal int? LineNumber { get; }
 }

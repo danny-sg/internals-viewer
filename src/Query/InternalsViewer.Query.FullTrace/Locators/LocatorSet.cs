@@ -11,7 +11,7 @@ public sealed class LocatorSet
 
     public int RowCount => Rows.Count;
 
-    public int ObjectCount => Objects.Count;
+    internal int ObjectCount => Objects.Count;
 
     public int Count => PageCount + RowCount + ObjectCount;
 

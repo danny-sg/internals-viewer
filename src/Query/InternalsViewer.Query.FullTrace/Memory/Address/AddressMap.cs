@@ -63,13 +63,13 @@ public sealed partial class AddressMap
     public string? GetClassName(ulong address, TracePosition from, TracePosition to)
         => GetLabelValue(address, from, to, static l => l.ClassName);
 
-    public string? GetVtableClassName(ulong address, TracePosition from, TracePosition to)
+    internal string? GetVtableClassName(ulong address, TracePosition from, TracePosition to)
         => GetLabelValue(address, from, to, static l => l.VtableClassName);
 
-    public string? GetObjectClassName(ulong address, TracePosition from, TracePosition to)
+    internal string? GetObjectClassName(ulong address, TracePosition from, TracePosition to)
         => GetLabelValue(address, from, to, static l => IsObject(l) ? l.VtableClassName ?? l.ClassName : null);
 
-    public string? GetSite(ulong address, TracePosition from, TracePosition to)
+    internal string? GetSite(ulong address, TracePosition from, TracePosition to)
         => GetLabelValue(address, from, to, static l => l.Site);
 
     public (AddressMapEntry Entry, ulong Offset)? GetContaining(ulong address, TracePosition position)
@@ -101,7 +101,7 @@ public sealed partial class AddressMap
         return innermost is { } containing ? (ToEntry(containing.Address, containing.Entry), containing.Offset) : null;
     }
 
-    public List<AddressMapEntry> GetEmbedded(ulong address, int size, TracePosition from, TracePosition position)
+    internal List<AddressMapEntry> GetEmbedded(ulong address, int size, TracePosition from, TracePosition position)
     {
         var embedded = new List<AddressMapEntry>();
 
@@ -128,7 +128,7 @@ public sealed partial class AddressMap
         return embedded;
     }
 
-    public ulong? GetNextObject(ulong address, ulong end, string className, TracePosition from, TracePosition to)
+    internal ulong? GetNextObject(ulong address, ulong end, string className, TracePosition from, TracePosition to)
     {
         for (var index = SortedSearch.FirstAfter(Addresses, address); index < Addresses.Length && Addresses[index] < end; index++)
         {

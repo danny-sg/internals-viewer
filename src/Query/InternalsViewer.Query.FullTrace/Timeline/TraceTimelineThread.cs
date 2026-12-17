@@ -21,11 +21,11 @@ public sealed class TraceTimelineThread
 
     public uint ThreadId { get; }
 
-    public TraceThreadClock Clock { get; }
+    internal TraceThreadClock Clock { get; }
 
     public IReadOnlyList<TraceTimelineRow> Rows { get; }
 
-    public long CallCount { get; }
+    internal long CallCount { get; }
 
     internal TraceSpanStore Store { get; }
 

@@ -104,9 +104,9 @@ internal sealed class SymbolTable
 
     public int Count => Rvas.Length;
 
-    public int FunctionCount { get; }
+    internal int FunctionCount { get; }
 
-    public uint LastRva => ByAddress.Length == 0 ? 0 : Rvas[ByAddress[^1]];
+    internal uint LastRva => ByAddress.Length == 0 ? 0 : Rvas[ByAddress[^1]];
 
     private uint[] Rvas { get; }
 
@@ -141,40 +141,40 @@ internal sealed class SymbolTable
 
     private WeakReference<SymbolIndex>? SearchIndex { get; set; }
 
-    public Symbol GetSymbol(int index) => new(this, index);
+    internal Symbol GetSymbol(int index) => new(this, index);
 
-    public uint GetRva(int index) => Rvas[index];
+    internal uint GetRva(int index) => Rvas[index];
 
-    public bool IsFunction(int index) => (Flags[index] & FunctionFlag) != 0;
+    internal bool IsFunction(int index) => (Flags[index] & FunctionFlag) != 0;
 
-    public bool IsConstructor(int index) => (Flags[index] & ConstructorFlag) != 0;
+    internal bool IsConstructor(int index) => (Flags[index] & ConstructorFlag) != 0;
 
-    public bool IsFirst(int index) => (Flags[index] & FirstFlag) != 0;
+    internal bool IsFirst(int index) => (Flags[index] & FirstFlag) != 0;
 
-    public bool HasFoldedName(int index) => (Flags[index] & FoldedNameFlag) != 0;
+    internal bool HasFoldedName(int index) => (Flags[index] & FoldedNameFlag) != 0;
 
-    public bool HasFoldedParameters(int index) => (Flags[index] & FoldedParametersFlag) != 0;
+    internal bool HasFoldedParameters(int index) => (Flags[index] & FoldedParametersFlag) != 0;
 
-    public bool HasFoldedClass(int index) => (Flags[index] & FoldedClassFlag) != 0;
+    internal bool HasFoldedClass(int index) => (Flags[index] & FoldedClassFlag) != 0;
 
-    public bool IsGenerated(int index) => (Flags[index] & GeneratedFlag) != 0;
+    internal bool IsGenerated(int index) => (Flags[index] & GeneratedFlag) != 0;
 
-    public FunctionType? GetFunctionType(int index)
+    internal FunctionType? GetFunctionType(int index)
         => ((Flags[index] >> TypeShift) & TypeMask) is var type and > 0 ? (FunctionType)(type - 1) : null;
 
-    public int? GetParameterCount(int index) => ParameterCounts[index] < 0 ? null : ParameterCounts[index];
+    internal int? GetParameterCount(int index) => ParameterCounts[index] < 0 ? null : ParameterCounts[index];
 
-    public int GetSeparator(int index) => Separators[index];
+    internal int GetSeparator(int index) => Separators[index];
 
-    public string GetClassName(int index) => ClassIds[index] < 0 ? string.Empty : Classes[ClassIds[index]];
+    internal string GetClassName(int index) => ClassIds[index] < 0 ? string.Empty : Classes[ClassIds[index]];
 
-    public string GetName(int index) => TemplateArgumentTable.Default.Apply(GetText(index, NameField));
+    internal string GetName(int index) => TemplateArgumentTable.Default.Apply(GetText(index, NameField));
 
-    public string GetSignature(int index) => GetText(index, SignatureField);
+    internal string GetSignature(int index) => GetText(index, SignatureField);
 
-    public string GetDecoratedName(int index) => GetText(index, DecoratedField);
+    internal string GetDecoratedName(int index) => GetText(index, DecoratedField);
 
-    public FunctionSignature? GetParsedSignature(int index)
+    internal FunctionSignature? GetParsedSignature(int index)
     {
         if (ParameterCounts[index] < 0)
         {
@@ -187,7 +187,7 @@ internal sealed class SymbolTable
                                      (Flags[index] & ReturnBufferFlag) != 0);
     }
 
-    public Symbol? FindFunction(uint rva, string? name = null)
+    internal Symbol? FindFunction(uint rva, string? name = null)
     {
         var found = -1;
 
@@ -214,7 +214,7 @@ internal sealed class SymbolTable
         return found < 0 ? null : new Symbol(this, found);
     }
 
-    public int FindAtOrBelow(uint rva)
+    internal int FindAtOrBelow(uint rva)
     {
         var at = (rva == uint.MaxValue ? ByAddress.Length : GetLowerBound(rva + 1)) - 1;
 
@@ -233,7 +233,7 @@ internal sealed class SymbolTable
 
     public Reader Read() => new(this);
 
-    public SymbolIndex GetSearchIndex()
+    internal SymbolIndex GetSearchIndex()
     {
         lock (IndexSync)
         {
@@ -250,7 +250,7 @@ internal sealed class SymbolTable
         }
     }
 
-    public List<Symbol> GetClassMembers(string className)
+    internal List<Symbol> GetClassMembers(string className)
     {
         var members = new List<Symbol>();
 
@@ -628,33 +628,33 @@ internal sealed class SymbolTable
 
         public int Index { get; private set; } = -1;
 
-        public uint Rva => table.GetRva(Index);
+        internal uint Rva => table.GetRva(Index);
 
-        public bool IsFunction => table.IsFunction(Index);
+        internal bool IsFunction => table.IsFunction(Index);
 
-        public bool IsConstructor => table.IsConstructor(Index);
+        internal bool IsConstructor => table.IsConstructor(Index);
 
-        public bool IsFirst => table.IsFirst(Index);
+        internal bool IsFirst => table.IsFirst(Index);
 
-        public bool HasFoldedName => table.HasFoldedName(Index);
+        internal bool HasFoldedName => table.HasFoldedName(Index);
 
-        public bool HasFoldedParameters => table.HasFoldedParameters(Index);
+        internal bool HasFoldedParameters => table.HasFoldedParameters(Index);
 
-        public bool HasFoldedClass => table.HasFoldedClass(Index);
+        internal bool HasFoldedClass => table.HasFoldedClass(Index);
 
-        public bool IsGenerated => table.IsGenerated(Index);
+        internal bool IsGenerated => table.IsGenerated(Index);
 
-        public FunctionType? FunctionType => table.GetFunctionType(Index);
+        internal FunctionType? FunctionType => table.GetFunctionType(Index);
 
-        public int? ParameterCount => table.GetParameterCount(Index);
+        internal int? ParameterCount => table.GetParameterCount(Index);
 
         public ReadOnlySpan<char> Name => GetCharacters(NameField);
 
-        public string ClassName => table.GetClassName(Index);
+        internal string ClassName => table.GetClassName(Index);
 
         public ReadOnlySpan<char> Signature => GetCharacters(SignatureField);
 
-        public FunctionSignature? Parsed
+        internal FunctionSignature? Parsed
         {
             get
             {

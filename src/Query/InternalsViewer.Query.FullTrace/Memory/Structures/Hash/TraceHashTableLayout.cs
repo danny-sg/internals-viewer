@@ -8,9 +8,9 @@ public static class TraceHashTableLayout
 
     public const string PartitionClass = "CHashWorkfilePartitionInstance";
 
-    public const string WorktableGroupClass = "CHashWorktablePartitionGroup";
+    internal const string WorktableGroupClass = "CHashWorktablePartitionGroup";
 
-    public const string ValueClass = "CValHash";
+    internal const string ValueClass = "CValHash";
 
     public const int GroupsPerSide = 3;
 

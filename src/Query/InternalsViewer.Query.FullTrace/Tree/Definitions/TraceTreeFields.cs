@@ -37,17 +37,17 @@ public sealed class TraceTreeFields(IReadOnlyDictionary<string, IReadOnlySet<str
 
     public static string GetObjectPath(string ownerPath, string field) => $"{ownerPath}{PathSeparator}{field}";
 
-    public bool IsShown(string objectPath, string className, string field)
+    internal bool IsShown(string objectPath, string className, string field)
         => Contains(ObjectShown, objectPath, field)
            || (!Contains(ObjectHidden, objectPath, field)
                && (Contains(Shown, className, field) || GetTemplate(className).Shown.Contains(field)));
 
-    public bool IsHidden(string objectPath, string className, string field)
+    internal bool IsHidden(string objectPath, string className, string field)
         => Contains(ObjectHidden, objectPath, field)
            || (!Contains(ObjectShown, objectPath, field)
                && (Contains(Hidden, className, field) || GetTemplate(className).Hidden.Contains(field)));
 
-    public IEnumerable<string> GetShown(string objectPath, string className)
+    internal IEnumerable<string> GetShown(string objectPath, string className)
         => GetFields(Shown, className).Concat(GetTemplate(className).Shown)
                                       .Concat(GetFields(ObjectShown, objectPath))
                                       .Where(f => !Contains(ObjectHidden, objectPath, f))

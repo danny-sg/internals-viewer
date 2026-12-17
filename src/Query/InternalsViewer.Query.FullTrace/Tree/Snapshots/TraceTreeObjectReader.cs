@@ -194,13 +194,13 @@ internal static class TraceTreeObjectReader
     {
         public ulong Address { get; } = address;
 
-        public string ClassName { get; set; } = className;
+        internal string ClassName { get; set; } = className;
 
         public TraceTreeNodeType? Type { get; } = type;
 
-        public TracePosition FromPosition { get; } = fromPosition;
+        internal TracePosition FromPosition { get; } = fromPosition;
 
-        public TracePosition LastUse { get; set; } = fromPosition;
+        internal TracePosition LastUse { get; set; } = fromPosition;
 
         public List<TracePosition> Writes { get; } = [];
     }

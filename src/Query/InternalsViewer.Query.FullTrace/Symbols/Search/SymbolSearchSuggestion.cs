@@ -17,9 +17,9 @@ namespace InternalsViewer.Query.FullTrace.Symbols.Search;
 /// </remarks>
 public sealed record SymbolSearchSuggestion(string Label, string Term)
 {
-    public const char Alternative = '|';
+    internal const char Alternative = '|';
 
-    public const string CategoryPrefix = "Category: ";
+    internal const string CategoryPrefix = "Category: ";
 
     public string Display => Label;
 
@@ -37,13 +37,13 @@ public sealed record SymbolSearchSuggestion(string Label, string Term)
     public static IReadOnlyList<SymbolSearchSuggestion> CreateSuggestions(CategoryRuleTable mappings) =>
         [.. CreateCategorySuggestions(mappings), .. CreateOperatorSuggestions(mappings)];
 
-    public static IReadOnlyList<SymbolSearchSuggestion> CreateCategorySuggestions(CategoryRuleTable mappings) =>
+    internal static IReadOnlyList<SymbolSearchSuggestion> CreateCategorySuggestions(CategoryRuleTable mappings) =>
         Group(mappings.Rules
                       .Where(r => r.Category != SymbolCategory.Unknown)
                       .Select(r => (Label: (string?)(CategoryPrefix + GetCategoryName(r.Category)),
                                     Term: GetTerm(r.Module, r.Class, r.Function))));
 
-    public static IReadOnlyList<SymbolSearchSuggestion> CreateOperatorSuggestions(CategoryRuleTable mappings) =>
+    internal static IReadOnlyList<SymbolSearchSuggestion> CreateOperatorSuggestions(CategoryRuleTable mappings) =>
         Group(mappings.Operators
                       .Select(r => (Label: r.OperatorName ?? (r.PlanOperator.Count > 0 ? r.PlanOperator[0].Text : null),
                                     Term: GetTerm(r.Module, r.Class, r.Function))));

@@ -23,7 +23,7 @@ internal sealed class ReplayCallLog
 
     private ArrayPool<long> ColumnBuffers { get; } = ArrayPool<long>.Create(1 << 24, Environment.ProcessorCount * 2);
 
-    public void AddChunk(ulong functionAddress, ulong instanceAddress, IntPtr columns, int callCount)
+    internal void AddChunk(ulong functionAddress, ulong instanceAddress, IntPtr columns, int callCount)
     {
         var count = callCount * TraceCallColumnSet.ValueCount;
 
@@ -50,27 +50,27 @@ internal sealed class ReplayCallLog
         GetChunks(functionAddress, instanceAddress).Add(chunk);
     }
 
-    public void AddCallEnd(ulong functionAddress,
-                           ulong instanceAddress,
-                           uint callIndex,
-                           ulong toSequence,
-                           ulong toSteps,
-                           ulong returnValue,
-                           uint returned)
+    internal void AddCallEnd(ulong functionAddress,
+                             ulong instanceAddress,
+                             uint callIndex,
+                             ulong toSequence,
+                             ulong toSteps,
+                             ulong returnValue,
+                             uint returned)
     {
         ref var ends = ref CollectionsMarshal.GetValueRefOrAddDefault(CallEnds, (functionAddress, instanceAddress), out _);
 
         (ends ??= []).Add(new CallEnd(callIndex, new TracePosition(toSequence, toSteps), returnValue, returned != 0));
     }
 
-    public void AddLocator(ulong functionAddress, ulong instanceAddress, int callIndex, Locator locator, bool isReadAtReturn)
+    internal void AddLocator(ulong functionAddress, ulong instanceAddress, int callIndex, Locator locator, bool isReadAtReturn)
     {
         ref var found = ref CollectionsMarshal.GetValueRefOrAddDefault(Locators, (functionAddress, instanceAddress), out _);
 
         (found ??= []).Add(new FoundLocator(callIndex, LocatorPool.Intern(locator), isReadAtReturn));
     }
 
-    public void AddStackArguments(ulong functionAddress, ulong instanceAddress, uint callIndex, ReadOnlySpan<ulong> values)
+    internal void AddStackArguments(ulong functionAddress, ulong instanceAddress, uint callIndex, ReadOnlySpan<ulong> values)
     {
         ref var arguments = ref CollectionsMarshal.GetValueRefOrAddDefault(StackArguments, (functionAddress, instanceAddress), out _);
 
@@ -99,7 +99,7 @@ internal sealed class ReplayCallLog
 
         public int Count => CallIndexes.Count;
 
-        public ChunkedList<uint> CallIndexes { get; } = [];
+        internal ChunkedList<uint> CallIndexes { get; } = [];
 
         public ChunkedList<ulong> Values { get; } = [];
 

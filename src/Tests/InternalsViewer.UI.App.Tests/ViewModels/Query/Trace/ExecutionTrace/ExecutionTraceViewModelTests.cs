@@ -143,6 +143,43 @@ public class ExecutionTraceViewModelTests
     }
 
     [Fact]
+    public void Next_And_Previous_Step_Through_The_Current_Call_Returns_Drawn_In_The_Tree()
+    {
+        QueryTreeRow GetRow(TraceTreeFrameWatch frame)
+            => new()
+            {
+                Name = string.Empty,
+                CurrentCall = new QueryTreeCurrentCall("SearchPage", null) { Return = "84" },
+                Watch = new QueryTreeWatch(false, false, () => { }) { Frame = frame }
+            };
+
+        TraceTreeFrameWatch GetReturn(params List<ulong> owners)
+            => new(TraceTreeFields.CurrentCallReturnField, owners) { CallReturnClass = "PageRef" };
+
+        var shown = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "PageRef",
+            Detail = string.Empty,
+            Rows = [GetRow(GetReturn(0x10, 0x20)), GetRow(new TraceTreeFrameWatch("Probe", [0x10]) { ProbeClass = "PageRef" })]
+        };
+
+        var folded = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "Scan",
+            Detail = string.Empty,
+            Operator = "Index Seek",
+            IsContainerCollapsed = true,
+            Rows = [GetRow(GetReturn(0x30))]
+        };
+
+        var scene = new QueryTreeScene([shown, folded], [], [], [], 0, 0, -1);
+
+        Assert.Equal([(0x10UL, "PageRef"), (0x20UL, "PageRef")], ExecutionTraceViewModel.GetVisibleCallReturns(scene));
+    }
+
+    [Fact]
     public void Next_And_Previous_Step_Through_The_Records_Of_The_Rows_Drawn_In_The_Tree()
     {
         TraceTreeRecordWatch GetRecord(ulong holder) => new(holder, 0, new MemoryField("Record", 0x10, 8), null, []);

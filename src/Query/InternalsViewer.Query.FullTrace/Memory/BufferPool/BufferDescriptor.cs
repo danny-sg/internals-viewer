@@ -7,7 +7,7 @@ namespace InternalsViewer.Query.FullTrace.Memory.BufferPool;
 
 public static class BufferDescriptor
 {
-    public static BufferLatchState GetLatchState(EngineLayout.BufferLayout layout, ulong state)
+    internal static BufferLatchState GetLatchState(EngineLayout.BufferLayout layout, ulong state)
     {
         if (HasWaiters(layout, state))
         {
@@ -27,14 +27,14 @@ public static class BufferDescriptor
         return GetKeepCount(layout, state) > 0 ? BufferLatchState.Keep : BufferLatchState.Released;
     }
 
-    public static int GetSharedCount(EngineLayout.BufferLayout layout, ulong state)
+    internal static int GetSharedCount(EngineLayout.BufferLayout layout, ulong state)
         => (int)((state & ((1UL << layout.LatchKeepShift) - 1)) >> layout.LatchSharedShift);
 
-    public static int GetKeepCount(EngineLayout.BufferLayout layout, ulong state) => (int)(state >> layout.LatchKeepShift);
+    internal static int GetKeepCount(EngineLayout.BufferLayout layout, ulong state) => (int)(state >> layout.LatchKeepShift);
 
-    public static bool IsExclusive(EngineLayout.BufferLayout layout, ulong state) => (state & layout.LatchExclusiveFlag) != 0;
+    internal static bool IsExclusive(EngineLayout.BufferLayout layout, ulong state) => (state & layout.LatchExclusiveFlag) != 0;
 
-    public static bool HasWaiters(EngineLayout.BufferLayout layout, ulong state) => (state & layout.LatchWaitersFlag) != 0;
+    internal static bool HasWaiters(EngineLayout.BufferLayout layout, ulong state) => (state & layout.LatchWaitersFlag) != 0;
 
     public static List<(int Write, BufferLatchState State)> GetLatchStates(MemoryHistoryStore store, int block)
     {

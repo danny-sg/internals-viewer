@@ -20,7 +20,7 @@ public static class IteratorLayout
 
     public static bool IsRowset(EngineLayout layout, string? className) => layout.IsClass(className, RowsetClass);
 
-    public static string GetLayoutType(EngineLayout layout, string? className, IteratorTargetType type)
+    internal static string GetLayoutType(EngineLayout layout, string? className, IteratorTargetType type)
     {
         var root = type == IteratorTargetType.PlanObject ? PlanObjectClass : IteratorClass;
 

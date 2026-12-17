@@ -1372,6 +1372,30 @@ public class SnapshotTreeRowPlanTests
         Assert.Equal(("Page Reference", false), (call.Label, plan.Rows[1].Exists(r => r.Name == "PageRef")));
     }
 
+    [Theory]
+    [InlineData("84", true)]
+    [InlineData("", true)]
+    [InlineData(null, false)]
+    public void A_Current_Call_Showing_Its_Return_Takes_A_Watch_On_The_Return(string? returned, bool isWatched)
+    {
+        var watched = new List<string>();
+
+        var plan = SnapshotTreeRowPlan.Build([Node(1, -1, Linked, "PageRef")],
+                                             CreateTableRow,
+                                             getCurrentCall: _ => new QueryTreeCurrentCall("SearchPage", null) { Return = returned },
+                                             getWatch: (o, f, i) =>
+                                             {
+                                                 watched.Add($"{o.Key}.{f}[{i}]");
+
+                                                 return new QueryTreeWatch(false, false, () => { });
+                                             });
+
+        var call = plan.Rows[1].Single(r => r.CurrentCall is not null);
+
+        Assert.Equal((isWatched, isWatched ? "1.Current Call + Return[-1]" : string.Empty),
+                     (call.Watch is not null, string.Join(",", watched)));
+    }
+
     [Fact]
     public void A_Nested_Object_Whose_Value_Is_Its_Record_Puts_Its_Label_On_Its_Current_Call_With_No_Header()
     {

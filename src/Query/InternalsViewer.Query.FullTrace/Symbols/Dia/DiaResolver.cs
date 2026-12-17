@@ -33,7 +33,7 @@ public sealed class DiaResolver : IDisposable
     /// <summary>
     /// Resolve an RVA (Relative Virtual Address) to a demangled function name
     /// </summary>
-    public unsafe string Resolve(uint rva)
+    internal unsafe string Resolve(uint rva)
     {
         Span<char> buffer = stackalloc char[MaximumNameLength];
 

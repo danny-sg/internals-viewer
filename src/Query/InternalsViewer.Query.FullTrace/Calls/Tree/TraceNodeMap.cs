@@ -22,10 +22,10 @@ public sealed partial class TraceNodeMap
 
     private bool[] Cut { get; }
 
-    public CallTreeNode? GetNode(int replayNodeIndex)
+    internal CallTreeNode? GetNode(int replayNodeIndex)
         => replayNodeIndex >= 0 && replayNodeIndex < Nodes.Length ? Nodes[replayNodeIndex] : null;
 
-    public int GetParent(int replayNodeIndex)
+    internal int GetParent(int replayNodeIndex)
         => replayNodeIndex >= 0 && replayNodeIndex < Parents.Length ? Parents[replayNodeIndex] : -1;
 
     internal bool IsCut(int replayNodeIndex) => replayNodeIndex >= 0 && replayNodeIndex < Cut.Length && Cut[replayNodeIndex];

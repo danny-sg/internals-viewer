@@ -4,7 +4,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
-public sealed class MagicBytesMatcher(MemoryHistoryStore store)
+internal sealed class MagicBytesMatcher(MemoryHistoryStore store)
 {
     private const string MagicField = "Magic";
 

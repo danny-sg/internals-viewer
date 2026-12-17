@@ -3,7 +3,7 @@ using InternalsViewer.Query.FullTrace.Definitions;
 
 namespace InternalsViewer.Query.FullTrace.Symbols.Signatures;
 
-public sealed class TemplateArgumentTable
+internal sealed class TemplateArgumentTable
 {
     private const string TemplatesFileType = "TemplateArguments";
 

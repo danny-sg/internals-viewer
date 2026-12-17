@@ -244,6 +244,11 @@ Base|PageIdOrderPageScanner|PageScanner
 Base|UnOrderPageScanner|PageScanner
 Base|CConstraintItvl|CRefCount
 Base|VisibleHoBt|BaseSharedHoBt
+Base|CacheOnlyHoBt|BaseSharedHoBt
+Base|CValXVarTable|CVal
+Base|CValXVarTableRow|CVal
+Base|CQScanConcatNew|CQScanNew
+Base|CXteConcat|CXte
 Size|SortEntry|0x28
 Size|HashItem|0x80
 Size|BUF|0xC0
@@ -268,6 +273,7 @@ Size|CItvlVal|0x48
 Size|SEBindings::Column|0x10
 Size|OperatorEstimate|0x98
 Size|LockRes|0x10
+Size|CXVariant|0x20
 Value|CQScanNew|End Of Rows Status|0x40EC6
 Value|CQScanNew|Fake Row Status|0x4FFFF
 Value|BUF|Latch Exclusive Flag|0x02
@@ -293,11 +299,12 @@ CQScanTopNew|Rows Remaining|0x48|8|Number||
 CQScanTopNew|Top Count|0x78|8|Number||
 CQScanTopNew|Top Count Expression|0x90|8|*CEsExec||
 CQScanTopNew|With Ties|0x40|1|{0:byte:names[0=No;1=Yes]}||CQScanTopNew::CQScanTopNew
-CQScanStreamAggregateNew|Aggregate Executor|0x68|8|Pointer||
-CQScanStreamAggregateNew|Count|0x88|0x20|Number||CXVariant::SetZero,CQScanStreamAggregateNew::GetRow
-CQScanStreamAggregateNew|Compare Executors|0xA8|8|Pointer||
-CQScanStreamAggregateNew|Move Executors|0xB0|8|Pointer||
-CQScanStreamAggregateNew|Variable Table|0xD0|8|Pointer||CQScanStreamAggregateNew::InitXVarTable
+CQScanStreamAggregateNew|Aggregate Executor|0x68|8|*CEsExec||
+CQScanStreamAggregateNew|Count|0x88|0x20|CXVariant||CXVariant::SetZero,CQScanStreamAggregateNew::GetRow
+CQScanStreamAggregateNew|Compare Executors|0xA8|8|**CEsExec[]||
+CQScanStreamAggregateNew|Move Executors|0xB0|8|**CEsExec[]||
+CQScanStreamAggregateNew|Variable Table|0xD0|8|**VariableRow[]||CQScanStreamAggregateNew::InitXVarTable
+CQScanStreamAggregateNew|First Row Executor|0x60|8|*CEsExec||CEsRuntime::Startup
 VariableTable|Variables|0x00|8|Pointer||CQScanStreamAggregateNew::InitXVarTable
 CQScanHash|Build Output Values|0x58|8|**CVal[]||CQScanHash::CreateInputAndOutput
 CQScanHash|Probe Output Values|0x60|8|**CVal[]||CQScanHash::CreateInputAndOutput
@@ -333,6 +340,7 @@ CQScanSortNew|Memory Usage|0x208|8|Pointer||CQScanSortNew::CQScanSortNew
 CQScanSortNew|Rowset Change|0x1D8|8|Pointer||RowsetSorted::QueryInterface,RowsetTopN::QueryInterface
 CQScanSortNew|Sort Interface|0x1E0|8|Pointer||CQScanSortNew::CQScanSortNew,RowsetSorted::QueryInterface
 CQScanSortNew|First Row Executor|0x200|8|*CEsExec||CQScanSortNew::CQScanSortNew,CEsRuntime::Startup
+CQScanSortNew|First Row Staging Executor|0x1F8|8|*CEsExec||CQScanSortNew::CQScanSortNew,CEsRuntime::Startup
 CQScanTopSortNew|Top Count|0x248|8|Number||CQScanTopSortNew::CQScanTopSortNew
 CQScanTopSortNew|Top N Interface|0x238|8|Pointer||CQScanTopSortNew::CQScanTopSortNew,RowsetTopN::QueryInterface
 CQScanTopSortNew|Rows Returned|0x240|8|Number||CQScanTopSortNew::GetRow
@@ -431,7 +439,7 @@ CQueryScan|Profile Context|0x178|8|Pointer||CQueryScan::Setup
 CQECtxt|Statement|0x28|8|*CXStmtQuery||CQECtxt::Init
 CQECtxt|Direct Select|0x3A|1|{0:byte:names[0=No;1=Yes]}||CXStmtQuery::InitForExecute,CXStmtQuery::SetupDirectSelectForRow
 CXStmtQuery|Output Executor|0xD0|8|*CEsExec||
-CXStmtQuery|Row Context|0xD8|8|Pointer||CXStmtQuery::AllocateMembers
+CXStmtQuery|Row Context|0xD8|8|*RowContext||CXStmtQuery::AllocateMembers
 CXStmtQuery|Query Scan|0xC0|8|*CQueryScan||
 CXStmtSelect|Statement|0x20|8|*CStmtSelect||
 CStmtSelect|Output Program|0x908|8|*CEsComp||
@@ -461,20 +469,21 @@ CRangeEnumeratorMult::CRangeElem|Range Index|0x08|4|{0:int:names[-1=None]}||CRan
 CValSetRange|Rowset|0x10|8|Pointer||
 CValSetRange|Range Interval|0x18|8|*CRangeInterval||
 CValSetRange|Is Equality|0x30|4|{0:int:names[0=No;1=Yes]}||CValSetRange::CValSetRange
+CValSetRange|Key Bindings|0x20|8|*AccBindings||CValSetRange::CValSetRange
 CRangeInterval|Program|0x68|8|*CEsComp||
 CRangeInterval|Is Equality|0x18|1|{0:byte:names[0=No;1=Yes]}||CRangeInterval::InitializeCompInfo
 CRangeInterval|Has Start Key|0x1C|1|{0:byte:names[0=No;1=Yes]}||CRangeInterval::InitializeCompInfo
 CRangeInterval|Has End Key|0x20|1|{0:byte:names[0=No;1=Yes]}||CRangeInterval::InitializeCompInfo
 CRangeInterval|Bound Mask|0x24|1|{0:byte:names[0=None;1=Start Exclusive;2=End Exclusive;3=Start And End Exclusive;4=Open Ended;5=Start Exclusive And Open Ended;6=End Exclusive And Open Ended]}||CRangeInterval::CollectCompInfo
-RowContext|Slot|0x00|8|Pointer||RowsetNewSS::FetchNextRow,CHashWorkfilePartitionGroup::*
+RowContext|Slot|0x00|8|Pointer|[]|RowsetNewSS::FetchNextRow,CHashWorkfilePartitionGroup::*
 CValHash|Record Offset|0x10|4|Number||
 CValHash|Slot|0x2C|4|Number||CValHash::CValHash
 CValHash|Accessor|0x38|8|*AccBindingsWithBuffers||CValHash::CValHash,AccessorWorkFile::CreateAccessor
 CValHash|Reference|0x40|8|*CValRef||
 CValHash|Partition|0x30|8|Pointer||CValHash::CValHash
-CValSSTable|Rowset|0x08|8|Pointer||
+CValSSTable|Rowset|0x08|8|*RowsetNewSS||CValSSTable::CValSSTable,CQScanRowsetNew::CreateValSSTable
 CValSSTable|Slot|0x10|4|Number||CQScanRowsetNew::CreateValSSTable
-CValSSTable|Accessor|0x18|8|Pointer||
+CValSSTable|Accessor|0x18|8|*AccBindings||CreateAccessorCommon
 CValHashSwitch|Reader|0x10|8|*CVal||CQScanHash::SetupPartitionInputsAndOutputs,CQScanHash::CreateInputAndOutput
 CValHashSwitch|Input|0x18|8|Pointer||CQScanHash::CreateInputAndOutput
 CValHashSwitch|Selector|0x08|8|*CQScanHash||CQScanHash::CreateInputAndOutput
@@ -494,6 +503,7 @@ CEsExec|Direct Values|0x30|8|Pointer[]||
 CEsExec|Temporary Buffers|0x38|8|Pointer||
 CEsExec|Execution Context|0x48|8|Pointer||
 CEsExec|Query Execution Context|0x50|8|Pointer||
+CEsExec|Row Context|0x80|8|*RowContext||CEsExec::GeneralEval4,CRangeEnumeratorSingle::StartupExpr
 CEsComp|Instruction Count|0x0C|4|Number||
 CEsComp|Maximum Stack Depth|0x10|4|Number||
 CEsComp|Instructions|0x18|8|*CXCodeInst[]||
@@ -794,6 +804,9 @@ AllocationPageId|Page Id|0x08|8|Number||
 PageHandle|Buffer Descriptor|0x18|8|*BUF||FixPageNotThruLinkage
 PageHandle|IAM Page|0x88|6|{0:ulong:page}||HeapPageManager::GetNextPage
 PageHandle|Page|0x90|6|{0:ulong:page}||HeapPageManager::GetNextPage
+PageHandle|Next Page Handle|0x00|8|Pointer||IndexPageManager::*,HeapPageManager::*,HeapDataSetSession::GetNextRowValuesInternal
+PageHandle|Previous Page Handle|0x08|8|Pointer||IndexPageManager::*,HeapPageManager::*,HeapDataSetSession::GetNextRowValuesInternal
+PageHandle|Page Reference|0x50|8|*PageRef||PageContext::SetUp
 HPageHandle|Page Handle|0x00|8|*PageHandle||IndexPageManager::GetPageWithKey
 CBpSoftPartitionPageHeader|Magic|0x1C|4|Hex||
 CBpOverflowBucketPage|Magic|0x48|4|Hex||
@@ -821,6 +834,11 @@ CQScanMergeJoinNew|Key Comparison|0x60|4|{0:int}||CEsExec::FastTupleCompare
 CQScanMergeJoinNew|Key Compare Executor|0x1B8|8|*CEsExec||CQueryExecContext::StartupExpr
 CQScanMergeJoinNew|Work Table Rowset|0x180|8|*RowsetNewSS||CQPWorkTable::GetIRowsetAndWakeup
 CQScanMergeJoinNew|Switch Index|0x138|4|Number||CQScanMergeJoinNew::CQScanMergeJoinNew
+CQScanMergeJoinNew|Work Table HoBt Id|0x1A8|8|{0:ulong:hobt}||SECreateRowset
+CQScanMergeJoinNew|Residual Executor|0x1C0|8|*CEsExec||CEsRuntime::Startup
+CQScanMergeJoinNew|Work Table Insert Executor|0x1D0|8|*CEsExec||CEsRuntime::Startup
+CQScanMergeJoinNew|Work Table Key Compare Executor|0x1D8|8|*CEsExec||CEsRuntime::Startup
+CQScanMergeJoinNew|Work Table Column Info|0x200|8|*CColumnInfo||CQPWorkTable::CreateWorkTable
 CEsCompFull|Fast Evaluation|0x80|1|{0:byte:names[0=No;1=Yes]}||CEsCompFull::operator=,CEsCompFullCompile::SetFastEval
 CEsCompFull|Collation Count|0x82|2|Number||CEsCompFull::operator=
 CEsCompFull|Collations|0x88|8|**CCompareString[Collation Count]||CEsCompFull::operator=,CEsCompFullCompile::CompileScan1
@@ -866,6 +884,11 @@ HeapRowScanner|Execution Context|0x10|8|*DatasetExecContext||HeapDataSetSession:
 HeapRowScanner|Heap Parameters|0x18|8|*HeapParam||HeapRowScanner::Init
 HeapRowScanner|Page Scanner|0x28|8|*PageScanner||HeapPageManager::CreateScanner,HeapRowScanner::EndScan
 LckInfo|Lock Class|0x10|8|*LockClass||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
+LckInfo|Object Lock Mode|0x01|1|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}||LckInfo::PopulateLockInfo
+LckInfo|Page Lock Mode|0x02|1|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}||LckInfo::PopulateLockInfo
+LckInfo|Row Lock Mode|0x03|1|{0:byte:names[0=NL;1=Sch-S;2=Sch-M;3=S;4=U;5=X;6=IS;7=IU;8=IX;9=SIU;10=SIX;11=UIX;12=BU;13=RangeS-S;14=RangeS-U;15=RangeI-N;16=RangeI-S;17=RangeI-U;18=RangeI-X;19=RangeX-S;20=RangeX-U;21=RangeX-X]}||LckInfo::PopulateLockInfo
+LckInfo|Isolation Level|0x08|4|{0:int:names[256=Read Uncommitted;4096=Read Committed;65536=Repeatable Read;1048576=Serializable]}||LckInfo::PopulateLockInfo
+LckInfo|Lock Granularity|0x1C|4|{0:int:names[0=None;1=Object;3=Row]}||LckInfo::PopulateLockInfo
 LockClass|Transaction|0x08|8|Pointer||CRemotableQueryCtxt::InitLockClasses,LockClass::Allocate
 DatasetUsageDescriptor|Lock Class|0x10|8|*LockClass||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
 DatasetUsageDescriptor|Execution Context|0x20|8|Pointer||DatasetUsageDescriptor::DatasetUsageDescriptor,IndexDataSetSession::WakeUpInternal
@@ -876,7 +899,7 @@ DatasetUsageDescriptor|Lock Info|0x70|0x30|LckInfo||LckInfo::PopulateLockInfo
 DatasetUsageDescriptor|Mode 4 Lock Info|0x1A0|0x30|LckInfo||LckInfo::PopulateLockInfo
 BTreeParams|Memory Object|0x08|8|Pointer||IndexDataSetSession::InitializeCommon
 BTreeParams|Page Manager|0x10|8|*IndexPageManager||IndexDataSetSession::InitializeCommon
-BTreeParams|Usage Descriptor|0x18|8|Pointer||IndexDataSetSession::InitializeCommon
+BTreeParams|Usage Descriptor|0x18|8|*DatasetUsageDescriptor||IndexDataSetSession::InitializeCommon
 BTreeParams|Lock Count|0x20|4|Number||BTreeRow::AcquireLock,BTreeRow::ReleaseLock,PageContext::AcquireLock,PageContext::ReleaseLock
 IndexPageManager|Execution Context|0x08|8|*DatasetExecContext||IndexDataSetSession::WakeUpInternal
 IndexPageManager|B-Tree Manager|0x10|8|*BTreeMgr||IndexDataSetSession::InitializeCommon
@@ -886,6 +909,7 @@ IndexPageManager|Memory Object|0x90|8|Pointer||IndexDataSetSession::InitializeCo
 IndexPageManager|User Information|0x98|8|Pointer||IndexDataSetSession::InitializeCommon
 IndexPageManager|Handle Version|0x40|4|Number||IndexPageManager::GetPageWithKey,IndexPageManager::GetNextPage
 IndexPageManager|Read Ahead B-Tree Manager|0x68|8|*BTreeMgr||IndexRowScanner::StartScan
+IndexPageManager|Page Handles|0x20|8|*PageHandle(Next Page Handle)||IndexDataSetSession::InitializeCommon,IndexPageManager::*
 PageContext|Execution Context|0x10|8|*DatasetExecContext||BTreeRowFactory::AllocateNewPageContext
 PageContext|B-Tree Parameters|0x18|8|*BTreeParams||BTreeRowFactory::AllocateNewPageContext
 PageContext|Page Handle|0x20|8|*PageHandle||PageContext::SetUp,IndexPageManager::ReleaseHPage
@@ -914,6 +938,7 @@ BTreeRowFactory|B-Tree Parameters|0x28|8|*BTreeParams||IndexDataSetSession::Init
 BTreeRowFactory|Execution Context|0x30|8|*DatasetExecContext||IndexDataSetSession::WakeUpInternal
 CValFetchByKey|Fetch Rowset|0x58|8|*RowsetNewSS||CValRefRow::PvalInvokeSpecific
 CValFetchByKey|Range Arguments|0x78|8|*CRangeArgs||CValRefRow::PvalInvokeSpecific
+CValFetchByKey|Prefetch Manager|0x60|8|*CPrefetchMgr||CValRefRow::PvalInvokeSpecific
 CRangeArgs|Start Key|0x00|8|*CXVariant||ManipData
 CRangeArgs|End Key|0x08|8|*CXVariant||CValSetRange::FExtractRange
 CValParamNth|Parameter Table|0x08|8|*CExecParamTbl||CMsqlExecContext::RegisterCVals
@@ -933,6 +958,7 @@ CRelOp_BaseJoin|Join Hint|0x28|4|{0:int:names[1=Loop;2=Merge;4=Hash;7=None]}||
 CRelOp_IntersectExcept|Operation|0x58|1|{0:byte:names[0=Intersect;1=Except]}||
 CScaOp_Case|Form|0x40|4|{0:int:names[1=Simple Case;2=Searched Case;4=Coalesce;8=Null If]}||
 CValRow|Bindings|0x28|8|*AccBindings||CValRow::CValRow
+CValRow|Rowset|0x10|8|*RowsetNewSS||CValRow::CValRow
 CValSwitch|Values|0x08|8|**CVal[]||CValRefOrdinal::PvalInvokeSpecific,CValRefJoin::PvalInvokeSpecific
 CValSwitch|Selector|0x10|8|Pointer||CValRefOrdinal::PvalInvokeSpecific,CValRefJoin::PvalInvokeSpecific
 LockOwner|Next Free Owner|0x00|8|*LockOwner||LockManager::AllocateLockOwnerBlocks,LockManager::GetLockOwnerBlocks,LockOwner::RemoveGrantedLockOwner
@@ -967,6 +993,7 @@ SearchInfo|Search Mask|0x10|1|{0:byte:names[0=None;1=Partial Key;2=Backward;3=Pa
 SearchInfo|Is Key Found|0x15|1|{0:byte:names[0=No;1=Yes]}||PageRef::SearchPage
 SearchInfo|Last Compared Key|0x40|8|Hex||PageRef::SearchPage
 PageRef|Buffer Descriptor|0x00|8|*BUF||BTreeMgr::Seek,PageContext::SetUp
+PageRef|Page Handle|0x18|8|*PageHandle||PageContext::SetUp
 CConstraintItvl|First Interval|0x10|0xA0|CConstraintItvlLnk||CConstraintItvlLnk::CConstraintItvlLnk
 CConstraintItvlLnk|Lower|0x08|0x48|CItvlVal||CConstraintItvlLnk::InitLower,CConstraintItvlLnk::InitConst,CItvlVal::Copy
 CConstraintItvlLnk|Upper|0x50|0x48|CItvlVal||CConstraintItvlLnk::InitUpper,CConstraintItvlLnk::InitConst,CItvlVal::Copy
@@ -1000,13 +1027,24 @@ HeapParam|Page Manager|0x00|8|*HeapPageManager||HeapParam::HeapParam
 HeapParam|Memory Object|0x08|8|Pointer||HeapParam::HeapParam
 HeapParam|User Information|0x10|8|Pointer||HeapParam::HeapParam
 HeapParam|Usage Descriptor|0x48|8|*DatasetUsageDescriptor||HeapParam::HeapParam
+HeapParam|Lock Count|0x30|4|Number||HeapFragment::LockResource,HeapDataSetSession::GetNextRowValuesInternal
 HeapPageManager|Execution Context|0x00|8|*DatasetExecContext||HeapDataSetSession::WakeUpInternal
 HeapPageManager|Memory Object|0x08|8|Pointer||HeapDataSetSession::Init,HeapPageManager::Destroy
 HeapPageManager|User Information|0x10|8|Pointer||HeapDataSetSession::Init,HeapPageManager::Destroy
 HeapPageManager|Statistics|0x18|8|Pointer||HeapDataSetSession::Init,HeapPageManager::Destroy
 HeapPageManager|Page Scanner|0x30|8|*PageScanner||HeapPageManager::CreateScanner,HeapPageManager::Destroy
+HeapPageManager|Page Handles|0x38|8|*PageHandle(Next Page Handle)||HeapDataSetSession::Init,HeapDataSetSession::GetNextRowValuesInternal,HeapPageManager::*
 LockRes|Resource|0x00|4|Number|3|LockRes::*,BTreeRow::AcquireLock,GetHoBtLockInternal,MDL::GetLockResource,LockAndCheckState,lck_lockPartitionedAll
 LockRes|Database Id|0x0C|2|Number||LockRes::SetDatabaseResource,GetHoBtLockInternal,PageContext::SetUp
 LockRes|Resource Type|0x0E|1|{0:byte:names[1=Null;2=Database;3=File;5=Object;6=Page;7=Key;8=Extent;9=RID;10=Application;11=Metadata;12=HoBt;13=Allocation Unit;14=Online Index Build;15=Row Group;16=Transaction]}||LockRes::LockRes,LockRes::SetDatabaseResource,BTreeRow::AcquireLock
 LockRequest|Transaction|0x10|8|*XactLockInfo||LockRequest::SetTransactionLockState,GetDataLock,GetHoBtLockInternal,lck_lockPartitionedAll
 XDES|Lock Info|0x110|0x188|XactLockInfo||XDES::XDES,XactLockInfo::XactLockInfo
+RowsetWorkTableSSOptimized|HoBt Access|0x440|0x40|HoBtAccess||RowsetWorkTableSSOptimized::RowsetWorkTableSSOptimized
+RowsetWorkTableSSOptimized|Row Cache|0x480|8|*SROCache||RowsetWorkTableSSOptimized::WakeUp
+SROCache|Row Length|0x0C|2|Number||FixedVarRecord::EmptyNewRec,RowsetWorkTableSSOptimized::InsertRow
+SROCache|Row|0x10|8|Pointer||FixedVarRecord::EmptyNewRec
+CValXVarTable|Slot|0x08|4|Number||CValXVarTable::CValXVarTable
+CValXVarTable|Index|0x0C|4|Number||CValXVarTable::CValXVarTable
+CValXVarTableRow|Slot|0x08|4|Number||CValXVarTableRow::CValXVarTableRow
+VariableRow|Variable|0x00|0x20|CXVariant|[]|
+CQScanConcatNew|Current Input|0x40|4|{0:int:names[-1=None]}||CQScanConcatNew::CQScanConcatNew,CQScanConcatNew::Open,CQScanConcatNew::GotoInput

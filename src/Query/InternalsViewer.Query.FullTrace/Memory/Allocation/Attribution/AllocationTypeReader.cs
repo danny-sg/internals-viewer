@@ -27,7 +27,7 @@ public static class AllocationTypeReader
         return GetLabel(functions.Take(MaximumDepth), size);
     }
 
-    public static bool IsPointerArray(string? label) => label?.Contains(PointerArrayMarker, StringComparison.Ordinal) == true;
+    internal static bool IsPointerArray(string? label) => label?.Contains(PointerArrayMarker, StringComparison.Ordinal) == true;
 
     internal static string? GetLabel(IEnumerable<FrameFunction> functions, int size)
     {

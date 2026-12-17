@@ -9,13 +9,13 @@ public readonly record struct SqlTypeInfo(byte TypeId, byte Flags, ushort MaxLen
 
     private const ushort MaxLengthUnlimited = 0xFFFF;
 
-    public bool IsNotNull => (Flags & NotNullFlag) != 0;
+    internal bool IsNotNull => (Flags & NotNullFlag) != 0;
 
-    public string? BaseName => Enum.IsDefined(Type) ? Type.GetDescription() : null;
+    internal string? BaseName => Enum.IsDefined(Type) ? Type.GetDescription() : null;
 
     private SqlType Type => (SqlType)TypeId;
 
-    public static SqlTypeInfo Create(ulong header, ulong details)
+    internal static SqlTypeInfo Create(ulong header, ulong details)
         => new((byte)header, (byte)(header >> 8), (ushort)details, (byte)(details >> 16), (byte)(details >> 24), (uint)(details >> 32));
 
     public override string ToString()

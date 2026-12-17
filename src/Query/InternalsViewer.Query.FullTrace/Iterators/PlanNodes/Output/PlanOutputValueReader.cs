@@ -55,11 +55,11 @@ public static class PlanOutputValueReader
         };
     }
 
-    public static string? ReadVariant(IMemoryReader memory,
-                                      VariantLocator variant,
-                                      SqlDbType sqlType,
-                                      byte precision = 0,
-                                      byte scale = 0)
+    internal static string? ReadVariant(IMemoryReader memory,
+                                        VariantLocator variant,
+                                        SqlDbType sqlType,
+                                        byte precision = 0,
+                                        byte scale = 0)
     {
         if (variant.Status == VariantStatus.Null)
         {

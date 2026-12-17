@@ -10,11 +10,13 @@ public sealed record TraceTreeFrameWatch(string Field, List<ulong> Owners)
 
     public string? Function { get; init; }
 
-    public string? ReturnField { get; init; }
+    internal string? ReturnField { get; init; }
 
-    public string? ParameterField { get; init; }
+    internal string? ParameterField { get; init; }
 
-    public TraceTreeCallPoint CallPoint { get; init; }
+    internal TraceTreeCallPoint CallPoint { get; init; }
 
     public string? ProbeClass { get; init; }
+
+    public string? CallReturnClass { get; init; }
 }

@@ -4,9 +4,9 @@ namespace InternalsViewer.Query.FullTrace.Memory.Allocation.Usage;
 
 public sealed record TraceMemoryUsage(string Name, int Allocations, ulong AllocatedBytes, ulong PeakBytes, MemoryUsageCurve InUse)
 {
-    public const string TotalName = "Total";
+    internal const string TotalName = "Total";
 
-    public const string OtherName = "Other";
+    internal const string OtherName = "Other";
 
     public static List<TraceMemoryUsage> Build(MemoryHistoryStore store, IReadOnlyList<(int Block, string? Category)> blocks)
     {

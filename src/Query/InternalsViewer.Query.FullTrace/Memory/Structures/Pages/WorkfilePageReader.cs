@@ -13,7 +13,7 @@ namespace InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
 
 public static class WorkfilePageReader
 {
-    public const string ClassName = "Page";
+    internal const string ClassName = "Page";
 
     private const byte HeaderVersion = 1;
 
@@ -53,7 +53,7 @@ public static class WorkfilePageReader
     public static int? GetSlotCount(IMemoryReader memory, ulong page)
         => memory.TryRead(page + PageHeaderParser.SlotCountOffset, out ushort count) ? count : null;
 
-    public static string? GetRecordText(MemoryHistoryStore store, ulong address, TracePosition position)
+    internal static string? GetRecordText(MemoryHistoryStore store, ulong address, TracePosition position)
     {
         if (store.GetBlock(address, position) is not (>= 0 and var block) || store.Blocks[block].Size != PageData.Size)
         {
@@ -89,7 +89,7 @@ public static class WorkfilePageReader
         return slot >= 0 ? $"0x{address:X} ({header.PageTypeName} Page Slot {slot})" : null;
     }
 
-    public static PageType? GetPageType(MemoryHistoryStore store, int block)
+    internal static PageType? GetPageType(MemoryHistoryStore store, int block)
     {
         var writes = store.GetWrites(block);
 

@@ -11,7 +11,7 @@ public sealed record TraceValueUse(ulong FunctionAddress,
                                    TraceValueCall First,
                                    TraceValueCall Last)
 {
-    public TraceValueRole GetRole(FunctionType? type) => Location switch
+    internal TraceValueRole GetRole(FunctionType? type) => Location switch
     {
         ArgumentLayout.ThisRegisterName when type == FunctionType.Member 
             => TraceValueRole.CalledOn,

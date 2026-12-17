@@ -25,7 +25,7 @@ internal sealed record Stub(ulong Address, StubOperation[] Operations)
     /// If a stub is resolved successfully the result of any changes to the registers during the execution of the stub are written back to
     /// the provided registers span. If the stub cannot be resolved the registers are left unchanged.
     /// </remarks>
-    public bool TryResolve(Span<ulong> registers, ITraceReplay replay, StubMemory memory, out ulong target)
+    internal bool TryResolve(Span<ulong> registers, ITraceReplay replay, StubMemory memory, out ulong target)
     {
         Span<ulong> values = stackalloc ulong[registers.Length];
 

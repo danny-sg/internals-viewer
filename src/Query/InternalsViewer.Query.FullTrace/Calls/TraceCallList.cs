@@ -30,9 +30,9 @@ public sealed class TraceCallList : IReadOnlyList<TraceArgumentCall>
         Count = start;
     }
 
-    public ulong FunctionAddress { get; }
+    internal ulong FunctionAddress { get; }
 
-    public ulong InstanceAddress { get; }
+    internal ulong InstanceAddress { get; }
 
     public int Count { get; }
 
@@ -67,7 +67,7 @@ public sealed class TraceCallList : IReadOnlyList<TraceArgumentCall>
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-    public int GetEnclosingCallIndex(uint thread, TracePosition position)
+    internal int GetEnclosingCallIndex(uint thread, TracePosition position)
     {
         for (var index = GetFirstStartingAfter(position) - 1; index >= 0; index--)
         {
@@ -94,7 +94,7 @@ public sealed class TraceCallList : IReadOnlyList<TraceArgumentCall>
         return Columns.Read(chunk, callIndex, static (columns, offset) => columns.GetToPosition(offset));
     }
 
-    public uint GetThreadId(int index)
+    internal uint GetThreadId(int index)
     {
         var (chunk, callIndex) = GetLocation(index);
 

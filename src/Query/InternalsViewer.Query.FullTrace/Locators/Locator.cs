@@ -14,7 +14,7 @@ public readonly record struct Locator(int ArgumentSlot, LocatorValueType ValueTy
 
     public ushort Slot => (ushort)(Value >> 48);
 
-    public ulong PageKey => Value & PageMask;
+    internal ulong PageKey => Value & PageMask;
 
     public RowIdentifier Row => new(Page, Slot);
 

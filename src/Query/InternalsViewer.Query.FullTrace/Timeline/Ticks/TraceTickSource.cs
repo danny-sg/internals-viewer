@@ -7,11 +7,11 @@ internal readonly record struct TraceTickSource(TraceTimelineThread Thread, int 
 {
     public ExecutionOperatorEvent? Operator { get; init; }
 
-    public ExecutionOperatorEvent? Caller { get; init; }
+    internal ExecutionOperatorEvent? Caller { get; init; }
 
-    public static TraceTickSource Create(TraceSpanLocation location, byte value)
+    internal static TraceTickSource Create(TraceSpanLocation location, byte value)
         => new(location.Thread, location.Row.GetStoreIndex(location.Index), value, location.From, location.To);
 
-    public static TraceTickSource Create(TraceSpanLocation location, byte value, TracePoint point)
+    internal static TraceTickSource Create(TraceSpanLocation location, byte value, TracePoint point)
         => new(location.Thread, location.Row.GetStoreIndex(location.Index), value, point, point);
 }

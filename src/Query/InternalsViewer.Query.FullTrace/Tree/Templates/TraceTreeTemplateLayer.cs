@@ -50,7 +50,7 @@ public sealed class TraceTreeTemplateLayer(List<TraceTreeTemplateRule> rules)
     public bool IsSummary(IReadOnlyList<string> classes)
         => Rules.Exists(r => r.RuleType == TraceTreeTemplateRuleType.Summary && r.Matches(classes));
 
-    public bool IsNotEmbedded(IReadOnlyList<string> classes)
+    internal bool IsNotEmbedded(IReadOnlyList<string> classes)
         => Rules.Exists(r => r.RuleType == TraceTreeTemplateRuleType.NoEmbed && r.Matches(classes));
 
     public TraceTreeTemplateFields GetFields(IReadOnlyList<string> classes,

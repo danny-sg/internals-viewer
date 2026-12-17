@@ -1850,7 +1850,7 @@ internal sealed partial class TraceTreeDefinition
     /// </summary>
     internal sealed record InsideFillRule(GlobPattern Function, int TargetSlot, GlobPattern Caller, FillSlot CallerSlot, string? Label)
     {
-        public bool IsDirect { get; init; } = true;
+        internal bool IsDirect { get; init; } = true;
     }
 
     internal sealed record FillSlot(int Slot, string? Field);

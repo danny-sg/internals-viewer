@@ -28,7 +28,7 @@ public sealed record TraceCallCondition(TraceConditionTarget Target,
 
     public bool IsCallCondition => Target is TraceConditionTarget.Argument or TraceConditionTarget.Return or TraceConditionTarget.Locator;
 
-    public static bool MatchesAll(IReadOnlyList<TraceCallCondition> conditions, TraceArgumentCall call)
+    internal static bool MatchesAll(IReadOnlyList<TraceCallCondition> conditions, TraceArgumentCall call)
     {
         foreach (var condition in conditions)
         {
@@ -41,7 +41,7 @@ public sealed record TraceCallCondition(TraceConditionTarget Target,
         return true;
     }
 
-    public bool Matches(TraceArgumentCall call)
+    internal bool Matches(TraceArgumentCall call)
     {
         if (!IsCallCondition)
         {
@@ -83,7 +83,7 @@ public sealed record TraceCallCondition(TraceConditionTarget Target,
         };
     }
 
-    public bool MatchesNode(CallTreeNode node, bool isWithin = false)
+    internal bool MatchesNode(CallTreeNode node, bool isWithin = false)
     {
         if (Target is not (TraceConditionTarget.CalledBy or TraceConditionTarget.CalledDirectlyBy))
         {
@@ -97,7 +97,7 @@ public sealed record TraceCallCondition(TraceConditionTarget Target,
         return Operator == TraceConditionOperator.NotEqual ? !isMatch : isMatch;
     }
 
-    public bool MatchesOperator(ExecutionOperatorEvent? operatorEvent)
+    internal bool MatchesOperator(ExecutionOperatorEvent? operatorEvent)
     {
         if (Target != TraceConditionTarget.Operator)
         {

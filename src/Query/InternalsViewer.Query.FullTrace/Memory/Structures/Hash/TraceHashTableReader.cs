@@ -67,10 +67,10 @@ public static class TraceHashTableReader
         };
     }
 
-    public static List<TraceHashPartition> ReadPartitions(MemoryHistoryStore store,
-                                                          MemoryHistoryReader memory,
-                                                          ulong group,
-                                                          ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition>? cache = null)
+    internal static List<TraceHashPartition> ReadPartitions(MemoryHistoryStore store,
+                                                            MemoryHistoryReader memory,
+                                                            ulong group,
+                                                            ConcurrentDictionary<TraceHashPartitionKey, TraceHashPartition>? cache = null)
     {
         var position = memory.Position;
 
@@ -449,7 +449,7 @@ public static class TraceHashTableReader
         };
     }
 
-    public static ulong GetCurrentRow(MemoryHistoryStore store, ulong instance, TracePosition position)
+    internal static ulong GetCurrentRow(MemoryHistoryStore store, ulong instance, TracePosition position)
     {
         var item = instance + (ulong)store.Layout.HashPartition.CurrentItemField.Offset;
 

@@ -11,7 +11,7 @@ public sealed class MemoryHistoryObjectTree
 
     public List<MemoryHistoryObjectTreeNode> Nodes { get; }
 
-    public bool IsTruncated { get; }
+    internal bool IsTruncated { get; }
 
     public static MemoryHistoryObjectTree Build(MemoryHistoryStore store,
                                                 TracePosition from,

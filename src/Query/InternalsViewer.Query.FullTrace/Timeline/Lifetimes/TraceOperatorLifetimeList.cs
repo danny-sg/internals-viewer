@@ -9,7 +9,7 @@ public sealed class TraceOperatorLifetimeList(IReadOnlyList<TraceOperatorLifetim
 
     public int Count => Lifetimes.Count;
 
-    public IReadOnlyDictionary<ulong, ExecutionOperatorEvent> OperatorsByInstance { get; } = GetOperatorsByInstance(lifetimes);
+    internal IReadOnlyDictionary<ulong, ExecutionOperatorEvent> OperatorsByInstance { get; } = GetOperatorsByInstance(lifetimes);
 
     private IReadOnlyList<TraceOperatorLifetime> Lifetimes { get; } = lifetimes;
 

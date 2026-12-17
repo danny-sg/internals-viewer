@@ -40,9 +40,9 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
                                        string? ReturnType,
                                        bool HasReturnBuffer = false)
 {
-    public const string EnumKeyword = "enum";
+    internal const string EnumKeyword = "enum";
 
-    public const string EnumPrefix = EnumKeyword + " ";
+    internal const string EnumPrefix = EnumKeyword + " ";
 
     private const string EnumCode = "W4";
 
@@ -56,9 +56,9 @@ public sealed record FunctionSignature(IReadOnlyList<string> Parameters,
 
     private const string StaticAccessCodes = "CDKLST";
 
-    public static FunctionType? GetFunctionType(ReadOnlySpan<char> decoratedName) => FindFunctionCode(decoratedName)?.Type;
+    internal static FunctionType? GetFunctionType(ReadOnlySpan<char> decoratedName) => FindFunctionCode(decoratedName)?.Type;
 
-    public static int HashParameters(ReadOnlySpan<char> signature)
+    internal static int HashParameters(ReadOnlySpan<char> signature)
         => TryGetParameterList(signature, out var parameters) ? string.GetHashCode(parameters) : 0;
 
     internal static bool TryParse(ReadOnlySpan<char> signature,

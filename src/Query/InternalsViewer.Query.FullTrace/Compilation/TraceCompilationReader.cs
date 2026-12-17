@@ -9,7 +9,7 @@ using InternalsViewer.Query.FullTrace.Timeline.Stages;
 
 namespace InternalsViewer.Query.FullTrace.Compilation;
 
-public static class TraceCompilationReader
+internal static class TraceCompilationReader
 {
     private const string MemberSeparator = "::";
 

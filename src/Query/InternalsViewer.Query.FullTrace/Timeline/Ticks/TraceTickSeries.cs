@@ -28,10 +28,10 @@ public sealed class TraceTickSeries
 
     internal IEnumerable<TraceTickIndex> AllIndexes => Indexes.Values.SelectMany(t => t.Values);
 
-    public IEnumerable<ExecutionOperatorEvent> GetRunning(TracePosition position)
+    internal IEnumerable<ExecutionOperatorEvent> GetRunning(TracePosition position)
         => Indexes.Where(o => o.Value.Values.Any(i => i.IsRunning(position))).Select(o => o.Key);
 
-    public IEnumerable<ExecutionOperatorEvent> GetEnding(TracePosition after, TracePosition upTo, Func<byte, bool> include)
+    internal IEnumerable<ExecutionOperatorEvent> GetEnding(TracePosition after, TracePosition upTo, Func<byte, bool> include)
         => Indexes.Where(o => o.Value.Values.Any(i => i.HasEndBetween(after, upTo, include))).Select(o => o.Key);
 
     public IEnumerable<TraceTick> GetRunningTicks(TracePosition position) => AllIndexes.SelectMany(i => i.GetRunningTicks(position));

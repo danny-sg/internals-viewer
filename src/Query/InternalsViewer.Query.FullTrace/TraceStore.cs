@@ -20,13 +20,13 @@ public sealed class TraceStore
 
     public TraceNodeMap Nodes => Timeline.Nodes;
 
-    public TraceCallList? GetCallList(CallTreeNode node)
+    internal TraceCallList? GetCallList(CallTreeNode node)
         => node.Frame is { } frame ? Calls.GetCallList(frame.Address, frame.InstanceAddress) : null;
 
     public TraceArgumentCall? GetCall(CallTreeNode node, int callIndex)
         => GetCallList(node) is { } calls && callIndex >= 0 && callIndex < calls.Count ? calls[callIndex] : null;
 
-    public TraceArgumentCall? GetCall(TraceSpan span)
+    internal TraceArgumentCall? GetCall(TraceSpan span)
         => Nodes.GetNode(span.ReplayNodeIndex) is { } node ? GetCall(node, span.CallIndex) : null;
 
     public TraceSpanLocation? FindSpan(CallTreeNode node, int callIndex, TraceTimeline? view = null)

@@ -12,21 +12,21 @@ public sealed class TraceTreeObject(ulong address,
 {
     public ulong Address { get; } = address;
 
-    public string ClassName { get; } = className;
+    internal string ClassName { get; } = className;
 
     public TraceTreeNodeType Type { get; } = type;
 
     public int Size { get; } = size;
 
-    public TracePosition FromPosition { get; } = fromPosition;
+    internal TracePosition FromPosition { get; } = fromPosition;
 
-    public TracePosition ToPosition { get; } = toPosition;
+    internal TracePosition ToPosition { get; } = toPosition;
 
     private TracePosition[] Writes { get; } = writes;
 
-    public bool IsLive(TracePosition position) => FromPosition <= position && position < ToPosition;
+    internal bool IsLive(TracePosition position) => FromPosition <= position && position < ToPosition;
 
-    public TracePosition GetLastWrite(TracePosition position)
+    internal TracePosition GetLastWrite(TracePosition position)
     {
         var index = Array.BinarySearch(Writes, position);
 

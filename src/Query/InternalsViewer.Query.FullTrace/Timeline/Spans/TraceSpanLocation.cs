@@ -9,11 +9,11 @@ public readonly record struct TraceSpanLocation(int ThreadIndex,
                                                 int Index,
                                                 CallTreeNode Node)
 {
-    public int CallIndex => Row.GetCallIndex(Index);
+    internal int CallIndex => Row.GetCallIndex(Index);
 
     public TracePoint From => Row.GetFrom(Index);
 
-    public TracePoint To => Row.GetTo(Index);
+    internal TracePoint To => Row.GetTo(Index);
 
     public TraceSpan Span => Row.GetSpan(Index);
 }

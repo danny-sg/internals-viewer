@@ -18,12 +18,12 @@ public sealed record SymbolCategoryRule
     /// <summary>
     /// Order the rule was loaded in; a later rule (e.g. an override) wins an otherwise-exact tie
     /// </summary>
-    public int DefinitionOrder { get; init; }
+    internal int DefinitionOrder { get; init; }
 
     /// <summary>
     /// Scores this rule against a frame, returning false when any field fails to match
     /// </summary>
-    public bool TryScore(string? module, ReadOnlySpan<char> className, ReadOnlySpan<char> methodName, out RuleScore score)
+    internal bool TryScore(string? module, ReadOnlySpan<char> className, ReadOnlySpan<char> methodName, out RuleScore score)
     {
         if (!Module.Matches(module) || !Class.Matches(className) || !Function.Matches(methodName))
         {

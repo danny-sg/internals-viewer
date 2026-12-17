@@ -28,7 +28,7 @@ public sealed record TraceSortTable(ulong Iterator,
         return null;
     }
 
-    public IEnumerable<TraceSortPart> GetParts()
+    internal IEnumerable<TraceSortPart> GetParts()
     {
         yield return new TraceSortPart(TraceSortPartType.Iterator, Iterator);
 

@@ -3,7 +3,7 @@ namespace InternalsViewer.Query.FullTrace.Symbols.Categories;
 /// <summary>
 /// A matched rule's specificity — most specific wins, with function weighted highest and used as the tiebreak
 /// </summary>
-public readonly record struct RuleScore(int Function, int Class, int Module, int DefinitionOrder)
+internal readonly record struct RuleScore(int Function, int Class, int Module, int DefinitionOrder)
 {
     private int Total => Function + Class + Module;
 

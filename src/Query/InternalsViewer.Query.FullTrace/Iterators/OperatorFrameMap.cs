@@ -9,7 +9,7 @@ public sealed class OperatorFrameMap
 {
     public static OperatorFrameMap Empty { get; } = new();
 
-    public IReadOnlyDictionary<ulong, ExecutionOperatorEvent> OperatorsByInstance => Owners;
+    internal IReadOnlyDictionary<ulong, ExecutionOperatorEvent> OperatorsByInstance => Owners;
 
     private Dictionary<ulong, ExecutionOperatorEvent> Owners { get; } = [];
 
@@ -19,7 +19,7 @@ public sealed class OperatorFrameMap
 
     private Dictionary<ExecutionOperatorEvent, IReadOnlyList<CallTreeNode>> Exits { get; } = new(ReferenceEqualityComparer.Instance);
 
-    public IReadOnlyList<ulong> GetInstances(ExecutionOperatorEvent operatorEvent)
+    internal IReadOnlyList<ulong> GetInstances(ExecutionOperatorEvent operatorEvent)
         => Instances.GetValueOrDefault(operatorEvent) ?? [];
 
     public IReadOnlyList<CallTreeNode> GetEntryFrames(ExecutionOperatorEvent operatorEvent)

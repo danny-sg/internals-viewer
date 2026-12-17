@@ -4,45 +4,45 @@ namespace InternalsViewer.Query.FullTrace.Definitions;
 
 public static class DefinitionFile
 {
-    public const string VersionKey = "Version";
+    internal const string VersionKey = "Version";
 
-    public const string AllVersions = "All";
+    internal const string AllVersions = "All";
 
     public const char Separator = '|';
 
     private const char CommentPrefix = '#';
 
-    public const string Extension = ".definition.psv";
+    internal const string Extension = ".definition.psv";
 
-    public const string PreviewExtension = ".preview" + Extension;
+    internal const string PreviewExtension = ".preview" + Extension;
 
-    public const string LocalExtension = ".local" + Extension;
+    internal const string LocalExtension = ".local" + Extension;
 
     private const char ScopeSeparator = '_';
 
     private const string FolderName = "definitions";
 
-    public static string Folder { get; } = Path.Combine(AppContext.BaseDirectory, FolderName);
+    internal static string Folder { get; } = Path.Combine(AppContext.BaseDirectory, FolderName);
 
     private static Lazy<Dictionary<string, string>> FilePaths { get; } = new(GetFilePaths);
 
-    public static string GetFileName(string fileType, string scope = AllVersions)
+    internal static string GetFileName(string fileType, string scope = AllVersions)
         => $"{GetPrefix(fileType)}{scope.ToLowerInvariant()}{Extension}";
 
-    public static string GetPreviewFileName(string name) => $"{name}{PreviewExtension}";
+    internal static string GetPreviewFileName(string name) => $"{name}{PreviewExtension}";
 
-    public static string GetLocalFileName(string name) => $"{name}{LocalExtension}";
+    internal static string GetLocalFileName(string name) => $"{name}{LocalExtension}";
 
-    public static string GetVersionLine(string scope) => $"{VersionKey}{Separator}{scope}";
+    internal static string GetVersionLine(string scope) => $"{VersionKey}{Separator}{scope}";
 
-    public static bool IsSkipped(string line)
+    internal static bool IsSkipped(string line)
     {
         var text = line.AsSpan().TrimStart();
 
         return text.IsEmpty || text[0] == CommentPrefix;
     }
 
-    public static bool IsVersion(string line) => line.StartsWith($"{VersionKey}{Separator}", StringComparison.Ordinal);
+    internal static bool IsVersion(string line) => line.StartsWith($"{VersionKey}{Separator}", StringComparison.Ordinal);
 
     public static DefinitionReader Open(string fileType)
     {
@@ -58,7 +58,7 @@ public static class DefinitionFile
         return reader;
     }
 
-    public static IEnumerable<(string Name, DefinitionReader Reader)> OpenAll(string fileType)
+    internal static IEnumerable<(string Name, DefinitionReader Reader)> OpenAll(string fileType)
     {
         var prefix = GetPrefix(fileType);
 
@@ -89,11 +89,11 @@ public static class DefinitionFile
         }
     }
 
-    public static IEnumerable<string> GetFileNames() => GetAllFileNames().Where(n => !IsPreview(n));
+    internal static IEnumerable<string> GetFileNames() => GetAllFileNames().Where(n => !IsPreview(n));
 
-    public static string ReadText(string fileName) => TryReadText(fileName) ?? throw GetMissingException(fileName);
+    internal static string ReadText(string fileName) => TryReadText(fileName) ?? throw GetMissingException(fileName);
 
-    public static string? TryReadText(string fileName)
+    internal static string? TryReadText(string fileName)
         => FilePaths.Value.TryGetValue(fileName, out var path) ? File.ReadAllText(path) : null;
 
     internal static DefinitionReader? TryOpenFile(string fileName)

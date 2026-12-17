@@ -1,6 +1,6 @@
 namespace InternalsViewer.Query.FullTrace.Timeline.Tracks.Sources.Enums;
 
-public enum TraceSeekMarkType
+internal enum TraceSeekMarkType
 {
     Seek,
     Root,

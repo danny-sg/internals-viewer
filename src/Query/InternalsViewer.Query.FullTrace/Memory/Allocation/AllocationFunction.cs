@@ -133,33 +133,33 @@ internal sealed record AllocationFunction(ulong Address,
         "PvGetGrantedPage"
     };
 
-    public bool IsPage { get; init; }
+    internal bool IsPage { get; init; }
 
-    public bool CarriesClerk { get; init; }
+    internal bool CarriesClerk { get; init; }
 
-    public bool IsHeap { get; init; }
+    internal bool IsHeap { get; init; }
 
-    public bool IsObjectCall { get; init; }
+    internal bool IsObjectCall { get; init; }
 
-    public bool IsVirtual { get; init; }
+    internal bool IsVirtual { get; init; }
 
-    public int FlagSlot { get; init; } = -1;
+    internal int FlagSlot { get; init; } = -1;
 
-    public ulong FlagMask { get; init; }
+    internal ulong FlagMask { get; init; }
 
-    public int FileSlot { get; init; } = -1;
+    internal int FileSlot { get; init; } = -1;
 
-    public int LineSlot { get; init; } = -1;
+    internal int LineSlot { get; init; } = -1;
 
-    public bool IsAllocation
+    internal bool IsAllocation
         => Operation is AllocationOperation.Allocate or AllocationOperation.AllocateArray or AllocationOperation.Reallocate;
 
-    public bool IsAllocationOrFree => IsAllocation || this is { Operation: AllocationOperation.Free, PointerArgumentSlot: >= 0 };
+    internal bool IsAllocationOrFree => IsAllocation || this is { Operation: AllocationOperation.Free, PointerArgumentSlot: >= 0 };
 
-    public static bool IsMemoryObjectClass(string? className)
+    internal static bool IsMemoryObjectClass(string? className)
         => className is not null && (className == MemoryObjectFactory || IsMemoryObject(className));
 
-    public static bool IsAllocatorFrame(CallTreeFrame? frame)
+    internal static bool IsAllocatorFrame(CallTreeFrame? frame)
     {
         if (frame?.Function is not { } resolved)
         {
@@ -176,19 +176,19 @@ internal sealed record AllocationFunction(ulong Address,
                || Classify(0, $"{className}::{resolved.MethodName}") is not null;
     }
 
-    public static bool IsGrantFrame(CallTreeFrame? frame)
+    internal static bool IsGrantFrame(CallTreeFrame? frame)
         => frame?.Function is { ClassName: null or "", MethodName: var methodName } && GrantFunctions.Contains(methodName);
 
-    public bool IsCounted(TraceArgumentCall call) => FlagSlot < 0 || (call.GetSlot(FlagSlot) & FlagMask) != 0;
+    internal bool IsCounted(TraceArgumentCall call) => FlagSlot < 0 || (call.GetSlot(FlagSlot) & FlagMask) != 0;
 
-    public ulong GetObject(TraceArgumentCall call) => Operation == AllocationOperation.Create ? call.ReturnedValue : call.GetSlot(0);
+    internal ulong GetObject(TraceArgumentCall call) => Operation == AllocationOperation.Create ? call.ReturnedValue : call.GetSlot(0);
 
-    public ulong GetPointer(TraceArgumentCall call) => call.GetSlot(PointerArgumentSlot);
+    internal ulong GetPointer(TraceArgumentCall call) => call.GetSlot(PointerArgumentSlot);
 
-    public ulong GetReleased(TraceArgumentCall call)
+    internal ulong GetReleased(TraceArgumentCall call)
         => Operation is AllocationOperation.Free or AllocationOperation.Reallocate ? GetPointer(call) : 0;
 
-    public string? GetSite(TraceArgumentCall call)
+    internal string? GetSite(TraceArgumentCall call)
     {
         if (FileSlot < 0 || LineSlot < 0 || call.GetLocator(FileSlot) is not { ValueType: LocatorValueType.Text } locator)
         {
@@ -207,7 +207,7 @@ internal sealed record AllocationFunction(ulong Address,
         return $"{file.Text[(file.Text.LastIndexOfAny(PathSeparators) + 1)..]}:{(int)number}";
     }
 
-    public ulong GetByteCount(TraceArgumentCall call)
+    internal ulong GetByteCount(TraceArgumentCall call)
     {
         if (SizeArgumentSlot < 0)
         {

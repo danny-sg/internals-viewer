@@ -16,15 +16,15 @@ public sealed class FrameFunction
 
     public string MethodName { get; init; } = string.Empty;
 
-    public SymbolCategory SymbolCategory { get; init; }
+    internal SymbolCategory SymbolCategory { get; init; }
 
     public string? OperatorName { get; init; }
 
-    public IReadOnlyList<GlobPattern> PlanOperator { get; init; } = [];
+    internal IReadOnlyList<GlobPattern> PlanOperator { get; init; } = [];
 
     public string? Signature { get; set; }
 
-    public CategoryAttribute? SymbolMetadata => SymbolCategory.GetCategoryMetadata();
+    internal CategoryAttribute? SymbolMetadata => SymbolCategory.GetCategoryMetadata();
 
     internal string? ModuleName { get; init; }
 

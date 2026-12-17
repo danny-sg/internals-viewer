@@ -28,7 +28,7 @@ public sealed class TraceRowReturnMarkMap
 
     public int Count => Ticks.Count;
 
-    public TraceTickSeries Ticks { get; }
+    internal TraceTickSeries Ticks { get; }
 
     private HashSet<ExecutionOperatorEvent> BatchOperators { get; }
 

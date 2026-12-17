@@ -46,13 +46,13 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     public TraceBufferPool BufferPool { get; init; } = TraceBufferPool.Empty;
 
-    public TracePageReadList PageReads { get; init; } = TracePageReadList.Empty;
+    internal TracePageReadList PageReads { get; init; } = TracePageReadList.Empty;
 
     public TracePageAccessList PageAccesses { get; init; } = TracePageAccessList.Empty;
 
     public MemoryHistoryStore MemoryHistory { get; init; } = MemoryHistoryStore.Empty;
 
-    public Version? ServerVersion { get; init; }
+    internal Version? ServerVersion { get; init; }
 
     public TraceSourceTrackMap SourceTracks
     {

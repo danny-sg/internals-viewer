@@ -58,7 +58,7 @@ public sealed partial class TraceTimeline
         return new TraceTimeline(threads, this);
     }
 
-    public TraceTimeline? CropTo(IReadOnlySet<CallTreeNode> roots)
+    internal TraceTimeline? CropTo(IReadOnlySet<CallTreeNode> roots)
     {
         var known = new Dictionary<CallTreeNode, int>(ReferenceEqualityComparer.Instance);
 

@@ -43,9 +43,9 @@ public sealed partial class TraceTimelineRow
 
     private int Offset { get; }
 
-    public TracePosition GetFromPosition(int index) => Store.Froms[GetStoreIndex(index)];
+    internal TracePosition GetFromPosition(int index) => Store.Froms[GetStoreIndex(index)];
 
-    public TracePosition GetToPosition(int index) => Store.Tos[GetStoreIndex(index)];
+    internal TracePosition GetToPosition(int index) => Store.Tos[GetStoreIndex(index)];
 
     public TracePoint GetFrom(int index) => GetPoint(GetFromPosition(index));
 
@@ -59,7 +59,7 @@ public sealed partial class TraceTimelineRow
 
     public int GetCallIndex(int index) => Store.GetCallIndex(GetStoreIndex(index));
 
-    public TraceSpanFlags GetFlags(int index) => (TraceSpanFlags)Store.Flags[GetStoreIndex(index)];
+    internal TraceSpanFlags GetFlags(int index) => (TraceSpanFlags)Store.Flags[GetStoreIndex(index)];
 
     public TraceSpan GetSpan(int index)
         => new(GetFrom(index), GetTo(index), GetReplayNodeIndex(index), GetCallIndex(index), GetFlags(index));

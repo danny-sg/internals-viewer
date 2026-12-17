@@ -129,7 +129,7 @@ public static class ArgumentValue
 
     public static string? GetPointeeClass(ReadOnlySpan<char> type) => GetPointeeClass(type, null);
 
-    public static string? GetPointerReferenceClass(ReadOnlySpan<char> type)
+    internal static string? GetPointerReferenceClass(ReadOnlySpan<char> type)
     {
         var trimmed = type.TrimEnd();
 
@@ -143,7 +143,7 @@ public static class ArgumentValue
         return pointer is [.., '*'] ? GetPointeeClass(pointer) : null;
     }
 
-    public static bool IsClassPointer(ReadOnlySpan<char> type)
+    internal static bool IsClassPointer(ReadOnlySpan<char> type)
     {
         var buffer = type.Length <= MaximumStackType ? stackalloc char[type.Length] : new char[type.Length];
 
@@ -162,7 +162,7 @@ public static class ArgumentValue
         return strings is null ? className.ToString() : strings.Intern(className);
     }
 
-    public static bool IsReadable(ReadOnlySpan<char> type)
+    internal static bool IsReadable(ReadOnlySpan<char> type)
     {
         var buffer = type.Length <= MaximumStackType ? stackalloc char[type.Length] : new char[type.Length];
 
@@ -175,7 +175,7 @@ public static class ArgumentValue
               || TypeNameText.GetPrimitive(normalised) is { IsCharacter: false, ValueType: not PrimitiveValueType.Void };
     }
 
-    public static string? GetUnknownEnum(string type)
+    internal static string? GetUnknownEnum(string type)
     {
         var indirection = type.IndexOfAny(['*', '&']);
 
@@ -207,7 +207,7 @@ public static class ArgumentValue
         return TypeNameText.Normalise(type, buffer) is HoBtIdType ? raw << HoBtIdShift : null;
     }
 
-    public static string Format(string type, ulong raw)
+    internal static string Format(string type, ulong raw)
     {
         if (type == "this" || IsPointer(type))
         {
@@ -217,7 +217,7 @@ public static class ArgumentValue
         return Read(type, raw, withHex: true) ?? $"0x{raw:X}";
     }
 
-    public static Int128 ToInteger(string type, ulong raw)
+    internal static Int128 ToInteger(string type, ulong raw)
     {
         if (type == "this" || IsPointer(type))
         {

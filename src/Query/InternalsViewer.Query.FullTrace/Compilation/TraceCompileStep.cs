@@ -11,16 +11,16 @@ public sealed class TraceCompileStep(string name, string? detail, CallTreeNode n
 
     public CallTreeNode Node { get; } = node;
 
-    public uint ThreadId { get; } = threadId;
+    internal uint ThreadId { get; } = threadId;
 
-    public TraceSpan Span { get; } = span;
+    internal TraceSpan Span { get; } = span;
 
     public List<TraceCompileStep> Steps { get; } = [];
 
-    public List<TraceCompileObject> Objects { get; } = [];
+    internal List<TraceCompileObject> Objects { get; } = [];
 
-    public List<TraceExpressionTree> Trees { get; } = [];
+    internal List<TraceExpressionTree> Trees { get; } = [];
 
-    public bool Contains(uint threadId, TracePosition position)
+    internal bool Contains(uint threadId, TracePosition position)
         => threadId == ThreadId && Span.From.Position <= position && position < Span.To.Position;
 }

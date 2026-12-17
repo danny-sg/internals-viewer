@@ -4,5 +4,5 @@ internal sealed record StackSnapshotResult(StackObject[] Objects, DataChunk<Stac
 {
     public static StackSnapshotResult Empty { get; } = new([], [], 0);
 
-    public int RunCount => Chunks.Sum(c => c.Hits.Length);
+    internal int RunCount => Chunks.Sum(c => c.Hits.Length);
 }

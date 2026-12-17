@@ -8,7 +8,7 @@ using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
-public sealed class TraceTablePartResolver
+internal sealed class TraceTablePartResolver
 {
     private const int SampleInterval = 50;
 

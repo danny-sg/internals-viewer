@@ -62,7 +62,7 @@ public sealed partial class AllocationIndex
                    ExportBinary.ReadArray<TracePosition>(reader),
                    ExportBinary.ReadArray<ulong>(reader));
 
-        public void Write(BinaryWriter writer)
+        internal void Write(BinaryWriter writer)
         {
             ExportBinary.WriteArray(writer, AllocationStarts);
 

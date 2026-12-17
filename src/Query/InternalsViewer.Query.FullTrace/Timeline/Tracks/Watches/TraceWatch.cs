@@ -18,7 +18,7 @@ public sealed class TraceWatch
 
     public static TraceWatch Empty { get; } = new(TraceTickSeries.Empty, new(ReferenceEqualityComparer.Instance));
 
-    public TraceTickSeries Series { get; }
+    internal TraceTickSeries Series { get; }
 
     private Dictionary<ExecutionOperatorEvent, Dictionary<uint, List<Change>>> Changes { get; }
 
@@ -59,7 +59,7 @@ public sealed class TraceWatch
 
     public byte[]? GetValue(TraceTick tick) => GetValue(tick.Operator, tick.Thread, tick.Span.From.Position);
 
-    public byte[]? GetValue(ExecutionOperatorEvent operatorEvent, uint thread, TracePosition position)
+    internal byte[]? GetValue(ExecutionOperatorEvent operatorEvent, uint thread, TracePosition position)
     {
         if (!Changes.TryGetValue(operatorEvent, out var threads) || !threads.TryGetValue(thread, out var list))
         {

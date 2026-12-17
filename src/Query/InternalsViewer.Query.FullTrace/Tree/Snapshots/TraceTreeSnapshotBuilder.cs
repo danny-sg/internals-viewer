@@ -748,9 +748,17 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         return false;
     }
 
+    private bool IsCurrentCallReturnShown(Item item)
+        => item.LayoutClass.Length > 0 && fields.IsShown(item.ObjectPath, item.LayoutClass, TraceTreeFields.CurrentCallReturnField);
+
+    private TraceTreeFrameWatch? GetCurrentCallWatch(Item item)
+        => IsCurrentCallReturnShown(item) && GetFrameOwners(item) is { Count: > 0 } owners
+            ? new TraceTreeFrameWatch(TraceTreeFields.CurrentCallReturnField, owners) { CallReturnClass = item.LayoutClass }
+            : null;
+
     private string? GetCurrentCallReturn(Item item)
     {
-        if (item.LayoutClass.Length == 0 || !fields.IsShown(item.ObjectPath, item.LayoutClass, TraceTreeFields.CurrentCallReturnField))
+        if (!IsCurrentCallReturnShown(item))
         {
             return null;
         }
@@ -2915,6 +2923,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 IsCall = item.Call is not null,
                 CallReplayNodeIndex = item.Call?.ReplayNodeIndex ?? -1,
                 CurrentCallReturn = GetCurrentCallReturn(item),
+                CurrentCallWatch = GetCurrentCallWatch(item),
                 NamingAddress = item.NamingAddress,
                 Links = [.. item.Links.Distinct()],
                 Fills = [.. item.Fills.Distinct().Where(t => !IsFilledThroughSender(item, t))],

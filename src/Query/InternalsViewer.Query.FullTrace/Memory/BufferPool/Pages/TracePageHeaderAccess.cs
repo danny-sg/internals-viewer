@@ -10,7 +10,7 @@ public readonly record struct TracePageHeaderAccess(TracePageAccess Access, UInt
 {
     private static string?[] FieldNames { get; } = GetFieldNames();
 
-    public static UInt128 GetBytes(int offset, int length)
+    internal static UInt128 GetBytes(int offset, int length)
     {
         var count = Math.Min(length, PageHeader.Size - offset);
 

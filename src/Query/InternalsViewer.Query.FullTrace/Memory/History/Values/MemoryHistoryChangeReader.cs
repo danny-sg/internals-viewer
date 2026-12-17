@@ -8,9 +8,9 @@ public sealed class MemoryHistoryChangeReader(MemoryHistoryStore store, TraceBuf
 {
     private const int PointerSize = MemoryHistoryPointerReader.PointerSize;
 
-    public TracePosition From { get; } = from;
+    internal TracePosition From { get; } = from;
 
-    public TracePosition To { get; } = to;
+    internal TracePosition To { get; } = to;
 
     private MemoryHistoryStore Store { get; } = store;
 
@@ -18,7 +18,7 @@ public sealed class MemoryHistoryChangeReader(MemoryHistoryStore store, TraceBuf
 
     private ConcurrentDictionary<int, Dictionary<int, MemoryHistorySlotChangeList>> Changes { get; } = new();
 
-    public Dictionary<int, MemoryHistorySlotChangeList> GetSlotChanges(int block) => Changes.GetOrAdd(block, CountChanges);
+    internal Dictionary<int, MemoryHistorySlotChangeList> GetSlotChanges(int block) => Changes.GetOrAdd(block, CountChanges);
 
     public List<MemoryHistoryWrite> GetDataChanges(int block, ulong address, int size)
         => address < Store.Blocks[block].Address

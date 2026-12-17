@@ -29,11 +29,11 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public TraceTreeWatch? Watch { get; init; }
 
-    public TraceTreeFrameWatch? FrameWatch { get; init; }
+    internal TraceTreeFrameWatch? FrameWatch { get; init; }
 
-    public int GroupId { get; init; } = -1;
+    internal int GroupId { get; init; } = -1;
 
-    public IReadOnlyList<int> ChildGroups { get; init; } = [];
+    internal IReadOnlyList<int> ChildGroups { get; init; } = [];
 
     public List<long> Links { get; init; } = [];
 
@@ -146,6 +146,8 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public string? CurrentCallReturn { get; init; }
 
+    internal TraceTreeFrameWatch? CurrentCallWatch { get; init; }
+
     public bool IsData { get; init; }
 
     public bool IsHeld { get; init; }
@@ -170,7 +172,7 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public string ObjectPath { get; init; } = string.Empty;
 
-    public long PathRoot { get; init; }
+    internal long PathRoot { get; init; }
 
     public string Title { get; init; } = string.Empty;
 
@@ -186,7 +188,7 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     internal IReadOnlyDictionary<string, int> FieldLengths { get; init; } = new Dictionary<string, int>();
 
-    public TraceTreeWatch? GetFieldWatch(string field)
+    internal TraceTreeWatch? GetFieldWatch(string field)
         => Watch is { } watch && FieldOffsets.TryGetValue(field, out var offset) && FieldLengths.TryGetValue(field, out var length)
             ? new TraceTreeWatch(watch.Block, watch.Offset + offset, length)
             : null;

@@ -123,16 +123,16 @@ public sealed partial class AllocationIndex
     public (ulong Bytes, int Count) GetAllocatedDuring(uint thread, TracePosition start, TracePosition end)
         => Threads.TryGetValue(thread, out var memory) ? memory.GetAllocatedDuring(start, end) : (0, 0);
 
-    public ulong GetFreedDuring(uint thread, TracePosition start, TracePosition end)
+    internal ulong GetFreedDuring(uint thread, TracePosition start, TracePosition end)
         => Threads.TryGetValue(thread, out var memory) ? memory.GetFreedDuring(start, end) : 0;
 
-    public IEnumerable<(TracePosition Position, ulong Bytes)> GetAllocations(uint thread)
+    internal IEnumerable<(TracePosition Position, ulong Bytes)> GetAllocations(uint thread)
         => Threads.TryGetValue(thread, out var memory) ? memory.GetAllocations() : [];
 
     public MemoryUsageCurve GetInUseWithin(uint thread, TracePosition start, TracePosition end)
         => Threads.TryGetValue(thread, out var memory) ? memory.GetInUseWithin(start, end) : MemoryUsageCurve.Empty;
 
-    public IReadOnlyList<MemoryUsageCurve> GetInUseOwnedBy(uint thread, IReadOnlyList<IReadOnlyList<TraceSpan>> owners)
+    internal IReadOnlyList<MemoryUsageCurve> GetInUseOwnedBy(uint thread, IReadOnlyList<IReadOnlyList<TraceSpan>> owners)
         => Threads.TryGetValue(thread, out var memory)
             ? memory.GetInUseOwnedBy(owners)
             : [.. owners.Select(_ => MemoryUsageCurve.Empty)];
@@ -184,7 +184,7 @@ public sealed partial class AllocationIndex
 
         private ulong[] FreeTotals { get; }
 
-        public (ulong Bytes, int Count) GetAllocatedDuring(TracePosition start, TracePosition end)
+        internal (ulong Bytes, int Count) GetAllocatedDuring(TracePosition start, TracePosition end)
         {
             var first = SortedSearch.FirstAtOrAfter(AllocationStarts, start);
 
@@ -193,7 +193,7 @@ public sealed partial class AllocationIndex
             return last > first ? (AllocationTotals[last] - AllocationTotals[first], last - first) : (0, 0);
         }
 
-        public ulong GetFreedDuring(TracePosition start, TracePosition end)
+        internal ulong GetFreedDuring(TracePosition start, TracePosition end)
         {
             var first = SortedSearch.FirstAtOrAfter(FreeStarts, start);
 
@@ -202,9 +202,9 @@ public sealed partial class AllocationIndex
             return last > first ? FreeTotals[last] - FreeTotals[first] : 0;
         }
 
-        public IEnumerable<(TracePosition Position, ulong Bytes)> GetAllocations() => AllocationStarts.Zip(AllocationBytes);
+        internal IEnumerable<(TracePosition Position, ulong Bytes)> GetAllocations() => AllocationStarts.Zip(AllocationBytes);
 
-        public MemoryUsageCurve GetInUseWithin(TracePosition start, TracePosition end)
+        internal MemoryUsageCurve GetInUseWithin(TracePosition start, TracePosition end)
         {
             var first = SortedSearch.FirstAtOrAfter(AllocationStarts, start);
 
@@ -230,7 +230,7 @@ public sealed partial class AllocationIndex
             return GetCurve(changes);
         }
 
-        public MemoryUsageCurve[] GetInUseOwnedBy(IReadOnlyList<IReadOnlyList<TraceSpan>> owners)
+        internal MemoryUsageCurve[] GetInUseOwnedBy(IReadOnlyList<IReadOnlyList<TraceSpan>> owners)
         {
             var ownerIndexes = new int[AllocationStarts.Length];
 

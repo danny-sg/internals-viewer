@@ -51,6 +51,6 @@ internal sealed class EnclosingOperatorCallIndex
         return new([.. spans.Select(s => s.Span)], [.. spans.Select(s => s.IsRowReturn)]);
     }
 
-    public ulong[] GetEnclosing(IReadOnlyList<SweepSpan<TracePosition>> points, bool includeRowReturns)
+    internal ulong[] GetEnclosing(IReadOnlyList<SweepSpan<TracePosition>> points, bool includeRowReturns)
         => EnclosingSweep.GetEnclosing<TracePosition>(Spans, [.. points], includeRowReturns ? default : IsRowReturn);
 }

@@ -22,13 +22,13 @@ public sealed class RowRecordLayout
 
     public List<ColumnStructure> Columns { get; }
 
-    public int KeyCount { get; }
+    internal int KeyCount { get; }
 
-    public int FixedLength { get; }
+    internal int FixedLength { get; }
 
     public TableStructure Structure { get; }
 
-    public static RowRecordLayout? Create(int count, int keyCount, Func<int, ColumnStructure?> getColumn)
+    internal static RowRecordLayout? Create(int count, int keyCount, Func<int, ColumnStructure?> getColumn)
     {
         var columns = new List<ColumnStructure>(count);
 
@@ -45,7 +45,7 @@ public sealed class RowRecordLayout
         return new RowRecordLayout(columns, keyCount);
     }
 
-    public static bool IsVariableLength(ColumnStructure column)
+    internal static bool IsVariableLength(ColumnStructure column)
         => column.DataLength < 0
            || column.DataType is SqlDbType.VarChar
                                  or SqlDbType.NVarChar
@@ -57,9 +57,9 @@ public sealed class RowRecordLayout
                                  or SqlDbType.Variant
                                  or SqlDbType.Udt;
 
-    public bool IsKey(int ordinal) => ordinal >= Columns.Count - KeyCount && ordinal < Columns.Count;
+    internal bool IsKey(int ordinal) => ordinal >= Columns.Count - KeyCount && ordinal < Columns.Count;
 
-    public bool Fits(ReadOnlySpan<byte> data, int offset)
+    internal bool Fits(ReadOnlySpan<byte> data, int offset)
     {
         if (offset < 0 || offset + FixedVarRecord.FixedDataOffset > data.Length)
         {

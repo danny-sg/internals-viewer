@@ -20,7 +20,18 @@ public sealed partial class TraceTree
     public bool IsChanged(TraceTreeWatch watch, TracePosition after, TracePosition to) => GetChanges(watch, after, to).Any();
 
     public bool IsRecordChanged(TraceTreeRecordWatch watch, TracePosition after, TracePosition to)
-        => GetRecordSource(watch, after) != GetRecordSource(watch, to);
+    {
+        var (from, end) = after < to ? (after, to) : (to, after);
+
+        if (!IsRecordTouched(watch, from, end))
+        {
+            return false;
+        }
+
+        var images = MemoryHistoryImageCache.Forward(Store);
+
+        return GetRecordSource(watch, after, images) != GetRecordSource(watch, to, images);
+    }
 
     public TracePoint? GetNextChange(List<TraceTreeWatch> watches, TracePosition after, TracePosition to)
     {
@@ -67,6 +78,13 @@ public sealed partial class TraceTree
                      .OrderBy(p => p.Point.Position)
                      .Select(p => new TraceTreeChange(p.Point, p.ReplayNodeIndex, p.CallIndex))];
 
+    public List<TraceTreeChange> GetCallReturnSteps(List<(ulong Owner, string ClassName)> owners, TracePosition after, TracePosition to)
+        => [.. owners.SelectMany(o => GetCallReturns(o.Owner, o.ClassName))
+                     .Where(c => after < c.Span.To.Position && c.Span.To.Position <= to)
+                     .DistinctBy(c => c.Span.To.Position)
+                     .OrderBy(c => c.Span.To.Position)
+                     .Select(c => new TraceTreeChange(c.Span.To, c.Span.ReplayNodeIndex, c.Span.CallIndex))];
+
     public List<TraceTreeChange> GetRecordSteps(List<TraceTreeRecordWatch> records, TracePosition after, TracePosition to)
         => [.. records.Where(r => r.Block >= 0)
                       .SelectMany(r => GetRecordMoves(r, GetPointerWatch(r), after, to))
@@ -97,7 +115,7 @@ public sealed partial class TraceTree
             : path;
     }
 
-    public TraceTreeWatchPath? GetWatchPath(List<TraceTreeWatch> watches, TracePosition at)
+    internal TraceTreeWatchPath? GetWatchPath(List<TraceTreeWatch> watches, TracePosition at)
     {
         if (watches.Count == 0)
         {
@@ -263,11 +281,13 @@ public sealed partial class TraceTree
             }
         }
 
-        var shown = GetRecordSource(record, after);
+        var images = MemoryHistoryImageCache.Forward(Store);
+
+        var shown = GetRecordSource(record, after, images);
 
         foreach (var (position, write) in moves.OrderBy(m => m.Position))
         {
-            var source = GetRecordSource(record, position);
+            var source = GetRecordSource(record, position, images);
 
             if (source == shown)
             {
@@ -305,6 +325,11 @@ public sealed partial class TraceTree
             {
                 AddProbeHits(GetProbes(owner, probeClass), after, to, hits);
             }
+
+            if (frame.CallReturnClass is { } callClass)
+            {
+                AddReturnHits(GetCallReturns(owner, callClass), after, to, hits);
+            }
         }
     }
 
@@ -315,6 +340,17 @@ public sealed partial class TraceTree
             if (after <= probe.Point.Position && probe.Point.Position <= to)
             {
                 hits.Add(new TraceTreeWatchHit(probe.Point, NoWrite));
+            }
+        }
+    }
+
+    private static void AddReturnHits(TraceTreeStackCall[] calls, TracePosition after, TracePosition to, List<TraceTreeWatchHit> hits)
+    {
+        foreach (var call in calls)
+        {
+            if (after <= call.Span.To.Position && call.Span.To.Position <= to)
+            {
+                hits.Add(new TraceTreeWatchHit(call.Span.To, NoWrite));
             }
         }
     }
@@ -457,9 +493,25 @@ public sealed partial class TraceTree
         return null;
     }
 
-    private (ulong Pointer, int Slot)? GetRecordSource(TraceTreeRecordWatch watch, TracePosition position)
+    private bool IsRecordTouched(TraceTreeRecordWatch watch, TracePosition after, TracePosition to)
+        => IsFieldTouched(watch.Holder, watch.Pointer, after, to)
+           || watch.Slot is { } slot && IsFieldTouched(watch.Holder, slot, after, to)
+           || watch.FillBlocks.Any(b => FillPositions.TryGetValue(b, out var fills) && GetFills(fills, after, to).Any());
+
+    private bool IsFieldTouched(ulong holder, MemoryField field, TracePosition after, TracePosition to)
     {
-        var memory = new MemoryHistoryReader(Store, GetRecordPosition(watch, position));
+        var address = holder + (ulong)field.Offset;
+
+        var block = Store.GetBlock(address, after);
+
+        return block < 0
+               || block != Store.GetBlock(address, to)
+               || Store.GetWrites(block, (int)(address - Store.Blocks[block].Address), field.Length, after, to).Any();
+    }
+
+    private (ulong Pointer, int Slot)? GetRecordSource(TraceTreeRecordWatch watch, TracePosition position, MemoryHistoryImageCache images)
+    {
+        var memory = new MemoryHistoryReader(Store, GetRecordPosition(watch, position), images);
 
         if (!memory.TryRead(watch.Holder, watch.Pointer, out ulong pointer))
         {

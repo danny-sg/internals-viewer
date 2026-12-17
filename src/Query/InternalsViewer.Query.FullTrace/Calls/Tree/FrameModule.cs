@@ -16,19 +16,19 @@ public sealed record FrameModule(string Name, string Pdb = "", string Guid = "",
 
     public ModuleCategory Category => CategoryRuleTable.Default.GetModuleCategory(Name);
 
-    public bool IsSqlServer => Category is not (ModuleCategory.Unknown or ModuleCategory.System);
+    internal bool IsSqlServer => Category is not (ModuleCategory.Unknown or ModuleCategory.System);
 
-    public bool HasSymbols => !string.IsNullOrWhiteSpace(Pdb)
-                              && !string.IsNullOrWhiteSpace(Guid)
-                              && Guid != "00000000-0000-0000-0000-000000000000"
-                              && Age > 0;
+    internal bool HasSymbols => !string.IsNullOrWhiteSpace(Pdb)
+                                && !string.IsNullOrWhiteSpace(Guid)
+                                && Guid != "00000000-0000-0000-0000-000000000000"
+                                && Age > 0;
 
-    public string SymbolId => SymbolDownloader.GetSymbolId(Guid, Age);
+    internal string SymbolId => SymbolDownloader.GetSymbolId(Guid, Age);
 
     public static FrameModule Get(string name, string pdb = "", string guid = "", int age = 0)
         => Shared.GetOrAdd((name, pdb, guid, age), static key => new FrameModule(key.Name, key.Pdb, key.Guid, key.Age));
 
-    public string GetPdbPath(string symbolsPath) => Path.Combine(symbolsPath, Pdb, SymbolId, Pdb);
+    internal string GetPdbPath(string symbolsPath) => Path.Combine(symbolsPath, Pdb, SymbolId, Pdb);
 
     public override string ToString() => Name;
 }

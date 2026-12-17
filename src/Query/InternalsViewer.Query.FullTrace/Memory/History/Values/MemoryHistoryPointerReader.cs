@@ -129,7 +129,7 @@ public static class MemoryHistoryPointerReader
         return pointers;
     }
 
-    public static IEnumerable<(MemoryHistoryWrite Write, ulong Value)> GetWrittenPointers(MemoryHistoryStore store, int block)
+    internal static IEnumerable<(MemoryHistoryWrite Write, ulong Value)> GetWrittenPointers(MemoryHistoryStore store, int block)
     {
         var item = store.Blocks[block];
 

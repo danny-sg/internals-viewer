@@ -44,17 +44,17 @@ public sealed class CallTreeNode
 
     public bool HasOperatorName => OperatorName is not null;
 
-    public bool IsInstrumentation => Frame?.Function is { } function && function.SymbolCategory.IsInstrumentation(HasOperatorName);
+    internal bool IsInstrumentation => Frame?.Function is { } function && function.SymbolCategory.IsInstrumentation(HasOperatorName);
 
     /// <summary>
     /// Whether an operator's execution begins here, so the tree can be cut into a segment per operator
     /// </summary>
-    public bool IsOperatorBoundary => Frame?.Function?.PlanOperator.Count > 0 && !IsConstructor;
+    internal bool IsOperatorBoundary => Frame?.Function?.PlanOperator.Count > 0 && !IsConstructor;
 
     /// <summary>
     /// Whether this frame is where the named showplan physical operator (e.g. Clustered Index Seek) begins executing
     /// </summary>
-    public bool IsEntryFrameFor(string physicalOperator)
+    internal bool IsEntryFrameFor(string physicalOperator)
         => !IsConstructor && (Frame?.Function?.PlanOperator.Any(pattern => pattern.Matches(physicalOperator)) ?? false);
 
     /// <summary>
@@ -68,8 +68,8 @@ public sealed class CallTreeNode
     ///
     /// Detected by shape rather than a rule per class. A constructor's method name is its class name.
     /// </remarks>
-    public bool IsConstructor => Frame?.Function is { ClassName: { Length: > 0 } className, MethodName: { } methodName }
-                                 && string.Equals(className, methodName, StringComparison.Ordinal);
+    internal bool IsConstructor => Frame?.Function is { ClassName: { Length: > 0 } className, MethodName: { } methodName }
+                                   && string.Equals(className, methodName, StringComparison.Ordinal);
 
     /// <summary>
     /// Per-time-bucket event counts for this node's subtree, filled by <see cref="CallTree.ComputeActivity"/>
@@ -96,15 +96,15 @@ public sealed class CallTreeNode
 
     public string CallsLabel => CountText.GetCalls(CallCount);
 
-    public int[] OwnActivityCounts { get; set; } = [];
+    internal int[] OwnActivityCounts { get; set; } = [];
 
-    public long AllocatedBytes { get; set; }
+    internal long AllocatedBytes { get; set; }
 
-    public long AllocationCount { get; set; }
+    internal long AllocationCount { get; set; }
 
     public long AllocatedBytesIncludingChildren => Allocated.Bytes;
 
-    public long AllocationCountIncludingChildren => Allocated.Count;
+    internal long AllocationCountIncludingChildren => Allocated.Count;
 
     public bool HasAllocations => Allocated.Count > 0;
 
@@ -119,7 +119,7 @@ public sealed class CallTreeNode
 
     public string LocatorsDetail => Locators?.Detail ?? string.Empty;
 
-    public IReadOnlyList<ExecutionOperatorEvent> PlanOperators { get; internal set; } = [];
+    internal IReadOnlyList<ExecutionOperatorEvent> PlanOperators { get; set; } = [];
 
     public bool HasTarget => TargetLabel.Length > 0;
 

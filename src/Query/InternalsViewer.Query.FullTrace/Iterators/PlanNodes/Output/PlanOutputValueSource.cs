@@ -11,7 +11,7 @@ internal readonly record struct PlanOutputValueSource(PlanOutputLinkType Type,
                                                       int ColumnId = 0,
                                                       bool IsHeapRow = false)
 {
-    public ulong? Follow(IMemoryReader memory)
+    internal ulong? Follow(IMemoryReader memory)
     {
         var address = Address;
 

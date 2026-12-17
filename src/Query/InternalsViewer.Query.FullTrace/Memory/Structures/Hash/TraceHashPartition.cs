@@ -15,5 +15,5 @@ public sealed record TraceHashPartition(int Index,
 
     public List<ulong> BitmapPages { get; init; } = [];
 
-    public int BucketCount => (int)BucketMask + 1;
+    internal int BucketCount => (int)BucketMask + 1;
 }

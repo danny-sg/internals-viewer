@@ -32,11 +32,11 @@ public sealed partial class TraceCallStore
         CompressedSize = functions.Values.Sum(f => f.Sum(c => (long)c.Columns.Length));
     }
 
-    public int FunctionCount => Chunks.Count;
+    internal int FunctionCount => Chunks.Count;
 
-    public long CallCount { get; }
+    internal long CallCount { get; }
 
-    public long CompressedSize { get; }
+    internal long CompressedSize { get; }
 
     internal IReadOnlyDictionary<(ulong FunctionAddress, ulong InstanceAddress), Chunk[]> Chunks { get; }
 
@@ -55,9 +55,9 @@ public sealed partial class TraceCallStore
 
     public CallTreeNode? GetNode(int replayNodeIndex) => Nodes.GetNode(replayNodeIndex);
 
-    public CallTreeNode? GetFirstNode(TraceCallList calls) => GetNode(calls.GetReplayNodeIndex(0));
+    internal CallTreeNode? GetFirstNode(TraceCallList calls) => GetNode(calls.GetReplayNodeIndex(0));
 
-    public IEnumerable<TraceCallList> GetCallLists()
+    internal IEnumerable<TraceCallList> GetCallLists()
     {
         foreach (var (functionAddress, instanceAddress) in Chunks.Keys)
         {

@@ -40,15 +40,15 @@ internal sealed class ReplaySpans
 
         private const int ChunkMask = ChunkSize - 1;
 
-        public ulong MaximumSteps { get; private set; }
+        internal ulong MaximumSteps { get; private set; }
 
         public int Count { get; private set; }
 
-        public int ChunkCount => Chunks.Count;
+        internal int ChunkCount => Chunks.Count;
 
-        public TraceThreadClock.Builder Clock { get; } = new();
+        internal TraceThreadClock.Builder Clock { get; } = new();
 
-        public List<(TracePosition From, TracePosition To)> Excluded { get; } = [];
+        internal List<(TracePosition From, TracePosition To)> Excluded { get; } = [];
 
         private List<PackedSpan[]?> Chunks { get; } = [];
 
@@ -81,9 +81,9 @@ internal sealed class ReplaySpans
             Count++;
         }
 
-        public ReadOnlySpan<PackedSpan> GetChunk(int chunk) => Chunks[chunk].AsSpan(0, GetFilled(chunk));
+        internal ReadOnlySpan<PackedSpan> GetChunk(int chunk) => Chunks[chunk].AsSpan(0, GetFilled(chunk));
 
-        public ReadOnlySpan<PackedSpan> TakeChunk(int chunk)
+        internal ReadOnlySpan<PackedSpan> TakeChunk(int chunk)
         {
             var spans = Chunks[chunk];
 

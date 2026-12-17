@@ -17,7 +17,7 @@ namespace InternalsViewer.Query.FullTrace.Symbols;
 /// After download the PDB is checked with PdbIdentityReader to confirm it belongs to the module. This is an extra step as the symbol
 /// server can be changed and won't necessarily serve the matching PDB version.
 /// </remarks>
-public static class SymbolDownloader
+internal static class SymbolDownloader
 {
     private const int BufferSize = 81_920;
 

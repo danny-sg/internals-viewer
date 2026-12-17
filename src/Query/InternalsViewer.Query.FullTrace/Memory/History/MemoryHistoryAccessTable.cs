@@ -51,7 +51,7 @@ internal sealed partial class MemoryHistoryAccessTable
         }
     }
 
-    public void CopyBytes(int index, int start, Span<byte> destination)
+    internal void CopyBytes(int index, int start, Span<byte> destination)
     {
         lock (Sync)
         {
@@ -59,7 +59,7 @@ internal sealed partial class MemoryHistoryAccessTable
         }
     }
 
-    public int GetLowerBound(int low, int high, TracePosition position, bool strict)
+    internal int GetLowerBound(int low, int high, TracePosition position, bool strict)
     {
         lock (Sync)
         {
@@ -83,7 +83,7 @@ internal sealed partial class MemoryHistoryAccessTable
         return low;
     }
 
-    public ChunkBuffer RentWindow()
+    internal ChunkBuffer RentWindow()
     {
         lock (Sync)
         {
@@ -91,7 +91,7 @@ internal sealed partial class MemoryHistoryAccessTable
         }
     }
 
-    public void ReturnWindow(ChunkBuffer window)
+    internal void ReturnWindow(ChunkBuffer window)
     {
         lock (Sync)
         {
@@ -298,7 +298,7 @@ internal sealed partial class MemoryHistoryAccessTable
     {
         public MemoryHistoryAccessEntry[] Entries { get; } = new MemoryHistoryAccessEntry[ChunkSize];
 
-        public int[] DataOffsets { get; } = new int[ChunkSize];
+        internal int[] DataOffsets { get; } = new int[ChunkSize];
 
         public byte[] Data { get; private set; } = [];
 
@@ -308,12 +308,12 @@ internal sealed partial class MemoryHistoryAccessTable
 
         public int Count { get; set; }
 
-        public bool Contains(int index) => index >= First && index < First + Count;
+        internal bool Contains(int index) => index >= First && index < First + Count;
 
-        public ReadOnlySpan<byte> GetBytes(int index)
+        internal ReadOnlySpan<byte> GetBytes(int index)
             => Entries[index].HasData ? Data.AsSpan(DataOffsets[index], Entries[index].Length) : [];
 
-        public Span<byte> ResizeData(int length)
+        internal Span<byte> ResizeData(int length)
         {
             if (Data.Length < length)
             {

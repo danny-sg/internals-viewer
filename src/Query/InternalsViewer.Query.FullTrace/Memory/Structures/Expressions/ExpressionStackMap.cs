@@ -26,7 +26,7 @@ public static class ExpressionStackMap
         return Map([.. instructions.Rows.Select(r => (GetCount(r[count]), r[target] ?? 0, IsEnd(r[handler])))]);
     }
 
-    public static int GetSlotCount(IReadOnlyList<ExpressionStackDepth> depths, int instruction, int loadCount)
+    internal static int GetSlotCount(IReadOnlyList<ExpressionStackDepth> depths, int instruction, int loadCount)
     {
         if (instruction >= 0 && instruction < depths.Count && depths[instruction].IsKnown)
         {

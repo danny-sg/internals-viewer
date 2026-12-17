@@ -14,13 +14,13 @@ public sealed class TraceSourceTrackMap(TraceTimeline timeline, TraceCallStore c
 
     public TraceTickSeries RowAccesses { get; init; } = TraceTickSeries.Empty;
 
-    public TraceTickSeries PageHeaderAccesses { get; init; } = TraceTickSeries.Empty;
+    internal TraceTickSeries PageHeaderAccesses { get; init; } = TraceTickSeries.Empty;
 
     public TraceTickSeries PageFetches { get; init; } = TraceTickSeries.Empty;
 
-    public TraceTickSeries Seeks { get; init; } = TraceTickSeries.Empty;
+    internal TraceTickSeries Seeks { get; init; } = TraceTickSeries.Empty;
 
-    public TraceTickSeries Opens => field ??= TraceOperatorOpenTrackBuilder.Build(Timeline, Lifetimes);
+    internal TraceTickSeries Opens => field ??= TraceOperatorOpenTrackBuilder.Build(Timeline, Lifetimes);
 
     internal EnclosingOperatorCallIndex EnclosingCalls
     {

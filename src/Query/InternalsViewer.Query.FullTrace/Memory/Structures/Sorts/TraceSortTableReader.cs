@@ -16,7 +16,7 @@ public static class TraceSortTableReader
 {
     public const string IteratorClass = "CQScanSortNew";
 
-    public const string ComparePageClass = "ROWCMP";
+    internal const string ComparePageClass = "ROWCMP";
 
     private const string RowsetClass = "RowsetSorted";
 
@@ -31,7 +31,7 @@ public static class TraceSortTableReader
     public static ulong GetEntryAddress(EngineLayout layout, ulong page, int offset)
         => page + (ulong)(offset / layout.SortEntry.Size * layout.SortEntry.Size);
 
-    public static ulong GetPage(ulong address) => address - address % PageData.Size;
+    internal static ulong GetPage(ulong address) => address - address % PageData.Size;
 
     public static ulong? GetIterator(MemoryHistoryStore store, AddressMap addressMap, IEnumerable<TraceOperatorLifetime> lifetimes)
     {
@@ -80,7 +80,7 @@ public static class TraceSortTableReader
         return pages;
     }
 
-    public static List<ulong> GetUntrackedRecordPages(MemoryHistoryReader memory, List<ulong> comparePages)
+    internal static List<ulong> GetUntrackedRecordPages(MemoryHistoryReader memory, List<ulong> comparePages)
         => GetUntrackedRecordPages(memory, ReadEntries(memory, comparePages));
 
     public static List<TraceMemoryUsage> GetMemory(MemoryHistoryStore store, AddressMap addressMap, ulong iterator)

@@ -59,7 +59,7 @@ public sealed partial class TraceTimeline
 
     public int NodeCount => Nodes.Count;
 
-    public long SpanCount { get; }
+    internal long SpanCount { get; }
 
     internal TraceNodeMap Nodes { get; }
 
@@ -81,12 +81,12 @@ public sealed partial class TraceTimeline
 
     public CallTreeNode? GetNode(int replayNodeIndex) => Nodes.GetNode(replayNodeIndex);
 
-    public TraceSpanLocation? FindSpan(TraceCallList calls, int callIndex)
+    internal TraceSpanLocation? FindSpan(TraceCallList calls, int callIndex)
         => callIndex >= 0 && callIndex < calls.Count
             ? Find(calls.GetThreadId(callIndex), calls.GetFromPosition(callIndex), calls.GetReplayNodeIndex(callIndex), callIndex)
             : null;
 
-    public TraceSpanLocation? FindSpan(uint thread, TraceSpan span)
+    internal TraceSpanLocation? FindSpan(uint thread, TraceSpan span)
         => Find(thread, span.From.Position, span.ReplayNodeIndex, span.CallIndex);
 
     private TraceSpanLocation? Find(uint thread, TracePosition from, int replayNodeIndex, int callIndex)
@@ -248,9 +248,9 @@ public sealed partial class TraceTimeline
         return first;
     }
 
-    public IEnumerable<(uint ThreadId, TraceSpan Span)> GetSpans(string symbol) => GetSpans(n => n.Symbol == symbol);
+    internal IEnumerable<(uint ThreadId, TraceSpan Span)> GetSpans(string symbol) => GetSpans(n => n.Symbol == symbol);
 
-    public IEnumerable<(uint ThreadId, TraceSpan Span)> GetSpans(Func<CallTreeNode, bool> predicate)
+    internal IEnumerable<(uint ThreadId, TraceSpan Span)> GetSpans(Func<CallTreeNode, bool> predicate)
     {
         if (GetMatchingNodes(predicate) is not { } isMatch)
         {
@@ -274,8 +274,8 @@ public sealed partial class TraceTimeline
         }
     }
 
-    public IEnumerable<(uint ThreadId, TraceSpan Span, TraceSpan Caller)> GetCallerSpans(Func<CallTreeNode, bool> isCallee,
-                                                                                        Func<CallTreeNode, bool> isCaller)
+    internal IEnumerable<(uint ThreadId, TraceSpan Span, TraceSpan Caller)> GetCallerSpans(Func<CallTreeNode, bool> isCallee,
+                                                                                          Func<CallTreeNode, bool> isCaller)
     {
         if (GetMatchingNodes(isCallee) is not { } isMatch)
         {

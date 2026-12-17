@@ -17,7 +17,7 @@ public sealed partial class TracePageReadList
 
     public TracePageRead this[int index] => Reads[index];
 
-    public List<TracePageRead> GetReads(uint thread, TracePosition from, TracePosition to)
+    internal List<TracePageRead> GetReads(uint thread, TracePosition from, TracePosition to)
     {
         var found = new List<TracePageRead>();
 

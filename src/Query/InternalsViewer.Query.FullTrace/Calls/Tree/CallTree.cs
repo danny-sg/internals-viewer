@@ -120,27 +120,27 @@ public sealed class CallTree
         }
     }
 
-    public int ActivityBuckets { get; private set; }
+    internal int ActivityBuckets { get; private set; }
 
     private Lazy<IReadOnlyDictionary<CallTreeNode, int[]>>? CallActivitySource { get; set; }
 
     private Dictionary<CallTreeNode, int[]> ActivityCache { get; } = new(ReferenceEqualityComparer.Instance);
 
-    public void ComputeActivity(int buckets)
+    internal void ComputeActivity(int buckets)
     {
         ActivityBuckets = buckets;
 
         ClearActivity();
     }
 
-    public void SetCallActivity(Func<IReadOnlyDictionary<CallTreeNode, int[]>> source)
+    internal void SetCallActivity(Func<IReadOnlyDictionary<CallTreeNode, int[]>> source)
     {
         CallActivitySource = new Lazy<IReadOnlyDictionary<CallTreeNode, int[]>>(source);
 
         ClearActivity();
     }
 
-    public int[] GetActivityCounts(CallTreeNode node)
+    internal int[] GetActivityCounts(CallTreeNode node)
     {
         if (ActivityBuckets == 0)
         {

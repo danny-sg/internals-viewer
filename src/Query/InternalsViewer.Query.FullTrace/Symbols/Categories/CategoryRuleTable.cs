@@ -22,7 +22,7 @@ public sealed class CategoryRuleTable
         OperatorIndex = new RuleIndex([.. operators.Select(o => (o.Class, o.Function))]);
     }
 
-    public IReadOnlyList<SymbolCategoryRule> Rules { get; }
+    internal IReadOnlyList<SymbolCategoryRule> Rules { get; }
 
     public IReadOnlyList<OperatorRule> Operators { get; }
 
@@ -36,19 +36,19 @@ public sealed class CategoryRuleTable
 
     private RuleIndex OperatorIndex { get; }
 
-    public ModuleCategory GetModuleCategory(string? module) =>
+    internal ModuleCategory GetModuleCategory(string? module) =>
         !string.IsNullOrWhiteSpace(module) && Modules.TryGetValue(module, out var category)
             ? category
             : ModuleCategory.Unknown;
 
-    public SymbolCategory Classify(string? module, ReadOnlySpan<char> className, ReadOnlySpan<char> methodName)
+    internal SymbolCategory Classify(string? module, ReadOnlySpan<char> className, ReadOnlySpan<char> methodName)
         => Classify(Rules, RuleIndex, module, className, methodName)
            ?? Classify(Fallbacks, FallbackIndex, module, className, methodName)
            ?? (GetModuleCategory(module) == ModuleCategory.System ? SymbolCategory.System : SymbolCategory.Unknown);
 
-    public (string? OperatorName, IReadOnlyList<GlobPattern> PlanOperator) ClassifyOperator(string? module,
-                                                                                            ReadOnlySpan<char> className,
-                                                                                            ReadOnlySpan<char> methodName)
+    internal (string? OperatorName, IReadOnlyList<GlobPattern> PlanOperator) ClassifyOperator(string? module,
+                                                                                              ReadOnlySpan<char> className,
+                                                                                              ReadOnlySpan<char> methodName)
     {
         var badge = -1;
         var boundary = -1;

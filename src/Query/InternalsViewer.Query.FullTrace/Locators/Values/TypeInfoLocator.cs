@@ -5,7 +5,7 @@ using InternalsViewer.Query.Interfaces;
 
 namespace InternalsViewer.Query.FullTrace.Locators.Values;
 
-public readonly record struct TypeInfoLocator(Locator Locator)
+internal readonly record struct TypeInfoLocator(Locator Locator)
 {
     public SqlTypeInfo TypeInfo => SqlTypeInfo.Create(Locator.Value, Locator.Detail);
 

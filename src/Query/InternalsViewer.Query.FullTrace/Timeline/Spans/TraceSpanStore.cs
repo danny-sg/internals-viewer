@@ -2,19 +2,19 @@ namespace InternalsViewer.Query.FullTrace.Timeline.Spans;
 
 internal sealed class TraceSpanStore(int count)
 {
-    public TracePosition[] Froms { get; } = new TracePosition[count];
+    internal TracePosition[] Froms { get; } = new TracePosition[count];
 
-    public TracePosition[] Tos { get; } = new TracePosition[count];
+    internal TracePosition[] Tos { get; } = new TracePosition[count];
 
-    public int[] ReplayNodeIndexes { get; } = new int[count];
+    internal int[] ReplayNodeIndexes { get; } = new int[count];
 
     public uint[] Calls { get; } = new uint[count];
 
-    public byte[] Flags { get; } = new byte[count];
+    internal byte[] Flags { get; } = new byte[count];
 
-    public int GetCallIndex(int index) => Calls[index] == uint.MaxValue ? -1 : (int)Calls[index];
+    internal int GetCallIndex(int index) => Calls[index] == uint.MaxValue ? -1 : (int)Calls[index];
 
-    public void Set(int index, TracePosition from, TracePosition to, int replayNodeIndex, uint callIndex, byte flags)
+    internal void Set(int index, TracePosition from, TracePosition to, int replayNodeIndex, uint callIndex, byte flags)
     {
         Froms[index] = from;
         Tos[index] = to;

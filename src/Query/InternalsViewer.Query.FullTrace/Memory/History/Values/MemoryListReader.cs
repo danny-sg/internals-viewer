@@ -3,7 +3,7 @@ using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 
 namespace InternalsViewer.Query.FullTrace.Memory.History.Values;
 
-public sealed class MemoryListReader(MemoryHistoryStore store, AddressMap map)
+internal sealed class MemoryListReader(MemoryHistoryStore store, AddressMap map)
 {
     private const int PointerSize = sizeof(ulong);
 

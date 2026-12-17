@@ -11,13 +11,13 @@ public readonly record struct PlanOutputLink(PlanOutputLinkType Type, ulong Addr
 
     public ulong Source { get; init; }
 
-    public int SourceOffset { get; init; }
+    internal int SourceOffset { get; init; }
 
     public int Depth { get; init; }
 
     public MemoryField? Field { get; init; }
 
-    public bool IsRoute { get; init; }
+    internal bool IsRoute { get; init; }
 
-    public string? ClassName { get; init; }
+    internal string? ClassName { get; init; }
 }

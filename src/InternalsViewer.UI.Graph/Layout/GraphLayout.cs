@@ -41,8 +41,6 @@ public sealed class GraphLayout
                         ILogger logger,
                         GraphSearchBuffer buffer)
     {
-        Links = links;
-
         SearchBuffer = buffer;
 
         Logger = logger;
@@ -50,6 +48,8 @@ public sealed class GraphLayout
         Flow = flow;
 
         Tree = new GraphLayoutTree(items, direction == GraphDirection.LeftRight, Flow.HasData);
+
+        Links = [.. links, .. Tree.DroppedLinks];
 
         Scene = new GraphSceneBuilder([.. items.Select(i => i.Node)]) { Splits = Tree.Splits };
 

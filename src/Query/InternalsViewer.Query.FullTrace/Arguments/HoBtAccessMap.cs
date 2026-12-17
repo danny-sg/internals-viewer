@@ -55,7 +55,7 @@ public sealed class HoBtAccessMap
         return new HoBtAccessMap(lifetimes);
     }
 
-    public ulong? GetHoBtId(ulong address, TracePosition position)
+    internal ulong? GetHoBtId(ulong address, TracePosition position)
     {
         if (!Lifetimes.TryGetValue(address, out var lifetimes))
         {
@@ -73,7 +73,7 @@ public sealed class HoBtAccessMap
         return null;
     }
 
-    public ulong? GetHoBtId(ulong address)
+    internal ulong? GetHoBtId(ulong address)
         => Lifetimes.TryGetValue(address, out var lifetimes) && lifetimes.Length > 0 && lifetimes.All(l => l.HoBtId == lifetimes[0].HoBtId)
             ? lifetimes[0].HoBtId
             : null;

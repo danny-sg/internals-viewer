@@ -4,7 +4,7 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Compilation;
 
-public static class TraceExpressionReader
+internal static class TraceExpressionReader
 {
     private const int MaximumDepth = 64;
 

@@ -183,6 +183,29 @@ public class TraceTreeRunStructureTests
         Assert.Equal([2L, 3L], structure.Apply([Node(1)]).Single(n => n.Key == 1).Links);
     }
 
+    [Fact]
+    public void A_Filled_Node_Has_Lists_Of_Its_Own_So_Changing_Them_Leaves_The_Next_Position_Alone()
+    {
+        var structure = new TraceTreeRunStructure(TraceTreeFields.Default);
+
+        structure.Add([Node(1) with { Links = [2], Fills = [2], EmptyFields = ["Page"] }, Node(2)]);
+
+        var filled = structure.Apply([Node(1), Node(2)]).Single(n => n.Key == 1);
+
+        var before = GetLists(filled);
+
+        filled.Links.Add(9);
+
+        filled.Fills.Add(9);
+
+        filled.EmptyFields.Add("Status");
+
+        Assert.Equal(before, GetLists(structure.Apply([Node(1), Node(2)]).Single(n => n.Key == 1)));
+    }
+
+    private static string GetLists(TraceTreeSnapshotNode node)
+        => $"{string.Join(",", node.Links)}|{string.Join(",", node.Fills)}|{string.Join(",", node.EmptyFields)}";
+
     private static TraceTreeProperty Property(string name, string value) => new(name, value);
 
     private static TraceTreeSnapshotNode Node(long key)

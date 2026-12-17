@@ -21,7 +21,7 @@ public sealed class ObjectCategoryTable
     public List<ObjectBadge> GetBadges(string? className)
         => string.IsNullOrEmpty(className) ? [] : [.. Rules.Where(r => r.Class.Matches(className)).Select(r => r.Badge).Distinct()];
 
-    public ObjectBadge GetBadge(string name, ObjectStage stage)
+    internal ObjectBadge GetBadge(string name, ObjectStage stage)
         => Rules.Select(r => r.Badge).FirstOrDefault(b => b.Name == name && b.Stage == stage) ?? new ObjectBadge(name, stage, 0, 1);
 
     public static ObjectCategoryTable Load(TextReader reader)

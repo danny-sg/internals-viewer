@@ -64,7 +64,7 @@ public readonly struct GlobPattern
         return new GlobPattern(pattern, shape, literal, score: literalLength);
     }
 
-    public bool Matches(ReadOnlySpan<char> value)
+    internal bool Matches(ReadOnlySpan<char> value)
         => Shape switch
         {
             GlobShape.Any

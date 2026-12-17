@@ -3,12 +3,12 @@ using System.Text;
 
 namespace InternalsViewer.Query.FullTrace.Locators.Values;
 
-public readonly record struct ColumnBinding(ulong Ordinal,
-                                            ushort Type,
-                                            uint Parts,
-                                            ulong ValueOffset,
-                                            ulong LengthOffset,
-                                            ulong StatusOffset)
+internal readonly record struct ColumnBinding(ulong Ordinal,
+                                              ushort Type,
+                                              uint Parts,
+                                              ulong ValueOffset,
+                                              ulong LengthOffset,
+                                              ulong StatusOffset)
 {
     private const uint ValuePart = 0x1;
 

@@ -42,13 +42,13 @@ internal sealed record ReplayCapture(CallNode[] CallNodes,
                                      ReplayBufferPool BufferPool,
                                      IReadOnlyList<IteratorPlanNode> PlanNodes)
 {
-    public MemoryBlock[] BufferBlocks { get; init; } = [];
+    internal MemoryBlock[] BufferBlocks { get; init; } = [];
 
-    public MemoryBlock[] TransactionLockBlocks { get; init; } = [];
+    internal MemoryBlock[] TransactionLockBlocks { get; init; } = [];
 
-    public MemoryBlock[] LockBlocks { get; init; } = [];
+    internal MemoryBlock[] LockBlocks { get; init; } = [];
 
-    public ReplayBufferSnapshot[] BufferSnapshots { get; init; } = [];
+    internal ReplayBufferSnapshot[] BufferSnapshots { get; init; } = [];
 
-    public StackSnapshotResult StackSnapshots { get; init; } = StackSnapshotResult.Empty;
+    internal StackSnapshotResult StackSnapshots { get; init; } = StackSnapshotResult.Empty;
 }

@@ -37,11 +37,11 @@ internal sealed class RuleIndex
 
     private int[] Unindexed { get; }
 
-    public Enumerator GetCandidates(ReadOnlySpan<char> className, ReadOnlySpan<char> methodName) => new(this, className, methodName);
+    internal Enumerator GetCandidates(ReadOnlySpan<char> className, ReadOnlySpan<char> methodName) => new(this, className, methodName);
 
     private static bool IsIndexable(GlobPattern pattern) => pattern.Shape is GlobShape.Exact or GlobShape.Prefix;
 
-    public ref struct Enumerator
+    internal ref struct Enumerator
     {
         private const int ClassStage = 0;
 
@@ -140,15 +140,15 @@ internal sealed class RuleIndex
 
     private sealed class Node
     {
-        public int[] Prefixed { get; private set; } = None;
+        internal int[] Prefixed { get; private set; } = None;
 
-        public int[] Final { get; private set; } = None;
+        internal int[] Final { get; private set; } = None;
 
         private char[] Keys { get; set; } = [];
 
         private Node[] Children { get; set; } = [];
 
-        public Node? GetChild(char value)
+        internal Node? GetChild(char value)
         {
             var index = Keys.AsSpan().IndexOf(char.ToUpperInvariant(value));
 
