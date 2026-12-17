@@ -177,19 +177,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         return false;
     }
 
-    public bool HasUserFields(string? className)
-    {
-        for (var structure = GetFirstStructure(className); structure is not null; structure = GetBaseStructure(structure))
-        {
-            if (structure.HasUserFields)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     public bool HasFields(string? className)
     {
         for (var structure = GetFirstStructure(className); structure is not null; structure = GetBaseStructure(structure))
@@ -467,8 +454,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     /// </summary>
     public sealed class RowsetIteratorLayout(MemoryStructure structure, MemoryStructure manager)
     {
-        public string ClassName { get; } = structure.Name;
-
         public string ManagerClassName { get; } = manager.Name;
 
         public MemoryField RowsetField { get; } = structure.Get("Rowset");
@@ -476,8 +461,6 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         public MemoryField ManagerField { get; } = structure.Get("Prefetch Manager");
 
         public MemoryField ManagerBufferField { get; } = manager.Get("Prefetch Buffer");
-
-        public MemoryField ManagerBindingsField { get; } = manager.Get("Row Bindings");
 
         public MemoryField RowBufferField { get; } = GetEmbedded(structure.Get("Prefetch Manager"), manager.Get("Prefetch Buffer"));
 

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data;
-using InternalsViewer.Internals.Metadata.Internals;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
@@ -303,6 +303,8 @@ public sealed class TraceRepository : ITraceRepository
 
     MemoryHistoryStore ITraceRepository.MemoryHistory => Trace.MemoryHistory;
 
+    SchemaProvider? ITraceRepository.Schema => Trace.Schema;
+
     string? ITraceRepository.GetClass(ulong address, TracePosition position) => At(position).GetClass(address);
 
     string? ITraceRepository.GetRecordText(ulong address, TracePosition position) => At(position).GetRecordText(address);
@@ -319,16 +321,6 @@ public sealed class TraceRepository : ITraceRepository
         => Trace.ModuleSymbols.GetDataName(address) is { } name ? StaticObjectResolver.GetClassName(name) : null;
 
     string? ITraceRepository.GetVtableClass(ulong vtable) => GetVtableClassName(vtable);
-
-    string? IMemoryNameLookup.GetHoBtName(ulong hobtId) => Trace.StorageIds.GetHoBt(hobtId)?.Name;
-
-    string? IMemoryNameLookup.GetObjectName(int objectId) => Trace.StorageIds.GetObjectName(objectId);
-
-    string? ITraceRepository.GetColumnName(ulong hobtId, int columnId) => Trace.StorageIds.GetColumnName(hobtId, columnId);
-
-    TypeInfo? ITraceRepository.GetKeyType(ulong hobtId, int keyOrdinal) => Trace.StorageIds.GetKeyType(hobtId, keyOrdinal);
-
-    bool ITraceRepository.IsCompressed(ulong hobtId) => Trace.StorageIds.IsCompressed(hobtId);
 
     List<TracePoint> ITraceRepository.GetRowPoints(uint thread, TracePosition from, TracePosition to)
     {

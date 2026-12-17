@@ -1,11 +1,12 @@
 using System.Buffers.Binary;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.Events.Locks;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 public static class LockResourceText
 {
-    public static string? GetText(EngineLayout layout, ReadOnlySpan<byte> bytes, IMemoryNameLookup? names = null)
+    public static string? GetText(EngineLayout layout, ReadOnlySpan<byte> bytes, SchemaProvider? schema = null)
     {
         if (layout.LockResource is not { ResourceFields: [var first, var second, var third] } lockResource
             || !TryRead(bytes, lockResource.ResourceTypeField, out var resourceType)
@@ -19,14 +20,14 @@ public static class LockResourceText
 
         var resource = LockResource.Create((LockResourceType)(int)resourceType, resource0, resource1, resource2);
 
-        var typeText = MemoryValueText.GetText(layout, lockResource.ResourceTypeField, resourceType, names);
+        var typeText = MemoryValueText.GetText(layout, lockResource.ResourceTypeField, resourceType, schema);
 
         var detail = resource switch
         {
             { PageAddress: { } page } => $"{page}",
             { RowIdentifier: { } row } => $"{row}",
             { KeyHash: { } hash } => hash,
-            { ResourceType: LockResourceType.Object } => GetObjectText(resource.ObjectId, names),
+            { ResourceType: LockResourceType.Object } => GetObjectText(resource.ObjectId, schema),
             { ResourceType: LockResourceType.Database } => TryRead(bytes, lockResource.DatabaseIdField, out var databaseId)
                 ? $"{databaseId}"
                 : null,
@@ -36,8 +37,8 @@ public static class LockResourceText
         return detail is null ? typeText : $"{typeText} {detail}";
     }
 
-    private static string GetObjectText(int objectId, IMemoryNameLookup? names)
-        => names?.GetObjectName(objectId) is { } name ? $"{objectId} ({name})" : $"{objectId}";
+    private static string GetObjectText(int objectId, SchemaProvider? schema)
+        => schema?.GetObjectName(objectId) is { } name ? $"{objectId} ({name})" : $"{objectId}";
 
     private static bool TryRead(ReadOnlySpan<byte> bytes, MemoryField field, out ulong value)
     {

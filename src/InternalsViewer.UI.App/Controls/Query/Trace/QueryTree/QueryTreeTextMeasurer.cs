@@ -207,7 +207,11 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
             {
                 var row = node.Rows[index];
 
-                if (row.Depth == depth && !row.IsNameOnly)
+                if (row.Depth == depth && row.CurrentCall is { Return: not null } call)
+                {
+                    widest = Math.Max(widest, GetCallWidth(call));
+                }
+                else if (row.Depth == depth && !row.IsNameOnly)
                 {
                     var width = row.IsVertical
                         ? (float)QueryTreeNode.VerticalNameWidth * unit
@@ -283,8 +287,10 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
     public static float GetValueWatchSpace(QueryTreeRow row) => GetWatchSpace(GetValueWatch(row));
 
+    public static bool IsChangeVisible(QueryTreeRow row) => !row.IsData || GetValueWatch(row) is { IsRecord: true };
+
     public static float GetWatchSpace(QueryTreeWatch? watch)
-        => watch is null ? 0 : watch.StepNext is null ? BreakpointSpace : 2 * BreakpointSpace;
+        => watch is not { IsBreakable: true } ? 0 : watch.StepNext is null ? BreakpointSpace : 2 * BreakpointSpace;
 
     public static float GetHeaderChevronGap(QueryTreeNode node)
         => node is { ToggleSummary: not null, Watch: null, Badges.Count: > 0 } ? HeaderChevronGap : 0;
@@ -377,7 +383,7 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
             var reserve = row.IsData ? QueryTreeNode.DataValueWidth : QueryTreeNode.RowValueWidth;
 
-            var end = row.CurrentCall is { } call ? nameLeft + GetCallWidth(call)
+            var end = row.CurrentCall is { } call ? GetCallEnd(call, nameLeft, valueLeft)
                 : row.IsNameOnly ? nameLeft + NameFont.MeasureText(row.Name)
                 : row.Detail.Length > 0 || row.MaximumDetailLength > 0 || row.MinimumValueWidth > 0
                     ? valueLeft
@@ -397,6 +403,11 @@ internal sealed class QueryTreeTextMeasurer : IDisposable
 
         return right;
     }
+
+    private float GetCallEnd(QueryTreeCurrentCall call, float nameLeft, float valueLeft)
+        => call.Return is { } returned
+            ? valueLeft + Math.Max(DetailFont.MeasureText(returned), (float)QueryTreeNode.RowValueWidth)
+            : nameLeft + GetCallWidth(call);
 
     private float GetCallWidth(QueryTreeCurrentCall call)
     {

@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
@@ -31,7 +32,7 @@ public sealed record TraceResult(CallTree CallTree, TraceStore Store) : IRunExtr
 
     public AddressMap AddressMap { get; init; } = AddressMap.Empty;
 
-    public StorageIdMap StorageIds { get; set; } = StorageIdMap.Empty;
+    public SchemaProvider? Schema { get; set; }
 
     public IReadOnlyDictionary<ulong, string> VtableClasses { get; init; } = new Dictionary<ulong, string>();
 

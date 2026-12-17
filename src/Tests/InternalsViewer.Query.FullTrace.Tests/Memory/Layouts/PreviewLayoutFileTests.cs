@@ -34,7 +34,7 @@ public class PreviewLayoutFileTests
     {
         const string added = "CQScanRangeNew|Range Started|0x248|1|Number||";
 
-        var lines = PreviewLayoutFile.Merge(Layout, Preview + added).Split('\n');
+        var lines = PreviewLayoutFileHelper.Merge(Layout, Preview + added).Split('\n');
 
         var index = Array.IndexOf(lines, added);
 
@@ -53,14 +53,14 @@ public class PreviewLayoutFileTests
     {
         const string added = "Base|CQScanRangeNew|CQScanRowsetDynaNew";
 
-        var lines = PreviewLayoutFile.Merge(Layout, Preview + added).Split('\n');
+        var lines = PreviewLayoutFileHelper.Merge(Layout, Preview + added).Split('\n');
 
         Assert.Equal([added], lines.Where(l => l.StartsWith($"Base|{Range}|", StringComparison.Ordinal)));
     }
 
     [Fact]
     public void Comments_And_The_Version_And_Header_Lines_Of_A_Preview_File_Change_Nothing()
-        => Assert.Equal(Layout.ReplaceLineEndings("\n"), PreviewLayoutFile.Merge(Layout, Preview + "# A comment\n"));
+        => Assert.Equal(Layout.ReplaceLineEndings("\n"), PreviewLayoutFileHelper.Merge(Layout, Preview + "# A comment\n"));
 
     [Fact]
     public void Every_Preview_File_Is_Named_After_A_Layout_File()
@@ -70,7 +70,7 @@ public class PreviewLayoutFileTests
                                     .Select(n => DefinitionFile.GetPreviewFileName(n[..^DefinitionFile.Extension.Length]))
                                     .ToList();
 
-        Assert.All(DefinitionFile.GetPreviewFileNames(), n => Assert.Contains(n, layouts));
+        Assert.All(DefinitionFileHelper.GetPreviewFileNames(), n => Assert.Contains(n, layouts));
     }
 
     [Fact]
@@ -93,5 +93,5 @@ public class PreviewLayoutFileTests
         => Assert.DoesNotContain(EngineLayoutReader.ReadAll(), l => l.Name.EndsWith(".preview", StringComparison.Ordinal));
 
     private static EngineLayout Read(string line)
-        => EngineLayoutReader.Read("Test", new StringReader(PreviewLayoutFile.Merge(Layout, Preview + line)));
+        => EngineLayoutReader.Read("Test", new StringReader(PreviewLayoutFileHelper.Merge(Layout, Preview + line)));
 }

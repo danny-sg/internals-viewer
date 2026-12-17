@@ -12,8 +12,6 @@ public sealed class MemoryStructure(string name)
 
     public IReadOnlyList<MemoryField> Fields => MergedList ?? FieldList;
 
-    public bool HasUserFields => MergedList is not null;
-
     private List<MemoryField> FieldList { get; } = [];
 
     private List<MemoryField>? MergedList { get; set; }

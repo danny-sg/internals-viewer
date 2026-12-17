@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields.Enums;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
@@ -16,10 +17,10 @@ public static class MemoryValueText
             : field.IsPointer ? MemoryValueType.Pointer
             : MemoryValueType.Number;
 
-    public static string GetText(EngineLayout layout, MemoryField field, ulong value, IMemoryNameLookup? names = null)
+    public static string GetText(EngineLayout layout, MemoryField field, ulong value, SchemaProvider? schema = null)
         => GetValueType(field) switch
         {
-            MemoryValueType.Formatted => field.Format!.GetText(layout, value, names),
+            MemoryValueType.Formatted => field.Format!.GetText(layout, value, schema),
             MemoryValueType.Operand => $"{(int)(uint)value}",
             MemoryValueType.Hex => GetHexText(field, value),
             MemoryValueType.Number => $"{value}",

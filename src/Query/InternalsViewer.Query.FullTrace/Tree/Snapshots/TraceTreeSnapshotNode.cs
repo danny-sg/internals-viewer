@@ -144,6 +144,8 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public int CallReplayNodeIndex { get; init; } = -1;
 
+    public string? CurrentCallReturn { get; init; }
+
     public bool IsData { get; init; }
 
     public bool IsHeld { get; init; }

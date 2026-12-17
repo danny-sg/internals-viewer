@@ -265,7 +265,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
     private protected virtual List<ulong> GetFrameOwners(Item owner) => owner.Address == 0 ? [] : [owner.Address];
 
-    private protected virtual bool TryAddFreedBlock(ulong address, Action add) => false;
+    private protected virtual bool TryAddFreedBlock(ulong slot, ulong address, Action add) => false;
 
     private protected virtual TracePosition? GetFreePosition(int block) => null;
 
@@ -584,7 +584,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         }
         else if (field.Target is not null && ReadFieldPointer(address, field) is > 0 and var target)
         {
-            Follow(item, field, target, -1, depth, order);
+            Follow(item, field, target, -1, depth, order, address + (ulong)field.Offset);
         }
         else if (field.Target is null
                  && ReadPointer(address + (ulong)field.Offset) is var pointer
@@ -594,7 +594,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
             if (pointer > 0)
             {
-                Follow(item, field with { Target = objectClass }, pointer, -1, depth, order);
+                Follow(item, field with { Target = objectClass }, pointer, -1, depth, order, address + (ulong)field.Offset);
             }
             else if (!TryAddReleased(item, address, className, classes, field, depth, order))
             {
@@ -748,6 +748,20 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         return false;
     }
 
+    private string? GetCurrentCallReturn(Item item)
+    {
+        if (item.LayoutClass.Length == 0 || !fields.IsShown(item.ObjectPath, item.LayoutClass, TraceTreeFields.CurrentCallReturnField))
+        {
+            return null;
+        }
+
+        return tree.GetCurrentCalls(item.Address, item.LayoutClass, SnapshotPosition) is [.., var current]
+               && tree.GetCall(current) is { Return: { } returned } call
+               && SnapshotPosition >= call.To.Position
+            ? GetArgumentText(call.Function, returned)
+            : string.Empty;
+    }
+
     private bool IsArgumentVisible(Item item, TraceTreeCall call, TraceTreeArgument argument)
         => !item.IsEmpty && (argument.Parameter != TraceCallArgumentReader.ReturnParameter || SnapshotPosition >= call.To.Position);
 
@@ -795,7 +809,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
         var count = Memory.Read(address, bytes);
 
-        return LockResourceText.GetText(Layout, bytes.AsSpan(0, count), tree);
+        return LockResourceText.GetText(Layout, bytes.AsSpan(0, count), tree.Repository.Schema);
     }
 
     private void LinkCallArguments()
@@ -827,7 +841,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
            && TryAddReleasedSlot(address + (ulong)field.Offset, () => AddField(item, address, className, classes, field, depth, order));
 
     private bool TryAddReleasedPointer(ulong slot, Action add)
-        => ReadPointer(slot) is var pointer && (pointer == 0 ? TryAddReleasedSlot(slot, add) : TryAddFreedBlock(pointer, add));
+        => ReadPointer(slot) is var pointer && (pointer == 0 ? TryAddReleasedSlot(slot, add) : TryAddFreedBlock(slot, pointer, add));
 
     private bool TryAddFreedArray(Item item,
                                   ulong address,
@@ -837,7 +851,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                                   int depth,
                                   int order)
         => ReadFieldPointer(address, field) is > 0 and var array
-           && TryAddFreedBlock(array, () => AddField(item, address, className, classes, field, depth, order));
+           && TryAddFreedBlock(address + (ulong)field.Offset,
+                               array,
+                               () => AddField(item, address, className, classes, field, depth, order));
 
     private void AddHashTable(Item group, ulong address, int depth, int order)
     {
@@ -1423,22 +1439,15 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         return written.IsKnown && (!attached.IsKnown || written > attached);
     }
 
-    private bool IsInEndedFrame(Item item, MemoryField field, ulong pointer)
-        => GetBlock(pointer) is >= 0 and var target
-           && tree.Store.Blocks[target].IsStack
-           && GetBlock(item.Address) is >= 0 and var owner
-           && FindLastWrite(owner, (int)(item.Address - tree.Store.Blocks[owner].Address) + field.Offset, field.Length) is { } write
+    private TracePosition? GetStackEnd(ulong slot, ulong pointer)
+        => GetBlock(slot) is >= 0 and var owner
+           && FindLastWrite(owner, (int)(slot - tree.Store.Blocks[owner].Address), PointerSize) is { } write
            && tree.Store.GetBlock(pointer, write.Position) is >= 0 and var held
-           && !IsSameStackObject(held, target);
-
-    private bool IsSameStackObject(int block, int other)
-        => block == other
-           || (tree.Store.Blocks[block] is var first
-               && tree.Store.Blocks[other] is var second
-               && first.Address == second.Address
-               && first.Size == second.Size
-               && tree.Store.GetAllocatorSymbol(block) is { } symbol
-               && symbol == tree.Store.GetAllocatorSymbol(other));
+           && tree.Store.Blocks[held].IsStack
+           && tree.Store.GetInstanceEnd(held, write.Position) is { } end
+           && end <= SnapshotPosition
+            ? end
+            : null;
 
     private TracePosition GetLastWrite(int block, int offset, int length)
         => FindLastWrite(block, offset, length) is { } write ? write.Position : TracePosition.Unknown;
@@ -1489,9 +1498,9 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         }
     }
 
-    private void Follow(Item owner, MemoryField field, ulong address, int index, int depth, int order)
+    private void Follow(Item owner, MemoryField field, ulong address, int index, int depth, int order, ulong slot = 0)
     {
-        if (field.Structure is null && TryAddFreedBlock(address, () => Follow(owner, field, address, index, depth, order)))
+        if (field.Structure is null && TryAddFreedBlock(slot, address, () => Follow(owner, field, address, index, depth, order, slot)))
         {
             return;
         }
@@ -1918,7 +1927,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         if (Definition.GetHoBtNameField(classes) is { } hobtField
             && FindField(className, hobtField) is { } hobt
             && TryReadNumber(address + (ulong)hobt.Offset, hobt.Length, out var hobtId)
-            && tree.Repository.GetHoBtName(hobtId) is { } hobtName)
+            && tree.Repository.Schema?.GetHoBt((long)hobtId)?.DisplayName is { } hobtName)
         {
             return hobtName;
         }
@@ -1926,7 +1935,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         return Definition.GetObjectNameField(classes) is { } objectField
                && FindField(className, objectField) is { } objectId
                && TryReadNumber(address + (ulong)objectId.Offset, objectId.Length, out var id)
-            ? tree.Repository.GetObjectName((int)id)
+            ? tree.Repository.Schema?.GetObjectName((int)id)
             : null;
     }
 
@@ -2905,6 +2914,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 PathRoot = GetPathRoot(item),
                 IsCall = item.Call is not null,
                 CallReplayNodeIndex = item.Call?.ReplayNodeIndex ?? -1,
+                CurrentCallReturn = GetCurrentCallReturn(item),
                 NamingAddress = item.NamingAddress,
                 Links = [.. item.Links.Distinct()],
                 Fills = [.. item.Fills.Distinct().Where(t => !IsFilledThroughSender(item, t))],
@@ -2991,6 +3001,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
                 var childContainer = own is not null
                                      && !Uncontained.Contains(child.Key)
+                                     && !Definition.IsOutside(GetRuleClasses(child.LayoutClass))
                                      && child.Edge?.Field is { } through
                                      && (Definition.IsContainerField(classes, through)
                                          || (Definition.HasContainerFields(classes) && !linkedTo.Contains(child.Key)))
@@ -3186,7 +3197,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
 
             if (pointerField.Target is { } target
                 && Definition.GetCachedValue(GetRuleClasses(target)) is { } rule
-                && !IsInEndedFrame(item, pointerField, pointer)
+                && GetStackEnd(item.Address + (ulong)pointerField.Offset, pointer) is null
                 && ReadCachedValue(pointer, target, rule) is { } value)
             {
                 return value;
@@ -3228,7 +3239,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         => FindOwner(item, rule.OwnerClass) is { } owner
            && FindField(owner.LayoutClass, rule.HoBtField) is { } hobtField
            && TryReadNumber(owner.Address + (ulong)hobtField.Offset, hobtField.Length, out var hobt)
-           && tree.Repository.GetKeyType(hobt, FirstKeyOrdinal) is { } keyType
+           && tree.Repository.Schema?.GetKeyType((long)hobt, FirstKeyOrdinal) is { } keyType
             ? (keyType, hobt)
             : null;
 
@@ -3264,7 +3275,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             return null;
         }
 
-        var isCompressed = tree.Repository.IsCompressed(hobt);
+        var isCompressed = tree.Repository.Schema?.IsCompressed((long)hobt) == true;
 
         if ((rule.LengthField is null && isCompressed)
             || GetKeyLength(item, rule, keyType, inlineLength) is not { } length
@@ -3305,7 +3316,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         if (address == 0
             || field.Format is not { } format
             || !TryReadNumber(address + (ulong)field.Offset, field.Length, out var value)
-            || format.GetId(value, format.IsHoBtId ? null : tree) is not (var id, var name))
+            || format.GetId(value, format.IsHoBtId ? null : tree.Repository.Schema) is not (var id, var name))
         {
             return null;
         }
@@ -3414,7 +3425,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
                 continue;
             }
 
-            item.Value = tree.Repository.GetColumnName(hobt, (int)ordinal);
+            item.Value = tree.Repository.Schema?.GetColumnName((long)hobt, (int)ordinal);
         }
     }
 
@@ -3625,8 +3636,6 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         return null;
     }
 
-    private TracePosition? GetLastFill(Item item) => Items.TryGetValue(item.Parent, out var owner) ? GetLastFill(owner.Address) : null;
-
     private TracePosition? GetLastFill(ulong address)
         => GetBlock(address) is >= 0 and var block && LastFills.TryGetValue(block, out var position) ? position : null;
 
@@ -3785,7 +3794,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
             return null;
         }
 
-        return MemoryValueText.GetText(Layout, field, value, tree);
+        return MemoryValueText.GetText(Layout, field, value, tree.Repository.Schema);
     }
 
     private string? GetTargetText(ulong address, string target)
@@ -3824,10 +3833,12 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
         => fields.Templates.IsExpanded(classes) || fields.Templates.IsExpanded(parentClasses);
 
     private bool IsEmbedded(string className)
-        => GetRuleClasses(className) is var classes && Definition.IsEmbedded(classes) && !fields.Templates.IsNotEmbedded(classes);
+        => GetRuleClasses(className) is var classes && Definition.IsEmbedded(classes) && !IsNotEmbedded(classes);
 
     private bool IsEmbedded(string ownerClass, string field, string className)
-        => Definition.IsEmbedded(GetRuleClasses(ownerClass), field) && !fields.Templates.IsNotEmbedded(GetRuleClasses(className));
+        => Definition.IsEmbedded(GetRuleClasses(ownerClass), field) && !IsNotEmbedded(GetRuleClasses(className));
+
+    private bool IsNotEmbedded(IReadOnlyList<string> classes) => fields.Templates.IsNotEmbedded(classes) || Definition.IsOutside(classes);
 
     private static bool IsTableRow(Item item) => item is { Type: TraceTreeNodeType.EmbeddedObject, IsNested: false };
 
@@ -3843,7 +3854,7 @@ internal abstract partial class TraceTreeSnapshotBuilder(TraceTree tree,
     private bool IsEmbeddedValue(Item item) => item.Type == TraceTreeNodeType.BoundValue && IsEmbedded(item.LayoutClass);
 
     private bool IsNested(string className)
-        => GetRuleClasses(className) is var classes && Definition.IsNested(classes) && !fields.Templates.IsNotEmbedded(classes);
+        => GetRuleClasses(className) is var classes && Definition.IsNested(classes) && !IsNotEmbedded(classes);
 
     private bool IsNestedValue(Item item) => item.Type == TraceTreeNodeType.BoundValue && IsNested(item.LayoutClass);
 

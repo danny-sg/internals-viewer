@@ -1,6 +1,5 @@
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Probes;
-using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
@@ -26,7 +25,7 @@ internal static class ExpressionProgramReader
 
         foreach (var executor in trace.Repository.GetExecutors().Where(e => e.Instructions.Count > 0 && window.Contains(e.Position)))
         {
-            var memory = new MemoryHistoryReader(trace.MemoryHistory, executor.Position);
+            var memory = trace.Repository.At(executor.Position);
 
             programs.Add(new ExpressionProgram(GetOwner(executor), [.. executor.Instructions.Select(i => Read(trace, memory, fields, i))]));
         }

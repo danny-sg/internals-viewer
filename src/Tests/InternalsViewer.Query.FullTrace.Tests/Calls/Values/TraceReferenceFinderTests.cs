@@ -92,7 +92,7 @@ public class TraceReferenceFinderTests
                                                CallTree tree,
                                                FunctionType type,
                                                Dictionary<ulong, IteratorTarget>? iterators = null)
-        => new(store, tree, iterators ?? [], HoBtAccessMap.Empty, AddressMap.Empty, MemoryObjectMap.Empty, StorageIdMap.Empty,
+        => new(store, tree, iterators ?? [], HoBtAccessMap.Empty, AddressMap.Empty, MemoryObjectMap.Empty, null,
                new Signatures(type));
 
     private static CallTreeFrame Frame(ulong rva, string symbol) => new()

@@ -787,7 +787,7 @@ public class TraceTreeDefinitionTests
     [Fact]
     public void A_Field_Line_From_The_User_File_Embeds_What_The_Field_Leads_To()
     {
-        var definition = TraceTreeDefinition.Read("user.definition.psv", "Version|All\r\nField|TestUserObject|Test Field|Embed\r\n");
+        var definition = ReadUser("Version|All\r\nField|TestUserObject|Test Field|Embed\r\n");
 
         Assert.Equal((true, false),
                      (definition.IsEmbedded(["TestUserObject"], "Test Field"),
@@ -798,7 +798,7 @@ public class TraceTreeDefinitionTests
     public void A_User_Line_It_Cannot_Read_Is_Refused_With_Its_File_And_Line()
     {
         var exception = Assert.Throws<DefinitionFileException>(
-            () => TraceTreeDefinition.Read("user.definition.psv", "Version|All\r\nField|TestUserObject|Test Field|Owned\r\n"));
+            () => ReadUser("Version|All\r\nField|TestUserObject|Test Field|Owned\r\n"));
 
         Assert.Equal(("user.definition.psv", (int?)2), (exception.Path, exception.LineNumber));
     }
@@ -861,6 +861,9 @@ public class TraceTreeDefinitionTests
     };
 
     private static TraceTreeDefinition Read(string text) => TraceTreeDefinition.Read(new StringReader(text));
+
+    private static TraceTreeDefinition ReadUser(string text)
+        => TraceTreeDefinition.Read([], DefinitionReader.GetLines("user.definition.psv", text));
 
     private static bool IsKnownClass(HashSet<string> names, string className)
         => className.Contains('*') || TreeOnlyClasses.Contains(className) || names.Contains(className);

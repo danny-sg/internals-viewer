@@ -14,8 +14,6 @@ public sealed partial class TraceNodeMap
         Cut = cut ?? [];
     }
 
-    public static TraceNodeMap Empty { get; } = new([], []);
-
     public int Count => Parents.Length;
 
     private int[] Parents { get; }

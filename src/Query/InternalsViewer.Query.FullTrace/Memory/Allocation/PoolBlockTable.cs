@@ -13,7 +13,7 @@ public sealed class PoolBlockTable
 
     private const int ColumnCount = 3;
 
-    private PoolBlockTable(Dictionary<string, PoolFunction> functions)
+    internal PoolBlockTable(Dictionary<string, PoolFunction> functions)
     {
         Functions = functions;
 
@@ -68,9 +68,6 @@ public sealed class PoolBlockTable
 
         return new PoolBlockTable(functions);
     }
-
-    internal static PoolBlockTable Create(Dictionary<string, string> types)
-        => new(types.ToDictionary(t => t.Key, t => new PoolFunction(t.Key, t.Value), StringComparer.Ordinal));
 
     private static PoolBlockTable ReadResource() => DefinitionFile.Read(PoolBlocksFileType, Read);
 

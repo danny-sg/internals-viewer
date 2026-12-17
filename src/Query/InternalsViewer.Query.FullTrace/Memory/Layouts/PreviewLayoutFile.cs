@@ -4,8 +4,6 @@ namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
 internal static class PreviewLayoutFile
 {
-    private const char LineBreak = '\n';
-
     private const int TypeColumn = 0;
 
     private const int NameColumn = 1;
@@ -22,10 +20,6 @@ internal static class PreviewLayoutFile
 
         return preview is null ? layout : new DefinitionReader(layout.Path, Merge(layout.Lines, preview.Lines));
     }
-
-    public static string Merge(string layout, string preview)
-        => string.Join(LineBreak, Merge(DefinitionReader.GetLines(string.Empty, layout), DefinitionReader.GetLines(string.Empty, preview))
-                                      .Select(l => l.Text));
 
     internal static List<DefinitionLine> Merge(List<DefinitionLine> layout, List<DefinitionLine> preview)
     {

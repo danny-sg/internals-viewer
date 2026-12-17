@@ -63,8 +63,6 @@ public class EngineLayoutTests
 
             layout.HasFields("TCValSSInRowExprFilter<165,0,0>");
 
-            layout.HasUserFields("CQScanCountStarNew");
-
             layout.ResolveClass("CQScanStreamAggregateNew", "CQScanCountStarNew");
         });
 

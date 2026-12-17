@@ -2,7 +2,6 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.LayoutInference.Enums;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Symbols;
 
 namespace InternalsViewer.Query.FullTrace.LayoutInference.Evidence;
@@ -143,7 +142,7 @@ internal sealed class ValueClassifier(TraceResult result)
             : null;
 
     private string? GetInterface(ulong value, TracePosition position)
-        => new MemoryHistoryReader(Store, position).TryRead(value, out ulong vtable) && GetVtable(vtable) is { Interface: { } face }
+        => result.Repository.At(position).TryRead(value, out ulong vtable) && GetVtable(vtable) is { Interface: { } face }
             ? face
             : null;
 
@@ -199,7 +198,7 @@ internal sealed class ValueClassifier(TraceResult result)
 
     private string? ReadText(ulong value, TracePosition position)
     {
-        var text = WideTextReader.Read(new MemoryHistoryReader(Store, position), value);
+        var text = WideTextReader.Read(result.Repository.At(position), value);
 
         return text is { Length: >= MinimumTextLength } && text.All(c => c is >= LowestPrintable and <= HighestPrintable)
                && text.Any(char.IsLetterOrDigit)

@@ -5,7 +5,7 @@ namespace InternalsViewer.Query.FullTrace.Tree.Definitions;
 
 public sealed class TraceTreeRuleTable
 {
-    private TraceTreeRuleTable(Dictionary<string, string> definitionRules, List<string> local)
+    internal TraceTreeRuleTable(Dictionary<string, string> definitionRules, List<string> local)
     {
         LocalLines = local;
 
@@ -56,6 +56,7 @@ public sealed class TraceTreeRuleTable
         "Container",
         "Container Fields",
         "Shared",
+        "Outside",
         "Embed",
         "Nest",
         "Detach",
@@ -128,10 +129,7 @@ public sealed class TraceTreeRuleTable
 
     public TraceTreeRuleTable With(List<string> local) => new(DefinitionRules, local);
 
-    internal static TraceTreeRuleTable Create(string definition, List<string> local)
-        => new(GetDefinitionRules(DefinitionReader.GetLines(string.Empty, definition)), local);
-
-    private static Dictionary<string, string> GetDefinitionRules(List<DefinitionLine> definition)
+    internal static Dictionary<string, string> GetDefinitionRules(List<DefinitionLine> definition)
     {
         var rules = new Dictionary<string, string>();
 

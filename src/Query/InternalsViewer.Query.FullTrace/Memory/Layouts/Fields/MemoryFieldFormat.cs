@@ -5,6 +5,7 @@ using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Internals.Engine.Parsers;
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Internals.Helpers;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Locators.Values;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 
@@ -165,18 +166,18 @@ public sealed class MemoryFieldFormat
         return new MemoryFieldFormat(text, segments);
     }
 
-    public string GetText(EngineLayout layout, ulong value, IMemoryNameLookup? names = null)
+    public string GetText(EngineLayout layout, ulong value, SchemaProvider? schema = null)
     {
         var text = new StringBuilder();
 
-        Append(text, Segments, layout, value, names);
+        Append(text, Segments, layout, value, schema);
 
         return text.ToString();
     }
 
-    public (string Id, string? Name)? GetId(ulong value, IMemoryNameLookup? names)
+    public (string Id, string? Name)? GetId(ulong value, SchemaProvider? schema)
         => Segments is [{ Placeholder: { Converter: HoBtConverter or ObjectConverter } placeholder }]
-            ? (placeholder.GetId(value), placeholder.GetName(value, names))
+            ? (placeholder.GetId(value), placeholder.GetName(value, schema))
             : null;
 
     public PageAddress? GetPage(ulong value)
@@ -184,7 +185,7 @@ public sealed class MemoryFieldFormat
 
     private static PageAddress ToPage(ulong value) => PageAddressParser.Parse(BitConverter.GetBytes(value));
 
-    private static void Append(StringBuilder text, List<Segment> segments, EngineLayout layout, ulong value, IMemoryNameLookup? names)
+    private static void Append(StringBuilder text, List<Segment> segments, EngineLayout layout, ulong value, SchemaProvider? schema)
     {
         foreach (var segment in segments)
         {
@@ -194,11 +195,11 @@ public sealed class MemoryFieldFormat
             }
             else if (segment.Placeholder is { } placeholder)
             {
-                text.Append(placeholder.GetText(layout, value, names));
+                text.Append(placeholder.GetText(layout, value, schema));
             }
             else if (segment.Optional is { } optional && optional.Exists(s => s.Placeholder?.Read(value) is not (0 or null)))
             {
-                Append(text, optional, layout, value, names);
+                Append(text, optional, layout, value, schema);
             }
         }
     }
@@ -357,7 +358,7 @@ public sealed class MemoryFieldFormat
             };
         }
 
-        public string GetText(EngineLayout layout, ulong value, IMemoryNameLookup? names)
+        public string GetText(EngineLayout layout, ulong value, SchemaProvider? schema)
         {
             var number = Read(value);
 
@@ -378,7 +379,7 @@ public sealed class MemoryFieldFormat
                     ? $"{sqlType}"
                     : $"{HexPrefix}{unsigned:X2}",
                 NamesConverter => Names!.TryGetValue(number, out var found) ? found : $"{number}",
-                HoBtConverter or ObjectConverter => GetName(value, names) is { } name ? $"{GetId(value)} ({name})" : GetId(value),
+                HoBtConverter or ObjectConverter => GetName(value, schema) is { } name ? $"{GetId(value)} ({name})" : GetId(value),
                 PageConverter => ToPage(unsigned) is var page ? $"{page.FileId}:{page.PageId}" : string.Empty,
                 _ => IsDouble
                     ? BitConverter.Int64BitsToDouble(number).ToString(CultureInfo.InvariantCulture)
@@ -388,10 +389,10 @@ public sealed class MemoryFieldFormat
 
         public string GetId(ulong value) => Converter == HoBtConverter ? $"{(ulong)Read(value)}" : $"{Read(value)}";
 
-        public string? GetName(ulong value, IMemoryNameLookup? names) => Converter switch
+        public string? GetName(ulong value, SchemaProvider? schema) => Converter switch
         {
-            HoBtConverter => names?.GetHoBtName((ulong)Read(value)),
-            ObjectConverter => names?.GetObjectName((int)Read(value)),
+            HoBtConverter => schema?.GetHoBt(Read(value))?.DisplayName,
+            ObjectConverter => schema?.GetObjectName((int)Read(value)),
             _ => null
         };
 

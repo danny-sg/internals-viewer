@@ -34,7 +34,7 @@ internal static class TreeScenarioHelper
 
     public static EngineLayout GetLayout(params string[] lines)
         => Layouts.GetOrAdd(string.Join(LineBreak, lines),
-                            k => EngineLayoutReader.Read(LayoutName, new StringReader(PreviewLayoutFile.Merge(LayoutText, k))));
+                            k => EngineLayoutReader.Read(LayoutName, new StringReader(PreviewLayoutFileHelper.Merge(LayoutText, k))));
 
     public static MemoryHistoryStore WithTestLayout(this MemoryHistoryStore store, params string[] lines)
         => store.WithLayout(GetLayout(lines));
@@ -46,9 +46,9 @@ internal static class TreeScenarioHelper
     {
         var name = EngineLayout.Latest.Name;
 
-        var shipped = PreviewLayoutFile.Merge(DefinitionFile.ReadText($"{name}{DefinitionFile.Extension}"),
-                                              DefinitionFile.TryReadText(DefinitionFile.GetPreviewFileName(name)) ?? string.Empty);
+        var shipped = PreviewLayoutFileHelper.Merge(DefinitionFile.ReadText($"{name}{DefinitionFile.Extension}"),
+                                                    DefinitionFile.TryReadText(DefinitionFile.GetPreviewFileName(name)) ?? string.Empty);
 
-        return PreviewLayoutFile.Merge(shipped, File.ReadAllText(Path.Combine(Folder, LayoutFileName)));
+        return PreviewLayoutFileHelper.Merge(shipped, File.ReadAllText(Path.Combine(Folder, LayoutFileName)));
     }
 }

@@ -17,7 +17,7 @@ public sealed class AllocationTypeTable
 
     private const int ColumnCount = 2;
 
-    private AllocationTypeTable(Dictionary<string, string> types)
+    internal AllocationTypeTable(Dictionary<string, string> types)
     {
         BuiltIn = types;
     }
@@ -138,8 +138,6 @@ public sealed class AllocationTypeTable
 
         return new AllocationTypeTable(types);
     }
-
-    internal static AllocationTypeTable Create(Dictionary<string, string> types) => new(types);
 
     private static bool TryRead(string line, out (string Function, string Type)? entry, out string? error)
     {

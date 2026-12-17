@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.MemoryObject;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
@@ -14,7 +15,7 @@ public sealed class TraceReferenceFinder(TraceCallStore store,
                                          HoBtAccessMap hobtAccess,
                                          AddressMap addressMap,
                                          MemoryObjectMap memoryObjects,
-                                         StorageIdMap storageIds,
+                                         SchemaProvider? schema,
                                          ITraceSignatureSource signatures)
 {
     private TraceCallStore Store { get; } = store;
@@ -106,12 +107,12 @@ public sealed class TraceReferenceFinder(TraceCallStore store,
             return GetIteratorName(iterator);
         }
 
-        if (hobtAccess.GetHoBtId(value) is { } hobtId && storageIds.GetHoBt(hobtId) is { } hobt)
+        if (hobtAccess.GetHoBtId(value) is { } hobtId && StorageId.GetHoBt(schema, hobtId) is { } hobt)
         {
             return $"HoBtAccess ({hobt.Name})";
         }
 
-        if (storageIds.GetStorageId(value) is { } storageId)
+        if (StorageId.Find(schema, value) is { } storageId)
         {
             return $"{storageId.TypeName} {storageId.Name}";
         }

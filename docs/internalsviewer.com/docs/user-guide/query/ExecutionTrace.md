@@ -46,7 +46,7 @@ Drag the side of a box to change its width, and **Reset Width** on its right-cli
 
 ## Calls
 
-**Calls** in the tab strip, or **View > Calls**, adds a Current Call bar under the header of the boxes for the objects that run code, such as the statement, the iterators, the rowsets, the data set sessions, the row scanners and the range operands of a seek's program. The bar names the method running on the object at the playhead, such as **GetRow**. When one method calls another on the same object it shows the chain, such as **Seek › HandleRoot**. It takes the colour of the call's category on the Trace Timeline and turns grey while nothing is running on the object. A method still shows at the point it returns. **Current Call** on a box's field menu turns the bar on or off for that box alone. A box for an object that never runs a method of its own has no bar.
+**Calls** in the tab strip, or **View > Calls**, adds a Current Call bar under the header of the boxes for the objects that run code, such as the statement, the iterators, the rowsets, the data set sessions, the row scanners and the range operands of a seek's program. The bar names the method running on the object at the playhead, such as **GetRow**. When one method calls another on the same object it shows the chain, such as **Seek › HandleRoot**. It takes the colour of the call's category on the Trace Timeline and turns grey while nothing is running on the object. A method still shows at the point it returns. **Current Call** on a box's field menu turns the bar on or off for that box alone. **Current Call + Return** splits the bar in two, the method in its colour on the left and the value it returns on the right, which fills in once the method returns. A box for an object that never runs a method of its own has no bar.
 
 **Calls** on the field menu lists every method of the object's class that ran in the query. Each has **Arguments**, with an item for each argument, and **Return**. Ticking one adds a call box at the top of the object's box, under its Current Call bar, named after the method in a pale version of its category's colour. The call box holds only the rows that are ticked, and every row starts off.
 
@@ -69,6 +69,7 @@ Hover over a value to show two buttons beside it, a green **Step Next** button a
 - **Step Next** moves the playhead to the next time the value changes. Hold **Shift** and the button turns round, reads **Step Previous**, and moves the playhead back to the change before.
 - The circle sets a breakpoint on the value - **Set Breakpoint**, then **Clear Breakpoint** to remove it. A breakpoint stops wherever the value changes. It belongs to the value's place in the tree rather than to one address in memory. So it keeps stopping when the object behind it is replaced, as a stack object is each time its call runs. A breakpoint on one operator's box never stops on another operator's.
 - A call box's header takes a breakpoint too, which stops each time that call starts and each time it returns.
+- On a record row the value is the record the row shows, so **Step Next** and a breakpoint stop where the row moves on to another record.
 
 The command bar at the top of the tree drives the playhead:
 
@@ -121,7 +122,7 @@ A template applies on top of what is already applied, so two can be combined. Wh
 - **Output** - the Output band, the same as **Output** in the tab strip
 - **Calls** - the Current Call bars, the same as **Calls** in the tab strip
 - **Call Stack** - the call stack bar, the same as **Call Stack** in the tab strip
-- **Value Changes** - marks the values that changed since the playhead last moved
+- **Value Changes** - marks the values that changed since the playhead last moved, and each record row that moved on to another record
 - **Data Changes** - lights the lines that data moved along as the playhead moved
 - **Activity Bar** - a strip across each box marking when its object changed over the run, each change in the colour of its function's category
 - **Offsets** - each field's offset in its object, in a column beside its name

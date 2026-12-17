@@ -27,7 +27,6 @@ using InternalsViewer.Query;
 using InternalsViewer.Query.Recording;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
-using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Timeline;
 using InternalsViewer.Query.Events.Latches;
@@ -2621,9 +2620,6 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
         RefreshFilteredEvents();
     }
 
-    private string? GetColumnName(int objectId, int columnId)
-        => Database.Metadata.Columns[objectId].FirstOrDefault(c => c.ColumnId == columnId)?.Name;
-
     private void ShowTrace(TraceResult result, TimeTravelTraceFile? traceFile)
     {
         Trace = result;
@@ -2636,7 +2632,7 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
         var iterators = IteratorTarget.Build(result.CallTree, Events, result.PlanLink, result.OperatorFrames);
 
-        result.StorageIds = StorageIdMap.Build(Database.AllocationUnits.Values, GetColumnName, Database.Metadata.ColumnLayouts);
+        result.Schema = new SchemaProvider(Database);
 
         Arguments.SetSource(result.Store.Calls,
                             result.CallTree,
@@ -2645,7 +2641,7 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
                             result.AddressMap,
                             result.MemoryHistory,
                             result.MemoryObjects,
-                            result.StorageIds,
+                            result.Schema,
                             result.BufferPool,
                             b => result.Repository.GetVtableClass(b) ?? result.Repository.GetTextLabel(b),
                             result.Repository.GetModuleLabel,

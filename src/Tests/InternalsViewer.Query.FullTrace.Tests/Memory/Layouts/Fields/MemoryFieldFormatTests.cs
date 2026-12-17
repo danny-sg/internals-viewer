@@ -1,4 +1,5 @@
 using InternalsViewer.Internals.Engine.Address;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
@@ -10,6 +11,10 @@ public class MemoryFieldFormatTests
     private const string TypeDetails = "Maximum Length {0:ushort}, Precision {2:byte}, Scale {3:byte}[, Collation {4:uint}]";
 
     private const string BindingFlags = "{0:uint:flags[InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.Enums.ColumnBindingFlags]}";
+
+    private static SchemaProvider Schema { get; }
+        = SchemaProviderHelper.Create([SchemaProviderHelper.Unit(72057594047234048, 72057594053853184, "HeapTable")],
+                                      [SchemaProviderHelper.Table(245575913, "HeapTable")]);
 
     [Theory]
     [InlineData(0x0UL, "Released")]
@@ -109,12 +114,10 @@ public class MemoryFieldFormatTests
     [Fact]
     public void An_Id_Is_Read_With_The_Name_It_Looks_Up_And_Alone_When_No_Name_Is_Known()
     {
-        var names = new NameLookup();
-
         Assert.Equal(("72057594047234048 (dbo.HeapTable)", "5", "245575913 (dbo.HeapTable)", "7"),
-                     (MemoryFieldFormat.Parse("{0:ulong:hobt}").GetText(EngineLayout.Latest, 72057594047234048, names),
-                      MemoryFieldFormat.Parse("{0:ulong:hobt}").GetText(EngineLayout.Latest, 5, names),
-                      MemoryFieldFormat.Parse("{0:int:object}").GetText(EngineLayout.Latest, 245575913, names),
+                     (MemoryFieldFormat.Parse("{0:ulong:hobt}").GetText(EngineLayout.Latest, 72057594047234048, Schema),
+                      MemoryFieldFormat.Parse("{0:ulong:hobt}").GetText(EngineLayout.Latest, 5, Schema),
+                      MemoryFieldFormat.Parse("{0:int:object}").GetText(EngineLayout.Latest, 245575913, Schema),
                       MemoryFieldFormat.Parse("{0:int:object}").GetText(EngineLayout.Latest, 7)));
     }
 
@@ -128,7 +131,7 @@ public class MemoryFieldFormatTests
         var format = MemoryFieldFormat.Parse(text);
 
         Assert.Equal((isId, expected),
-                     (format.IsId, format.GetId(value, new NameLookup()) is (var id, var name) ? $"{id}|{name}" : null));
+                     (format.IsId, format.GetId(value, Schema) is (var id, var name) ? $"{id}|{name}" : null));
     }
 
     [Fact]
@@ -162,11 +165,4 @@ public class MemoryFieldFormatTests
                          EngineLayout.Latest.GetStructure("CTableMetadata").Get("Object Id").Format?.Text));
 
     private static string GetText(string format, ulong value) => MemoryFieldFormat.Parse(format).GetText(EngineLayout.Latest, value);
-
-    private sealed class NameLookup : IMemoryNameLookup
-    {
-        public string? GetHoBtName(ulong hobtId) => hobtId == 72057594047234048 ? "dbo.HeapTable" : null;
-
-        public string? GetObjectName(int objectId) => objectId == 245575913 ? "dbo.HeapTable" : null;
-    }
 }

@@ -18,5 +18,6 @@ internal enum TraceTreeClassFlags
     Shared = 1 << 12,
     ContainerFields = 1 << 13,
     BottomRight = 1 << 14,
-    Nest = 1 << 15
+    Nest = 1 << 15,
+    Outside = 1 << 16
 }

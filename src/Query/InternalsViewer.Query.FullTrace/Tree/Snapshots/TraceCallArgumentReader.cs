@@ -54,7 +54,12 @@ internal static class TraceCallArgumentReader
                 && store.Timeline.GetNode(span.ReplayNodeIndex) is { Frame.Function: { } function } node)
             {
                 calls.TryAdd((span.ReplayNodeIndex, span.From.Position),
-                             new CallerCall(thread, node.Symbol, new TraceTreeStackCall(instance, className, function.MethodName, span)));
+                             new CallerCall(thread,
+                                            node.Symbol,
+                                            new TraceTreeStackCall(instance, className, function.MethodName, span)
+                                            {
+                                                Function = node.Symbol
+                                            }));
             }
         }
 
@@ -255,10 +260,10 @@ internal static class TraceCallArgumentReader
             return callers.Calls.TryGetValue((span.ReplayNodeIndex, span.From.Position), out var caller) ? caller.Call : null;
         }
 
-        return store.Timeline.GetNode(span.ReplayNodeIndex) is { Frame.Function: { ClassName: { Length: > 0 } className } function }
+        return store.Timeline.GetNode(span.ReplayNodeIndex) is { Frame.Function: { ClassName: { Length: > 0 } className } function } node
                && store.GetCall(span) is { } call
                && call.GetSlot(0) is > 0 and var instance
-            ? new TraceTreeStackCall(instance, className, function.MethodName, span)
+            ? new TraceTreeStackCall(instance, className, function.MethodName, span) { Function = node.Symbol }
             : null;
     }
 

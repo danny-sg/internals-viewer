@@ -1279,6 +1279,8 @@ public sealed partial class QueryTreeControl
                 var dataLeft = row.IsValue ? GetCellLeft(rect, columns, row.Depth) : GetValueLine(row, columns, unit);
 
                 canvas.DrawRect(new SKRect(dataLeft, top, rect.Right, bottom), Paints.Fill);
+
+                DrawChanges(canvas, node, row, index, rect, columns, top, bottom, unit);
             }
             else if (row is { IsData: false, IsHeld: true, Node: { } held }
                      && SelectedRoute.Route.Contains(held)
@@ -1388,15 +1390,29 @@ public sealed partial class QueryTreeControl
     {
         var left = GetCellLeft(rect, columns, row.Depth);
 
+        var right = row.CurrentCall?.Return is null ? rect.Right : columns.GetLine(row.Depth);
+
         Paints.Fill.Color = fill;
 
-        canvas.DrawRect(new SKRect(left, top, rect.Right, bottom), Paints.Fill);
+        canvas.DrawRect(new SKRect(left, top, right, bottom), Paints.Fill);
+
+        if (right < rect.Right)
+        {
+            Paints.Fill.Color = Paints.Value;
+
+            canvas.DrawRect(new SKRect(right, top, rect.Right, bottom), Paints.Fill);
+        }
 
         Paints.Fill.Color = Paints.Border;
 
         var lineLeft = GetCellLeft(rect, columns, QueryTreeRowLabel.GetLineDepth(row));
 
         canvas.DrawRect(new SKRect(lineLeft, top, rect.Right, top + thickness), Paints.Fill);
+
+        if (right < rect.Right)
+        {
+            DrawColumnLine(canvas, right, top, bottom, thickness);
+        }
 
         for (var line = 1; line <= row.Depth; line++)
         {
@@ -1475,7 +1491,21 @@ public sealed partial class QueryTreeControl
             {
                 var (callTop, callBottom) = GetRowBounds(node, rect, index, unit);
 
-                DrawCurrentCall(canvas, call, new SKRect(nameLeft, callTop, rect.Right - TextPadding * unit, callBottom), unit);
+                var callRight = call.Return is null ? rect.Right - TextPadding * unit : columns.GetNameRight(row.Depth);
+
+                DrawCurrentCall(canvas, call, new SKRect(nameLeft, callTop, callRight, callBottom), unit);
+
+                if (call.Return is { Length: > 0 } returned)
+                {
+                    var returnWidth = rect.Right - TextPadding * unit - valueLeft;
+
+                    canvas.DrawText(Trim(returned, Paints.DetailFont, returnWidth),
+                                    valueLeft,
+                                    baseline,
+                                    SKTextAlign.Left,
+                                    Paints.DetailFont,
+                                    Paints.TextPaint);
+                }
 
                 DrawRowLabels(canvas, node, rect, columns, index, unit);
 

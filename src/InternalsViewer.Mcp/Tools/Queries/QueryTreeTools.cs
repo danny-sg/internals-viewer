@@ -801,6 +801,11 @@ public sealed class QueryTreeTools(McpDocumentResolver documents)
             else if (row.CurrentCall is { } call)
             {
                 builder.Append(name).Append(" = ").Append(call.Length > 0 ? call : IdleCall);
+
+                if (row.CurrentCallReturn is { Length: > 0 } returned)
+                {
+                    builder.Append(" Returned ").Append(returned);
+                }
             }
             else if (row.IsValue)
             {

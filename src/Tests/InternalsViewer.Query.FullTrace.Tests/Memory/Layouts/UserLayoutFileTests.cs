@@ -76,7 +76,7 @@ public sealed class UserLayoutFileTests : IDisposable
 
         var names = string.Join(", ", layout.GetFields("CMadeUpClass").Select(f => f.Name));
 
-        Assert.Equal(("Count", true), (names, layout.HasUserFields("CMadeUpClass")));
+        Assert.Equal("Count", names);
     }
 
     [Fact]

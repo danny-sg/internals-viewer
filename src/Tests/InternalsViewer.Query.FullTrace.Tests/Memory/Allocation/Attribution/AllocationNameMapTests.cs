@@ -45,11 +45,13 @@ public class AllocationNameMapTests
     [Fact]
     public void A_Block_Handed_Out_From_A_Pool_Is_Named_By_The_Type_Of_The_Pool()
     {
-        var pools = PoolBlockTable.Create(new Dictionary<string, string> { ["LockManager::GetLockOwnerBlocks"] = "LockOwner" });
+        const string function = "LockManager::GetLockOwnerBlocks";
 
-        var names = new AllocationNameMap(_ => FrameFunction.Parse("sqlmin", "LockManager::GetLockOwnerBlocks"),
+        var pools = new PoolBlockTable(new() { [function] = new PoolFunction(function, "LockOwner") });
+
+        var names = new AllocationNameMap(_ => FrameFunction.Parse("sqlmin", function),
                                           [],
-                                          AllocationTypeTable.Create([]),
+                                          new AllocationTypeTable([]),
                                           pools);
 
         Assert.Equal("LockOwner", names.GetName(0));

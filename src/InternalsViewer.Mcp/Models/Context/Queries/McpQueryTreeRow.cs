@@ -18,6 +18,8 @@ public sealed record McpQueryTreeRow(string Name, string Detail)
 
     public string? CurrentCall { get; init; }
 
+    public string? CurrentCallReturn { get; init; }
+
     public bool IsData { get; init; }
 
     public bool IsValue { get; init; }

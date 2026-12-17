@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InternalsViewer.Query.FullTrace.Memory.History.Labels;
 
-public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
+public sealed class MemoryHistoryLabelResolver
 {
     public const string UnknownObject = "Unknown Object";
 
@@ -133,10 +133,6 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
             : TraceTablePartResolver.Empty;
 
     public string GetObjectName(int block) => GetDisplayLabel(block) is { Length: > 0 } name ? name : UnknownObject;
-
-    public string? GetHoBtName(ulong hobtId) => Trace?.StorageIds.GetHoBt(hobtId)?.Name;
-
-    string? IMemoryNameLookup.GetObjectName(int objectId) => Trace?.StorageIds.GetObjectName(objectId);
 
     public string GetDisplayLabel(int block)
         => GetObjectLabel(block) is { Length: > 0 } label

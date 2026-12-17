@@ -169,6 +169,11 @@ public sealed partial class TraceTree
     internal TraceTreeCall? GetCall(ulong owner, string function, TracePosition at)
         => GetLatestCall(owner, function, at) is { } call && at <= call.To.Position ? call : null;
 
+    internal TraceTreeCall? GetCall(TraceTreeStackCall call)
+        => call.Function.Length > 0
+            ? Array.Find(Repository.CallMap.GetCalls(call.Instance, call.Function), c => c.From.Position == call.Span.From.Position)
+            : null;
+
     internal TracePosition? GetCallRelease(int root, ulong owner, string function, TracePosition at)
         => GetLatestCall(owner, function, at) is { } call
            && Stages[root].Span.From.Position < call.To.Position
@@ -396,13 +401,13 @@ public sealed partial class TraceTree
 
         var at = GetReferencePosition(root);
 
-        var memory = new MemoryHistoryReader(Store, at);
+        var state = Repository.At(at);
 
         var live = Objects.Where(o => o.IsLive(at)).OrderBy(o => o.FromPosition).ToList();
 
         var candidates = live.Where(o => o.Type == type).ToList();
 
-        return candidates.Find(c => IsLeading(c, memory, at)) is { } start
+        return candidates.Find(c => IsLeading(c, state)) is { } start
             ? [start]
             : [.. candidates.Take(1),
                .. live.Where(o => o.Type is not (TraceTreeNodeType.Statement or TraceTreeNodeType.CompiledExpression)
@@ -411,12 +416,13 @@ public sealed partial class TraceTree
 
     private TracePosition GetReferencePosition(int root) => RunPoint?.Position ?? Stages[root].Span.From.Position;
 
-    private bool IsLeading(TraceTreeObject item, MemoryHistoryReader memory, TracePosition at)
+    private bool IsLeading(TraceTreeObject item, TraceState state)
         => Store.Layout.GetFields(item.ClassName)
                        .Exists(f => f is { Target: not null, IsPointer: true }
-                                    && memory.TryRead(item.Address, f, out ulong pointer)
+                                    && state.TryRead(item.Address, f, out ulong pointer)
                                     && pointer != 0
-                                    && Definition.GetNodeType(Repository.GetClass(pointer, at) ?? f.Target) == TraceTreeNodeType.Iterator);
+                                    && Definition.GetNodeType(Repository.GetClass(pointer, state.Position) ?? f.Target)
+                                       == TraceTreeNodeType.Iterator);
 
     private List<(TracePosition Position, ulong Address)> FindRunAddresses(int root, ulong slot, int block, int offset)
     {
@@ -516,7 +522,7 @@ public sealed partial class TraceTree
     {
         var value = new byte[length];
 
-        return new MemoryHistoryReader(Store, position).Read(slot, value) == length ? value : null;
+        return Repository.At(position).Read(slot, value) == length ? value : null;
     }
 
     private IEnumerable<TracePosition> GetRunPositions(int root, int block, int offset, int length, TracePosition? to = null)

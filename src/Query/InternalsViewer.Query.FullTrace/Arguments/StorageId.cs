@@ -1,4 +1,5 @@
 using InternalsViewer.Internals.Engine.Database;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.Events.Properties;
 using InternalsViewer.Query.FullTrace.Arguments.Enums;
 
@@ -13,23 +14,51 @@ public sealed record StorageId(StorageIdType Type, AllocationUnit AllocationUnit
 
     private const string AllocationUnitName = "Allocation Unit";
 
-    public string Name { get; } = GetName(Type, AllocationUnit);
+    private const string ThisType = "this";
+
+    private const ulong SmallestId = 1UL << 32;
+
+    public string Name
+        => Type == StorageIdType.HoBt
+            ? AllocationUnit.DisplayName
+            : $"{AllocationUnit.DisplayName} ({EventPropertyFormatter.SplitWords(AllocationUnit.AllocationUnitType.ToString())})";
 
     public string TypeName => Type == StorageIdType.HoBt ? HoBtName : AllocationUnitName;
 
     public ulong HoBtId => (ulong)AllocationUnit.PartitionId;
 
-    internal static string GetTableName(AllocationUnit allocationUnit)
-        => allocationUnit.SchemaName.Length == 0 ? allocationUnit.TableName : $"{allocationUnit.SchemaName}.{allocationUnit.TableName}";
+    public static StorageId? GetHoBt(SchemaProvider? schema, ulong hobtId)
+        => schema?.GetHoBt((long)hobtId) is { } hobt ? new StorageId(StorageIdType.HoBt, hobt) : null;
 
-    private static string GetName(StorageIdType type, AllocationUnit allocationUnit)
+    public static StorageId? Find(SchemaProvider? schema, ulong value)
+        => value < SmallestId
+            ? null
+            : GetHoBt(schema, value)
+              ?? (schema?.GetAllocationUnit((long)value) is { } allocationUnit
+                      ? new StorageId(StorageIdType.AllocationUnit, allocationUnit)
+                      : null);
+
+    public static StorageId? FindArgument(SchemaProvider? schema,
+                                          HoBtAccessMap hobtAccess,
+                                          ArgumentSlot slot,
+                                          ulong value,
+                                          TracePosition position)
     {
-        var table = GetTableName(allocationUnit);
+        if (slot.IsHoBtId)
+        {
+            return GetHoBt(schema, value);
+        }
 
-        var name = allocationUnit.IndexName.Length == 0 ? table : $"{table}.{allocationUnit.IndexName}";
+        if (ArgumentValue.GetHoBtId(slot.Type, value) is { } hobtId)
+        {
+            return GetHoBt(schema, hobtId);
+        }
 
-        return type == StorageIdType.HoBt
-            ? name
-            : $"{name} ({EventPropertyFormatter.SplitWords(allocationUnit.AllocationUnitType.ToString())})";
+        if (slot.Type == ThisType || ArgumentValue.IsPointer(slot.Type))
+        {
+            return hobtAccess.GetHoBtId(value, position) is { } accessed ? GetHoBt(schema, accessed) : null;
+        }
+
+        return ArgumentValue.IsAddressSized(slot.Type) ? Find(schema, value) : null;
     }
 }

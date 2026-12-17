@@ -19,12 +19,12 @@ public class DefinitionFileTests
 
         Assert.NotEmpty(names);
 
-        Assert.All(names, n => Assert.True(IsScopeMatched(n, DefinitionFile.GetScope(DefinitionFile.ReadText(n))), n));
+        Assert.All(names, n => Assert.True(IsScopeMatched(n, DefinitionFileHelper.GetScope(DefinitionFile.ReadText(n))), n));
     }
 
     [Fact]
     public void Every_Definition_File_Name_Is_Lower_Case()
-        => Assert.All(DefinitionFile.GetFileNames().Concat(DefinitionFile.GetPreviewFileNames()),
+        => Assert.All(DefinitionFile.GetFileNames().Concat(DefinitionFileHelper.GetPreviewFileNames()),
                       n => Assert.Equal(n.ToLowerInvariant(), n));
 
     [Fact]

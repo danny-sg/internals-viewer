@@ -9,8 +9,6 @@ public sealed class TraceTreeCallMap(Func<string, List<string>> getMethods,
                                      Func<TracePosition, TracePosition, Func<string, bool>, List<List<TraceTreeStackCall>>> readNested,
                                      Func<Func<string, bool>, List<TraceTreeStackCall>> readClassCalls)
 {
-    public static TraceTreeCallMap Empty { get; } = new(_ => [], _ => [], _ => [], _ => [], (_, _, _) => [], _ => []);
-
     private ConcurrentDictionary<string, List<string>> Methods { get; } = [];
 
     private ConcurrentDictionary<string, List<string>> Parameters { get; } = [];

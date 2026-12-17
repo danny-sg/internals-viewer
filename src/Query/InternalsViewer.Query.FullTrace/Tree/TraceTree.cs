@@ -3,7 +3,6 @@ using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
-using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Symbols;
@@ -18,7 +17,7 @@ using InternalsViewer.Query.Helpers;
 
 namespace InternalsViewer.Query.FullTrace.Tree;
 
-public sealed partial class TraceTree : IMemoryNameLookup
+public sealed partial class TraceTree
 {
     public const int AllStages = -1;
 
@@ -544,8 +543,6 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     public bool IsCurrentCallOn(string className) => Definition.IsCurrentCallOn(GetRuleClasses(className));
 
-    public bool IsSummary(string className) => Definition.IsSummary(GetRuleClasses(className));
-
     public bool IsSummary(string className, TraceTreeTemplateLayer templates)
         => GetRuleClasses(className) is var classes
            && (Definition.IsSummary(classes) || templates.IsSummary(classes))
@@ -672,10 +669,6 @@ public sealed partial class TraceTree : IMemoryNameLookup
         => BoundReferences.TryGetValue(value, out var reference) && GetBoundValue(reference, at) == value ? reference : 0;
 
     internal string? GetName(ulong address) => Repository.CallNames.GetValueOrDefault(address);
-
-    string? IMemoryNameLookup.GetHoBtName(ulong hobtId) => Repository.GetHoBtName(hobtId);
-
-    string? IMemoryNameLookup.GetObjectName(int objectId) => Repository.GetObjectName(objectId);
 
     internal string? GetVtableClass(ulong vtable) => VtableClasses.GetOrAdd(vtable, static (v, r) => r.GetVtableClass(v), Repository);
 

@@ -198,7 +198,9 @@ public partial class QueryViewModel : IQueryTreeCommands
     {
         var found = GetSceneNode(tree, node ?? throw new InvalidOperationException("Stepping a value needs its node."));
 
-        var watch = GetSceneRow(found, row).Watch ?? throw new InvalidOperationException($"Row {row} of {found.Name} does not step.");
+        var watch = GetSceneRow(found, row).Watch is { StepNext: not null } stepped
+            ? stepped
+            : throw new InvalidOperationException($"Row {row} of {found.Name} does not step.");
 
         return (isNext ? watch.StepNext : watch.StepPrevious)?.Invoke();
     }
@@ -283,6 +285,7 @@ public partial class QueryViewModel : IQueryTreeCommands
             Headings = [.. row.Headings],
             Offset = row.Offset,
             CurrentCall = row.CurrentCall?.Name,
+            CurrentCallReturn = row.CurrentCall?.Return,
             IsData = row.IsData,
             IsValue = row.IsValue,
             IsNameOnly = row.IsNameOnly,

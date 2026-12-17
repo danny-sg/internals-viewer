@@ -7,7 +7,6 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output.Enums;
 using InternalsViewer.Query.FullTrace.Locators.Values;
-using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
@@ -57,7 +56,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
         var position = call.ToPosition != TracePosition.Unknown ? call.ToPosition : call.FromPosition;
 
-        var route = CreateRoute(new MemoryHistoryReader(trace.MemoryHistory, position), position);
+        var route = CreateRoute(trace.Repository.At(position), position);
 
         route.AddOutput(planNodes[0].PlanObject, planNodes[0].Iterator, column.Reference);
 

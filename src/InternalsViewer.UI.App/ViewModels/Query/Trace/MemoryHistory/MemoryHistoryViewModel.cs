@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Address;
 using System.Collections.Generic;
@@ -66,6 +67,8 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     public TraceTimeline? Timeline => Trace?.Store.Timeline;
 
     public TraceTimeline? QueryTimeline => Trace?.Repository.QueryTimeline;
+
+    public SchemaProvider? Schema => Trace?.Schema;
 
     public MemoryHistoryLabelResolver Labels { get; private set; } = MemoryHistoryLabelResolver.Empty;
 

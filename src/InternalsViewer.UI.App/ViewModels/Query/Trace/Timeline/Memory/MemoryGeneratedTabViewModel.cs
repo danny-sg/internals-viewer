@@ -570,7 +570,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
         return LockResourceText.GetText(owner.History.Store.Layout,
                                         data.AsSpan((int)(slot - Address), field.Length),
-                                        owner.History.Labels);
+                                        owner.History.Schema);
     }
 
     private List<MemoryField> GetRowBufferFields(TraceState memory)
@@ -601,7 +601,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                              owner.History.GetFunctionLabel,
                              (field, slot, value) => GetOperandCell(owner, field, slot, value),
                              GetTextCell,
-                             owner.History.Labels)
+                             owner.History.Schema)
             : PutInfrastructureLast(CreateFieldTable(owner.History.Store.Layout,
                                                      GetPointerCell,
                                                      item.Address,
@@ -613,7 +613,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                                      GetTextCell,
                                                      (field, slot, value) => GetBitmapCell(owner, item, field, value)
                                                                              ?? GetLockResourceCell(owner, field, slot),
-                                                     owner.History.Labels),
+                                                     owner.History.Schema),
                                     item.Fields);
 
         if (IsInstructionArray(owner, item))
@@ -675,7 +675,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                    owner.History.GetFunctionLabel,
                                    null,
                                    GetTextCell,
-                                   owner.History.Labels);
+                                   owner.History.Schema);
 
         var key = string.Join(";", slots.Rows.Select(r => string.Join(",", r)));
 

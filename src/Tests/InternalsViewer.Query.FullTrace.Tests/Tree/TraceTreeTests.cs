@@ -1,6 +1,8 @@
 using System.Data;
 using InternalsViewer.Internals.Engine.Address;
+using InternalsViewer.Internals.Engine.Records.CdRecordType;
 using InternalsViewer.Internals.Metadata.Internals;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Tree;
@@ -2640,6 +2642,24 @@ public class TraceTreeTests
         Assert.Equal(((long?)null, true), (executor.Container, nodes.Exists(n => n.Links.Contains(executor.Key))));
     }
 
+    [Theory]
+    [InlineData("Container", false)]
+    [InlineData("Embed,Container", true)]
+    public void An_Object_Whose_Class_Has_An_Outside_Line_Is_A_Box_Outside_The_Container_Its_Field_Would_Put_It_In(string options,
+                                                                                                                bool isEmbedded)
+    {
+        TraceTreeSnapshotNode GetExecutor(params string[] rules)
+            => BuildIteratorWithExecutor(isSharedWithInput: false, [$"Field|TestTop|Top Count Expression|{options}", .. rules])
+                   .GetSnapshot(At(160), 1)
+                   .Nodes
+                   .Single(n => n.Address == Executor);
+
+        var (inside, outside) = (GetExecutor(), GetExecutor("Outside|CEsExec"));
+
+        Assert.Equal(((long?)Wrapper, isEmbedded, (long?)null, false),
+                     (inside.Container, inside.IsEmbedded, outside.Container, outside.IsEmbedded));
+    }
+
     [Fact]
     public void A_Count_Replaces_Its_Expression_Once_It_Is_Worked_Out()
     {
@@ -3273,11 +3293,36 @@ public class TraceTreeTests
     }
 
     [Theory]
-    [InlineData(1, "99")]
-    [InlineData(3, "99")]
-    [InlineData(4, null)]
-    public void A_Range_Key_Reads_The_Stack_Only_While_The_Function_That_Held_Its_Value_Holds_It_Again(int laterCall,
-                                                                                                         string? expected)
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void A_Range_Key_Stops_Reading_The_Stack_When_Its_Object_Ends_Even_If_A_Later_Object_Takes_Its_Address(int laterCall)
+    {
+        var tree = BuildStackRange(laterCall, isEmbedded: false);
+
+        string GetKey(ulong position)
+            => tree.GetSnapshot(At(position)).Nodes.Single(n => n.Address == Range).Properties.Single(p => p.Name == "Start Key").Value;
+
+        Assert.Equal(("42", $"0x{Stack:X16}"), (GetKey(165), GetKey(180).Split(' ')[0]));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void A_Stack_Object_Is_Released_When_It_Ends_Even_If_A_Later_Object_Takes_Its_Address(int laterCall)
+    {
+        var tree = BuildStackRange(laterCall, isEmbedded: true);
+
+        TraceTreeSnapshotNode GetKey(ulong position) => tree.GetSnapshot(At(position), 2).Nodes.Single(n => n.Field == "Start Key");
+
+        var (during, after) = (GetKey(165), GetKey(180));
+
+        Assert.Equal(("42", (long?)null, after.Key, true),
+                     (during.Value, during.IdleRoot, after.IdleRoot, string.IsNullOrEmpty(after.Value)));
+    }
+
+    private static TraceTree BuildStackRange(int laterCall, bool isEmbedded)
     {
         var calls = new CallTree();
 
@@ -3326,19 +3371,23 @@ public class TraceTreeTests
                           timeline,
                           stack: stack);
 
-        var tree = TraceTree.Build(new FakeTraceRepository(store)
-                                   {
-                                       GetClass = (a, _) => a == Range ? "TestRange" : null,
-                                       Constructions = [Construct(Value, "TestKeyFetch", 150)]
-                                   },
-                                   Compile,
-                                   [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   definition: Rules(RangeRules));
-
-        string GetKey(ulong position)
-            => tree.GetSnapshot(At(position)).Nodes.Single(n => n.Address == Range).Properties.Single(p => p.Name == "Start Key").Value;
-
-        Assert.Equal(("42", expected ?? $"0x{Stack:X16}"), (GetKey(165), GetKey(180).Split(' ')[0]));
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => a == Range ? "TestRange" : null,
+                                   Constructions = [Construct(Value, "TestKeyFetch", 150)]
+                               },
+                               Compile,
+                               [Compile,
+                                Stage("Execution Setup", 120, 200, TraceStageRole.Execution),
+                                Stage("Query Run", 150, 199, TraceStageRole.Run, 1)],
+                               definition: Rules(isEmbedded
+                                                     ? ["Field|TestKeyFetch|Range Arguments|Own,Embed",
+                                                        "Field|TestRange|Start Key|Own,Embed",
+                                                        "Cached Value|CXVariant|Status||",
+                                                        "Show|Query Run|Bound Value",
+                                                        "Root|Query Run|Bound Value",
+                                                        "Start|Query Run|Bound Value"]
+                                                     : RangeRules));
     }
 
     [Fact]
@@ -3657,6 +3706,67 @@ public class TraceTreeTests
         var row = snapshot.Nodes.Single(n => n.Address == Table);
 
         Assert.Equal((rowset.Key, "Row", "(1:100:3)"), (row.Parent, row.Field, row.Value));
+    }
+
+    [Fact]
+    public void A_Filled_Record_Changes_When_A_Fill_Copies_The_Next_Record_Not_When_Its_Pointer_Moves()
+    {
+        var tree = BuildMovingRecord(isFilled: true);
+
+        var watch = GetRecordWatch(tree);
+
+        Assert.Equal((false, true), (tree.IsRecordChanged(watch, At(154), At(157)), tree.IsRecordChanged(watch, At(157), At(158))));
+    }
+
+    [Fact]
+    public void A_Record_With_No_Fill_Changes_When_Its_Pointer_Moves()
+    {
+        var tree = BuildMovingRecord();
+
+        var watch = GetRecordWatch(tree);
+
+        Assert.Equal((true, false), (tree.IsRecordChanged(watch, At(154), At(157)), tree.IsRecordChanged(watch, At(157), At(159))));
+    }
+
+    [Fact]
+    public void A_Record_On_A_Page_Buffer_Changes_When_Only_Its_Slot_Moves()
+    {
+        var tree = BuildMovingRecord(isSlotted: true);
+
+        var watch = GetRecordWatch(tree);
+
+        Assert.Equal((true, false), (tree.IsRecordChanged(watch, At(154), At(157)), tree.IsRecordChanged(watch, At(157), At(159))));
+    }
+
+    [Theory]
+    [InlineData(false, false, 156)]
+    [InlineData(true, false, 158)]
+    [InlineData(false, true, 156)]
+    public void A_Breakpoint_On_A_Record_Stops_Where_The_Record_It_Shows_Changes(bool isFilled, bool isSlotted, ulong moved)
+    {
+        var tree = BuildMovingRecord(isFilled, isSlotted);
+
+        var snapshot = tree.GetSnapshot(At(160), 2);
+
+        var row = snapshot.Nodes.Single(n => n.Address == Table);
+
+        var chain = new TraceTreeWatchMap(snapshot.Nodes).GetWatchChains(TraceTreeBreakpoint.Create(row, "Record", -1)).Single();
+
+        var hits = tree.GetHits([tree.GetWatchPath(chain, At(160))!], At(150), At(190));
+
+        Assert.Equal([At(152), At(moved)], hits.Select(h => h.Point.Position));
+    }
+
+    [Theory]
+    [InlineData(false, 156)]
+    [InlineData(true, 158)]
+    public void Stepping_Through_A_Record_Stops_Where_The_Record_It_Shows_Changes(bool isFilled, ulong moved)
+    {
+        var tree = BuildMovingRecord(isFilled);
+
+        var steps = tree.GetRecordSteps([GetRecordWatch(tree)], At(150), At(190));
+
+        Assert.Equal([At(152), At(moved)], steps.Select(s => s.Point.Position));
     }
 
     [Fact]
@@ -4033,6 +4143,58 @@ public class TraceTreeTests
                                isRun ? GetRunStages(150) : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
                                definition: Rules([.. RunStageRules, .. ScanRules, .. FetchRules]));
     }
+
+    private static TraceTree BuildMovingRecord(bool isFilled = false, bool isSlotted = false)
+    {
+        const ulong Row = Table;
+
+        const ulong NextRecord = RecordAddress + 0x20;
+
+        const ulong Slot = 0x58;
+
+        (ulong, ulong, byte[])[] moves = isSlotted
+            ? [(152, Row + 0x50, BitConverter.GetBytes(PageBuffer)),
+               (152, Row + Slot, BitConverter.GetBytes(3)),
+               (156, Row + Slot, BitConverter.GetBytes(4))]
+            : [(152, Row + 0x50, BitConverter.GetBytes(RecordAddress)),
+               (156, Row + 0x50, BitConverter.GetBytes(NextRecord))];
+
+        var store = Build([Block(Iterator, 0x308, 140),
+                           Block(Rowset, 0x100, 140),
+                           Block(Row, 0x60, 140),
+                           Block(Bindings, 0x110, 140),
+                           Block(Columns, BindingSize, 140),
+                           Block(RowBuffer, 2 * VariantSize, 140)],
+                          [(150, Iterator + 0x300, BitConverter.GetBytes(Rowset)),
+                           .. GetFetchWrites(),
+                           (150, Rowset + 0xB8, BitConverter.GetBytes(Row)),
+                           .. moves])
+            .WithTestLayout($"TestRow|Slot|0x{Slot:X}|4|Number||");
+
+        Dictionary<ulong, string> classes = new() { [Rowset] = "TestRowset", [Row] = "TestRow" };
+
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetRecordText = (a, _) => a == RecordAddress ? "(1:100:3)" : a == NextRecord ? "(1:100:4)" : null,
+                                   GetBufferRecordText = (a, slot, _) => a == PageBuffer ? $"(1:100:{slot})" : null,
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                   Fills = isFilled
+                                       ? [(Rowset + 0xB8, RowBuffer + VariantSize, At(153), null),
+                                          (Rowset + 0xB8, RowBuffer + VariantSize, At(158), null)]
+                                       : []
+                               },
+                               Compile,
+                               GetRunStages(150),
+                               definition: Rules([.. RunStageRules,
+                                                  .. ScanRules,
+                                                  "Field|TestFetchScan|Source Rowset|On",
+                                                  "Field|TestRowset|Row|Own,Container",
+                                                  isSlotted ? "Record|TestRow|Record|Slot" : "Record|TestRow|Record"]));
+    }
+
+    private static TraceTreeRecordWatch GetRecordWatch(TraceTree tree)
+        => tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Address == Table).Properties.Single(p => p.Name == "Record").RecordWatch!;
 
     private static TraceTree BuildTopNFetch(bool isRun = false)
     {
@@ -6307,11 +6469,13 @@ public class TraceTreeTests
                            (150, Bindings + GetOffset("AccBindings", "Column Bindings"), BitConverter.GetBytes(Columns)),
                            (150, Columns, column)]);
 
+        var schema = SchemaProviderHelper.Create([SchemaProviderHelper.Unit((long)hobtId, (long)hobtId, "HeapTable", objectId: 1)],
+                                                 columns: [SchemaProviderHelper.Column(1, 2, "TextField")]);
+
         var tree = TraceTree.Build(new FakeTraceRepository(store)
                                    {
                                        GetClass = (a, _) => a == Bindings ? "AccBindings" : null,
-                                       GetHoBtName = h => h == hobtId ? "dbo.HeapTable" : null,
-                                       GetColumnName = (h, c) => h == hobtId && c == 2 ? "TextField" : null,
+                                       Schema = schema,
                                        Constructions = [Construct(Iterator, "TestScan", 140)]
                                    },
                                    Compile,
@@ -6682,10 +6846,15 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "TestRowset", [Bindings] = "TestHeapRow" };
 
+        var schema = SchemaProviderHelper.Create([SchemaProviderHelper.Unit((long)RowsetHoBtId,
+                                                                            (long)RowsetHoBtId,
+                                                                            "ClusteredTable",
+                                                                            "pk_ClusteredTable")]);
+
         return TraceTree.Build(new FakeTraceRepository(store)
                                {
                                    GetClass = (a, _) => classes.GetValueOrDefault(a),
-                                   GetHoBtName = h => h == RowsetHoBtId ? "dbo.ClusteredTable.pk_ClusteredTable" : null,
+                                   Schema = schema,
                                    Constructions = [Construct(Iterator, "TestFetchScan", 140)]
                                },
                                Compile,
@@ -6806,7 +6975,7 @@ public class TraceTreeTests
     {
         var keyType = new TypeInfo { DataType = SqlDbType.Int, MaxLength = sizeof(int) };
 
-        var nodes = BuildKeyRange((h, o) => h == BindingsHoBtId && o == 1 ? keyType : null).GetSnapshot(At(160), 1).Nodes;
+        var nodes = BuildKeyRange(GetKeySchema(keyType)).GetSnapshot(At(160), 1).Nodes;
 
         string GetKeyValue(ulong address) => nodes.Single(n => n.Address == address).Properties.Single(p => p.Name == "Key Value").Value;
 
@@ -6823,9 +6992,7 @@ public class TraceTreeTests
     {
         var keyType = new TypeInfo { DataType = dataType, MaxLength = maxLength };
 
-        var nodes = BuildKeyRange((h, o) => h == BindingsHoBtId && o == 1 ? keyType : null,
-                                  key: key,
-                                  isCompressed: h => h == BindingsHoBtId)
+        var nodes = BuildKeyRange(GetKeySchema(keyType, CompressionType.Row), key: key)
                     .GetSnapshot(At(160), 1)
                     .Nodes;
 
@@ -7026,7 +7193,7 @@ public class TraceTreeTests
                      (buffer.Type, buffer.Parent));
     }
 
-    private static TraceTree BuildIteratorWithExecutor(bool isSharedWithInput)
+    private static TraceTree BuildIteratorWithExecutor(bool isSharedWithInput, string[]? rules = null)
     {
         var store = Build([Block(Wrapper, 0xE8, 140),
                            Block(Wrapped, 0x10, 140),
@@ -7055,7 +7222,7 @@ public class TraceTreeTests
                                },
                                Compile,
                                [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               definition: Rules([.. RunStageRules, .. ProfileRules, "Container Fields|TestIterator"]));
+                               definition: Rules([.. RunStageRules, .. ProfileRules, "Container Fields|TestIterator", .. rules ?? []]));
     }
 
     private static TraceTree BuildTwoScansOfOnePage(string[] rules, ulong? releasedAt = null)
@@ -8088,6 +8255,32 @@ public class TraceTreeTests
     }
 
     [Fact]
+    public void A_Box_Showing_Its_Current_Calls_Return_Has_It_Once_The_Call_Returns()
+    {
+        var running = GetStackCall(BTreeManager, "TestBTreeManager", "HandleRoot", 1) with
+        {
+            Span = new TraceSpan(new TracePoint(At(162), 0), new TracePoint(At(172), 0), 1, 0, default),
+            Function = HandleRoot
+        };
+
+        var tree = BuildBTreeManager(calls: [GetHandleRoot(162, 172)],
+                                     rules: CallRules,
+                                     stack: p => At(162) <= p && p <= At(172) ? [running] : []);
+
+        var shown = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
+                                        {
+                                            ["TestBTreeManager"] = new HashSet<string> { TraceTreeFields.CurrentCallReturnField }
+                                        },
+                                        new Dictionary<string, IReadOnlySet<string>>());
+
+        string? GetReturn(ulong position, TraceTreeFields fields)
+            => tree.GetSnapshot(At(position), 2, fields).Nodes.Single(n => n.Address == BTreeManager).CurrentCallReturn;
+
+        Assert.Equal((string.Empty, "Searched Root", (string?)null),
+                     (GetReturn(165, shown), GetReturn(172, shown), GetReturn(172, TraceTreeFields.Default)));
+    }
+
+    [Fact]
     public void A_Call_Through_An_Interface_Inside_An_Object_Or_From_A_Class_Derived_From_It_Is_A_Call_On_The_Object()
     {
         List<TraceTreeStackCall> stack = [GetStackCall(Rowset + 0x70, "TestRowset", "FetchNextRow", 0),
@@ -8145,9 +8338,9 @@ public class TraceTreeTests
         var tree = BuildBTreeManager(calls: [], rules: ["Summary|TestBTree*", "Summary|TestDataSetSession"]);
 
         Assert.Equal((true, true, false),
-                     (tree.IsSummary("TestBTreeManager"),
-                      tree.IsSummary("TestIndexSession"),
-                      tree.IsSummary("TestRowset")));
+                     (tree.IsSummary("TestBTreeManager", TraceTreeTemplateLayer.Empty),
+                      tree.IsSummary("TestIndexSession", TraceTreeTemplateLayer.Empty),
+                      tree.IsSummary("TestRowset", TraceTreeTemplateLayer.Empty)));
     }
 
     [Fact]
@@ -8192,7 +8385,7 @@ public class TraceTreeTests
         var keyType = new TypeInfo { DataType = type, MaxLength = sizeof(int) };
 
         var tree = BuildBTreeManager([new(BTreeManager, "Search", SearchInfo, At(162), At(172))],
-                                     getKeyType: (h, o) => h == BindingsHoBtId && o == 1 ? keyType : null,
+                                     schema: GetKeySchema(keyType),
                                      rules: ["Field|TestSearchInfo|Key|Value", "Key Value|TestSearchInfo|Key|TestIndexSession|HoBt Id"]);
 
         var search = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Field == "Search");
@@ -8205,7 +8398,7 @@ public class TraceTreeTests
     {
         var keyType = new TypeInfo { DataType = SqlDbType.Int, MaxLength = sizeof(int) };
 
-        var nodes = BuildKeyRange((h, o) => h == BindingsHoBtId && o == 1 ? keyType : null).GetSnapshot(At(160), 1).Nodes;
+        var nodes = BuildKeyRange(GetKeySchema(keyType)).GetSnapshot(At(160), 1).Nodes;
 
         Assert.Equal(("int", null),
                      (nodes.Single(n => n.Address == Bindings).ValueType, nodes.Single(n => n.Address == Bindings + 0x100).ValueType));
@@ -8249,7 +8442,7 @@ public class TraceTreeTests
 
     private static TraceTree BuildBTreeManager(List<TraceTreeLocal>? locals = null,
                                                List<TraceTreeCall>? calls = null,
-                                               Func<ulong, int, TypeInfo?>? getKeyType = null,
+                                               SchemaProvider? schema = null,
                                                string[]? rules = null,
                                                Func<TracePosition, List<TraceTreeStackCall>>? stack = null,
                                                Func<TracePosition,
@@ -8296,11 +8489,11 @@ public class TraceTreeTests
                                {
                                    GetClass = (a, _) => classes.GetValueOrDefault(a),
                                    GetBufferRecordText = (a, slot, _) => a == PageBuffer && slot == Slot ? "(1:400:111)" : null,
-                                   GetKeyType = getKeyType,
+                                   Schema = schema,
                                    GetProbes = getProbes,
                                    Constructions = [Construct(Iterator, "TestFetchScan", 140)],
                                    Locals = locals ?? [],
-                                   CallMap = calls is null ? TraceTreeCallMap.Empty : GetCallMap(calls, stack, nested, classCalls)
+                                   CallMap = calls is null ? TraceTreeCallMapHelper.Empty : GetCallMap(calls, stack, nested, classCalls)
                                },
                                Compile,
                                GetRunStages(),
@@ -8351,10 +8544,14 @@ public class TraceTreeTests
     private static List<string> GetParameters(TraceTreeCall call)
         => [.. call.Arguments.Select(a => a.Parameter), .. call.Return is { } returned ? new[] { returned.Parameter } : []];
 
-    private static TraceTree BuildKeyRange(Func<ulong, int, TypeInfo?>? getKeyType = null,
-                                           bool isRun = false,
-                                           byte[]? key = null,
-                                           Func<ulong, bool>? isCompressed = null)
+    private static SchemaProvider GetKeySchema(TypeInfo keyType, CompressionType compression = CompressionType.None)
+        => SchemaProviderHelper.Create([SchemaProviderHelper.Unit((long)BindingsHoBtId,
+                                                                  (long)BindingsHoBtId,
+                                                                  "KeyTable",
+                                                                  compression: compression)],
+                                       columnLayouts: [SchemaProviderHelper.KeyColumn((long)BindingsHoBtId, 1, keyType)]);
+
+    private static TraceTree BuildKeyRange(SchemaProvider? schema = null, bool isRun = false, byte[]? key = null)
     {
         const ulong EndKey = Bindings + 0x100;
 
@@ -8401,8 +8598,7 @@ public class TraceTreeTests
         return TraceTree.Build(new FakeTraceRepository(store)
                                {
                                    GetClass = (a, _) => classes.GetValueOrDefault(a),
-                                   GetKeyType = getKeyType,
-                                   IsCompressed = isCompressed,
+                                   Schema = schema,
                                    Constructions = [Construct(Iterator, "TestFetchScan", 140)]
                                },
                                Compile,

@@ -3,6 +3,7 @@ using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 
@@ -14,7 +15,12 @@ public sealed partial class TraceTree
 
     private const int NoWrite = -1;
 
+    private Dictionary<int, List<TracePosition>> FillPositions => field ??= GetFillPositions();
+
     public bool IsChanged(TraceTreeWatch watch, TracePosition after, TracePosition to) => GetChanges(watch, after, to).Any();
+
+    public bool IsRecordChanged(TraceTreeRecordWatch watch, TracePosition after, TracePosition to)
+        => GetRecordSource(watch, after) != GetRecordSource(watch, to);
 
     public TracePoint? GetNextChange(List<TraceTreeWatch> watches, TracePosition after, TracePosition to)
     {
@@ -61,6 +67,17 @@ public sealed partial class TraceTree
                      .OrderBy(p => p.Point.Position)
                      .Select(p => new TraceTreeChange(p.Point, p.ReplayNodeIndex, p.CallIndex))];
 
+    public List<TraceTreeChange> GetRecordSteps(List<TraceTreeRecordWatch> records, TracePosition after, TracePosition to)
+        => [.. records.Where(r => r.Block >= 0)
+                      .SelectMany(r => GetRecordMoves(r, GetPointerWatch(r), after, to))
+                      .DistinctBy(m => m.Position)
+                      .OrderBy(m => m.Position)
+                      .Select(m => m.Write is { } write
+                                       ? new TraceTreeChange(Store.GetPoint(write.Index), write.ReplayNodeIndex, write.CallIndex)
+                                       : new TraceTreeChange(Store.GetPoint(ThreadId, m.Position),
+                                                             Store.GetReplayNodeIndex(ThreadId, m.Position),
+                                                             -1))];
+
     public TraceTreeWatchPath? GetWatchPath(TraceTreeWatchChain chain, TracePosition at)
     {
         if (chain.Frame is { } frame)
@@ -69,6 +86,11 @@ public sealed partial class TraceTree
         }
 
         var path = GetWatchPath(chain.Watches, at);
+
+        if (path is not null && chain.Record is { } record)
+        {
+            return path with { Record = record };
+        }
 
         return path is not null && chain.Offsets.Length > 0
             ? path with { Offsets = [.. path.Offsets, .. chain.Offsets], Length = chain.Length }
@@ -123,6 +145,10 @@ public sealed partial class TraceTree
             {
                 AddFrameHits(frame, after, to, hits);
             }
+            else if (path.Record is { } record)
+            {
+                AddRecordHits(path, record, after, to, hits);
+            }
             else
             {
                 AddHits(path, after, to, hits);
@@ -130,6 +156,19 @@ public sealed partial class TraceTree
         }
 
         return [.. hits.DistinctBy(h => h.Point).OrderBy(h => h.Point.Position)];
+    }
+
+    internal TracePosition GetRecordPosition(TraceTreeRecordWatch watch, TracePosition position)
+    {
+        foreach (var block in watch.FillBlocks)
+        {
+            if (FillPositions.TryGetValue(block, out var fills) && GetLastFill(fills, position) is { } fill)
+            {
+                return fill;
+            }
+        }
+
+        return position;
     }
 
     private void AddHits(TraceTreeWatchPath path, TracePosition after, TracePosition to, List<TraceTreeWatchHit> hits)
@@ -162,6 +201,87 @@ public sealed partial class TraceTree
             position = next;
         }
     }
+
+    private void AddRecordHits(TraceTreeWatchPath path,
+                               TraceTreeRecordWatch record,
+                               TracePosition after,
+                               TracePosition to,
+                               List<TraceTreeWatchHit> hits)
+    {
+        var root = Store.Blocks[path.Root.Block];
+
+        var position = after < root.FromPosition ? root.FromPosition : after;
+
+        var end = to < root.ToPosition ? to : root.ToPosition;
+
+        while (position < end)
+        {
+            var (watches, until) = GetWatches(path, position);
+
+            var next = until > position && until < end ? until : end;
+
+            if (GetFirstWrite(watches, Math.Min(watches.Count, path.Offsets.Length), position, next) is { } moved)
+            {
+                next = moved;
+            }
+
+            if (watches.Count == path.Offsets.Length + 1)
+            {
+                var holder = record with { Holder = GetAddress(watches[^1]) - (ulong)record.Pointer.Offset };
+
+                foreach (var (at, write) in GetRecordMoves(holder, watches[^1], position, next))
+                {
+                    hits.Add(write is { } found
+                                 ? new TraceTreeWatchHit(Store.GetPoint(found.Index), found.Index)
+                                 : new TraceTreeWatchHit(Store.GetPoint(ThreadId, at), NoWrite));
+                }
+            }
+
+            position = next;
+        }
+    }
+
+    private IEnumerable<(TracePosition Position, MemoryHistoryWrite? Write)> GetRecordMoves(TraceTreeRecordWatch record,
+                                                                                          TraceTreeWatch pointer,
+                                                                                          TracePosition after,
+                                                                                          TracePosition to)
+    {
+        var moves = GetValueWrites(pointer, after, to).Select(w => (w.Position, Write: (MemoryHistoryWrite?)w)).ToList();
+
+        if (record.Slot is { } slot)
+        {
+            var slotWatch = new TraceTreeWatch(pointer.Block, pointer.Offset - record.Pointer.Offset + slot.Offset, slot.Length);
+
+            moves.AddRange(GetValueWrites(slotWatch, after, to).Select(w => (w.Position, Write: (MemoryHistoryWrite?)w)));
+        }
+
+        foreach (var block in record.FillBlocks)
+        {
+            if (FillPositions.TryGetValue(block, out var fills))
+            {
+                moves.AddRange(GetFills(fills, after, to).Select(f => (Position: f, Write: (MemoryHistoryWrite?)null)));
+            }
+        }
+
+        var shown = GetRecordSource(record, after);
+
+        foreach (var (position, write) in moves.OrderBy(m => m.Position))
+        {
+            var source = GetRecordSource(record, position);
+
+            if (source == shown)
+            {
+                continue;
+            }
+
+            shown = source;
+
+            yield return (position, write);
+        }
+    }
+
+    private TraceTreeWatch GetPointerWatch(TraceTreeRecordWatch record)
+        => new(record.Block, (int)(record.Holder - Store.Blocks[record.Block].Address) + record.Pointer.Offset, record.Pointer.Length);
 
     private void AddFrameHits(TraceTreeFrameWatch frame, TracePosition after, TracePosition to, List<TraceTreeWatchHit> hits)
     {
@@ -336,6 +456,83 @@ public sealed partial class TraceTree
 
         return null;
     }
+
+    private (ulong Pointer, int Slot)? GetRecordSource(TraceTreeRecordWatch watch, TracePosition position)
+    {
+        var memory = new MemoryHistoryReader(Store, GetRecordPosition(watch, position));
+
+        if (!memory.TryRead(watch.Holder, watch.Pointer, out ulong pointer))
+        {
+            return null;
+        }
+
+        if (watch.Slot is not { } slotField)
+        {
+            return (pointer, 0);
+        }
+
+        return memory.TryRead(watch.Holder, slotField, out int slot) ? (pointer, slot) : null;
+    }
+
+    private Dictionary<int, List<TracePosition>> GetFillPositions()
+    {
+        var positions = new Dictionary<int, List<TracePosition>>();
+
+        foreach (var (source, _, position, _) in Repository.Fills)
+        {
+            if (Store.GetBlock(source, position) is not (>= 0 and var block))
+            {
+                continue;
+            }
+
+            if (!positions.TryGetValue(block, out var fills))
+            {
+                fills = [];
+
+                positions[block] = fills;
+            }
+
+            fills.Add(position);
+        }
+
+        foreach (var fills in positions.Values)
+        {
+            fills.Sort();
+        }
+
+        return positions;
+    }
+
+    private static IEnumerable<TracePosition> GetFills(List<TracePosition> fills, TracePosition after, TracePosition to)
+    {
+        var found = fills.BinarySearch(after);
+
+        var index = found >= 0 ? found : ~found;
+
+        while (index < fills.Count && fills[index] <= after)
+        {
+            index++;
+        }
+
+        while (index < fills.Count && fills[index] <= to)
+        {
+            yield return fills[index];
+
+            index++;
+        }
+    }
+
+    private static TracePosition? GetLastFill(List<TracePosition> fills, TracePosition position)
+    {
+        var index = fills.BinarySearch(position);
+
+        var last = index >= 0 ? index : ~index - 1;
+
+        return last >= 0 ? fills[last] : null;
+    }
+
+    private IEnumerable<MemoryHistoryWrite> GetValueWrites(TraceTreeWatch watch, TracePosition after, TracePosition to)
+        => Store.GetWrites(watch.Block, watch.Offset, watch.Length, after, to).Where(w => w.Type != MemoryHistoryAccessType.Read);
 
     private IEnumerable<MemoryHistoryWrite> GetChanges(TraceTreeWatch watch, TracePosition after, TracePosition to)
         => Store.GetWrites(watch.Block, watch.Offset, watch.Length, after, to).Where(w => w.Type == MemoryHistoryAccessType.Changed);

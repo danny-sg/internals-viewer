@@ -854,11 +854,21 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                        isClassOn,
                                                        templateChoice);
 
+            var isReturnShown = IsShown(setting, TraceTreeFields.CurrentCallReturnField, false);
+
             fieldChoices.Add(new QueryTreeFieldChoice(CurrentCallText, isVisible, isDefault)
             {
-                Toggle = () => SetCurrentCallVisible(snapshot.ObjectPath, !isVisible, isDefault),
+                Toggle = () => ToggleCurrentCall(snapshot.ObjectPath, isVisible, isDefault, isReturnShown),
                 SetSessionVisible = v => SetSessionCurrentCall(snapshot.ObjectPath, v, isSavedVisible),
                 IsGroupStart = true
+            });
+
+            var isReturnVisible = isVisible && isReturnShown;
+
+            fieldChoices.Add(new QueryTreeFieldChoice(TraceTreeFields.CurrentCallReturnField, isReturnVisible, false)
+            {
+                Toggle = () => SetCurrentCallReturn(snapshot.ObjectPath, !isReturnVisible, isVisible, isReturnShown, isDefault),
+                SetSessionVisible = v => SetSessionField(snapshot.ObjectPath, TraceTreeFields.CurrentCallReturnField, false, v)
             });
         }
 
@@ -920,6 +930,29 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
             SetSessionVisible = v => SetSessionField(objectPath, choice.Name, choice.IsDefault, v)
         };
 
+    private void ToggleCurrentCall(string objectPath, bool isVisible, bool isDefault, bool isReturnShown)
+    {
+        if (isVisible && isReturnShown)
+        {
+            ToggleField(objectPath, TraceTreeFields.CurrentCallReturnField, false);
+        }
+
+        SetCurrentCallVisible(objectPath, !isVisible, isDefault);
+    }
+
+    private void SetCurrentCallReturn(string objectPath, bool isReturnVisible, bool isVisible, bool isReturnShown, bool isDefault)
+    {
+        if (isReturnShown != isReturnVisible)
+        {
+            ToggleField(objectPath, TraceTreeFields.CurrentCallReturnField, false);
+        }
+
+        if (isReturnVisible && !isVisible)
+        {
+            SetCurrentCallVisible(objectPath, true, isDefault);
+        }
+    }
+
     private void SetCurrentCallVisible(string objectPath, bool isVisible, bool isDefault)
     {
         SessionFields.RemoveCurrentCall(objectPath);
@@ -976,7 +1009,7 @@ public abstract partial class SnapshotTreeViewModel : ObservableObject
                                                         .ToWindowsColor())
                 : new QueryTreeCurrentCall(string.Empty, null);
 
-        return call with { Chains = [.. chains.Select(c => string.Join(CallSeparator, c))] };
+        return call with { Chains = [.. chains.Select(c => string.Join(CallSeparator, c))], Return = snapshot.CurrentCallReturn };
     }
 
     private Windows.UI.Color? GetCallColour(TraceTreeSnapshotNode snapshot)

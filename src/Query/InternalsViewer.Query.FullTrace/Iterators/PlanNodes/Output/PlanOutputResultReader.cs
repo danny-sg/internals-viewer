@@ -2,7 +2,6 @@ using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
 using InternalsViewer.Query.FullTrace.Locators.Values;
-using InternalsViewer.Query.FullTrace.Memory.History.Values;
 
 namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 
@@ -151,7 +150,7 @@ internal sealed class PlanOutputResultReader(TraceResult trace)
 
             if (!executors.TryGetValue(executor, out var isStatement))
             {
-                isStatement = new MemoryHistoryReader(trace.MemoryHistory, from).TryRead(statement + offset, out ulong found)
+                isStatement = trace.Repository.At(from).TryRead(statement + offset, out ulong found)
                               && found == executor;
 
                 executors[executor] = isStatement;

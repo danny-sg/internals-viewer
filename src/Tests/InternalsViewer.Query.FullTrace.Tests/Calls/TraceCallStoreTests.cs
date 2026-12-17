@@ -162,7 +162,7 @@ public class TraceCallStoreTests
 
         using var reader = new BinaryReader(stream);
 
-        var locator = TraceCallStore.Read(reader, TraceNodeMap.Empty).GetCallList(0x1000, 0)![0].GetLocator(1);
+        var locator = TraceCallStore.Read(reader, TraceNodeMap.Build([], [])).GetCallList(0x1000, 0)![0].GetLocator(1);
 
         Assert.Equal((LocatorValueType.WideText, "dbo.Orders"), (locator?.ValueType, locator?.ToString()));
     }
@@ -187,7 +187,7 @@ public class TraceCallStoreTests
 
         using var reader = new BinaryReader(stream);
 
-        var locator = TraceCallStore.Read(reader, TraceNodeMap.Empty).GetCallList(0x1000, 0)![0].GetLocator(3);
+        var locator = TraceCallStore.Read(reader, TraceNodeMap.Build([], [])).GetCallList(0x1000, 0)![0].GetLocator(3);
 
         Assert.Equal((LocatorValueType.Bindings, "1: I4 Value +0x0"), (locator?.ValueType, locator?.ToString()));
     }

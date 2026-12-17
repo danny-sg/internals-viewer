@@ -203,6 +203,6 @@ internal static class TraceCallLocalReader
             return owner.To.Position;
         }
 
-        return history.GetInstance(block, position) is >= 0 and var instance ? history.GetInstances(block)[instance].ToPosition : null;
+        return history.GetInstanceEnd(block, position);
     }
 }

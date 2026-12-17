@@ -1,8 +1,7 @@
-using InternalsViewer.Internals.Metadata.Internals;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Compilation;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
@@ -10,7 +9,7 @@ using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 
 namespace InternalsViewer.Query.FullTrace;
 
-internal interface ITraceRepository : IMemoryNameLookup
+internal interface ITraceRepository
 {
     MemoryHistoryStore MemoryHistory { get; }
 
@@ -32,6 +31,10 @@ internal interface ITraceRepository : IMemoryNameLookup
 
     TraceTreeCallMap CallMap { get; }
 
+    SchemaProvider? Schema { get; }
+
+    TraceState At(TracePosition position);
+
     string? GetClass(ulong address, TracePosition position);
 
     string? GetRecordText(ulong address, TracePosition position);
@@ -43,12 +46,6 @@ internal interface ITraceRepository : IMemoryNameLookup
     string? GetStaticClass(ulong address);
 
     string? GetVtableClass(ulong vtable);
-
-    string? GetColumnName(ulong hobtId, int columnId);
-
-    TypeInfo? GetKeyType(ulong hobtId, int keyOrdinal);
-
-    bool IsCompressed(ulong hobtId);
 
     List<TracePoint> GetRowPoints(uint thread, TracePosition from, TracePosition to);
 

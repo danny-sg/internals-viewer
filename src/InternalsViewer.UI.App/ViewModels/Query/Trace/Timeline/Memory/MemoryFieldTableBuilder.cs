@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields.Enums;
@@ -67,7 +68,7 @@ internal static class MemoryFieldTableBuilder
                                                   Func<ulong, string?>? getFunction = null,
                                                   Func<ulong, object>? getTextCell = null,
                                                   Func<MemoryField, ulong, ulong?, object?>? getCell = null,
-                                                  IMemoryNameLookup? names = null)
+                                                  SchemaProvider? schema = null)
     {
         var columns = new List<ResultColumn>
         {
@@ -87,7 +88,7 @@ internal static class MemoryFieldTableBuilder
                                                                                  getBytes,
                                                                                  getFunction,
                                                                                  getTextCell,
-                                                                                 names)])
+                                                                                 schema)])
         {
             Id = i
         });
@@ -103,7 +104,7 @@ internal static class MemoryFieldTableBuilder
                                                 Func<ulong, string?>? getFunction = null,
                                                 Func<MemoryField, ulong, ulong?, object?>? getCell = null,
                                                 Func<ulong, object>? getTextCell = null,
-                                                IMemoryNameLookup? names = null)
+                                                SchemaProvider? schema = null)
     {
         var columns = new List<ResultColumn>
         {
@@ -129,7 +130,7 @@ internal static class MemoryFieldTableBuilder
                                                             getBytes,
                                                             getFunction,
                                                             getTextCell,
-                                                            names))
+                                                            schema))
         ])
         {
             Id = i
@@ -166,7 +167,7 @@ internal static class MemoryFieldTableBuilder
                                       Func<ulong, int, string>? getBytes = null,
                                       Func<ulong, string?>? getFunction = null,
                                       Func<ulong, object>? getTextCell = null,
-                                      IMemoryNameLookup? names = null)
+                                      SchemaProvider? schema = null)
     {
         if (value is not { } found)
         {
@@ -181,7 +182,7 @@ internal static class MemoryFieldTableBuilder
             MemoryValueType.Function => getFunction?.Invoke(found) ?? MemoryValueText.GetAddressText(found),
             MemoryValueType.Text when getTextCell is not null => getTextCell(found),
             MemoryValueType.Text or MemoryValueType.Pointer => getPointerCell(slot, found),
-            _ => MemoryValueText.GetText(layout, field, found, names)
+            _ => MemoryValueText.GetText(layout, field, found, schema)
         };
     }
 

@@ -548,6 +548,8 @@ internal sealed partial class TraceTreeDefinition
 
     public bool HasContainerFields(IEnumerable<string> classNames) => Has(classNames, TraceTreeClassFlags.ContainerFields);
 
+    public bool IsOutside(IEnumerable<string> classNames) => Has(classNames, TraceTreeClassFlags.Outside);
+
     public bool IsContainer(IEnumerable<string> classNames) => Find(Containers, classNames) is not null;
 
     public bool IsBadgeHidden(string badge) => HiddenBadges.Contains(badge);
@@ -926,15 +928,6 @@ internal sealed partial class TraceTreeDefinition
         }
 
         return string.Join(DetailSeparator, parts);
-    }
-
-    internal static TraceTreeDefinition Read(string userPath, string userText)
-    {
-        using var main = DefinitionFile.Open(TreeFileType);
-
-        using var reader = new DefinitionReader(main.Path, [.. main.Lines, .. DefinitionReader.GetLines(userPath, userText)]);
-
-        return DefinitionFile.Read(() => Read(reader), reader);
     }
 
     internal static void SetUser(TraceTreeDefinition? user) => User = user;

@@ -227,9 +227,9 @@ internal abstract partial class TraceTreeSnapshotBuilder
             return [.. addresses];
         }
 
-        private protected override bool TryAddFreedBlock(ulong address, Action add)
+        private protected override bool TryAddFreedBlock(ulong slot, ulong address, Action add)
         {
-            if (Tree.GetFreePosition(Root, address, SnapshotPosition) is not { } freed)
+            if ((GetStackEnd(slot, address) ?? Tree.GetFreePosition(Root, address, SnapshotPosition)) is not { } freed)
             {
                 return false;
             }
@@ -520,7 +520,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private (ulong Address, string? ClassName) FindRunObject(ulong address, TracePosition position, string? target, bool isKnown)
         {
-            var memory = new MemoryHistoryReader(Tree.Store, position);
+            var memory = Tree.Repository.At(position);
 
             string? ReadVtableClass(ulong slot)
                 => memory.TryRead(slot, out ulong vtable) && vtable != 0 ? Tree.GetVtableClass(vtable) : null;
@@ -1763,7 +1763,9 @@ internal abstract partial class TraceTreeSnapshotBuilder
                     continue;
                 }
 
-                var readAt = GetLastFill(item.Address) ?? GetLastFill(item) ?? SnapshotPosition;
+                var watch = GetRecordWatch(item, rule, field);
+
+                var readAt = Tree.GetRecordPosition(watch, SnapshotPosition);
 
                 var memory = readAt == SnapshotPosition ? Memory : GetMemory(readAt);
 
@@ -1786,7 +1788,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                 item.ValueProperty = new TraceTreeProperty(rule.Name ?? RecordName, record, true, IsId: true)
                 {
-                    ValueType = TraceTreeValueType.Record
+                    ValueType = TraceTreeValueType.Record,
+                    RecordWatch = watch
                 };
 
                 if (Items.TryGetValue(item.Parent, out var owner))
@@ -1808,6 +1811,17 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                 MarkRecordPage(item, pointer);
             }
+        }
+
+        private TraceTreeRecordWatch GetRecordWatch(Item item, TraceTreeDefinition.RecordRule rule, MemoryField field)
+        {
+            var slot = rule.SlotField is null ? null : FindField(item.LayoutClass, rule.SlotField);
+
+            var owner = Items.TryGetValue(item.Parent, out var parent) ? parent.Address : 0;
+
+            int[] blocks = [.. new[] { item.Address, owner }.Where(a => a != 0).Select(GetBlock).Where(b => b >= 0).Distinct()];
+
+            return new TraceTreeRecordWatch(item.Address, GetBlock(item.Address), field, slot, blocks);
         }
 
         private void MarkRecordPage(Item item, ulong pointer)

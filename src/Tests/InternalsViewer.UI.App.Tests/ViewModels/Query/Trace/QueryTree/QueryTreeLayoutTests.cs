@@ -1,4 +1,6 @@
 using InternalsViewer.Query.FullTrace;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
+using InternalsViewer.Query.FullTrace.Tree.Snapshots;
 using InternalsViewer.UI.App.Controls.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.Models.Query.Trace.QueryTree;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.QueryTree;
@@ -2826,6 +2828,41 @@ public class QueryTreeLayoutTests
     }
 
     [Fact]
+    public void A_Record_Whose_Watch_Only_Shows_Changes_Makes_No_Room_For_A_Breakpoint()
+    {
+        QueryTreeNode Row(QueryTreeWatch? watch) => new()
+        {
+            Id = 0,
+            Name = "BTreeRow",
+            Detail = string.Empty,
+            Rows = [new QueryTreeRow { Name = "Record", Detail = "(1:100:3)", IsData = true, Watch = watch }]
+        };
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        var watch = new QueryTreeWatch(false, false, () => { }) { Record = GetRecordWatch(), IsBreakable = false };
+
+        Assert.Equal(measurer.GetFitWidth(Row(null)), measurer.GetFitWidth(Row(watch)), 3);
+    }
+
+    [Fact]
+    public void Only_Record_Rows_Among_Data_Rows_Show_Their_Changes()
+    {
+        QueryTreeRow Row(bool isData, bool isRecord) => new()
+        {
+            Name = "Record",
+            Detail = "(1:100:3)",
+            IsData = isData,
+            Watch = new QueryTreeWatch(false, false, () => { }) { Record = isRecord ? GetRecordWatch() : null }
+        };
+
+        Assert.Equal((true, false, true),
+                     (QueryTreeTextMeasurer.IsChangeVisible(Row(true, true)),
+                      QueryTreeTextMeasurer.IsChangeVisible(Row(true, false)),
+                      QueryTreeTextMeasurer.IsChangeVisible(Row(false, false))));
+    }
+
+    [Fact]
     public void A_Call_Row_Makes_Room_For_The_Longest_Chain_Of_Calls_It_Could_Show()
     {
         const string Chain = "Seek › HandleRoot › GetFirstLeafPage";
@@ -2838,6 +2875,31 @@ public class QueryTreeLayoutTests
 
         Assert.Equal(measurer.GetFitWidth(Box(new QueryTreeRow { Name = Chain, Detail = Chain })),
                      measurer.GetFitWidth(Box(new QueryTreeRow { Name = string.Empty, CurrentCall = call })));
+    }
+
+    [Fact]
+    public void A_Call_Row_Showing_Its_Return_Takes_The_Room_Of_A_Row_Named_After_The_Call_With_The_Return_As_Its_Value()
+    {
+        QueryTreeNode Box(QueryTreeRow first)
+            => new()
+            {
+                Id = 0,
+                Name = "PageRef",
+                Detail = string.Empty,
+                Rows = [first, new QueryTreeRow { Name = "Search", Detail = "1:100:3" }]
+            };
+
+        var call = new QueryTreeCurrentCall("SearchPage", null) { Chains = ["SearchPage"], Return = "84" };
+
+        var (split, plain) = (Box(new QueryTreeRow { Name = string.Empty, CurrentCall = call }),
+                              Box(new QueryTreeRow { Name = "SearchPage", Detail = "84" }));
+
+        var rect = new SKRect(0, 0, 400, 100);
+
+        using var measurer = new QueryTreeTextMeasurer();
+
+        Assert.Equal((measurer.GetRowColumns(plain, rect, 1).Values[0], measurer.GetFitWidth(plain)),
+                     (measurer.GetRowColumns(split, rect, 1).Values[0], measurer.GetFitWidth(split)));
     }
 
     [Fact]
@@ -4119,4 +4181,6 @@ public class QueryTreeLayoutTests
 
     private static QueryTreeLayoutItem StageItem(int node, int parent)
         => new(new QueryTreeNode { Id = node, Name = $"Stage {node}", Detail = string.Empty, IsStage = true }, parent);
+
+    private static TraceTreeRecordWatch GetRecordWatch() => new(0x1000, 0, new MemoryField("Record", 0x10, 8), null, []);
 }

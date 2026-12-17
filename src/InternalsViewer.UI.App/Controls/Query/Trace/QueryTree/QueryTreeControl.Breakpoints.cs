@@ -176,14 +176,16 @@ public sealed partial class QueryTreeControl
 
         var (x, unit, columns) = (hit.X, hit.Unit, hit.Columns);
 
-        if (GetValueWatch(row) is { } watch && IsOnBreakpoint(x, GetBreakpointRight(row, hit.Rect, unit) - inset * unit, unit))
+        if (GetValueWatch(row) is { IsBreakable: true } watch
+            && IsOnBreakpoint(x, GetBreakpointRight(row, hit.Rect, unit) - inset * unit, unit))
         {
             return watch;
         }
 
         for (var cell = 0; cell < Math.Min(row.Cells.Count, columns.GetCellCount(row.Depth)); cell++)
         {
-            if (row.Cells[cell].Watch is { } cellWatch && IsOnBreakpoint(x, columns.GetCellRight(row.Depth, cell) - inset * unit, unit))
+            if (row.Cells[cell].Watch is { IsBreakable: true } cellWatch
+                && IsOnBreakpoint(x, columns.GetCellRight(row.Depth, cell) - inset * unit, unit))
             {
                 return cellWatch;
             }
@@ -212,6 +214,11 @@ public sealed partial class QueryTreeControl
 
     private float DrawWatch(SKCanvas canvas, QueryTreeWatch watch, bool isHovered, float right, float middle, float unit)
     {
+        if (!watch.IsBreakable)
+        {
+            return right;
+        }
+
         DrawBreakpoint(canvas, watch, isHovered, right, middle, unit);
 
         right -= BreakpointSpace * unit;
@@ -252,7 +259,7 @@ public sealed partial class QueryTreeControl
                     continue;
                 }
 
-                if (row.IsData)
+                if (!IsChangeVisible(row))
                 {
                     continue;
                 }

@@ -1,9 +1,10 @@
-using InternalsViewer.Internals.Metadata.Internals;
+using InternalsViewer.Internals.Providers.Metadata;
+using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Compilation;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
+using InternalsViewer.Query.FullTrace.Replay;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Timeline.Spans;
@@ -31,7 +32,7 @@ internal sealed class FakeTraceRepository(MemoryHistoryStore store) : ITraceRepo
 
     public List<TraceTreeLocal> Locals { get; init; } = [];
 
-    public TraceTreeCallMap CallMap { get; init; } = TraceTreeCallMap.Empty;
+    public TraceTreeCallMap CallMap { get; init; } = TraceTreeCallMapHelper.Empty;
 
     public TraceCompilation Compilation { get; init; } = TraceCompilation.Empty;
 
@@ -45,21 +46,21 @@ internal sealed class FakeTraceRepository(MemoryHistoryStore store) : ITraceRepo
 
     public Func<ulong, string?>? GetStaticClass { get; init; }
 
-    public Func<ulong, string?>? GetHoBtName { get; init; }
-
-    public Func<int, string?>? GetObjectName { get; init; }
-
-    public Func<ulong, int, string?>? GetColumnName { get; init; }
-
-    public Func<ulong, int, TypeInfo?>? GetKeyType { get; init; }
-
-    public Func<ulong, bool>? IsCompressed { get; init; }
+    public SchemaProvider? Schema { get; init; }
 
     public Func<uint, TracePosition, TracePosition, List<TracePoint>>? GetRowPoints { get; init; }
 
     public Func<ulong, List<(int Block, TraceSortPartType Type)>>? GetSortPages { get; init; }
 
     public Func<TraceSpan, GlobPattern, Func<TraceSpan, bool>, List<TracePageProbe>>? GetProbes { get; init; }
+
+    private TraceResult Trace
+        => field ??= new(new CallTree(), new TraceStore(new ReplayCallLog().Build(), new ReplaySpans().Build([], [])))
+        {
+            MemoryHistory = store
+        };
+
+    TraceState ITraceRepository.At(TracePosition position) => Trace.Repository.At(position);
 
     string? ITraceRepository.GetClass(ulong address, TracePosition position) => GetClass?.Invoke(address, position);
 
@@ -74,16 +75,6 @@ internal sealed class FakeTraceRepository(MemoryHistoryStore store) : ITraceRepo
 
     string? ITraceRepository.GetVtableClass(ulong vtable)
         => GetSymbolText?.Invoke(vtable) is { } symbol ? VtableResolver.GetClassName(symbol) : null;
-
-    string? IMemoryNameLookup.GetHoBtName(ulong hobtId) => GetHoBtName?.Invoke(hobtId);
-
-    string? IMemoryNameLookup.GetObjectName(int objectId) => GetObjectName?.Invoke(objectId);
-
-    string? ITraceRepository.GetColumnName(ulong hobtId, int columnId) => GetColumnName?.Invoke(hobtId, columnId);
-
-    TypeInfo? ITraceRepository.GetKeyType(ulong hobtId, int keyOrdinal) => GetKeyType?.Invoke(hobtId, keyOrdinal);
-
-    bool ITraceRepository.IsCompressed(ulong hobtId) => IsCompressed?.Invoke(hobtId) ?? false;
 
     List<TracePoint> ITraceRepository.GetRowPoints(uint thread, TracePosition from, TracePosition to)
         => GetRowPoints?.Invoke(thread, from, to) ?? [];

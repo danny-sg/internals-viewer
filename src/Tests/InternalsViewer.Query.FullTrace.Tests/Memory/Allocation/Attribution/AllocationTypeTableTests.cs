@@ -39,7 +39,7 @@ public sealed class AllocationTypeTableTests : IDisposable
     [Fact]
     public void A_Saved_Type_Takes_Precedence_Over_The_Built_In_One()
     {
-        var table = AllocationTypeTable.Create(new Dictionary<string, string> { [Function] = "Token" });
+        var table = new AllocationTypeTable(new Dictionary<string, string> { [Function] = "Token" });
 
         table.Save(FilePath, Function, "AlphaToken");
 
@@ -61,7 +61,7 @@ public sealed class AllocationTypeTableTests : IDisposable
     [Fact]
     public void Saving_An_Empty_Type_Removes_The_Mapping()
     {
-        var table = AllocationTypeTable.Create(new Dictionary<string, string> { [Function] = "Token" });
+        var table = new AllocationTypeTable(new Dictionary<string, string> { [Function] = "Token" });
 
         table.Save(FilePath, Function, "AlphaToken");
 
@@ -99,7 +99,7 @@ public sealed class AllocationTypeTableTests : IDisposable
     [Fact]
     public void A_Function_Type_Takes_Precedence_Over_The_Derived_Name()
     {
-        var table = AllocationTypeTable.Create(new Dictionary<string, string> { [Function] = "AlphaToken" });
+        var table = new AllocationTypeTable(new Dictionary<string, string> { [Function] = "AlphaToken" });
 
         var names = new AllocationNameMap(_ => FrameFunction.Parse("sqllang", Function), new() { [Function] = "Token" }, table);
 
@@ -114,5 +114,5 @@ public sealed class AllocationTypeTableTests : IDisposable
         Assert.Equal("Token", names.GetName(0));
     }
 
-    private static AllocationTypeTable Empty() => AllocationTypeTable.Create([]);
+    private static AllocationTypeTable Empty() => new AllocationTypeTable([]);
 }

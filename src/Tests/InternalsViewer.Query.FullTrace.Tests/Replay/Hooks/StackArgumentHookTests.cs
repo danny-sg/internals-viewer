@@ -98,7 +98,7 @@ public class StackArgumentHookTests
 
         stream.Position = 0;
 
-        var call = TraceCallStore.Read(new BinaryReader(stream), TraceNodeMap.Empty).GetCallList(Function, 0)![0];
+        var call = TraceCallStore.Read(new BinaryReader(stream), TraceNodeMap.Build([], [])).GetCallList(Function, 0)![0];
 
         Assert.Equal([0x5_0000ul, 0x6_0000ul, 0x7_0000ul], call.IntegerSlots.Skip(4));
     }

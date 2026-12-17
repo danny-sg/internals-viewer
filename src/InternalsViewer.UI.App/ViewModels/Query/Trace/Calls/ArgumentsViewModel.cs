@@ -12,6 +12,7 @@ using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.Results;
 using Microsoft.Extensions.Logging;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.FullTrace.Memory.History;
@@ -90,7 +91,7 @@ public sealed partial class ArgumentsViewModel(ILogger logger, SymbolsViewModel 
                           AddressMap? addressMap = null,
                           MemoryHistoryStore? memoryHistory = null,
                           MemoryObjectMap? memoryObjects = null,
-                          StorageIdMap? storageIds = null,
+                          SchemaProvider? schema = null,
                           TraceBufferPool? bufferPool = null,
                           Func<int, string?>? getContentLabel = null,
                           Func<ulong, string?>? getModuleLabel = null,
@@ -112,7 +113,7 @@ public sealed partial class ArgumentsViewModel(ILogger logger, SymbolsViewModel 
                                 getModuleLabel ?? (_ => null),
                                 getInterfaceName ?? ((_, _) => null),
                                 memoryObjects ?? MemoryObjectMap.Empty,
-                                storageIds ?? StorageIdMap.Empty,
+                                schema,
                                 getAllocationName ?? (_ => null),
                                 symbols);
 

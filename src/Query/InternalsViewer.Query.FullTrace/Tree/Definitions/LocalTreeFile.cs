@@ -71,11 +71,6 @@ public static class LocalTreeFile
         }
     }
 
-    public static string Merge(string definition, string local)
-        => string.Join(LineBreak,
-                       Merge(DefinitionReader.GetLines(string.Empty, definition), DefinitionReader.GetLines(FileName, local))
-                           .Select(l => l.Text));
-
     public static bool IsRule(string line) => !DefinitionFile.IsSkipped(line) && !DefinitionFile.IsVersion(line);
 
     internal static List<DefinitionLine> Merge(List<DefinitionLine> definition, List<DefinitionLine> local)

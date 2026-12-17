@@ -411,6 +411,10 @@ Version|All
 #     left. Led to from one container only, it is drawn as the field that leads to it says, embedded or in the container.
 #     A pointer that has let go of it keeps its own empty copy, which is never shared, because it no longer leads to the
 #     object.
+# Outside|<Class>
+#     an object of Class, or of a class derived from it, belongs to the whole statement rather than to one operator, such
+#     as a parameter an operator's program reads. It is never embedded and never joins a container, even through a field
+#     with the Container option. It still hangs from the row that leads to it, as a box outside the container.
 # Holds|<Class>
 #     a Class value reads its value in place, straight from the record it points into, rather than from a copy, so a data
 #     path counts it as where the value is held, such as the table value a hash join probe reads.
@@ -926,6 +930,7 @@ Sends To|CValOdsRow
 Shared|BUF
 Shared|BaseSharedHoBt
 Shared|XDES
+Outside|CValParamNth
 Container|CQScanProfileNew||||Operator|Execution
 Container|CQScanLightProfileNew||||Operator|Execution
 Container|RowsetNewSS|{Value?'Rowset'}|#EFF5FC|Database|Storage Engine|Storage

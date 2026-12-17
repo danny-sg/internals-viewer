@@ -1,3 +1,4 @@
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
@@ -7,6 +8,8 @@ namespace InternalsViewer.Query.FullTrace.Tests.Memory.Layouts.Fields;
 public class LockResourceTextTests
 {
     private const int ObjectId = 1237579447;
+
+    private static SchemaProvider Schema { get; } = SchemaProviderHelper.Create([], [SchemaProviderHelper.Table(ObjectId, "LockTable")]);
 
     [Theory]
     [InlineData("layout_16_0_0_0", 6, 0x188U, 0x1U, 0x0U, "Page (1:392)")]
@@ -27,7 +30,7 @@ public class LockResourceTextTests
 
         var bytes = GetBytes(resourceType, resource0, resource1, resource2);
 
-        Assert.Equal(expected, LockResourceText.GetText(layout, bytes, new NameLookup()));
+        Assert.Equal(expected, LockResourceText.GetText(layout, bytes, Schema));
     }
 
     [Fact]
@@ -41,11 +44,4 @@ public class LockResourceTextTests
             .. BitConverter.GetBytes((ushort)5),
             resourceType,
             0];
-
-    private sealed class NameLookup : IMemoryNameLookup
-    {
-        public string? GetHoBtName(ulong hobtId) => null;
-
-        public string? GetObjectName(int objectId) => objectId == ObjectId ? "dbo.LockTable" : null;
-    }
 }

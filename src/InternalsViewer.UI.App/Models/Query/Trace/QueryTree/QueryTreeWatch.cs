@@ -15,4 +15,10 @@ public sealed record QueryTreeWatch(bool IsBreakpoint, bool IsChanged, Action To
     public Func<TracePoint?>? StepPrevious { get; init; }
 
     public bool IsFlashed { get; init; }
+
+    public TraceTreeRecordWatch? Record { get; init; }
+
+    public bool IsRecord => Record is not null;
+
+    public bool IsBreakable { get; init; } = true;
 }

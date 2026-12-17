@@ -10,6 +10,8 @@ public sealed class TraceTreeFields(IReadOnlyDictionary<string, IReadOnlySet<str
 {
     public const string ValueField = "Value";
 
+    public const string CurrentCallReturnField = "Current Call + Return";
+
     private const string PathSeparator = " > ";
 
     public static TraceTreeFields Default { get; } = new(new Dictionary<string, IReadOnlySet<string>>(),

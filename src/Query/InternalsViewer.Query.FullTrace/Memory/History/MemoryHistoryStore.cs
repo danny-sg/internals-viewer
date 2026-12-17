@@ -131,6 +131,12 @@ public sealed partial class MemoryHistoryStore
         known.Slice(write.Offset, write.Length).Fill(true);
     }
 
+    public TracePoint GetPoint(uint thread, TracePosition position)
+        => new(position, Timeline?.GetInnermostSpan(thread, position) is { } span ? Timeline.GetInstructions(span, position) : 0);
+
+    public int GetReplayNodeIndex(uint thread, TracePosition position)
+        => Timeline?.GetInnermostSpan(thread, position) is { } span ? span.ReplayNodeIndex : -1;
+
     public TracePoint GetPoint(int index)
     {
         var write = Writes[index];
@@ -233,6 +239,11 @@ public sealed partial class MemoryHistoryStore
 
         return index >= 0 && position < instances[index].ToPosition ? index : -1;
     }
+
+    public TracePosition? GetInstanceEnd(int block, TracePosition position)
+        => GetInstance(block, position) is >= 0 and var instance
+            ? Instances[BlockArray[block].FirstInstance + instance].ToPosition
+            : null;
 
     public bool TryGetWrittenValue(MemoryHistoryWrite write, int offset, out uint value)
     {
@@ -368,8 +379,6 @@ public sealed partial class MemoryHistoryStore
     }
 
     public string? GetWriterSymbol(MemoryHistoryWrite write) => Timeline?.GetNode(write.ReplayNodeIndex)?.Symbol;
-
-    public string? GetAllocatorSymbol(int block) => Timeline?.GetNode(BlockArray[block].ReplayNodeIndex)?.Symbol;
 
     public (int First, int Count) GetChangedWriteRange(int block, TracePosition from, TracePosition to)
     {

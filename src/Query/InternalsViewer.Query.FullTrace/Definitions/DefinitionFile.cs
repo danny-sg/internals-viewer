@@ -91,24 +91,15 @@ public static class DefinitionFile
 
     public static IEnumerable<string> GetFileNames() => GetAllFileNames().Where(n => !IsPreview(n));
 
-    public static IEnumerable<string> GetPreviewFileNames() => GetAllFileNames().Where(IsPreview);
-
     public static string ReadText(string fileName) => TryReadText(fileName) ?? throw GetMissingException(fileName);
 
     public static string? TryReadText(string fileName)
         => FilePaths.Value.TryGetValue(fileName, out var path) ? File.ReadAllText(path) : null;
 
-    public static string? GetScope(string text) => GetScope(DefinitionReader.GetLines(string.Empty, text));
-
     internal static DefinitionReader? TryOpenFile(string fileName)
         => FilePaths.Value.TryGetValue(fileName, out var path) ? new DefinitionReader(path, File.ReadAllText(path)) : null;
 
-    private static DefinitionReader OpenFile(string fileName) => TryOpenFile(fileName) ?? throw GetMissingException(fileName);
-
-    private static DefinitionFileException GetMissingException(string fileName)
-        => new(Folder, $"{fileName} is missing");
-
-    private static string? GetScope(List<DefinitionLine> lines)
+    internal static string? GetScope(List<DefinitionLine> lines)
     {
         foreach (var line in lines)
         {
@@ -121,11 +112,16 @@ public static class DefinitionFile
         return null;
     }
 
+    internal static IEnumerable<string> GetAllFileNames() => FilePaths.Value.Keys.Order(StringComparer.Ordinal);
+
+    private static DefinitionReader OpenFile(string fileName) => TryOpenFile(fileName) ?? throw GetMissingException(fileName);
+
+    private static DefinitionFileException GetMissingException(string fileName)
+        => new(Folder, $"{fileName} is missing");
+
     private static string GetPrefix(string fileType) => $"{JsonNamingPolicy.SnakeCaseLower.ConvertName(fileType)}{ScopeSeparator}";
 
     private static bool IsPreview(string fileName) => fileName.EndsWith(PreviewExtension, StringComparison.OrdinalIgnoreCase);
-
-    private static IEnumerable<string> GetAllFileNames() => FilePaths.Value.Keys.Order(StringComparer.Ordinal);
 
     private static Dictionary<string, string> GetFilePaths()
     {

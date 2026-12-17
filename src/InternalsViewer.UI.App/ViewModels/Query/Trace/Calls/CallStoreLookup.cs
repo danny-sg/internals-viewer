@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace;
+using InternalsViewer.Internals.Providers.Metadata;
 using InternalsViewer.Query.FullTrace.Arguments;
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Iterators;
@@ -36,7 +37,7 @@ public sealed class CallStoreLookup(TraceCallStore store,
                                     Func<ulong, string?> getModuleLabel,
                                     Func<ulong, TracePosition, string?> getInterfaceName,
                                     MemoryObjectMap memoryObjects,
-                                    StorageIdMap storageIds,
+                                    SchemaProvider? schema,
                                     Func<int, string?> getAllocationName,
                                     SymbolsViewModel symbols) : ITraceSignatureSource
 {
@@ -47,31 +48,14 @@ public sealed class CallStoreLookup(TraceCallStore store,
     private Dictionary<ulong, Task<ResolvedSignature?>> Signatures { get; } = [];
 
     private TraceReferenceFinder References
-        => field ??= new(Store, tree, iterators, hobtAccess, addressMap, memoryObjects, storageIds, this);
+        => field ??= new(Store, tree, iterators, hobtAccess, addressMap, memoryObjects, schema, this);
 
     public IteratorTarget? GetIterator(ulong value) => iterators.GetValueOrDefault(value);
 
     public CallTreeFrame? GetFrame(TraceValueUse use) => References.GetFrame(use);
 
     public StorageId? GetStorageId(ArgumentSlot slot, ulong value, TraceArgumentCall call)
-    {
-        if (slot.IsHoBtId)
-        {
-            return storageIds.GetHoBt(value);
-        }
-
-        if (ArgumentValue.GetHoBtId(slot.Type, value) is { } hobtId)
-        {
-            return storageIds.GetHoBt(hobtId);
-        }
-
-        if (slot.Type == ThisType || ArgumentValue.IsPointer(slot.Type))
-        {
-            return hobtAccess.GetHoBtId(value, call.FromPosition) is { } accessed ? storageIds.GetHoBt(accessed) : null;
-        }
-
-        return ArgumentValue.IsAddressSized(slot.Type) ? storageIds.GetStorageId(value) : null;
-    }
+        => StorageId.FindArgument(schema, hobtAccess, slot, value, call.FromPosition);
 
     public ValueDescription? Describe(ArgumentSlot slot, ulong value, TraceArgumentCall call)
     {

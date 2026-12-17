@@ -11,7 +11,7 @@ internal class SchemaHelper
     {
         var databaseSchema = new DatabaseSchema();
 
-        var schemas = SchemaProvider.GetSchemas(database);
+        var schemas = new SchemaProvider(database).GetSchemas();
 
         databaseSchema.Schemas = schemas.Select(s => new SqlSchema { Name = s.Value }).ToList();
 

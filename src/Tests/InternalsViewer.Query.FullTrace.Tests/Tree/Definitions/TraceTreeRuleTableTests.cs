@@ -1,3 +1,4 @@
+using InternalsViewer.Query.FullTrace.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
 
@@ -90,5 +91,6 @@ public sealed class TraceTreeRuleTableTests
     public void A_Rule_That_Is_Not_A_Position_Has_No_Position()
         => Assert.Equal((TraceTreeNodePosition?)null, TraceTreeRuleTable.GetPosition("Own"));
 
-    private static TraceTreeRuleTable Create(params string[] local) => TraceTreeRuleTable.Create(Definition, [.. local]);
+    private static TraceTreeRuleTable Create(params string[] local)
+        => new(TraceTreeRuleTable.GetDefinitionRules(DefinitionReader.GetLines(string.Empty, Definition)), [.. local]);
 }

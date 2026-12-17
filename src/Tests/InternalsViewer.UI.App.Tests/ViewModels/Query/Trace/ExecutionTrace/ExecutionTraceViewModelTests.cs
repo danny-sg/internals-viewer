@@ -2,6 +2,7 @@ using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Calls.Tree;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
@@ -139,6 +140,37 @@ public class ExecutionTraceViewModelTests
         var scene = new QueryTreeScene([shown, folded], [], [], [], 0, 0, -1);
 
         Assert.Equal([(0x10UL, "BTreeMgr"), (0x20UL, "BTreeMgr")], ExecutionTraceViewModel.GetVisibleProbes(scene));
+    }
+
+    [Fact]
+    public void Next_And_Previous_Step_Through_The_Records_Of_The_Rows_Drawn_In_The_Tree()
+    {
+        TraceTreeRecordWatch GetRecord(ulong holder) => new(holder, 0, new MemoryField("Record", 0x10, 8), null, []);
+
+        QueryTreeRow GetRow(TraceTreeRecordWatch? record)
+            => new() { Name = "Record", IsData = true, Watch = new QueryTreeWatch(false, false, () => { }) { Record = record } };
+
+        var shown = new QueryTreeNode
+        {
+            Id = 1,
+            Name = "BTreeRow",
+            Detail = string.Empty,
+            Rows = [GetRow(GetRecord(0x10)), GetRow(null)]
+        };
+
+        var folded = new QueryTreeNode
+        {
+            Id = 2,
+            Name = "Scan",
+            Detail = string.Empty,
+            Operator = "Index Scan",
+            IsContainerCollapsed = true,
+            Rows = [GetRow(GetRecord(0x30))]
+        };
+
+        var scene = new QueryTreeScene([shown, folded], [], [], [], 0, 0, -1);
+
+        Assert.Equal([0x10UL], ExecutionTraceViewModel.GetVisibleRecords(scene).Select(r => r.Holder));
     }
 
     [Theory]
