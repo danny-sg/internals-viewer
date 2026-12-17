@@ -468,9 +468,9 @@ public static partial class TraceTickTracks
                     : UnknownValue,
             _ when IsPlaceholder(name, TraceTrackRule.ResultPlaceholder) => result,
             _ when IsPlaceholder(name, TraceTrackRule.PartitionPlaceholder)
-                => trace.HashTables.GetLocation(tick)?.Partition.ToString(CultureInfo.CurrentCulture) ?? UnknownValue,
+                => trace.Repository.HashTables.GetLocation(tick)?.Partition.ToString(CultureInfo.CurrentCulture) ?? UnknownValue,
             _ when IsPlaceholder(name, TraceTrackRule.BucketPlaceholder)
-                => trace.HashTables.GetLocation(tick) is { } location
+                => trace.Repository.HashTables.GetLocation(tick) is { } location
                     ? GetHashLink(location.Group, location.Partition, location.Bucket)
                     : UnknownValue,
             _ => null

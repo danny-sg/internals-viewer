@@ -127,7 +127,7 @@ internal sealed class TraceResultBuilder(CallTree callTree,
 
         if (store.Blocks.Count > 0)
         {
-            result.BuildOutputPaths();
+            result.Repository.BuildOutputPaths();
         }
 
         Store.Calls.ClearColumnCache();

@@ -7,11 +7,14 @@ public sealed record TraceHashTable(ulong Group,
                                     ulong ActivePartition,
                                     uint PartitionMask,
                                     int PartitionShift,
-                                    IReadOnlyList<TraceHashPartition> Partitions)
+                                    IReadOnlyList<TraceHashPartition> Partitions) : ITraceStructure<TraceHashTable>
 {
     public ulong ColumnArray { get; init; }
 
     public IReadOnlyList<TraceHashColumn> Columns { get; init; } = [];
+
+    public static TraceHashTable? Read(TraceState state, ulong address)
+        => TraceHashTableReader.Read(state.Trace.MemoryHistory, address, state.Position);
 
     public (int Partition, int Bucket)? GetLocation(uint hash)
     {

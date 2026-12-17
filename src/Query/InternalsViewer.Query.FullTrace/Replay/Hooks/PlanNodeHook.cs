@@ -95,7 +95,7 @@ internal sealed class PlanNodeHook(AddressTable<PlanNodeFunctionType> functions,
     {
         if (PlanNodes.ContainsKey(iterator)
             || PendingPlanNodes.ContainsKey(iterator)
-            || !replay.TryRead(iterator + (ulong)planObjectField.Offset, out ulong planObject))
+            || !replay.TryRead(iterator, planObjectField, out ulong planObject))
         {
             return;
         }
@@ -152,15 +152,15 @@ internal sealed class PlanNodeHook(AddressTable<PlanNodeFunctionType> functions,
         {
             batchPlanObject = planObject;
 
-            if (!replay.TryRead(batchPlanObject + (ulong)replay.Layout.BatchPlanObject.PlanObjectField.Offset, out planObject))
+            if (!replay.TryRead(batchPlanObject, replay.Layout.BatchPlanObject.PlanObjectField, out planObject))
             {
                 return null;
             }
         }
 
         if (GetPlanObjectClass(replay, planObject) != PlanObjectClass.Row
-            || !replay.TryRead(planObject + (ulong)replay.Layout.PlanObject.NodeIdField.Offset, out int nodeId)
-            || !replay.TryRead(planObject + (ulong)replay.Layout.PlanObject.QueryField.Offset, out ulong query)
+            || !replay.TryRead(planObject, replay.Layout.PlanObject.NodeIdField, out int nodeId)
+            || !replay.TryRead(planObject, replay.Layout.PlanObject.QueryField, out ulong query)
             || nodeId < 0
             || query < TraceAddress.MinimumAddress)
         {

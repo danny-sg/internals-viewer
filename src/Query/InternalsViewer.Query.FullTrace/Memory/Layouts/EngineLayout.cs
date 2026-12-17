@@ -368,7 +368,7 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
             for (var index = 0; index < All.Count; index++)
             {
-                if (memory.TryRead(address + (ulong)All[index].Iterator.PlanObjectField.Offset, out ulong value) && value == planObject)
+                if (memory.TryRead(address, All[index].Iterator.PlanObjectField, out ulong value) && value == planObject)
                 {
                     counts[index]++;
                 }

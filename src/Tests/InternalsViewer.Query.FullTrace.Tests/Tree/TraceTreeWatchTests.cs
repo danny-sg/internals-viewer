@@ -158,11 +158,12 @@ public class TraceTreeWatchTests
                            (20, Compiled, [1])])
                     .WithTestLayout();
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [(Top, "TestPlanObject", Thread, At(2)), (Compiled, "TestProgram", Thread, At(2))]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [(Top, "TestPlanObject", Thread, At(2)), (Compiled, "TestProgram", Thread, At(2))],
-                                   (_, _) => null,
                                    definition: Rules());
 
         var top = tree.GetSnapshot(At(10)).Nodes.Single(n => n.Key == (long)Top);
@@ -301,5 +302,8 @@ public class TraceTreeWatchTests
         };
 
     private static TraceTree BuildTree(MemoryHistoryStore store)
-        => TraceTree.Build(store, Compile, [Compile], [], (_, _) => null, definition: Rules());
+        => TraceTree.Build(new FakeTraceRepository(store) { Constructions = [] },
+                           Compile,
+                           [Compile],
+                           definition: Rules());
 }

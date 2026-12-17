@@ -1,17 +1,13 @@
 using System.Collections.Concurrent;
 using InternalsViewer.Internals.Engine.Address;
-using InternalsViewer.Internals.Metadata.Internals;
-using InternalsViewer.Query.FullTrace.Compilation;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
-using InternalsViewer.Query.FullTrace.Memory.History.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Symbols;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
-using InternalsViewer.Query.FullTrace.Timeline.Spans;
 using InternalsViewer.Query.FullTrace.Timeline.Stages;
 using InternalsViewer.Query.FullTrace.Tree.Templates;
 using InternalsViewer.Query.FullTrace.Timeline.Stages.Enums;
@@ -34,39 +30,20 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     private const string ScopeSeparator = "::";
 
-    private TraceTree(MemoryHistoryStore store,
-                      Func<ulong, TracePosition, string?> getClass,
-                      Func<ulong, string?> getSymbol,
-                      TraceCompilation compilation,
-                      IReadOnlyDictionary<ulong, string> names,
-                      IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)> fills,
+    private TraceTree(ITraceRepository repository,
                       uint threadId,
                       TracePosition fromPosition,
                       TracePosition toPosition,
                       List<TraceStage> stages,
                       List<TraceTreeObject> objects,
                       List<TraceTreeChange> changes,
-                      IReadOnlyDictionary<ulong, ulong> references,
-                      IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)> boundValues,
                       IReadOnlyList<TracePoint> rowPoints)
     {
-        Store = store;
+        Repository = repository;
+
+        Store = repository.MemoryHistory;
 
         RowPoints = rowPoints;
-
-        References = references;
-
-        BoundValues = boundValues;
-
-        GetClass = getClass;
-
-        GetSymbol = getSymbol;
-
-        Compilation = compilation;
-
-        Names = names;
-
-        Fills = fills;
 
         ThreadId = threadId;
 
@@ -100,22 +77,9 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     public IReadOnlyList<TraceTreeChange> Changes { get; }
 
+    internal ITraceRepository Repository { get; }
+
     internal MemoryHistoryStore Store { get; }
-
-    internal Func<ulong, TracePosition, string?> GetClass { get; }
-
-    internal Func<ulong, string?> GetSymbol { get; }
-
-    internal TraceCompilation Compilation { get; }
-
-    internal IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)> Fills { get; }
-
-    internal Func<ulong, TracePosition, string?> GetRecord { get; private init; } = (_, _) => null;
-
-    internal Func<ulong, int, TracePosition, string?> GetBufferRecord { get; private init; } = (_, _, _) => null;
-
-    internal Func<TraceSpan, GlobPattern, Func<TraceSpan, bool>, List<TracePageProbe>> GetSpanProbes { get; private init; }
-        = (_, _, _) => [];
 
     private ConcurrentDictionary<(ulong Owner, string ClassName), TracePageProbe[]> Probes { get; } = new();
 
@@ -125,41 +89,15 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     internal ConcurrentDictionary<ulong, List<(int Block, TraceSortPartType Type)>> SortPages { get; } = new();
 
-    internal Func<ulong, List<(int Block, TraceSortPartType Type)>> GetSortPages { get; private init; } = _ => [];
-
-    internal Func<ulong, string?> GetHoBtName { get; private init; } = _ => null;
-
-    internal Func<int, string?> GetObjectName { get; private init; } = _ => null;
-
-    internal Func<ulong, int, string?> GetColumnName { get; private init; } = (_, _) => null;
-
-    internal Func<ulong, int, TypeInfo?> GetKeyType { get; private init; } = (_, _) => null;
-
-    internal Func<ulong, bool> IsCompressed { get; private init; } = _ => false;
-
-    internal Func<ulong, string?> GetStaticClass { get; private init; } = _ => null;
-
-    internal Func<ulong, string?> GetVtableClassName { get; private init; } = _ => null;
-
-    internal IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)> Writers { get; private init; } = [];
-
-    private Dictionary<(ulong Owner, string Field), TraceTreeLocal[]> Locals { get; init; } = [];
-
-    private TraceTreeCallMap Calls { get; init; } = TraceTreeCallMap.Empty;
-
-    internal IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)> IteratorWrappers { get; private init; }
-        = new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>();
-
-    private IReadOnlyDictionary<ulong, string> Names { get; }
+    private Dictionary<(ulong Owner, string Field), TraceTreeLocal[]> Locals
+        => field ??= Repository.Locals.GroupBy(l => (l.Owner, l.Field)).ToDictionary(g => g.Key, g => g.OrderBy(l => l.From).ToArray());
 
     internal TraceTreeDefinition Definition => FixedDefinition ?? TraceTreeDefinition.Default;
 
-    private IReadOnlyDictionary<ulong, ulong> References { get; }
-
-    private IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)> BoundValues { get; }
-
     private Dictionary<ulong, ulong> BoundReferences
-        => field ??= BoundValues.GroupBy(b => b.Value.Value).ToDictionary(g => g.Key, g => g.MinBy(b => b.Value.Position).Key);
+        => field ??= Repository.BoundValues
+                               .GroupBy(b => b.Value.Value)
+                               .ToDictionary(g => g.Key, g => g.MinBy(b => b.Value.Position).Key);
 
     private int[] StageParents { get; }
 
@@ -170,8 +108,6 @@ public sealed partial class TraceTree : IMemoryNameLookup
     private ConcurrentDictionary<string, IReadOnlyList<string>> RuleClasses { get; } = new();
 
     private ConcurrentDictionary<(string ClassName, int Root), HashSet<string>> DefaultFields { get; } = new();
-
-    private ConcurrentDictionary<(int Block, int Offset), TracePosition> FirstWrites { get; } = new();
 
     private ConcurrentDictionary<string, List<(string Field, string Function)>> CallFields { get; } = new();
 
@@ -189,35 +125,10 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     private TraceTreeDefinition? CacheDefinition { get; set; }
 
-    internal static TraceTree Build(MemoryHistoryStore store,
+    internal static TraceTree Build(ITraceRepository repository,
                                     TraceStage compile,
                                     IReadOnlyList<TraceStage> stages,
-                                    IEnumerable<(ulong Address, string ClassName, uint Thread, TracePosition Position)> constructions,
-                                    Func<ulong, TracePosition, string?> getClass,
-                                    IReadOnlyDictionary<ulong, ulong>? references = null,
-                                    Func<ulong, string?>? getSymbol = null,
-                                    TraceCompilation? compilation = null,
-                                    IReadOnlyDictionary<ulong, string>? names = null,
-                                    Func<uint, TracePosition, TracePosition, IReadOnlyList<TracePoint>>? getRows = null,
-                                    IReadOnlyList<(ulong Source, ulong Target, TracePosition Position, string? Label)>? fills = null,
-                                    IReadOnlyDictionary<ulong, (ulong Value, TracePosition Position)>? boundValues = null,
-                                    Func<ulong, TracePosition, string?>? getRecord = null,
-                                    Func<ulong, int, TracePosition, string?>? getBufferRecord = null,
-                                    IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
-                                    IReadOnlyDictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>?
-                                        iteratorWrappers = null,
-                                    Func<ulong, string?>? getHoBtName = null,
-                                    Func<int, string?>? getObjectName = null,
-                                    Func<ulong, int, string?>? getColumnName = null,
-                                    Func<ulong, List<(int Block, TraceSortPartType Type)>>? getSortPages = null,
-                                    Func<ulong, string?>? getStaticClass = null,
-                                    Func<ulong, int, TypeInfo?>? getKeyType = null,
-                                    Func<ulong, bool>? isCompressed = null,
-                                    TraceTreeDefinition? definition = null,
-                                    Func<ulong, string?>? getVtableClass = null,
-                                    List<TraceTreeLocal>? locals = null,
-                                    TraceTreeCallMap? calls = null,
-                                    Func<TraceSpan, GlobPattern, Func<TraceSpan, bool>, List<TracePageProbe>>? getProbes = null)
+                                    TraceTreeDefinition? definition = null)
     {
         var thread = compile.ThreadId;
 
@@ -244,7 +155,7 @@ public sealed partial class TraceTree : IMemoryNameLookup
         }
 
         var rowPoints = windowStages.Find(s => s.Role == TraceStageRole.Run) is { } runStage
-            ? getRows?.Invoke(thread, runStage.Span.From.Position, runStage.Span.To.Position) ?? []
+            ? repository.GetRowPoints(thread, runStage.Span.From.Position, runStage.Span.To.Position)
             : [];
 
         var rules = definition ?? TraceTreeDefinition.Default;
@@ -257,56 +168,25 @@ public sealed partial class TraceTree : IMemoryNameLookup
             }
         }
 
-        var inWindow = constructions.Where(c => c.Thread == thread && from <= c.Position && c.Position < to)
-                                    .Where(c => c.Position >= bindFrom || !rules.IsExecution(rules.GetNodeType(c.ClassName)))
+        var inWindow = repository.Constructions
+                                 .Where(c => c.Thread == thread && from <= c.Position && c.Position < to)
+                                 .Where(c => c.Position >= bindFrom || !rules.IsExecution(rules.GetNodeType(c.ClassName)))
                                     .OrderBy(c => c.Position)
                                     .ToList();
 
         var writes = new Dictionary<int, MemoryHistoryWrite>();
 
-        var objects = TraceTreeObjectReader.Read(store, inWindow, rules.GetNodeType, rules.IsExecution, writes);
+        var objects = TraceTreeObjectReader.Read(repository.MemoryHistory, inWindow, rules.GetNodeType, rules.IsExecution, writes);
 
         var changes = writes.Values
                             .Where(w => from <= w.Position && w.Position < to)
                             .GroupBy(w => (w.ReplayNodeIndex, w.CallIndex))
                             .Select(g => g.MinBy(w => w.Position))
-                            .Select(w => new TraceTreeChange(store.GetPoint(w.Index), w.ReplayNodeIndex, w.CallIndex))
+                            .Select(w => new TraceTreeChange(repository.MemoryHistory.GetPoint(w.Index), w.ReplayNodeIndex, w.CallIndex))
                             .OrderBy(c => c.Point.Position)
                             .ToList();
 
-        return new TraceTree(store,
-                             getClass,
-                             getSymbol ?? (_ => null),
-                             compilation ?? TraceCompilation.Empty,
-                             names ?? new Dictionary<ulong, string>(),
-                             fills ?? [],
-                             thread,
-                             from,
-                             to,
-                             windowStages,
-                             objects,
-                             changes,
-                             references ?? new Dictionary<ulong, ulong>(),
-                             boundValues ?? new Dictionary<ulong, (ulong Value, TracePosition Position)>(),
-                             rowPoints)
-        {
-            GetRecord = getRecord ?? ((_, _) => null),
-            GetBufferRecord = getBufferRecord ?? ((_, _, _) => null),
-            GetSpanProbes = getProbes ?? ((_, _, _) => []),
-            Writers = writers ?? [],
-            IteratorWrappers = iteratorWrappers ?? new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>(),
-            GetHoBtName = getHoBtName ?? (_ => null),
-            GetObjectName = getObjectName ?? (_ => null),
-            GetColumnName = getColumnName ?? ((_, _) => null),
-            GetSortPages = getSortPages ?? (_ => []),
-            GetStaticClass = getStaticClass ?? (_ => null),
-            GetKeyType = getKeyType ?? ((_, _) => null),
-            IsCompressed = isCompressed ?? (_ => false),
-            FixedDefinition = definition,
-            Locals = (locals ?? []).GroupBy(l => (l.Owner, l.Field)).ToDictionary(g => g.Key, g => g.OrderBy(l => l.From).ToArray()),
-            Calls = calls ?? TraceTreeCallMap.Empty,
-            GetVtableClassName = getVtableClass ?? (v => getSymbol?.Invoke(v) is { } symbol ? VtableResolver.GetClassName(symbol) : null)
-        };
+        return new TraceTree(repository, thread, from, to, windowStages, objects, changes, rowPoints) { FixedDefinition = definition };
     }
 
     public int GetStageParent(int stage) => StageParents[stage];
@@ -572,11 +452,6 @@ public sealed partial class TraceTree : IMemoryNameLookup
             : DefaultFields.GetOrAdd((className, root), [.. GetFieldChoices(className, root).Where(c => c.IsDefault).Select(c => c.Name)]);
     }
 
-    internal TracePosition GetFirstWrite(int block, int offset)
-        => FirstWrites.TryGetValue((block, offset), out var position)
-            ? position
-            : FirstWrites.GetOrAdd((block, offset), FindFirstWrite(block, offset));
-
     public TraceTreeTemplateFields GetTemplateFields(TraceTreeTemplateLayer templates, string className)
         => templates.IsEmpty
             ? TraceTreeTemplateFields.Empty
@@ -614,7 +489,9 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
         var classes = GetRuleClasses(className);
 
-        return Calls.GetStack(at).FindAll(c => address <= c.Instance && c.Instance < end && IsCallOn(c.ClassName, className, classes));
+        return Repository.CallMap
+                         .GetStack(at)
+                         .FindAll(c => address <= c.Instance && c.Instance < end && IsCallOn(c.ClassName, className, classes));
     }
 
     internal RowIdentifier? GetProbe(ulong address, string className, TracePosition at)
@@ -642,7 +519,7 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
         var classes = GetRuleClasses(className);
 
-        var calls = Calls.GetClassCalls(className, c => IsCallOn(c, className, classes));
+        var calls = Repository.CallMap.GetClassCalls(className, c => IsCallOn(c, className, classes));
 
         var next = SortedSearch.FirstAfter(calls, at, static c => c.Span.From.Position);
 
@@ -699,7 +576,7 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
         var keys = new HashSet<string>();
 
-        foreach (var nested in Calls.GetNestedCalls(from, to, c => IsCallOn(c, className, classes)))
+        foreach (var nested in Repository.CallMap.GetNestedCalls(from, to, c => IsCallOn(c, className, classes)))
         {
             var owner = nested.Count > 1 ? GetCallOwner(nested[^1]) : 0;
 
@@ -734,14 +611,14 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
         TracePosition? covered = null;
 
-        foreach (var call in Calls.GetClassCalls(className, c => IsCallOn(c, className, classes)))
+        foreach (var call in Repository.CallMap.GetClassCalls(className, c => IsCallOn(c, className, classes)))
         {
             if ((covered is { } end && call.Span.To.Position <= end) || !IsCallOnOwner(call, owner))
             {
                 continue;
             }
 
-            probes.AddRange(GetSpanProbes(call.Span, rule.Function, s => claims.Contains((s.ReplayNodeIndex, s.From.Position))));
+            probes.AddRange(Repository.GetProbes(call.Span, rule.Function, s => claims.Contains((s.ReplayNodeIndex, s.From.Position))));
 
             covered = call.Span.To.Position;
         }
@@ -751,7 +628,7 @@ public sealed partial class TraceTree : IMemoryNameLookup
 
     private HashSet<(int ReplayNodeIndex, TracePosition From)> GetProbeClaims(ulong owner, GlobPattern function)
         => [.. Definition.GetProbeClasses(function)
-                         .SelectMany(c => Calls.GetClassCalls(c, n => IsCallOn(n, c, GetRuleClasses(c))))
+                         .SelectMany(c => Repository.CallMap.GetClassCalls(c, n => IsCallOn(n, c, GetRuleClasses(c))))
                          .Where(c => !IsCallOnOwner(c, owner))
                          .Select(c => (c.Span.ReplayNodeIndex, c.Span.From.Position))];
 
@@ -780,12 +657,12 @@ public sealed partial class TraceTree : IMemoryNameLookup
             ? path
             : ObjectPaths.GetOrAdd((ownerPath, field), TraceTreeFields.GetObjectPath(ownerPath, field));
 
-    internal List<string> GetParameters(string function) => Calls.GetParameters(function);
+    internal List<string> GetParameters(string function) => Repository.CallMap.GetParameters(function);
 
-    internal ulong GetReference(ulong value) => References.GetValueOrDefault(value);
+    internal ulong GetReference(ulong value) => Repository.References.GetValueOrDefault(value);
 
     internal ulong GetBoundValue(ulong reference, TracePosition at)
-        => BoundValues.TryGetValue(reference, out var bound)
+        => Repository.BoundValues.TryGetValue(reference, out var bound)
            && Store.GetBlock(bound.Value, bound.Position) is >= 0 and var block
            && Store.GetBlock(bound.Value, at) == block
             ? bound.Value
@@ -794,13 +671,13 @@ public sealed partial class TraceTree : IMemoryNameLookup
     internal ulong GetBoundReference(ulong value, TracePosition at)
         => BoundReferences.TryGetValue(value, out var reference) && GetBoundValue(reference, at) == value ? reference : 0;
 
-    internal string? GetName(ulong address) => Names.GetValueOrDefault(address);
+    internal string? GetName(ulong address) => Repository.CallNames.GetValueOrDefault(address);
 
-    string? IMemoryNameLookup.GetHoBtName(ulong hobtId) => GetHoBtName(hobtId);
+    string? IMemoryNameLookup.GetHoBtName(ulong hobtId) => Repository.GetHoBtName(hobtId);
 
-    string? IMemoryNameLookup.GetObjectName(int objectId) => GetObjectName(objectId);
+    string? IMemoryNameLookup.GetObjectName(int objectId) => Repository.GetObjectName(objectId);
 
-    internal string? GetVtableClass(ulong vtable) => VtableClasses.GetOrAdd(vtable, GetVtableClassName);
+    internal string? GetVtableClass(ulong vtable) => VtableClasses.GetOrAdd(vtable, static (v, r) => r.GetVtableClass(v), Repository);
 
     internal bool IsWrittenBy(ulong target, string writerClass)
         => WrittenTargets.TryGetValue((target, writerClass), out var isWritten)
@@ -874,34 +751,16 @@ public sealed partial class TraceTree : IMemoryNameLookup
     private string? FindCallFunction(string className, string field) => GetCallFields(className).Find(c => c.Field == field).Function;
 
     private bool FindWrittenBy(ulong target, string writerClass)
-        => Writers.Where(w => w.Target == target)
+        => Repository.Writers.Where(w => w.Target == target)
                   .DistinctBy(w => w.Writer)
-                  .Any(w => GetClass(w.Writer, w.Position) is { } className
+                  .Any(w => Repository.GetClass(w.Writer, w.Position) is { } className
                             && writerClass.Split(',').Any(c => Store.Layout.IsClass(className, c)));
-
-    private TracePosition FindFirstWrite(int block, int offset)
-    {
-        var found = TracePosition.Unknown;
-
-        foreach (var write in Store.GetWrites(block))
-        {
-            if (write.Type != MemoryHistoryAccessType.Read
-                && write.Offset <= offset
-                && offset < write.Offset + write.Length
-                && (!found.IsKnown || write.Position < found))
-            {
-                found = write.Position;
-            }
-        }
-
-        return found;
-    }
 
     private List<(string Field, string Function)> ReadCallFields(IReadOnlyList<string> classes)
     {
         var names = new HashSet<string>();
 
-        return [.. classes.SelectMany(Calls.GetMethods)
+        return [.. classes.SelectMany(Repository.CallMap.GetMethods)
                           .Distinct()
                           .Select(f => (Field: Definition.GetCallField(classes, f) ?? Definition.GetCallerCallField(f) ?? GetMethodName(f),
                                         Function: f))
@@ -924,7 +783,7 @@ public sealed partial class TraceTree : IMemoryNameLookup
     {
         var properties = Definition.GetProperties([function]).ToHashSet();
 
-        return [.. Calls.GetParameters(function)
+        return [.. Repository.CallMap.GetParameters(function)
                         .Select(p => (Parameter: p, Name: GetParameterName(function, p)))
                         .Select(p => (p.Parameter, new TraceTreeFieldChoice(p.Name, properties.Contains(p.Name))))];
     }

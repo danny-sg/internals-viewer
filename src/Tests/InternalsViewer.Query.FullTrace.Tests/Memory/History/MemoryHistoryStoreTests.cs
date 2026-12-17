@@ -63,6 +63,59 @@ public class MemoryHistoryStoreTests
         Assert.Equal(read.Select(r => (r.Position, Describe(r.Item2))), values.Select(v => (v.Position, Describe(v.Value))));
     }
 
+    [Fact]
+    public void Changes_After_A_Position_Run_Forward_From_The_First_Write_That_Changes_The_Byte()
+    {
+        var store = BuildChanges();
+
+        var block = GetBlock(store, Owned);
+
+        Assert.Equal([At(20), At(40)], store.GetChanges(block, 5, 1, At(15), true).Select(c => c.Position));
+
+        Assert.Empty(store.GetChanges(block, 5, 1, At(40), true));
+    }
+
+    [Fact]
+    public void Changes_Before_A_Position_Run_Backward_From_The_Last_Write_That_Changed_The_Byte()
+    {
+        var store = BuildChanges();
+
+        var block = GetBlock(store, Owned);
+
+        Assert.Equal([At(40), At(20)], store.GetChanges(block, 5, 1, At(60), false).Select(c => c.Position));
+
+        Assert.Empty(store.GetChanges(block, 5, 1, At(20), false));
+    }
+
+    [Fact]
+    public void Writes_That_Miss_The_Byte_Are_Not_Changes_To_It()
+    {
+        var store = BuildChanges();
+
+        Assert.Equal([At(60)], store.GetChanges(GetBlock(store, Owned), 13, 1, At(1), true).Select(c => c.Position));
+    }
+
+    [Fact]
+    public void Initialising_Writes_Are_Not_Changes()
+    {
+        var store = BuildChanges();
+
+        var block = GetBlock(store, Owned);
+
+        Assert.Empty(store.GetChanges(block, 0, 1, At(1), true));
+
+        Assert.Empty(store.GetChanges(block, 9, 1, At(1), true));
+    }
+
+    private static MemoryHistoryStore BuildChanges()
+        => Build([Block(Owned, 0x10)],
+                 [(10, Owned, [1, 1, 1, 1, 1, 1, 1, 1]),
+                  (20, Owned + 4, [2, 2]),
+                  (30, Owned + 8, [3, 3, 3, 3]),
+                  (40, Owned + 5, [4]),
+                  (50, Owned + 12, [5, 5, 5, 5]),
+                  (60, Owned + 12, [6, 6, 6, 6])]);
+
     private static byte[]? ReadValue(MemoryHistoryStore store, ulong address, int length, TracePosition position)
     {
         var value = new byte[length];

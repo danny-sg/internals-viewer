@@ -1,9 +1,9 @@
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Helpers;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.Allocation;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Replay.Hooks.Enums;
 using InternalsViewer.Query.FullTrace.Replay.Hooks.Interfaces;
 
@@ -56,13 +56,13 @@ internal sealed class TransactionLockHook(AddressTable<PoolFunction> functions, 
         }
 
         if (call.Arguments.Length <= RequestArgument
-            || !replay.TryRead(call.Arguments[RequestArgument] + (ulong)layout.TransactionField.Offset, out ulong transaction)
+            || !replay.TryRead(call.Arguments[RequestArgument], layout.TransactionField, out ulong transaction)
             || transaction < TraceAddress.MinimumAddress)
         {
             return;
         }
 
-        ulong? last = replay.TryRead(transaction + (ulong)layout.LastLockOwnerField.Offset, out ulong value) ? value : null;
+        ulong? last = replay.TryRead(transaction, layout.LastLockOwnerField, out ulong value) ? value : null;
 
         Starts[(call.Thread, call.CallId)] = new CallStart(call.Position, transaction, last);
     }
@@ -89,7 +89,7 @@ internal sealed class TransactionLockHook(AddressTable<PoolFunction> functions, 
         }
 
         if (!Starts.Remove((call.Thread, call.CallId), out var start)
-            || !replay.TryRead(start.Transaction + (ulong)layout.LastLockOwnerField.Offset, out ulong last)
+            || !replay.TryRead(start.Transaction, layout.LastLockOwnerField, out ulong last)
             || last == start.LastLockOwner
             || last < TraceAddress.MinimumAddress
             || !functions.TryGetValue(call.FunctionAddress, out var function))
@@ -117,9 +117,9 @@ internal sealed class TransactionLockHook(AddressTable<PoolFunction> functions, 
                                 EngineLayout.TransactionLockLayout layout,
                                 ITraceReplay replay)
     {
-        if (!replay.TryRead(owner + (ulong)layout.LockField.Offset, out ulong address)
+        if (!replay.TryRead(owner, layout.LockField, out ulong address)
             || address < TraceAddress.MinimumAddress
-            || !replay.TryRead(address + (ulong)layout.GrantedOwnerField.Offset, out ulong grantedOwner)
+            || !replay.TryRead(address, layout.GrantedOwnerField, out ulong grantedOwner)
             || grantedOwner != owner)
         {
             return;
@@ -144,7 +144,7 @@ internal sealed class TransactionLockHook(AddressTable<PoolFunction> functions, 
 
         var owner = call.Arguments[OwnerArgument];
 
-        ulong? lockAddress = replay.TryRead(owner + (ulong)layout.LockField.Offset, out ulong value) ? value : null;
+        ulong? lockAddress = replay.TryRead(owner, layout.LockField, out ulong value) ? value : null;
 
         Releases[(call.Thread, call.CallId)] = new ReleaseStart(owner, lockAddress);
     }
@@ -154,7 +154,7 @@ internal sealed class TransactionLockHook(AddressTable<PoolFunction> functions, 
         End(Owners, OpenOwners, release.Owner, position);
 
         if (release.Lock is { } lockAddress
-            && replay.TryRead(lockAddress + (ulong)layout.GrantedOwnerField.Offset, out ulong grantedOwner)
+            && replay.TryRead(lockAddress, layout.GrantedOwnerField, out ulong grantedOwner)
             && grantedOwner == 0)
         {
             End(Locks, OpenLocks, lockAddress, position);

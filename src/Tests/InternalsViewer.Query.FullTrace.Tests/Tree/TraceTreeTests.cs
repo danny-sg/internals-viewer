@@ -795,11 +795,13 @@ public class TraceTreeTests
                            (5, Expression + 0x10, BitConverter.GetBytes(Constant)),
                            (20, Expression + 0x40, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Constant ? "TestConstant" : null,
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => a == Constant ? "TestConstant" : null,
                                    definition: Rules("Type|TestTyped|Type|Type Details", "Field|TestConstant|Value|Variant"));
 
         var node = GetNode(tree.GetSnapshot(At(10)), Expression);
@@ -821,11 +823,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Identifier] = "TestIdentifier", [Column] = "TestTextReference" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         var node = GetNode(tree.GetSnapshot(At(10)), Expression);
@@ -854,11 +858,13 @@ public class TraceTreeTests
             [QualifiedName] = "TestName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         Assert.Equal("Expr1002", GetNode(tree.GetSnapshot(At(10)), Expression).Value);
@@ -885,11 +891,13 @@ public class TraceTreeTests
             [ObjectName] = "TestObjectName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -921,11 +929,13 @@ public class TraceTreeTests
             [QualifiedName] = "TestName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -961,11 +971,13 @@ public class TraceTreeTests
             [ObjectName] = "TestObjectName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -995,11 +1007,13 @@ public class TraceTreeTests
             [ObjectName] = "TestObjectName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         Assert.Equal("HeapTable", tree.GetSnapshot(At(10)).Nodes.Single(n => n.Address == Table).Value);
@@ -1023,11 +1037,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Identifier] = "TestIdentifier", [Column] = "TestTextReference" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -1049,12 +1065,14 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Column] = "TestReference" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "TestValue", 150)],
+                                       References = new Dictionary<ulong, ulong> { [Compiled] = Column }
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Compiled, "TestValue", 150)],
-                                   (a, _) => classes.GetValueOrDefault(a),
-                                   new Dictionary<ulong, ulong> { [Compiled] = Column },
                                    definition: Rules());
 
         var snapshot = tree.GetSnapshot(At(155));
@@ -1080,17 +1098,19 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Column] = "TestReference", [RuntimeValue] = "TestSwitch", [Name] = "TestReference" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "TestValue", 150)],
+                                       References = new Dictionary<ulong, ulong> { [Compiled] = Column },
+                                       BoundValues = new Dictionary<ulong, (ulong, TracePosition)>
+                                       {
+                                           [Column] = (RuntimeValue, At(170)),
+                                           [Name] = (Compiled, At(150))
+                                       }
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Compiled, "TestValue", 150)],
-                                   (a, _) => classes.GetValueOrDefault(a),
-                                   new Dictionary<ulong, ulong> { [Compiled] = Column },
-                                   boundValues: new Dictionary<ulong, (ulong, TracePosition)>
-                                   {
-                                       [Column] = (RuntimeValue, At(170)),
-                                       [Name] = (Compiled, At(150))
-                                   },
                                    definition: Rules("Field|TestSwitch|Input|Link"));
 
         var snapshot = tree.GetSnapshot(At(155));
@@ -1113,11 +1133,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Column] = "TestReference" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "TestValue", 150)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Compiled, "TestValue", 150)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules());
 
         var snapshot = tree.GetSnapshot(At(155));
@@ -1144,11 +1166,13 @@ public class TraceTreeTests
             [Range] = "TestPlanObject"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules());
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -1183,11 +1207,13 @@ public class TraceTreeTests
             [Range] = "TestIndex"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules("Embed|TestMetadata",
                                                      "Value|TestMetadata|Name",
                                                      "Embed|TestIndex",
@@ -1239,11 +1265,13 @@ public class TraceTreeTests
             [ObjectName] = "TestName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. ReferenceRules,
                                                       "Embed|TestColumnList",
                                                       "Value|TestColumnList|Columns",
@@ -1278,11 +1306,13 @@ public class TraceTreeTests
             [QualifiedName] = "TestName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -1315,11 +1345,13 @@ public class TraceTreeTests
             [QualifiedName] = "TestName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ReferenceRules));
 
         var column = tree.GetSnapshot(At(10)).Nodes.Single(n => n.Address == Column);
@@ -1351,11 +1383,13 @@ public class TraceTreeTests
             [QualifiedName] = "TestName"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "CEsComp", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Compiled, "CEsComp", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. ReferenceRules,
                                                       "Node|CEsComp|Compiled Expression|",
                                                       "Interface|TestOperand|TestOwnedReference|TestOwnedReference|Interface|Owner",
@@ -1391,12 +1425,14 @@ public class TraceTreeTests
                            (5, Constant, BitConverter.GetBytes(PrimaryVtable)),
                            (40, Compiled, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Constant ? "TestOperand" : null,
+                                       GetSymbolText = a => a == LoadHandler ? "TestOperand::Load" : null,
+                                       Constructions = [Construct(Compiled, "CEsComp", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Compiled, "CEsComp", 3)],
-                                   (a, _) => a == Constant ? "TestOperand" : null,
-                                   getSymbol: a => a == LoadHandler ? "TestOperand::Load" : null,
                                    definition: Rules([.. isEmbedded ? ["Field|CXCodeInst|Operands|Embed"] : Array.Empty<string>(),
                                                       "Node|CEsComp|Compiled Expression|",
                                                       "Embed|CXCodeInst",
@@ -1434,12 +1470,14 @@ public class TraceTreeTests
                            (5, Constant + 0x40, BitConverter.GetBytes(0xA0004UL)),
                            (40, Compiled, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Constant ? "TestConstantValue" : null,
+                                       GetSymbolText = a => a == LoadHandler ? "TestConstantValue::Load" : null,
+                                       Constructions = [Construct(Compiled, "CEsComp", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Compiled, "CEsComp", 3)],
-                                   (a, _) => a == Constant ? "TestConstantValue" : null,
-                                   getSymbol: a => a == LoadHandler ? "TestConstantValue::Load" : null,
                                    definition: Rules("Node|CEsComp|Compiled Expression|",
                                                      "Embed|CXCodeInst",
                                                      "Embed|TestConstantValue",
@@ -1527,13 +1565,15 @@ public class TraceTreeTests
                            (160, Top + 0x0C, [2]),
                            (160, Compiled + 0x20, [2])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Top ? "TestPlanObject" : null,
+                                       Constructions = [Construct(Top, "TestPlanObject", 50),
+                                                        Construct(Compiled, "CEsComp", 50),
+                                                        Construct(Iterator, "TestIterator", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Top, "TestPlanObject", 50),
-                                    Construct(Compiled, "CEsComp", 50),
-                                    Construct(Iterator, "TestIterator", 140)],
-                                   (a, _) => a == Top ? "TestPlanObject" : null,
                                    definition: Rules(RunStageRules));
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -1554,13 +1594,15 @@ public class TraceTreeTests
                                    [(150, Compiled + 0x18, 8), (250, Expression + 0x18, 8)],
                                    Memory.History.MemoryHistoryStoreHelper.Calls((1, 300)));
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Top ? "TestPlanObject" : null,
+                                       Constructions = [Construct(Top, "TestPlanObject", 50),
+                                                        Construct(Compiled, "CEsComp", 50),
+                                                        Construct(Expression, "CEsComp", 50)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Top, "TestPlanObject", 50),
-                                    Construct(Compiled, "CEsComp", 50),
-                                    Construct(Expression, "CEsComp", 50)],
-                                   (a, _) => a == Top ? "TestPlanObject" : null,
                                    definition: Rules(RunStageRules));
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -1596,11 +1638,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Statement] = "TestStatement", [Executor] = "CEsExec" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ExecutionRules));
 
         Assert.True(Contains(tree.GetSnapshot(At(160), 1), Compiled));
@@ -1624,11 +1668,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Statement] = "TestStatement", [Executor] = "CEsExec" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ExecutionRules));
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -1650,11 +1696,9 @@ public class TraceTreeTests
 
         var compile = Stage("Compilation", 50, 100, TraceStageRole.Compilation);
 
-        var tree = TraceTree.Build(Build([], []),
+        var tree = TraceTree.Build(new FakeTraceRepository(Build([], [])) { Constructions = [] },
                                    compile,
                                    [parse, compile],
-                                   [],
-                                   (_, _) => null,
                                    definition: Rules("Section|Tokenization|Parse"));
 
         var names = string.Join(", ", tree.Stages.Select(s => s.Name));
@@ -1679,11 +1723,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Operator] = "TestQuerySpecification", [OtherOperator] = "TestConstantOperator" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Expression, "TestExpression", 3), Construct(Child, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3), Construct(Child, "TestExpression", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules("Role|TestQuerySpecification|3|Top", "Text|Expression|{Name}|{Role}"));
 
         var top = tree.GetSnapshot(At(10)).Nodes.Single(n => n.Address == Child);
@@ -1699,11 +1745,13 @@ public class TraceTreeTests
                            (5, Expression + 0x10, BitConverter.GetBytes(Operator)),
                            (20, Expression + 0x40, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Operator ? "TestComparison" : null,
+                                       Constructions = [Construct(Expression, "TestExpression", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Expression, "TestExpression", 3)],
-                                   (a, _) => a == Operator ? "TestComparison" : null,
                                    definition: Rules("Text|Expression|{Name}|{Operation}"));
 
         var node = GetNode(tree.GetSnapshot(At(10)), Expression);
@@ -1717,11 +1765,13 @@ public class TraceTreeTests
         var store = Build([Block(Top, 0xB0, 1), Block(Iterator, 0xE8, 140)],
                           [(50, Top + 0x0C, [1]), (150, Iterator + 0x10, BitConverter.GetBytes(Top)), (160, Top + 0x0C, [2])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Top ? "TestPlanObject" : null,
+                                       Constructions = [Construct(Top, "TestPlanObject", 50), Construct(Iterator, "TestIterator", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Top, "TestPlanObject", 50), Construct(Iterator, "TestIterator", 140)],
-                                   (a, _) => a == Top ? "TestPlanObject" : null,
                                    definition: Rules("Parent|Iterator|Plan Object|Iterator"));
 
         var iterator = GetNode(tree.GetSnapshot(At(160)), Iterator);
@@ -1737,12 +1787,13 @@ public class TraceTreeTests
                            (150, Wrapped, BitConverter.GetBytes(Iterator)),
                            (150, Iterator + 0x20, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Wrapper, "TestProfile", 140), Construct(Iterator, "TestIterator", 140)],
+                                       Fills = [(Iterator + 0x10, Wrapper, At(170), null)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Wrapper, "TestProfile", 140), Construct(Iterator, "TestIterator", 140)],
-                                   (_, _) => null,
-                                   fills: [(Iterator + 0x10, Wrapper, At(170), null)],
                                    definition: Rules([.. RunStageRules, .. ProfileRules]));
 
         bool IsFilled(ulong position)
@@ -1899,11 +1950,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Value] = "TestClientRow" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. ExecutionRules, .. ClientRowRules]));
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -1939,11 +1992,13 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ExecutionRules));
 
         var snapshot = tree.GetSnapshot(At(160), 2);
@@ -1998,11 +2053,13 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Statement, "TestStatement", 110)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ExecutionRules));
 
         var snapshot = tree.GetSnapshot(At(160), 2);
@@ -2041,13 +2098,15 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "CEsComp", 50),
+                                                        Construct(Prepared, "TestOtherStatement", 100),
+                                                        Construct(Statement, "TestStatement", 110)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Compiled, "CEsComp", 50),
-                                    Construct(Prepared, "TestOtherStatement", 100),
-                                    Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ExecutionRules));
 
         var nodes = tree.GetSnapshot(At(160), 2).Nodes;
@@ -2081,11 +2140,13 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Statement, "TestStatement", 110), Construct(Scan, "TestQueryScan", 140)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Statement, "TestStatement", 110), Construct(Scan, "TestQueryScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ExecutionRules));
 
         var nodes = tree.GetSnapshot(At(160), 2).Nodes;
@@ -2117,11 +2178,13 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Statement, "TestStatement", 110)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ExecutionRules));
 
         var nodes = tree.GetSnapshot(At(160), 2).Nodes;
@@ -2182,15 +2245,17 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Statement, "TestStatement", 110),
+                                                        Construct(Scan, "TestQueryScan", 140),
+                                                        Construct(Iterator, "TestFetchScan", 140),
+                                                        Construct(Rowset, "TestRowset", 140),
+                                                        Construct(Session, "TestIndexSession", 140)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Statement, "TestStatement", 110),
-                                    Construct(Scan, "TestQueryScan", 140),
-                                    Construct(Iterator, "TestFetchScan", 140),
-                                    Construct(Rowset, "TestRowset", 140),
-                                    Construct(Session, "TestIndexSession", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. ExecutionRules, .. FetchRules, .. IndexRules]));
 
         var nodes = tree.GetSnapshot(At(165), 2).Nodes;
@@ -2332,13 +2397,15 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Statement, "TestStatement", 110),
+                                                        Construct(Scan, "TestQueryScan", 140),
+                                                        Construct(Iterator, "TestTop", 140)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Statement, "TestStatement", 110),
-                                    Construct(Scan, "TestQueryScan", 140),
-                                    Construct(Iterator, "TestTop", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. ExecutionRules, .. TopRules]));
 
         var top = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Address == Iterator);
@@ -2377,14 +2444,16 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
+                                       Writers = isLatest
+                                                     ? [(Executor, Column, At(160)), (ClientRow, Column, At(175))]
+                                                     : [(ClientRow, Column, At(160)), (Executor, Column, At(175))]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
-                                   writers: isLatest
-                                                ? [(Executor, Column, At(160)), (ClientRow, Column, At(175))]
-                                                : [(ClientRow, Column, At(160)), (Executor, Column, At(175))],
                                    definition: Rules(ExecutionRules));
 
         var snapshot = tree.GetSnapshot(At(160), 2);
@@ -2420,12 +2489,14 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
+                                       Writers = [(ClientRow, Column, At(160))]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
-                                   writers: [(ClientRow, Column, At(160))],
                                    definition: Rules(ExecutionRules));
 
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
@@ -2453,11 +2524,12 @@ public class TraceTreeTests
                            (150, Wrapped, BitConverter.GetBytes(Iterator)),
                            (150, Iterator + 0x20, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Wrapper, "TestProfile", 140), Construct(Iterator, "TestTop", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Wrapper, "TestProfile", 140), Construct(Iterator, "TestTop", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules, .. ProfileRules]));
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -2482,13 +2554,14 @@ public class TraceTreeTests
                            (150, Children, BitConverter.GetBytes(Child)),
                            (150, Child + 0x20, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Wrapper, "TestProfile", 140),
+                                                        Construct(Iterator, "TestTop", 140),
+                                                        Construct(Child, "TestTop", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Wrapper, "TestProfile", 140),
-                                    Construct(Iterator, "TestTop", 140),
-                                    Construct(Child, "TestTop", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules, .. ProfileRules]));
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -2521,13 +2594,15 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Top] = "TestPlanObject", [Range] = "TestOtherPlanObject" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Wrapper, "TestProfile", 140),
+                                                        Construct(Iterator, "TestTop", 140),
+                                                        Construct(Child, "TestProfile", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Wrapper, "TestProfile", 140),
-                                    Construct(Iterator, "TestTop", 140),
-                                    Construct(Child, "TestProfile", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules,
                                                       .. ProfileRules,
                                                       "Field|TestIterator|Plan Object|Optional,Container"]));
@@ -2576,11 +2651,13 @@ public class TraceTreeTests
                            (155, Iterator + 0x78, BitConverter.GetBytes(100L)),
                            (160, Compiled + 0x20, [2])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Executor ? "CEsExec" : null,
+                                       Constructions = [Construct(Iterator, "TestTop", 140), Construct(Compiled, "CEsComp", 50)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestTop", 140), Construct(Compiled, "CEsComp", 50)],
-                                   (a, _) => a == Executor ? "CEsExec" : null,
                                    definition: Rules([.. RunStageRules, .. ExecutorRules, .. TopRules]));
 
         var before = tree.GetSnapshot(At(152));
@@ -2607,17 +2684,18 @@ public class TraceTreeTests
 
         (TracePosition From, TracePosition To) asked = default;
 
-        var tree = TraceTree.Build(Build([], []),
+        var tree = TraceTree.Build(new FakeTraceRepository(Build([], []))
+                                   {
+                                       GetRowPoints = (_, from, to) =>
+                                       {
+                                           asked = (from, to);
+
+                                           return [new TracePoint(At(175), 0), new TracePoint(At(185), 0)];
+                                       },
+                                       Constructions = []
+                                   },
                                    Compile,
                                    stages,
-                                   [],
-                                   (_, _) => null,
-                                   getRows: (_, from, to) =>
-                                   {
-                                       asked = (from, to);
-
-                                       return [new TracePoint(At(175), 0), new TracePoint(At(185), 0)];
-                                   },
                                    definition: Rules(RunStageRules));
 
         Assert.Equal((At(175), At(160), At(250), 2),
@@ -2672,13 +2750,15 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Statement, "TestStatement", 110),
+                                                        Construct(Scan, "TestQueryScan", 140),
+                                                        Construct(Replacement, "TestQueryScan", 140)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Statement, "TestStatement", 110),
-                                    Construct(Scan, "TestQueryScan", 140),
-                                    Construct(Replacement, "TestQueryScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(ExecutionRules));
 
         TraceTreeSnapshotNode GetScan(ulong at) => tree.GetSnapshot(At(at), 2).Nodes.Single(n => n.Field == "Query Scan");
@@ -2875,11 +2955,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Holder] = "TestHolder", [Reader] = "TestReader" };
 
-        var snapshot = TraceTree.Build(store,
+        var snapshot = TraceTree.Build(new FakeTraceRepository(store)
+                                       {
+                                           GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                           Constructions = [Construct(Holder, "TestHolder", 3), Construct(Reader, "TestReader", 3)]
+                                       },
                                        Compile,
                                        [Compile],
-                                       [Construct(Holder, "TestHolder", 3), Construct(Reader, "TestReader", 3)],
-                                       (a, _) => classes.GetValueOrDefault(a),
                                        definition: Rules("Node|TestHolder|Plan Object|",
                                                          "Node|TestReader|Plan Object|",
                                                          "Field|TestHolder|Counter|On,Embed",
@@ -2917,11 +2999,13 @@ public class TraceTreeTests
 
         string[] corner = isCorner ? ["Bottom Right|TestTarget"] : [];
 
-        var snapshot = TraceTree.Build(store,
+        var snapshot = TraceTree.Build(new FakeTraceRepository(store)
+                                       {
+                                           GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                           Constructions = [Construct(Holder, "TestHolder", 3)]
+                                       },
                                        Compile,
                                        [Compile],
-                                       [Construct(Holder, "TestHolder", 3)],
-                                       (a, _) => classes.GetValueOrDefault(a),
                                        definition: Rules(["Node|TestHolder|Plan Object|", "Field|TestHolder|Target|On", .. corner]))
                                 .GetSnapshot(At(10));
 
@@ -3023,12 +3107,13 @@ public class TraceTreeTests
                            (5, GetInstruction(4), GetCode(0)),
                            (40, Compiled + 0x20, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetSymbolText = a => a == LoadHandler ? "GetData" : a == ContainsHandler ? "BlContainsStrStr" : null,
+                                       Constructions = [Construct(Compiled, "CEsComp", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Compiled, "CEsComp", 3)],
-                                   (_, _) => null,
-                                   getSymbol: a => a == LoadHandler ? "GetData" : a == ContainsHandler ? "BlContainsStrStr" : null,
                                    definition: Rules([.. ProgramRules, "Arguments|BlContainsStrStr|String,Pattern,Escape"]));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -3092,12 +3177,13 @@ public class TraceTreeTests
             [ContainsHandler] = "BranchPopXcXcBl"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetSymbolText = symbols.GetValueOrDefault,
+                                   Constructions = [Construct(Compiled, "CEsComp", 3)]
+                               },
                                Compile,
                                [Compile],
-                               [Construct(Compiled, "CEsComp", 3)],
-                               (_, _) => null,
-                               getSymbol: symbols.GetValueOrDefault,
                                definition: Rules([.. ProgramRules, "No Result|CXCodeInst|Handler|Branch*"]));
     }
 
@@ -3166,11 +3252,13 @@ public class TraceTreeTests
                            (161, Range, BitConverter.GetBytes(Stack)),
                            (162, Range + 0x08, BitConverter.GetBytes(Stack))]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Range ? "TestRange" : null,
+                                       Constructions = [Construct(Value, "TestKeyFetch", 150)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Value, "TestKeyFetch", 150)],
-                                   (a, _) => a == Range ? "TestRange" : null,
                                    definition: Rules(RangeRules));
 
         var (during, after) = (tree.GetSnapshot(At(165)), tree.GetSnapshot(At(180)));
@@ -3238,11 +3326,13 @@ public class TraceTreeTests
                           timeline,
                           stack: stack);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Range ? "TestRange" : null,
+                                       Constructions = [Construct(Value, "TestKeyFetch", 150)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Value, "TestKeyFetch", 150)],
-                                   (a, _) => a == Range ? "TestRange" : null,
                                    definition: Rules(RangeRules));
 
         string GetKey(ulong position)
@@ -3257,11 +3347,13 @@ public class TraceTreeTests
         var store = Build([Block(Value, 0x90, 150), Block(Range, 0x28, 150)],
                           [(150, Value + 0x78, BitConverter.GetBytes(Range)), (161, Range, new byte[16])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Range ? "TestRange" : null,
+                                       Constructions = [Construct(Value, "TestKeyFetch", 150)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Value, "TestKeyFetch", 150)],
-                                   (a, _) => a == Range ? "TestRange" : null,
                                    definition: Rules(RangeRules));
 
         var range = tree.GetSnapshot(At(165)).Nodes.Single(n => n.Address == Range);
@@ -3286,11 +3378,14 @@ public class TraceTreeTests
                            (150, Inputs, BitConverter.GetBytes(Constant)),
                            (155, Constant, GetVariant(0x34, 5000))]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Table ? "TestParameterTable" : a == Constant ? "CXVariant" : null,
+                                       Constructions = [Construct(Iterator, "TestParameterScan", 140),
+                                                        Construct(Value, "TestParameter", 150)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestParameterScan", 140), Construct(Value, "TestParameter", 150)],
-                                   (a, _) => a == Table ? "TestParameterTable" : a == Constant ? "CXVariant" : null,
                                    definition: Rules([.. RunStageRules, .. ParameterRules]));
 
         var parameter = tree.GetSnapshot(At(160), 2, ShowTestParameter).Nodes.Single(n => n.Address == Constant);
@@ -3309,11 +3404,9 @@ public class TraceTreeTests
                           [(150, Iterator + 0x1E0, GetVariant(0x68, 1)),
                            (170, Iterator + 0x1E0, GetVariant(0x68, 1, status: 0x03))]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store) { Constructions = [Construct(Iterator, "TestResultScan", 140)] },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestResultScan", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules, "Cached Value|CXVariant|Status||"]));
 
 
@@ -3347,11 +3440,13 @@ public class TraceTreeTests
                            (151, Columns, [0x34, 0x00, 0x02, 0x00]),
                            (151, Columns + 0x08, BitConverter.GetBytes(Reference + 0x18))]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Table ? "TestParameterTable" : a == Reference ? "TestParameterName" : null,
+                                       Constructions = [Construct(Value, "TestParameter", 150)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Value, "TestParameter", 150)],
-                                   (a, _) => a == Table ? "TestParameterTable" : a == Reference ? "TestParameterName" : null,
                                    definition: Rules(ParameterRules));
 
         var snapshot = tree.GetSnapshot(At(160));
@@ -3927,13 +4022,15 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "TestRowset", [Row] = "TestRow" };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetRecordText = (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null,
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                   Fills = [(Rowset + 0xB8, RowBuffer + VariantSize, At(155), null)]
+                               },
                                Compile,
                                isRun ? GetRunStages(150) : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               fills: [(Rowset + 0xB8, RowBuffer + VariantSize, At(155), null)],
-                               getRecord: (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null,
                                definition: Rules([.. RunStageRules, .. ScanRules, .. FetchRules]));
     }
 
@@ -3953,13 +4050,15 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "RowsetTopN" };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetRecordText = (a, p) => a == RecordAddress && p == At(155) ? SortRecord : null,
+                                   Constructions = [Construct(Iterator, "TestSortScan", 140)],
+                                   Fills = [(Rowset, RowBuffer, At(155), null)]
+                               },
                                Compile,
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestSortScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               fills: [(Rowset, RowBuffer, At(155), null)],
-                               getRecord: (a, p) => a == RecordAddress && p == At(155) ? SortRecord : null,
                                definition: Rules([.. RunStageRules, .. ScanRules, .. SortRules]));
     }
 
@@ -4011,13 +4110,15 @@ public class TraceTreeTests
             .. lowerPageAt is null ? [] : new[] { (GetBlock(store, LowerPage), TraceSortPartType.RecordPage) }
         ];
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetRecordText = (a, _) => a == RecordAddress && isRecordPageTracked ? SortRecord : null,
+                                   GetSortPages = i => i == Iterator ? pages : [],
+                                   Constructions = [Construct(Iterator, "TestSortScan", 140)]
+                               },
                                Compile,
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestSortScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               getRecord: (a, _) => a == RecordAddress && isRecordPageTracked ? SortRecord : null,
-                               getSortPages: i => i == Iterator ? pages : [],
                                definition: Rules([.. RunStageRules, .. SortRules]));
     }
 
@@ -4105,14 +4206,18 @@ public class TraceTreeTests
             ? [Construct(Top, "TestStatement", 110), Construct(Range, "TestQueryScan", 140)]
             : [];
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetSymbolText = a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
+                                   GetRecordText = (a, _) => a == RecordAddress ? SortRecord : null,
+                                   GetSortPages = i => i == Iterator ? pages : [],
+                                   Constructions = [Construct(Compiled, "CEsComp", 3),
+                                                    Construct(Iterator, "TestSortScan", 140),
+                                                    .. constructions]
+                               },
                                Compile,
                                stages,
-                               [Construct(Compiled, "CEsComp", 3), Construct(Iterator, "TestSortScan", 140), .. constructions],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               getSymbol: a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
-                               getRecord: (a, _) => a == RecordAddress ? SortRecord : null,
-                               getSortPages: i => i == Iterator ? pages : [],
                                definition: Rules([.. ExecutionRules,
                                                   .. SortRules,
                                                   "Field|TestSortRow|Bindings|Own,Container",
@@ -4202,12 +4307,14 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Statement] = "TestStatement", [Executor] = "CEsExec" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       GetSymbolText = v => v is PrimaryVtable or InterfaceVtable ? "CEsComp::`vftable'" : null,
+                                       Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
-                                   (a, _) => classes.GetValueOrDefault(a),
-                                   getSymbol: v => v is PrimaryVtable or InterfaceVtable ? "CEsComp::`vftable'" : null,
                                    definition: Rules());
 
         Assert.Equal("Program", GetNode(tree.GetSnapshot(At(160)), Compiled).Field);
@@ -4224,11 +4331,16 @@ public class TraceTreeTests
                            (150, Expression + 0x08, [1]),
                            (160, Statement + 0x0C, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, p) => a == Statement
+                                                                ? "TestStatement"
+                                                                : a == Expression && p >= At(140) ? "CEsExec" : null,
+                                       Constructions = [Construct(Expression, "TestExpression", 3),
+                                                        Construct(Statement, "TestStatement", 110)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Expression, "TestExpression", 3), Construct(Statement, "TestStatement", 110)],
-                                   (a, p) => a == Statement ? "TestStatement" : a == Expression && p >= At(140) ? "CEsExec" : null,
                                    definition: Rules());
 
         var executor = tree.GetSnapshot(At(160)).Nodes.Single(n => n.Field == "Output Executor");
@@ -4252,11 +4364,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "TestRowset", [Range] = "TestTablePlanObject", [ObjectName] = "TestAlias" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestRowsetScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestRowsetScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules,
                                                       "Field|TestRowsetScan|Rowset|On",
                                                       "Owner Name|TestRowset|Plan Object.Table Alias",
@@ -4468,15 +4582,17 @@ public class TraceTreeTests
             [Third] = "TestOperand"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetStaticClass = a => a == StaticValue ? "TestNull" : null,
+                                   Constructions = [Construct(Iterator, "TestSwitchScan", 140),
+                                                    Construct(Switch, "TestValueSwitch", 142),
+                                                    Construct(First, "TestOperand", 143),
+                                                    Construct(Third, "TestOperand", 144)]
+                               },
                                Compile,
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestSwitchScan", 140),
-                                Construct(Switch, "TestValueSwitch", 142),
-                                Construct(First, "TestOperand", 143),
-                                Construct(Third, "TestOperand", 144)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               getStaticClass: a => a == StaticValue ? "TestNull" : null,
                                definition: Rules([.. RunStageRules, .. SwitchRules]));
     }
 
@@ -4514,14 +4630,16 @@ public class TraceTreeTests
         string[] rules = [.. SwitchRules.Select(r => isEmbed ? r : r.Replace("|On,Embed", "|On", StringComparison.Ordinal)),
                           .. isNest ? ["Nest|TestValueSwitch"] : Array.Empty<string>()];
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestSwitchScan", 140),
+                                                    Construct(Switch, "TestValueSwitch", 142),
+                                                    Construct(First, "TestOperand", 143),
+                                                    Construct(Inner, "TestValueSwitch", 144)]
+                               },
                                Compile,
                                GetRunStages(),
-                               [Construct(Iterator, "TestSwitchScan", 140),
-                                Construct(Switch, "TestValueSwitch", 142),
-                                Construct(First, "TestOperand", 143),
-                                Construct(Inner, "TestValueSwitch", 144)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. RunStageRules, .. rules]));
     }
 
@@ -4539,11 +4657,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Owner] = "TestEmbedOwner", [Embedded] = "TestEmbedObject" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestEmbedScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestEmbedScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules("Field|TestEmbedOwner|Test Key|Embed"));
 
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
@@ -4580,11 +4700,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Owner] = "TestMemberOwner" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestMemberScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestMemberScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: isEmbedded ? Rules("Field|TestMemberOwner|Test Member|Embed") : Rules());
 
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
@@ -4640,11 +4762,13 @@ public class TraceTreeTests
             [SecondLeaf] = "TestPathLeaf"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestPathScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestPathScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules());
 
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>(),
@@ -4681,11 +4805,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "TestRowset", [Executor] = "CEsExec" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestRowsetScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestRowsetScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules());
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -4726,11 +4852,13 @@ public class TraceTreeTests
             [Lock] = "TestLock"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
         var snapshot = tree.GetSnapshot(At(160), 2);
@@ -4870,11 +4998,13 @@ public class TraceTreeTests
             [Owner] = "TestLockOwner"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                               },
                                Compile,
                                GetRunStages(),
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules, .. rules]));
     }
 
@@ -4906,11 +5036,13 @@ public class TraceTreeTests
             [Buffer] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
         var snapshot = tree.GetSnapshot(At(160), 2);
@@ -4960,11 +5092,13 @@ public class TraceTreeTests
             [Buffer] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
         var nodes = tree.GetSnapshot(At(160), 2).Nodes;
@@ -4999,11 +5133,13 @@ public class TraceTreeTests
             [Handle] = "TestPageHandle"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. FetchRules, .. HeapRules]));
 
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
@@ -5066,11 +5202,13 @@ public class TraceTreeTests
             [Handle] = "TestPageHandle"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. FetchRules, .. HeapRules]));
 
         var handle = tree.GetSnapshot(At(160), 1).Nodes.Single(n => n.Name == "TestPageHandle");
@@ -5112,11 +5250,13 @@ public class TraceTreeTests
             [Second] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. FetchRules, .. HeapRules]));
 
         var before = tree.GetSnapshot(At(160), 1).Nodes.Single(n => n.Name == "TestBuffer");
@@ -5162,11 +5302,13 @@ public class TraceTreeTests
             [IamBuffer] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
         var snapshot = tree.GetSnapshot(At(160), root);
@@ -5228,11 +5370,13 @@ public class TraceTreeTests
             [IamBuffer] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
         var snapshot = tree.GetSnapshot(At(160), root);
@@ -5411,11 +5555,13 @@ public class TraceTreeTests
             [IamBuffer] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
         var buffer = tree.GetSnapshot(At(180), 2).Nodes.Single(n => n.Address == IamBuffer);
@@ -5457,11 +5603,13 @@ public class TraceTreeTests
             [IamBuffer] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 125)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 125)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
         var start = tree.GetSnapshot(At(160), 2).Nodes;
@@ -5575,13 +5723,15 @@ public class TraceTreeTests
             [heapRow] = "TestHeapRow"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetBufferRecordText = (a, slot, _) => a == PageBuffer && slot == 3 ? "(1:100:3)" : null,
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                   Fills = isRun ? [(Rowset + 0xB8, RowBuffer + VariantSize, At(155), null)] : []
+                               },
                                Compile,
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               fills: isRun ? [(Rowset + 0xB8, RowBuffer + VariantSize, At(155), null)] : [],
-                               getBufferRecord: (a, slot, _) => a == PageBuffer && slot == 3 ? "(1:100:3)" : null,
                                definition: Rules([.. RunStageRules, .. ScanRules, .. FetchRules, .. HeapRules]));
     }
 
@@ -5795,13 +5945,17 @@ public class TraceTreeTests
             [LookupRow] = "TestIndexRow"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetRecordText = (a, _) => a == RecordAddress ? "(1:100:3)" : null,
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                   Fills = isScannerRowFetched
+                                               ? [(fillSource ?? Rowset + 0xB8, RowBuffer + VariantSize, At(155), null)]
+                                               : []
+                               },
                                Compile,
                                GetRunStages(),
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               fills: isScannerRowFetched ? [(fillSource ?? Rowset + 0xB8, RowBuffer + VariantSize, At(155), null)] : [],
-                               getRecord: (a, _) => a == RecordAddress ? "(1:100:3)" : null,
                                definition: Rules([.. RunStageRules, .. ScanRules, .. FetchRules, .. rules ?? IndexRules]));
     }
 
@@ -5832,11 +5986,13 @@ public class TraceTreeTests
             classes[Owner] = "TestLockOwner";
         }
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. FetchRules, .. HeapRules]));
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -5854,15 +6010,16 @@ public class TraceTreeTests
         var store = Build([Block(Operator, 0x180, 140), Block(Wrapped, 0xE8, 140)],
                           [(150, Operator + 0xA0, BitConverter.GetBytes(Wrapper))]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Operator, "TestQueryScan", 140), Construct(Wrapped, "TestIterator", 140)],
+                                       IteratorWrappers = new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>
+                                       {
+                                           [Wrapper] = (Wrapped, "TestProfile", At(140))
+                                       }
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Operator, "TestQueryScan", 140), Construct(Wrapped, "TestIterator", 140)],
-                                   (_, _) => null,
-                                   iteratorWrappers: new Dictionary<ulong, (ulong Iterator, string ClassName, TracePosition From)>
-                                   {
-                                       [Wrapper] = (Wrapped, "TestProfile", At(140))
-                                   },
                                    definition: Rules([.. RunStageRules, .. ProfileRules, "Field|TestQueryScan|Root Iterator|On"]));
 
         var snapshot = tree.GetSnapshot(At(160), 1);
@@ -5923,11 +6080,9 @@ public class TraceTreeTests
     {
         var store = Build([Block(Iterator, 0xE8, 140)], [(150, Iterator + 0x10, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store) { Constructions = [Construct(Iterator, "TestScan", 140)] },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestScan", 140)],
-                                   (_, _) => null,
                                    definition: Rules(BindingRules));
 
         var manager = tree.GetSnapshot(At(160), 1, ShowRowBindings).Nodes.Single(n => n.Field == "Prefetch Manager");
@@ -5998,11 +6153,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Operator] = "TestRowsetPlanObject", [Column] = "TestColumnValue" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestIterator", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestIterator", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. PlanObjectRules, "Field|TestRowsetPlanObject|Rowset Columns|Table"]));
 
         Dictionary<string, IReadOnlySet<string>> shown = new()
@@ -6039,13 +6196,11 @@ public class TraceTreeTests
     [Fact]
     public void In_The_Query_Run_A_Field_No_Line_Names_Is_Listed_But_Starts_Off()
     {
-        var tree = TraceTree.Build(Build([], []),
+        var tree = TraceTree.Build(new FakeTraceRepository(Build([], [])) { Constructions = [] },
                                    Compile,
                                    [Compile,
                                     Stage("Execution Setup", 120, 200, TraceStageRole.Execution),
                                     Stage("Query Run", 160, 190, TraceStageRole.Run, 1)],
-                                   [],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules, "Field|TestQueryScan|Root Iterator|On"]));
 
         var run = tree.Stages.ToList().FindIndex(s => s.Role == TraceStageRole.Run);
@@ -6075,11 +6230,9 @@ public class TraceTreeTests
     [Fact]
     public void A_Field_Skipped_In_A_Stage_Starts_On_In_Execution_Setup_And_Off_In_That_Stage()
     {
-        var tree = TraceTree.Build(Build([], []),
+        var tree = TraceTree.Build(new FakeTraceRepository(Build([], [])) { Constructions = [] },
                                    Compile,
                                    GetRunStages(),
-                                   [],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules, "Field|TestTop|Top Count Expression|Own,Skip:Query Run"]));
 
         bool? IsDefault(int root)
@@ -6091,7 +6244,10 @@ public class TraceTreeTests
     [Fact]
     public void A_Page_Scanner_Starts_With_Its_IAM_And_PFS_Pages_On_In_The_Run()
     {
-        var tree = TraceTree.Build(Build([], []), Compile, GetRunStages(), [], (_, _) => null, definition: Rules(HeapRules));
+        var tree = TraceTree.Build(new FakeTraceRepository(Build([], [])) { Constructions = [] },
+                                   Compile,
+                                   GetRunStages(),
+                                   definition: Rules(HeapRules));
 
         bool? IsDefault(string field)
             => tree.GetFieldChoices("TestPageScanner", 2).SingleOrDefault(c => c.Name == field)?.IsDefault;
@@ -6108,11 +6264,12 @@ public class TraceTreeTests
                            (150, Children, BitConverter.GetBytes(Child)),
                            (150, Child + 0x20, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Iterator, "TestTop", 140), Construct(Child, "TestIterator", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestTop", 140), Construct(Child, "TestIterator", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules, "Field|TestIterator|Inputs|On"]));
 
         var snapshot = tree.GetSnapshot(At(170), 2);
@@ -6150,15 +6307,17 @@ public class TraceTreeTests
                            (150, Bindings + GetOffset("AccBindings", "Column Bindings"), BitConverter.GetBytes(Columns)),
                            (150, Columns, column)]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Bindings ? "AccBindings" : null,
+                                       GetHoBtName = h => h == hobtId ? "dbo.HeapTable" : null,
+                                       GetColumnName = (h, c) => h == hobtId && c == 2 ? "TextField" : null,
+                                       Constructions = [Construct(Iterator, "TestScan", 140)]
+                                   },
                                    Compile,
                                    columnsFreedAt is null
                                        ? [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)]
                                        : GetRunStages(),
-                                   [Construct(Iterator, "TestScan", 140)],
-                                   (a, _) => a == Bindings ? "AccBindings" : null,
-                                   getHoBtName: h => h == hobtId ? "dbo.HeapTable" : null,
-                                   getColumnName: (h, c) => h == hobtId && c == 2 ? "TextField" : null,
                                    definition: Rules([.. RunStageRules, .. BindingRules]));
 
         return tree;
@@ -6239,11 +6398,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "TestRowset", [HeapRow] = "TestHeapRow" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
         var nodes = tree.GetSnapshot(At(160), 2).Nodes;
@@ -6271,11 +6432,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Operator] = "TestPlanObject" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestIterator", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestIterator", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(PlanObjectRules));
 
         var fields = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
@@ -6318,11 +6481,13 @@ public class TraceTreeTests
             [Value] = "TestColumnValue"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestIterator", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestIterator", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(PlanObjectRules));
 
         var planOnly = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
@@ -6359,11 +6524,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Operator] = "TestPlanObject", [Outputs] = "TestOutputs" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestIterator", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestIterator", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(PlanObjectRules));
 
         var planOnly = new TraceTreeFields(new Dictionary<string, IReadOnlySet<string>>
@@ -6452,11 +6619,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "TestRowset", [Bindings] = "TestIndexRow" };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                               },
                                Compile,
                                [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. FetchRules, .. IndexRules]));
     }
 
@@ -6490,11 +6659,13 @@ public class TraceTreeTests
             [Filter] = "TestFilterValue"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                               },
                                Compile,
                                [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. FetchRules,
                                                   "Field|TestRowset|First Accessor|Optional",
                                                   "Field|TestFilterValue|Accessor|Own,Collapse"]));
@@ -6511,12 +6682,14 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Rowset] = "TestRowset", [Bindings] = "TestHeapRow" };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetHoBtName = h => h == RowsetHoBtId ? "dbo.ClusteredTable.pk_ClusteredTable" : null,
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                               },
                                Compile,
                                [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               getHoBtName: h => h == RowsetHoBtId ? "dbo.ClusteredTable.pk_ClusteredTable" : null,
                                definition: Rules([.. FetchRules,
                                                   .. HeapRules,
                                                   "Field|TestRowset|HoBt Id|Value",
@@ -6788,11 +6961,13 @@ public class TraceTreeTests
                                                                         (167, 169),
                                                                         (169, 171)));
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a == Top ? "TestPlanObject" : null,
+                                       Constructions = [Construct(Top, "TestPlanObject", 50)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Top, "TestPlanObject", 50)],
-                                   (a, _) => a == Top ? "TestPlanObject" : null,
                                    definition: Rules(RunStageRules));
 
         var positions = tree.GetStructurePositions(2, tree.GetRunMap(2, TraceTreeFields.Default));
@@ -6871,13 +7046,15 @@ public class TraceTreeTests
                                   (150, Child + 0x90, BitConverter.GetBytes(Executor))]
                                : Array.Empty<(ulong, ulong, byte[])>()]);
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => a == Executor ? "CEsExec" : null,
+                                   Constructions = [Construct(Wrapper, "TestProfile", 140),
+                                                    Construct(Iterator, "TestTop", 140),
+                                                    Construct(Child, "TestTop", 140)]
+                               },
                                Compile,
                                [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Wrapper, "TestProfile", 140),
-                                Construct(Iterator, "TestTop", 140),
-                                Construct(Child, "TestTop", 140)],
-                               (a, _) => a == Executor ? "CEsExec" : null,
                                definition: Rules([.. RunStageRules, .. ProfileRules, "Container Fields|TestIterator"]));
     }
 
@@ -6934,11 +7111,14 @@ public class TraceTreeTests
             Stage("Query Run", 160, 190, TraceStageRole.Run, 1)
         ];
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140),
+                                                    Construct(OtherIterator, "TestFetchScan", 140)]
+                               },
                                Compile,
                                stages,
-                               [Construct(Iterator, "TestFetchScan", 140), Construct(OtherIterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. rules]));
     }
 
@@ -6978,13 +7158,15 @@ public class TraceTreeTests
             Stage("Query Run", 160, 190, TraceStageRole.Run, 1)
         ];
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                   Locals = locals
+                               },
                                Compile,
                                stages,
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. rules]),
-                               locals: locals);
+                               definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. rules]));
     }
 
     private static TraceTree BuildRowsetGroup(params string[] rules)
@@ -7016,11 +7198,13 @@ public class TraceTreeTests
             [Row] = "TestIndexRow"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                               },
                                Compile,
                                [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. FetchRules, .. IndexRules, .. rules]));
     }
 
@@ -7092,11 +7276,13 @@ public class TraceTreeTests
             [PageBuffer] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. FetchRules,
                                                       .. IndexRules,
                                                       "Field|TestIndexRowScanner|B-Tree Parameters|Embed,Container",
@@ -7272,11 +7458,13 @@ public class TraceTreeTests
             [SecondBuffer] = "TestBuffer"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. RunStageRules,
                                                       .. FetchRules,
                                                       .. IndexRules,
@@ -7543,11 +7731,9 @@ public class TraceTreeTests
                                                    [(150, Iterator + LockResourceOffset, GetLockResourceBytes(6, 0x188, 0x1, 0x0))])
                                             .WithTestLayout($"TestFetchScan|Lock Resource|0x{LockResourceOffset:X}|16|LockResource||");
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store) { Constructions = [Construct(Iterator, "TestFetchScan", 140)] },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules, "Field|TestFetchScan|Lock Resource|Value"]));
 
         var scan = tree.GetSnapshot(At(160), 2).Nodes.Single(n => n.Name == "TestFetchScan");
@@ -7564,11 +7750,9 @@ public class TraceTreeTests
                                             .WithTestLayout($"TestFetchScan|Lock Resource|0x{LockResourceOffset:X}|16|LockResource||",
                                                             "TestFetchScan|Row Count|0x100|8|Number||");
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store) { Constructions = [Construct(Iterator, "TestFetchScan", 140)] },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules,
                                                       "Field|TestFetchScan|Lock Resource|Value,Display",
                                                       "Field|TestFetchScan|Row Count|Value"]));
@@ -7600,11 +7784,13 @@ public class TraceTreeTests
                                             .WithTestLayout($"TestFetchScan|Listed Owners|0x{Head:X}|8|*TestListedOwner(Next Owner)||",
                                                             $"TestListedOwner|Next Owner|0x{Next:X}|8|Pointer||");
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => a is First or Second ? "TestListedOwner" : null,
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (a, _) => a is First or Second ? "TestListedOwner" : null,
                                    definition: Rules([.. RunStageRules, "Field|TestFetchScan|Listed Owners|On"]));
 
         var owners = tree.GetSnapshot(At(position), 2).Nodes.Where(n => n.Field == "Listed Owners" && n.Address != 0).OrderBy(n => n.Index);
@@ -7628,16 +7814,17 @@ public class TraceTreeTests
                                      [new("1", "LockRes const *", LockResource)],
                                      null);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                       CallMap = GetCallMap([call])
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules,
                                                       $"Call|TestFetchScan|Lock|{Lock}",
                                                       $"Parameter|{Lock}|1|Resource",
-                                                      $"Field|{Lock}|Resource|Value"]),
-                                   calls: GetCallMap([call]));
+                                                      $"Field|{Lock}|Resource|Value"]));
 
         var node = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Field == "Lock");
 
@@ -7662,16 +7849,17 @@ public class TraceTreeTests
             ReplayNodeIndex = 7
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                       CallMap = GetCallMap([call])
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules,
                                                       $"Call|TestFetchScan|Lock|{Lock}",
                                                       $"Parameter|{Lock}|1|Resource",
-                                                      $"Field|{Lock}|Resource|Value"]),
-                                   calls: GetCallMap([call]));
+                                                      $"Field|{Lock}|Resource|Value"]));
 
         var nodes = tree.GetSnapshot(At(165), 2).Nodes;
 
@@ -7697,16 +7885,17 @@ public class TraceTreeTests
                                      [new("1", "LockRes const *", LockResource)],
                                      null);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                       CallMap = GetCallMap([call])
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules,
                                                       $"Call|TestFetchScan|Lock|{Lock}",
                                                       $"Parameter|{Lock}|1|Resource",
-                                                      $"Field|{Lock}|Resource|Value,Display"]),
-                                   calls: GetCallMap([call]));
+                                                      $"Field|{Lock}|Resource|Value,Display"]));
 
         var box = tree.GetSnapshot(At(165), 2).Nodes.Single(n => n.Field == "Lock");
 
@@ -7760,16 +7949,18 @@ public class TraceTreeTests
             new(OtherIterator, Lock, new TracePoint(At(176), 0), new TracePoint(At(186), 0), [new("1", "int", 4)], null)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       Constructions = [Construct(Iterator, "TestFetchScan", 140),
+                                                        Construct(OtherIterator, "TestFetchScan", 140)],
+                                       CallMap = GetCallMap(calls)
+                                   },
                                    Compile,
                                    GetRunStages(),
-                                   [Construct(Iterator, "TestFetchScan", 140), Construct(OtherIterator, "TestFetchScan", 140)],
-                                   (_, _) => null,
                                    definition: Rules([.. RunStageRules,
                                                       $"Call|TestFetchScan|Lock|{Lock}",
                                                       $"Parameter|{Lock}|1|Mode",
-                                                      $"Field|{Lock}|Mode|Value"]),
-                                   calls: GetCallMap(calls));
+                                                      $"Field|{Lock}|Mode|Value"]));
 
         var nodes = tree.GetSnapshot(At(161), 2).Nodes;
 
@@ -8101,17 +8292,19 @@ public class TraceTreeTests
             [BTreeManager] = "TestBTreeManager"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetBufferRecordText = (a, slot, _) => a == PageBuffer && slot == Slot ? "(1:400:111)" : null,
+                                   GetKeyType = getKeyType,
+                                   GetProbes = getProbes,
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)],
+                                   Locals = locals ?? [],
+                                   CallMap = calls is null ? TraceTreeCallMap.Empty : GetCallMap(calls, stack, nested, classCalls)
+                               },
                                Compile,
                                GetRunStages(),
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               getBufferRecord: (a, slot, _) => a == PageBuffer && slot == Slot ? "(1:400:111)" : null,
-                               getKeyType: getKeyType,
-                               definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. LocalRules, .. rules ?? []]),
-                               locals: locals,
-                               calls: calls is null ? null : GetCallMap(calls, stack, nested, classCalls),
-                               getProbes: getProbes);
+                               definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules, .. LocalRules, .. rules ?? []]));
     }
 
     private const int SearchPageNode = 9;
@@ -8205,13 +8398,15 @@ public class TraceTreeTests
             [EndKey] = "TestKeyBindings"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetKeyType = getKeyType,
+                                   IsCompressed = isCompressed,
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                               },
                                Compile,
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               getKeyType: getKeyType,
-                               isCompressed: isCompressed,
                                definition: Rules([.. RunStageRules, .. FetchRules, .. IndexRules]));
     }
 
@@ -8235,12 +8430,14 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Name] = "TestOperand", [Constant] = "TestConstantValue" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       GetSymbolText = a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
+                                       Constructions = [Construct(Compiled, "CEsComp", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Compiled, "CEsComp", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
-                                   getSymbol: a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
                                    definition: Rules(ProgramRules));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -8289,12 +8486,14 @@ public class TraceTreeTests
             [Constant] = "TestConstantValue"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       GetSymbolText = a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
+                                       Constructions = [Construct(Compiled, "CEsComp", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Compiled, "CEsComp", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
-                                   getSymbol: a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
                                    definition: Rules(ProgramRules));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -8330,12 +8529,14 @@ public class TraceTreeTests
             [StoreHandler] = "ESJump"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       GetSymbolText = symbols.GetValueOrDefault,
+                                       Constructions = [Construct(Compiled, "CEsComp", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Compiled, "CEsComp", 3)],
-                                   (a, _) => classes.GetValueOrDefault(a),
-                                   getSymbol: symbols.GetValueOrDefault,
                                    definition: Rules([.. ProgramRules, .. JumpRules]));
 
         var snapshot = tree.GetSnapshot(At(10));
@@ -8358,12 +8559,13 @@ public class TraceTreeTests
                            (30, GetInstruction(1) + handler, BitConverter.GetBytes(StoreHandler)),
                            (40, Compiled + 0x20, [1])]);
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetSymbolText = a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
+                                       Constructions = [Construct(Compiled, "CEsComp", 3)]
+                                   },
                                    Compile,
                                    [Compile],
-                                   [Construct(Compiled, "CEsComp", 3)],
-                                   (_, _) => null,
-                                   getSymbol: a => a == LoadHandler ? "GetDataFromXvar" : a == StoreHandler ? "SetMultData" : null,
                                    definition: Rules(ProgramRules));
 
         string GetInstructions(ulong position)
@@ -8413,11 +8615,13 @@ public class TraceTreeTests
             [Child] = "TestColumnReference"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Top, "TestPlanObject", 50), Construct(Range, "TestOtherPlanObject", 50)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Top, "TestPlanObject", 50), Construct(Range, "TestOtherPlanObject", 50)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules("List|TestOutputs", "Embed|TestColumnReference"));
 
         var snapshot = tree.GetSnapshot(At(160));
@@ -8443,11 +8647,13 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Column] = "TestColumnReference" };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestProbeScan", 140), Construct(Value, "TestValue", 150)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestProbeScan", 140), Construct(Value, "TestValue", 150)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules(RunStageRules));
 
         var value = GetNode(tree.GetSnapshot(At(160), 1), Value);
@@ -8479,11 +8685,13 @@ public class TraceTreeTests
             [Partition] = TraceHashTableLayout.PartitionClass
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "CQScanHash", 140)]
+                                   },
                                    Compile,
                                    [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "CQScanHash", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules("Node|CQScanHash|Iterator|",
                                                      "Field|CQScanHash|Build Partition Group|Own,Right,Collapse,Container",
                                                      "Hash Table|CHashWorkfilePartitionGroup"));
@@ -8548,7 +8756,7 @@ public class TraceTreeTests
     public void A_Position_After_The_Compile_Shows_The_End_Of_It()
         => Assert.Equal(At(100), BuildTree(Build([], []), []).GetSnapshot(At(500)).Position);
 
-    private static TraceTree BuildBoundOutput(IReadOnlyDictionary<ulong, string>? names = null)
+    private static TraceTree BuildBoundOutput(Dictionary<ulong, string>? names = null)
     {
         var store = Build([Block(Top, 0xB0, 1), Block(Outputs, 0x50, 1), Block(Children, 0x10, 1), Block(Column, 0x70, 1),
                            Block(Value, 0x58, 140)],
@@ -8562,12 +8770,14 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Top] = "TestPlanObject", [Outputs] = "TestOutputs", [Column] = "TestColumnReference" };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Top, "TestPlanObject", 50), Construct(Value, "TestValue", 150)],
+                                   CallNames = names ?? []
+                               },
                                Compile,
                                [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Top, "TestPlanObject", 50), Construct(Value, "TestValue", 150)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               names: names,
                                definition: Rules([.. RunStageRules, "List|TestOutputs", "Hide|Execution Setup|TestOutputs"]));
     }
 
@@ -8577,10 +8787,10 @@ public class TraceTreeTests
                                             bool ownsDirectValue = false,
                                             bool loadsOperand = false,
                                             byte? directSelect = null,
-                                            IReadOnlyList<(ulong Source,
-                                                           ulong Target,
-                                                           TracePosition Position,
-                                                           string? Label)>? fills = null,
+                                            List<(ulong Source,
+                                                  ulong Target,
+                                                  TracePosition Position,
+                                                  string? Label)>? fills = null,
                                             string? rowBufferClass = null,
                                             bool isRun = false)
     {
@@ -8709,19 +8919,21 @@ public class TraceTreeTests
             classes[RowBuffer] = rowBufferClass;
         }
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetSymbolText = a => isVariant && a == LoadHandler
+                                       ? "GetDataFromXvar"
+                                       : a == CompareHandler
+                                           ? "CXVariantCompare<56,56>::Compare"
+                                           : null,
+                                   Constructions = [Construct(Compiled, fastEvaluation is null ? "CEsComp" : "TestFastProgram", 50),
+                                                    Construct(Statement, "TestStatement", 110),
+                                                    Construct(Iterator, "TestScan", 140)],
+                                   Fills = fills ?? []
+                               },
                                Compile,
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Compiled, fastEvaluation is null ? "CEsComp" : "TestFastProgram", 50),
-                                Construct(Statement, "TestStatement", 110),
-                                Construct(Iterator, "TestScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               getSymbol: a => isVariant && a == LoadHandler
-                                   ? "GetDataFromXvar"
-                                   : a == CompareHandler
-                                       ? "CXVariantCompare<56,56>::Compare"
-                                       : null,
-                               fills: fills,
                                definition: Rules([.. ExecutionRules, .. FastProgramRules]));
     }
 
@@ -8796,22 +9008,24 @@ public class TraceTreeTests
             [Constant] = "TestRuntimeValue"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetSymbolText = a => a == StoreHandler ? "ManipData" : null,
+                                   GetRecordText = (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null,
+                                   Constructions = [Construct(Compiled, "CEsComp", 50),
+                                                    Construct(Statement, "TestStatement", 110),
+                                                    .. hasStore
+                                                        ? [Construct(Constant, "TestRuntimeValue", 140)]
+                                                        : Array.Empty<(ulong, string, uint, TracePosition)>()],
+                                   CallNames = new Dictionary<ulong, string> { [Reference] = "TextField" },
+                                   BoundValues = new Dictionary<ulong, (ulong Value, TracePosition Position)>
+                                   {
+                                       [Reference] = (RuntimeValue, At(145))
+                                   }
+                               },
                                Compile,
                                isRun ? GetRunStages(150) : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Compiled, "CEsComp", 50),
-                                Construct(Statement, "TestStatement", 110),
-                                .. hasStore
-                                    ? [Construct(Constant, "TestRuntimeValue", 140)]
-                                    : Array.Empty<(ulong, string, uint, TracePosition)>()],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               names: new Dictionary<ulong, string> { [Reference] = "TextField" },
-                               boundValues: new Dictionary<ulong, (ulong Value, TracePosition Position)>
-                               {
-                                   [Reference] = (RuntimeValue, At(145))
-                               },
-                               getRecord: (a, p) => a == RecordAddress && p == At(155) ? "(1:100:3)" : null,
-                               getSymbol: a => a == StoreHandler ? "ManipData" : null,
                                definition: Rules([.. ExecutionRules,
                                                   .. embedsProgram ? ["Field|CEsExec|Program|Embed"] : Array.Empty<string>(),
                                                   "Reference Value|TestInRowValue",
@@ -8900,11 +9114,13 @@ public class TraceTreeTests
             [Row + VariableSize] = "TestVariable"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)]
+                               },
                                Compile,
                                GetRunStages(150),
-                               [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. ExecutionRules,
                                                   "Field|TestStatement|Test Variable Table|On,Origin",
                                                   "Field|TestTableRow|Variable|On,Embed",
@@ -8989,11 +9205,13 @@ public class TraceTreeTests
             [Row + VariableSize] = "TestVariable"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Statement, "TestStatement", 110)]
+                               },
                                Compile,
                                GetRunStages(150),
-                               [Construct(Statement, "TestStatement", 110)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. ExecutionRules,
                                                   "Field|TestStatement|Test Rows|On,Own,Origin",
                                                   "Field|TestRows|Slot|Link",
@@ -9049,11 +9267,13 @@ public class TraceTreeTests
             [Third] = "TestRangeSingle"
         };
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Iterator, "TestRangeScan", 140)]
+                                   },
                                    Compile,
                                    isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                                   [Construct(Iterator, "TestRangeScan", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. isRun ? RunStageRules : Array.Empty<string>(),
                                                      "Field|TestRangeScan|Range Enumerator|On",
                                                      "Field|TestRangeScan|Current Range"
@@ -9117,12 +9337,14 @@ public class TraceTreeTests
 
         Dictionary<ulong, string> classes = new() { [Statement] = "TestStatement", [Executor] = "CEsExec" };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetSymbolText = a => a == JumpHandler ? "ESJump" : a == LoadHandler ? "GetData" : null,
+                                   Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)]
+                               },
                                Compile,
                                isRun ? GetRunStages(150) : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Compiled, "CEsComp", 50), Construct(Statement, "TestStatement", 110)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               getSymbol: a => a == JumpHandler ? "ESJump" : a == LoadHandler ? "GetData" : null,
                                definition: Rules([.. ExecutionRules, .. JumpRules]));
     }
 
@@ -9182,11 +9404,13 @@ public class TraceTreeTests
             [Buffer] = "TestBuffer"
         };
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                               },
                                Compile,
                                GetRunStages(),
-                               [Construct(Iterator, "TestFetchScan", 140)],
-                               (a, _) => classes.GetValueOrDefault(a),
                                definition: Rules([.. RunStageRules, .. FetchRules, .. HeapRules]));
 
     }
@@ -9254,15 +9478,17 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        var tree = TraceTree.Build(store,
+        var tree = TraceTree.Build(new FakeTraceRepository(store)
+                                   {
+                                       GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                       Constructions = [Construct(Statement, "TestStatement", 110),
+                                                        Construct(Scan, "TestQueryScan", 140),
+                                                        Construct(Iterator, "TestFetchScan", 140),
+                                                        Construct(Rowset, "TestRowset", 140),
+                                                        Construct(Session, "TestIndexSession", 140)]
+                                   },
                                    Compile,
                                    stages,
-                                   [Construct(Statement, "TestStatement", 110),
-                                    Construct(Scan, "TestQueryScan", 140),
-                                    Construct(Iterator, "TestFetchScan", 140),
-                                    Construct(Rowset, "TestRowset", 140),
-                                    Construct(Session, "TestIndexSession", 140)],
-                                   (a, _) => classes.GetValueOrDefault(a),
                                    definition: Rules([.. ExecutionRules, .. FetchRules, .. IndexRules]));
 
         var shown = new Dictionary<string, IReadOnlySet<string>>
@@ -9281,17 +9507,19 @@ public class TraceTreeTests
     }
 
     private static TraceTree BuildTree(MemoryHistoryStore store,
-                                       (ulong, string, uint, TracePosition)[] constructions,
+                                       List<(ulong, string, uint, TracePosition)> constructions,
                                        TraceStage[]? stages = null,
                                        TraceTreeDefinition? definition = null)
     {
         stages ??= [Compile];
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => Classes.GetValueOrDefault(a),
+                                   Constructions = constructions
+                               },
                                stages[0],
                                stages,
-                               constructions,
-                               (a, _) => Classes.GetValueOrDefault(a),
                                definition: definition ?? Rules());
     }
 
@@ -9370,12 +9598,14 @@ public class TraceTreeTests
             [SecondBuffer] = "TestBuffer"
         };
 
-        return TraceTree.Build(store,
-                                 Compile,
-                                 GetRunStages(),
-                                 [Construct(Iterator, "TestFetchScan", 140)],
-                                 (a, _) => classes.GetValueOrDefault(a),
-                                 definition: Rules([.. RunStageRules,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   Constructions = [Construct(Iterator, "TestFetchScan", 140)]
+                               },
+                               Compile,
+                               GetRunStages(),
+                               definition: Rules([.. RunStageRules,
                                                     .. FetchRules,
                                                     .. IndexRules,
                                                     "Field|TestIndexRowScanner|B-Tree Parameters|Embed,Container",
@@ -9400,13 +9630,13 @@ public class TraceTreeTests
                                                      TraceTimeline timeline)
         => MemoryHistoryStoreHelper.BuildWithReads(blocks, writes, reads, timeline).WithTestLayout();
 
-    private static TraceTree BuildSentRow(IReadOnlyList<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
+    private static TraceTree BuildSentRow(List<(ulong Writer, ulong Target, TracePosition Position)>? writers = null,
                                           string? valueClass = null,
                                           bool isOperand = false,
-                                          IReadOnlyList<(ulong Source,
-                                                         ulong Target,
-                                                         TracePosition Position,
-                                                         string? Label)>? fills = null,
+                                          List<(ulong Source,
+                                                ulong Target,
+                                                TracePosition Position,
+                                                string? Label)>? fills = null,
                                           bool hasProgram = false,
                                           bool isRun = false,
                                           bool isFilled = true)
@@ -9453,15 +9683,17 @@ public class TraceTreeTests
             classes[Value] = valueClass;
         }
 
-        return TraceTree.Build(store,
+        return TraceTree.Build(new FakeTraceRepository(store)
+                               {
+                                   GetClass = (a, _) => classes.GetValueOrDefault(a),
+                                   GetSymbolText = a => a == LoadHandler ? "GetData" : a == StoreHandler ? "SetMultData" : null,
+                                   GetStaticClass = a => a == StaticValue ? "TestNull" : null,
+                                   Constructions = [Construct(Compiled, "CEsComp", 50), Construct(Top, "TestStatement", 130)],
+                                   Fills = isFilled ? [(Value, Column, At(170), null), .. fills ?? []] : fills ?? [],
+                                   Writers = writers ?? [(Executor, Column, At(170))]
+                               },
                                Compile,
                                isRun ? GetRunStages() : [Compile, Stage("Execution Setup", 120, 200, TraceStageRole.Execution)],
-                               [Construct(Compiled, "CEsComp", 50), Construct(Top, "TestStatement", 130)],
-                               (a, _) => classes.GetValueOrDefault(a),
-                               fills: isFilled ? [(Value, Column, At(170), null), .. fills ?? []] : fills ?? [],
-                               writers: writers ?? [(Executor, Column, At(170))],
-                               getSymbol: a => a == LoadHandler ? "GetData" : a == StoreHandler ? "SetMultData" : null,
-                               getStaticClass: a => a == StaticValue ? "TestNull" : null,
                                definition: Rules([.. ExecutionRules, .. ClientRowRules, .. SentRowRules]));
     }
 
@@ -9486,11 +9718,13 @@ public class TraceTreeTests
             Stage("Shutdown", 250, 300, TraceStageRole.Shutdown)
         ];
 
-        return [.. compilations.Select(c => TraceTree.Build(store,
+        return [.. compilations.Select(c => TraceTree.Build(new FakeTraceRepository(store)
+                                                            {
+                                                                GetClass = (a, _) => a == Top ? "TestStatement" : null,
+                                                                Constructions = [Construct(Top, "TestStatement", 110)]
+                                                            },
                                                             c,
                                                             stages,
-                                                            [Construct(Top, "TestStatement", 110)],
-                                                            (a, _) => a == Top ? "TestStatement" : null,
                                                             definition: Rules(ExecutionRules)))];
     }
 

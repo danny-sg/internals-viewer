@@ -272,7 +272,8 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             if (field.IsArray || field.IsObjectArray)
             {
-                return !Tree.IteratorWrappers.ContainsKey(ownerAddress) && GetRunAddresses(owner, field, ownerAddress).Count == 0;
+                return !Tree.Repository.IteratorWrappers.ContainsKey(ownerAddress)
+                       && GetRunAddresses(owner, field, ownerAddress).Count == 0;
             }
 
             var path = GetObjectPath(owner, field.Name);
@@ -471,7 +472,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 : owner.RunAddresses.SelectMany(a => Tree.GetLocalRunAddresses(Root, a.Address, field.Name));
 
         private string? GetRunClass(List<(TracePosition Position, ulong Address)> addresses, string? target)
-            => addresses.Select(a => Tree.GetClass(a.Address, a.Position))
+            => addresses.Select(a => Tree.Repository.GetClass(a.Address, a.Position))
                         .FirstOrDefault(c => c is not null && (target is null ? Layout.HasFields(c) : Layout.IsClass(c, target)));
 
         private List<(TracePosition Position, ulong Address, string ClassName)> GetRunObjects(Item owner,
@@ -533,7 +534,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
                     first -= PointerSize;
                 }
 
-                return (first, Tree.GetClass(first, position) ?? vtableClass);
+                return (first, Tree.Repository.GetClass(first, position) ?? vtableClass);
             }
 
             if (target is not null
@@ -541,13 +542,13 @@ internal abstract partial class TraceTreeSnapshotBuilder
                 && Tree.Store.GetBlock(address, position) is >= 0 and var block
                 && Tree.Store.Blocks[block].Address is var start
                 && start < address
-                && Tree.GetClass(start, position) is { } startClass
+                && Tree.Repository.GetClass(start, position) is { } startClass
                 && Layout.IsClass(startClass, target))
             {
                 return (start, startClass);
             }
 
-            return (address, Tree.GetClass(address, position) ?? target);
+            return (address, Tree.Repository.GetClass(address, position) ?? target);
         }
 
         private bool IsUsedObject(string path, string className, ulong address, TracePosition position, int depth)
@@ -744,7 +745,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
                                       .DistinctBy(i => i.Address)
                                       .ToDictionary(i => i.Address);
 
-            foreach (var (source, target, position, label) in Tree.Fills.Where(f => f.Position <= end))
+            foreach (var (source, target, position, label) in Tree.Repository.Fills.Where(f => f.Position <= end))
             {
                 var node = members.GetValueOrDefault(source) ?? Find(source, null);
 
@@ -840,7 +841,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
         {
             var children = GetChildren();
 
-            var writes = Tree.Writers.Where(w => w.Position <= SnapshotPosition).Concat(StageWrites).ToList();
+            var writes = Tree.Repository.Writers.Where(w => w.Position <= SnapshotPosition).Concat(StageWrites).ToList();
 
             var lastWrites = GetLastWrites(writes);
 
@@ -1459,7 +1460,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private SqlTypeInfo? GetSlotType(ulong variant, Item program, Item? producer)
         {
-            var own = Memory.TryRead(variant + (ulong)Layout.RowBuffer.TypeField.Offset, out byte found) ? found : (byte)0;
+            var own = Memory.TryRead(variant, Layout.RowBuffer.TypeField, out byte found) ? found : (byte)0;
 
             var operand = producer is { ReferenceIndex: >= 0 }
                 ? GetReferenceType(ReadElement(ReadPointer(program.Address + (ulong)Layout.Expression.OperandsField.Offset),
@@ -1506,11 +1507,11 @@ internal abstract partial class TraceTreeSnapshotBuilder
         private string? ReadRecord(MemoryHistoryReader memory, ulong variant, TracePosition position)
             => VariantLocator.Read(memory, -1, variant) is { } locator
                && new VariantLocator(locator) is { Status: VariantStatus.Value, Value: > 0 } pushed
-                ? Tree.GetRecord(pushed.Value, position)
+                ? Tree.Repository.GetRecordText(pushed.Value, position)
                 : null;
 
         private SqlTypeInfo? GetOperandType(ulong program, Item instruction)
-            => Memory.TryRead(instruction.Address + (ulong)Layout.CodeInstruction.FirstParameterField.Offset, out int index)
+            => Memory.TryRead(instruction.Address, Layout.CodeInstruction.FirstParameterField, out int index)
                && ReadElement(ReadPointer(program + (ulong)Layout.Expression.OperandsField.Offset), index) is > 0 and var operand
                 ? GetReferenceType(operand)
                 : null;
@@ -1653,7 +1654,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private int ReadStart(Item element, string startField)
             => FindField(element.LayoutClass, startField) is { } field
-               && Memory.TryRead(element.Address + (ulong)field.Offset, out int start)
+               && Memory.TryRead(element.Address, field, out int start)
                 ? start
                 : -1;
 
@@ -1766,7 +1767,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                 var memory = readAt == SnapshotPosition ? Memory : GetMemory(readAt);
 
-                if (!memory.TryRead(item.Address + (ulong)field.Offset, out ulong pointer)
+                if (!memory.TryRead(item.Address, field, out ulong pointer)
                     || pointer is < MinimumAddress or > MaximumAddress)
                 {
                     continue;
@@ -1876,12 +1877,12 @@ internal abstract partial class TraceTreeSnapshotBuilder
         {
             if (rule.SlotField is null)
             {
-                return Tree.GetRecord(pointer, readAt);
+                return Tree.Repository.GetRecordText(pointer, readAt);
             }
 
             return FindField(item.LayoutClass, rule.SlotField) is { } slotField
-                   && memory.TryRead(item.Address + (ulong)slotField.Offset, out int slot)
-                ? Tree.GetBufferRecord(pointer, slot, readAt)
+                   && memory.TryRead(item.Address, slotField, out int slot)
+                ? Tree.Repository.GetBufferRecordText(pointer, slot, readAt)
                 : null;
         }
 
@@ -1966,7 +1967,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
                 var recordField = Layout.SortEntry.RecordField;
 
-                if (Memory.TryRead(entry + (ulong)recordField.Offset, out ulong record)
+                if (Memory.TryRead(entry, recordField, out ulong record)
                     && TryGetRecordPage(record, out var recordPage)
                     && Items.ContainsKey(recordPage))
                 {

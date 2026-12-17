@@ -1,7 +1,7 @@
 using InternalsViewer.Internals.Extensions;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Locators.Values;
 
@@ -19,13 +19,13 @@ public readonly record struct VariantLocator(Locator Locator)
     {
         var layout = memory.Layout.RowBuffer;
 
-        if (!memory.TryRead(address + (ulong)layout.StatusField.Offset, out byte status)
-            || !memory.TryRead(address + (ulong)layout.ValueField.Offset, out ulong value))
+        if (!memory.TryRead(address, layout.StatusField, out byte status)
+            || !memory.TryRead(address, layout.ValueField, out ulong value))
         {
             return null;
         }
 
-        var length = memory.TryRead(address + (ulong)layout.LengthField.Offset, out uint found) ? found : 0;
+        var length = memory.TryRead(address, layout.LengthField, out uint found) ? found : 0;
 
         return Create(argumentSlot, (VariantStatus)status, value, length);
     }

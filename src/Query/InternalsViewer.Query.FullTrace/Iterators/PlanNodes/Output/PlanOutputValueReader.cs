@@ -11,6 +11,7 @@ using InternalsViewer.Query.FullTrace.Memory.BufferPool;
 using InternalsViewer.Query.Interfaces;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output.Enums;
 using InternalsViewer.Query.FullTrace.Locators.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 
@@ -146,9 +147,9 @@ public static class PlanOutputValueReader
     {
         var heapRow = memory.Layout.HeapRow;
 
-        return memory.TryRead(row + (ulong)heapRow.PageHandleField.Offset, out ulong pageHandle)
-               && memory.TryRead(pageHandle + (ulong)memory.Layout.PageLocation.PageHandleBufferField.Offset, out ulong buffer)
-               && memory.TryRead(row + (ulong)heapRow.SlotField.Offset, out int slot)
+        return memory.TryRead(row, heapRow.PageHandleField, out ulong pageHandle)
+               && memory.TryRead(pageHandle, memory.Layout.PageLocation.PageHandleBufferField, out ulong buffer)
+               && memory.TryRead(row, heapRow.SlotField, out int slot)
             ? bufferPool.GetRecord(buffer, slot, position)
             : null;
     }
@@ -172,8 +173,8 @@ public static class PlanOutputValueReader
             return Decode(memory, entry + (ulong)buffer.ValueField.Offset, type.MaxLength, type, sqlType);
         }
 
-        if (!memory.TryRead(entry + (ulong)buffer.ValueField.Offset, out ulong data)
-            || !memory.TryRead(entry + (ulong)buffer.LengthField.Offset, out ulong length))
+        if (!memory.TryRead(entry, buffer.ValueField, out ulong data)
+            || !memory.TryRead(entry, buffer.LengthField, out ulong length))
         {
             return null;
         }
@@ -237,7 +238,7 @@ public static class PlanOutputValueReader
     }
 
     private static bool IsWritten(ITraceMemoryReader memory, ulong entry)
-        => memory.TryRead(entry + (ulong)memory.Layout.RowBuffer.TypeField.Offset, out byte typeId) && typeId != 0;
+        => memory.TryRead(entry, memory.Layout.RowBuffer.TypeField, out byte typeId) && typeId != 0;
 
     private static bool IsFixed(SqlTypeInfo type) => type.TypeId is not (34 or 35 or 98 or 99 or 165 or 167 or 173 or 175
                                                                          or 231 or 239 or 240 or 241 or 244);

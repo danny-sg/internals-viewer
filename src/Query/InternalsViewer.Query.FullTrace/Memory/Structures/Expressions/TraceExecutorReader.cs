@@ -3,6 +3,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Graph;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
 
@@ -55,7 +56,7 @@ public static class TraceExecutorReader
 
         var field = holder is { } item ? GetField(store, item, block, position, getClass) : null;
 
-        memory.TryRead(address + (ulong)store.Layout.Executor.ProgramField.Offset, out ulong program);
+        memory.TryRead(address, store.Layout.Executor.ProgramField, out ulong program);
 
         var references = ReadOperands(memory, store.Layout, program);
 
@@ -96,9 +97,9 @@ public static class TraceExecutorReader
                                           List<ulong> references,
                                           List<int>? directOperands)
     {
-        memory.TryRead(executor + (ulong)layout.ValuesField.Offset, out ulong operandValues);
+        memory.TryRead(executor, layout.ValuesField, out ulong operandValues);
 
-        memory.TryRead(executor + (ulong)layout.DirectValuesField.Offset, out ulong directValues);
+        memory.TryRead(executor, layout.DirectValuesField, out ulong directValues);
 
         var values = new List<ulong>(references.Count);
 
@@ -217,8 +218,8 @@ public static class TraceExecutorReader
         var expression = layout.Expression;
 
         if (program == 0
-            || !memory.TryRead(program + (ulong)expression.OperandsField.Offset, out ulong operands)
-            || !memory.TryRead(program + (ulong)expression.OperandCountField.Offset, out int count)
+            || !memory.TryRead(program, expression.OperandsField, out ulong operands)
+            || !memory.TryRead(program, expression.OperandCountField, out int count)
             || operands == 0
             || count is <= 0 or > MaximumOperandCount)
         {
@@ -250,7 +251,7 @@ public static class TraceExecutorReader
 
         if (program == 0
             || code.Size <= 0
-            || !memory.TryRead(program + (ulong)layout.Expression.InstructionsField.Offset, out ulong first))
+            || !memory.TryRead(program, layout.Expression.InstructionsField, out ulong first))
         {
             return entries;
         }
@@ -266,16 +267,16 @@ public static class TraceExecutorReader
 
         for (var address = first; address + (ulong)code.Size <= end; address += (ulong)code.Size)
         {
-            if (!memory.TryRead(address + (ulong)code.HandlerField.Offset, out ulong handler))
+            if (!memory.TryRead(address, code.HandlerField, out ulong handler))
             {
                 continue;
             }
 
-            memory.TryRead(address + (ulong)code.StackChangeField.Offset, out int count);
+            memory.TryRead(address, code.StackChangeField, out int count);
 
-            memory.TryRead(address + (ulong)code.FirstParameterField.Offset, out int operand);
+            memory.TryRead(address, code.FirstParameterField, out int operand);
 
-            memory.TryRead(address + (ulong)code.SecondParameterField.Offset, out ulong target);
+            memory.TryRead(address, code.SecondParameterField, out ulong target);
 
             entries.Add(((int)((address - first) / (ulong)code.Size),
                          address,

@@ -1,5 +1,6 @@
 using InternalsViewer.Internals.Columnstore.Decoding;
 using InternalsViewer.Query.Extensions;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Structures.Batches;
 
@@ -30,13 +31,13 @@ public static class DeepDataReader
     }
 
     public static ulong GetNextPage(ITraceMemoryReader memory, ulong page)
-        => memory.TryRead(page + (ulong)memory.Layout.DeepDataPage.NextPageField.Offset, out ulong next) ? next : 0;
+        => memory.TryRead(page, memory.Layout.DeepDataPage.NextPageField, out ulong next) ? next : 0;
 
     public static List<DeepDataEntry> ReadEntries(ITraceMemoryReader memory, ulong page, int size)
     {
         var layout = memory.Layout.DeepDataPage;
 
-        var end = memory.TryRead(page + (ulong)layout.CapacityField.Offset, out ushort capacity)
+        var end = memory.TryRead(page, layout.CapacityField, out ushort capacity)
             ? Math.Min(size, layout.HeaderSize + capacity)
             : size;
 
@@ -60,7 +61,7 @@ public static class DeepDataReader
         => IsReference(slot) ? ReadEntry(memory, (slot & ~1UL) - DeepDataEntry.HeaderSize) : null;
 
     private static bool IsPage(ITraceMemoryReader memory, ulong page)
-        => memory.TryRead(page + (ulong)memory.Layout.DeepDataPage.MagicField.Offset, out uint magic) && magic == PageMagic;
+        => memory.TryRead(page, memory.Layout.DeepDataPage.MagicField, out uint magic) && magic == PageMagic;
 
     private static DeepDataEntry? ReadEntry(ITraceMemoryReader memory, ulong address)
     {

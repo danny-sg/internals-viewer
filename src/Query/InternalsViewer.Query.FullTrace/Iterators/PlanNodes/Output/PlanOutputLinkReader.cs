@@ -29,7 +29,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
     public void ReadAll()
     {
-        foreach (var (nodeId, columns) in trace.OutputColumns)
+        foreach (var (nodeId, columns) in trace.Repository.OutputColumns)
         {
             foreach (var column in columns)
             {
@@ -43,9 +43,9 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
     private PlanOutputPath Find(int nodeId, PlanOutputColumn column)
     {
-        var planNodes = trace.LinkedPlanNodes.Where(p => p.NodeId == nodeId).ToList();
+        var planNodes = trace.Repository.LinkedPlanNodes.Where(p => p.NodeId == nodeId).ToList();
 
-        var call = planNodes.Concat(trace.LinkedPlanNodes.Where(p => p.NodeId == column.ProducerNodeId))
+        var call = planNodes.Concat(trace.Repository.LinkedPlanNodes.Where(p => p.NodeId == column.ProducerNodeId))
                             .Select(p => FirstGetRows.GetValueOrDefault(p.Iterator))
                             .FirstOrDefault(c => c is not null)
                    ?? FirstGetRows.Values.MaxBy(c => c.ToPosition);
@@ -74,13 +74,13 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
     }
 
     private Route CreateRoute(ITraceMemoryReader memory, TracePosition position)
-        => new(memory, position, a => GetClassName(a, position), a => GetSize(a, position), trace.LinkedPlanNodes);
+        => new(memory, position, a => GetClassName(a, position), a => GetSize(a, position), trace.Repository.LinkedPlanNodes);
 
     private Dictionary<ulong, SqlTypeInfo> GetReferenceTypes()
     {
         var types = new Dictionary<ulong, SqlTypeInfo>();
 
-        foreach (var columns in trace.OutputColumns.Values)
+        foreach (var columns in trace.Repository.OutputColumns.Values)
         {
             foreach (var column in columns)
             {
@@ -225,9 +225,9 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
         public void AddOutput(ulong planObject, ulong iterator, ulong reference)
         {
-            if (!TryRead(planObject, Layout.PlanObject.OutputColumnsField, out ulong outputs)
-                || !TryRead(outputs, Layout.OutputList.CountField, out int count)
-                || !TryRead(outputs, Layout.OutputList.ColumnsField, out ulong array))
+            if (!memory.TryRead(planObject, Layout.PlanObject.OutputColumnsField, out ulong outputs)
+                || !memory.TryRead(outputs, Layout.OutputList.CountField, out int count)
+                || !memory.TryRead(outputs, Layout.OutputList.ColumnsField, out ulong array))
             {
                 return;
             }
@@ -242,7 +242,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
                 var columnField = Layout.OutputList.ColumnField;
 
-                if (TryRead(array + columnOffset, columnField, out ulong found) && found == reference)
+                if (memory.TryRead(array + columnOffset, columnField, out ulong found) && found == reference)
                 {
                     Add(PlanOutputLinkType.Reference, reference, array, columnField, 0, columnOffset, isRoute: true);
 
@@ -301,7 +301,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
                 ? Layout.ColumnReference.StorageProducerField
                 : Layout.ColumnReference.ProducerField;
 
-            if (!TryRead(reference, producerField, out ulong producer) || getClassName(producer) is null)
+            if (!memory.TryRead(reference, producerField, out ulong producer) || getClassName(producer) is null)
             {
                 return null;
             }
@@ -348,7 +348,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         {
             var producerField = Layout.ColumnReference.CalculatedProducerField;
 
-            if (TryRead(reference, producerField, out ulong producer) && getClassName(producer) is not null)
+            if (memory.TryRead(reference, producerField, out ulong producer) && getClassName(producer) is not null)
             {
                 Add(PlanOutputLinkType.Producer, producer, reference, producerField, depth, isRoute: true);
 
@@ -357,9 +357,9 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
                 Stage.Iterator = GetIterator(producer, depth) ?? 0;
             }
 
-            if (!TryRead(reference, Layout.ColumnReference.ExpressionField, out ulong expression)
-                || !TryRead(expression, Layout.Expression.OperandsField, out ulong operands)
-                || !TryRead(expression, Layout.Expression.OperandCountField, out int count))
+            if (!memory.TryRead(reference, Layout.ColumnReference.ExpressionField, out ulong expression)
+                || !memory.TryRead(expression, Layout.Expression.OperandsField, out ulong operands)
+                || !memory.TryRead(expression, Layout.Expression.OperandCountField, out int count))
             {
                 return;
             }
@@ -372,7 +372,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
             {
                 var operandOffset = index * PointerSize;
 
-                if (!TryRead(operands + operandOffset, Layout.Expression.OperandField, out ulong operand))
+                if (!memory.TryRead(operands + operandOffset, Layout.Expression.OperandField, out ulong operand))
                 {
                     continue;
                 }
@@ -396,8 +396,8 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         {
             var producerField = Layout.ColumnReference.RedirectProducerField;
 
-            if (!TryRead(reference, producerField, out ulong planObject)
-                || !TryRead(reference, Layout.ColumnReference.RedirectColumnField, out int column)
+            if (!memory.TryRead(reference, producerField, out ulong planObject)
+                || !memory.TryRead(reference, Layout.ColumnReference.RedirectColumnField, out int column)
                 || column is < 0 or >= MaximumOutputs)
             {
                 return;
@@ -416,15 +416,15 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
             Stage.Iterator = adapter;
 
-            if (TryRead(adapter, Layout.BatchAdapter.ChildField, out ulong child) && child >= TraceAddress.MinimumAddress)
+            if (memory.TryRead(adapter, Layout.BatchAdapter.ChildField, out ulong child) && child >= TraceAddress.MinimumAddress)
             {
                 Add(PlanOutputLinkType.Iterator, child, adapter, Layout.BatchAdapter.ChildField, depth);
             }
 
             var columnOffset = (ulong)column * PointerSize;
 
-            if (TryRead(adapter, Layout.BatchAdapter.OutputValuesField, out ulong values)
-                && TryRead(values + columnOffset, Layout.BatchAdapter.OutputValueField, out ulong value))
+            if (memory.TryRead(adapter, Layout.BatchAdapter.OutputValuesField, out ulong values)
+                && memory.TryRead(values + columnOffset, Layout.BatchAdapter.OutputValueField, out ulong value))
             {
                 Add(PlanOutputLinkType.OutputValues, values, adapter, Layout.BatchAdapter.OutputValuesField, depth);
 
@@ -433,7 +433,8 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
             var entryOffset = (ulong)column * BufferEntrySize;
 
-            if (TryRead(adapter, Layout.BatchAdapter.RowBufferField, out ulong rowBuffer) && rowBuffer >= TraceAddress.MinimumAddress)
+            if (memory.TryRead(adapter, Layout.BatchAdapter.RowBufferField, out ulong rowBuffer)
+                && rowBuffer >= TraceAddress.MinimumAddress)
             {
                 Add(PlanOutputLinkType.RowBuffer, rowBuffer, adapter, Layout.BatchAdapter.RowBufferField, depth);
 
@@ -463,13 +464,13 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         private void SetStorageRecord(ulong reference, ulong iterator, int depth)
         {
             if (Stage.Record is not null
-                || !TryRead(reference, Layout.ColumnReference.StorageColumnIdField, out int columnId)
+                || !memory.TryRead(reference, Layout.ColumnReference.StorageColumnIdField, out int columnId)
                 || columnId <= 0)
             {
                 return;
             }
 
-            var rowset = TryRead(iterator, Layout.RowsetIterator.RowsetField, out ulong found)
+            var rowset = memory.TryRead(iterator, Layout.RowsetIterator.RowsetField, out ulong found)
                          && found >= TraceAddress.MinimumAddress + Layout.Rowset.InterfaceOffset
                 ? found - Layout.Rowset.InterfaceOffset
                 : 0;
@@ -500,7 +501,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         }
 
         private bool IsHeapRowset(ulong rowset)
-            => TryRead(rowset, Layout.Rowset.DataSetSessionField, out ulong session)
+            => memory.TryRead(rowset, Layout.Rowset.DataSetSessionField, out ulong session)
                && getClassName(session) == PlanOutputValueLayout.HeapSessionClass;
 
         private void AddRecord(ulong rowset, MemoryField? rowField, int depth, bool isHeapRow)
@@ -534,8 +535,8 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         private bool AddContext(ulong iterator)
         {
             if (IsBatch(iterator)
-                || !TryRead(iterator, Layout.Iterator.ExecutionContextField, out ulong context)
-                || !TryRead(context, Layout.ExecutionContext.QueryContextField, out ulong queryContext))
+                || !memory.TryRead(iterator, Layout.Iterator.ExecutionContextField, out ulong context)
+                || !memory.TryRead(context, Layout.ExecutionContext.QueryContextField, out ulong queryContext))
             {
                 return false;
             }
@@ -597,9 +598,9 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
         private void AddJoinValue(ulong reference, ulong iterator, int depth)
         {
-            if (!TryRead(reference, Layout.ColumnReference.JoinSideField, out ushort side)
+            if (!memory.TryRead(reference, Layout.ColumnReference.JoinSideField, out ushort side)
                 || side >= OutputValueFields.Length
-                || !TryRead(reference, Layout.ColumnReference.JoinColumnField, out int column)
+                || !memory.TryRead(reference, Layout.ColumnReference.JoinColumnField, out int column)
                 || column is < 0 or >= MaximumOutputs)
             {
                 return;
@@ -609,8 +610,8 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
             var valueOffset = (ulong)column * PointerSize;
 
-            if (!TryRead(iterator, valuesField, out ulong values)
-                || !TryRead(values + valueOffset, Layout.HashIterator.ValueField, out ulong value))
+            if (!memory.TryRead(iterator, valuesField, out ulong values)
+                || !memory.TryRead(values + valueOffset, Layout.HashIterator.ValueField, out ulong value))
             {
                 return;
             }
@@ -639,7 +640,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
             var inputField = Layout.SwitchValue.InputField;
 
-            if (!TryRead(value, inputField, out ulong input) || !IsReference(input))
+            if (!memory.TryRead(value, inputField, out ulong input) || !IsReference(input))
             {
                 return;
             }
@@ -650,7 +651,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
             if (readers.Count == 1
                 && entry is { } inputEntry
-                && TryRead(primary, Layout.CachedSwitch.ValueField, out ulong inner)
+                && memory.TryRead(primary, Layout.CachedSwitch.ValueField, out ulong inner)
                 && Read(inner, Layout.ExecValue.EntryField) == inputEntry)
             {
                 Add(PlanOutputLinkType.InputValue, inner, primary, Layout.CachedSwitch.ValueField, depth);
@@ -683,7 +684,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
             var readerField = Layout.SwitchValue.ReaderField;
 
-            if (!TryRead(value, readerField, out ulong primary))
+            if (!memory.TryRead(value, readerField, out ulong primary))
             {
                 return null;
             }
@@ -704,7 +705,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         {
             if (getClassName(address) == PlanOutputValueLayout.CachedSwitchClass)
             {
-                if (!TryRead(address, Layout.CachedSwitch.ValueField, out ulong inner)
+                if (!memory.TryRead(address, Layout.CachedSwitch.ValueField, out ulong inner)
                     || getClassName(inner) == PlanOutputValueLayout.CachedSwitchClass)
                 {
                     return null;
@@ -773,7 +774,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         {
             var executorField = Layout.ExpressionValue.ExecutorField;
 
-            if (TryRead(expression, executorField, out ulong executor) && executor >= TraceAddress.MinimumAddress)
+            if (memory.TryRead(expression, executorField, out ulong executor) && executor >= TraceAddress.MinimumAddress)
             {
                 Add(PlanOutputLinkType.Executor, executor, expression, executorField, depth, className: getClassName(executor));
 
@@ -785,7 +786,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         {
             var valuesField = Layout.Executor.ValuesField;
 
-            if (!TryRead(executor, valuesField, out ulong values) || values < TraceAddress.MinimumAddress)
+            if (!memory.TryRead(executor, valuesField, out ulong values) || values < TraceAddress.MinimumAddress)
             {
                 return;
             }
@@ -800,7 +801,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
             {
                 var valueOffset = (ulong)index * PointerSize;
 
-                if (!TryRead(values + valueOffset, valueField, out ulong value) || value < TraceAddress.MinimumAddress)
+                if (!memory.TryRead(values + valueOffset, valueField, out ulong value) || value < TraceAddress.MinimumAddress)
                 {
                     continue;
                 }
@@ -814,7 +815,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
                     AddRow(value, reader, depth);
                 }
                 else if (className == PlanOutputValueLayout.ExecValueClass
-                         && TryRead(value, Layout.ExecValue.EntryField, out ulong entry)
+                         && memory.TryRead(value, Layout.ExecValue.EntryField, out ulong entry)
                          && entry >= TraceAddress.MinimumAddress)
                 {
                     Add(PlanOutputLinkType.BufferEntry, entry, value, Layout.ExecValue.EntryField, depth);
@@ -828,11 +829,11 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
             {
                 case TraceHashTableLayout.ValueClass:
                     return (ReadSlot(address, Layout.HashValue.SlotField),
-                            TryRead(address, Layout.HashValue.RecordOffsetField, out int offset) ? offset : (int?)null,
+                            memory.TryRead(address, Layout.HashValue.RecordOffsetField, out int offset) ? offset : (int?)null,
                             0,
                             Layout.HashValue.SlotField);
                 case PlanOutputValueLayout.StorageValueClass:
-                    TryRead(address, Layout.StorageValue.AccessorField, out ulong accessor);
+                    memory.TryRead(address, Layout.StorageValue.AccessorField, out ulong accessor);
 
                     return (ReadSlot(address, Layout.StorageValue.SlotField), null, accessor, Layout.StorageValue.SlotField);
                 default:
@@ -840,7 +841,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
             }
         }
 
-        private int ReadSlot(ulong holder, MemoryField field) => TryRead(holder, field, out int slot) ? slot : -1;
+        private int ReadSlot(ulong holder, MemoryField field) => memory.TryRead(holder, field, out int slot) ? slot : -1;
 
         private void AddRow(ulong reader, (int Slot, int? Offset, ulong Accessor, MemoryField SlotField) info, int depth)
         {
@@ -907,10 +908,10 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
             }
 
             if (GetAddress(PlanOutputLinkType.QueryContext) is not { } queryContext
-                || !TryRead(queryContext, Layout.QueryContext.QueryScanField, out ulong queryScan)
-                || !TryRead(queryScan, Layout.QueryScan.ContextField, out ulong scanContext)
-                || !TryRead(scanContext, Layout.QueryScanContext.StatementField, out ulong statement)
-                || !TryRead(statement, Layout.Statement.RowContextField, out ulong rowContext)
+                || !memory.TryRead(queryContext, Layout.QueryContext.QueryScanField, out ulong queryScan)
+                || !memory.TryRead(queryScan, Layout.QueryScan.ContextField, out ulong scanContext)
+                || !memory.TryRead(scanContext, Layout.QueryScanContext.StatementField, out ulong statement)
+                || !memory.TryRead(statement, Layout.Statement.RowContextField, out ulong rowContext)
                 || rowContext < TraceAddress.MinimumAddress)
             {
                 return null;
@@ -931,9 +932,9 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         {
             var bufferField = Layout.RowsetIterator.RowBufferField;
 
-            if (!TryRead(reference, Layout.ColumnReference.OrdinalColumnField, out int column)
+            if (!memory.TryRead(reference, Layout.ColumnReference.OrdinalColumnField, out int column)
                 || column is < 0 or >= MaximumOutputs
-                || !TryRead(iterator, bufferField, out ulong rowBuffer)
+                || !memory.TryRead(iterator, bufferField, out ulong rowBuffer)
                 || rowBuffer < TraceAddress.MinimumAddress)
             {
                 return null;
@@ -1024,7 +1025,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
 
             var entryOffset = (ulong)variable * BufferEntrySize;
 
-            if (!TryRead(iterator, tableField, out ulong table)
+            if (!memory.TryRead(iterator, tableField, out ulong table)
                 || table < TraceAddress.MinimumAddress
                 || rowSlot + PointerSize > (ulong)getSize(table)
                 || !memory.TryRead(table + rowSlot, out ulong row)
@@ -1067,9 +1068,9 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         }
 
         private int GetColumnCount(ulong producer, MemoryField field, MemoryField countField)
-            => TryRead(producer, field, out ulong array)
+            => memory.TryRead(producer, field, out ulong array)
                && array >= TraceAddress.MinimumAddress
-               && TryRead(producer, countField, out int count)
+               && memory.TryRead(producer, countField, out int count)
                 ? Math.Clamp(count, 0, Math.Min(getSize(array) / (int)PointerSize, MaximumOutputs))
                 : 0;
 
@@ -1094,7 +1095,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
         {
             foreach (var valuesField in InputValueFields)
             {
-                if (!TryRead(iterator, valuesField, out ulong values) || values < TraceAddress.MinimumAddress)
+                if (!memory.TryRead(iterator, valuesField, out ulong values) || values < TraceAddress.MinimumAddress)
                 {
                     continue;
                 }
@@ -1105,13 +1106,13 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
                 {
                     var valueOffset = (ulong)index * PointerSize;
 
-                    if (!TryRead(values + valueOffset, Layout.HashIterator.ValueField, out ulong value))
+                    if (!memory.TryRead(values + valueOffset, Layout.HashIterator.ValueField, out ulong value))
                     {
                         continue;
                     }
 
                     var isEntry = entry is { } target
-                                  && TryRead(value, Layout.ExecValue.EntryField, out ulong pointer)
+                                  && memory.TryRead(value, Layout.ExecValue.EntryField, out ulong pointer)
                                   && pointer == target;
 
                     if (!isEntry && !readers.Contains(value))
@@ -1139,10 +1140,7 @@ internal sealed class PlanOutputLinkReader(TraceResult trace)
                 ? binding.RecordOffset
                 : null;
 
-        private bool TryRead<T>(ulong holder, MemoryField field, out T value) where T : unmanaged
-            => memory.TryRead(GetFieldAddress(holder, field), out value);
-
-        private ulong Read(ulong holder, MemoryField field) => TryRead(holder, field, out ulong value) ? value : 0;
+        private ulong Read(ulong holder, MemoryField field) => memory.TryRead(holder, field, out ulong value) ? value : 0;
 
         private void SetStage(PlanOutputStageType type, ulong address)
         {

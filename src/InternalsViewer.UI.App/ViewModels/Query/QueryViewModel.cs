@@ -552,8 +552,8 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
     public IEnumerable<CallTreeNode> CallTreeRoots => CroppedRoots ?? CallTree?.Root.Children.AsEnumerable() ?? [];
 
     public IReadOnlyList<CallTreeNode>? CroppedRoots
-        => QueryOptions.CropToQuery && Trace is { QueryRoots.Count: > 0 } trace && ReferenceEquals(trace.CallTree, CallTree)
-            ? trace.QueryRoots
+        => QueryOptions.CropToQuery && Trace is { Repository.QueryRoots.Count: > 0 } trace && ReferenceEquals(trace.CallTree, CallTree)
+            ? trace.Repository.QueryRoots
             : null;
 
     public OperatorFrameMap OperatorFrames => Trace?.OperatorFrames ?? OperatorFrameMap.Empty;
@@ -922,7 +922,7 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
     public bool IsOutsideCrop(TracePosition position)
         => CroppedRoots is not null
-           && Trace is { QueryTimeline: var timeline }
+           && Trace is { Repository.QueryTimeline: var timeline }
            && (position < timeline.Start.Position || position > timeline.End.Position);
 
     public bool IsOutsideCrop(CallTreeNode node) => CroppedRoots is { } roots && !node.GetAncestors().Any(roots.Contains);
@@ -2647,10 +2647,10 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
                             result.MemoryObjects,
                             result.StorageIds,
                             result.BufferPool,
-                            b => result.GetVtableClass(b) ?? result.GetTextLabel(b),
-                            result.GetModuleLabel,
-                            result.GetInterfaceName,
-                            n => result.AllocationNames.GetName(n));
+                            b => result.Repository.GetVtableClass(b) ?? result.Repository.GetTextLabel(b),
+                            result.Repository.GetModuleLabel,
+                            result.Repository.GetInterfaceName,
+                            n => result.Repository.AllocationNames.GetName(n));
 
         TraceStore = result.Store;
 
@@ -2685,9 +2685,9 @@ public sealed partial class QueryViewModel : TabViewModel, IAllocationViewModel
 
     private TraceTimeline ApplyCrop(TraceResult result)
     {
-        var timeline = QueryOptions.CropToQuery ? result.QueryTimeline : result.Store.Timeline;
+        var timeline = QueryOptions.CropToQuery ? result.Repository.QueryTimeline : result.Store.Timeline;
 
-        result.SetActivityWindow(timeline);
+        result.Repository.SetActivityWindow(timeline);
 
         return timeline;
     }

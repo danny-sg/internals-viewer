@@ -44,7 +44,7 @@ internal sealed class ValueClassifier(TraceResult result)
 
         var className = item.IsStack
             ? null
-            : result.GetVtableClass(block)
+            : result.Repository.GetVtableClass(block)
               ?? result.AddressMap.GetVtableClassName(item.Address, item.FromPosition, item.ToPosition)
               ?? result.AddressMap.GetClassName(item.Address, item.FromPosition, item.ToPosition);
 
@@ -65,7 +65,7 @@ internal sealed class ValueClassifier(TraceResult result)
             return new ValueObservation(ObservedValueType.Number, Number: value);
         }
 
-        if (result.IsVtable(value))
+        if (result.Repository.IsVtable(value))
         {
             var vtable = GetVtable(value);
 
@@ -156,9 +156,7 @@ internal sealed class ValueClassifier(TraceResult result)
             return (className, (int)(value - Store.Blocks[block].Address));
         }
 
-        return result.AddressMap.GetEntry(value, position) is { } entry && (entry.VtableClassName ?? entry.ClassName) is { } mapped
-            ? (mapped, 0)
-            : null;
+        return result.Repository.At(position).GetClass(value) is { } mapped ? (mapped, 0) : null;
     }
 
     private List<string>? GetElements(int block, TracePosition position)

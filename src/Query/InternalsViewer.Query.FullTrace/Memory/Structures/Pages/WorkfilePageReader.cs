@@ -3,8 +3,10 @@ using InternalsViewer.Internals.Engine.Pages.Enums;
 using InternalsViewer.Internals.Engine.Records.FixedVarRecordType;
 using InternalsViewer.Internals.Services.Loaders.Records.FixedVar;
 using InternalsViewer.Internals.Services.Pages.Parsers;
+using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
@@ -47,6 +49,9 @@ public static class WorkfilePageReader
 
         return new WorkfilePage(page, records, layout);
     }
+
+    public static int? GetSlotCount(IMemoryReader memory, ulong page)
+        => memory.TryRead(page + PageHeaderParser.SlotCountOffset, out ushort count) ? count : null;
 
     public static string? GetRecordText(MemoryHistoryStore store, ulong address, TracePosition position)
     {

@@ -2,6 +2,6 @@
 
 public enum BTreeSeekResult
 {
-    KeyFound = 0,
-    KeyNotFound = 1
+    ExactMatch = 0,
+    WithinPage = 1
 }

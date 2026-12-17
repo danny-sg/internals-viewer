@@ -65,7 +65,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public TraceTimeline? Timeline => Trace?.Store.Timeline;
 
-    public TraceTimeline? QueryTimeline => Trace?.QueryTimeline;
+    public TraceTimeline? QueryTimeline => Trace?.Repository.QueryTimeline;
 
     public MemoryHistoryLabelResolver Labels { get; private set; } = MemoryHistoryLabelResolver.Empty;
 
@@ -175,33 +175,34 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public string? GetPointerTarget(ulong address, TracePosition position) => Labels.GetPointerTarget(address, position);
 
-    public bool IsVtable(ulong value) => Trace?.IsVtable(value) == true;
+    public bool IsVtable(ulong value) => Trace?.Repository.IsVtable(value) == true;
 
-    public MemoryListNode? GetListNode(int block) => Trace?.GetListNode(block);
+    public MemoryListNode? GetListNode(int block) => Trace?.Repository.GetListNode(block);
 
-    public string? GetInterfaceName(ulong address, TracePosition position) => Trace?.GetInterfaceName(address, position);
+    public string? GetInterfaceName(ulong address, TracePosition position) => Trace?.Repository.GetInterfaceName(address, position);
 
-    public string? GetVtableBase(ulong value) => Trace?.GetVtableBase(value);
+    public string? GetVtableBase(ulong value) => Trace?.Repository.GetVtableBase(value);
 
     public bool IsMemoryObject(ulong value, TracePosition position)
         => Trace is { } trace
            && (trace.MemoryObjects.IsMemoryObject(value)
                || MemoryObjectMap.IsMemoryObjectClass(trace.AddressMap.GetEntry(value, position)?.ClassName));
 
-    public bool IsExpressionInstruction(ulong address) => Trace?.IsExpressionInstruction(address) == true;
+    public bool IsExpressionInstruction(ulong address) => Trace?.Repository.IsExpressionInstruction(address) == true;
 
-    public string? GetFunctionLabel(ulong address) => Trace?.GetModuleLabel(address);
+    public string? GetFunctionLabel(ulong address) => Trace?.Repository.GetModuleLabel(address);
 
-    public ulong? GetInstructionOperand(ulong instruction, TracePosition position) => Trace?.GetInstructionOperand(instruction, position);
+    public ulong? GetInstructionOperand(ulong instruction, TracePosition position)
+        => Trace?.Repository.GetInstructionOperand(instruction, position);
+
+    public TraceState? At(TracePosition position) => Trace?.Repository.At(position);
 
     public string? GetBitmapText(ulong address, int bitCount, TracePosition position)
     {
-        if (bitCount is < 0 or > MaximumBitmapBits)
+        if (bitCount is < 0 or > MaximumBitmapBits || At(position) is not { } memory)
         {
             return null;
         }
-
-        var memory = new MemoryHistoryReader(Store, position);
 
         var bytes = new byte[(bitCount + BitsPerByte - 1) / BitsPerByte];
 
@@ -217,7 +218,7 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     }
 
     public TraceEvaluationStack? GetEvaluationStack(ulong executor, TracePosition position)
-        => Trace?.GetEvaluationStack(executor, position);
+        => Trace?.Repository.GetEvaluationStack(executor, position);
 
     public string? GetUntrackedLabel(ulong address, TracePosition position) => Labels.GetUntrackedLabel(address, position);
 
@@ -241,10 +242,10 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public PlanOutputRecordReader? Records { get; init; }
 
-    public IReadOnlyList<PlanOutputColumn> GetOutputColumns(int nodeId) => Trace?.OutputColumns.GetValueOrDefault(nodeId) ?? [];
+    public IReadOnlyList<PlanOutputColumn> GetOutputColumns(int nodeId) => Trace?.Repository.OutputColumns.GetValueOrDefault(nodeId) ?? [];
 
     public PlanOutputPath GetOutputPath(int nodeId, PlanOutputColumn column)
-        => Trace?.GetOutputPath(nodeId, column) ?? PlanOutputPath.Empty;
+        => Trace?.Repository.GetOutputPath(nodeId, column) ?? PlanOutputPath.Empty;
 
     public Task<string?> ReadRecordAsync(PlanOutputRecord record) => Records?.ReadAsync(record) ?? Task.FromResult<string?>(null);
 
@@ -255,12 +256,9 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
         return [.. Enumerable.Range(0, count).Select(i => columns?[i].Column is { Length: > 0 } name ? name : $"Column {i + 1}")];
     }
 
-    public string? GetStatementResult(TracePosition position, SqlDbType type) => Trace?.GetStatementResult(position, type);
+    public string? GetStatementResult(TracePosition position, SqlDbType type) => Trace?.Repository.GetStatementResult(position, type);
 
-    public (TracePosition From, TracePosition To)? GetRowRange(ulong iterator) => Trace?.GetRowRange(iterator);
-
-    public PlanOutputRecord? GetOutputRecord(MemoryHistoryReader memory, PlanOutputStage stage)
-        => Trace is { } trace ? PlanOutputValueReader.ReadRecord(memory, trace.BufferPool, memory.Position, stage) : null;
+    public (TracePosition From, TracePosition To)? GetRowRange(ulong iterator) => Trace?.Repository.GetRowRange(iterator);
 
     public PlanNode? GetStatement(PlanNodeIdentifier node)
         => ResolvePlanNode?.Invoke(new PlanNodeIdentifier(node.PlanHandleId, StatementNodeId)) is { IsStatement: true } statement
@@ -299,7 +297,8 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
         foreach (var at in GetScanPositions(info, position))
         {
-            if (AccessorBindingLayout.ReadScan(new MemoryHistoryReader(Store, at), info.Iterator) is { } scan
+            if (At(at) is { } memory
+                && AccessorBindingLayout.ReadScan(memory, info.Iterator) is { } scan
                 && scan.Contains(info.Address)
                 && Store.GetBlock(scan.Bindings, at) is >= 0 and var bindings
                 && IsAccessorBindings(bindings))
@@ -335,15 +334,15 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public string GetObjectName(int block) => Labels.GetObjectName(block);
 
-    public TraceCompilation GetCompilation() => Trace?.GetCompilation() ?? TraceCompilation.Empty;
+    public TraceCompilation GetCompilation() => Trace?.Repository.GetCompilation() ?? TraceCompilation.Empty;
 
-    public IReadOnlyList<TraceTree> GetCompileTrees() => Trace?.GetCompileTrees() ?? [];
+    public IReadOnlyList<TraceTree> GetCompileTrees() => Trace?.Repository.GetCompileTrees() ?? [];
 
-    public string? GetCreatedTypeName(int block) => Trace?.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex);
+    public string? GetCreatedTypeName(int block) => Trace?.Repository.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex);
 
     public void ClearNames() => Labels.ClearNames();
 
-    public IReadOnlyList<TraceExecutor> GetExecutors() => Trace?.GetExecutors() ?? [];
+    public IReadOnlyList<TraceExecutor> GetExecutors() => Trace?.Repository.GetExecutors() ?? [];
 
     public List<ObjectBadge> GetObjectBadges(int block)
     {
@@ -530,9 +529,9 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
     {
         var writes = Store.GetWrites(block);
 
-        var memory = new MemoryHistoryReader(Store, writes.Count > 0 ? writes[^1].Position : Store.Blocks[block].FromPosition);
-
-        return AccessorBindingLayout.ReadScanColumns(memory, iterator);
+        return At(writes.Count > 0 ? writes[^1].Position : Store.Blocks[block].FromPosition) is { } memory
+            ? AccessorBindingLayout.ReadScanColumns(memory, iterator)
+            : [];
     }
 
     private ulong? GetPageIterator(int block)

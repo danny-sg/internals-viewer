@@ -9,7 +9,6 @@ using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Timeline.Lifetimes;
-using InternalsViewer.Query.Interfaces;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
 
@@ -111,7 +110,7 @@ public static class TraceSortTableReader
 
         var layout = store.Layout;
 
-        if (!TryRead(memory, iterator, layout.RowsetIterator.RowsetField, out ulong rowset) || rowset < TraceAddress.MinimumAddress)
+        if (!memory.TryRead(iterator, layout.RowsetIterator.RowsetField, out ulong rowset) || rowset < TraceAddress.MinimumAddress)
         {
             return null;
         }
@@ -124,7 +123,7 @@ public static class TraceSortTableReader
 
         if (descriptor >= TraceAddress.MinimumAddress)
         {
-            TryRead(memory, descriptor, layout.SortDescriptor.CursorField, out cursor);
+            memory.TryRead(descriptor, layout.SortDescriptor.CursorField, out cursor);
         }
 
         var live = pages.Where(p => p.Block >= 0 && store.IsLive(p.Block, position))
@@ -172,12 +171,12 @@ public static class TraceSortTableReader
     {
         if (!isTopN)
         {
-            return TryRead(memory, rowset, layout.SortRowset.DescriptorField, out ulong descriptor) ? descriptor : 0;
+            return memory.TryRead(rowset, layout.SortRowset.DescriptorField, out ulong descriptor) ? descriptor : 0;
         }
 
-        return TryRead(memory, rowset, layout.TopNRowset.DescriptorField, out ulong topN)
+        return memory.TryRead(rowset, layout.TopNRowset.DescriptorField, out ulong topN)
                && topN >= TraceAddress.MinimumAddress
-               && TryRead(memory, topN, layout.TopNRowset.SortDescriptorField, out ulong sort)
+               && memory.TryRead(topN, layout.TopNRowset.SortDescriptorField, out ulong sort)
             ? sort
             : 0;
     }
@@ -196,18 +195,18 @@ public static class TraceSortTableReader
             {
                 var address = page + (ulong)(index * layout.Size);
 
-                if (!TryRead(memory, address, layout.RecordField, out ulong record) || record == 0)
+                if (!memory.TryRead(address, layout.RecordField, out ulong record) || record == 0)
                 {
                     break;
                 }
 
-                TryRead(memory, address, layout.KeyField, out ulong key);
+                memory.TryRead(address, layout.KeyField, out ulong key);
 
-                TryRead(memory, address, layout.RecordLengthField, out ushort recordLength);
+                memory.TryRead(address, layout.RecordLengthField, out ushort recordLength);
 
-                TryRead(memory, address, layout.KeyLengthField, out ushort keyLength);
+                memory.TryRead(address, layout.KeyLengthField, out ushort keyLength);
 
-                TryRead(memory, address, layout.NextField, out ulong next);
+                memory.TryRead(address, layout.NextField, out ulong next);
 
                 entries.Add(new TraceSortEntry(entries.Count, address, record, key, recordLength, keyLength, next));
             }
@@ -232,7 +231,7 @@ public static class TraceSortTableReader
 
         foreach (var field in memory.Layout.SortDescriptor.RunHeadFields)
         {
-            if (TryRead(memory, descriptor, field, out ulong head) && addresses.Contains(head))
+            if (memory.TryRead(descriptor, field, out ulong head) && addresses.Contains(head))
             {
                 runs.Add(new TraceSortRun(field, descriptor + (ulong)field.Offset, head));
             }
@@ -262,7 +261,4 @@ public static class TraceSortTableReader
 
         return entries;
     }
-
-    private static bool TryRead<T>(IMemoryReader memory, ulong holder, MemoryField field, out T value) where T : unmanaged
-        => memory.TryRead(holder + (ulong)field.Offset, out value);
 }

@@ -1,5 +1,6 @@
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.Interfaces;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Structures.Expressions;
@@ -49,8 +50,8 @@ internal static class ExpressionOperandMap
     {
         if (program == 0
             || operandCount is <= 0 or > MaximumOperandCount
-            || !memory.TryRead(program + (ulong)layout.DirectOperandCountField.Offset, out int count)
-            || !memory.TryRead(program + (ulong)layout.DirectOperandBitmapField.Offset, out ulong bitmap)
+            || !memory.TryRead(program, layout.DirectOperandCountField, out int count)
+            || !memory.TryRead(program, layout.DirectOperandBitmapField, out ulong bitmap)
             || bitmap == 0)
         {
             return null;

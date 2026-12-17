@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.Helpers;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
@@ -181,7 +180,7 @@ public sealed partial class TraceTree
     {
         var (from, to) = (Stages[root].Span.From.Position, Stages[root].Span.To.Position);
 
-        return [.. Calls.GetCalls(owner, function).Where(c => from <= c.From.Position && c.From.Position <= to)];
+        return [.. Repository.CallMap.GetCalls(owner, function).Where(c => from <= c.From.Position && c.From.Position <= to)];
     }
 
     internal TracePosition? GetFreePosition(int root, ulong address, TracePosition at)
@@ -415,9 +414,9 @@ public sealed partial class TraceTree
     private bool IsLeading(TraceTreeObject item, MemoryHistoryReader memory, TracePosition at)
         => Store.Layout.GetFields(item.ClassName)
                        .Exists(f => f is { Target: not null, IsPointer: true }
-                                    && memory.TryRead(item.Address + (ulong)f.Offset, out ulong pointer)
+                                    && memory.TryRead(item.Address, f, out ulong pointer)
                                     && pointer != 0
-                                    && Definition.GetNodeType(GetClass(pointer, at) ?? f.Target) == TraceTreeNodeType.Iterator);
+                                    && Definition.GetNodeType(Repository.GetClass(pointer, at) ?? f.Target) == TraceTreeNodeType.Iterator);
 
     private List<(TracePosition Position, ulong Address)> FindRunAddresses(int root, ulong slot, int block, int offset)
     {
@@ -437,7 +436,7 @@ public sealed partial class TraceTree
     }
 
     private TraceTreeCall? GetLatestCall(ulong owner, string function, TracePosition at)
-        => Calls.GetCalls(owner, function) is var calls
+        => Repository.CallMap.GetCalls(owner, function) is var calls
            && SortedSearch.FirstAfter(calls, at, c => c.From.Position) - 1 is >= 0 and var index
             ? calls[index]
             : null;

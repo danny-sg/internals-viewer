@@ -1101,7 +1101,7 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
             foreach (var position in positions)
             {
-                if (TraceHashTableReader.Read(history.Store, group, position) is { } table
+                if (history.At(position)?.GetStructure<TraceHashTable>(group) is { } table
                     && table.FindPart(block.Address, block.Size) is { } part)
                 {
                     return (group, part, table, position);
@@ -1138,15 +1138,12 @@ public sealed partial class PlayheadMemoryViewModel : ObservableObject
 
         var store = History.Store;
 
-        var writes = store.GetWrites(Block);
+        foreach (var change in store.GetChanges(Block, offset, 1, Playhead ?? OpenedAt, isForward))
+        {
+            RequestPlayhead(store.GetPoint(change.Index));
 
-        var position = Playhead ?? OpenedAt;
-
-        var index = isForward
-            ? MemoryChangeNavigation.GetNextChange(writes, offset, position)
-            : MemoryChangeNavigation.GetPreviousChange(writes, offset, position);
-
-        GoToWrite(index);
+            return;
+        }
     }
 
     public void SetPlayhead(TracePosition? position)

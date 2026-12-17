@@ -1,5 +1,6 @@
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Compilation;
 
@@ -28,9 +29,9 @@ public static class TraceExpressionReader
             || depth > MaximumDepth
             || visited.Count >= MaximumNodes
             || !visited.Add(address)
-            || !memory.TryRead(address + (ulong)layout.OperatorField.Offset, out ulong operatorAddress)
-            || !memory.TryRead(address + (ulong)layout.ChildCountField.Offset, out int count)
-            || !memory.TryRead(address + (ulong)layout.ChildrenField.Offset, out ulong children))
+            || !memory.TryRead(address, layout.OperatorField, out ulong operatorAddress)
+            || !memory.TryRead(address, layout.ChildCountField, out int count)
+            || !memory.TryRead(address, layout.ChildrenField, out ulong children))
         {
             return null;
         }

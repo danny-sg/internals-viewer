@@ -1,19 +1,15 @@
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
-using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.UI.App.Models.Query.Trace.Summary;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.MemoryHistory;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline;
 using InternalsViewer.UI.App.ViewModels.Query.Trace.Timeline.Memory;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
-using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.UI.App.ViewModels.Query.Trace.Summary;
@@ -126,7 +122,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
             var setup = GetSetupPosition(history, iterator ?? profiler, position);
 
-            var memory = new MemoryHistoryReader(history.Store, setup);
+            var memory = history.At(setup);
 
             var children = new List<TraceSummaryNode>();
 
@@ -135,12 +131,12 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
                 children.Add(CreateTarget(history, compiled, CompiledPlanObjectName, position, key, position));
             }
 
-            if (profiler is { } wrapper)
+            if (profiler is { } wrapper && memory is not null)
             {
                 children.Add(CreateProfiler(history, memory, wrapper, position, key));
             }
 
-            if (iterator is { } own)
+            if (iterator is { } own && memory is not null)
             {
                 children.Add(CreateIterator(history, memory, nodeId, own, planObject ?? 0, position, key, live));
             }
@@ -221,9 +217,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
         var setup = GetSetupPosition(history, iterator, GetPosition(history, targets));
 
-        var memory = new MemoryHistoryReader(history.Store, setup);
-
-        var context = IteratorLayout.GetExecutionContext(memory, iterator);
+        var context = history.At(setup) is { } memory ? IteratorLayout.GetExecutionContext(memory, iterator) : 0;
 
         return context != 0
             ? CreateTarget(history, context, ExecutionContextName, setup, ExecutionContextKey, null, children)
@@ -231,7 +225,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
     }
 
     private static TraceSummaryNode CreateProfiler(MemoryHistoryViewModel history,
-                                                   MemoryHistoryReader memory,
+                                                   TraceState memory,
                                                    ulong profiler,
                                                    TracePosition position,
                                                    string key)
@@ -256,7 +250,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
     }
 
     private static TraceSummaryNode? CreateInputs(MemoryHistoryViewModel history,
-                                                  MemoryHistoryReader memory,
+                                                  TraceState memory,
                                                   ulong iterator,
                                                   TracePosition position,
                                                   string key)
@@ -280,7 +274,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
     }
 
     private static TraceSummaryNode CreateIterator(MemoryHistoryViewModel history,
-                                                   MemoryHistoryReader memory,
+                                                   TraceState memory,
                                                    int nodeId,
                                                    ulong iterator,
                                                    ulong planObject,
@@ -303,7 +297,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
     }
 
     private static List<TraceSummaryNode> CreateProperties(MemoryHistoryViewModel history,
-                                                           MemoryHistoryReader memory,
+                                                           TraceState memory,
                                                            ulong iterator,
                                                            TracePosition position,
                                                            string key,
@@ -328,7 +322,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
                 properties.Add(node);
             }
             else if (field is { IsPointer: true, Structure: null, IsFunction: false, IsText: false, IsLiteral: false }
-                     && memory.TryRead(iterator + (ulong)field.Offset, out ulong target)
+                     && memory.TryRead(iterator, field, out ulong target)
                      && target != 0)
             {
                 properties.Add(CreateTarget(history, target, field.Name, memory.Position, key, null));
@@ -338,26 +332,8 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
         return properties;
     }
 
-    private static string ReadNumber(MemoryHistoryReader memory, ulong address, MemoryField field)
-    {
-        Span<byte> bytes = stackalloc byte[sizeof(ulong)];
-
-        bytes.Clear();
-
-        if (memory.Read(address + (ulong)field.Offset, bytes[..field.Length]) != field.Length)
-        {
-            return string.Empty;
-        }
-
-        var value = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
-
-        if (field.Format is { } format)
-        {
-            return format.GetText(memory.Layout, value);
-        }
-
-        return field.IsHex ? MemoryValueText.GetHexText(field, value) : $"{value}";
-    }
+    private static string ReadNumber(TraceState memory, ulong address, MemoryField field)
+        => memory.TryRead(address, field, out ulong value) ? MemoryValueText.GetText(memory.Layout, field, value) : string.Empty;
 
     private static TraceSummaryNode CreateTarget(MemoryHistoryViewModel history,
                                                  ulong address,
@@ -410,7 +386,7 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
             {
                 live.Add(new LiveValue(node,
                                        m => PlanOutputValueReader.Read(m, stage) ?? string.Empty,
-                                       m => history.GetOutputRecord(m, stage)));
+                                       m => PlanOutputValueReader.ReadRecord(m, m.Trace.BufferPool, m.Position, stage)));
             }
 
             columns.Add(node);
@@ -428,12 +404,8 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
             ? $"{type} · {GetAddressText(address)}"
             : GetAddressText(address);
 
-    private static LiveValues ReadValues(MemoryHistoryStore store, List<LiveValue> live, TracePosition position)
-    {
-        var memory = new MemoryHistoryReader(store, position);
-
-        return new LiveValues(live, [.. live.Select(l => l.Read(memory))], [.. live.Select(l => l.GetRecord(memory))]);
-    }
+    private static LiveValues ReadValues(TraceState memory, List<LiveValue> live)
+        => new(live, [.. live.Select(l => l.Read(memory))], [.. live.Select(l => l.GetRecord(memory))]);
 
     private void Apply(LoadedOperators? loaded)
     {
@@ -453,16 +425,14 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
 
     private void RequestValues()
     {
-        if (Position is not { } position || Live.Count == 0)
+        if (Position is not { } position || Live.Count == 0 || History.At(position) is not { } memory)
         {
             return;
         }
 
         var live = Live;
 
-        var store = History.Store;
-
-        ValueLoader.Request(() => ReadValues(store, live, position));
+        ValueLoader.Request(() => ReadValues(memory, live));
     }
 
     private void ApplyValues(LiveValues values)
@@ -498,8 +468,8 @@ public sealed class TraceSummaryOperatorsViewModel : TraceSummaryPaneViewModel
     }
 
     private readonly record struct LiveValue(TraceSummaryNode Node,
-                                             Func<MemoryHistoryReader, string> Read,
-                                             Func<MemoryHistoryReader, PlanOutputRecord?> GetRecord);
+                                             Func<TraceState, string> Read,
+                                             Func<TraceState, PlanOutputRecord?> GetRecord);
 
     private sealed record LiveValues(List<LiveValue> Live, string[] Values, PlanOutputRecord?[] Records);
 

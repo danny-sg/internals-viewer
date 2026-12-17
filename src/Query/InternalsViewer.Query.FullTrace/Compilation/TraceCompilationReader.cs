@@ -1,6 +1,5 @@
 using InternalsViewer.Query.FullTrace.Calls;
 using InternalsViewer.Query.FullTrace.Compilation.Enums;
-using InternalsViewer.Query.FullTrace.Memory.Address;
 using InternalsViewer.Query.FullTrace.Memory.Address.Enums;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
@@ -16,13 +15,17 @@ public static class TraceCompilationReader
 
     private static TraceCompilationDefinition Definition => TraceCompilationDefinition.Default;
 
-    public static TraceCompilation Read(TraceStore trace, MemoryHistoryStore store, AddressMap map)
+    public static TraceCompilation Read(TraceResult result)
     {
+        var trace = result.Store;
+
+        var store = result.MemoryHistory;
+
         var text = FindText(store, trace.Calls);
 
         var steps = Nest(ReadSteps(trace));
 
-        Place(steps, map.GetEntries()
+        Place(steps, result.AddressMap.GetEntries()
                         .Where(e => e is { Operation: AddressMapOperation.Constructed, ClassName: not null })
                         .Select(e => (Entry: e, Block: store.GetBlock(e.Address, e.FromPosition)))
                         .Where(o => o.Block >= 0 && !store.Blocks[o.Block].IsStack)
@@ -30,7 +33,7 @@ public static class TraceCompilationReader
                                       o.Entry.FromPosition,
                                       new TraceCompileObject(o.Entry.ClassName!, o.Entry.Address, o.Block, o.Entry.FromPosition))));
 
-        PlaceTrees(steps, ReadTrees(trace, store, map));
+        PlaceTrees(steps, ReadTrees(result));
 
         return new TraceCompilation(text, ReadTokens(trace, text?.Text), steps);
     }
@@ -116,24 +119,22 @@ public static class TraceCompilationReader
         }
     }
 
-    private static IEnumerable<(uint Thread, TracePosition Position, TraceExpressionTree Tree)> ReadTrees(TraceStore trace,
-                                                                                                         MemoryHistoryStore store,
-                                                                                                         AddressMap map)
+    private static IEnumerable<(uint Thread, TracePosition Position, TraceExpressionTree Tree)> ReadTrees(TraceResult result)
     {
         foreach (var (name, symbol, slot, isEnd) in Definition.Trees)
         {
-            foreach (var (threadId, span) in GetOutermostCalls(trace.Timeline, symbol))
+            foreach (var (threadId, span) in GetOutermostCalls(result.Store.Timeline, symbol))
             {
-                if (trace.GetCall(span) is not { } call)
+                if (result.Store.GetCall(span) is not { } call)
                 {
                     continue;
                 }
 
                 var position = isEnd ? span.To.Position : span.From.Position;
 
-                var root = TraceExpressionReader.Read(new MemoryHistoryReader(store, position),
-                                                      a => GetClassName(map, a, position),
-                                                      call.GetSlot(slot));
+                var state = result.Repository.At(position);
+
+                var root = TraceExpressionReader.Read(state, state.GetClass, call.GetSlot(slot));
 
                 if (root is not null)
                 {
@@ -159,9 +160,6 @@ public static class TraceCompilationReader
             yield return call;
         }
     }
-
-    private static string? GetClassName(AddressMap map, ulong address, TracePosition position)
-        => map.GetEntry(address, position) is { } entry ? entry.VtableClassName ?? entry.ClassName : null;
 
     private static TraceCompileStep? Find(List<TraceCompileStep> steps, uint thread, TracePosition position)
         => steps.Find(s => s.Contains(thread, position)) is { } found ? Find(found.Steps, thread, position) ?? found : null;

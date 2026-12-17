@@ -2,11 +2,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
-using InternalsViewer.Internals.Services.Pages.Parsers;
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Memory.Allocation.Usage;
-using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts;
@@ -295,7 +292,10 @@ public sealed class MemorySortTableViewModel : MemoryStructureViewModel
             return null;
         }
 
-        var memory = new MemoryHistoryReader(store, position);
+        if (history.At(position) is not { } memory)
+        {
+            return null;
+        }
 
         var keys = new Dictionary<ulong, string>();
 
@@ -308,13 +308,13 @@ public sealed class MemorySortTableViewModel : MemoryStructureViewModel
 
         foreach (var page in table.RecordPages)
         {
-            rows[page] = memory.TryRead(page + PageHeaderParser.SlotCountOffset, out ushort slots) ? slots : 0;
+            rows[page] = WorkfilePageReader.GetSlotCount(memory, page) ?? 0;
         }
 
         return new LoadedTable(table, keys, rows, HexImage.Read(history, hexAddress, position));
     }
 
-    private static string ReadKey(MemoryHistoryReader memory, TraceSortEntry entry)
+    private static string ReadKey(TraceState memory, TraceSortEntry entry)
     {
         var length = Math.Clamp(entry.KeyLength, 0, MaximumKeyBytes);
 

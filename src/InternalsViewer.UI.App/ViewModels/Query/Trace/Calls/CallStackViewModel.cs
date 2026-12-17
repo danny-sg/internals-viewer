@@ -302,9 +302,7 @@ public partial class CallStackViewModel(QueryViewModel query) : ObservableObject
     }
 
     private string? GetObjectClass(CallSignaturePart? self, TracePosition position)
-        => self is { Value: { } value and not 0 } && Query.MemoryHistory.AddressMap.GetEntry(value, position) is { } entry
-            ? entry.VtableClassName ?? entry.ClassName
-            : null;
+        => self is { Value: { } value and not 0 } ? Query.MemoryHistory.At(position)?.GetClass(value) : null;
 
     private async Task<PlayheadCallRow> BuildRowAsync(CallTreeNode node, TraceSpan call, bool isCurrent, ulong origin)
     {

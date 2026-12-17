@@ -398,6 +398,24 @@ public sealed partial class MemoryHistoryStore
     public TracePosition GetCreatedPosition(int block)
         => BlockArray[block] is { IsInline: true, WriteCount: > 0 } inline ? Writes[inline.FirstWrite].Position : BlockArray[block].FromPosition;
 
+    public TracePosition GetFirstWrite(int block, int offset)
+    {
+        var found = TracePosition.Unknown;
+
+        foreach (var write in GetWrites(block))
+        {
+            if (write.Type != MemoryHistoryAccessType.Read
+                && write.Offset <= offset
+                && offset < write.Offset + write.Length
+                && (!found.IsKnown || write.Position < found))
+            {
+                found = write.Position;
+            }
+        }
+
+        return found;
+    }
+
     public bool IsCreatedWithin(int block, TracePosition from, TracePosition to)
         => GetCreatedPosition(block) is var created && from <= created && created <= to;
 

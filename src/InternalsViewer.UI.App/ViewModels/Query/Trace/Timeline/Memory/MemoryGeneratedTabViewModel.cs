@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
@@ -203,12 +204,10 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
     public void Refresh(List<MemoryHistoryPointer> pointers)
     {
-        if (Owner is not { } owner)
+        if (Owner is not { } owner || owner.History.At(owner.Position) is not { } memory)
         {
             return;
         }
-
-        var memory = new MemoryHistoryReader(owner.History.Store, owner.Position);
 
         RowBufferFields = GetRowBufferFields(memory);
 
@@ -523,7 +522,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
             return string.Empty;
         }
 
-        var text = WideTextReader.Read(new MemoryHistoryReader(owner.History.Store, owner.Position), pointer);
+        var text = owner.History.At(owner.Position) is { } memory ? WideTextReader.Read(memory, pointer) : null;
 
         return text is null ? owner.GetPointerCell(pointer) : owner.GetPointerCell(pointer, $"{Quote}{text}{Quote}");
     }
@@ -574,7 +573,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                         owner.History.Labels);
     }
 
-    private List<MemoryField> GetRowBufferFields(MemoryHistoryReader memory)
+    private List<MemoryField> GetRowBufferFields(TraceState memory)
         => Scan is { } scan ? AccessorBindingLayout.GetRowBufferFields(AccessorBindingLayout.ReadScanColumns(memory, scan.Iterator)) : [];
 
     private static object? GetBitmapCell(PlayheadMemoryViewModel owner, LayoutObject item, MemoryField field, ulong? value)
@@ -653,7 +652,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                             [.. depths.Select(d => d.IsKnown ? $"{d.After}" : string.Empty)]);
     }
 
-    private MemoryObjectTab CreateStackTab(PlayheadMemoryViewModel owner, ulong executor, MemoryHistoryReader memory)
+    private MemoryObjectTab CreateStackTab(PlayheadMemoryViewModel owner, ulong executor, TraceState memory)
     {
         var layout = owner.History.Store.Layout;
 

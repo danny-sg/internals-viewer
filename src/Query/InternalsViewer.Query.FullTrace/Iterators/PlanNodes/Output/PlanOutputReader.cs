@@ -4,6 +4,7 @@ using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 
@@ -41,10 +42,10 @@ internal static class PlanOutputReader
     {
         var layout = memory.Layout;
 
-        if (!memory.TryRead(planObject + (ulong)layout.PlanObject.OutputColumnsField.Offset, out ulong outputs)
+        if (!memory.TryRead(planObject, layout.PlanObject.OutputColumnsField, out ulong outputs)
             || outputs < TraceAddress.MinimumAddress
-            || !memory.TryRead(outputs + (ulong)layout.OutputList.CountField.Offset, out int count)
-            || !memory.TryRead(outputs + (ulong)layout.OutputList.ColumnsField.Offset, out ulong columns)
+            || !memory.TryRead(outputs, layout.OutputList.CountField, out int count)
+            || !memory.TryRead(outputs, layout.OutputList.ColumnsField, out ulong columns)
             || count is <= 0 or > MaximumOutputs)
         {
             return [];
@@ -72,19 +73,19 @@ internal static class PlanOutputReader
                                                IReadOnlySet<ulong> planObjects,
                                                int depth = 0)
     {
-        var hasProducer = memory.TryRead(reference + (ulong)layout.ProducerField.Offset, out ulong producer)
+        var hasProducer = memory.TryRead(reference, layout.ProducerField, out ulong producer)
                           && planObjects.Contains(producer);
 
         var isStorage = !hasProducer
-                        && memory.TryRead(reference + (ulong)layout.StorageProducerField.Offset, out producer)
+                        && memory.TryRead(reference, layout.StorageProducerField, out producer)
                         && planObjects.Contains(producer);
 
         if (!hasProducer
             && !isStorage
             && depth < MaximumRedirects
-            && memory.TryRead(reference + (ulong)layout.RedirectProducerField.Offset, out ulong redirectProducer)
+            && memory.TryRead(reference, layout.RedirectProducerField, out ulong redirectProducer)
             && planObjects.Contains(redirectProducer)
-            && memory.TryRead(reference + (ulong)layout.RedirectTargetField.Offset, out ulong target)
+            && memory.TryRead(reference, layout.RedirectTargetField, out ulong target)
             && target >= TraceAddress.MinimumAddress)
         {
             return ReadColumn(memory, target, layout, planObjects, depth + 1) with { Reference = reference, Producer = redirectProducer };
@@ -94,9 +95,9 @@ internal static class PlanOutputReader
 
         var detailsField = isStorage ? layout.StorageTypeDetailsField : layout.TypeDetailsField;
 
-        memory.TryRead(reference + (ulong)typeField.Offset, out ulong header);
+        memory.TryRead(reference, typeField, out ulong header);
 
-        memory.TryRead(reference + (ulong)detailsField.Offset, out ulong details);
+        memory.TryRead(reference, detailsField, out ulong details);
 
         return new PlanOutputColumn(reference, planObjects.Contains(producer) ? producer : 0, SqlTypeInfo.Create(header, details));
     }

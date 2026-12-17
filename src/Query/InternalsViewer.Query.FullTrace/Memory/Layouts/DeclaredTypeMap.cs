@@ -1,6 +1,6 @@
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Memory.Layouts;
 
@@ -21,7 +21,7 @@ internal sealed class DeclaredTypeMap
 
     public bool IsArray(int block) => Types.TryGetValue(block, out var found) && found.IsArray;
 
-    public static DeclaredTypeMap Build(MemoryHistoryStore store, Func<int, string?> getClass, Func<int, string?> getContentClass)
+    public static DeclaredTypeMap Build(MemoryHistoryStore store, Func<int, string?> getClass)
     {
         var types = new Dictionary<int, (string Type, int Source, bool IsArray)>();
 
@@ -39,7 +39,7 @@ internal sealed class DeclaredTypeMap
         {
             foreach (var target in GetTargets(store, source.Block, source.Type))
             {
-                if (!types.ContainsKey(target.Block) && getClass(target.Block) is null && getContentClass(target.Block) is null)
+                if (!types.ContainsKey(target.Block) && getClass(target.Block) is null)
                 {
                     types[target.Block] = (target.Type, source.Block, target.IsArray);
 
@@ -72,7 +72,7 @@ internal sealed class DeclaredTypeMap
                 var memory = new MemoryHistoryReader(store, write.Position);
 
                 if (store.Layout.IsPresent(type, field, memory, address)
-                    && memory.TryRead(address + (ulong)field.Offset, out ulong value)
+                    && memory.TryRead(address, field, out ulong value)
                     && store.GetBlock(value, write.Position) is >= 0 and var target
                     && store.Blocks[target] is { IsStack: false } found
                     && found.Address == value)

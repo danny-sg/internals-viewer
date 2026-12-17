@@ -264,9 +264,11 @@ public sealed class MemoryHashTableViewModel : MemoryStructureViewModel
 
         var loaded = new List<LoadedGroup>();
 
+        var memory = history.At(position);
+
         foreach (var (slot, group, isWorktable) in groups)
         {
-            var table = isWorktable ? null : TraceHashTableReader.Read(store, group, position);
+            var table = isWorktable ? null : memory?.GetStructure<TraceHashTable>(group);
 
             loaded.Add(table is null
                 ? new LoadedGroup(slot, group, isWorktable, null, null, null, [], [], null)

@@ -92,19 +92,19 @@ public static class BatchReader
     {
         var layout = memory.Layout.Batch;
 
-        if (!memory.TryRead(address + (ulong)layout.VectorArrayField.Offset, out ulong vectorArray)
-            || !memory.TryRead(address + (ulong)layout.VectorCountField.Offset, out int vectorCount)
-            || !memory.TryRead(address + (ulong)layout.CapacityField.Offset, out int capacity)
-            || !memory.TryRead(address + (ulong)layout.ActiveRowCountField.Offset, out int activeRowCount))
+        if (!memory.TryRead(address, layout.VectorArrayField, out ulong vectorArray)
+            || !memory.TryRead(address, layout.VectorCountField, out int vectorCount)
+            || !memory.TryRead(address, layout.CapacityField, out int capacity)
+            || !memory.TryRead(address, layout.ActiveRowCountField, out int activeRowCount))
         {
             return null;
         }
 
-        memory.TryRead(address + (ulong)layout.AllocationBitmapField.Offset, out ulong allocationBitmap);
+        memory.TryRead(address, layout.AllocationBitmapField, out ulong allocationBitmap);
 
-        memory.TryRead(address + (ulong)layout.PureBitmapField.Offset, out ulong pureBitmap);
+        memory.TryRead(address, layout.PureBitmapField, out ulong pureBitmap);
 
-        memory.TryRead(address + (ulong)layout.SelectionField.Offset, out ulong selection);
+        memory.TryRead(address, layout.SelectionField, out ulong selection);
 
         return new Header(vectorArray,
                           Math.Clamp(vectorCount, 0, MaximumVectors),
@@ -116,23 +116,14 @@ public static class BatchReader
     }
 
     private static ulong? ReadField(ITraceMemoryReader memory, ulong batch, MemoryField field)
-    {
-        var address = batch + (ulong)field.Offset;
-
-        if (field.IsPointer)
-        {
-            return memory.TryRead(address, out ulong pointer) ? pointer : null;
-        }
-
-        return memory.TryRead(address, out uint number) ? number : null;
-    }
+        => memory.TryRead(batch, field, out ulong value) ? value : null;
 
     private static ulong GetBuffer(ITraceMemoryReader memory, Header header, int index)
         => GetEntryPointer(memory, header, index, memory.Layout.Batch.VectorBufferField);
 
     private static ulong GetEntryPointer(ITraceMemoryReader memory, Header header, int index, MemoryField field)
         => header.VectorArrayAddress != 0
-           && memory.TryRead(header.VectorArrayAddress + (ulong)(index * memory.Layout.Batch.VectorSize + field.Offset), out ulong pointer)
+           && memory.TryRead(header.VectorArrayAddress + (ulong)(index * memory.Layout.Batch.VectorSize), field, out ulong pointer)
             ? pointer
             : 0;
 

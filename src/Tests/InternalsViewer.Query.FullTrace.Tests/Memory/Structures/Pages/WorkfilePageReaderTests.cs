@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Data;
 using InternalsViewer.Internals.Engine.Pages.Enums;
 using InternalsViewer.Internals.Metadata.Structures;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Pages;
 using InternalsViewer.Query.FullTrace.Tests.Memory.History;
 using InternalsViewer.Query.FullTrace.Tests.Memory.Layouts.Bindings;
@@ -168,6 +169,30 @@ public class WorkfilePageReaderTests
         ];
 
         return SortRecordLayout.Create(columns.Count, o => columns[o], o => o == 1)!;
+    }
+
+    [Fact]
+    public void The_Slot_Count_Is_Read_From_The_Page_Header()
+    {
+        const ulong address = 0x1000;
+
+        var page = SortPage();
+
+        BinaryPrimitives.WriteUInt16LittleEndian(page.AsSpan(0x16), 3);
+
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(address, PageSize)], [(2, address, page[..0x60])]);
+
+        Assert.Equal(3, WorkfilePageReader.GetSlotCount(new MemoryHistoryReader(store, At(5)), address));
+    }
+
+    [Fact]
+    public void A_Page_With_An_Unwritten_Header_Has_No_Slot_Count()
+    {
+        const ulong address = 0x1000;
+
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(address, PageSize)], []);
+
+        Assert.Null(WorkfilePageReader.GetSlotCount(new MemoryHistoryReader(store, At(5)), address));
     }
 
     private static byte[] SortPage()

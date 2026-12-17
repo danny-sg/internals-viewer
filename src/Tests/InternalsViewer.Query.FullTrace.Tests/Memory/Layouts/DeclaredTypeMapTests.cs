@@ -17,7 +17,7 @@ public class DeclaredTypeMapTests
     {
         var store = BuildStore(Instructions);
 
-        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null, _ => null);
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null);
 
         Assert.Equal((null, "CXCodeInst"), (types.Get(GetBlock(store, Program)), types.Get(GetBlock(store, Instructions))));
     }
@@ -27,7 +27,7 @@ public class DeclaredTypeMapTests
     {
         var store = BuildStore(Instructions);
 
-        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null, _ => null);
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null);
 
         Assert.Equal(GetBlock(store, Program), types.GetSource(GetBlock(store, Instructions)));
     }
@@ -37,7 +37,7 @@ public class DeclaredTypeMapTests
     {
         var store = BuildStore(Instructions);
 
-        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null, _ => null);
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null);
 
         Assert.True(types.IsArray(GetBlock(store, Instructions)));
     }
@@ -49,7 +49,7 @@ public class DeclaredTypeMapTests
                           [(2, Program + 0x18, BitConverter.GetBytes(Instructions)), (2, Instructions, [1])])
             .WithLayout(EngineLayout.Latest);
 
-        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CValSetRange" : null, _ => null);
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CValSetRange" : null);
 
         var block = GetBlock(store, Instructions);
 
@@ -61,17 +61,7 @@ public class DeclaredTypeMapTests
     {
         var store = BuildStore(Instructions);
 
-        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : "CValComp", _ => null);
-
-        Assert.Null(types.Get(GetBlock(store, Instructions)));
-    }
-
-    [Fact]
-    public void A_Block_Whose_Content_Names_A_Class_Keeps_It()
-    {
-        var store = BuildStore(Instructions);
-
-        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null, _ => "CValComp");
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : "CValComp");
 
         Assert.Null(types.Get(GetBlock(store, Instructions)));
     }
@@ -81,7 +71,7 @@ public class DeclaredTypeMapTests
     {
         var store = BuildStore(Instructions + 0x20);
 
-        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null, _ => null);
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "CEsComp" : null);
 
         Assert.Null(types.Get(GetBlock(store, Instructions)));
     }
@@ -103,7 +93,7 @@ public class DeclaredTypeMapTests
                            (2, Instructions, [1])])
             .WithLayout(EngineLayoutReader.Read("Test", new StringReader(text)));
 
-        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "Program" : null, _ => null);
+        var types = DeclaredTypeMap.Build(store, b => b == GetBlock(store, Program) ? "Program" : null);
 
         Assert.Equal(expected, types.Get(GetBlock(store, Instructions)));
     }

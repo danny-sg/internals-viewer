@@ -45,8 +45,8 @@ public sealed class McpDocumentScope(
     }
 
     public HashSet<CallTreeNode>? GetCropRoots()
-        => Trace is { QueryRoots.Count: > 0 } trace && Query.Options.Any(o => o is { Key: QueryCrop.OptionKey, IsOn: false })
-            ? new HashSet<CallTreeNode>(trace.QueryRoots, ReferenceEqualityComparer.Instance)
+        => Trace is { Repository.QueryRoots.Count: > 0 } trace && Query.Options.Any(o => o is { Key: QueryCrop.OptionKey, IsOn: false })
+            ? new HashSet<CallTreeNode>(trace.Repository.QueryRoots, ReferenceEqualityComparer.Instance)
             : null;
 
     public async Task<string?> UncropForAsync(List<(CallTreeNode Node, int CallIndex)> calls,
@@ -58,9 +58,9 @@ public sealed class McpDocumentScope(
             return null;
         }
 
-        var start = trace.QueryTimeline.Start.Position;
+        var start = trace.Repository.QueryTimeline.Start.Position;
 
-        var end = trace.QueryTimeline.End.Position;
+        var end = trace.Repository.QueryTimeline.End.Position;
 
         string? hidden = null;
 

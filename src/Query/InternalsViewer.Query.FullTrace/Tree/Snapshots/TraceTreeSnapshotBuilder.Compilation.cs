@@ -99,14 +99,14 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private void AddTokens()
         {
-            if (Definition.GetTokensTitle(RootStage) is not { } title || Tree.Compilation.Tokens.Count == 0)
+            if (Definition.GetTokensTitle(RootStage) is not { } title || Tree.Repository.GetCompilation().Tokens.Count == 0)
             {
                 return;
             }
 
             var span = Tree.Stages[Root].Span;
 
-            var text = Tree.Compilation.Text;
+            var text = Tree.Repository.GetCompilation().Text;
 
             var textNode = new Item(TokensKey, TraceTreeNodeType.LinkedObject, title, title, text?.Address ?? 0, span.From.Position, null)
             {
@@ -115,7 +115,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             Items[textNode.Key] = textNode;
 
-            var tokens = Tree.Compilation.Tokens.Where(t => t.Position <= SnapshotPosition).ToList();
+            var tokens = Tree.Repository.GetCompilation().Tokens.Where(t => t.Position <= SnapshotPosition).ToList();
 
             var rows = new List<Item>();
 

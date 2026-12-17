@@ -1,11 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
-using InternalsViewer.Query.Extensions;
+using InternalsViewer.Query.FullTrace;
 using InternalsViewer.Query.FullTrace.Iterators;
 using InternalsViewer.Query.FullTrace.Iterators.Enums;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output;
 using InternalsViewer.Query.FullTrace.Iterators.PlanNodes.Output.Enums;
-using InternalsViewer.Query.FullTrace.Memory.History.Values;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Tabs;
@@ -35,7 +34,7 @@ internal sealed class MemoryIteratorTabBuilder
                                             IteratorTarget target,
                                             string? className,
                                             LayoutObject root,
-                                            MemoryHistoryReader memory)
+                                            TraceState memory)
     {
         var tabs = new List<MemoryObjectTab>();
 
@@ -72,7 +71,7 @@ internal sealed class MemoryIteratorTabBuilder
         return tabs;
     }
 
-    private static MemoryObjectTab? CreateInputsTab(PlayheadMemoryViewModel owner, MemoryHistoryReader memory, ulong address)
+    private static MemoryObjectTab? CreateInputsTab(PlayheadMemoryViewModel owner, TraceState memory, ulong address)
     {
         var targets = owner.History.IteratorTargets;
 
@@ -98,7 +97,7 @@ internal sealed class MemoryIteratorTabBuilder
         return CreateTab(InputsHeader, new QueryResultSet { Columns = columns, Rows = [.. rows] }, string.Join(",", inputs));
     }
 
-    private static MemoryObjectTab? CreateRowBindingsTab(PlayheadMemoryViewModel owner, MemoryHistoryReader memory, ulong address)
+    private static MemoryObjectTab? CreateRowBindingsTab(PlayheadMemoryViewModel owner, TraceState memory, ulong address)
     {
         if (AccessorBindingLayout.ReadScan(memory, address) is not { Bindings: not 0 } scan
             || AccessorBindingLayout.ReadHeader(memory, scan.Bindings) is not { } header
@@ -148,7 +147,7 @@ internal sealed class MemoryIteratorTabBuilder
         return columns;
     }
 
-    private static string GetValueColumn(MemoryHistoryReader memory, Dictionary<ulong, string> columns, ulong value)
+    private static string GetValueColumn(TraceState memory, Dictionary<ulong, string> columns, ulong value)
     {
         if (columns.TryGetValue(value, out var column))
         {
@@ -160,24 +159,12 @@ internal sealed class MemoryIteratorTabBuilder
             : string.Empty;
     }
 
-    private MemoryObjectTab? CreateValuesTab(PlayheadMemoryViewModel owner, MemoryHistoryReader memory, MemoryField field, ulong array)
+    private MemoryObjectTab? CreateValuesTab(PlayheadMemoryViewModel owner, TraceState memory, MemoryField field, ulong array)
     {
-        var store = owner.History.Store;
-
-        var block = array == 0 ? -1 : store.GetBlock(array, owner.Position);
-
-        if (block < 0)
+        if (memory.GetArray(array, MaximumEntries) is not { } entries)
         {
             return null;
         }
-
-        var end = store.Blocks[block].Address + (ulong)store.Blocks[block].Size;
-
-        var count = (int)Math.Min((end - array) / sizeof(ulong), MaximumEntries);
-
-        var entries = Enumerable.Range(0, count)
-                                .Select(i => memory.TryRead(array + (ulong)(i * sizeof(ulong)), out ulong value) ? value : 0)
-                                .ToList();
 
         var valueColumns = ValueColumns ??= GetValueColumns(owner.History);
 

@@ -24,7 +24,7 @@ internal static class ExpressionProgramReader
 
         var programs = new List<ExpressionProgram>();
 
-        foreach (var executor in trace.GetExecutors().Where(e => e.Instructions.Count > 0 && window.Contains(e.Position)))
+        foreach (var executor in trace.Repository.GetExecutors().Where(e => e.Instructions.Count > 0 && window.Contains(e.Position)))
         {
             var memory = new MemoryHistoryReader(trace.MemoryHistory, executor.Position);
 

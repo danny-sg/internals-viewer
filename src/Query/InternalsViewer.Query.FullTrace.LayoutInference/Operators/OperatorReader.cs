@@ -83,7 +83,7 @@ internal static class OperatorReader
                 continue;
             }
 
-            if (trace.GetVtableClass(index) is { } className && definition.IsOperator(className))
+            if (trace.Repository.GetVtableClass(index) is { } className && definition.IsOperator(className))
             {
                 yield return new Construction(item.Address, className, item.FromPosition, index);
             }

@@ -173,7 +173,7 @@ public sealed partial class TraceSummaryMemoryViewModel : TraceSummaryPaneViewMo
         {
             var accesses = TraceHashTableReader.GetAccesses(calls, group);
 
-            if (accesses.Count == 0 || TraceHashTableReader.Read(store, group, accesses[^1].Position) is not { } table)
+            if (accesses.Count == 0 || history.At(accesses[^1].Position)?.GetStructure<TraceHashTable>(group) is not { } table)
             {
                 continue;
             }

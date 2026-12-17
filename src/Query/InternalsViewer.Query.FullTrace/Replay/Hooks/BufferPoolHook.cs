@@ -10,6 +10,7 @@ using InternalsViewer.Query.FullTrace.Memory.BufferPool.Enums;
 using InternalsViewer.Query.FullTrace.Replay.Hooks.Interfaces;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
 namespace InternalsViewer.Query.FullTrace.Replay.Hooks;
 
@@ -178,11 +179,11 @@ internal sealed class BufferPoolHook(AddressTable<BufferPoolFunctionType> functi
         Span<byte> pageBytes = stackalloc byte[PageAddress.Size];
 
         if (buffer == 0
-            || !replay.TryRead(buffer + (ulong)layout.FrameField.Offset, out ulong frame)
+            || !replay.TryRead(buffer, layout.FrameField, out ulong frame)
             || frame == 0
             || frame % PageData.Size != 0
             || replay.Read(buffer + (ulong)layout.PageField.Offset, pageBytes) != PageAddress.Size
-            || !replay.TryRead(buffer + (ulong)layout.DatabaseIdField.Offset, out ushort databaseId))
+            || !replay.TryRead(buffer, layout.DatabaseIdField, out ushort databaseId))
         {
             return;
         }

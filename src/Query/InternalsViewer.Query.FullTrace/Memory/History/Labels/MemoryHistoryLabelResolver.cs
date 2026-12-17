@@ -203,7 +203,7 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
             return MemoryLabelText.Shorten(entry.VtableClassName ?? entry.ClassName ?? TraceReferenceFinder.GetAllocationName(entry));
         }
 
-        return trace.GetModuleLabel(address);
+        return trace.Repository.GetModuleLabel(address);
     }
 
     public string GetFreedLabel(int block, ulong address)
@@ -236,7 +236,7 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
             return null;
         }
 
-        if (Trace?.GetDeclaredType(block) is { } declared)
+        if (Trace?.Repository.GetDeclaredType(block) is { } declared)
         {
             return Store.Layout.GetKnownSize(declared) == MemoryHistoryPointerReader.PointerSize ? declared : null;
         }
@@ -246,7 +246,7 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
             : null;
     }
 
-    public bool IsDeclaredArray(int block) => Trace?.IsDeclaredArray(block) == true;
+    public bool IsDeclaredArray(int block) => Trace?.Repository.IsDeclaredArray(block) == true;
 
     public string? GetLayoutType(int block)
     {
@@ -255,9 +255,9 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
             return BufferObject;
         }
 
-        var vtableClass = GetVtableLabel(Store.Blocks[block]) ?? (IsUnclassified(block) ? Trace?.GetVtableClass(block) : null);
+        var vtableClass = GetVtableLabel(Store.Blocks[block]) ?? (IsUnclassified(block) ? Trace?.Repository.GetVtableClass(block) : null);
 
-        var type = Trace?.GetDeclaredType(block)
+        var type = Trace?.Repository.GetDeclaredType(block)
                    ?? GetLayoutAllocationName(block)
                    ?? Store.Layout.ResolveClass(GetMapLabel(Store.Blocks[block]), vtableClass)
                    ?? vtableClass;
@@ -314,10 +314,7 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
             ? $"{target.TypeName} › {target.Label}"
             : null;
 
-    public string? GetClassName(int block)
-        => GetVtableLabel(Store.Blocks[block])
-           ?? GetMapClassName(Store.Blocks[block])
-           ?? (IsUnclassified(block) ? Trace?.GetVtableClass(block) : null);
+    public string? GetClassName(int block) => Trace?.Repository.GetBlockClass(block);
 
     public string? GetMapLabel(MemoryHistoryBlock block) => Trace?.AddressMap.GetLabel(block.Address, block.FromPosition, block.ToPosition);
 
@@ -443,16 +440,18 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
     }
 
     private string? GetListLabel(int block)
-        => Trace?.GetListNode(block) is { } node
+        => Trace?.Repository.GetListNode(block) is { } node
             ? node.ItemClass is { } itemClass ? $"{LinkedListLabel}: {TypeNameText.Shorten(itemClass)}" : LinkedListLabel
             : null;
 
     private string? GetAllocationName(int block)
-        => Trace is { } trace && IsUnclassified(block) ? trace.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex) : null;
+        => Trace is { } trace && IsUnclassified(block)
+            ? trace.Repository.AllocationNames.GetName(Store.Blocks[block].ReplayNodeIndex)
+            : null;
 
     private string? GetContentLabel(int block)
         => Trace is { } trace && IsUnclassified(block)
-            ? trace.GetVtableClass(block) ?? (trace.GetTextLabel(block) is null ? null : StringObject)
+            ? trace.Repository.GetVtableClass(block) ?? (trace.Repository.GetTextLabel(block) is null ? null : StringObject)
             : null;
 
     private bool IsUnclassified(int block)
@@ -565,11 +564,11 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
     }
 
     private string GetStringLabel(int block, string label)
-        => label == StringObject && Trace?.GetTextLabel(block) is { } text ? $"{label} {text}" : label;
+        => label == StringObject && Trace?.Repository.GetTextLabel(block) is { } text ? $"{label} {text}" : label;
 
     private string GetFieldLabel(string label, int block, ulong address, ulong offset, TracePosition position)
         => MemoryLabelText.GetFieldText(label,
-                                        Trace?.GetInterfaceName(address, position)
+                                        Trace?.Repository.GetInterfaceName(address, position)
                                         ?? Store.Layout.GetFieldPath(GetLayoutType(block), (int)offset),
                                         (long)offset);
 
@@ -593,7 +592,7 @@ public sealed class MemoryHistoryLabelResolver : IMemoryNameLookup
                 : null;
     }
 
-    private string? GetDeclaredLabel(int block) => Trace?.GetDeclaredType(block) is { } type ? GetSizedLabel(block, type) : null;
+    private string? GetDeclaredLabel(int block) => Trace?.Repository.GetDeclaredType(block) is { } type ? GetSizedLabel(block, type) : null;
 
     private string? GetAllocationLabel(int block) => GetAllocationName(block) is { } name ? GetSizedLabel(block, name) : null;
 

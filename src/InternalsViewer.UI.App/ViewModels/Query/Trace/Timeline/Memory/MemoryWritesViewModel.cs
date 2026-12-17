@@ -86,8 +86,8 @@ public sealed partial class MemoryWritesViewModel(PlayheadMemoryViewModel owner)
         }
 
         var step = isForward
-            ? MemoryChangeNavigation.GetNextWrite(VisibleWrites, position)
-            : MemoryChangeNavigation.GetPreviousWrite(VisibleWrites, position);
+            ? VisibleWrites.FindIndex(w => w.Position > position)
+            : VisibleWrites.FindLastIndex(w => w.Position < position);
 
         if (step < 0)
         {

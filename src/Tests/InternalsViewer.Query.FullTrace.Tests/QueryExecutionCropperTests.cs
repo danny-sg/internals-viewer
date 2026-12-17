@@ -136,7 +136,7 @@ public class QueryExecutionCropperTests
 
         var trace = new TraceResult(tree, new TraceStore(new ReplayCallLog().Build(), timeline));
 
-        Assert.Equal((3L, 1L), (trace.Store.Timeline.SpanCount, trace.QueryTimeline.SpanCount));
+        Assert.Equal((3L, 1L), (trace.Store.Timeline.SpanCount, trace.Repository.QueryTimeline.SpanCount));
     }
 
     [Fact]
@@ -161,11 +161,11 @@ public class QueryExecutionCropperTests
 
         var trace = new TraceResult(tree, new TraceStore(new ReplayCallLog().Build(), timeline));
 
-        trace.SetActivityWindow(trace.QueryTimeline);
+        trace.Repository.SetActivityWindow(trace.Repository.QueryTimeline);
 
         Assert.Equal([0, 3, 80], Buckets(execute));
 
-        trace.SetActivityWindow(trace.Store.Timeline);
+        trace.Repository.SetActivityWindow(trace.Store.Timeline);
 
         Assert.Equal([28, 30, 76], Buckets(execute));
     }

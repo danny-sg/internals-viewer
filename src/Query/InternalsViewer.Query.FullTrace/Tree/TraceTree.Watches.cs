@@ -173,7 +173,7 @@ public sealed partial class TraceTree
         {
             if (frame.Function is { } function)
             {
-                AddCallHits(Calls.GetCalls(owner, function), parameter, frame.CallPoint, after, to, hits);
+                AddCallHits(Repository.CallMap.GetCalls(owner, function), parameter, frame.CallPoint, after, to, hits);
             }
 
             if (frame.Offset >= 0 && Locals.TryGetValue((owner, frame.Field), out var locals))

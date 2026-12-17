@@ -1,7 +1,7 @@
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 
 namespace InternalsViewer.Query.FullTrace.Tree.Snapshots;
@@ -39,7 +39,7 @@ internal static class TraceCallNameReader
                     : null;
 
                 if (field is not null
-                    && memory.TryRead(nameObject + (ulong)field.Offset, out ulong text)
+                    && memory.TryRead(nameObject, field, out ulong text)
                     && WideTextReader.Read(memory, text) is { } name)
                 {
                     names[target] = name;

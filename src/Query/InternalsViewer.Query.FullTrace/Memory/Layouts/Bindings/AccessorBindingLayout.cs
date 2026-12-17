@@ -1,4 +1,3 @@
-using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Bindings.Enums;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 
@@ -20,8 +19,8 @@ public static class AccessorBindingLayout
     {
         var layout = memory.Layout.RowBindings;
 
-        return memory.TryRead(address + (ulong)layout.ColumnCountField.Offset, out ushort count)
-               && memory.TryRead(address + (ulong)layout.ColumnBindingsField.Offset, out ulong columns)
+        return memory.TryRead(address, layout.ColumnCountField, out ushort count)
+               && memory.TryRead(address, layout.ColumnBindingsField, out ulong columns)
             ? (Math.Min((int)count, MaximumColumns), columns)
             : null;
     }
@@ -47,14 +46,14 @@ public static class AccessorBindingLayout
     {
         var rowsetIterator = memory.Layout.RowsetIterator;
 
-        if (!memory.TryRead(iterator + (ulong)rowsetIterator.RowBindingsField.Offset, out ulong bindings)
+        if (!memory.TryRead(iterator, rowsetIterator.RowBindingsField, out ulong bindings)
             || bindings == 0
             || ReadHeader(memory, bindings) is not { } header)
         {
             return null;
         }
 
-        memory.TryRead(iterator + (ulong)rowsetIterator.RowBufferField.Offset, out ulong rowBuffer);
+        memory.TryRead(iterator, rowsetIterator.RowBufferField, out ulong rowBuffer);
 
         return new ScanBindingReference(iterator, bindings, header.Columns, rowBuffer);
     }
@@ -89,22 +88,22 @@ public static class AccessorBindingLayout
     {
         var layout = memory.Layout.ColumnBinding;
 
-        if (!memory.TryRead(address + (ulong)layout.RecordOffsetField.Offset, out int recordOffset)
-            || !memory.TryRead(address + (ulong)layout.OrdinalField.Offset, out ushort ordinal)
-            || !memory.TryRead(address + (ulong)layout.ValueOffsetField.Offset, out int valueOffset)
-            || !memory.TryRead(address + (ulong)layout.StatusOffsetField.Offset, out int statusOffset)
-            || !memory.TryRead(address + (ulong)layout.MaximumLengthField.Offset, out ushort maximumLength)
-            || !memory.TryRead(address + (ulong)layout.TypeField.Offset, out byte type)
-            || !memory.TryRead(address + (ulong)layout.FlagsField.Offset, out uint value))
+        if (!memory.TryRead(address, layout.RecordOffsetField, out int recordOffset)
+            || !memory.TryRead(address, layout.OrdinalField, out ushort ordinal)
+            || !memory.TryRead(address, layout.ValueOffsetField, out int valueOffset)
+            || !memory.TryRead(address, layout.StatusOffsetField, out int statusOffset)
+            || !memory.TryRead(address, layout.MaximumLengthField, out ushort maximumLength)
+            || !memory.TryRead(address, layout.TypeField, out byte type)
+            || !memory.TryRead(address, layout.FlagsField, out uint value))
         {
             return null;
         }
 
         var flags = (ColumnBindingFlags)value;
 
-        memory.TryRead(address + (ulong)layout.ColumnAttributesField.Offset, out ulong columnAttributes);
+        memory.TryRead(address, layout.ColumnAttributesField, out ulong columnAttributes);
 
-        memory.TryRead(address + (ulong)layout.InfrequentDataField.Offset, out ulong infrequentData);
+        memory.TryRead(address, layout.InfrequentDataField, out ulong infrequentData);
 
         var precision = ReadByte(memory, address, layout.PrecisionField);
 
@@ -126,12 +125,12 @@ public static class AccessorBindingLayout
     }
 
     private static byte ReadByte(ITraceMemoryReader memory, ulong address, MemoryField? field)
-        => field is not null && memory.TryRead(address + (ulong)field.Offset, out byte value) ? value : (byte)0;
+        => field is not null && memory.TryRead(address, field, out byte value) ? value : (byte)0;
 
     private static int? GetLengthOffset(ITraceMemoryReader memory, ulong infrequentData, ColumnBindingFlags flags)
         => (flags & ColumnBindingFlags.Length) != 0
            && infrequentData != 0
-           && memory.TryRead(infrequentData + (ulong)memory.Layout.ColumnBinding.LengthOffsetField.Offset, out int lengthOffset)
+           && memory.TryRead(infrequentData, memory.Layout.ColumnBinding.LengthOffsetField, out int lengthOffset)
             ? lengthOffset
             : null;
 }

@@ -43,7 +43,7 @@ public static class IteratorLayout
     {
         var found = new List<ulong>();
 
-        if (!memory.TryRead(iterator + (ulong)memory.Layout.Iterator.InputsField.Offset, out ulong inputs) || inputs == 0)
+        if (!memory.TryRead(iterator, memory.Layout.Iterator.InputsField, out ulong inputs) || inputs == 0)
         {
             return found;
         }
@@ -62,8 +62,8 @@ public static class IteratorLayout
     }
 
     public static ulong GetExecutionContext(ITraceMemoryReader memory, ulong iterator)
-        => memory.TryRead(iterator + (ulong)memory.Layout.Iterator.ExecutionContextField.Offset, out ulong context) ? context : 0;
+        => memory.TryRead(iterator, memory.Layout.Iterator.ExecutionContextField, out ulong context) ? context : 0;
 
     public static ulong GetPlanObject(ITraceMemoryReader memory, ulong iterator)
-        => memory.TryRead(iterator + (ulong)memory.Layout.Iterator.PlanObjectField.Offset, out ulong planObject) ? planObject : 0;
+        => memory.TryRead(iterator, memory.Layout.Iterator.PlanObjectField, out ulong planObject) ? planObject : 0;
 }

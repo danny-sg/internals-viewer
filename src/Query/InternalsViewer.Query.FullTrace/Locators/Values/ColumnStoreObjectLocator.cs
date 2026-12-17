@@ -1,7 +1,5 @@
-using System.Buffers.Binary;
 using InternalsViewer.Query.Events.BatchMode;
 using InternalsViewer.Query.Events.BatchMode.Enums;
-using InternalsViewer.Query.Interfaces;
 using InternalsViewer.Query.FullTrace.Locators.Enums;
 using InternalsViewer.Query.FullTrace.Memory;
 using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
@@ -37,10 +35,10 @@ public readonly record struct ColumnStoreObjectLocator(Locator Locator)
     {
         var layout = memory.Layout.ColumnStoreObjectKey;
 
-        return TryRead(memory, address, layout.HoBtIdField, out var packedHoBtId)
-               && TryRead(memory, address, layout.ObjectTypeField, out var objectType)
-               && TryRead(memory, address, layout.ColumnIdField, out var columnId)
-               && TryRead(memory, address, layout.ObjectIdField, out var objectId)
+        return memory.TryRead(address, layout.HoBtIdField, out ulong packedHoBtId)
+               && memory.TryRead(address, layout.ObjectTypeField, out ulong objectType)
+               && memory.TryRead(address, layout.ColumnIdField, out ulong columnId)
+               && memory.TryRead(address, layout.ObjectIdField, out ulong objectId)
             ? Create(argumentSlot, packedHoBtId << PackedHoBtIdShift, (ColumnStoreObjectType)objectType, (int)columnId, (int)objectId)
             : null;
     }
@@ -52,17 +50,4 @@ public readonly record struct ColumnStoreObjectLocator(Locator Locator)
                ((ulong)(uint)objectId << 32) | (uint)columnId);
 
     public override string ToString() => ColumnStoreObjectLabel.Get(ObjectType, ColumnId, ObjectId);
-
-    private static bool TryRead(IMemoryReader memory, ulong address, MemoryField field, out ulong value)
-    {
-        Span<byte> bytes = stackalloc byte[sizeof(ulong)];
-
-        bytes.Clear();
-
-        var isRead = memory.Read(address + (ulong)field.Offset, bytes[..field.Length]) == field.Length;
-
-        value = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
-
-        return isRead;
-    }
 }
