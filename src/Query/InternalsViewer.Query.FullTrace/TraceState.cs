@@ -37,6 +37,9 @@ public sealed class TraceState : ITraceMemoryReader
                : null)
            ?? GetVtableClass(address);
 
+    public string? GetInterfaceName(ulong address)
+        => Memory.TryRead(address, out ulong vtable) ? Trace.Repository.GetVtableBase(vtable) : null;
+
     internal string? GetVtableClass(ulong address)
         => Memory.TryRead(address, out ulong vtable) && vtable != 0 ? Trace.Repository.GetVtableClassName(vtable) : null;
 

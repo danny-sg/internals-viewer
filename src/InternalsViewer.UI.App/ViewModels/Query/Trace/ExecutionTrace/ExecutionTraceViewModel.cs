@@ -718,7 +718,7 @@ public sealed partial class ExecutionTraceViewModel : SnapshotTreeViewModel
     {
         if (!watchable.TryGetValue(breakpoint, out var isWatchable))
         {
-            isWatchable = watches.GetWatchChains(breakpoint).Count > 0;
+            isWatchable = watches.IsWatchable(breakpoint);
 
             watchable[breakpoint] = isWatchable;
         }

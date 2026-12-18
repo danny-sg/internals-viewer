@@ -70,6 +70,24 @@ public class EngineLayoutTests
     }
 
     [Fact]
+    public void The_Fields_Of_A_Class_Are_Read_Once()
+    {
+        var layout = EngineLayout.Get(new Version(17, 0, 5015, 4));
+
+        Assert.Same(layout.GetFields("CEsExec"), layout.GetFields("CEsExec"));
+    }
+
+    [Fact]
+    public void Checking_A_Field_With_No_Condition_Does_Not_Allocate()
+    {
+        var layout = EngineLayout.Get(new Version(17, 0, 5015, 4));
+
+        var field = layout.GetStructure("CEsExec").Get("Operand Values");
+
+        Assert.Equal(0, AllocationHelper.GetAllocatedBytes(() => layout.IsPresent("CEsExec", field, null!, 0)));
+    }
+
+    [Fact]
     public void A_Template_Instance_Uses_The_Lines_For_Its_Template()
         => Assert.Equal((true, "Virtual Table,HoBt Id,Accessor,Rowset"),
                         (EngineLayout.Latest.IsClass("TCValSSInRowExprFilter<165,0,0>", "CVal"),

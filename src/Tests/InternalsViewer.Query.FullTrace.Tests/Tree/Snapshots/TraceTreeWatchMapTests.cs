@@ -230,6 +230,56 @@ public class TraceTreeWatchMapTests
         Assert.Empty(new TraceTreeWatchMap([scanner]).GetWatches(scanner, "Missing", -1));
     }
 
+    [Theory]
+    [InlineData("Page", true)]
+    [InlineData("Missing", false)]
+    public void An_Object_Can_Be_Watched_When_Any_Of_Its_Values_Has_Memory(string property, bool isWatchable)
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner", ("Page", 0x20, 4)) with { Properties = [new TraceTreeProperty(property, "1:100")] };
+
+        var map = new TraceTreeWatchMap([scanner]);
+
+        Assert.Equal((isWatchable, isWatchable, isWatchable),
+                     (map.IsWatchable(TraceTreeBreakpoint.Create(scanner, TraceTreeBreakpointType.Object)),
+                      map.IsWatchable(TraceTreeBreakpoint.Create(scanner, TraceTreeBreakpointType.Container)),
+                      map.IsWatchable(TraceTreeBreakpoint.Create(scanner, property, -1))));
+    }
+
+    [Fact]
+    public void Checking_An_Object_Can_Be_Watched_Costs_The_Same_However_Many_Values_It_Has()
+    {
+        Assert.Equal(GetAllocatedBytes(2), GetAllocatedBytes(200));
+
+        static long GetAllocatedBytes(int count)
+        {
+            var fields = Enumerable.Range(0, count).Select(i => (Field: $"Field {i}", Offset: i, Length: 1)).ToArray();
+
+            var scanner = Node(1, 0x1000, 0, "Scanner", fields) with
+            {
+                Properties = [.. fields.Select(f => new TraceTreeProperty(f.Field, "1"))]
+            };
+
+            var map = new TraceTreeWatchMap([scanner]);
+
+            var breakpoint = TraceTreeBreakpoint.Create(scanner, TraceTreeBreakpointType.Object);
+
+            return AllocationHelper.GetAllocatedBytes(() => map.IsWatchable(breakpoint));
+        }
+    }
+
+    [Fact]
+    public void Looking_For_A_Watch_On_A_Row_Does_Not_Allocate()
+    {
+        var scanner = Node(1, 0x1000, 0, "Scanner") with { Properties = [new TraceTreeProperty("Page", "1:100")] };
+
+        Assert.Equal(0, AllocationHelper.GetAllocatedBytes(() =>
+        {
+            TraceTreeWatchMap.GetPropertyRecord(scanner, "Page", -1);
+
+            TraceTreeWatchMap.GetPropertyFrame(scanner, "Page", -1);
+        }));
+    }
+
     private static TraceTreeSnapshotNode Node(long key,
                                               ulong address,
                                               int block,

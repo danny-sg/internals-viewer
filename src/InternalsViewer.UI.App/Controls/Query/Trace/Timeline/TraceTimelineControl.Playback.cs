@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using InternalsViewer.Query.FullTrace;
 using InternalsViewer.UI.App.Controls.Query.Trace.Timeline.Enums;
 using InternalsViewer.UI.App.Models.Query.Trace.Timeline;
+using InternalsViewer.UI.App.Services.Query;
 using InternalsViewer.UI.App.Services.Query.Trace;
 using InternalsViewer.UI.App.ViewModels.Query;
 
@@ -37,6 +39,8 @@ public sealed partial class TraceTimelineControl
     public string? StepTrack { get; private set; }
 
     public bool HasCompilationSteps => _compilationSteps is { Length: > 0 };
+
+    private long LastPlayTick { get; set; }
 
     private bool IsTrackPlay
         => StepMode == PlayheadStepMode.Tracks || (StepMode == PlayheadStepMode.Track && GetStepTrack(StepTrack) is not null);
@@ -136,6 +140,8 @@ public sealed partial class TraceTimelineControl
 
         _nextPlayStep = null;
 
+        LastPlayTick = Stopwatch.GetTimestamp();
+
         _playTimer.Start();
 
         PlayStateChanged?.Invoke(true);
@@ -164,6 +170,12 @@ public sealed partial class TraceTimelineControl
             return;
         }
 
+        var now = Stopwatch.GetTimestamp();
+
+        var elapsed = Stopwatch.GetElapsedTime(LastPlayTick, now);
+
+        LastPlayTick = now;
+
         if (IsTrackPlay)
         {
             PlayStep(playhead);
@@ -171,9 +183,7 @@ public sealed partial class TraceTimelineControl
             return;
         }
 
-        var range = _viewEnd - _viewStart;
-
-        var step = range * PlayTickMs / SweepDurationMs * PlaySpeed;
+        var step = PlaybackStepHelper.GetStep(_viewEnd - _viewStart, SweepDurationMs, elapsed, PlaySpeed);
 
         var next = IsTrimmed && playhead >= TrimTo ? TrimFrom : Math.Min(playhead + step, TrimTo);
 

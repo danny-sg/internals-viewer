@@ -52,8 +52,6 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
         private Dictionary<long, List<long>> InsertedColumns { get; } = [];
 
-        private HashSet<ulong> StageTargets => field ??= [.. StageWrites.Select(w => w.Target)];
-
         private Queue<(TracePosition Position, Action Add)> Releases { get; } = new();
 
         private HashSet<ulong> LiveAddresses { get; set; } = [];
@@ -193,14 +191,19 @@ internal abstract partial class TraceTreeSnapshotBuilder
             return true;
         }
 
-        private protected override bool TryAddReleasedCall(ulong owner, string function, Action add)
+        private protected override bool TryAddReleasedCall(Item item,
+                                                           ulong address,
+                                                           string className,
+                                                           string function,
+                                                           MemoryField field,
+                                                           int order)
         {
-            if (owner == 0 || Tree.GetCallRelease(Root, owner, function, SnapshotPosition) is not { } released)
+            if (address == 0 || Tree.GetCallRelease(Root, address, function, SnapshotPosition) is not { } released)
             {
                 return false;
             }
 
-            Releases.Enqueue((released, add));
+            Releases.Enqueue((released, GetAddCall(item, address, className, function, field, order)));
 
             return true;
         }
@@ -841,19 +844,21 @@ internal abstract partial class TraceTreeSnapshotBuilder
         {
             var children = GetChildren();
 
-            var writes = Tree.Repository.Writers.Where(w => w.Position <= SnapshotPosition).Concat(StageWrites).ToList();
+            var lastWrites = new OrderedDictionary<(ulong Writer, ulong Target), TracePosition>();
 
-            var lastWrites = GetLastWrites(writes);
+            AddLastWrites(lastWrites, Tree.Repository.Writers, SnapshotPosition);
+
+            AddLastWrites(lastWrites, StageWrites.Writes);
 
             var sent = new List<(Item Sender, Item Written)>();
 
-            foreach (var (writer, target, _) in writes.DistinctBy(w => (w.Writer, w.Target)))
+            foreach (var ((writer, target), position) in lastWrites)
             {
                 if (FindNode(writer, null) is { } node && FindNode(target, node) is { } written)
                 {
                     node.Written = written.Key;
 
-                    AddFlow(written, lastWrites[(writer, target)]);
+                    AddFlow(written, position);
 
                     sent.Add((GetSender(node, children), written));
                 }
@@ -1198,9 +1203,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             foreach (var item in Items.Values.Where(i => i.Value is null))
             {
-                var classes = GetRuleClasses(item.LayoutClass).Union(GetRuleClasses(item.Name));
-
-                if (Definition.GetValuePath(classes) is { } path && FindSource(item, path, 0, children) is { } source)
+                if (Definition.GetValuePath(GetNodeClasses(item)) is { } path && FindSource(item, path, 0, children) is { } source)
                 {
                     item.Value = source.Value;
 
@@ -1681,7 +1684,7 @@ internal abstract partial class TraceTreeSnapshotBuilder
 
             foreach (var item in detached)
             {
-                if (Items.TryGetValue(item.Parent, out var parent) && !StageTargets.Contains(item.Address))
+                if (Items.TryGetValue(item.Parent, out var parent) && !StageWrites.Targets.Contains(item.Address))
                 {
                     AddLink(parent, item.Key, item.Edge?.Field);
                 }

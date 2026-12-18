@@ -75,6 +75,26 @@ public class TraceTreeWatchTests
     }
 
     [Fact]
+    public void Checking_A_Watch_For_A_Change_Does_Not_Allocate()
+    {
+        var tree = BuildTree(Build([Block(First, 0x10)], [(2, First, [1]), (20, First, [2])]));
+
+        var watch = new TraceTreeWatch(0, 0, 1);
+
+        Assert.Equal(0, AllocationHelper.GetAllocatedBytes(() => tree.IsChanged(watch, At(5), At(30))));
+    }
+
+    [Fact]
+    public void The_First_Write_Of_A_Value_Is_Not_A_Change()
+    {
+        var tree = BuildTree(Build([Block(First, 0x10)], [(20, First, [1]), (40, First, [2])]));
+
+        var watch = new TraceTreeWatch(0, 0, 1);
+
+        Assert.Equal((false, true), (tree.IsChanged(watch, At(5), At(30)), tree.IsChanged(watch, At(5), At(40))));
+    }
+
+    [Fact]
     public void Writing_The_Same_Value_Again_Is_Not_A_Change()
     {
         var tree = BuildTree(Build([Block(First, 0x10)], [(2, First, [1]), (20, First, [1])]));

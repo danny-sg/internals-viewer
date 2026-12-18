@@ -234,7 +234,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
             LinkValues = node.LinkValues,
             LinkRoles = node.LinkRoles,
             Properties = Fill(structure.Properties, node.Properties),
-            Cells = Fill([.. structure.Cells], [.. node.Cells]),
+            Cells = Fill(structure.Cells, node.Cells),
             EmptyFields = [.. structure.EmptyFields],
             Links = [.. structure.Links],
             Fills = [.. structure.Fills],
@@ -255,7 +255,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
             IdleRoot = node.IdleRoot,
             CurrentCallReturn = node.CurrentCallReturn,
             CurrentCallWatch = node.CurrentCallWatch ?? structure.CurrentCallWatch,
-            IdleFills = [.. node.IdleFills.Union(structure.Fills.Except(node.Fills))],
+            IdleFills = GetIdleFills(structure, node),
             Value = node.Value,
             ValueName = node.ValueName,
             NamingAddress = node.NamingAddress,
@@ -267,9 +267,44 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
         };
 
     private static List<TraceTreeProperty> Fill(List<TraceTreeProperty> structure, List<TraceTreeProperty> properties)
-        => [.. structure.Select(s => properties.Find(p => p.Name == s.Name && p.Index == s.Index) is { } property
-                                         ? property with { MaximumLength = Math.Max(s.MaximumLength, property.MaximumLength) }
-                                         : s)];
+    {
+        var filled = new List<TraceTreeProperty>(structure.Count);
+
+        foreach (var row in structure)
+        {
+            filled.Add(Fill(row, properties));
+        }
+
+        return filled;
+    }
+
+    private static TraceTreeProperty Fill(TraceTreeProperty row, List<TraceTreeProperty> properties)
+    {
+        foreach (var property in properties)
+        {
+            if (property.Name == row.Name && property.Index == row.Index)
+            {
+                return property.MaximumLength >= row.MaximumLength ? property : property with { MaximumLength = row.MaximumLength };
+            }
+        }
+
+        return row;
+    }
+
+    private static List<long> GetIdleFills(TraceTreeSnapshotNode structure, TraceTreeSnapshotNode node)
+    {
+        List<long> idle = [.. node.IdleFills];
+
+        foreach (var fill in structure.Fills)
+        {
+            if (!node.Fills.Contains(fill) && !idle.Contains(fill))
+            {
+                idle.Add(fill);
+            }
+        }
+
+        return idle;
+    }
 
     private static int GetLength(string text) => text.AsSpan().TrimEnd().Length;
 
@@ -333,7 +368,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
 
             AddProperties(Properties, added.Properties, true);
 
-            AddProperties(Cells, [.. added.Cells], true);
+            AddProperties(Cells, added.Cells, true);
 
             AddRange(EmptyFields, added.EmptyFields);
 
@@ -375,7 +410,7 @@ internal sealed class TraceTreeRunStructure(TraceTreeFields fields)
         {
             AddProperties(Properties, measured.Properties, false);
 
-            AddProperties(Cells, [.. measured.Cells], false);
+            AddProperties(Cells, measured.Cells, false);
 
             TitleLength = Math.Max(TitleLength, Math.Max(measured.MaximumTitleLength, GetLength(measured.Title)));
 

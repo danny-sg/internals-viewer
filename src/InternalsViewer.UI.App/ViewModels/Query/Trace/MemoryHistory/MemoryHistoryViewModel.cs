@@ -182,8 +182,6 @@ public sealed partial class MemoryHistoryViewModel(Action<CallTreeNode, int> ope
 
     public MemoryListNode? GetListNode(int block) => Trace?.Repository.GetListNode(block);
 
-    public string? GetInterfaceName(ulong address, TracePosition position) => Trace?.Repository.GetInterfaceName(address, position);
-
     public string? GetVtableBase(ulong value) => Trace?.Repository.GetVtableBase(value);
 
     public bool IsMemoryObject(ulong value, TracePosition position)

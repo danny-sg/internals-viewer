@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using InternalsViewer.Query.FullTrace.Symbols.Categories;
 using InternalsViewer.Query.FullTrace.Tree.Definitions;
 using InternalsViewer.Query.FullTrace.Tree.Enums;
@@ -21,7 +22,7 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public int Offset { get; init; } = -1;
 
-    public IReadOnlyDictionary<string, int> FieldOffsets { get; init; } = new Dictionary<string, int>();
+    public IReadOnlyDictionary<string, int> FieldOffsets { get; init; } = ReadOnlyDictionary<string, int>.Empty;
 
     public int ObjectSize { get; init; }
 
@@ -43,24 +44,24 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public IReadOnlyList<long> Via { get; init; } = [];
 
-    public IReadOnlyDictionary<long, string> FillLabels { get; init; } = new Dictionary<long, string>();
+    public IReadOnlyDictionary<long, string> FillLabels { get; init; } = ReadOnlyDictionary<long, string>.Empty;
 
     public List<long> IdleFills { get; init; } = [];
 
-    public IReadOnlyDictionary<long, string> LinkFields { get; init; } = new Dictionary<long, string>();
+    public IReadOnlyDictionary<long, string> LinkFields { get; init; } = ReadOnlyDictionary<long, string>.Empty;
 
-    public IReadOnlyDictionary<long, string> LinkTargetFields { get; init; } = new Dictionary<long, string>();
+    public IReadOnlyDictionary<long, string> LinkTargetFields { get; init; } = ReadOnlyDictionary<long, string>.Empty;
 
-    public IReadOnlyDictionary<long, List<int>> LinkIndexes { get; init; } = new Dictionary<long, List<int>>();
+    public IReadOnlyDictionary<long, List<int>> LinkIndexes { get; init; } = ReadOnlyDictionary<long, List<int>>.Empty;
 
-    public IReadOnlyDictionary<long, List<long>> LinkMembers { get; init; } = new Dictionary<long, List<long>>();
+    public IReadOnlyDictionary<long, List<long>> LinkMembers { get; init; } = ReadOnlyDictionary<long, List<long>>.Empty;
 
     public IReadOnlyDictionary<(string Field, int Index), string> LinkRoles { get; init; }
-        = new Dictionary<(string Field, int Index), string>();
+        = ReadOnlyDictionary<(string Field, int Index), string>.Empty;
 
-    public IReadOnlyDictionary<string, int> LinkRoleLengths { get; init; } = new Dictionary<string, int>();
+    public IReadOnlyDictionary<string, int> LinkRoleLengths { get; init; } = ReadOnlyDictionary<string, int>.Empty;
 
-    public IReadOnlyDictionary<string, string> LinkValues { get; init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> LinkValues { get; init; } = ReadOnlyDictionary<string, string>.Empty;
 
     public List<TraceTreeProperty> Properties { get; init; } = [];
 
@@ -126,7 +127,7 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public string? Stack { get; init; }
 
-    public IReadOnlyList<TraceTreeProperty> Cells { get; init; } = [];
+    public List<TraceTreeProperty> Cells { get; init; } = [];
 
     public long? Container { get; init; }
 
@@ -186,7 +187,7 @@ public sealed record TraceTreeSnapshotNode(long Key,
 
     public bool IsEmbedded => Type == TraceTreeNodeType.EmbeddedObject;
 
-    internal IReadOnlyDictionary<string, int> FieldLengths { get; init; } = new Dictionary<string, int>();
+    internal IReadOnlyDictionary<string, int> FieldLengths { get; init; } = ReadOnlyDictionary<string, int>.Empty;
 
     internal TraceTreeWatch? GetFieldWatch(string field)
         => Watch is { } watch && FieldOffsets.TryGetValue(field, out var offset) && FieldLengths.TryGetValue(field, out var length)

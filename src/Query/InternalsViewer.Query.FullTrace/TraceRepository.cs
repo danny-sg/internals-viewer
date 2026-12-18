@@ -180,8 +180,7 @@ public sealed class TraceRepository : ITraceRepository
     public string? GetVtableBase(ulong value)
         => Trace.ModuleSymbols.GetDecoratedName(value) is { } decorated ? VtableResolver.GetBaseName(decorated) : null;
 
-    public string? GetInterfaceName(ulong address, TracePosition position)
-        => At(position).TryRead(address, out ulong vtable) ? GetVtableBase(vtable) : null;
+    public string? GetInterfaceName(ulong address, TracePosition position) => At(position).GetInterfaceName(address);
 
     internal string? GetDeclaredType(int block) => DeclaredTypes.Get(block);
 

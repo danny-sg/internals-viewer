@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using InternalsViewer.Query.Events;
 using InternalsViewer.Query.Events.Latches;
 using InternalsViewer.Query.Helpers;
+using InternalsViewer.UI.App.Services.Query;
 
 namespace InternalsViewer.UI.App.Controls.Query.Timeline;
 
@@ -10,7 +12,7 @@ public sealed partial class EventTimelineControl
 
     private double _playEndTime;
 
-    private double _playStep;
+    private double _playRange;
 
     private double _playSpeed = 1;
 
@@ -35,6 +37,8 @@ public sealed partial class EventTimelineControl
             OnPlaySpeedChanged(value);
         }
     }
+
+    private long LastPlayTick { get; set; }
 
     private bool IsCurrentEventAtPlayhead => _currentEvent >= 0 && _eventStarts[_currentEvent] == _playheadTime;
 
@@ -74,15 +78,7 @@ public sealed partial class EventTimelineControl
 
     private void OnStepRequested(bool forward) => Step(forward);
 
-    private void OnPlaySpeedChanged(double speed)
-    {
-        _playSpeed = speed;
-
-        if (_isPlaying)
-        {
-            SetPlayStep();
-        }
-    }
+    private void OnPlaySpeedChanged(double speed) => _playSpeed = speed;
 
     private void OnThreadsToggled(bool showThreads)
     {
@@ -154,14 +150,14 @@ public sealed partial class EventTimelineControl
 
         _playEndTime = rangeEnd;
 
+        _playRange = Math.Max(rangeEnd - rangeStart, 1e-6);
+
         if (_playheadTime < rangeStart || _playheadTime >= rangeEnd)
         {
             _playheadTime = rangeStart;
         }
 
         _isPlaying = true;
-
-        SetPlayStep();
 
         SyncHandlesToPlayhead();
         FirePlayhead();
@@ -170,18 +166,11 @@ public sealed partial class EventTimelineControl
 
         PlayStateChanged?.Invoke(true);
 
+        LastPlayTick = Stopwatch.GetTimestamp();
+
         _playTimer.Start();
 
         _skCanvas.Invalidate();
-    }
-
-    private void SetPlayStep()
-    {
-        var (rangeStart, rangeEnd) = ActiveRange;
-
-        var rangeMs = Math.Max(rangeEnd - rangeStart, 1e-6);
-
-        _playStep = rangeMs * PlayTickMs / BasePlayDurationMs * _playSpeed;
     }
 
     private void StopPlay()
@@ -197,7 +186,13 @@ public sealed partial class EventTimelineControl
 
     private void OnPlayTimerTick(object? sender, object e)
     {
-        _playheadTime += _playStep;
+        var now = Stopwatch.GetTimestamp();
+
+        var elapsed = Stopwatch.GetElapsedTime(LastPlayTick, now);
+
+        LastPlayTick = now;
+
+        _playheadTime += PlaybackStepHelper.GetStep(_playRange, BasePlayDurationMs, elapsed, _playSpeed);
 
         if (_playheadTime >= _playEndTime)
         {

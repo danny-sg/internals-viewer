@@ -203,6 +203,43 @@ public class TraceTreeRunStructureTests
         Assert.Equal(before, GetLists(structure.Apply([Node(1), Node(2)]).Single(n => n.Key == 1)));
     }
 
+    [Fact]
+    public void A_Row_Already_At_Its_Longest_Is_Used_As_It_Is()
+    {
+        var structure = new TraceTreeRunStructure(TraceTreeFields.Default);
+
+        structure.Add([Node(1) with { Properties = [Property("Page", "1:100")], Cells = [Property("Type", "int")] }]);
+
+        var (page, type) = (Property("Page", "1:200") with { MaximumLength = 5 }, Property("Type", "bit") with { MaximumLength = 3 });
+
+        var node = structure.Apply([Node(1) with { Properties = [page], Cells = [type] }]).Single();
+
+        Assert.Equal((true, true), (ReferenceEquals(page, node.Properties.Single()), ReferenceEquals(type, node.Cells.Single())));
+    }
+
+    [Fact]
+    public void A_Fill_The_Run_Makes_Elsewhere_Is_Idle_At_A_Position_Without_It()
+    {
+        var structure = new TraceTreeRunStructure(TraceTreeFields.Default);
+
+        structure.Add([Node(1) with { Fills = [2, 3, 4] }, Node(2), Node(3), Node(4)]);
+
+        var node = structure.Apply([Node(1) with { Fills = [3], IdleFills = [4] }, Node(2), Node(3), Node(4)]).Single(n => n.Key == 1);
+
+        Assert.Equal([4L, 2L], node.IdleFills);
+    }
+
+    [Fact]
+    public void Nodes_With_No_Links_Share_Their_Empty_Maps()
+    {
+        var (first, second) = (Node(1), Node(2));
+
+        Assert.Equal((true, true, true),
+                     (ReferenceEquals(first.LinkFields, second.LinkFields),
+                      ReferenceEquals(first.FillLabels, second.FillLabels),
+                      ReferenceEquals(first.LinkValues, second.LinkValues)));
+    }
+
     private static string GetLists(TraceTreeSnapshotNode node)
         => $"{string.Join(",", node.Links)}|{string.Join(",", node.Fills)}|{string.Join(",", node.EmptyFields)}";
 

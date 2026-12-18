@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using InternalsViewer.Internals.Engine.Pages;
 using InternalsViewer.Query.Extensions;
 using InternalsViewer.Query.Interfaces;
@@ -23,6 +24,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     internal Version MinimumVersion { get; } = minimumVersion;
 
     internal Version MaximumVersion { get; } = maximumVersion;
+
+    internal int ChangeCount { get; private set; }
 
     public BaseIteratorLayout Iterator { get; } = new(Get(structures, "CQScanNew"));
 
@@ -142,6 +145,8 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
     private static Lazy<IReadOnlyList<EngineLayout>> AllLazy { get; } = new(EngineLayoutReader.ReadAll);
 
     private Dictionary<string, MemoryStructure> Structures { get; set; } = new(structures);
+
+    private ConcurrentDictionary<string, List<MemoryField>> FieldsByClass { get; } = new();
 
     public static EngineLayout Get(Version? version)
     {
@@ -302,10 +307,35 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
 
     internal bool IsPresent(string className, MemoryField field, IMemoryReader memory, ulong address)
         => field.Condition is not { } condition
-           || GetFields(className).Find(f => f.Name == condition) is not { } found
+           || FindByName(GetFields(className), condition) is not { } found
            || IsNonZero(memory, address + (ulong)found.Offset, found.Length);
 
     public List<MemoryField> GetFields(string? className)
+    {
+        if (className is null)
+        {
+            return [];
+        }
+
+        return FieldsByClass.TryGetValue(className, out var fields)
+            ? fields
+            : FieldsByClass.GetOrAdd(className, ReadFields(className));
+    }
+
+    private static MemoryField? FindByName(List<MemoryField> fields, string name)
+    {
+        foreach (var field in fields)
+        {
+            if (field.Name == name)
+            {
+                return field;
+            }
+        }
+
+        return null;
+    }
+
+    private List<MemoryField> ReadFields(string className)
     {
         var fields = new Dictionary<int, MemoryField>();
 
@@ -393,6 +423,10 @@ public sealed class EngineLayout(string name, Version minimumVersion, Version ma
         }
 
         structure.SetUserField(field, count);
+
+        FieldsByClass.Clear();
+
+        ChangeCount++;
     }
 
     private IEnumerable<MemoryStructure> GetClassChain(string? className)

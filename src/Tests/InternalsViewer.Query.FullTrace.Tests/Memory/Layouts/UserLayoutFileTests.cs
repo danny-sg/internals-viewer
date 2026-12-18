@@ -40,6 +40,18 @@ public sealed class UserLayoutFileTests : IDisposable
     }
 
     [Fact]
+    public void A_Saved_Field_Joins_The_Fields_Of_Its_Type_After_They_Were_Read()
+    {
+        var layout = ReadLayout();
+
+        layout.GetFields("RowsetNewSS");
+
+        UserLayoutFile.Save(Folder, layout, new UserLayoutField("RowsetNewSS", "Flags", 0x78, 4, "Hex"));
+
+        Assert.Contains(layout.GetFields("RowsetNewSS"), f => f is { Name: "Flags", Offset: 0x78 });
+    }
+
+    [Fact]
     public void Saving_The_Same_Offset_Again_Replaces_The_Field()
     {
         var layout = ReadLayout();

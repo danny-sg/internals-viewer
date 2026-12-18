@@ -17,7 +17,8 @@ public sealed partial class TraceTree
 
     private Dictionary<int, List<TracePosition>> FillPositions => field ??= GetFillPositions();
 
-    public bool IsChanged(TraceTreeWatch watch, TracePosition after, TracePosition to) => GetChanges(watch, after, to).Any();
+    public bool IsChanged(TraceTreeWatch watch, TracePosition after, TracePosition to)
+        => Store.IsWritten(watch.Block, watch.Offset, watch.Length, after, to, isChange: true);
 
     public bool IsRecordChanged(TraceTreeRecordWatch watch, TracePosition after, TracePosition to)
     {
@@ -506,7 +507,7 @@ public sealed partial class TraceTree
 
         return block < 0
                || block != Store.GetBlock(address, to)
-               || Store.GetWrites(block, (int)(address - Store.Blocks[block].Address), field.Length, after, to).Any();
+               || Store.IsWritten(block, (int)(address - Store.Blocks[block].Address), field.Length, after, to, isChange: false);
     }
 
     private (ulong Pointer, int Slot)? GetRecordSource(TraceTreeRecordWatch watch, TracePosition position, MemoryHistoryImageCache images)

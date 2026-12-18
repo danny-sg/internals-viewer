@@ -853,6 +853,28 @@ public class TraceTreeDefinitionTests
                       definition.GetCallerCallField("TestObject::Lock")));
     }
 
+    [Fact]
+    public void Finding_A_Field_Rule_Of_A_Class_Does_Not_Allocate()
+    {
+        var definition = Rules("Field|TestBase|Value|Embed",
+                               "Key Value|TestBase|Inline|Type|Data",
+                               "Key Value|TestBase|Pointer|Length|Type|Data|Detail");
+
+        List<string> classes = ["TestObject", "TestBase"];
+
+        Assert.Equal((TraceTreeFieldDisplayType.Embed, "Pointer"),
+                     (definition.GetDisplayType(classes, "Value"), definition.GetPointerKeyValue(classes)?.ValueField));
+
+        Assert.Equal(0, AllocationHelper.GetAllocatedBytes(() =>
+        {
+            definition.GetDisplayType(classes, "Value");
+
+            definition.GetPointerKeyValue(classes);
+
+            definition.GetWriterRoleLengths(classes);
+        }));
+    }
+
     private static bool HasStageOption(TraceTreeDefinition definition, string option, string? stage) => option switch
     {
         "Skip" => definition.IsSkipped(stage, ["TestObject"], "Test Field"),

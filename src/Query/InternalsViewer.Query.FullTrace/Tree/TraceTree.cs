@@ -3,6 +3,8 @@ using InternalsViewer.Internals.Engine.Address;
 using InternalsViewer.Query.FullTrace.Memory.BufferPool.Pages;
 using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
+using InternalsViewer.Query.FullTrace.Memory.History.Values;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Symbols;
@@ -108,9 +110,23 @@ public sealed partial class TraceTree
 
     private ConcurrentDictionary<string, IReadOnlyList<string>> RuleClasses { get; } = new();
 
+    private ConcurrentDictionary<(string LayoutClass, string Name), List<string>> NodeClasses { get; } = new();
+
     private ConcurrentDictionary<(string ClassName, int Root), HashSet<string>> DefaultFields { get; } = new();
 
     private ConcurrentDictionary<string, List<(string Field, string Function)>> CallFields { get; } = new();
+
+    private ConcurrentDictionary<string, List<MemoryField>> LinkFields { get; } = new();
+
+    private ConcurrentDictionary<string, Dictionary<string, int>> FieldOffsets { get; } = new();
+
+    private ConcurrentDictionary<string, Dictionary<string, int>> FieldLengths { get; } = new();
+
+    private int FieldsChangeCount { get; set; }
+
+    private Lock RunImagesLock { get; } = new();
+
+    private MemoryHistoryImageCache RunImages => field ??= MemoryHistoryImageCache.Forward(Store);
 
     private ConcurrentDictionary<(string Signature, string ClassName), TraceTreeTemplateFields> TemplateFields { get; } = new();
 
@@ -357,7 +373,7 @@ public sealed partial class TraceTree
     {
         var shown = (fields ?? TraceTreeFields.Default).Bind(this);
 
-        var snapshot = CreateBuilder(Clamp(position, root), root, shown, labels ?? Labels, flowsAfter, position).Build();
+        var snapshot = BuildSnapshot(position, root, shown, labels ?? Labels, flowsAfter);
 
         return IsRunTree(root) ? snapshot with { Nodes = GetRunStructure(root, shown).Apply(snapshot.Nodes) } : snapshot;
     }
@@ -366,6 +382,11 @@ public sealed partial class TraceTree
         => RuleClasses.TryGetValue(className, out var classes)
             ? classes
             : RuleClasses.GetOrAdd(className, ReadRuleClasses(className));
+
+    internal List<string> GetNodeClasses(string layoutClass, string name)
+        => NodeClasses.TryGetValue((layoutClass, name), out var classes)
+            ? classes
+            : NodeClasses.GetOrAdd((layoutClass, name), [.. GetRuleClasses(layoutClass).Union(GetRuleClasses(name))]);
 
     public List<TraceTreeFieldDisplayType> GetDisplayTypes(string className, string field)
     {
@@ -464,6 +485,37 @@ public sealed partial class TraceTree
         => CallFields.TryGetValue(className, out var fields)
             ? fields
             : CallFields.GetOrAdd(className, ReadCallFields(GetRuleClasses(className)));
+
+    internal List<MemoryField> GetLinkFields(string className)
+    {
+        ClearStaleCaches();
+
+        ClearStaleFields();
+
+        return LinkFields.TryGetValue(className, out var fields)
+            ? fields
+            : LinkFields.GetOrAdd(className, [.. ReadLinkFields(className)]);
+    }
+
+    internal Dictionary<string, int> GetFieldOffsets(string className)
+    {
+        ClearStaleFields();
+
+        return FieldOffsets.TryGetValue(className, out var offsets)
+            ? offsets
+            : FieldOffsets.GetOrAdd(className,
+                                    Store.Layout.GetFields(className).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => f.Offset));
+    }
+
+    internal Dictionary<string, int> GetFieldLengths(string className)
+    {
+        ClearStaleFields();
+
+        return FieldLengths.TryGetValue(className, out var lengths)
+            ? lengths
+            : FieldLengths.GetOrAdd(className,
+                                    Store.Layout.GetFields(className).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => f.Length));
+    }
 
     public List<TraceTreeCallChoice> GetCallChoices(string className)
         => [.. GetCallFields(className).Select(c => GetCallChoice(c.Field, c.Function))];
@@ -731,7 +783,46 @@ public sealed partial class TraceTree
 
         DefaultFields.Clear();
 
+        LinkFields.Clear();
+
         ParameterNames.Clear();
+    }
+
+    private void ClearStaleFields()
+    {
+        if (FieldsChangeCount == Store.Layout.ChangeCount)
+        {
+            return;
+        }
+
+        FieldsChangeCount = Store.Layout.ChangeCount;
+
+        LinkFields.Clear();
+
+        FieldOffsets.Clear();
+
+        FieldLengths.Clear();
+    }
+
+    private TraceTreeSnapshot BuildSnapshot(TracePosition position,
+                                            int root,
+                                            TraceTreeFields fields,
+                                            MemoryHistoryLabelResolver labels,
+                                            TracePosition? flowsAfter)
+    {
+        if (!IsRunTree(root) || !RunImagesLock.TryEnter())
+        {
+            return CreateBuilder(Clamp(position, root), root, fields, labels, flowsAfter, position, null).Build();
+        }
+
+        try
+        {
+            return CreateBuilder(Clamp(position, root), root, fields, labels, flowsAfter, position, RunImages).Build();
+        }
+        finally
+        {
+            RunImagesLock.Exit();
+        }
     }
 
     private TraceTreeSnapshotBuilder CreateBuilder(TracePosition position,
@@ -739,7 +830,8 @@ public sealed partial class TraceTree
                                                    TraceTreeFields fields,
                                                    MemoryHistoryLabelResolver labels,
                                                    TracePosition? flowsAfter,
-                                                   TracePosition playhead)
+                                                   TracePosition playhead,
+                                                   MemoryHistoryImageCache? images)
         => IsRunTree(root)
             ? new TraceTreeSnapshotBuilder.ExecutionBuilder(this,
                                                             position,
@@ -748,7 +840,9 @@ public sealed partial class TraceTree
                                                             labels,
                                                             GetRunMap(root, fields),
                                                             flowsAfter,
-                                                            playhead: playhead)
+                                                            playhead: playhead,
+                                                            images: images,
+                                                            frameImages: MemoryHistoryImageCache.Fixed(Store))
             : new TraceTreeSnapshotBuilder.CompilationBuilder(this, position, root, fields, labels);
 
     private bool IsRunTree(int root) => root != AllStages && Definition.GetStart(Stages[root].Name) is not null;
@@ -779,6 +873,47 @@ public sealed partial class TraceTree
                   .DistinctBy(w => w.Writer)
                   .Any(w => Repository.GetClass(w.Writer, w.Position) is { } className
                             && writerClass.Split(',').Any(c => Store.Layout.IsClass(className, c)));
+
+    private IEnumerable<MemoryField> ReadLinkFields(string className)
+    {
+        var classes = GetRuleClasses(className);
+
+        var names = new HashSet<string>();
+
+        var offsets = new HashSet<int>();
+
+        var end = 0;
+
+        foreach (var structure in Store.Layout.GetClassNames(className).Select(Store.Layout.GetStructure))
+        {
+            foreach (var field in structure.Fields.Where(f => !names.Contains(f.Name) && !offsets.Contains(f.Offset)).ToList())
+            {
+                names.Add(field.Name);
+
+                offsets.Add(field.Offset);
+
+                end = Math.Max(end, field.Offset + field.Length);
+
+                yield return Definition.GetLinkField(classes, field);
+            }
+        }
+
+        var offset = (end + PointerSize - 1) / PointerSize * PointerSize;
+
+        foreach (var local in Definition.GetLocals(classes).Where(l => names.Add(l.Field)))
+        {
+            yield return new MemoryField(local.Field, offset, PointerSize) { Target = local.ClassName };
+
+            offset += PointerSize;
+        }
+
+        foreach (var call in GetCallFields(className).Where(c => names.Add(c.Field)))
+        {
+            yield return new MemoryField(call.Field, offset, PointerSize) { Target = call.Function };
+
+            offset += PointerSize;
+        }
+    }
 
     private List<(string Field, string Function)> ReadCallFields(IReadOnlyList<string> classes)
     {

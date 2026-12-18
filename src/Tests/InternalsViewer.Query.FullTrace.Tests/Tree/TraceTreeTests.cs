@@ -17,6 +17,7 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.History.Capture.StackObjects;
 using InternalsViewer.Query.FullTrace.Memory.History.Labels;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
+using InternalsViewer.Query.FullTrace.Memory.Layouts.Fields;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Hash;
 using InternalsViewer.Query.FullTrace.Memory.Structures.Sorts.Enums;
 using InternalsViewer.Query.FullTrace.Replay;
@@ -4095,6 +4096,112 @@ public class TraceTreeTests
             => tree.GetSnapshot(At(180), 2, flowsAfter: At(after)).Nodes.Single(n => n.Name == "TestColumn").IsUpdated;
 
         Assert.Equal((true, false), (IsUpdated(172), IsUpdated(176)));
+    }
+
+    [Fact]
+    public void A_Snapshot_Does_Not_Copy_The_Writes_Of_The_Run()
+    {
+        const int Count = 10_000;
+
+        var allocated = new[] { 0, Count }.Select(count =>
+        {
+            var tree = BuildSentRow(writers: [(Executor, Column, At(170)), .. Enumerable.Repeat((0x10UL, 0x20UL, At(150)), count)],
+                                    isRun: true);
+
+            return AllocationHelper.GetAllocatedBytes(() => tree.GetSnapshot(At(180), 2));
+        }).ToArray();
+
+        Assert.True(allocated[1] - allocated[0] < Count, $"Allocated {allocated[0]} and {allocated[1]} bytes");
+    }
+
+    [Fact]
+    public void The_Link_Fields_Of_A_Class_Are_Read_Once_For_Every_Snapshot()
+    {
+        var tree = BuildMovingRecord();
+
+        tree.GetSnapshot(At(160), 2);
+
+        var fields = tree.GetLinkFields("TestRowset");
+
+        tree.GetSnapshot(At(170), 2);
+
+        Assert.Same(fields, tree.GetLinkFields("TestRowset"));
+    }
+
+    [Fact]
+    public void A_Run_Snapshot_Shows_The_Record_At_Its_Position_When_The_Playhead_Moves_Back_And_Forward()
+    {
+        var tree = BuildMovingRecord();
+
+        string GetRecord(ulong position)
+            => tree.GetSnapshot(At(position), 2).Nodes.Single(n => n.Address == Table).Properties.Single(p => p.Name == "Record").Value;
+
+        Assert.Equal(["(1:100:4)", "(1:100:3)", "(1:100:4)"], [GetRecord(160), GetRecord(154), GetRecord(160)]);
+    }
+
+    [Fact]
+    public void A_Run_Snapshot_Does_Not_Copy_The_Blocks_It_Reads_Again_For_Every_Frame()
+    {
+        const ulong Small = 0x60;
+
+        const ulong Large = 0x2000;
+
+        var allocated = new[] { Small, Large }.Select(size =>
+        {
+            var tree = BuildMovingRecord(rowSize: size);
+
+            return AllocationHelper.GetAllocatedBytes(() => tree.GetSnapshot(At(160), 2));
+        }).ToArray();
+
+        Assert.True(allocated[1] - allocated[0] < (long)(Large - Small), $"Allocated {allocated[0]} and {allocated[1]} bytes");
+    }
+
+    [Fact]
+    public void A_Snapshot_Reads_Each_Position_Through_One_Reader()
+    {
+        var tree = BuildMovingRecord(isFilled: true);
+
+        var fields = TraceTreeFields.Default.Bind(tree);
+
+        var builder = new TraceTreeSnapshotBuilder.ExecutionBuilder(tree, At(160), 2, fields, tree.Labels, tree.GetRunMap(2, fields));
+
+        Assert.Same(builder.GetMemory(At(158)), builder.GetMemory(At(158)));
+    }
+
+    [Fact]
+    public void Snapshots_Share_The_Field_Offsets_Of_A_Class()
+    {
+        var tree = BuildMovingRecord();
+
+        IReadOnlyDictionary<string, int> GetOffsets(ulong position)
+            => tree.GetSnapshot(At(position), 2).Nodes.Single(n => n.Address == Table).FieldOffsets;
+
+        Assert.Same(GetOffsets(160), GetOffsets(170));
+    }
+
+    [Fact]
+    public void The_Classes_Of_A_Node_Are_Read_Once()
+    {
+        var tree = BuildMovingRecord();
+
+        Assert.Same(tree.GetNodeClasses("TestRowset", "Scan"), tree.GetNodeClasses("TestRowset", "Scan"));
+    }
+
+    [Fact]
+    public void A_Field_Saved_To_The_Layout_Joins_The_Link_Fields_Of_Its_Class()
+    {
+        const ulong Holder = 0x1F4_000A_0000;
+
+        var store = MemoryHistoryStoreHelper.Build([Block(Holder, 0x20, 1)], [(5, Holder, [1])])
+                                            .WithTestLayout("TestSavedHolder|Count|0x08|4|Number||");
+
+        var tree = TraceTree.Build(new FakeTraceRepository(store), Compile, [Compile]);
+
+        tree.GetLinkFields("TestSavedHolder");
+
+        store.Layout.SetUserField("TestSavedHolder", new MemoryField("Saved", 0x10, 8), 1);
+
+        Assert.Contains(tree.GetLinkFields("TestSavedHolder"), f => f.Name == "Saved");
     }
 
     [Fact]

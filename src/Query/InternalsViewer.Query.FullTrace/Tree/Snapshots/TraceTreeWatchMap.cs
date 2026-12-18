@@ -23,33 +23,65 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
 
     private Dictionary<long, List<TraceTreeWatch>> References { get; } = [];
 
-    public List<TraceTreeWatchChain> GetWatchChains(TraceTreeBreakpoint breakpoint)
-    {
-        var owners = Paths[(breakpoint.PathRoot, breakpoint.ObjectPath, breakpoint.ObjectIndex)].DistinctBy(n => n.Key);
+    public List<TraceTreeWatchChain> GetWatchChains(TraceTreeBreakpoint breakpoint) => [.. FindWatchChains(breakpoint)];
 
-        if (breakpoint.BreakpointType == TraceTreeBreakpointType.Object)
-        {
-            return [.. owners.SelectMany(GetObjectChains)];
-        }
-
-        if (breakpoint.BreakpointType == TraceTreeBreakpointType.Container)
-        {
-            return [.. owners.SelectMany(GetContainerChains)];
-        }
-
-        return [.. owners.Select(n => GetWatchChain(n, breakpoint.Field, breakpoint.Index)).OfType<TraceTreeWatchChain>()];
-    }
+    public bool IsWatchable(TraceTreeBreakpoint breakpoint) => FindWatchChains(breakpoint).Any();
 
     public List<TraceTreeWatch> GetWatches(TraceTreeSnapshotNode owner, string field, int index)
         => GetWatchChain(owner, field, index)?.Watches ?? [];
 
     public static TraceTreeFrameWatch? GetPropertyFrame(TraceTreeSnapshotNode owner, string field, int index)
-        => index >= 0 ? null
-            : field == TraceTreeFields.CurrentCallReturnField ? owner.CurrentCallWatch
-            : owner.Properties.Find(p => p.Name == field && p.FrameWatch is not null)?.FrameWatch;
+    {
+        if (index >= 0)
+        {
+            return null;
+        }
+
+        if (field == TraceTreeFields.CurrentCallReturnField)
+        {
+            return owner.CurrentCallWatch;
+        }
+
+        foreach (var property in owner.Properties)
+        {
+            if (property.FrameWatch is { } watch && property.Name == field)
+            {
+                return watch;
+            }
+        }
+
+        return null;
+    }
 
     public static TraceTreeRecordWatch? GetPropertyRecord(TraceTreeSnapshotNode owner, string field, int index)
-        => index < 0 ? owner.Properties.Find(p => p.Name == field && p.RecordWatch is not null)?.RecordWatch : null;
+    {
+        if (index >= 0)
+        {
+            return null;
+        }
+
+        foreach (var property in owner.Properties)
+        {
+            if (property.RecordWatch is { } watch && property.Name == field)
+            {
+                return watch;
+            }
+        }
+
+        return null;
+    }
+
+    private IEnumerable<TraceTreeWatchChain> FindWatchChains(TraceTreeBreakpoint breakpoint)
+    {
+        var owners = Paths[(breakpoint.PathRoot, breakpoint.ObjectPath, breakpoint.ObjectIndex)].DistinctBy(n => n.Key);
+
+        return breakpoint.BreakpointType switch
+        {
+            TraceTreeBreakpointType.Object => owners.SelectMany(GetObjectChains),
+            TraceTreeBreakpointType.Container => owners.SelectMany(GetContainerChains),
+            _ => owners.Select(n => GetWatchChain(n, breakpoint.Field, breakpoint.Index)).OfType<TraceTreeWatchChain>()
+        };
+    }
 
     private TraceTreeWatchChain? GetWatchChain(TraceTreeSnapshotNode owner, string field, int index)
     {
@@ -66,7 +98,7 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
         if (GetPropertyRecord(owner, field, index) is { } record)
         {
             return owner.GetFieldWatch(record.Pointer.Name) is { } pointer
-                ? new TraceTreeWatchChain([pointer, .. GetReferenceWatches(owner, [])], [], pointer.Length) { Record = record }
+                ? new TraceTreeWatchChain([pointer, .. GetReferenceWatches(owner)], [], pointer.Length) { Record = record }
                 : null;
         }
 
@@ -144,7 +176,7 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
             if (parent.Address != 0)
             {
                 return parent.GetFieldWatch(pointerField) is { Length: PointerSize } pointer
-                    ? new TraceTreeWatchChain([pointer, .. GetReferenceWatches(parent, [])], [.. offsets], length)
+                    ? new TraceTreeWatchChain([pointer, .. GetReferenceWatches(parent)], [.. offsets], length)
                     : null;
             }
 
@@ -165,21 +197,37 @@ public sealed class TraceTreeWatchMap(List<TraceTreeSnapshotNode> nodes)
     {
         if ((GetPropertyWatch(owner, field, index) ?? (index < 0 ? owner.GetFieldWatch(field) : null)) is { Length: > 0 } value)
         {
-            return [value, .. GetReferenceWatches(owner, [])];
+            return [value, .. GetReferenceWatches(owner)];
         }
 
         var members = Members[(owner.Key, field, index)].ToList();
 
         if (members.Find(m => m.Watch is { Length: > 0 }) is { Watch: { } watch } member)
         {
-            return [watch, .. GetReferenceWatches(member, [])];
+            return [watch, .. GetReferenceWatches(member)];
         }
 
-        return members.Select(m => GetReferenceWatches(m, [])).FirstOrDefault(w => w.Count > 0) ?? [];
+        return members.Select(GetReferenceWatches).FirstOrDefault(w => w.Count > 0) ?? [];
     }
 
     private static TraceTreeWatch? GetPropertyWatch(TraceTreeSnapshotNode owner, string field, int index)
-        => owner.Properties.Concat(owner.Cells).FirstOrDefault(p => p.Name == field && p.Index == index && p.Watch is not null)?.Watch;
+        => GetPropertyWatch(owner.Properties, field, index) ?? GetPropertyWatch(owner.Cells, field, index);
+
+    private static TraceTreeWatch? GetPropertyWatch(List<TraceTreeProperty> properties, string field, int index)
+    {
+        foreach (var property in properties)
+        {
+            if (property.Index == index && property.Watch is { } watch && property.Name == field)
+            {
+                return watch;
+            }
+        }
+
+        return null;
+    }
+
+    private List<TraceTreeWatch> GetReferenceWatches(TraceTreeSnapshotNode node)
+        => References.TryGetValue(node.Key, out var known) ? known : GetReferenceWatches(node, []);
 
     private List<TraceTreeWatch> GetReferenceWatches(TraceTreeSnapshotNode node, HashSet<long> visiting)
     {

@@ -53,7 +53,7 @@ internal sealed class TraceTreeRunMap(bool isRun = true)
         {
             AddTemplates(Properties, PropertyLengths, node.Key, node.Properties);
 
-            AddTemplates(Cells, CellLengths, node.Key, [.. node.Cells]);
+            AddTemplates(Cells, CellLengths, node.Key, node.Cells);
 
             var (title, detail) = TextLengths.GetValueOrDefault(node.Key);
 

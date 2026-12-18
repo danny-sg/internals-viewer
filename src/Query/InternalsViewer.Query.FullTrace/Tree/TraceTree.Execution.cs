@@ -30,6 +30,8 @@ public sealed partial class TraceTree
 
     private ConcurrentDictionary<(int Root, string Fields), TraceTreeRunStructure> RunStructures { get; } = new();
 
+    private ConcurrentDictionary<int, TraceTreeStageWriteList> StageWrites { get; } = new();
+
     private ConcurrentDictionary<(int Root, int Block, int Offset, int Length, bool IsZeroUnset), bool> RunValues { get; } = new();
 
     private ConcurrentDictionary<(int Root, int Block, int Offset, int Length), bool> RunLoadedValues { get; } = new();
@@ -222,6 +224,8 @@ public sealed partial class TraceTree
         return RunStructures.GetOrAdd((root, fields.Signature), _ => MapStructure(root, fields));
     }
 
+    internal TraceTreeStageWriteList GetStageWrites(int root) => StageWrites.GetOrAdd(root, FindStageWrites);
+
     internal bool HasRunValue(int root, ulong slot, MemoryField field, TracePosition at)
     {
         if (Store.GetBlock(slot, at) is not (>= 0 and var block))
@@ -282,6 +286,19 @@ public sealed partial class TraceTree
         map.RemoveOwnSlotCopies();
 
         return map;
+    }
+
+    private TraceTreeStageWriteList FindStageWrites(int root)
+    {
+        if (root < 0)
+        {
+            return new TraceTreeStageWriteList([]);
+        }
+
+        var span = Stages[root].Span;
+
+        return new TraceTreeStageWriteList([.. Repository.Writers.Where(w => w.Position >= span.From.Position
+                                                                            && w.Position <= span.To.Position)]);
     }
 
     private TraceTreeRunStructure MapStructure(int root, TraceTreeFields fields)

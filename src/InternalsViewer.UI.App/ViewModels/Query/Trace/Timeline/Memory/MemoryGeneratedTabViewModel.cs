@@ -246,7 +246,7 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
         Objects = objects;
 
-        var tabs = objects.Select((o, i) => CreateObjectTab(owner, o, i)).ToList();
+        var tabs = objects.Select((o, i) => CreateObjectTab(owner, memory, o, i)).ToList();
 
         if (objects.Find(o => IsExecutor(owner, o)) is { } executor)
         {
@@ -498,14 +498,14 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
             ? Owner?.History.Store.Layout.GetFieldPath(definition.Type, offset)
             : RowBufferFields.Find(f => f.Offset == offset)?.Name;
 
-    private object GetPointerCell(ulong? slot, ulong pointer)
+    private object GetPointerCell(TraceState memory, ulong? slot, ulong pointer)
     {
         if (Owner is not { } owner)
         {
             return string.Empty;
         }
 
-        if (GetSelfLabel(owner, slot, pointer) is { } self)
+        if (GetSelfLabel(memory, slot, pointer) is { } self)
         {
             return owner.GetPointerCell(pointer, self);
         }
@@ -515,19 +515,19 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
             : owner.GetPointerCell(pointer);
     }
 
-    private object GetTextCell(ulong pointer)
+    private object GetTextCell(TraceState memory, ulong pointer)
     {
         if (Owner is not { } owner)
         {
             return string.Empty;
         }
 
-        var text = owner.History.At(owner.Position) is { } memory ? WideTextReader.Read(memory, pointer) : null;
+        var text = WideTextReader.Read(memory, pointer);
 
         return text is null ? owner.GetPointerCell(pointer) : owner.GetPointerCell(pointer, $"{Quote}{text}{Quote}");
     }
 
-    private string? GetSelfLabel(PlayheadMemoryViewModel owner, ulong? slot, ulong pointer)
+    private string? GetSelfLabel(TraceState memory, ulong? slot, ulong pointer)
     {
         if (pointer < Address || pointer >= Address + (ulong)Size)
         {
@@ -536,13 +536,13 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
 
         var offset = (int)(pointer - Address);
 
-        var label = offset == 0 ? SelfName : TextLabel.GetFieldText(SelfName, GetSelfFieldName(owner, pointer, offset), offset);
+        var label = offset == 0 ? SelfName : TextLabel.GetFieldText(SelfName, GetSelfFieldName(memory, pointer, offset), offset);
 
         return slot == pointer ? label + SelfSuffix : label;
     }
 
-    private string? GetSelfFieldName(PlayheadMemoryViewModel owner, ulong pointer, int offset)
-        => owner.History.GetInterfaceName(pointer, owner.Position)
+    private string? GetSelfFieldName(TraceState memory, ulong pointer, int offset)
+        => memory.GetInterfaceName(pointer)
            ?? Embedded.Find(e => e.Address == pointer)?.Type
            ?? GetOwnFieldName(offset);
 
@@ -590,27 +590,27 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
             ? owner.GetOperandCell(slot - (ulong)field.Offset, operand)
             : null;
 
-    private MemoryObjectTab CreateObjectTab(PlayheadMemoryViewModel owner, LayoutObject item, int index)
+    private MemoryObjectTab CreateObjectTab(PlayheadMemoryViewModel owner, TraceState memory, LayoutObject item, int index)
     {
         var table = item.Layout == MemoryTabLayout.Row
             ? CreateRowTable(owner.History.Store.Layout,
-                             GetPointerCell,
+                             (slot, pointer) => GetPointerCell(memory, slot, pointer),
                              item,
                              Colours[index],
                              GetBytes,
                              owner.History.GetFunctionLabel,
                              (field, slot, value) => GetOperandCell(owner, field, slot, value),
-                             GetTextCell,
+                             p => GetTextCell(memory, p),
                              owner.History.Schema)
             : PutInfrastructureLast(CreateFieldTable(owner.History.Store.Layout,
-                                                     GetPointerCell,
+                                                     (slot, pointer) => GetPointerCell(memory, slot, pointer),
                                                      item.Address,
                                                      item.Fields,
                                                      item.Rows[0],
                                                      Colours[index],
                                                      GetBytes,
                                                      owner.History.GetFunctionLabel,
-                                                     GetTextCell,
+                                                     p => GetTextCell(memory, p),
                                                      (field, slot, value) => GetBitmapCell(owner, item, field, value)
                                                                              ?? GetLockResourceCell(owner, field, slot),
                                                      owner.History.Schema),
@@ -668,13 +668,13 @@ public sealed partial class MemoryGeneratedTabViewModel : ObservableObject
                                                  entry.EntryField.Length);
 
         var table = CreateRowTable(layout,
-                                   GetPointerCell,
+                                   (slot, pointer) => GetPointerCell(memory, slot, pointer),
                                    slots,
                                    CreateColours(slots.Fields.Count),
                                    GetBytes,
                                    owner.History.GetFunctionLabel,
                                    null,
-                                   GetTextCell,
+                                   p => GetTextCell(memory, p),
                                    owner.History.Schema);
 
         var key = string.Join(";", slots.Rows.Select(r => string.Join(",", r)));

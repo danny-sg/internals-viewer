@@ -291,6 +291,32 @@ public sealed partial class MemoryHistoryStore
         }
     }
 
+    internal bool IsWritten(int block, int offset, int length, TracePosition from, TracePosition to, bool isChange)
+    {
+        if (block < 0 || block >= BlockArray.Length)
+        {
+            return false;
+        }
+
+        using var writes = GetBlockWrites(block);
+
+        var end = writes.GetFirstAfter(to);
+
+        for (var index = writes.GetFirstAfter(from); index < end; index++)
+        {
+            var write = writes[index];
+
+            if ((!isChange || write.Type == MemoryHistoryAccessType.Changed)
+                && write.Offset < offset + length
+                && offset < write.Offset + write.Length)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     internal IEnumerable<MemoryHistoryWrite> GetWrites(int block, int offset, int length, TracePosition from, TracePosition to)
     {
         if (block < 0 || block >= BlockArray.Length)

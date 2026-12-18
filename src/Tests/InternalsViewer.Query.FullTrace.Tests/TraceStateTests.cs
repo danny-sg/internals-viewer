@@ -7,6 +7,8 @@ using InternalsViewer.Query.FullTrace.Memory.History;
 using InternalsViewer.Query.FullTrace.Memory.Layouts;
 using InternalsViewer.Query.FullTrace.Memory.Structures;
 using InternalsViewer.Query.FullTrace.Replay;
+using InternalsViewer.Query.FullTrace.Symbols;
+using InternalsViewer.Query.FullTrace.Symbols.Search;
 using InternalsViewer.Query.FullTrace.Tests.Memory.History;
 using static InternalsViewer.Query.FullTrace.Tests.TracePositionHelper;
 
@@ -26,6 +28,8 @@ public class TraceStateTests
     private const ulong Vtable = 0x7FF9_8A1B_0000;
 
     private const ulong OtherVtable = 0x7FF9_8A1B_0100;
+
+    private const int LargeBlockSize = 0x10000;
 
     [Fact]
     public void Memory_Is_Read_As_It_Was_At_The_Position()
@@ -139,6 +143,41 @@ public class TraceStateTests
         };
 
         Assert.Equal("TestRowset", trace.Repository.At(At(40)).GetClass(Address));
+    }
+
+    [Fact]
+    public void An_Interface_Is_Named_By_The_Vtable_In_Place_At_The_Position()
+    {
+        var trace = WithInterfaces(Objects([(25, Address, BitConverter.GetBytes(Vtable)),
+                                            (35, Address, BitConverter.GetBytes(OtherVtable))]));
+
+        Assert.Equal((null, "IRowset", "IAccessor", null),
+                     (trace.Repository.At(At(22)).GetInterfaceName(Address),
+                      trace.Repository.At(At(30)).GetInterfaceName(Address),
+                      trace.Repository.At(At(40)).GetInterfaceName(Address),
+                      trace.Repository.At(At(40)).GetInterfaceName(Address + 8)));
+    }
+
+    [Fact]
+    public void Naming_The_Interfaces_Of_A_Block_Reads_The_Block_Once()
+    {
+        var store = MemoryHistoryStoreHelper.Build([MemoryHistoryStoreHelper.Block(Address, LargeBlockSize)],
+                                                   [(25, Address, BitConverter.GetBytes(Vtable))]);
+
+        var state = WithInterfaces(store).Repository.At(At(40));
+
+        Assert.True(AllocationHelper.GetAllocatedBytes(() => state.GetInterfaceName(Address)) < LargeBlockSize);
+    }
+
+    private static TraceResult WithInterfaces(MemoryHistoryStore store)
+    {
+        var symbols = new SymbolTable.Builder();
+
+        symbols.Add(0x100, false, "TestRowset::`vftable'", string.Empty, "??_7TestRowset@@6BIRowset@@@");
+
+        symbols.Add(0x200, false, "TestRowset::`vftable'", string.Empty, "??_7TestRowset@@6BIAccessor@@@");
+
+        return Trace(store) with { ModuleSymbols = new ModuleSymbolIndex([("sqlmin", Vtable - 0x100, symbols.Build())]) };
     }
 
     private static TraceResult Trace((ulong Sequence, ulong Address, byte[] Bytes)[] writes)

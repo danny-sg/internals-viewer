@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -598,8 +599,10 @@ internal sealed partial class TraceTreeDefinition
     public List<WriterRoleRule> GetWriterRoles(IEnumerable<string> classNames, string field)
         => [.. (Find(WriterRoles, classNames) ?? []).Where(r => r.Field == field)];
 
-    public Dictionary<string, int> GetWriterRoleLengths(IEnumerable<string> classNames)
-        => (Find(WriterRoles, classNames) ?? []).GroupBy(r => r.Field).ToDictionary(g => g.Key, g => g.Max(r => r.Label.Length));
+    public IReadOnlyDictionary<string, int> GetWriterRoleLengths(IEnumerable<string> classNames)
+        => Find(WriterRoles, classNames) is { } roles
+            ? roles.GroupBy(r => r.Field).ToDictionary(g => g.Key, g => g.Max(r => r.Label.Length))
+            : ReadOnlyDictionary<string, int>.Empty;
 
     public bool IsLinkOnly(IEnumerable<string> classNames, string field) => Has(classNames, field, TraceTreeFieldFlags.Link);
 
@@ -682,8 +685,22 @@ internal sealed partial class TraceTreeDefinition
         => classNames.Select(c => KeyValues.GetValueOrDefault((c, field))).FirstOrDefault(r => r is not null);
 
     public KeyValueRule? GetPointerKeyValue(IEnumerable<string> classNames)
-        => classNames.SelectMany(c => KeyValues.Where(k => k.Key.Class == c).Select(k => k.Value))
-                     .FirstOrDefault(k => k.LengthField is not null);
+    {
+        var list = AsList(classNames);
+
+        for (var index = 0; index < list.Count; index++)
+        {
+            foreach (var (key, rule) in KeyValues)
+            {
+                if (rule.LengthField is not null && key.Class == list[index])
+                {
+                    return rule;
+                }
+            }
+        }
+
+        return null;
+    }
 
     public bool IsHashTable(IEnumerable<string> classNames) => Has(classNames, TraceTreeClassFlags.HashTable);
 
@@ -1569,9 +1586,11 @@ internal sealed partial class TraceTreeDefinition
     private static T? Find<T>(Dictionary<(string Class, string Field), T> rules, IEnumerable<string> classNames, string field)
         where T : struct
     {
-        foreach (var className in classNames)
+        var list = AsList(classNames);
+
+        for (var index = 0; index < list.Count; index++)
         {
-            if (rules.TryGetValue((className, field), out var rule))
+            if (rules.TryGetValue((list[index], field), out var rule))
             {
                 return rule;
             }
